@@ -288,24 +288,22 @@ def git_path(root, env, name):
                                         root, env)).strip())
 
 
-def seed(root, work, source_env, index):
-    """Start from the checkout's own index and objects, so that only changed files are hashed.
+def seed(root, source_env, index):
+    """Start from the checkout's own index, so that only changed files are hashed.
 
     copy2 keeps the index's time, so git still sees a same-size edit made in its second.
     """
     try:
         source = git_path(root, source_env, 'index')
-        objects = git_path(root, source_env, 'objects')
     except ValueError:
         return False
-    if not source.is_file() or not objects.is_dir():
+    if not source.is_file():
         return False
     # Assume-unchanged and skip-worktree entries would keep their indexed blob, not the file.
     tags = checked_git(['ls-files', '-v', '-z'], root, source_env).split(b'\0')
     if any(tag[:1].islower() or tag[:1] == b'S' for tag in tags if tag):
         return False
     shutil.copy2(source, index)
-    borrow_objects(work, objects)
     return True
 
 
@@ -318,7 +316,11 @@ def borrow_objects(work, objects):
 def snapshot(root, work, env, source_env, index):
     """Index present file contents, including ignored files tracked by the caller."""
     private = dict(env, GIT_DIR=str(work / '.git'), GIT_WORK_TREE=str(root), GIT_INDEX_FILE=str(index))
-    seeded = (root / '.git').exists() and not index.exists() and seed(root, work, source_env, index)
+    has_git = (root / '.git').exists()
+    if has_git:
+        # The base must be readable even when the private index starts empty.
+        borrow_objects(work, git_path(root, source_env, 'objects'))
+    seeded = has_git and not index.exists() and seed(root, source_env, index)
     try:
         checked_git(['add', '-A', '--', '.'], root, private)
     except ValueError:
@@ -327,7 +329,7 @@ def snapshot(root, work, env, source_env, index):
         # An index git can't extend here (a split index, say) is replaced by a fresh one.
         index.unlink()
         checked_git(['add', '-A', '--', '.'], root, private)
-    if (root / '.git').exists():
+    if has_git:
         if checked_git(['ls-files', '--unmerged', '-z'], root, source_env):
             raise ValueError('resolve and stage the remaining merge conflicts before delivery')
         tracked = checked_git(['ls-files', '-ci', '--exclude-standard', '-z'], root, source_env)
@@ -517,10 +519,12 @@ def baselines(name, root, env):
     return code, errors
 
 
-def citations(tree_id, root, env):
-    """Check citations and design sizes in the delivery snapshot."""
-    code, log = run(['python3', '-I', '-B', 'tools/citations/citations.py',
-                     '--all', '--head', tree_id], root, env, stdout=True)
+def citations(tree_id, root, env, base_id=None):
+    """Check the snapshot's citations and design sizes, including mark crossings from the base."""
+    args = ['python3', '-I', '-B', 'tools/citations/citations.py', '--all', '--head', tree_id]
+    if base_id is not None:
+        args += ['--mark-base', base_id]
+    code, log = run(args, root, dict(env, GIT_ALLOW_PROTOCOL=''), stdout=True)
     return code, command_errors('citations', code, log)
 
 
@@ -770,9 +774,6 @@ def journey_paths(root, source_env, work, env, tree_id, paths, base_id, head):
     if not tips:
         return paths
 
-    # Both the snapshot and the source's tips must be visible to diff-tree, even if seed skipped the index.
-    if not (work / '.git/objects/info/alternates').exists():
-        borrow_objects(work, git_path(root, source_env, 'objects'))
     own = set(paths)
     for tip in dict.fromkeys(tips):
         differences = checked_git(['diff-tree', '-r', '--no-renames', '--name-only', '-z',
@@ -1372,7 +1373,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
         command('Python tests', ['python3', '-I', '-B', suite])
     # Code cites design too, and a deleted or renamed file may be cited (tools/citations/README.md).
     if paths:
-        errors += timed('citations', lambda: citations(tree_id, root, env))[1]
+        errors += timed('citations', lambda: citations(tree_id, root, env, base_id))[1]
     if paths:
         key = ('fabrig-boundary::outward', 'no_file_names_the_lab')
         full_scan = ('test', *key) in reds or any(p.startswith('tools/outward/') for p in paths)
