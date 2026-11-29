@@ -1072,7 +1072,7 @@ trait. A private supertrait seals `Field`; its implementations for integers,
 `skein-codec`. Generated codec code implements `Record` and calls the
 helpers. Outside `skein-codec`, only generated code implements `Record`,
 and nothing implements `Field`.
-`tests/boundary/tests/codec_impls.rs` refuses a hand-written implementation
+`tests/boundary/tests/repository/codec_impls.rs` refuses a hand-written implementation
 of either outside the crate (skein's ../design/data/codec/README.md,
 sections 1 and 4).
 

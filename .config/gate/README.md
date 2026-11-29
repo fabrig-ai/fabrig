@@ -78,11 +78,11 @@ with product or build inputs also run the regular Gate. A failed replay is red.
    Rules: `tools/lints/design.md`, 5 and 7.
 9. **The fail-stop check:** `tools/tiers/one-process default -p fabrig-boundary`,
    part of item 4's focused suite. Rule: `skein/docs/foundation/programming-model.md`, 2, and
-   `tests/boundary/tests/fail_stop.rs`'s module doc: every binary's `main` installs
+   `tests/boundary/tests/repository/fail_stop.rs`'s module doc: every binary's `main` installs
    `skein_fail_stop`'s hook first.
 10. **The command line's checks:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `skein/docs/foundation/cli.md`, 9, and
-    `tests/boundary/tests/cli.rs` and `tests/boundary/tests/cli_names.rs`'s
+    `tests/boundary/tests/repository/cli.rs` and `tests/boundary/tests/repository/cli_names.rs`'s
     module docs: the layout, `main.rs`'s size, no features, and declared
     environment names (check 5), with their exceptions.
 12. **The size check:** `tools/tiers/one-process default -p fabrig-boundary`,
@@ -91,13 +91,13 @@ with product or build inputs also run the regular Gate. A failed replay is red.
     with their shrinking exceptions.
 13. **The client layouts' check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `jig/docs/design/protocol/client/versions.md`, 1,
-    and `tests/boundary/tests/layouts.rs`: each listed wire's versions rise by one,
-    the last line is its schema's version and family fingerprint, and git's landed
-    list stands unchanged at the head. The base is the branch's merge base with
+    and `tests/boundary/tests/repository/client_layouts.rs`: `client_versions_are_frozen`
+    compares each listed family's schema version with the landing base and refuses
+    a changed version. Without a landing base, it uses the branch's merge base with
     `origin/main`, or `HEAD` when that reference is absent.
 14. **The features check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `tools/crates/design.md`, 3.3, and
-    `tests/boundary/tests/features.rs`'s module doc: external entries carry every
+    `tests/boundary/tests/repository/features.rs`'s module doc: external entries carry every
     context's feature union, platform entries stay on their platforms, and
     `.cargo/config.toml` enables Cargo's workspace feature unification.
 15. **The generated-tests check:** `tools/tiers/one-process default -p fabrig-boundary`,
