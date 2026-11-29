@@ -1,6 +1,7 @@
 //! Forge-wide outage edges, seen through the client and the connector's connection events.
 use super::*;
 use crate::domain::outage::{behind, since, within, within_wall};
+use fixtures::{connected, connection_at as connection};
 use jig_domain_core_vocabulary::waits::Unbounded;
 use skein_forge::api::{Answer, Error, Op, Read};
 use temper_client_protocol_wire::waits::THING_FORGE;
@@ -11,14 +12,6 @@ const SECOND_FORGE: skein_forge::api::Repository = skein_forge::api::Repository 
 fn send(d: &mut Domain, clock: &Env<Limits>, event: Event) {
     let mut out = Queue::uncapped();
     step(d, clock, event, &mut out);
-}
-
-fn connection(d: &mut Domain, clock: &Env<Limits>, state: Connection) {
-    send(d, clock, Event::Connection { forge: REPO.forge, state });
-}
-
-fn connected() -> Connection {
-    Connection::Connected { id: 7, login: b"bot".as_slice().into() }
 }
 
 fn read(d: &mut Domain, clock: &Env<Limits>, repository: skein_forge::api::Repository) -> Token {

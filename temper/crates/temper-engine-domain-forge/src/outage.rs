@@ -84,6 +84,21 @@ pub(crate) fn within(d: &Domain, forge: u16, from: Time, to: Time) -> Duration {
     overlap(d, forge, from.as_nanos(), to.as_nanos(), false)
 }
 
+/// The overlap with `from..to` on the wall clock, including any current outage.
+pub(crate) fn within_wall(d: &Domain, forge: u16, from: Wall, to: Wall) -> Duration {
+    overlap(d, forge, from.as_nanos(), to.as_nanos(), true)
+}
+
+/// A wall-clock figure has no deadline during an outage. Otherwise all
+/// recorded spans have ended, so count their full overlap after `start`.
+pub(crate) fn wall_bound(d: &Domain, forge: u16, start: Wall, figure: Duration) -> Option<Wall> {
+    if since(d, forge).is_some() {
+        return None;
+    }
+    let gap = within_wall(d, forge, start, Wall::from_nanos(u64::MAX));
+    Some(crate::waits::step_bound(crate::waits::step_bound(start, figure), gap))
+}
+
 /// A running clock's deadline, shifted by the outage time since it began.
 /// With no current outage, sampling at the last outage end gives the same gap as now.
 pub(crate) fn running_bound(d: &Domain, forge: u16, from: Time, at: Time) -> Option<Time> {
@@ -93,12 +108,6 @@ pub(crate) fn running_bound(d: &Domain, forge: u16, from: Time, at: Time) -> Opt
     }
     let Some(last) = record.ended.as_slice().last() else { return Some(at) };
     Some(at.saturating_add(within(d, forge, from, last.end.now)))
-}
-
-/// The overlap with `from..to` on the wall clock, including any current outage.
-#[cfg_attr(not(test), expect(dead_code, reason = "later changes use this with stored wait starts"))]
-pub(crate) fn within_wall(d: &Domain, forge: u16, from: Wall, to: Wall) -> Duration {
-    overlap(d, forge, from.as_nanos(), to.as_nanos(), true)
 }
 
 fn overlap(d: &Domain, forge: u16, from: u64, to: u64, wall: bool) -> Duration {

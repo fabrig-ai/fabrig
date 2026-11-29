@@ -88,20 +88,50 @@ fn a_cleanup_entry_keeps_the_end_learned_at_settlement() {
     assert_eq!(d.inspection_entry_owner_ended(FRESH), Some(env().wall));
 }
 
-#[test]
-fn a_room_bound_fails_release_without_a_cleanup_write() {
+fn release_behind_ended_writer() -> (Domain, Env<Limits>) {
     let mut d = outbox_room::full();
     pull(&mut d);
     let waiting = cancel(&mut d, None, DISCARDED);
     waited(&d, &waiting, 1);
     let clock = outbox_room::later(&env(), Duration::from_secs(5));
     let writer = refusals::entry(1).task;
-    let mut out = Queue::uncapped();
-    step(&mut d, &clock, Event::ChangeEnding { task: writer, ending: Ending::Cancelled }, &mut out);
+    step(&mut d, &clock, Event::ChangeEnding { task: writer, ending: Ending::Cancelled }, &mut Queue::uncapped());
+    (d, clock)
+}
+
+#[test]
+fn a_room_bound_fails_release_without_a_cleanup_write() {
+    let (mut d, clock) = release_behind_ended_writer();
     let due = outbox_room::later(&clock, clock.limits.waits.room);
+    assert_release_room_failure(&mut d, &due);
+}
+
+#[test]
+fn an_outage_moves_a_releases_room_bound() {
+    use outbox_room::later;
+    let (mut d, ended) = release_behind_ended_writer();
+    let before_outage = Duration::from_secs(1);
+    let away = later(&ended, before_outage);
+    fixtures::connection_at(&mut d, &away, Connection::NotConnected);
+    let original = later(&ended, ended.limits.waits.room);
+    let during = fire_at(&mut d, &original, original.wall);
+    assert!(!release_failed(&during, TASK), "{during:?}");
+    assert_eq!(d.inspection_room_wait(TASK), None);
+
+    let gap = ended.limits.waits.room.saturating_add(before_outage);
+    let back = later(&away, gap);
+    fixtures::connection_at(&mut d, &back, fixtures::connected());
+    let due = later(&original, gap);
+    let before = fire_at(&mut d, &back, Wall::from_nanos(due.wall.as_nanos().saturating_sub(1)));
+    assert!(!release_failed(&before, TASK), "{before:?}");
+    assert_release_room_failure(&mut d, &due);
+}
+
+fn assert_release_room_failure(d: &mut Domain, due: &Env<Limits>) {
     assert_eq!(d.next_wall_deadline(), Some(due.wall));
-    out = Queue::uncapped();
-    fire(&mut d, &due, &mut out);
+    let mut out = Queue::uncapped();
+    fire(d, due, &mut out);
+    let writer = refusals::entry(1).task;
     let words = format!(
         "no progress at release for 30 minutes: waiting for room in the forge's outbox, held by entry 1 of ended task {writer}"
     );
@@ -117,7 +147,7 @@ fn a_room_bound_fails_release_without_a_cleanup_write() {
     assert!(d.releases.get(&TASK).unwrap().failed);
     assert_eq!(d.releases.get(&TASK).unwrap().room, None);
     assert!(entries(&failed).is_empty());
-    assert_eq!(d.entries.len(), clock.limits.entries);
+    assert_eq!(d.entries.len(), due.limits.entries);
 }
 
 #[test]

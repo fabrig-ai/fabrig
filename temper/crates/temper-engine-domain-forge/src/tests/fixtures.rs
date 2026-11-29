@@ -44,7 +44,7 @@ pub fn adopted_domain() -> Domain {
 }
 
 pub fn connect(d: &mut Domain) {
-    outputs(d, Event::Connection { forge: 1, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } });
+    connection_at(d, &env(), connected());
 }
 pub fn adoption() -> Adoption {
     Adoption {
@@ -314,6 +314,27 @@ pub fn answer_at(
     );
     d.reclaim();
     out
+}
+
+/// A separate read whose answer can end an outage without advancing the waiting procedure.
+pub fn outage_probe(d: &mut Domain, clock: &Env<Limits>) -> Token {
+    const PROBE: Token = Token::new(17);
+    let read = skein_forge::api::Read::Branch { branch: b"outage-probe".as_slice().into() };
+    let event = Event::Client(skein_forge_client::Event::Read { owner: PROBE, repository: REPO, read: read.clone() });
+    step(d, clock, event, &mut Queue::uncapped());
+    let (call, op) = next_at(d, clock);
+    assert_eq!(op, skein_forge::api::Op::Read(read));
+    call
+}
+
+pub fn connection_at(d: &mut Domain, clock: &Env<Limits>, state: Connection) -> Box<[Request]> {
+    let mut out = Queue::uncapped();
+    step(d, clock, Event::Connection { forge: REPO.forge, state }, &mut out);
+    collected(out)
+}
+
+pub fn connected() -> Connection {
+    Connection::Connected { id: 7, login: b"bot".as_slice().into() }
 }
 
 /// Finish the background revision reads before scripting a scenario's own calls.

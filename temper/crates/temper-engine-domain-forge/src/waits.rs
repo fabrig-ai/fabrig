@@ -179,6 +179,14 @@ pub(crate) fn outage_edge(d: &mut Domain, forge: u16) {
             }
         }
     }
+    for (task, progress) in &d.closing.progress {
+        if standalone_live(d, *task)
+            && let Some(wait) = &progress.wait
+            && wait.forge() == Some(forge)
+        {
+            d.wait_reports.changed(*task);
+        }
+    }
     for (task, project) in &d.closing.projects {
         if standalone_live(d, *task)
             && let Some(home) = d.home(*project)

@@ -2146,10 +2146,23 @@ fn a_merge_without_a_later_write_records_at_once_without_comparison() {
     }
 }
 
+fn making_read_outage(d: &mut Domain, start: &Env<Limits>, error: Error) -> (Env<Limits>, Token) {
+    let (call, _) = at_call(d, start);
+    let probe = fixtures::outage_probe(d, start);
+    let mut away = outbox_room::later(start, Duration::from_secs(1));
+    away.limits.client.read_attempts = 1;
+    at_answer_call(d, &away, call, Err(error));
+    (away, probe)
+}
+
 #[test]
-fn a_makings_branch_read_gives_up_during_backoff() {
-    making_read_bound(
-        None,
+fn a_makings_branch_read_gives_up_after_the_outage_gap() {
+    let mut d = fresh_with_home_read();
+    let start = env();
+    take(&mut d);
+    assert_making_bound(
+        &mut d,
+        &start,
         Error::Unavailable,
         b"no progress at making for 30 minutes: waiting for branch temper/7/g7; the last answer: forge unavailable",
     );
@@ -2157,31 +2170,32 @@ fn a_makings_branch_read_gives_up_during_backoff() {
 
 #[test]
 fn a_new_making_step_gets_a_full_read_bound() {
-    let initial = env();
-    let advanced = at_wall(&initial, advanced_wall(initial.wall, Duration::from_secs(1)));
-    making_read_bound(
-        Some(&advanced),
+    let mut d = fresh_with_home_read();
+    let start = env();
+    take(&mut d);
+    let (call, _) = at_call(&mut d, &start);
+    let advanced = outbox_room::later(&start, Duration::from_secs(1));
+    at_answer_call(&mut d, &advanced, call, Err(Error::Missing));
+    assert_making_bound(
+        &mut d,
+        &advanced,
         Error::Timeout,
         b"no progress at making for 30 minutes: waiting for branch main; the last answer: forge timed out",
     );
 }
 
-fn making_read_bound(landing: Option<&Env<Limits>>, error: Error, words: &[u8]) {
-    let mut d = fresh();
-    let mut initial = env();
-    initial.limits.client.read_attempts = 1;
-    take(&mut d);
-    let clock = if let Some(landing) = landing {
-        at_answer(&mut d, landing, Err(Error::Missing));
-        Env { wall: landing.wall, ..initial }
-    } else {
-        initial
-    };
-    at_answer(&mut d, &clock, Err(error));
-    let bound = advanced_wall(clock.wall, clock.limits.waits.step);
-    let before = fire_at(&mut d, &clock, Wall::from_nanos(bound.as_nanos().saturating_sub(1)));
-    assert_no_making(&before);
-    let failed = fire_at(&mut d, &clock, bound);
+fn assert_making_bound(d: &mut Domain, start: &Env<Limits>, error: Error, words: &[u8]) {
+    let (away, probe) = making_read_outage(d, start, error);
+    let original = advanced_wall(start.wall, start.limits.waits.step);
+    assert_no_making(&fire_at(d, &away, original));
+    assert!(d.goal_branch_waiting(&name(GOAL_BRANCH)));
+    let gap = start.limits.waits.step.saturating_add(Duration::from_secs(1));
+    let back = outbox_room::later(&away, gap);
+    at_answer_call(d, &back, probe, Err(Error::Missing));
+    let at = advanced_wall(original, gap);
+    assert_eq!(d.next_wall_deadline(), Some(at));
+    assert_no_making(&fire_at(d, &back, Wall::from_nanos(at.as_nanos().saturating_sub(1))));
+    let failed = fire_at(d, &back, at);
     let expected = Request::MakeFailed { task: GOAL, resource: name(GOAL_BRANCH), reason: words.into() };
     assert!(failed.contains(&expected), "{failed:?}");
     assert!(!d.goal_branch_waiting(&name(GOAL_BRANCH)));
@@ -2200,15 +2214,27 @@ fn a_creating_branch_keeps_its_in_flight_making() {
 }
 
 #[test]
-fn a_release_waiting_for_goal_making_fails_at_its_step_figure() {
-    let mut d = fresh();
-    let mut clock = env();
-    clock.limits.client.read_attempts = 1;
+fn a_release_waiting_for_goal_making_rides_the_outage() {
+    let mut d = fresh_with_home_read();
+    let start = env();
     take(&mut d);
-    at_answer(&mut d, &clock, Err(Error::Timeout));
-    release(&mut d, ReleaseEnding::Done);
-    let bound = advanced_wall(clock.wall, clock.limits.waits.step);
-    let failed = fire_at(&mut d, &clock, bound);
+    at_step(
+        &mut d,
+        &start,
+        Event::Release { task: GOAL, root: OTHER, ending: ReleaseEnding::Done, reason: None, entry: CLOSING },
+    );
+    let (away, probe) = making_read_outage(&mut d, &start, Error::Timeout);
+    let original = advanced_wall(start.wall, start.limits.waits.step);
+    let during = fire_at(&mut d, &away, original);
+    assert!(!release_failed(&during, GOAL), "{during:?}");
+
+    let gap = start.limits.waits.step.saturating_add(Duration::from_secs(1));
+    let back = outbox_room::later(&away, gap);
+    at_answer_call(&mut d, &back, probe, Err(Error::Missing));
+    let at = advanced_wall(original, gap);
+    let before = fire_at(&mut d, &back, Wall::from_nanos(at.as_nanos().saturating_sub(1)));
+    assert!(!release_failed(&before, GOAL), "{before:?}");
+    let failed = fire_at(&mut d, &back, at);
     let expected = Request::ReleaseFailed { task: GOAL, entry: None, words: b"no progress at release for 30 minutes: waiting for the goal branch's making; the last answer: forge timed out".as_slice().into() };
     assert!(failed.contains(&expected), "{failed:?}");
     assert!(d.hold(&name(GOAL_BRANCH)).is_some());
