@@ -40,3 +40,14 @@ The user, 2026-11-29: "too many .<something>", and "I'm starting to feel a bit u
 4. **temper's store,** as a design session's document is today: off git, so agents need tools of their own to read and write it, and the forge holds none of it.
 
 Git notes were weighed and left: they annotate commits, while documents belong to a piece of work.
+
+## 7. Forge issues for documents
+
+The user, 2026-11-29: "another possibility would be use forge issues for these documents that need to cross tasks (e.g. the body of an issue). That would make them more 'visible', but maybe it comes with its own complications (versioning? fetch?)". Assessed, and left as a later published view ([one-door.md](one-door.md), section 13), with the ref as the source:
+
+- **No version to pin:** an offer names an exact commit, and a work reads its documents as they were when it started. An issue's body has no immutable version: GitHub keeps its edits behind its GraphQL API and Forgejo as a content history of its own, neither a hash a record can hold.
+- **One body, not files:** a goal's plan may be several documents, and an agent's tools work on files. An issue needs a layer that fetches its body into files at a turn's start and writes it back at the end, with nothing like a ref's lease against a person editing the issue meanwhile: the last write wins.
+- **Bounded:** GitHub caps an issue's body at 65,536 characters; a design here may run to 64 KB, and a work's documents together past it.
+- **Side effects in the project's tracker:** an issue for every goal's plan fills a list that belongs to the project's people, and sets off whatever automation the project runs on new issues: labellers, triage bots, templates, closers. A ref sets off nothing.
+- **Forge by forge:** issues can be turned off on a repository, need a write grant of their own, count against the forge's API limits, and differ between Forgejo and GitHub. A ref is git, the same on both, fetched by the plumbing that already fetches the copy.
+- **What issues do well, kept:** being seen and discussed where a project's people already are. A start from an issue copies its body in ([any-project.md](any-project.md), section 6), and a published view writes a document out ([one-door.md](one-door.md), section 13). Between the two, the ref is what the work reads.

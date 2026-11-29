@@ -48,6 +48,7 @@ Draft, 2026-11-29, from a session with the user that day. How a person starts wo
 - **Read and written as files:** the agent's workspace holds them at a path its brief names, outside what git tracks there, and the host saves them to the ref at each turn's end, as it saves the copy (`pair.md`, 3.1). The pane shows them beside the copy's files and diff (section 8).
 - **Handed on by an offer:** a way that takes `documents` (4.2) gets them at the offer's saved commit, as its own documents' start.
 - **Kept with the work's record,** after it ends, as a goal's plan is ([any-project.md](any-project.md), 5).
+- **Shown by temper:** the pane, and the work's page on the web, show each document with its saved versions and the change between two, from the ref's history. A link to a document at a commit opens it on the forge too, since forges show a file at any commit of the repository by its hash; that both forges do so for a commit only a ref of temper's reaches is for C2 to check.
 - **One concept for every kind of work:** a goal's plan, today `.goal/` on its branch ([any-project.md](any-project.md), section 5), is its documents, so that no directory of temper's is ever written into a repository's tree.
 - **Where the project's guide names a place for drafts,** as fabrig's `DESIGN.md` does, a draft is a file of the repository there instead, written in the copy, landed by an exit as the guide says, and cited by the work it leads to.
 
@@ -235,4 +236,5 @@ None.
 - **Following's sessions** (the user, 2026-11-29: "Later we'll focus on this part specifically"): whether a chat's sessions end and restart from a Now as a standing role's do, and the knob for it.
 - **A talk with a standing role holding a copy,** with the exits its grant allows, and a chat handed on to a role that keeps owning an area.
 - **The frames** of both clients: the launchpad, a chat's offers, coming back to a chat that answered for you, and Needs you with a suggestion.
+- **Documents published to the forge,** where a project wants them seen there: a way publishing a document, one way, as an issue or a comment on the landing's pull request, at moments it names (an offer accepted, a goal ended), marked as written by temper and linking its commit. The ref stays the source, and what people write on the forge reaches the work as words. Starting work from an issue is already designed ([any-project.md](any-project.md), section 6): its body is then copied into the work's documents at the start.
 - **Exits from the person's own coding agent:** offers made through `temper ctl` from a checkout on the person's machine.
