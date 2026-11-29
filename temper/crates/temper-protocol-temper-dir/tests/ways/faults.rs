@@ -91,21 +91,52 @@ fn way_file_faults_pin_the_member_and_its_line() {
     ] {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
-    for (key, why) in [
-        ("model", "`model`: this temper-engine reads no model in a way; the charter's settings choose"),
-        ("effort", "`effort`: this temper-engine reads no effort in a way; the charter's settings choose"),
-        ("speed", "`speed`: this temper-engine reads no speed in a way; the charter's settings choose"),
-        (
-            "sub_agents",
-            "`sub_agents`: this temper-engine reads no `sub_agents` in a way; the charter's settings choose",
-        ),
-        ("later", "`later`: this temper-engine reads no `later` in a way; the charter's settings choose"),
+}
+
+#[test]
+fn model_faults_pin_the_member_and_its_line() {
+    let model = "`model`: a model's name is 1 to 128 bytes with no control character";
+    let effort = "`effort`: an effort's name is 1 to 32 bytes with no control character";
+    let speed = "`speed`: a speed's name is 1 to 32 bytes with no colon";
+    let nine = (0..9_u8).map(|i| format!("{{ model = 'm{i}' }}")).collect::<Vec<_>>().join(", ");
+    for (text, line, why) in [
+        (format!("model = '{}'", "m".repeat(129)), 5, model),
+        (format!("effort = '{}'", "e".repeat(33)), 5, effort),
+        (format!("speed = '{}'", "s".repeat(33)), 5, speed),
+        ("speed = 'too:fast'".to_owned(), 5, speed),
+        (r#"model = "unsafe\u0085name""#.to_owned(), 5, model),
+        ("model = true".to_owned(), 5, model),
+        ("effort = true".to_owned(), 5, effort),
+        ("speed = true".to_owned(), 5, speed),
+        ("sub_agents = true".to_owned(), 5, "`sub_agents`: an array of at most 8 sub-agent tables"),
+        ("later = true".to_owned(), 5, "`later`: a table of models for later runs"),
+        (format!("sub_agents = [{nine}]"), 5, "`sub_agents`: an array of at most 8 sub-agent tables"),
+        ("sub_agents = [{ model = 'm' },\n { model = 'm' }]".to_owned(), 6, "`sub_agents` names `m` twice"),
+        ("sub_agents = [{ effort = 'high' }]".to_owned(), 5, "missing key `model`"),
+        ("sub_agents = [{ model = 'm', typo = true }]".to_owned(), 5, "unknown key `typo`"),
+        ("later = { typo = true }".to_owned(), 5, "unknown key `typo`"),
+        ("later = { later = {} }".to_owned(), 5, "`later`: a later choice cannot name another `later`"),
     ] {
-        let body = format!(
-            "headline = 'Fast'\nstart = 'build'\n[tasks.build.executor]\nagent = 'implementer'\n{key} = true\n"
-        );
-        only_fault(&project(body.as_bytes()), (WAY, 5, why));
+        let body =
+            format!("headline = 'Fast'\nstart = 'build'\n[tasks.build.executor]\nagent = 'implementer'\n{text}\n");
+        only_fault(&project(body.as_bytes()), (WAY, line, why));
     }
+}
+
+#[test]
+fn procedures_and_default_gates_refuse_later() {
+    let why = "`later`: a change's producer or gate takes one choice";
+    let producer = CHANGE.replace("agent = 'implementer'", "agent = 'implementer', later = {}");
+    only_fault(&project(producer.as_bytes()), (WAY, 7, why));
+    let gate = CHANGE.replace("producer = 'build'", "producer = 'build'\ngates = ['review']");
+    let gate = format!("{gate}{}", GATE.replace("agent = 'reviewer'", "agent = 'reviewer', later = {}"));
+    only_fault(&project(gate.as_bytes()), (WAY, 11, why));
+    let mut tree = project(BASE.as_bytes());
+    tree.file(
+        OFFERS,
+        format!("{OFFER}{}", GATE.replace("agent = 'reviewer'", "agent = 'reviewer', later = {}")).as_bytes(),
+    );
+    only_fault(&tree, (OFFERS, 3, why));
 }
 
 const CHANGE: &str = "headline = 'Fast'\nstart = 'land'\n[tasks.land]\nexecutor = 'change'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";

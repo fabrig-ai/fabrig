@@ -113,8 +113,9 @@ pub(super) fn ways(value: root::WorkWays, limits: &w::Limits) -> Option<Box<[u8]
                 headline: row.headline,
                 line: row.line,
                 default: row.default,
+                ignored: List::from_boxed(row.ignored),
             })
             .ok()?;
     }
-    w::Ways { state, refused: value.refused, offered }.encode(limits).ok()
+    w::Ways { state, refused: value.refused, offered, ignored: List::from_boxed(value.ignored) }.encode(limits).ok()
 }

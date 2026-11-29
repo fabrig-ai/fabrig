@@ -380,8 +380,8 @@ versioned record LimitHoldsAnswer { rows: list 32 LimitHold next: option u64 }
 record WaysRead { project: u32 = 0 }
 record OwnWays { revision: u64 = 0 source: text 256 = "" }
 enum WaysState { unread, stock, own: OwnWays }
-record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 480 = none default: bool = false }
-versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] }
+record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 480 = none default: bool = false ignored: list 8 text 480 = [] }
+versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] ignored: list 8 text 480 = [] }
 
 enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead }
 versioned record Reading { read: Read }

@@ -1,6 +1,6 @@
 //! The rule a change keeps from its work (temper/docs/design/domain/ways/README.md, 7).
 use alloc::boxed::Box;
-use jig_domain_tasks::{CharterRef, CharterScope, Executor};
+use jig_domain_tasks::{CharterRef, CharterScope, Executor, LlmChoice};
 use temper_engine_domain_forge_change as change;
 
 use crate::{Touched, settings::RuleApproval};
@@ -37,6 +37,7 @@ pub struct WayGate {
     pub defaults: bool,
     pub charter: WayCharter,
     pub path_only: bool,
+    pub llm: Option<LlmChoice>,
     pub blocking: bool,
     pub freshness: change::Freshness,
     pub lens: Option<Box<[u8]>>,
@@ -103,12 +104,13 @@ impl ChangeWay {
         Some(&self.rules.get(path)?.landing)
     }
 
-    /// The first lens-free gate naming the floor's deployment judge may share its report.
+    /// A gate naming the floor's deployment judge may share its report if it has
+    /// neither a lens nor its own model choice.
     /// The choice is stable across path selection; no two way gates share one ID.
     #[must_use]
     pub fn shared_gate(&self, reviewer: u32) -> Option<usize> {
         for (index, gate) in self.gates.iter().enumerate() {
-            if gate.lens.is_none() && gate.charter == WayCharter::Deployment(reviewer) {
+            if gate.lens.is_none() && gate.llm.is_none() && gate.charter == WayCharter::Deployment(reviewer) {
                 return Some(index);
             }
         }
@@ -143,7 +145,10 @@ pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
         size = size.checked_add(charter_bytes(producer)?)?;
     }
     for gate in &way.gates {
-        size = size.checked_add(skein_lib::len_u64(gate.name.len()))?.checked_add(charter_bytes(&gate.charter)?)?;
+        size = size
+            .checked_add(skein_lib::len_u64(gate.name.len()))?
+            .checked_add(charter_bytes(&gate.charter)?)?
+            .checked_add(crate::llm_bytes(gate.llm.as_ref())?)?;
         if let Some(lens) = &gate.lens {
             size = size.checked_add(skein_lib::len_u64(lens.len()))?;
         }

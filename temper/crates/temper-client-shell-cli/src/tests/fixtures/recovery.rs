@@ -356,7 +356,12 @@ impl Frame {
         assert_eq!(reading.read, f::Read::Ways(f::WaysRead { project: PROJECT }));
 
         // The project has no ways.toml; a default chat start still uses Jig.
-        let ways = f::Ways { state: f::WaysState::Stock, refused: None, offered: List::with_capacity(0) };
+        let ways = f::Ways {
+            state: f::WaysState::Stock,
+            refused: None,
+            offered: List::with_capacity(0),
+            ignored: List::with_capacity(0),
+        };
         let record = ways.encode(&f::CEILINGS).expect("stock ways fit");
         self.reply(fd, &encode!(w::ReadAnswer::Value(w::Owned { record, ..read })));
     }

@@ -37,7 +37,7 @@ mod projection_room;
 mod projection_settled;
 mod public;
 mod remember;
-pub(crate) use projection_settled::live_task;
+pub(crate) use projection_settled::{live_task, make_task};
 mod kinds;
 mod release;
 mod removal;

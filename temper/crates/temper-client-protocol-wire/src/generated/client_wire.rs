@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x6c, 0x2d, 0x3f, 0xe2, 0x5c, 0x9b, 0xd8, 0xf0, 0x28, 0xfc, 0x9c, 0xd9, 0x85, 0x7a, 0x9d, 0xe4, 0x4c, 0x19, 0xb0,
-    0xb1, 0x40, 0x6b, 0xa3, 0xa1, 0xe8, 0xb8, 0x04, 0x90, 0x16, 0xfd, 0x8d, 0x99,
+    0x74, 0xf5, 0x55, 0xe8, 0xbb, 0xfc, 0x58, 0x88, 0xbc, 0x52, 0x33, 0xd2, 0x14, 0xc1, 0x05, 0x5f, 0x16, 0x08, 0xc5,
+    0x85, 0x3e, 0x24, 0x43, 0x46, 0xaf, 0xd7, 0x29, 0x88, 0x01, 0x23, 0xd2, 0x4d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -204,8 +204,12 @@ pub struct Limits {
     pub offered_way_name: u32,
     pub offered_way_headline: u32,
     pub offered_way_line_some: u32,
+    pub offered_way_ignored: u32,
+    pub offered_way_ignored_item: u32,
     pub ways_refused_some: u32,
     pub ways_offered: u32,
+    pub ways_ignored: u32,
+    pub ways_ignored_item: u32,
     pub playground_answer_owner: u32,
     pub playground_answer_name: u32,
     pub playground_answer_cues: u32,
@@ -556,8 +560,12 @@ pub const CEILINGS: Limits = Limits {
     offered_way_name: 32,
     offered_way_headline: 120,
     offered_way_line_some: 480,
+    offered_way_ignored: 8,
+    offered_way_ignored_item: 480,
     ways_refused_some: 1_024,
     ways_offered: 64,
+    ways_ignored: 8,
+    ways_ignored_item: 480,
     playground_answer_owner: 1_024,
     playground_answer_name: 1_024,
     playground_answer_cues: 8,
@@ -908,8 +916,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "offered_way_name",
     "offered_way_headline",
     "offered_way_line_some",
+    "offered_way_ignored",
+    "offered_way_ignored_item",
     "ways_refused_some",
     "ways_offered",
+    "ways_ignored",
+    "ways_ignored_item",
     "playground_answer_owner",
     "playground_answer_name",
     "playground_answer_cues",
@@ -1264,8 +1276,12 @@ impl Limits {
             self.offered_way_name,
             self.offered_way_headline,
             self.offered_way_line_some,
+            self.offered_way_ignored,
+            self.offered_way_ignored_item,
             self.ways_refused_some,
             self.ways_offered,
+            self.ways_ignored,
+            self.ways_ignored_item,
             self.playground_answer_owner,
             self.playground_answer_name,
             self.playground_answer_cues,
@@ -1621,8 +1637,12 @@ impl Limits {
             offered_way_name: self.offered_way_name.min(most),
             offered_way_headline: self.offered_way_headline.min(most),
             offered_way_line_some: self.offered_way_line_some.min(most),
+            offered_way_ignored: self.offered_way_ignored.min(most),
+            offered_way_ignored_item: self.offered_way_ignored_item.min(most),
             ways_refused_some: self.ways_refused_some.min(most),
             ways_offered: self.ways_offered.min(most),
+            ways_ignored: self.ways_ignored.min(most),
+            ways_ignored_item: self.ways_ignored_item.min(most),
             playground_answer_owner: self.playground_answer_owner.min(most),
             playground_answer_name: self.playground_answer_name.min(most),
             playground_answer_cues: self.playground_answer_cues.min(most),
@@ -1975,8 +1995,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::OFFERED_WAY_NAME,
     paths::OFFERED_WAY_HEADLINE,
     paths::OFFERED_WAY_LINE,
+    paths::OFFERED_WAY_IGNORED,
+    paths::OFFERED_WAY_IGNORED,
     paths::WAYS_REFUSED,
     paths::WAYS_OFFERED,
+    paths::WAYS_IGNORED,
+    paths::WAYS_IGNORED,
     paths::PLAYGROUND_ANSWER_OWNER,
     paths::PLAYGROUND_ANSWER_NAME,
     paths::PLAYGROUND_ANSWER_CUES,
@@ -3130,10 +3154,12 @@ pub mod paths {
     pub const OFFERED_WAY_HEADLINE: Path = Path::new("OfferedWay.headline");
     pub const OFFERED_WAY_LINE: Path = Path::new("OfferedWay.line");
     pub const OFFERED_WAY_DEFAULT: Path = Path::new("OfferedWay.default");
+    pub const OFFERED_WAY_IGNORED: Path = Path::new("OfferedWay.ignored");
     pub const OFFERED_WAY_TAIL: Path = Path::new("OfferedWay (tail)");
     pub const WAYS_STATE: Path = Path::new("Ways.state");
     pub const WAYS_REFUSED: Path = Path::new("Ways.refused");
     pub const WAYS_OFFERED: Path = Path::new("Ways.offered");
+    pub const WAYS_IGNORED: Path = Path::new("Ways.ignored");
     pub const WAYS_VERSION: Path = Path::new("Ways (version)");
     pub const WAYS_TAIL: Path = Path::new("Ways (tail)");
     pub const READ_TAG: Path = Path::new("Read (tag)");
@@ -23873,6 +23899,7 @@ pub struct OfferedWay {
     pub headline: Box<[u8]>,
     pub line: Option<Box<[u8]>>,
     pub default: bool,
+    pub ignored: List<Box<[u8]>>,
 }
 
 // Record: OfferedWay.
@@ -23885,11 +23912,13 @@ impl OfferedWay {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_line_some) },
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_ignored_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offered_way_ignored), item: 7, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for OfferedWay {
@@ -23919,6 +23948,7 @@ impl Record for OfferedWay {
         field::write(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, &self.headline, limits, out, paths::OFFERED_WAY_HEADLINE)?;
         field::write(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, &self.line, limits, out, paths::OFFERED_WAY_LINE)?;
         field::write(field::Boolean, &self.default, limits, out, paths::OFFERED_WAY_DEFAULT)?;
+        field::write(field::Sequence { limit: limits.offered_way_ignored.min(CEILINGS.offered_way_ignored), minimum: 4, item: field::Text { limit: limits.offered_way_ignored_item.min(CEILINGS.offered_way_ignored_item) } }, &self.ignored, limits, out, paths::OFFERED_WAY_IGNORED)?;
         Ok(())
     }
 
@@ -23929,6 +23959,7 @@ impl Record for OfferedWay {
             headline: field::read(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, limits, reader, paths::OFFERED_WAY_HEADLINE)?,
             line: field::read(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, limits, reader, paths::OFFERED_WAY_LINE)?,
             default: field::read(field::Boolean, limits, reader, paths::OFFERED_WAY_DEFAULT)?,
+            ignored: field::read(field::Sequence { limit: limits.offered_way_ignored.min(CEILINGS.offered_way_ignored), minimum: 4, item: field::Text { limit: limits.offered_way_ignored_item.min(CEILINGS.offered_way_ignored_item) } }, limits, reader, paths::OFFERED_WAY_IGNORED)?,
         })
     }
 }
@@ -23939,6 +23970,7 @@ pub struct Ways {
     pub state: WaysState,
     pub refused: Option<Box<[u8]>>,
     pub offered: List<OfferedWay>,
+    pub ignored: List<Box<[u8]>>,
 }
 
 // Record: Ways.
@@ -23949,11 +23981,13 @@ impl Ways {
         skein_codec::bounds::Node::Option { item: 1 },
         skein_codec::bounds::Node::Named("OfferedWay"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_offered), item: 3, size: size_of::<OfferedWay>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_ignored_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_ignored), item: 5, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 24;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for Ways {
@@ -23981,7 +24015,8 @@ impl Record for Ways {
         field::put(out, &VERSION.to_be_bytes(), paths::WAYS_VERSION)?;
         field::write(field::Nested, &self.state, limits, out, paths::WAYS_STATE)?;
         field::write(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, &self.refused, limits, out, paths::WAYS_REFUSED)?;
-        field::write(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 11, item: field::Nested }, &self.offered, limits, out, paths::WAYS_OFFERED)?;
+        field::write(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 15, item: field::Nested }, &self.offered, limits, out, paths::WAYS_OFFERED)?;
+        field::write(field::Sequence { limit: limits.ways_ignored.min(CEILINGS.ways_ignored), minimum: 4, item: field::Text { limit: limits.ways_ignored_item.min(CEILINGS.ways_ignored_item) } }, &self.ignored, limits, out, paths::WAYS_IGNORED)?;
         Ok(())
     }
 
@@ -23990,7 +24025,8 @@ impl Record for Ways {
         Ok(Self {
             state: field::read(field::Nested, limits, reader, paths::WAYS_STATE)?,
             refused: field::read(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, limits, reader, paths::WAYS_REFUSED)?,
-            offered: field::read(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 11, item: field::Nested }, limits, reader, paths::WAYS_OFFERED)?,
+            offered: field::read(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 15, item: field::Nested }, limits, reader, paths::WAYS_OFFERED)?,
+            ignored: field::read(field::Sequence { limit: limits.ways_ignored.min(CEILINGS.ways_ignored), minimum: 4, item: field::Text { limit: limits.ways_ignored_item.min(CEILINGS.ways_ignored_item) } }, limits, reader, paths::WAYS_IGNORED)?,
         })
     }
 }
@@ -37456,8 +37492,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.offered_way_name,
     CEILINGS.offered_way_headline,
     CEILINGS.offered_way_line_some,
+    CEILINGS.offered_way_ignored,
+    CEILINGS.offered_way_ignored_item,
     CEILINGS.ways_refused_some,
     CEILINGS.ways_offered,
+    CEILINGS.ways_ignored,
+    CEILINGS.ways_ignored_item,
     CEILINGS.playground_answer_owner,
     CEILINGS.playground_answer_name,
     CEILINGS.playground_answer_cues,
