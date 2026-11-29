@@ -110,7 +110,9 @@ as well, every time.
   dropped, part by part: a model with its effort and speed; an effort or
   a speed alone, its model kept; a sub-agent's model; `later` whole on a
   charter that resumes. The task runs by its charter's choice for what
-  is dropped, and names no choice where nothing is kept, so a way runs
+  is dropped: a choice keeping only sub-agents or `later` takes the
+  charter's first model as its main, and keeps nothing where that main
+  can't run. It names no choice where nothing is kept, so a way runs
   on any deployment and no task is refused for a way's model.
 - **Said by `way list`:** what this deployment drops of each offered
   way's models, at the project's newest revision, the catalogue and
