@@ -1,6 +1,8 @@
 # repairs: status
 
-2026-11-28. Where the tree's code lags or departs from [repairs.md](repairs.md).
+2026-11-29. Where the tree's code lags or departs from [repairs.md](repairs.md).
+
+- **Not yet:** 1, *A handed change's repairs are its copy's*: every change is repaired by temper [in flight: change 23381].
 
 
 

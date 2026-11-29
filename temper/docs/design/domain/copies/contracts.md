@@ -63,7 +63,9 @@ deletes this file and its status.
   256`, `body: bytes 16384`, `repairs: option CopyRepair = none` with
   `change: u64` and `head`, and `state`: `standing`, `superseded`,
   `landed` or `retired`); `change: option CopyChange = none` (`task:
-  u64`, `offer: u32`, `landed: bool = false`, `onto: option fixed 32`);
+  u64`, `offer: u32`, `landed: bool = false`, `onto: option fixed 32`,
+  and `commit: option fixed 32 = none`, the commit of the offer it last
+  took, its opening's or a repair's);
   `due: option CopyDue = none` (`replay { from, onto }` or `repair {
   change: u64, head }`); `conflicts: list 64 bytes 4096 = []`, the files
   of a replay that conflicted; `asks: list 4 u64 = []`, hold revisions;

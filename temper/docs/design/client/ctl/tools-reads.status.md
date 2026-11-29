@@ -1,6 +1,8 @@
 # tools-reads: status
 
-2026-11-26. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-11-29. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+
+- **Not yet:** 1, `task show`: a copy's holder prints no copy, offer, change, asks or state [in flight: change 23382].
 
 
 - **Not yet:** 1: `draft list`, `draft ready` and `draft not-ready`,

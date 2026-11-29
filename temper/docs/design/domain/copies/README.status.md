@@ -6,5 +6,5 @@
 - **Not yet:** 2, *Written by its holder's runs alone*, and 3, *Its assignment* and *Saved at each turn's end*: no holder is assigned or admitted to push [in flight: change 23361].
 - **Not yet:** 3, *Warm between turns*: a saved start rebuilds the workspace empty [in flight: change 23358].
 - **Not yet:** 3, *Finite, in conversation* and *Its participant*: jig runs no conversation ended by its result [in flight: change 23329].
-- **Not yet:** 4: no charter 17, and no template that starts nothing [in flight: change 23328].
-- **Not yet:** 5 and 6: no idle ask or live-copy cap, and `task show` reads no copy.
+- **Not yet:** 5, *Idle* and *Live copies*: no idle ask or live-copy cap [in flight: change 23383].
+- **Not yet:** 6, `task show`: it reads no copy [in flight: change 23382].
