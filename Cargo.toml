@@ -70,6 +70,7 @@ members = [
     "skein/examples/echo/shell",
     "skein/testing/skein-codegen",
     "skein/testing/skein-conformance",
+    "skein/testing/skein-process-fixture",
     "skein/testing/skein-browser",
     "skein/testing/skein-browser-rig",
     "skein/testing/skein-echo-client",
@@ -549,6 +550,7 @@ skein-shell = { path = "skein/crates/skein-shell" }
 skein-fail-stop = { path = "skein/crates/skein-fail-stop" }
 skein-sim = { path = "skein/crates/skein-sim" }
 skein-conformance = { path = "skein/testing/skein-conformance" }
+skein-process-fixture = { path = "skein/testing/skein-process-fixture" }
 skein-browser = { path = "skein/testing/skein-browser" }
 skein-browser-rig = { path = "skein/testing/skein-browser-rig" }
 skein-heap = { path = "skein/testing/skein-heap" }

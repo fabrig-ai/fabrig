@@ -25,7 +25,6 @@ skein-fake-peers 5
 skein-forge 2
 skein-forge-kit 1
 skein-forge-machine-world 1
-skein-io-world 1
 skein-oauth-world 1
 skein-tls-kit 9
 skein-ui 5
@@ -34,7 +33,6 @@ skein-ui-example-view 1
 skein-ui-example-view-codec 1
 skein-ui-text 4
 skein-ui-web 9
-skein-world-tests 1
 smith-agent-document 3
 smith-bench 45
 smith-bench-fixtures 10

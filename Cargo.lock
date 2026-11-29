@@ -3231,6 +3231,7 @@ dependencies = [
  "skein-fork",
  "skein-io",
  "skein-lib",
+ "skein-process-fixture",
  "skein-scratch",
  "skein-shell",
  "skein-world",
@@ -3802,11 +3803,11 @@ dependencies = [
 name = "skein-io-world"
 version = "0.0.0"
 dependencies = [
- "skein-fail-stop",
  "skein-fake-machine",
  "skein-heap",
  "skein-io",
  "skein-lib",
+ "skein-process-fixture",
  "skein-scratch",
  "skein-shell",
  "skein-sim",
@@ -4101,6 +4102,16 @@ dependencies = [
  "skein-sim-world",
  "skein-ui-web",
  "skein-world",
+]
+
+[[package]]
+name = "skein-process-fixture"
+version = "0.0.0"
+dependencies = [
+ "skein-fail-stop",
+ "skein-io",
+ "skein-lib",
+ "skein-shell",
 ]
 
 [[package]]
@@ -4470,6 +4481,7 @@ dependencies = [
  "skein-http",
  "skein-io",
  "skein-lib",
+ "skein-process-fixture",
  "skein-scratch",
  "skein-shell",
  "skein-sim",
