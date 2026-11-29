@@ -346,7 +346,8 @@ fn settling_holds_a_procedure_wake_until_the_next_start() {
         world.domain.core().tasks.task(task).expect("due procedure").phase,
         tasks::Phase::Active(tasks::Active::Due)
     );
-    assert!(world.domain.core_mut().take_due().is_none(), "a root cannot take held work");
+    let (now, wall) = world.clocks();
+    assert_ne!(engine::due(world.domain.engine(), now, wall, Admit::All), Some(core::Timer::Activate));
     world.restart(seed, false);
     assert!(world.procedure_inputs.len() > steps, "the next start steps it afresh");
 }

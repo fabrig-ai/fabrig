@@ -10,7 +10,21 @@ use jig_ops_domain_connectors::Connector;
 use jig_protocol_charter as charter;
 use skein_lib::{Env, Queue, ReplyTo};
 
-pub(crate) fn assignment(
+pub(crate) fn assemble(claimed: core::Claimed) -> jig_domain_hub_link::Event {
+    use jig_domain_hub_link::{Event, JobStart};
+    let core::Claimed { task, attempt, workspace, run } = claimed;
+    assert!(workspace.is_empty(), "ops has no workspace planner");
+    match run {
+        core::ClaimedRun::Agent { assignment, kinds, version, .. } => {
+            Event::Start { assignment, kinds, version, workstream: task }
+        }
+        core::ClaimedRun::Job { kind, spec, deadline, result, grants } => Event::StartJob {
+            job: JobStart { task, attempt, workstream: task, kind, spec, deadline, result, grants, workspace: None },
+        },
+    }
+}
+
+pub(crate) fn encode_assignment(
     domain: &Domain,
     env: &Env<Limits>,
     assignment: &jig_domain_hub_link::Assignment,

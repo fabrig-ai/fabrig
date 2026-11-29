@@ -468,9 +468,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::RunGuides { .. }
         | core::Event::Tasks(_)
         | core::Event::StartRecurring { .. }
-        | core::Event::WorkspacePrepared { .. }
-        | core::Event::ClaimPrepared { .. }
-        | core::Event::ClaimRefused { .. }
         | core::Event::ConnectorRepair { .. }
         | core::Event::PersonTask { .. }
         | core::Event::Period { .. }
@@ -481,7 +478,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::AnswerPayload { .. }
         | core::Event::AcceptedTurn { .. }
         | core::Event::RefusedPayload { .. }
-        | core::Event::Activate { .. }
         | core::Event::NamedAnswer { .. }
         | core::Event::SubscribeTopic { .. }
         | core::Event::NamedAction { .. }

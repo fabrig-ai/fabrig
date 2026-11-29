@@ -880,13 +880,20 @@ fn released_it_passes_the_question_up() {
 #[test]
 fn a_question_from_another_task_names_the_enabled_route() {
     let (mut world, requester, change, _) = up_world(None);
+    let before = world.answers.len();
     call(
         &mut world,
         &requester,
         CALL + 1,
         engine::Tool::Message { target: change, form: engine::MessageForm::Question, words: QUESTION.into() },
     );
-    let question = live_task(&world, requester.task).questions[0].number;
+    let question = world.answers[before..]
+        .iter()
+        .find_map(|answer| match answer {
+            engine::CallAnswer::Sent { message } => Some(*message),
+            _ => None,
+        })
+        .expect("the call sent a question");
     for _ in 0..TICKS {
         world.tick();
         if !replies(&world, requester.task, change).is_empty() {
@@ -1469,7 +1476,8 @@ fn a_change_sends_batch_one_feedback_once_after_a_restart() {
     assert_eq!(saved[0].words.as_ref(), expected.as_bytes());
     assert_eq!(replies(&world, producer.task, change)[0].words.as_ref(), REPORT_IN_FINISH);
     assert_eq!(replies(&world, requester.task, change), [] as [&tasks::Word; 0]);
-    world.restart_same();
+    // Keep the saved reply, but lose any live forge calls at this cut.
+    world.crash_restart(world.store.header().commits);
     world.advance_ticks(TICKS);
     let replies = replies(&world, requester.task, change);
     assert_eq!(replies.len(), 1, "the saved reply is sent exactly once");

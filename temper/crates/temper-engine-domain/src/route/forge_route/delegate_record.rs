@@ -25,6 +25,37 @@ pub(super) fn is_release(domain: &Domain, task: u64) -> bool {
     }
 }
 
+/// Save the connector's release in the task release decision, before any activation
+/// (temper/docs/design/domain/root.md, 4.1).
+pub(super) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) -> bool {
+    if !is_release(domain, task) {
+        return false;
+    }
+    let record = domain.engine.core().tasks.task(task).expect("released task");
+    let release = forge::TaskRelease {
+        revision: record.revisions.hold,
+        at: record.phase_since,
+        measure: record.due_reason == tasks::Why::Measured,
+    };
+    super::close::retire_on_release(domain, env, decision, task);
+    if let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) {
+        let key = (task, step);
+        if let Some(pending) = domain.forge_delegating.get_mut(&key) {
+            pending.released = true;
+        } else {
+            domain
+                .forge_delegating
+                .insert(
+                    key,
+                    super::ChangeStep { delegate: None, relayed: None, refusal: None, released: true, passing: None },
+                )
+                .expect("one release per change step");
+        }
+    }
+    super::super::forge_event(domain, env, decision, forge::Event::ReleaseChange { task, release: Some(release) });
+    true
+}
+
 /// Defer this activation only while its historical terminal is being read.
 pub(crate) fn start(
     domain: &mut Domain,
@@ -34,31 +65,11 @@ pub(crate) fn start(
 ) -> bool {
     let task = context.task;
     let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) else { return false };
-    let released = is_release(domain, task);
-    if released {
-        super::close::retire_on_release(domain, env, decision, task);
-        domain
-            .forge_delegating
-            .insert(
-                (task, step),
-                super::ChangeStep { delegate: None, relayed: None, refusal: None, released: true, passing: None },
-            )
-            .expect("one release per change step");
-        let record = domain.engine.core().tasks.task(task).expect("released task");
-        super::super::forge_event(
-            domain,
-            env,
-            decision,
-            forge::Event::ReleaseChange {
-                task,
-                release: Some(forge::TaskRelease {
-                    revision: record.revisions.hold,
-                    at: record.phase_since,
-                    measure: record.due_reason == tasks::Why::Measured,
-                }),
-            },
-        );
-    }
+    let released = release(domain, env, decision, task)
+        || match domain.forge_delegating.get(&(task, step)) {
+            Some(pending) => pending.released,
+            None => false,
+        };
     let Some(row) = domain.forge.change(task) else { return false };
     let Some((child, kind)) = row.delegate else { return false };
     let mut stale_question = false;

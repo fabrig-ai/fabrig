@@ -30,6 +30,7 @@ fn world() -> World {
     );
     // Immediate peer replies and deadline-driven waits avoid polling between decisions.
     world.tick_interval = Duration::ZERO;
+    world.pace_forge_resume_on_tick();
     world.fake_env.limits.latency_min = Duration::ZERO;
     world.fake_env.limits.latency_max = Duration::ZERO;
     world.adopt();

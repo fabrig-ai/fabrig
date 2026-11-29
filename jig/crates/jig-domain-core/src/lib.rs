@@ -121,9 +121,9 @@ pub use crate::{
         tasks_authority,
     },
     vocabulary::{
-        Ask, Assignment, Carried, CoreBriefBudgets, EscalationChoice, Event, Held, HoldingsRefusal, Limits, LinkNow,
-        NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request, RetentionLimits, StepRefusal,
-        Timer, ToolKind, WatchRefusal, Write,
+        Ask, Assignment, Carried, Claimed, ClaimedRun, CoreBriefBudgets, EscalationChoice, Event, Held,
+        HoldingsRefusal, Limits, LinkNow, NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request,
+        RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
     },
 };
 
@@ -258,7 +258,8 @@ pub struct Core {
     /// Plans awaited and completed briefs, one per live preparation.
     pub(crate) brief_sections: Map<u64, routing::run::briefs::Sections>,
     pub(crate) workspace_credentials: Map<u64, Box<[u32]>>,
-    pub(crate) job_workspaces: Map<u64, Box<[u8]>>,
+    pub(crate) preparation_attempts: Map<u64, u64>,
+    pub(crate) brief_workspaces: Map<u64, routing::run::briefs::Workspace>,
     /// Recent transcript windows for runs being prepared.
     pub transcripts: Map<u64, Transcript>,
     /// Current durable claim evidence.
@@ -270,9 +271,9 @@ pub struct Core {
     /// Restored claims not yet reported by a host.
     pub(crate) unreported_restored: Map<u64, u64>,
     /// Claims awaiting completion of their route: attempt and prepared offered kinds.
-    pub claiming: Map<u64, PendingClaim>,
-    /// Child work due to activation.
-    pub(crate) due: Queue<Box<tasks::RunContext>>,
+    pub(crate) claiming: Map<u64, routing::run::claim::Pending>,
+    /// Due task numbers. A deferred cold notes read waits for load room.
+    pub(crate) due: Map<u64, bool>,
     /// Host adoption events held through startup.
     pub(crate) adopted: Queue<fleet::Event>,
     /// The task hub.
@@ -307,16 +308,6 @@ fn assert_connector_registry(connectors: &[u16]) {
 }
 
 mod inspect;
-
-/// The assignment waiting for the application to claim its prepared run.
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub struct PendingClaim {
-    pub attempt: u64,
-    pub offered: tasks::Reasons,
-    pub session_end: Option<tasks::SessionEnd>,
-    pub fresh: Option<tasks::Fresh>,
-    pub sources: Option<tasks::ClaimSources>,
-}
 
 impl Core {
     /// The kept project name for a root's read context (domain/model.md, 6.1).
@@ -526,14 +517,15 @@ impl Core {
             contexts: Map::with_capacity(limits.tasks.tasks),
             brief_sections: Map::with_capacity(limits.tasks.tasks),
             workspace_credentials: Map::with_capacity(limits.tasks.tasks),
-            job_workspaces: Map::with_capacity(limits.tasks.tasks),
+            preparation_attempts: Map::with_capacity(limits.tasks.tasks),
+            brief_workspaces: Map::with_capacity(limits.tasks.tasks),
             transcripts: Map::with_capacity(limits.tasks.tasks),
             proofs: Map::with_capacity(limits.tasks.tasks),
             replaced: Map::with_capacity(limits.tasks.tasks),
             restoring_proofs: Map::with_capacity(limits.tasks.tasks),
             unreported_restored: Map::with_capacity(limits.tasks.tasks),
             claiming: Map::with_capacity(limits.tasks.tasks),
-            due: Queue::uncapped(),
+            due: Map::with_capacity(limits.tasks.tasks),
             adopted: Queue::uncapped(),
             tasks: {
                 let mut tasks = tasks::Domain::new(
