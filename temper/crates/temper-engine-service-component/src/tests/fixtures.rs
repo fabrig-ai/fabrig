@@ -10,8 +10,6 @@ pub const DIALECT: u32 = 3;
 
 const FIRST_START_WALL: skein_lib::Wall = skein_lib::Wall::from_nanos(1);
 
-// The stock catalogue holds twelve charters.
-// The closer procedure and close job make seventeen executor places in both limits.
 pub const ENGINE: &[u8] = br#"{
 "hosts": {
 "listener": [{"in_process": "workers"}]

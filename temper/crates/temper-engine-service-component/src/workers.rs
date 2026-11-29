@@ -625,7 +625,7 @@ fn derived_limits(settings: &crate::settings::Engine) -> Option<kit::Limits> {
         name: link.name,
         secret: link.secret,
         items: u32::try_from(wire::Items::encoded_bound(&wire)?).ok()?,
-        left: u32::try_from(wire::Left::encoded_bound(&wire)?).ok()?,
+        left: largest.left,
         saved: u32::try_from(wire::Saved::encoded_bound(&wire)?).ok()?,
         evidence: u32::try_from(hub.delivery_evidence_bytes).ok()?,
         resource: u32::try_from(wire::Preparation::encoded_bound(&wire)?).ok()?,

@@ -1,4 +1,8 @@
 //! The small engine figures used by typed worlds.
+
+// The stock ceiling holds twelve charters, four procedures, four jobs and three roles.
+const STOCK_EXECUTORS: u64 = 23;
+
 #[must_use]
 pub fn over(base: &jig_protocol_config::Limits) -> jig_protocol_config::Limits {
     over_keeping_job_bounds(base, false)
@@ -12,7 +16,7 @@ pub fn over_keeping_job_bounds(
 ) -> jig_protocol_config::Limits {
     let mut rows = skein_lib::List::with_capacity(21);
     for (name, value) in [
-        (b"authority.executors".as_slice(), 22),
+        (b"authority.executors".as_slice(), STOCK_EXECUTORS),
         (b"authority.grants".as_slice(), 16),
         (b"core.call_answer_bytes".as_slice(), 2048),
         (b"core.policy_bytes".as_slice(), 8192),
@@ -26,7 +30,7 @@ pub fn over_keeping_job_bounds(
         (b"people.words".as_slice(), 512),
         (b"tasks.authority_bytes".as_slice(), 64),
         (b"tasks.charters".as_slice(), 13),
-        (b"tasks.executor_kinds".as_slice(), 22),
+        (b"tasks.executor_kinds".as_slice(), STOCK_EXECUTORS),
         (b"tasks.hold_bytes".as_slice(), 64),
         (b"tasks.inbox_bytes".as_slice(), 4096),
         (b"tasks.message_bytes".as_slice(), 512),
