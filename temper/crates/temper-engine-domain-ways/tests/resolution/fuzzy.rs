@@ -28,7 +28,13 @@ fn judged_way_records_resolve_twice_and_round_trip() {
         let question_word = if questions == Questions::Up { "up" } else { "none" };
         let class = if rng.chance(500) { "ask" } else { "decide" };
         let gates = if path_only { "[]" } else { "[\"review\"]" };
-        let way_text = PROJECT.replace("[tasks.change]", &format!("[tasks.change]\nquestions = \"{question_word}\""));
+        let priority = rng.chance(500).then(|| u32::try_from(rng.below(1_u64 << 32)).unwrap());
+        let mut way_text =
+            PROJECT.replace("[tasks.change]", &format!("[tasks.change]\nquestions = \"{question_word}\""));
+        if let Some(priority) = priority {
+            way_text =
+                way_text.replace("holds = [\"branch\"]", &format!("holds = [\"branch\"]\npriority = {priority}"));
+        }
         let reaches = format!(
             "[reaches]\nwording = \"{class}\"\n[[reaches.narrow]]\nkind = \"findings\"\nwords = \"repair {seed}\"\nclass = \"decide\"\n"
         );
@@ -76,6 +82,7 @@ contract = "verdict"
         let models = text(&recipe(&work, b"goal").parameters, RECIPE_LLM);
         assert_eq!(read_llm(models).as_ref(), Ok(expected), "seed {seed}");
         assert_eq!(write_llm(expected).as_ref(), models, "seed {seed}");
+        assert_eq!(recipe(&work, b"goal").template.tracked, priority.or(room.shapes[2].tracked), "seed {seed}");
         let classes = text(&work.recipes.parameters, WORK_CLASSES);
         let expected_classes = way.reaches.as_ref().unwrap();
         assert_eq!(read_classes(classes).as_ref(), Ok(expected_classes), "seed {seed}");

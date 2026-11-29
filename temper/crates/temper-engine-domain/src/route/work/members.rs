@@ -1,6 +1,8 @@
 //! Make a creation from a work's held recipe (temper/docs/design/domain/ways/README.md, 3 and 6).
 use super::{Command, Domain, Refusal, Requester, Start, core, forge, people, tasks, words};
 use alloc::boxed::Box;
+use jig_domain_authority::deadline_after;
+use skein_lib::{Decimal, Wall, bytes};
 use tasks::{Recipe, RecipeCharter, RecipeExecutor, Recipes};
 use temper_engine_domain_ways::Unresolved;
 use temper_engine_domain_ways::work::{
@@ -15,7 +17,13 @@ pub(crate) struct Making<'a> {
     pub requester: Requester,
 }
 
-pub(crate) fn make(domain: &Domain, task: u64, recipe: Option<&[u8]>, values: Making<'_>) -> Result<Member, Refusal> {
+pub(crate) fn make(
+    domain: &Domain,
+    wall: Wall,
+    task: u64,
+    recipe: Option<&[u8]>,
+    values: Making<'_>,
+) -> Result<Member, Refusal> {
     let Making { call, requester } = values;
     let engine = domain.engine.core();
     let row = domain.tasks().task(task).ok_or(Refusal::Core(people::Refusal::Unknown))?;
@@ -45,11 +53,12 @@ pub(crate) fn make(domain: &Domain, task: u64, recipe: Option<&[u8]>, values: Ma
             call.command,
         )?
     };
-    fill(domain, requester, Some(task), recipes, recipe, call)
+    fill(domain, wall, requester, Some(task), recipes, recipe, call)
 }
 
 pub(super) fn fill(
     domain: &Domain,
+    wall: Wall,
     requester: Requester,
     parent: Option<u64>,
     recipes: &Recipes,
@@ -62,11 +71,8 @@ pub(super) fn fill(
         None => recipes.revision,
     };
     let executor = executor(domain, call.project, charter_revision, recipe, charter.as_ref())?;
-    let from = match requester {
-        Requester::Person(_) => parent,
-        Requester::Task(task) => Some(task),
-    };
-    let (authority, budget) = authority(domain, requester, from, recipe, call)?;
+    let (authority, budget, deadline_task) = authority(domain, requester, parent, recipe, call)?;
+    let bound = authority.budget.deadline;
     let engine = domain.engine.core();
     let charter_settings =
         if let tasks::Executor::Agent { charter } = executor { engine.charter(charter) } else { None };
@@ -81,10 +87,71 @@ pub(super) fn fill(
         models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
     };
     let parameters = parameters(domain, recipe, call)?;
-    Ok(work::fill(
+    let member = work::fill(
         recipe,
         MemberValues { call, charter, executor, authority, budget, llm, ignored, parameters, first: parent.is_none() },
-    ))
+    );
+    if let Some(bound) = bound {
+        let person_start = match requester {
+            Requester::Person(_) => parent.is_none(),
+            Requester::Task(_) => false,
+        };
+        check_deadline(&recipes.name, &recipe.name, &member.delegate, wall, bound, deadline_task, person_start)?;
+    }
+    Ok(member)
+}
+
+fn check_deadline(
+    way: &[u8],
+    recipe: &[u8],
+    member: &core::Delegate,
+    wall: Wall,
+    bound: Wall,
+    deadline_task: Option<u64>,
+    person_start: bool,
+) -> Result<(), Refusal> {
+    let asked = match member.deadline {
+        tasks::Deadline::Named => member.authority.budget.deadline,
+        tasks::Deadline::Span(span) => Some(deadline_after(wall, span)),
+    };
+    if let Some(at) = asked
+        && at <= bound
+    {
+        return Ok(());
+    }
+    let asked_wall;
+    let asked = if let Some(at) = asked {
+        asked_wall = at.utc_second();
+        asked_wall.as_slice()
+    } else {
+        b"no deadline"
+    };
+    let number;
+    let [holder, number, ends]: [&[u8]; 3] = if let Some(task) = deadline_task {
+        number = Decimal::of(task);
+        [b", when task ", number.as_bytes(), b" ends"]
+    } else {
+        [b", the latest your role allows", b"", b""]
+    };
+    let remedy = if person_start {
+        b"; start it with --deadline no later than that".as_slice()
+    } else {
+        b"; its recipe's deadline must end by then"
+    };
+    Err(Refusal::Words(bytes::concat(&[
+        b"deadline: way `",
+        way,
+        b"`'s `",
+        recipe,
+        b"` asks ",
+        asked,
+        b", later than ",
+        &bound.utc_second(),
+        holder,
+        number,
+        ends,
+        remedy,
+    ])))
 }
 
 fn executor(
@@ -141,24 +208,33 @@ fn authority(
     parent: Option<u64>,
     recipe: &Recipe,
     call: &Start,
-) -> Result<(tasks::Authority, people::Budget), Refusal> {
+) -> Result<(tasks::Authority, people::Budget, Option<u64>), Refusal> {
     let engine = domain.engine.core();
-    let mut authority = match requester {
+    let (mut authority, deadline_task) = match requester {
         Requester::Person(person) => {
-            match engine.creating_offer(call.project, person, domain.limits.tasks.tree_tasks) {
+            let mut offered = match engine.creating_offer(call.project, person, domain.limits.tasks.tree_tasks) {
                 Ok(offer) => core::task_authority(&offer),
                 Err(why) => return Err(Refusal::Core(why)),
+            };
+            let mut deadline_task = None;
+            if let Some(task) = parent {
+                let parent = parent_authority(domain.tasks(), task)?;
+                offered.delegation.depth = offered.delegation.depth.min(parent.delegation.depth);
+                offered.delegation.tasks = offered.delegation.tasks.min(parent.delegation.tasks);
+                // Jig checks a party delegate against both. Only a given deadline takes this bound.
+                if let Some(at) = parent.budget.deadline
+                    && at <= offered.budget.deadline.unwrap_or(at)
+                {
+                    offered.budget.deadline = Some(at);
+                    deadline_task = Some(task);
+                }
             }
+            (offered, deadline_task)
         }
-        Requester::Task(_) => parent_authority(domain.tasks(), parent.expect("task requester"))?,
+        Requester::Task(task) => (parent_authority(domain.tasks(), task)?, Some(task)),
     };
-    if let (Requester::Person(_), Some(parent)) = (requester, parent) {
-        let parent = parent_authority(domain.tasks(), parent)?;
-        authority.delegation.depth = authority.delegation.depth.min(parent.delegation.depth);
-        authority.delegation.tasks = authority.delegation.tasks.min(parent.delegation.tasks);
-    }
     let budget = budget(&mut authority, recipe, call.values.budget);
-    Ok((authority, budget))
+    Ok((authority, budget, deadline_task))
 }
 
 fn parent_authority(tasks: &tasks::Domain, task: u64) -> Result<tasks::Authority, Refusal> {

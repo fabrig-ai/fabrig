@@ -132,10 +132,10 @@ fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: 
 }
 
 fn nested() -> (World, engine::Assignment) {
-    nested_with(NESTED)
+    nested_with(NESTED, None)
 }
 
-fn nested_with(way: &[u8]) -> (World, engine::Assignment) {
+fn nested_with(way: &[u8], deadline: Option<Wall>) -> (World, engine::Assignment) {
     let mut world = method_world(
         unadopted(),
         &[
@@ -149,6 +149,7 @@ fn nested_with(way: &[u8]) -> (World, engine::Assignment) {
     worker(&mut world);
     let mut request = call(Command::Goal, None);
     request.values.budget = Some(tasks::TemplateBudget::Amount(190_000));
+    request.values.deadline = deadline.map(WorkDeadline::At);
     let (parent, _, _) = started(start(&mut world, 151, request), b"nest");
     let parent = assigned(&mut world, parent);
     (world, parent)
@@ -212,6 +213,35 @@ fn a_milestone_goal_changes_by_its_only_change_recipe() {
         no_parameter(parameters, 14);
     }
     assert_eq!(live_task(&world, made[1].task).dependencies.as_ref(), &[made[0].task]);
+    world.oracle_settle();
+}
+
+#[test]
+fn way_tools_refuse_recipe_deadlines_past_their_parent() {
+    // Both the inner goal and the change into its parent ask for five minutes.
+    let way =
+        std::str::from_utf8(NESTED).unwrap().replace("into = \"parent\"\n", "into = \"parent\"\ndeadline = 300\n");
+    let (mut world, run) = nested_with(way.as_bytes(), Some(CEILING));
+    let before = world.root.deployment().tasks;
+    let first_call = Time::from_nanos(EARLIER.as_nanos());
+    for (number, recipe, tool, at, asked) in [
+        (91, "inner", goal_tool(Some(b"inner"), false), first_call, "1970-01-01T00:05:30Z"),
+        (
+            92,
+            "change",
+            one_change(change(Some(b"change"))),
+            first_call.saturating_add(Duration::from_secs(1)),
+            "1970-01-01T00:05:31Z",
+        ),
+    ] {
+        world.advance_to(at);
+        let parent = run.task;
+        let words = format!(
+            "deadline: way `nest`'s `{recipe}` asks {asked}, later than 1970-01-01T00:02:00Z, when task {parent} ends; its recipe's deadline must end by then"
+        );
+        refused_tool(&mut world, &run, number, tool, words.as_bytes());
+        assert_eq!(world.root.deployment().tasks, before, "the refused tool call makes no task");
+    }
     world.oracle_settle();
 }
 
@@ -347,7 +377,7 @@ fn assert_lens(world: &mut World, change: u64, mut at: usize) {
 fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
     let way = modelled_way();
     for into_parent in [true, false] {
-        let (mut world, run) = nested_with(way.as_bytes());
+        let (mut world, run) = nested_with(way.as_bytes(), None);
         let (goal, base, recipe) = if into_parent {
             let child = delegated(&mut world, &run, 91, goal_tool(None, false));
             (assigned(&mut world, child), format!("temper/{}/g{}", run.task, run.task), b"inner".as_slice())
@@ -451,7 +481,7 @@ fn recipe_names_are_refused_outside_a_work() {
 fn a_change_tool_uses_way_agent_models_and_can_replace_the_producer() {
     let way = modelled_way();
     for (requested, expected) in [(None, model_at(1)), (Some(model_at(4)), model_at(4))] {
-        let (mut world, run) = nested_with(way.as_bytes());
+        let (mut world, run) = nested_with(way.as_bytes(), None);
         let change = delegated(
             &mut world,
             &run,

@@ -8,8 +8,8 @@
 use jig_domain_tasks::Reasons;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
-    AgentCharter, Approval, ContractKind, Edge, Executor, Freshness, Into, Landing, Questions, Recipe, Wake, read_way,
-    stock_defaults, stock_ways,
+    AgentCharter, Approval, ContractKind, Edge, Executor, Fault, Freshness, Into, Landing, Questions, Recipe, Wake,
+    read_way, stock_defaults, stock_ways,
 };
 
 const BASE: &str = "headline = 'Fast'\nstart = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\n";
@@ -151,7 +151,7 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!(way.tasks.as_ref(), [bare(b"build", agent(b"implementer"))]);
     assert_eq!(way.line, None);
     let text = format!(
-        "line = '{}'\n{}budget = 184467440737095516.15\ndeadline = 31536000\npriority = 0\n",
+        "line = '{}'\n{}budget = 184467440737095516.15\ndeadline = 31536000\npriority = 0\ntracked = true\n",
         "z".repeat(480),
         BASE.replace("'Fast'", &format!("'{}'", "é".repeat(60)))
     );
@@ -160,6 +160,52 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!((recipe.budget, recipe.deadline, recipe.priority), (Some(u64::MAX), Some(31_536_000), Some(0)));
     assert_eq!(limit.headline.len(), 120);
     assert_eq!(limit.line.as_deref().unwrap().len(), 480);
+}
+
+#[test]
+fn priority_is_read_only_for_tracked_recipes() {
+    for (name, text, expected) in [
+        (
+            b"fast".as_slice(),
+            [BASE, "priority = 0\n"].concat(),
+            Fault {
+                path: b".temper/ways/fast.toml".as_slice().into(),
+                line: 5,
+                why: b"`priority`: only tracked work has a priority; `build` isn't tracked".as_slice().into(),
+            },
+        ),
+        (
+            b"fast".as_slice(),
+            "headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\ntracked = false\npriority = 9\n".to_owned(),
+            Fault {
+                path: b".temper/ways/fast.toml".as_slice().into(),
+                line: 6,
+                why: b"`priority`: only tracked work has a priority; `review` isn't tracked".as_slice().into(),
+            },
+        ),
+        (
+            b"hotfix".as_slice(),
+            "headline = 'Hotfix'\nstart = 'ship'\n[tasks.ship]\nexecutor = 'change'\nproducer = 'build'\npriority = 2\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n".to_owned(),
+            Fault {
+                path: b".temper/ways/hotfix.toml".as_slice().into(),
+                line: 6,
+                why: b"`priority`: this temper-engine orders a change by its goal's priority".as_slice().into(),
+            },
+        ),
+    ] {
+        assert_eq!(read_way(name, text.as_bytes()).unwrap_err().as_ref(), [expected]);
+    }
+    let way = read_way(
+        b"fast",
+        b"headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\npriority = 0\ntracked = true\n[tasks.build]\nexecutor = { agent = 'implementer' }\npriority = 9\nholds = ['branch']\n[tasks.collect]\nexecutor = 'gathering'\npriority = 4294967295\ngathers = 'build'\n",
+    )
+    .unwrap();
+    for (name, priority, tracked) in
+        [(b"review".as_slice(), 0, Some(true)), (b"build", 9, None), (b"collect", u32::MAX, None)]
+    {
+        let row = task(&way.tasks, name);
+        assert_eq!((row.priority, row.tracked), (Some(priority), tracked));
+    }
 }
 
 #[test]

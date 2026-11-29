@@ -39,6 +39,13 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
                 crate::way_llm::refuse_later(file, raw);
             }
         }
+        if recipe.priority.is_some()
+            && !recipe.is_tracked()
+            && let Executor::Agent { .. } | Executor::Person = recipe.executor
+        {
+            let why = bytes::concat(&[b"only tracked work has a priority; `", &recipe.name, b"` isn't tracked"]);
+            file.faults.add(file.at(table, b"priority"), member(b"priority", &why));
+        }
         check_procedure(file, way, table, recipe);
         for edge in recipe.delegates.as_deref().unwrap_or_default() {
             let delegates = file.table_at(table, b"delegates").expect("the recipe has a delegates table");

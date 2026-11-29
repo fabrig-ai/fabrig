@@ -839,7 +839,7 @@ mod fuzzy {
         for seed in 0..SEEDS {
             let mut rng = Rng::new(seed);
             let good = format!(
-                "{}budget = {}.5\ndeadline = 60\npriority = 0\nwakes = ['words']\nconversation = false\n",
+                "{}budget = {}.5\ndeadline = 60\npriority = 0\nwakes = ['words']\nconversation = false\ntracked = true\n",
                 ways::BASE,
                 rng.below(100_000)
             );
@@ -851,6 +851,12 @@ mod fuzzy {
                 &[
                     ("deadline = 60", "deadline = 59", 6, "`deadline`: whole seconds from 60 to 31,536,000"),
                     ("priority = 0", "priority = -1", 7, "`priority`: a whole number from 0 to 4,294,967,295"),
+                    (
+                        "tracked = true",
+                        "tracked = false",
+                        7,
+                        "`priority`: only tracked work has a priority; `build` isn't tracked",
+                    ),
                     ("wakes = ['words']", "wakes = ['words', 'words']", 8, "`wakes` names `words` twice"),
                     ("conversation = false", "conversation = 2", 9, "`conversation`: a boolean"),
                     ("start = 'build'", "start = 'other'", 2, "`start` names `other`, which is no recipe of this way"),

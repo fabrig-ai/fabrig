@@ -193,7 +193,7 @@ pub(super) fn member(
     let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
     let values = work::Making { call: &call, requester: work::Requester::Task(task) };
-    match work::make(domain, task, recipe, values) {
+    match work::make(domain, env.wall, task, recipe, values) {
         Ok(mut member) => {
             member.delegate.spec.asks = agreed;
             Ok(member.delegate)

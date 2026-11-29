@@ -3,7 +3,6 @@
 2026-11-29. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
 
 - **Design lags:**
-  - 2: a recipe's priority and deadline are held to jig's admission alone, not yet to the template's and the policy's bounds, W7's.
   - 2: `holds = ["copy"]`, `offers` and `producer = "handed"` are refused by name until [pair.md](pair.md)'s goal (`../protocol/way-file.md`, 3.2).
   - 2, 3: a gate's `lens`, `advisory` and `freshness` are refused by name, W8's (`../protocol/way-file.md`, 3.2). `share` is refused, W12's: `../domain/landing.md`, section 4.1 takes waiting units in order up to the project's `batch`, whatever their work, and `../domain/forge/queues.md` orders changes by their goal's priority, not a change's own.
   - 3: `../domain/milestones.md`, sections 1 and 3, and jig's `domain/tasks/gatherings.md`: a gathering holds no branch and concludes once its last task ends; `../domain/forge/updates.md`, section 1: a catch-up is made only by its requester's call. `holds` on a gathering and `catch_up` are refused, W13's.
