@@ -31,7 +31,10 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("holds = ['copy']", "`holds`: this temper-engine reads no copy holding in a way"),
         ("holds = ['branch', 'branch']", "`holds`: `[]` or `[\"branch\"]`"),
         ("offers = 'build'", "`offers`: this temper-engine reads no `offers` in a way"),
-        ("share = true", "`share`: this temper-engine reads no `share` in a way"),
+        (
+            "share = { alone = true }",
+            "`share`: only a change or an agent holding a branch has this member; `build` is an agent",
+        ),
         ("catch_up = true", "`catch_up`: this temper-engine reads no `catch_up` in a way"),
         ("bogus = true", "unknown key `bogus`"),
         ("conversation = 'yes'", "`conversation`: a boolean"),
@@ -48,7 +51,7 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("delegates = { build = { atmost = 1 } }", "unknown key `atmost`"),
     ];
     let appended = cases.map(|(member, why)| (format!("{BASE}{member}\n"), 5, why));
-    for (source, at, why) in appended.into_iter().chain(gate_faults()) {
+    for (source, at, why) in appended.into_iter().chain(gate_faults()).chain(share_faults()) {
         only_fault(&project(source.as_bytes()), (WAY, at, why));
     }
     let mut nine = BASE.to_owned();
@@ -91,6 +94,84 @@ fn way_file_faults_pin_the_member_and_its_line() {
     ] {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
+}
+
+fn share_faults() -> Vec<(String, u32, &'static str)> {
+    const ALONE: &str = "`share`: `alone` lands on its own; `with` and `at_most` share a landing";
+    const COUNT: &str = "`at_most`: a whole number from 1 to 65,535";
+    const NAMES: &str = "`with`: an array of 1 to 16 distinct way names";
+    let seventeen = (0..17_u32).map(|i| format!("'way-{i}'")).collect::<Vec<_>>().join(", ");
+    let mut cases: Vec<_> = [
+        ("{}".to_owned(), "`share`: a nonempty table"),
+        ("true".to_owned(), "`share`: a share table"),
+        ("{ alone = 'yes' }".to_owned(), "`alone`: a boolean"),
+        ("{ alone = true, with = ['fast'] }".to_owned(), ALONE),
+        ("{ alone = true, at_most = 2 }".to_owned(), ALONE),
+        ("{ with = ['fast', 'fast'] }".to_owned(), "`with` names `fast` twice"),
+        ("{ with = [] }".to_owned(), NAMES),
+        (format!("{{ with = [{seventeen}] }}"), NAMES),
+        (
+            "{ with = ['Hotfix'] }".to_owned(),
+            "`Hotfix` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter",
+        ),
+        ("{ at_most = 0 }".to_owned(), COUNT),
+        ("{ at_most = 65536 }".to_owned(), COUNT),
+        ("{ combine = 'rebase' }".to_owned(), "`combine`: `merge` or `squash`"),
+        ("{ other = true }".to_owned(), "unknown key `other`"),
+    ]
+    .map(|(value, why)| (format!("{BASE}holds = ['branch']\nshare = {value}\n"), 6, why))
+    .into();
+    cases.extend([
+        (
+            format!("{BASE}[tasks.person]\nexecutor = 'person'\nshare = {{ alone = true }}\n"),
+            7,
+            "`share`: only a change or an agent holding a branch has this member; `person` is a person",
+        ),
+        (
+            format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\nshare = {{ alone = true }}\n"),
+            8,
+            "`share`: only a change or an agent holding a branch has this member; `gather` is a gathering",
+        ),
+        (
+            "headline = 'Fast'\nstart = 'change'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n[tasks.change]\nexecutor = 'change'\nproducer = 'build'\npriority = 4294967296\n".to_owned(),
+            9,
+            "`priority`: a whole number from 0 to 4,294,967,295",
+        ),
+    ]);
+    cases
+}
+
+#[test]
+fn share_links_follow_charter_links_and_use_the_tree() {
+    let body = format!(
+        "{BASE}holds = ['branch']\n[tasks.build.share]\nwith = [\n  'fast',\n  'nightly',\n  'unlisted',\n  'dusk',\n]\n[tasks.later]\nexecutor = {{ agent = 'absent' }}\n"
+    );
+    let mut tree = project(body.as_bytes());
+    tree.file(OFFERS, b"offer = ['fast']\n");
+    tree.file(".temper/ways/unlisted.toml", BASE.as_bytes());
+    let (reading, _) = tree.read(FILE_BYTES);
+    let verdict = reading.judge(Home::Here, &deployment());
+    assert_eq!(
+        verdict.faults.as_ref(),
+        [
+            Fault {
+                path: WAY.as_bytes().into(),
+                line: 14,
+                why: b"`absent` has no file: .temper/charters/absent.md".as_slice().into()
+            },
+            Fault {
+                path: WAY.as_bytes().into(),
+                line: 9,
+                why: b"`share.with` names `nightly`, which has no file: .temper/ways/nightly.toml".as_slice().into()
+            },
+            Fault {
+                path: WAY.as_bytes().into(),
+                line: 11,
+                why: b"`share.with` names `dusk`, which has no file: .temper/ways/dusk.toml".as_slice().into()
+            },
+        ],
+    );
+    assert_eq!(verdict.more, 0);
 }
 
 #[test]

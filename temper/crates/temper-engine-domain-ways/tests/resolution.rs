@@ -269,6 +269,8 @@ freshness = "clean"
                 lens: None,
             }]),
             rules: Box::default(),
+            priority: None,
+            share: None,
         }
     );
     for (agent, number) in [(b"build".as_slice(), IMPLEMENTER), (b"review", REVIEWER)] {

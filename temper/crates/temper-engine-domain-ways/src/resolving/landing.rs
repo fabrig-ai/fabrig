@@ -86,6 +86,8 @@ pub(super) fn resolve(
         landing,
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),
+        priority: None,
+        share: None,
     })
 }
 

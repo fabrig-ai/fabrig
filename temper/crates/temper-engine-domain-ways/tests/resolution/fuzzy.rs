@@ -172,6 +172,8 @@ contract = "verdict"
                 approvals: Box::new([approval]),
                 gates: Box::new([name(b"review")]),
             }]),
+            priority: None,
+            share: None,
         }
     };
     Case {

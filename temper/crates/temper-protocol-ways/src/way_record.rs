@@ -2,11 +2,12 @@
 use crate::way_landing::{freshness, into, landing_fields, lens, patterns, questions, require_landing_fields};
 use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
-use crate::way_recipe::gate_names;
+use crate::way_recipe::{gate_names, priority};
+use crate::way_share::{self, Source};
 use crate::way_toml::{File, line};
 use crate::{
-    Approval, CharterScope, Fault, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, WayChange,
-    WayGate, WayRule,
+    Approval, CharterScope, Combine, Fault, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, Share,
+    WayChange, WayGate, WayRule,
 };
 use alloc::boxed::Box;
 use skein_lib::{Buffer, Decimal, List, Set, bytes};
@@ -41,7 +42,10 @@ pub fn read_change(text: &[u8]) -> Result<WayChange, Box<[Fault]>> {
 
 fn extract(file: &mut File) -> Option<WayChange> {
     let root = file.doc.root();
-    file.record_keys(root, &[b"into", b"questions", b"producer", b"landing", b"gates", b"rules"]);
+    file.record_keys(
+        root,
+        &[b"into", b"questions", b"producer", b"landing", b"gates", b"rules", b"priority", b"share"],
+    );
     let into = if let Some(raw) = file.required(root, b"into", 0) { into(file, raw) } else { None };
     let questions = if let Some(raw) = file.required(root, b"questions", 0) { questions(file, raw) } else { None };
     let mut producer = None;
@@ -64,10 +68,28 @@ fn extract(file: &mut File) -> Option<WayChange> {
     if let Some(raw) = file.required(root, b"rules", 0) {
         rules = read_rules(file, raw, gates.as_deref());
     }
+    let priority = match file.value(root, b"priority") {
+        Some(raw) => priority(file, raw),
+        None => None,
+    };
+    let share = match file.value(root, b"share") {
+        Some(raw) => way_share::read_share(file, raw, Source::Record),
+        None => None,
+    };
     let gates = gates?;
     let rules = rules?;
     check_path_only(file, root, &rules);
-    Some(WayChange { into: into?, questions: questions?, producer, producer_llm, landing: landing?, gates, rules })
+    Some(WayChange {
+        into: into?,
+        questions: questions?,
+        producer,
+        producer_llm,
+        landing: landing?,
+        gates,
+        rules,
+        priority,
+        share,
+    })
 }
 
 fn resolved_landing(file: &mut File, table: Table, at: u32) -> Option<ResolvedLanding> {
@@ -267,6 +289,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         Questions::None => b"none",
     };
     text.quoted(b"questions", questions);
+    if let Some(priority) = change.priority {
+        text.whole(b"priority", u64::from(priority));
+    }
     if change.gates.is_empty() {
         text.put(b"gates = []\n");
     }
@@ -313,6 +338,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         }
         text.landing(rule.ci, rule.up_to_date, &rule.approvals);
         text.strings(b"gates", &rule.gates);
+    }
+    if let Some(share) = &change.share {
+        text.share(share);
     }
     text.finish()
 }
@@ -407,6 +435,33 @@ impl Text {
             self.string(value);
         }
         self.put(b"]\n");
+    }
+
+    fn whole(&mut self, key: &[u8], value: u64) {
+        self.put(key);
+        self.put(b" = ");
+        self.put(Decimal::of(value).as_bytes());
+        self.put(b"\n");
+    }
+
+    fn share(&mut self, share: &Share) {
+        self.put(b"\n[share]\n");
+        if share.alone {
+            self.put(b"alone = true\n");
+        }
+        if let Some(with) = &share.with {
+            self.strings(b"with", with);
+        }
+        if let Some(at_most) = share.at_most {
+            self.whole(b"at_most", u64::from(at_most));
+        }
+        if let Some(combine) = share.combine {
+            let name: &[u8] = match combine {
+                Combine::Merge => b"merge",
+                Combine::Squash => b"squash",
+            };
+            self.quoted(b"combine", name);
+        }
     }
 
     fn charter(&mut self, charter: &GateCharter) {

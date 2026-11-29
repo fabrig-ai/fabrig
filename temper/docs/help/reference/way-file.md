@@ -203,6 +203,20 @@ Pass the producer's questions up or keep them from travelling. The change tool c
 Form: `up` or `none`.
 If omitted: The project default.
 
+### `priority`
+
+Set the change's own place in its queue. A start can set its own priority for the starting change.
+
+Form: Integer from 0 to 4,294,967,295.
+If omitted: The goal's priority.
+
+### `share`
+
+Narrow how this landing shares a turn. The project's `batch`, `landing_members` and `by` still apply.
+
+Form: A nonempty share table.
+If omitted: The landing uses the project's packing.
+
 ## An agent recipe holding a branch
 
 ### `lands`
@@ -232,6 +246,13 @@ Set landing requirements member by member.
 
 Form: A landing table.
 If omitted: The defaults' landing requirements for `into`.
+
+### `share`
+
+Narrow how this landing shares a turn. The project's `batch`, `landing_members` and `by` still apply.
+
+Form: A nonempty share table.
+If omitted: The landing uses the project's packing.
 
 ## A `delegates` entry
 
@@ -425,6 +446,38 @@ Count an approval at the head it approved, or also across clean updates from the
 
 Form: `exact` or `clean`.
 If omitted: `clean`.
+
+## A `share` table
+
+For landings by turn. A landing into a held branch takes one change, so only `combine` applies there.
+
+### `alone`
+
+Land on its own when `true`. Do not set `with` or `at_most` alongside `true`.
+
+Form: Boolean.
+If omitted: `false`.
+
+### `with`
+
+Share a landing only with changes of these ways. List this way explicitly to share with it.
+
+Form: 1 to 16 distinct names of way files in the tree.
+If omitted: Any way, or no way.
+
+### `at_most`
+
+Limit the number of changes that may share this landing.
+
+Form: Integer from 1 to 65,535.
+If omitted: The project's `batch`.
+
+### `combine`
+
+Choose how this change's prefix is made.
+
+Form: `merge` or `squash`.
+If omitted: The train's `combine`.
 
 ## A `reaches` table
 

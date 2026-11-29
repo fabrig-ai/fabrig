@@ -97,6 +97,20 @@ pub struct Way {
     pub reaches: Option<Classes>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Combine {
+    Merge,
+    Squash,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Share {
+    pub alone: bool,
+    pub with: Option<Box<[Name]>>,
+    pub at_most: Option<u16>,
+    pub combine: Option<Combine>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
     pub name: Name,
@@ -120,6 +134,7 @@ pub struct Recipe {
     pub gates: Option<Box<[Name]>>,
     pub landing: Landing,
     pub questions: Option<Questions>,
+    pub share: Option<Share>,
 }
 
 impl Recipe {
@@ -229,6 +244,8 @@ pub struct WayChange {
     pub landing: ResolvedLanding,
     pub gates: Box<[WayGate]>,
     pub rules: Box<[WayRule]>,
+    pub priority: Option<u32>,
+    pub share: Option<Share>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
