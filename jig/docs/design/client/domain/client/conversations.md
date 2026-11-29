@@ -100,8 +100,9 @@ for any presentation of a chat or of any agent task's activity.
 - **Live, then committed.** While a run is live, its text is the
   thread's provisional line, kept under the turn's name until the
   committed turn of the same attempt and number takes its place: the
-  thread keeps each turn's line, since the client holds only the turn
-  being written (`watches.md`, 3). A line keeps its text's start, up to the thread's
+  thread keeps a line per turn, since the client holds only the turn
+  being written (`watches.md`, 3). Past the thread's `lines` or `bytes`,
+  the oldest provisional lines go. A line keeps its text's start, up to the thread's
   `live` bound. Within the same retry, suffix snapshots extend that prefix
   only where their bytes meet or overlap it; a gap leaves the prefix in
   place, marked cut, never joined across missing bytes. Its retained start
@@ -117,9 +118,10 @@ for any presentation of a chat or of any agent task's activity.
 - **A person's words, in three states:** being sent, while their
   `Message` is pending; sent, once its answer names their message in
   the task's inbox; read, once a committed turn says it read through
-  that message. A thread keeps at most its `bytes` of them, each within its
-  `text`: `sending` refuses words past either, and whoever drafted them keeps
-  them and says so.
+  that message. Before taking more words, the thread frees room held by
+  words a committed turn has read. `sending` refuses a send past `lines`,
+  `bytes` or the per-message `text`; the composer keeps the draft and says
+  it was not sent.
 
 ## 4. Window bounds and paging
 
@@ -130,7 +132,9 @@ for any presentation of a chat or of any agent task's activity.
   they do what lines hold. Its `lines` is a second bound for a presentation
   that prices its tree by rows; one that doesn't sets it to what its bytes
   hold, `bytes / LINE_ROOM`, where it never bites. Its live lines keep their
-  own `bytes`, as they did.
+  own `bytes`. A refresh stops following pages when its staging window
+  fills, or the next whole page does not fit; its cursor lets the person
+  read on.
 - **The newest are never lost.** A page that takes a window past a bound
   lets whole lines go, those furthest from what was just read: the newest
   when reading earlier, the earliest when reading later; never the page just

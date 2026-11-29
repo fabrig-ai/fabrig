@@ -41,7 +41,9 @@ files, and the judgement made of them, is
   landing judges a tree (4).
 - **Whole or none:** a read the forge refuses or fails, or answers for
   another commit or path, is no read. It changes no revision; the
-  record says so (3).
+  record says so (3). A read that would add a project past the
+  `forge.judge_projects` revision room is refused, naming the table and
+  its configured count; the revisions last read stay.
 - **Tried again:** after a read that failed, at the next trigger, and,
   where the forge failed it, once more after the forge client's
   `backoff`, as a follow's baseline read is (`follows.md`), until one is

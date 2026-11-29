@@ -151,8 +151,9 @@ flags a person gives:
   close. A stopped group keeps its listener,
   and so does one whose removal failed, to be asked again. So the box
   holds a listener for each group it keeps, at most `box.groups`, never
-  one for each forge it has ever run; a forge set up again is a new forge
-  at a new port (section 2).
+  one for each forge it has ever run; with no listener place left, a new
+  opening is refused as `busy`. A forge set up again is a new forge at a
+  new port (section 2).
 - **A removal asked again** after its remover succeeded but its group's
   files weren't removed finds the forge's directory gone: the box then
   runs no remover, removes the group's files, and closes its listener

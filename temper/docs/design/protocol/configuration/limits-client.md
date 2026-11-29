@@ -53,9 +53,11 @@ This document holds the engine and client bounds, split from [`limits.md`](limit
     them.
 
   `clients_http.streams` bounds the transport's side of those same
-  streams and adds no room. The same test as for documents holds a
-  stream's room to temper's client's watches, and a test of the limits
-  holds the other two to `clients.streams`.
+  streams and adds no room. A stream past either `clients.streams` or
+  `clients_http.streams` is refused full, naming the bound it met; an
+  exchange past `clients.exchanges` is answered busy. The same test as
+  for documents holds a stream's room to temper's client's watches, and
+  a test of the limits holds the other two to `clients.streams`.
 - **The rooms have no setting of their own.** More room is more streams,
   `clients.streams`, and the 31 is the shipped clients' bound. An
   `engine.limits.overrides` naming `views.watchers` or

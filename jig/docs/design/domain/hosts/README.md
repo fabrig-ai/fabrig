@@ -304,7 +304,9 @@ its root chooses otherwise:
   holding the program's own login and never a value of jig's
   (../accounts-sources.md, 1). The worker's host half checks each login, at the
   engine's asking or its own interval, runs a sign-out, and reports each
-  answer (`README.md`, section 2). A run's process tree, and a program's own tools,
+  answer (`README.md`, section 2). A source list past `hub.program_sources`
+  yields a source fault and leaves the old inventory in place. A run's
+  process tree, and a program's own tools,
   run as the worker's user and can read every login there, so until a
   run's tree is contained from the programs directory a worker that
   keeps a person's logins takes only runs that person's accounts pay
@@ -315,7 +317,9 @@ names an endpoint and a grant, and the root's agent capability has smith's host
 half run the agent's one request (smith's `protocol/host.md`, section 2). It
 takes no slot and no workspace, and its answer, the rows or a typed failure, goes
 up with the read's number. The hub hears the grant's name alone; its value comes
-from the worker's table, as a run's does. A link lost cancels it and sends nothing.
+from the worker's table, as a run's does. With one list read already
+queued, another is answered `ListFailure::Agent` without joining the queue.
+A link lost cancels it and sends nothing.
 
 A read of a program source's usage (../accounts-lists.md, 1) is one of the source
 machine's commands, queued with a list's read and serialized as every command is:

@@ -78,9 +78,8 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   `ci`, `up_to_date`, `gates`, `approvals` and `sets`, each as `engine.md`
   says, `sets` last. Its largest bytes, the kind's bound, are its encoding
   with a pattern at jig's pattern bounds, `forge.change_policy.gates`
-  gates, `authority.roles` approvals and 6 sets; `forge.landing_rules`, a limit of the
-  forge's (`limits.md`), is 4 in `small`, as jig's requirements per scope
-  bound the rules today.
+  gates, `authority.roles` approvals and 6 sets. jig refuses a settings
+  item that takes its scope past `forge.landing_rules` (`limits.md`).
 - **A project's rule may name a branch** (`../../draft/archive/stock-ways.md`,
   3.2): a pattern of kind 2 may begin at `branch` in place of `forge`,
   the host, the owner and the name, `{"segments": ["branch"], "last":

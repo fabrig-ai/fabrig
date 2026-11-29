@@ -105,9 +105,11 @@ its host found invalid, naming why (tasks/lifecycle-holds.md, 1).
 
 The run-specific answer retains the exact provider/account/source evidence and
 checked spend. Account checks include source usability and host eligibility;
-application credentials are an independent bounded set. Missing main evidence,
-an unusable source, an ineligible host or an unavailable application credential
-waits. Duplicate providers and either set past its bound refuse before allowing.
+application credentials are an independent bounded set. A new credential
+number past `accounts.credentials` is refused to its application, naming
+that table and its limit; renewal of a held number still fits. Missing
+main evidence, an unusable source, an ineligible host or an unavailable
+application credential waits. Duplicate providers and either set past its bound refuse before allowing.
 The shared verdict used by other checks carries no run payload.
 
 ### 1.4 Parties' requests

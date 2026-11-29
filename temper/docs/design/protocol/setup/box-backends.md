@@ -67,12 +67,14 @@ or listener: at most 16 KiB for the document and 1024 bytes per URL/path.
 
 temper-fake decodes the document and configures skein's OAuth peer;
 temper owns the files, signal handling, readiness and the real loop.
-Authorization grants immediately with the shipped client/scopes/resource,
+Each fake peer admits eight connections; it rejects a new socket while
+all eight places are taken. Authorization grants immediately with the shipped client/scopes/resource,
 the fixed fake person, OpenID tokens/keys and the fixed bearer accepted
 by the model. No login or consent page is added.
 
-The wrapper refills its bounded token-plan queue each pass. Each issuer
-launch admits at most 64 sign-ins, since the primitive retains used codes.
+The wrapper refills its two-place token-plan queue each pass, stopping the
+refill on `Full` and trying again on the next pass. Each issuer launch
+admits at most 64 sign-ins, since the primitive retains used codes.
 Exhaustion, or refresh after revoking the fixed refresh token, requires an
 issuer restart. Generated configuration keeps callback port 1455; concurrent
 human sign-ins from several local boxes are not promised. Tests name

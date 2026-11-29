@@ -143,7 +143,9 @@
     and its signers' names among them (`../forge/parts.md`, 5;
     `../forge/records.md`, *A project's changes*), so that no part fills
     in later and moves a row; a part not made leaves its row as
-    `../forge/parts.md`, 5 says, until its next delivery. **One stable
+    `../forge/parts.md`, 5 says, until its next delivery. The engine
+    keeps provenance for at most 4,096 changes, dropping the least
+    recently used to make room. **One stable
     list:** a live goal of a drawn milestone is a line on that milestone's
     card alone, never also a card of its own, whichever of its list's
     deliveries made its part (`Milestones::of`, `milestone.md`, 1, *A

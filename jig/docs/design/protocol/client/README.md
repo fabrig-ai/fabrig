@@ -377,15 +377,21 @@ recipient.
   free its transport credit. `Link::in_flight` is the unfinished
   transport exchanges; a late terminal frees one without ending a
   logical operation twice. The logical attempts, a batch's members each
-  one, are bounded by the client's reads in flight and the engine's
-  watches it counts (`../../client/domain/client/README.md`, section 11), not by its
-  exchanges, so a batch carries what one settling gathered.
+  one, have their own bounds, not the exchange bound, so a batch carries
+  what one settling gathered. At the client's reads limit, a direct link
+  read is answered `Unreachable`; `jig-client` holds a current demand until
+  a read's place frees or the demand is cancelled. At the client's requests
+  limit, the link answers a keyed attempt `Lost` for the request's retry,
+  or `Unsent` if it carries a value in either direction.
 - **A watch's opening and closing wait for credit,** as a read does: one
   that finds every exchange in flight is held, in the order asked, and
   sent when a terminal answer frees credit, never ended busy or dropped
-  for the client's own admission. A held opening the client closes ends
-  closed, unsent (section 5). Only the engine's refusal ends an opening
-  busy.
+  for want of exchange credit. A held opening the client closes ends
+  closed, unsent (section 5). At the link's watches limit, which reserves
+  a place for `me`, a new watch ends busy at the link. An admitted opening
+  waits for engine watch room while retired watches still take places;
+  cleanup releases their places, or the wait ends with the stream or
+  the watch.
 - **A held read the client cancels is dropped unsent.** A read the
   domain supersedes or ends while it waits for credit leaves the link's
   queue: `jig-client` tells the link with `Link::cancel_read(read:
@@ -405,6 +411,9 @@ recipient.
   watches and on all (`../../domain/engine/README.md`, section 7); exchanges in
   flight per sign-in, which its clients share, since an exchange names
   no stream, and in all, a batch one whatever its members (`wire.md`, 2.2).
+  At `clients.exchanges_per_client` or `clients.exchanges` a new keyed
+  request is answered busy; at `clients.mints` an eligible mint is
+  answered `MintRefused` with `Busy`.
   A sign-in's exchanges are held only by requests in flight, whose
   caller still waits for the answer: an act whose exchange has gone
   while the core still decides it, a parked act, holds none of them,
@@ -423,8 +432,8 @@ recipient.
   `clients.reads_per_client` and `clients.openings_per_client`; a
   batch's members, 64, its schema's bound; a message's bytes, a batch's among them, which bound a change of
   settings (`../../domain/engine/settings.md`, 8), what a stream may have
-  queued before nothing more is handed out, the heartbeat's span, mints
-  in flight; and the public reads' own: in flight, per second and its
+  queued before nothing more is handed out, the heartbeat's span;
+  and the public reads' own: in flight, per second and its
   burst, their answers' bytes per second and its burst, and the answer
   ceiling (`public-reads.md`); and the approvals', fixed: 4 live, 2 of
   them waiting per source by the public name, 8 ended remembered, each

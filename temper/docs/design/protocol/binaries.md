@@ -221,7 +221,10 @@ internal  temper-agent AGENT.json
   line of the reason after `temper-agent: `; a run that fails prints
   each line of its reason after `temper-agent: `. A `TEMPER_INTERNAL_DUMP_LLM`
   that can't be made absolute prints `temper-agent: TEMPER_INTERNAL_DUMP_LLM: `
-  and why, and the run goes on without its dumps.
+  and why, and the run goes on without its dumps. The dumps' directory
+  holds at most 4 GiB: the dump that would pass it is refused, its
+  diagnostic and `dump.log` saying `byte bound 4294967296 reached`, no
+  later dump is written, and the run goes on.
 - **The list mode:** the same read, then smith's `list::run_decoded`,
   what `temper-box internal agent-list` does; a failure prints each line of
   its reason after `temper-agent --list: `. smith's host half puts

@@ -79,8 +79,8 @@
   told (`../../../protocol/client/small-store.md`, section 1). A family's request
   is kept in its owner's version and layout: one whose owner the build
   does not declare, or whose version or layout is not the one declared
-  (`watches.md`, 2), is such a record. So is one past the records the
-  table holds (`README.md`, section 11). The client tells only how many, `Dropped {
+  (`watches.md`, 2), is such a record. So is one the table cannot admit
+  within its bounds (`README.md`, section 11). The client tells only how many, `Dropped {
   count }`, once at start, under no asker: nothing of a record it
   does not read is read, its key's asker included. The client root
   gives the count to the presentation that says so (../root.md, section

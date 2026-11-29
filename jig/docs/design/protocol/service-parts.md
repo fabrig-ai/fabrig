@@ -298,8 +298,10 @@ order, and no part cuts across it.
   ends, `committed` the durable number, and `next` hands out the next
   ending whose commit is durable, in commit order; the owner calls the
   component with each. The most commits it holds is a value at `new`,
-  and an owner with a bound asks `room` before it commits. `ending` reads
-  the sign-in from a core key: which of an application's writes end one
+  and an owner with a bound asks `room` before it commits. At the
+  journal's commits bound, the owner holds back new commits until `next`
+  hands out a durable commit's last ending. `ending` reads the sign-in
+  from a core key: which of an application's writes end one
   is its own to read.
 - **The printed link.** The mapping's `address_text` is a bound address
   as text, and its `printed_link` joins that to the path its `link_path`
