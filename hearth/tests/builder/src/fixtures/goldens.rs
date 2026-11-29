@@ -147,7 +147,7 @@ pub const ERROR_KINDS: &[&str] = &[
 /// The pinned test repository supplies files; the golden holds expectations alone.
 #[must_use]
 pub fn resolution_golden() -> golden::Golden {
-    let files = skein_scratch::paths::tree().join("testing/repos/test");
+    let files = hearth_test_repository::directory();
     golden::load_from("resolution", &files)
 }
 
