@@ -196,7 +196,9 @@
     proposal's `projects`, or, for one of the deployment's, each project the
     party owns, at most 32, the lowest numbers first
     (`../../../domain/engine/settings-proposals.md`, 1). `shows_in(project)` holds where `project` or
-    `projects` names it; the `inbox` read's project filter is the same rule;
+    `projects` names it; the `inbox` read's project filter is the same rule,
+    and so is an inbox watched by project, whose rows carry their cards and
+    parts (`cards.md`);
   - *a proposal, an escalation, a question, a person task, a result:* each
     object whole, a proposal of settings naming its `projects`, empty for one of
     the deployment's (`../../../domain/engine/settings-proposals.md`, 1), with the acts the party may make on it and what each

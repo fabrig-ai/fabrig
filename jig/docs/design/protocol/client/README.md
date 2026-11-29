@@ -274,7 +274,8 @@ recipient.
 
 - **Opening a watch** is an exchange, or one member of a batch (`wire.md`, section 2):
   the stream's name, the client's name
-  for the watch, its subject and window. It is answered admitted, or
+  for the watch, its subject and window, and the digest of the document the
+  client holds for them, if any. It is answered admitted, or
   refused (unknown, not allowed, busy, signed out, version not served);
   the first delivery follows on the stream. A subject an application's
   connector judges is admitted at the end of the step that takes it, and
@@ -286,13 +287,30 @@ recipient.
   the subject's party from it, as it does a read's, from the sign-ins its
   people child keeps (`../../domain/engine/decisions.md`, 1.4). The protocol layer
   never keeps a sign-in's party, which a restart would lose.
-- **A delivery** is one streamed message: the watch's name, and the
-  document, whole, in its owner's wire. The component hands it to the
-  transport when the core releases it (held until durable,
+- **A delivery** is one streamed message: the watch's name, the
+  document, whole, in its owner's wire, and its digest. The component hands
+  it to the transport when the core releases it (held until durable,
   `../../domain/engine/views.md`), and tells the core it was taken
   once the transport says `StreamTaken`. Until then nothing more is
   streamed to that client, and the views coalesce what changes
   meanwhile. A client is never told it missed anything.
+- **Equal is not sent** (`../../client/domain/contract/watches.md`, 1.2):
+  the component keeps, per watch, the digest of the document its client
+  last took, and per row and part kind the digest of the part it holds.
+  It digests each document the core releases as it writes it: the layout,
+  the subject as opened, the document's bytes, and each row's parts by
+  their digests, a part refused busy by the one the client holds. Equal to
+  the one taken, it streams nothing and tells the core it was taken at once;
+  otherwise it streams it, and the digests move when the transport has
+  taken it. Every whole-document watch's, `me`'s and an application's among
+  them; a run's text is not digested.
+- **Reopened naming what it holds:** an opening names the digest of the
+  document the client holds, or none. The component keeps it as the
+  watch's, and answers the watch's first delivery `unchanged`, a streamed
+  message naming the watch alone, where the document's digest is the one
+  named and no part of it is busy; otherwise the document whole. Taken,
+  `unchanged` settles the delivery as one sent does, and its digests are
+  the document's.
 - **Ending:** a streamed message naming the watch and why
   (`../../client/domain/contract/watches.md`, 1.2); or closing it by an exchange,
   answered once the engine has ended it. A stream that ends ends its
@@ -328,7 +346,7 @@ recipient.
   core restarted cold holds no watch (`../../domain/engine/views.md`
   ), and is told nothing of deliveries made before it; the client
   watches again (`wire.md`, section 2), and its first delivery is the document
-  whole.
+  whole, or `unchanged` where the digest its opening names is the document's.
 - **A run's text** is a watch of the run: each `RunText` delivery carries
   the turn's name, text after the client's offset, and its end offset
   (`../../client/domain/contract/watches.md`, 1.3). `writing` carries the current call
