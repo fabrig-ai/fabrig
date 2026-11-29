@@ -1,55 +1,61 @@
-# An agent's copy
+# The chat and its copy
 
 Provisional, 2026-11-29, from `../../draft/pair.md`, sections 3 to 5,
-and `../../draft/ways-recipes.md`, sections 2 and 3
-(`../../draft/pair.execution.md`, P1). An agent in a conversation with
-its person may hold a **copy** of a repository of its own: a branch and
-an offer ref on the forge, and a warm checkout on a worker, kept between
-its turns and saved at each one's end. It edits and runs there as an
-implementer does, talks as a chat does, and offers what it delivers for
-its person to land, by code. A way gives an agent a copy with `holds =
-["copy"]` (`../../protocol/way-file.md`, 3); the stock's Pair way is one
-(`../../protocol/way-file.md`, 8). This document is the copy, its run,
-what it holds and its bounds; its offers, "Land this", its change's
-repairs and its move after landing are `offers.md`. The forge child
-keeps a copy's records, as it keeps a change's.
+`../../draft/ways-recipes.md`, sections 2 and 3
+(`../../draft/pair.execution.md`, P1), and `../../draft/one-door.md`,
+sections 3.1, 3.2, 4 and 7 (`../../draft/one-door.execution.md`, C1). A
+**chat** is an agent in a conversation with its person holding a
+**copy** of a repository of its own: a branch and an offer ref on the
+forge, and a warm checkout on a worker, kept between its turns and saved
+at each one's end. It edits and runs there as an implementer does, talks
+as a chat does, and offers what it delivers through its **exits**, the
+project's ways that take something (`../../protocol/way-file.md`, 4.4),
+for its person to accept, by code. Its recipe is `[chat]` in
+`ways.toml`, or the stock's (`../../protocol/way-file.md`, 6.1). This
+document is the chat, its copy, its run, what it holds and its bounds;
+its exits, offers, accepts, its change's repairs and its move after
+landing are `offers.md`. The forge child keeps a copy's records, as it
+keeps a change's. The chats today's pages start, from templates, hold no
+copy and run as before (`../agent/agents.md`).
 
 ## 1. In one page
 
-- **A copy's holder** (2, 3) is an agent task of a way's work, in a
-  conversation, ended by its result or its requester's cancel, with no
-  closer: its copy never lands, so it is neither tracked nor closed.
+- **The chat** (2, 3) is an agent task in a conversation, the root of
+  its own work, started by `temper ctl chat start` with no way (6), with
+  no closer: its copy never lands, so it is neither tracked nor closed.
+  It ends only when its person closes it; its agent's `finish` parks it.
 - **Two refs of its own** (2): its **copy**, which its saves and
   deliveries move, and its **offer**, which a passing delivery alone
   moves; made at the base when it starts, deleted as it closes, and
   refused as a source to anything else.
 - **Its run** (3) is Finite in conversation: each reply parks it, the
-  host saving the copy as it parks; its person's words wake it; a
-  `finish` with a report or a failure ends it. Its participant is its
-  requester alone.
+  host saving the copy as it parks; its person's words wake it; nothing
+  it does ends it. Its participant is its requester alone.
 - **It holds what an implementer holds, and starts nothing** (4): the
-  stock `pair` charter takes the implementer's tools, `shell` included
+  stock `chat` charter takes the implementer's tools, `shell` included
   where a deployment grants it; its host pushes to its own refs alone;
-  jig refuses every task it asks for; its sub-agents inspect alone.
+  jig refuses every task it asks for; its sub-agents inspect alone. Its
+  brief lists its exits.
 - **Bounded** (5): no worker held between turns; its own budget pays
   its turns; an idle ask after three days; at most 16 live copies per
   person, each a project's setting; closing deletes its refs.
-- **From `temper ctl` alone** (6): `chat start --way pair` starts one,
-  `task message` talks, `task show` reads its copy, its offer and its
-  change, `task land` lands an offer (`offers.md`, 3), `task cancel`
-  closes it. No page changes until the pages' pass.
+- **From `temper ctl` alone** (6): `chat start` starts one, `task
+  message` talks, `task show` reads its copy, its exits, its offers and
+  its change, `task accept` accepts an offer (`offers.md`, 3), `task
+  cancel` closes it. No page changes until the pages' pass.
 
 ## 2. The copy and its offer
 
 - **Its repository:** the project's home, as a goal's own branch's is
   (`../forge/branches.md`, 1): a project with no home adopted, or whose
   home its work may not write, holds no copy, and its start is refused
-  saying so.
+  saying so (6).
 - **Its names,** under the repository's prefix and the work's root, as
   temper's other branches (`../forge/branches.md`): the copy
   `<prefix><root>/p<task>`, the offer `<prefix><root>/o<task>`, the task
-  the holder's, which is its work's root.
-- **Held from the start:** the holder's template names the copy's
+  the chat's, which is its work's root. The offer ref is the pin of the
+  landing exit's offer (`offers.md`, 2).
+- **Held from the start:** the chat's template names the copy's
   symbol, which the connector resolves into the two refs' holdings as a
   goal's symbol resolves into its branch's (`../forge/branches.md`, 1),
   exclusive. Both are made at the repository's landing branch's tip as
@@ -57,20 +63,20 @@ keeps a copy's records, as it keeps a change's.
   record keeps that commit as the copy's **base**. A make that errors is
   retried as a goal branch's is, and held past its bound. No turn is
   assigned until both are made.
-- **Its record,** the forge's, keyed by the holder's task: the
+- **Its record,** the forge's, keyed by the chat's task: the
   repository; the base; the copy's head and the offer's, as their
   settled writes leave them; the last save, its outcome and when; its
   offers (`offers.md`, 2); its change and the offer that change landed
   (`offers.md`, 3); a repair's or a replay's due start (`offers.md`, 5
   and 6); and its asks.
-- **Written by its holder's runs alone,** one at a time, through the
+- **Written by its chat's runs alone,** one at a time, through the
   host (3, *Saved*; `offers.md`, 2), and by the move after landing
   (`offers.md`, 6). The engine admits a push to the copy from its
-  holder's run, checked or a save, and to the offer from a checked
+  chat's run, checked or a save, and to the offer from a checked
   delivery alone, each under its lease: the head the copy's record
   keeps. Anything else is refused at admission, as a push outside a
   task's holdings is (`../forge/writes.md`, 2). A push by another
-  identity is drift (`../forge/change/drift.md`, 1): the holder is held,
+  identity is drift (`../forge/change/drift.md`, 1): the chat is held,
   its words naming the ref.
 - **Readable as change branches are:** on the project's repository,
   where change branches live; a project on a public repository publishes
@@ -80,8 +86,8 @@ keeps a copy's records, as it keeps a change's.
   (`../forge/change/opened.md`, 2), a run's `change` call handing in a
   branch (`../agent/tools-change.md`, 1) and a follow's branch
   (`../forge/follows.md`), each by its name's marker, saying the ref is a
-  copy's. Only "Land this" opens a change from an offer (`offers.md`, 3).
-- **Deleted as its holder closes,** both refs, whatever its state, as
+  copy's. Only an accepted offer opens a change from one (`offers.md`, 3).
+- **Deleted as its chat closes,** both refs, whatever its state, as
   the release of their holds (`../forge/branches.md`, *Deleted as their
   tasks close*): a change it opened has its own branch and stays.
 
@@ -90,13 +96,15 @@ keeps a copy's records, as it keeps a change's.
 - **Finite, in conversation** (jig's `domain/hosts/charters.md`, 4;
   smith's `domain/run-messages.md`, 1, *A Finite run in conversation*):
   a reply parks it, as a chat's does, and it keeps a Finite run's
-  `finish`, `deliver` and `save`. Its charter's waiting time is none, so
+  `finish`, `deliver` and `save`, with `modify` in its copy. Its
+  charter's waiting time is none, so
   each reply parks at once (`../../protocol/configuration/stock.md`, 3).
-- **What parks it:** a reply, or an explicit `wait`. **What wakes it:**
-  its person's words, or their yes to a repair ask (`offers.md`, 5).
-  **What ends it:** a `finish` with a report or a failure, or its
-  person's cancel. Its park waits for its requester's words, never
-  "nothing left to await", and spends no try (jig's
+- **What parks it:** a reply, an explicit `wait`, or its `finish`, with
+  a report or a failure, whose words reach its person as a reply.
+  **What wakes it:** its person's words, or their yes to a repair ask
+  (`offers.md`, 5). **What ends it:** its person's cancel alone
+  (`../../draft/one-door.md`, 3.1). Its park waits for its requester's
+  words, never "nothing left to await", and spends no try (jig's
   `domain/tasks/lifecycle.md`, 2). A budget's wind-down parks with a
   reply saying what is left. Words that arrive during a turn reach that
   turn, as a chat's do.
@@ -104,14 +112,15 @@ keeps a copy's records, as it keeps a change's.
   it: another party's words to it are refused, naming that person
   (jig's `domain/tasks/messages.md`, 5).
 - **Its assignment** (`../worker/hosted-runs.md`, 1.1): the copy's
-  repository, marked a copy's; its start the copy's head as the record
-  keeps it; its push destination the copy and its offer destination the
-  offer, each with the head the record keeps as expected; its saved-work
-  destination the copy itself, in place of a task's `s` branch; and its
-  check's baseline, `refs/temper/landing`, pinned at the copy's base. A
-  turn that starts after its change landed, or while its change waits
-  for its repair, starts as `offers.md`, 6 and 5 say.
-- **Warm between turns:** the worker's workspace for the holder's
+  repository, marked a copy's and delivering; its start the copy's head
+  as the record keeps it; its push destination the copy and its offer
+  destination the offer, each with the head the record keeps as
+  expected; its saved-work destination the copy itself, in place of a
+  task's `s` branch; and its check's baseline, `refs/temper/landing`,
+  pinned at the copy's base. A turn that starts after its change landed,
+  or while its change waits for its repair, starts as `offers.md`, 6 and
+  5 say.
+- **Warm between turns:** the worker's workspace for the chat's
   workstream (`../worker/checkouts.md`, 1) is reused, never rebuilt
   empty as a saved start's is (`../worker/checkouts-push.md`, 8): its
   start fetched, its tracked files reset to it and its ordinary
@@ -128,28 +137,42 @@ keeps a copy's records, as it keeps a change's.
   step 9). A save refused (a conflict marker), failed or stale keeps the
   last saved copy: the copy's record keeps the outcome and when, `task
   show` says that the edits since are on that worker alone, and the
-  holder hears it as news kept for its next turn. Starting a copy
-  agrees to these saves: its way's line says so.
+  chat hears it as news kept for its next turn. Starting a chat agrees
+  to these saves: `chat start`'s answer says so (6).
 - **Its history** resumes from the transcript, compacted as smith
   compacts (smith's `domain/session-context.md`, 1); a fresh start, on
-  any worker, prepares the copy from its ref, and the offer, its state
-  and any ask are the host's records.
+  any worker, prepares the copy from its ref, and the offers, their
+  state and any ask are the host's records.
 
 ## 4. What it holds, and starts
 
-- **An implementer's tools, no wider:** the stock `pair` charter, 17,
+- **An implementer's tools, no wider:** the stock `chat` charter, 17,
   takes charter 2's models, hosts and tools wherever they are read
   (`../../protocol/configuration/stock.md`, 3): `inspect` and `modify` in
-  its copy, the read and message host families, smith's `deliver` and
-  `save`, `finish` with a report, and `shell` where the deployment
-  grants its implementers `shell`. The worker's confinement bounds both
-  alike. A project's own charter for a copy's holder runs by the
-  settings it names, as any project charter does.
-- **Its words, the `pair` charter's:** work with your person in your own
-  copy; show what you change and why; ask when unsure; deliver when you
-  think it is done, with the change's title and description, so that
-  your person can land it; your repairs come to you while your person
-  keeps you open.
+  its copy, the read and message host families, smith's `deliver`, with
+  its optional `way` (`offers.md`, 2), and `save`, `finish` with a
+  report, and `shell` where the deployment grants its implementers
+  `shell`. The worker's confinement bounds both alike. A project's own
+  charter for the chat, `[chat]`'s or `.temper/charters/chat.md`, runs
+  by the settings it names, as any project charter does.
+- **Its words, the `chat` charter's** (`../../draft/one-door.md`, 3.1 and
+  4.4): you work with your person on the code, in your own copy: answer
+  how something works, try an idea, make a change, write a draft; show
+  what you change and why; ask one question at a time, only one the
+  code can't answer, as numbered choices with your recommendation first;
+  a draft goes where the project's guide keeps drafts, as a file of your
+  copy, and where it names no place, in your replies; when the work's
+  shape is clear, suggest the exit that fits it from your brief's
+  *Exits*, and deliver for it on your person's yes, or at once where the
+  exit is plain, as a finished small change's; your repairs come to you
+  while your person keeps you open; `finish` parks you, and only your
+  person closes you.
+- **Its exits in its brief:** each turn's brief holds a section,
+  *Exits*, from the project's newest revision (`offers.md`, 2): a line
+  per exit, in `offer`'s order, its name, kind, headline and line, and
+  how to deliver for it; or one line saying the project offers none, so
+  nothing delivered can be offered. The exits' words come from the ways'
+  files, never from the charter (`../../draft/one-door.md`, 3.1).
 - **The host pushes to its copy and offer alone** (2), and the agent
   holds no forge credential, as an implementer holds none
   (`../forge/writes.md`, 2).
@@ -172,11 +195,11 @@ keeps a copy's records, as it keeps a change's.
   cumulative across them and within the policy's ceilings, each run's
   spend within the run's cap, as any task's (jig's
   `domain/authority-budgets.md`, 1). Each change it opens is funded
-  apart, by its person at "Land this" (`offers.md`, 3); a repair spends
+  apart, by its person at the accept (`offers.md`, 3); a repair spends
   its change's funds. A top-up is its person's amendment.
 - **Idle:** past the project's `copy_idle_ask_seconds`, 259,200 (three
   days) unless set, with no turn and no words, it asks its person once
-  whether to keep it: a hold on the holder, its words `Idle since TIME:
+  whether to keep it: a hold on the chat, its words `Idle since TIME:
   release it to keep it, or cancel it to close it.`, which reaches them
   as a hold of a task they made does. Released, it is kept, and its idle
   span starts again; nothing closes by itself.
@@ -184,63 +207,97 @@ keeps a copy's records, as it keeps a change's.
   `live_copies_per_person`, 16 unless set. A start past it is refused,
   naming the open ones. A live copy costs its two refs and its reserved
   funds, and no worker between turns.
-- **Closing,** by its person's cancel or its `finish`: its run ends, its
-  refs are deleted (2), its funds released; a change it opened stays
-  open, its person's, its repairs then temper's (`offers.md`, 5).
+- **Closing,** by its person's cancel: its run ends, its refs are
+  deleted (2), its funds released; a change it opened stays open, its
+  person's, its repairs then temper's (`offers.md`, 5).
 
-## 6. What a person reads
+## 6. Starting one, and what a person reads
 
-- **Its start:** `temper ctl chat start --project P --way pair --budget
-  B WORDS` (`../ways/README.md`, 2), printing the holder's task.
-- **`temper ctl task show TASK`** on a copy's holder adds its copy: the
-  ref and head, its base, the last save and its outcome; its offer
-  (`offers.md`, 2): number, commit, title, the edits after it and what
-  its landing waits for; its change and that change's state; and its
+- **Its start:** `temper ctl chat start --project P --budget B WORDS`,
+  with no `--way` (`../../client/ctl/ways.md`, 1;
+  `../ways/README.md`, 2), printing the chat's task, then `chat: SOURCE`,
+  where its recipe was read, and the line `Your chat saves its copy at
+  each turn's end.` A `chat start` naming a template runs as today, a
+  chat with no copy.
+- **Its record,** made with it as a way's work's is
+  (`../ways/README.md`, 6): jig's recipes named `chat`, a name no way's
+  file may take (`../../protocol/way-file.md`, 2), with their source and
+  revision as a way's, holding one recipe, `chat`, the resolved
+  `[chat]`; its classes an empty `[reaches]`, so that every decision of
+  its own asks, even when away, as Pair's did. Its exits aren't in it:
+  they are read at the project's newest revision whenever they are
+  needed (`offers.md`, 2).
+- **`temper ctl task show TASK`** on a chat adds its copy: the ref and
+  head, its base, the last save and its outcome; its exits, each name,
+  kind, headline, line and `takes`, in `offer`'s order; its standing
+  offers (`offers.md`, 2): each number, way, commit, title, the edits
+  after it and its prompt; its change and that change's state; and its
   asks, the change's repair hold and the idle hold. The client's wire
-  serves them as the copy's record (`offers.md`, 8).
+  serves them as the copy's record (`offers.md`, 8), for the terminal's
+  `/ways` and its prompts to draw later.
 - **Talking and closing** are `task message`, `task answer` for the
   agent's own questions, `task release` for its asks, and `task cancel`.
 
 ## 7. Upgrades
 
-- **Stored:** the copy's record, with its offer, is a new family of the
+- **Stored:** the copy's record, with its offers, is a family of the
   forge's, read by the next build by the upgrades rule
-  (`../../protocol/wires.md`, sections 6 and 10). A store an earlier
-  build wrote holds none.
-- **Workers and agents:** a holder's assignment carries what an older
+  (`../../protocol/wires.md`, sections 6 and 10); the members this build
+  adds take defaults (`offers.md`, 8). A store an earlier build wrote
+  holds no chat, and may hold a pair of the build before: an agent of
+  the stock Pair way, its record that way's, its charter 17 by number.
+  It keeps running as a chat of the old record: its `finish` parks it
+  too, and its offers land by the record's `offers` recipe
+  (`offers.md`, 8).
+- **Charters:** charter 17 is renamed `chat`, and charter 1, the chat
+  of today's pages, `delegating-chat`; both keep their numbers and
+  settings (`../../protocol/configuration/stock.md`, 2).
+- **Workers and agents:** a chat's assignment carries what an older
   worker's layout can't keep (its offer destination, smith's
-  `conversation`), so its conversion refuses it there and the run waits
-  for a worker that has it (`../../protocol/wires.md`, 5 and 8). A chat
-  and a goal reach an older worker as today.
-- **Main stays redeployable:** a project with no copy runs as today; a
-  copy starts only by naming a way that holds one, once its build is on
-  the engine. dev.fabrig.ai needs no step by hand.
+  `conversation`, its delivery's optional `way`), so its conversion
+  refuses it there and the run waits for a worker that has it
+  (`../../protocol/wires.md`, 5 and 8). A chat of today's pages and a
+  goal reach an older worker as today.
+- **Main stays redeployable:** a project with no chat of this kind runs
+  as today; one starts only by `temper ctl chat start` naming no
+  template, once its build is on the engine. dev.fabrig.ai needs no
+  step by hand.
 
 ## 8. Testing
 
 Focused, with fuzzy where it says; a story in temper's world.
 
 - **The refs:** made at the base as the hold is taken, retried and held
-  as a goal branch's; deleted as the holder closes; each refused as a
+  as a goal branch's; deleted as the chat closes; each refused as a
   source, by `OpenChange`, a `change` call and a follow; a push outside
   them, or to the offer unchecked, refused at admission.
-- **The run:** a reply parks it and the copy is saved; a turn that
-  changed nothing saves nothing; a save refused or stale told at the
-  next run and in `task show`; words wake it, another party's refused;
-  its park never "nothing left to await"; a `finish` ends it, refs
-  deleted.
+- **The run:** granted `modify`, `deliver` with its optional `way`, and
+  `save`; a reply parks it and the copy is saved; a turn that changed
+  nothing saves nothing; a save refused or stale told at the next run
+  and in `task show`; words wake it, another party's refused; its park
+  never "nothing left to await"; a `finish`, done or failed, parks it,
+  and its person's cancel ends it, refs deleted.
 - **Warm:** a workspace at the copy's head taken as it stands, its
   ignored files kept; one at another head reset to the copy's.
 - **It starts nothing:** each creation path refused under its authority.
+- **Its start:** with the stock `[chat]`, a project's `[chat]`, a
+  project's ways without one and with or without `chat.md`; with no
+  home; a `--way` refused; a `--template` starting today's chat.
+- **Its brief:** the *Exits* section, with the stock `land`, a
+  project's landing exit, and none.
 - **Bounds:** the idle ask once per idle span, released and asked again
   after another span; a start past the cap refused naming the open ones.
-- **A story:** a Pair started from `temper ctl` over the fake forge, two
-  turns saved, a delivery offered and landed (`offers.md`, 9); and the
-  same project without a copy running as today.
+- **A story:** a chat started from `temper ctl` over the fake forge, two
+  turns saved, a delivery offered for `land` and accepted
+  (`offers.md`, 9); and the same project without a chat running as
+  today.
 
 ## 9. Later
 
-- **Handing over from a copy** to another way, with moves between ways
-  (`../../draft/pair.md`, 6).
+- **Delegate exits,** a work's documents, and a close moving the chat's
+  live work to its person (`../../draft/one-door.execution.md`, C2 and
+  C3); following its work (C4).
 - **One copy, one change,** closed at landing, as a way of its own.
-- **The pages:** "Land this?", the diff and the states, the UX pass's.
+- **The pages:** a chat's offers drawn as prompts, the diff and the
+  states, from the reads above (`../../draft/one-door.execution.md`, C5
+  and C6).

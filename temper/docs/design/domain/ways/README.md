@@ -16,8 +16,9 @@ are `../../client/ctl/ways.md`.
 
 - **A start names a way, or takes its command's default** (2), from
   `temper ctl`. Without `.temper/ways.toml` a start runs as today, with
-  no way, unless it names a stock way. The web and the TUI start as
-  today.
+  no way, unless it names a stock way. `chat start` names none: it starts
+  the chat, from `[chat]` (`../copies/README.md`, 6). The web and the
+  TUI start as today.
 - **Values in four layers** (3): the floor always holds; below it the
   work's own value wins over its way's, and its way's over the
   project's default. A way's models are taken at each task's creation
@@ -45,17 +46,27 @@ are `../../client/ctl/ways.md`.
 ## 2. A start
 
 - **The commands,** each taking `--way NAME` (`../../client/ctl/ways.md`):
-  `temper ctl chat start` on a repository, `change start`, `goal start`
-  and `milestone new`. A way fits a command by its `start` recipe: a
-  conversation's agent for `chat start`, a change for `change start`, an
-  agent in no conversation for `goal start`, a gathering for `milestone
-  new`.
+  `change start`, `goal start` and `milestone new`. A way fits a
+  command by its `start` recipe: a change whose producer is an agent for
+  `change start`, an agent in no conversation for `goal start`, a
+  gathering for `milestone new`. A landing exit fits none, since only an
+  accept starts it (`../copies/offers.md`, 3), and nor does a way
+  starting with an agent in a conversation.
 - **The ways offered:** where the project's repository revision holds
   `ways.toml` (`../forge/temper-dir.md`, 3), its `offer`, and no stock
-  way; else the stock ways, Hand it over, Milestone and Pair
+  way; else the stock ways, `land`, Hand it over and Milestone
   (`../../protocol/way-file.md`, 8). A project with no home has nothing
-  to read and is offered the stock ways. Pair fits `chat start` alone,
-  and only by name: a `chat start` naming no way runs as today.
+  to read and is offered the stock ways.
+- **The chat:** `temper ctl chat start` naming no template starts the
+  chat (`../copies/README.md`, 6): its recipe `[chat]` from the
+  project's `ways.toml`, the stock's where it has none or names none,
+  resolved as 4 says. Refused, after the party's own: a way named,
+  ``a chat names no way; its exits are the project's ways``; a project
+  whose home its work may not write; unread, which waits; a project's
+  set holding no file for the chat's charter, naming it, ``acme's ways
+  hold no chat charter: .temper/charters/chat.md; temper ctl charter
+  copy chat writes the stock's``; then jig's refusals of the creation. A
+  `chat start` naming a template runs as today.
 - **The default,** for a start naming neither `--way` nor `--template`:
   with `ways.toml`, its `[default]` for the command, else the first
   offered way that fits; none fitting is refused, naming the command and
@@ -228,14 +239,15 @@ as well, every time.
   deployment can't run it. The recipe keeps its models as a text of
   temper's instead (6), by name, since a model the catalogue lacks has
   no index.
-- **A copy's holder** (`../copies/README.md`): an agent's template in a
-  conversation, listed and untracked, ended by its result, whose
+- **The chat** (`../copies/README.md`): `[chat]`'s agent, a template in
+  a conversation, listed and untracked, with no closer, whose
   resources name the copy's symbol (`../copies/README.md`, 2), so that
   its task holds a copy as a goal's holds its branch; and whose
   authority allows no task beneath it, so that jig refuses every
   creation it asks for, a leaf's included (`../copies/README.md`, 4).
-  Its run is Finite in conversation (jig's `domain/hosts/charters.md`,
-  4).
+  Its run is Finite in conversation, and its `finish` parks it (jig's
+  `domain/hosts/charters.md`, 4). Its charter is 5's, the stock's
+  `chat`, or a project's file of `[chat]`'s agent's name.
 - **Approvals that can be met:** each approval the layers leave a
   change's or a branch's landing is checked as a kind 2 rule's
   enforcing approval is when it is set
@@ -293,9 +305,9 @@ as well, every time.
     each gate's charter and models. The root copies it onto each change
     it makes from the recipe, as one parameter of the change's, in place
     of the producer's and the route's of today;
-  - *a copy holder's recipe:* the name of the recipe its `offers`
-    names, a text, from which "Land this" makes the change it opens
-    (`../copies/offers.md`, 2).
+  - *the stock Pair's holder, in a record of the build before:* the
+    name of the recipe its `offers` named, a text, read for its offers
+    and never written now (`../copies/offers.md`, 8).
 - **A change's agents take their recipes' models:** when a change of
   the work starts, its producer recipe's models, taken as 3 says for the
   producer's charter and the change's authority, become its producer
@@ -312,9 +324,9 @@ as well, every time.
   an agent starts with the `goal` tool, from the recipe its `delegates`
   names; a change it starts with the `change` tool, from its change
   recipe, the call's repository, branch, words and dependencies added;
-  and the change "Land this" opens, from the change recipe the copy
-  holder's `offers` names, rooted at the person and made along no edge
-  (`../copies/offers.md`, 2).
+  and the change an accepted offer opens, from the change text the
+  offer keeps, rooted at the person and made along no edge
+  (`../copies/offers.md`, 3).
   The creation's own values (3) go over the template's, and jig admits
   it only along an edge, within `at_most`, counting the creator's
   children of that recipe, live and ended

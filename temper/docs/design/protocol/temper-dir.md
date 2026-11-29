@@ -1,7 +1,8 @@
 # A repository's `.temper/`
 
-Provisional, 2026-11-28, from `../draft/ways-temper-dir.md`, sections 1,
-6 and 8 (`../draft/ways.execution.md`, W2). What temper reads of a
+Provisional, 2026-11-28, revised 2026-11-29, from `../draft/ways-temper-dir.md`, sections 1,
+6 and 8 (`../draft/ways.execution.md`, W2), and `../draft/one-door.md`,
+7 (`../draft/one-door.execution.md`, C1). What temper reads of a
 repository's `.temper/` and the one judgement it makes of it: its
 entries, each file's form and format, names, links and home. The forge
 makes it of the files it reads at one commit, both for the project's
@@ -67,10 +68,11 @@ TOML, at most 65,536 bytes, its keys at format 1:
 | Key | Its value | Absent |
 |---|---|---|
 | `format` | an integer from 1 (7) | 1 |
-| `offer` | an array of names (4), at least one, none twice | a fault |
-| `default` | a table: each key a start command, `chat`, `change`, `goal` or `milestone`; each value a name `offer` holds | no defaults |
+| `offer` | an array of names (4), at least one, none twice: the ways the project offers, for every start; those with `takes` are the chat's exits, in this order (`way-file.md`, 4.4) | a fault |
+| `default` | a table: each key a start command, `change`, `goal` or `milestone`; each value a name `offer` holds; `chat` refused by name, since a chat names no way (`way-file.md`, 9) | no defaults |
 | `defaults` | the project's defaults across its ways (`way-file.md`, 6) | the stock's |
 | `tasks` | the gate recipes `defaults` names (`way-file.md`, 6) | none |
+| `chat` | the chat's recipe (`way-file.md`, 6.1) | the stock's |
 
 - **An unknown key is a fault,** at any depth, naming its line:
   ``.temper/ways.toml:4: unknown key `defualts` ``. A key a later design
