@@ -281,6 +281,8 @@ pub struct World {
     forge_resume_on_tick: bool,
     /// Opt-in worker answer acknowledgements for settlement stories.
     pub acknowledgements: Option<Vec<(u64, u64)>>,
+    /// Scripted worker terminals retained until the engine acknowledges them.
+    worker_answers: BTreeMap<(u64, u64), (Token, tasks::End)>,
 }
 
 /// Room for a goal, its changes and their foremen (domain/forge/change/questions.md, 1).
@@ -1992,6 +1994,7 @@ impl World {
             tick_interval: Duration::from_millis(100),
             forge_resume_on_tick: false,
             acknowledgements: None,
+            worker_answers: BTreeMap::new(),
             merges: 0,
             writes: Vec::new(),
             repository_writes: Vec::new(),
@@ -2583,6 +2586,7 @@ impl World {
     }
 
     pub fn send(&mut self, event: engine::Event) {
+        let event = self.protocol.arrival(event, &self.root, &self.env.limits);
         if let engine::Event::Worker(engine::WorkerInput::Link { channel, link: engine::Link::Hello { worker, hello } }) =
             &event
             && self.oracle_peer.as_ref().is_none_or(|peer| peer.channel != *channel)
@@ -2801,8 +2805,15 @@ impl World {
                 .iter()
                 .map(|run| (run.task, run.attempt))
                 .chain(self.jobs.iter().map(|job| (job.run.raw(), job.attempt.raw())))
-                .filter(|&(task, attempt)| self.hosted_attempt(task, attempt))
+                .filter(|&(task, attempt)| {
+                    !self.worker_answers.contains_key(&(task, attempt)) && self.hosted_attempt(task, attempt)
+                })
                 .map(|(task, attempt)| protocol::hosting(task, attempt, jig_domain_link::Phase::Active))
+                .chain(
+                    self.worker_answers
+                        .keys()
+                        .map(|&(task, attempt)| protocol::hosting(task, attempt, jig_domain_link::Phase::Answered)),
+                )
                 .collect();
             let hello = if let Some(peer) = &self.oracle_peer {
                 peer.reconnect(hosting)
@@ -2812,6 +2823,20 @@ impl World {
                 protocol::hello_with(Token::new(7), 0, if with_change { 2 } else { 1 }, bounds, hosting)
             };
             self.events.push_back(hello);
+            self.replay_worker_answers();
+        }
+    }
+
+    pub(crate) fn retain_worker_answer(&mut self, channel: Token, task: u64, attempt: u64, end: tasks::End) {
+        assert!(self.worker_answers.insert((task, attempt), (channel, end.clone())).is_none(), "one worker terminal");
+        let event = self.protocol.answer(channel, task, attempt, 0, end, engine::Parts::none());
+        self.send(event);
+    }
+
+    fn replay_worker_answers(&mut self) {
+        for (&(task, attempt), (channel, end)) in &self.worker_answers {
+            let event = self.protocol.answer(*channel, task, attempt, 0, end.clone(), engine::Parts::none());
+            self.events.push_back(event);
         }
     }
 
@@ -2837,25 +2862,31 @@ impl World {
         config.latency_min = Duration::ZERO;
         config.latency_max = Duration::ZERO;
         let env = self.env.with(config);
+        // A probe may reap already due replies for the engine too. Their
+        // rights remain with the regular fake-output pass.
+        let tag = Token::new(u64::MAX);
+        let mut out = Queue::uncapped();
         fake::step(
             &mut self.fake,
             &env,
-            fake::Event::Call {
-                reply_to: ReplyTo::new(Token::new(10_000)),
-                user,
-                repository: Box::from(repository),
-                op,
-            },
-            &mut self.fake_out,
+            fake::Event::Call { reply_to: ReplyTo::new(tag), user, repository: Box::from(repository), op },
+            &mut out,
         );
         for _ in 0..8 {
             if self.fake.is_due(env.now) {
-                fake::fire(&mut self.fake, &env, &mut self.fake_out);
+                fake::fire(&mut self.fake, &env, &mut out);
             }
-            while let Some(output) = self.fake_out.pop() {
-                if let fake::Request::Reply { result, .. } = output {
-                    return result.expect("external fake call");
+            let mut reply = None;
+            while let Some(output) = out.pop() {
+                match output {
+                    fake::Request::Reply { to, result } if to == ReplyTo::new(tag) => {
+                        assert!(reply.replace(result).is_none(), "one external answer");
+                    }
+                    output => self.fake_out.push(output),
                 }
+            }
+            if let Some(reply) = reply {
+                return reply.expect("external fake call");
             }
         }
         panic!("external fake call did not return")
@@ -3281,6 +3312,7 @@ impl World {
                         self.answers.push(answer.clone());
                     }
                     Delivery::Link { down: host::LinkDown::Acknowledge { run, attempt }, .. } => {
+                        self.worker_answers.remove(&(run.raw(), attempt.raw()));
                         if let Some(acknowledgements) = &mut self.acknowledgements {
                             acknowledgements.push((run.raw(), attempt.raw()));
                         }

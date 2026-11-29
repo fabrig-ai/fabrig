@@ -8,7 +8,7 @@ use jig_domain_fleet as fleet;
 use jig_domain_link::LinkDown;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
-use skein_lib::{Queue, ReplyTo, Token, Wall};
+use skein_lib::{Duration, Queue, ReplyTo, Token, Wall};
 
 /// One store response, belonging to its named owner.
 #[derive(Debug)]
@@ -44,6 +44,22 @@ pub enum Released {
     Resume(core::engine::Resume),
 }
 
+/// The application's part of a host call, kept inert until the fleet admits it.
+#[derive(Debug)]
+pub enum CallBody {
+    Read(observability::Read),
+    Effect { effect: infrastructure::Effect, proposal: Option<Box<[u8]>> },
+}
+
+#[derive(Debug)]
+pub struct StagedCall {
+    pub key: core::CallKey,
+    pub name: Box<[u8]>,
+    pub tool: Box<[u8]>,
+    pub deadline: Duration,
+    pub body: CallBody,
+}
+
 /// Inputs to the reference root; protocol adapters supply typed child values.
 #[derive(Debug)]
 pub enum Event {
@@ -56,7 +72,12 @@ pub enum Event {
         window: core::documents::Window,
     },
     /// Read a typed connector document without a key.
-    ReadApplication { reply: ReplyTo, sign_in: u64, scope: jig_domain_people::ApplicationScope, subject: ClientSubject },
+    ReadApplication {
+        reply: ReplyTo,
+        sign_in: u64,
+        scope: jig_domain_people::ApplicationScope,
+        subject: ClientSubject,
+    },
     /// A decoded infrastructure request with its protocol encoding's digest.
     Application {
         reply_to: ReplyTo,
@@ -73,13 +94,22 @@ pub enum Event {
     /// Infrastructure's typed protocol input.
     Infrastructure(infrastructure::Event),
     /// One input from the workers' channel or its answer reader.
-    Host { channel: Channel, input: host::In },
+    Host {
+        channel: Channel,
+        input: host::In,
+    },
+    StagedCall {
+        channel: Channel,
+        call: Box<StagedCall>,
+    },
     /// A typed store terminal or page.
     Store(Store),
     /// A child-addressed output released by the journal.
     Released(Released),
     /// Begin the core's cold-start script.
-    Restart { pending: bool },
+    Restart {
+        pending: bool,
+    },
     /// One due core timer.
     Timer(core::Timer),
     /// One observability retry deadline.
@@ -87,9 +117,20 @@ pub enum Event {
     /// One infrastructure retry deadline.
     InfrastructureTimer,
     /// A connector read decoded outside the root, with its authenticated task.
-    ConnectorRead { to: ReplyTo, task: u64, name: Box<[u8]>, tool: Box<[u8]>, read: observability::Read },
+    ConnectorRead {
+        to: ReplyTo,
+        task: u64,
+        name: Box<[u8]>,
+        tool: Box<[u8]>,
+        read: observability::Read,
+    },
+    /// A rendered answer returns by the engine's hosts port.
+    Hosting(Hosting),
     /// A rendered no-record answer, for a read or an undecodable call.
-    CallAnswered { to: ReplyTo, call: core::SettledCall },
+    CallAnswered {
+        to: ReplyTo,
+        call: core::SettledCall,
+    },
     /// A decoded infrastructure effect with the core's caller envelope.
     Effect {
         to: ReplyTo,
@@ -150,8 +191,6 @@ pub enum Output {
     Observability(observability::SystemRequest),
     /// One request to the shared production's infrastructure API.
     Infrastructure(infrastructure::SystemRequest),
-    /// An ended answer whose result the protocol layer reads after the fence.
-    ReadResult { channel: Channel, payload: Token, outcome: Box<[u8]> },
     /// A bounded read answer, with no state-changing effect.
     Read { owner: Token, bytes: Box<[u8]> },
     /// An encoded delivery or channel notice to a host.

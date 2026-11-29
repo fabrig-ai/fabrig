@@ -20,7 +20,7 @@ pub use decision::{
     Counters, Decision, Delivery, Journal, JournalOutput, Limits as JournalLimits, accept_routed, commit, committed,
     fresh, resume,
 };
-pub use host::{AskHow, HostDelivery, HostRequest};
+pub use host::{AskHow, CallInput, HostDelivery, HostRequest, IncomingCall};
 pub use journal_stop::JournalStop;
 use temper_engine_domain_forge::Push;
 use temper_engine_domain_see::SeeAnswer;

@@ -152,10 +152,11 @@ mod tests {
 
     #[test]
     fn a_push_is_admitted_only_after_its_record_commits() {
-        let (mut domain, env) = crate::tests::resume_fixture::root();
+        use crate::tests::guides::{ATTEMPT, CHANNEL, claimed_in};
+        let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
         let branch = b"temper/7";
         let provider = Repository { forge: 1, repository: 2 };
-        let asking = Asking { channel: Token::new(7), run: Token::new(7), attempt: Token::new(1), number: 1 };
+        let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT), number: 1 };
         let tag = 3;
         let workspace = ForgeWorkspace {
             repositories: Box::new([crate::ForgeRepository {
@@ -176,13 +177,21 @@ mod tests {
             }]),
             ..ForgeWorkspace::default()
         };
-        keep(&mut domain, 7, 1, &workspace, false);
+        keep(&mut domain, task, ATTEMPT, &workspace, false);
         let expected = Some([6; 32]);
         let commit = [7; 32];
         crate::step(
             &mut domain,
             &env,
-            Event::Worker(WorkerInput::Admit { asking, tag, branch: branch.as_slice().into(), expected, commit }),
+            Event::Worker(WorkerInput::Ask {
+                asking,
+                decoded: Some(Box::new(crate::wire::Ask::Admit {
+                    tag,
+                    branch: branch.as_slice().into(),
+                    expected,
+                    commit,
+                })),
+            }),
         );
         let mut out = Queue::uncapped();
         crate::release(&mut domain, &env, &mut out);
@@ -204,7 +213,7 @@ mod tests {
                     row.entries.as_ref(),
                     &[forge::Written {
                         order: 1,
-                        sender: forge::Sender::Attempt { task: 7, attempt: 1 },
+                        sender: forge::Sender::Attempt { task, attempt: ATTEMPT },
                         state: forge::WriteState::Admitted,
                         operation: forge::writes::Operation::Push { before: expected, after: commit },
                     }]

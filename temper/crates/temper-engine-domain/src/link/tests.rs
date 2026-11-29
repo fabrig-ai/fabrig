@@ -26,59 +26,60 @@ fn current_review_outages_keep_the_infrastructure_end() {
         Some(review_model(K::Unavailable, E::Response)),
         None,
     ] {
-        let (mut domain, _env, task) = review_root();
+        let (domain, _, task) = review_root();
         let outage = match &model {
             Some(model) => model.outage(),
             None => false,
         };
-        let expected = if outage {
-            tasks::End::FailedWithReason {
-                class: tasks::Class::Infrastructure,
-                reason: model.as_ref().unwrap().words(),
-            }
-        } else {
-            tasks::End::Finished {
-                result: tasks::TaskResult::Failure {
-                    reason: b"Review model call failed before giving a verdict".as_slice().into(),
-                },
-                cancel_delegates: false,
-            }
-        };
-        let end = Some(match &model {
-            Some(model) => tasks::End::FailedWithReason {
-                class: if model.outage() { tasks::Class::Infrastructure } else { tasks::Class::Run },
-                reason: model.words(),
-            },
-            None => tasks::End::Failed(tasks::Class::Run),
-        });
-        let receipt = domain.fresh_part();
-        let payload = Token::new(20);
-        domain.answer_parts.insert(receipt, Parts::none()).unwrap();
         assert!(current_review(&domain, task));
-        assert!(domain.engine.core().current_proof(task, 1));
-        now(
-            &mut domain,
-            port::Channel(Token::new(7)),
-            port::Down::Answer {
-                payload,
-                run: Token::new(task),
-                attempt: Token::new(1),
-                receipt: Some(receipt),
-                end,
-                ending: port::Ending::Run(Box::new(host::Ending::Failed {
-                    failure: host::Failure::Run(host::RunFailure::Model),
-                    model,
-                    detail: Box::new([]),
-                    work: host::Work { left: None, saved: None },
-                })),
-            },
-        );
-        let Some(Work::Engine(In::Host(_, port::In::Answer { end, payload: echoed, .. }), None)) = domain.work.pop()
-        else {
-            panic!("core answer")
+        let ending = host::Ending::Failed {
+            failure: host::Failure::Run(host::RunFailure::Model),
+            model,
+            detail: Box::new([]),
+            work: host::Work { left: None, saved: None },
         };
-        assert_eq!(echoed, payload);
-        assert_eq!(end, expected);
+        let ended = decode(&domain, task, 1, ending, Parts::none());
+        assert_eq!(
+            ended.end,
+            if outage { None } else { Some(review_end(b"Review model call failed before giving a verdict")) }
+        );
+    }
+}
+
+fn review_end(reason: &[u8]) -> tasks::End {
+    tasks::End::Finished { result: tasks::TaskResult::Failure { reason: reason.into() }, cancel_delegates: false }
+}
+
+fn decode(domain: &Domain, task: u64, attempt: u64, ending: host::Ending, parts: Parts) -> Box<port::Ended> {
+    let answer =
+        port::Answer::Run(Box::new(host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 0, ending }));
+    let Link::Ended { ended, .. } = domain.decode_answer(Token::new(task), Token::new(attempt), answer, parts) else {
+        panic!("decoded answer at the root entrance")
+    };
+    ended
+}
+
+#[test]
+fn a_failed_review_has_a_decoded_end_only_for_the_current_gate() {
+    let (domain, _, task) = review_root();
+    for (failure, reason) in [
+        (host::RunFailure::Model, b"Review model call failed before giving a verdict".as_slice()),
+        (host::RunFailure::Policy, b"Review ended without a verdict".as_slice()),
+        (host::RunFailure::Budget, b"Review exhausted its run budget without a verdict".as_slice()),
+        (
+            host::RunFailure::Exceeded(host::Exceeded { bound: host::Bound::Output, value: 1 }),
+            b"Review exceeded a model call bound without a verdict".as_slice(),
+        ),
+    ] {
+        let ending = host::Ending::Failed {
+            failure: host::Failure::Run(failure),
+            model: None,
+            detail: Box::new([]),
+            work: host::Work { left: None, saved: None },
+        };
+        assert_eq!(decode(&domain, task, 1, ending.clone(), Parts::none()).end, Some(review_end(reason)));
+        assert_eq!(decode(&domain, task, 2, ending.clone(), Parts::none()).end, None);
+        assert_eq!(decode(&domain, 999, 1, ending, Parts::none()).end, None);
     }
 }
 
@@ -122,22 +123,16 @@ fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
         assert_eq!((offered, workspace.as_ref()), (channel, Some(&items)), "each offer carries the items");
     }
     assert!(domain.job_workspaces_offered(), "an offered job awaits its worker's answer");
-    let ending = port::Ending::Job(Box::new(host::JobEnding::Finished {
+    let answer = port::Answer::Job(Box::new(host::JobEnding::Finished {
         result: b"{}".as_slice().into(),
         work: host::Work { left: None, saved: None },
     }));
-    now(
-        &mut domain,
-        port::Channel(Token::new(2)),
-        port::Down::Answer {
-            payload: Token::new(24),
-            run: Token::new(task),
-            attempt: Token::new(1),
-            ending,
-            end: Some(tasks::End::Parked),
-            receipt: None,
-        },
-    );
+    let link = domain.decode_answer(Token::new(task), Token::new(1), answer, Parts::none());
+    let In::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(2), link) else { panic!("job answer") };
+    let (_, part) = ended.part.expect("the job's part waits for acceptance");
+    assert!(domain.job_workspaces.get(&task).is_some(), "items persist until Left");
+    assert!(left(&mut domain, task, 1, part).is_none());
+    assert!(domain.answer_parts.is_empty());
     assert!(domain.job_workspaces.get(&task).is_none(), "the answered attempt's items go");
 }
 
@@ -301,14 +296,11 @@ fn unkept_piece_kinds_and_offsets_are_dropped_and_counted() {
 
 #[test]
 fn an_answer_with_oversized_parts_skips_the_result_decoder() {
-    let (mut domain, _, task) = review_root();
+    let (domain, _, task) = review_root();
     let ending = host::Ending::Ended {
         outcome: b"opaque outcome".as_slice().into(),
         work: host::Work { left: None, saved: None },
     };
-    let run = Token::new(task);
-    let attempt = Token::new(1);
-    let channel = port::Channel(Token::new(7));
     let parts = Parts {
         saved: Some({
             let count = domain.limits.tasks.saved_resources.saturating_add(1);
@@ -320,57 +312,81 @@ fn an_answer_with_oversized_parts_skips_the_result_decoder() {
         }),
         ..Parts::none()
     };
-    let input = receive(
-        &mut domain,
-        channel.0,
-        Link::Up {
-            up: host::LinkUp::Answer {
-                run,
-                attempt,
-                answer: host::RunAnswer {
-                    read: None,
-                    refused: Box::new([]),
-                    turns: 0,
-                    spent: 0,
-                    ending: ending.clone(),
-                },
-            },
-            parts,
-        },
-    );
-    let In::Host(echo, port::In::Receipted { receipt, invalid: true, .. }) = input else {
-        panic!("bad application parts change the fleet classification")
+    let ended = decode(&domain, task, 1, ending, parts);
+    assert!(ended.invalid);
+    assert!(ended.end.is_none(), "oversized parts leave no end for the result codec");
+    assert!(ended.saved.is_none());
+}
+
+#[test]
+fn a_forgotten_answer_discards_its_part_without_diagnostics_or_evidence() {
+    let (mut domain, env, task) = review_root();
+    let ending = host::Ending::Failed {
+        failure: host::Failure::Run(host::RunFailure::Policy),
+        model: None,
+        detail: b"discarded detail".as_slice().into(),
+        work: host::Work { left: None, saved: None },
     };
-    assert_eq!(echo, channel);
-    let payload = Token::new(24);
-    now(
+    let answer =
+        port::Answer::Run(Box::new(host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 0, ending }));
+    let parts = Parts { preparation: Some(crate::Preparation::Refused { tag: forge::tag(1, 1) }), ..Parts::none() };
+    let link = domain.decode_answer(Token::new(task), Token::new(2), answer, parts);
+    crate::try_step(
         &mut domain,
-        channel,
-        port::Down::Answer {
-            payload,
-            run,
-            attempt,
-            ending: port::Ending::Run(Box::new(ending)),
-            end: None,
-            receipt: Some(receipt),
-        },
-    );
-    let Some(Work::Engine(
-        In::Host(
-            echo,
-            port::In::Answer {
-                payload: echoed,
-                end: tasks::End::Failed(tasks::Class::Invalid),
-                saved: None,
-                invalid_saved: false,
-            },
-        ),
-        None,
-    )) = domain.work.pop()
-    else {
-        panic!("reject invalid parts before reading the outcome")
-    };
-    assert_eq!((echo, echoed), (channel, payload));
+        &env,
+        crate::Event::Worker(crate::WorkerInput::Link { channel: Token::new(999), link }),
+    )
+    .unwrap();
     assert!(domain.answer_parts.is_empty());
-    assert!(domain.result_reads.is_empty());
+    assert!(domain.run_diagnostics.failed.is_empty());
+    assert!(domain.forge_left.is_empty());
+    assert!(domain.facts.is_empty());
+}
+
+#[test]
+fn left_applies_the_answer_diagnostic_and_preparation_once() {
+    use jig_domain_contract::{Ask, resources};
+    let (mut domain, env, task) = review_root();
+    let attempt = 1;
+    let failure = host::Failure::Run(host::RunFailure::Policy);
+    let detail = b"review detail".as_slice();
+    let answer = port::Answer::Run(Box::new(host::RunAnswer {
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 0,
+        ending: host::Ending::Failed {
+            failure,
+            detail: detail.into(),
+            model: None,
+            work: host::Work { left: None, saved: None },
+        },
+    }));
+    let preparation = crate::Preparation::Refused { tag: forge::tag(1, 1) };
+    let link = domain.decode_answer(
+        Token::new(task),
+        Token::new(attempt),
+        answer,
+        Parts { preparation: Some(preparation), ..Parts::none() },
+    );
+    let In::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(7), link) else {
+        panic!("decoded answer")
+    };
+    let (connector, part) = ended.part.expect("staged answer part");
+    assert!(domain.run_diagnostics.failed.is_empty());
+    assert!(domain.facts.is_empty());
+    let mut outputs = Queue::uncapped();
+    outputs.push(core::engine::Out::Ask(connector, Ask::Resources(resources::Ask::Left { task, attempt, part })));
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::route_engine_requests(&mut domain, &env, &mut decision, outputs);
+    assert!(domain.answer_parts.is_empty());
+    let row = domain.run_diagnostics.failed.pop().expect("one diagnostic");
+    assert_eq!((row.task, row.attempt, row.failure, row.detail.as_ref()), (task, attempt, failure, detail));
+    assert!(domain.run_diagnostics.failed.is_empty());
+    let Some(crate::Fact::PreparationFailed { task: named, attempt: at, preparation: found }) = domain.facts.pop()
+    else {
+        panic!("preparation evidence")
+    };
+    assert_eq!((named, at, found), (task, attempt, preparation));
+    assert!(domain.facts.is_empty());
 }

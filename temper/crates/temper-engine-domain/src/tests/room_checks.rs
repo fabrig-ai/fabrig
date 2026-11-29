@@ -751,10 +751,10 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             },
         );
         if short {
-            let Some(crate::Work::Engine(
-                core::engine::In::Hosting(core::engine::host::Hosting::Answered { to, answer: Some(call) }),
-                None,
-            )) = root.work.pop()
+            let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
+                to,
+                answer: Some(call),
+            }))) = root.work.pop()
             else {
                 panic!("the short overlay is refused at the run's entrance");
             };
@@ -844,10 +844,10 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
             },
         },
     );
-    let Some(crate::Work::Engine(
-        core::engine::In::Hosting(core::engine::host::Hosting::Answered { to, answer: Some(call) }),
-        None,
-    )) = root.work.pop()
+    let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
+        to,
+        answer: Some(call),
+    }))) = root.work.pop()
     else {
         panic!("the host error goes straight back to the run");
     };

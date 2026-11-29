@@ -573,7 +573,7 @@ impl RequestWorld {
                     | root::Request::ClientsCatalogue { .. }
                     | root::Request::Deliver(_)
                     | root::Request::Now(_) => {}
-                    other @ (root::Request::Stop | root::Request::Busy { .. } | root::Request::ReadResult { .. }) => {
+                    other @ (root::Request::Stop | root::Request::Busy { .. } | root::Request::Staged(_)) => {
                         panic!("unexpected request: {other:?}");
                     }
                 }

@@ -867,7 +867,7 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::StatusAccount { .. }
             | Work::EngineResume(_)
             | Work::Engine(..)
-            | Work::CheckResults { .. }
+            | Work::WorkerAsk { .. }
             | Work::Decoded { .. }
             | Work::Core(_)
             | Work::Connector(..)

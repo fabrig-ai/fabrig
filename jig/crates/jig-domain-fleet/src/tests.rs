@@ -5,8 +5,9 @@ use alloc::boxed::Box;
 use skein_lib::{Duration, Env, List, Queue, ReplyTo, Time, Token, Wall};
 
 use crate::{
-    Answer, Assignment, Call, Domain, Event, Fact, Hello, HelloRefusal, HostKind, Hosting, Kinds, Limits, Message,
-    Phase, Refusal, Request, Undelivered, Withdrawal, fire, resume, step, valid,
+    Answer, Assignment, CallRefused, CallRoute, Domain, Event, Fact, Hello, HelloRefusal, HostKind, Hosting, Kinds,
+    Limits, Message, Phase, Refusal, Request, Undelivered, Withdrawal, admit_call, answer_call, fire, resume, step,
+    valid,
 };
 
 const LIMITS: Limits = Limits {
@@ -51,6 +52,25 @@ const FAILED: Answer = Answer::Failed { turned: None };
 /// The parent's call for a run's attempt: one per attempt in these tests.
 const fn to(attempt: Token) -> ReplyTo {
     ReplyTo::new(attempt)
+}
+
+fn terminal(raw: u64) -> Box<crate::Terminal> {
+    Box::new(crate::Terminal {
+        outcome: crate::Outcome::End(jig_domain_contract::ops::End::Parked),
+        cumulative: raw,
+        read: None,
+        refused: Box::new([]),
+        saved: None,
+        invalid_saved: false,
+        unusable_history: false,
+        untooled: false,
+        part: Some(test_part(raw)),
+        bytes: 0,
+    })
+}
+
+const fn test_part(raw: u64) -> (jig_domain_contract::Connector, Token) {
+    (jig_domain_contract::Connector(1), payload(raw))
 }
 
 /// A payload of the parent's.
@@ -233,21 +253,14 @@ impl Harness {
         *channel
     }
 
-    /// The run's call `call` with the body `raw`, relayed: the parent's
-    /// right to answer it.
-    fn relay(&mut self, run: Token, attempt: Token, call_name: Token, raw: u64) -> ReplyTo {
-        let mut up =
-            self.step(Event::Relay { channel: C1, run, attempt, call: host_call(call_name, payload(raw)) }).into_iter();
-        let Some(Request::Relay { reply_to, run: of, attempt: by, call }) = up.next() else {
-            panic!("a call is relayed up");
-        };
-        assert_eq!((of, by, call), (run, attempt, host_call(call_name, payload(raw))));
-        assert!(up.next().is_none(), "a relay is one request");
-        reply_to
+    /// The fleet keeps a slot until the engine answers.
+    fn relay(&mut self, run: Token, attempt: Token, call_name: Token) -> ReplyTo {
+        admit_call(&mut self.domain, &self.env.limits, C1, (run, attempt), &call_name.raw().to_be_bytes(), false, true)
+            .expect("a call is admitted")
     }
 
     fn answer(&mut self, channel: Token, run: Token, attempt: Token, answer: Answer, raw: u64) -> Box<[Request]> {
-        self.step(Event::Answer { channel, run, attempt, answer, payload: payload(raw) })
+        self.step(Event::Answer { channel, run, attempt, answer, terminal: terminal(raw) })
     }
 
     /// The parent's answer to an `Answered`: durable, or not wanted.
@@ -279,7 +292,7 @@ fn answered(channel: Token, attempt: Token, run: Token, answer: Answer, raw: u64
         run,
         attempt,
         answer,
-        payload: payload(raw),
+        terminal: terminal(raw),
         worker: Some(u32::try_from(channel.raw()).unwrap().checked_rem(LIMITS.configured_workers).unwrap()),
     }
 }
@@ -347,38 +360,15 @@ fn a_message_and_host_call_keep_their_fields_across_the_fleet() {
     let mut h = Harness::new(LIMITS);
     h.hello(C1, 1, &[], &[]);
     h.place(R1, A1, 1);
-    let message = Message { name: Token::new(4), sender: payload(5), words: payload(6) };
+    let message = message(Token::new(4));
     assert_eq!(
-        &*h.step(Event::Inbound { run: R1, attempt: A1, message }),
+        &*h.step(Event::Inbound { run: R1, attempt: A1, message: message.clone() }),
         &[Request::Inbound { channel: C1, run: R1, attempt: A1, message }]
     );
-    let call = Call {
-        contract: 1,
-        name: Box::from(&b"call-one"[..]),
-        tool: Box::from(&b"inspect"[..]),
-        writes: true,
-        input: Box::from(&b"input words"[..]),
-        deadline: Duration::from_secs(3),
-    };
-    let mut emitted = h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call }).into_iter();
-    let Some(Request::Relay { reply_to, run, attempt, call }) = emitted.next() else { panic!("the call is relayed") };
-    assert!(emitted.next().is_none());
-    assert_eq!((run, attempt), (R1, A1));
-    assert_eq!(&*call.name, b"call-one");
-    assert_eq!(&*call.tool, b"inspect");
-    assert!(call.writes);
-    assert_eq!(&*call.input, b"input words");
-    assert_eq!(call.deadline, Duration::from_secs(3));
+    let to = admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call-one", true, true).expect("one call slot");
     assert_eq!(
-        &*h.step(Event::Relayed { to: reply_to, answer: payload(7) }),
-        &[Request::Relayed {
-            channel: C1,
-            run: R1,
-            attempt: A1,
-            call: Box::from(&b"call-one"[..]),
-            answer: payload(7),
-            writes: true,
-        }]
+        answer_call(&mut h.domain, to),
+        Some(CallRoute { channel: C1, run: R1, attempt: A1, name: Box::from(b"call-one".as_slice()), writes: true })
     );
 }
 
@@ -395,7 +385,7 @@ fn listed(run: Token, attempt: Token) -> Request {
 }
 
 fn drop(raw: u64) -> Request {
-    Request::Drop { payload: payload(raw) }
+    Request::Drop { part: Some(test_part(raw)) }
 }
 
 // Placement.
@@ -840,8 +830,8 @@ fn a_cancelled_attempt_is_fenced_but_its_answer_ends_its_call() {
         &[Request::Undelivered { run: R1, attempt: A1, message: message(event), undelivered: Undelivered::Gone }]
     );
     assert_eq!(
-        &*h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: host_call(Token::new(7), payload(6)) }),
-        &[Request::DropCall { call: host_call(Token::new(7), payload(6)) }]
+        admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), &7_u64.to_be_bytes(), false, true),
+        Err(CallRefused::Unavailable)
     );
     assert_eq!(&*active_report(&mut h, C1), &[]);
     assert_eq!(&*h.answer(C1, R1, A1, FAILED, 8), &[answered(C1, A1, R1, FAILED, 8)]);
@@ -871,8 +861,8 @@ fn a_newer_attempt_replaces_the_claim_and_waits_for_it_to_be_gone() {
     // Never two attempts of a run on the workers: A2 waits for A1.
     assert!(h.settle().is_empty());
     assert_eq!(
-        &*h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: host_call(Token::new(7), payload(1)) }),
-        &[Request::DropCall { call: host_call(Token::new(7), payload(1)) }]
+        admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), &7_u64.to_be_bytes(), false, true),
+        Err(CallRefused::Unavailable)
     );
     assert_eq!(&*h.answer(C1, R1, A1, Answer::Ended, 2), &[ack(C1, R1, A1), drop(2)]);
     assert_eq!(&*h.settle(), &[assign(C1, R1, A2), placed(R1, A2)]);
@@ -904,18 +894,12 @@ fn a_relayed_call_goes_up_once_and_its_answer_down_once() {
     h.hello(C1, 2, &[], &[]);
     h.place(R1, A1, 1);
     let call = Token::new(7);
-    let reply_to = h.relay(R1, A1, call, 1);
+    let reply_to = h.relay(R1, A1, call);
     assert_eq!(
-        &*h.step(Event::Relayed { to: reply_to, answer: payload(2) }),
-        &[Request::Relayed {
-            channel: C1,
-            run: R1,
-            attempt: A1,
-            call: Box::from(call.raw().to_be_bytes()),
-            answer: payload(2),
-            writes: false,
-        }]
+        answer_call(&mut h.domain, reply_to),
+        Some(CallRoute { channel: C1, run: R1, attempt: A1, name: Box::from(call.raw().to_be_bytes()), writes: false })
     );
+    h.domain.reclaim();
     assert_eq!(h.domain.calls(), 0);
 }
 
@@ -924,9 +908,9 @@ fn a_relayed_answer_for_an_attempt_gone_is_dropped() {
     let mut h = Harness::new(LIMITS);
     h.hello(C1, 2, &[], &[]);
     h.place(R1, A1, 1);
-    let reply_to = h.relay(R1, A1, Token::new(7), 1);
+    let reply_to = h.relay(R1, A1, Token::new(7));
     h.answer(C1, R1, A1, Answer::Ended, 2);
-    assert_eq!(&*h.step(Event::Relayed { to: reply_to, answer: payload(3) }), &[drop(3)]);
+    assert_eq!(answer_call(&mut h.domain, reply_to), None);
 }
 
 #[test]
@@ -935,26 +919,23 @@ fn a_relayed_call_beyond_the_room_is_busy_at_its_original_address() {
     h.hello(C1, 2, &[], &[]);
     h.place(R1, A1, 1);
     for raw in 0..2 {
-        let _call: ReplyTo = h.relay(R1, A1, Token::new(raw), raw);
+        let _call: ReplyTo = h.relay(R1, A1, Token::new(raw));
     }
     assert_eq!(
-        &*h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: host_call(Token::new(9), payload(9)) }),
-        &[Request::RelayBusy { channel: C1, run: R1, attempt: A1, call: Box::from(9_u64.to_be_bytes()) }]
+        admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), &9_u64.to_be_bytes(), false, true),
+        Err(CallRefused::Busy),
     );
     assert_eq!(h.domain.calls(), 2, "refusal creates no flight");
     unowned_worker_inputs(&mut h, C2);
-    let mut overlong = host_call(Token::new(10), payload(10));
-    overlong.name = Box::new([0; 65]);
-    let refused = h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: overlong });
-    let [Request::DropCall { call }] = &*refused else { panic!("overlong name remains discarded") };
-    assert_eq!(call.name.len(), usize::try_from(LIMITS.call_name_bytes + 1).expect("small call name"));
+    let overlong = skein_lib::bytes::zeroed(usize::try_from(LIMITS.call_name_bytes + 1).expect("small call name"));
+    assert_eq!(admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), &overlong, false, true), Err(CallRefused::Unavailable));
     assert_eq!(h.domain.calls(), 2);
 }
 
 fn unowned_worker_inputs(h: &mut Harness, channel: Token) {
     assert_eq!(
-        &*h.step(Event::Relay { channel, run: R1, attempt: A1, call: host_call(Token::new(8), payload(8)) }),
-        &[Request::DropCall { call: host_call(Token::new(8), payload(8)) }]
+        admit_call(&mut h.domain, &LIMITS, channel, (R1, A1), &8_u64.to_be_bytes(), false, true),
+        Err(CallRefused::Unavailable)
     );
     assert_eq!(&*active_report(h, channel), &[]);
     assert!(h.step(Event::Unauthorized { channel, run: R1, attempt: A1, account: 7, generation: 4 }).is_empty());
@@ -1011,7 +992,7 @@ fn worker_inputs_require_the_current_host_but_accepted_calls_survive_its_channel
     unowned_worker_inputs(&mut h, C2);
     owned_worker_notices(&mut h, C1);
     let call = Token::new(7);
-    let in_flight = h.relay(R1, A1, call, 1);
+    let in_flight = h.relay(R1, A1, call);
     h.step(Event::Lost { channel: C1 });
     unowned_worker_inputs(&mut h, C1);
     unowned_worker_inputs(&mut h, C2);
@@ -1020,19 +1001,15 @@ fn worker_inputs_require_the_current_host_but_accepted_calls_survive_its_channel
     unowned_worker_inputs(&mut h, C2);
     owned_worker_notices(&mut h, C3);
     assert_eq!(
-        &*h.step(Event::Relayed { to: in_flight, answer: payload(2) }),
-        &[Request::Relayed {
-            channel: C3,
-            run: R1,
-            attempt: A1,
-            call: Box::from(call.raw().to_be_bytes()),
-            answer: payload(2),
-            writes: false,
-        }]
+        answer_call(&mut h.domain, in_flight),
+        Some(CallRoute { channel: C3, run: R1, attempt: A1, name: Box::from(call.raw().to_be_bytes()), writes: false })
     );
-    let up = h.step(Event::Relay { channel: C3, run: R1, attempt: A1, call: host_call(Token::new(8), payload(8)) });
-    let [Request::Relay { run, attempt, call, .. }] = &*up else { panic!("the current host's call is relayed") };
-    assert_eq!((*run, *attempt, &call.input), (R1, A1, &host_call(Token::new(8), payload(8)).input));
+    let to = admit_call(&mut h.domain, &LIMITS, C3, (R1, A1), &8_u64.to_be_bytes(), false, true)
+        .expect("the current host's call is relayed");
+    assert_eq!(
+        answer_call(&mut h.domain, to),
+        Some(CallRoute { channel: C3, run: R1, attempt: A1, name: Box::from(8_u64.to_be_bytes()), writes: false })
+    );
 }
 
 #[test]
@@ -1445,8 +1422,30 @@ fn turns() -> Harness {
     h
 }
 
+fn turn_value(turn: u32, body: u64) -> jig_domain_link::Turn {
+    jig_domain_link::Turn {
+        turn,
+        spent: u64::from(turn),
+        read: None,
+        opens_window: false,
+        refused: Box::new([]),
+        body: Box::from(body.to_be_bytes()),
+    }
+}
+
+fn part_value(number: u32, body: u64) -> jig_domain_link::Part {
+    jig_domain_link::Part {
+        number,
+        turn: 1,
+        thread: 0,
+        call: 0,
+        kind: jig_domain_link::PartKind::Answer,
+        body: Box::from(body.to_be_bytes()),
+    }
+}
+
 fn turn(h: &mut Harness, channel: Token, nth: u32, raw: u64) -> Box<[Request]> {
-    h.step(Event::Turn { channel, run: R1, attempt: A1, turn: nth, body: payload(raw) })
+    h.step(Event::Turn { channel, run: R1, attempt: A1, turn: turn_value(nth, raw) })
 }
 
 fn kept(h: &mut Harness, nth: u32) -> Box<[Request]> {
@@ -1460,15 +1459,15 @@ fn turn_ack(channel: Token, nth: u32) -> Request {
 #[test]
 fn parts_dedupe_only_after_commitment_and_restore_their_own_prefix() {
     let mut h = turns();
-    let part = |body| Event::Part { channel: C1, run: R1, attempt: A1, part: 1, body: payload(body) };
-    assert_eq!(&*h.step(part(1)), &[Request::Parted { run: R1, attempt: A1, part: 1, body: payload(1) }]);
-    assert_eq!(&*h.step(part(2)), &[drop(2)]);
+    let part = |body| Event::Part { channel: C1, run: R1, attempt: A1, part: part_value(1, body) };
+    assert_eq!(&*h.step(part(1)), &[Request::Parted { run: R1, attempt: A1, part: part_value(1, 1) }]);
+    assert_eq!(&*h.step(part(2)), &[]);
     let ack = Request::AcknowledgePart { channel: C1, run: R1, attempt: A1, part: 1 };
     assert_eq!(&*h.step(Event::PartKept { run: R1, attempt: A1, part: 1 }), &[ack]);
-    assert_eq!(&*h.step(part(3)), &[Request::AcknowledgePart { channel: C1, run: R1, attempt: A1, part: 1 }, drop(3)]);
+    assert_eq!(&*h.step(part(3)), &[Request::AcknowledgePart { channel: C1, run: R1, attempt: A1, part: 1 }]);
     assert_eq!(
         &*turn(&mut h, C1, 1, 4),
-        &[Request::Turned { run: R1, attempt: A1, turn: 1, body: payload(4) }],
+        &[Request::Turned { run: R1, attempt: A1, turn: turn_value(1, 4) }],
         "part prefix is not a turn prefix"
     );
     let mut h = Harness::new(LIMITS);
@@ -1481,31 +1480,31 @@ fn parts_dedupe_only_after_commitment_and_restore_their_own_prefix() {
     h.step(adoption);
     h.hello(C1, 2, &[], &[hosted(R1, A1, Phase::Active)]);
     assert_eq!(
-        &*h.step(Event::Part { channel: C1, run: R1, attempt: A1, part: 7, body: payload(5) }),
-        &[Request::AcknowledgePart { channel: C1, run: R1, attempt: A1, part: 7 }, drop(5)]
+        &*h.step(Event::Part { channel: C1, run: R1, attempt: A1, part: part_value(7, 5) }),
+        &[Request::AcknowledgePart { channel: C1, run: R1, attempt: A1, part: 7 }]
     );
 }
 
 #[test]
 fn a_turn_is_handed_once_and_acknowledged_only_after_commitment() {
     let mut h = turns();
-    assert_eq!(&*turn(&mut h, C1, 1, 1), &[Request::Turned { run: R1, attempt: A1, turn: 1, body: payload(1) }]);
-    assert_eq!(&*turn(&mut h, C1, 1, 2), &[drop(2)]);
+    assert_eq!(&*turn(&mut h, C1, 1, 1), &[Request::Turned { run: R1, attempt: A1, turn: turn_value(1, 1) }]);
+    assert_eq!(&*turn(&mut h, C1, 1, 2), &[]);
     assert_eq!(&*kept(&mut h, 1), &[turn_ack(C1, 1)]);
-    assert_eq!(&*turn(&mut h, C1, 1, 3), &[turn_ack(C1, 1), drop(3)]);
+    assert_eq!(&*turn(&mut h, C1, 1, 3), &[turn_ack(C1, 1)]);
 }
 
 #[test]
 fn turn_inputs_require_the_current_hosting_channel() {
     let mut h = turns();
     h.hello(C2, 2, &[], &[]);
-    assert_eq!(&*turn(&mut h, C2, 1, 1), &[drop(1)]);
+    assert_eq!(&*turn(&mut h, C2, 1, 1), &[]);
     h.step(Event::Lost { channel: C1 });
-    assert_eq!(&*turn(&mut h, C1, 1, 2), &[drop(2)]);
-    assert_eq!(&*turn(&mut h, C2, 1, 3), &[drop(3)]);
+    assert_eq!(&*turn(&mut h, C1, 1, 2), &[]);
+    assert_eq!(&*turn(&mut h, C2, 1, 3), &[]);
     h.hello(C3, 2, &[], &[hosted(R1, A1, Phase::Active)]);
-    assert_eq!(&*turn(&mut h, C2, 1, 4), &[drop(4)]);
-    assert_eq!(&*turn(&mut h, C3, 1, 5), &[Request::Turned { run: R1, attempt: A1, turn: 1, body: payload(5) }]);
+    assert_eq!(&*turn(&mut h, C2, 1, 4), &[]);
+    assert_eq!(&*turn(&mut h, C3, 1, 5), &[Request::Turned { run: R1, attempt: A1, turn: turn_value(1, 5) }]);
 }
 
 #[test]
@@ -1515,18 +1514,18 @@ fn turns_committed_out_of_contact_are_acknowledged_on_replay() {
     h.step(Event::Lost { channel: C1 });
     assert!(kept(&mut h, 1).is_empty());
     h.hello(C2, 2, &[], &[hosted(R1, A1, Phase::Active)]);
-    assert_eq!(&*turn(&mut h, C2, 1, 2), &[turn_ack(C2, 1), drop(2)]);
+    assert_eq!(&*turn(&mut h, C2, 1, 2), &[turn_ack(C2, 1)]);
 }
 
 #[test]
 fn turns_from_fenced_attempts_are_acknowledged_without_freeing_the_host() {
     let mut h = turns();
     h.step(Event::Cancel { run: R1, attempt: A1 });
-    assert_eq!(&*turn(&mut h, C1, 1, 1), &[turn_ack(C1, 1), drop(1)]);
+    assert_eq!(&*turn(&mut h, C1, 1, 1), &[turn_ack(C1, 1)]);
     assert_eq!(h.domain.attempts(), 1, "turns do not end the attempt");
     h.answer(C1, R1, A1, Answer::Ended, 2);
     h.acknowledge(R1, A1);
-    assert_eq!(&*turn(&mut h, C1, 1, 3), &[turn_ack(C1, 1), drop(3)]);
+    assert_eq!(&*turn(&mut h, C1, 1, 3), &[turn_ack(C1, 1)]);
 }
 
 #[test]
@@ -1534,15 +1533,15 @@ fn capacity_and_parent_busy_both_release_turns_for_retry() {
     let mut h = turns();
     turn(&mut h, C1, 1, 1);
     turn(&mut h, C1, 2, 2);
-    assert_eq!(&*turn(&mut h, C1, 3, 3), &[Request::TurnBusy { channel: C1, run: R1, attempt: A1, turn: 3 }, drop(3)]);
+    assert_eq!(&*turn(&mut h, C1, 3, 3), &[Request::TurnBusy { channel: C1, run: R1, attempt: A1, turn: 3 }]);
     assert_eq!(
         &*h.step(Event::TurnBusy { run: R1, attempt: A1, turn: 1 }),
         &[Request::TurnBusy { channel: C1, run: R1, attempt: A1, turn: 1 }]
     );
-    assert_eq!(&*turn(&mut h, C1, 1, 4), &[Request::Turned { run: R1, attempt: A1, turn: 1, body: payload(4) }]);
+    assert_eq!(&*turn(&mut h, C1, 1, 4), &[Request::Turned { run: R1, attempt: A1, turn: turn_value(1, 4) }]);
     kept(&mut h, 1);
     assert!(h.step(Event::TurnBusy { run: R1, attempt: A1, turn: 1 }).is_empty());
-    assert_eq!(&*turn(&mut h, C1, 1, 5), &[turn_ack(C1, 1), drop(5)]);
+    assert_eq!(&*turn(&mut h, C1, 1, 5), &[turn_ack(C1, 1)]);
 }
 
 #[test]
@@ -1551,12 +1550,9 @@ fn adoption_restores_the_prefix_before_releasing_stray_turns() {
     h.hello(C1, 2, &[], &[hosted(R1, A1, Phase::Active)]);
     assert!(turn(&mut h, C1, 1, 1).is_empty());
     assert!(turn(&mut h, C1, 2, 2).is_empty());
-    assert_eq!(&*turn(&mut h, C1, 2, 3), &[drop(3)]);
+    assert_eq!(&*turn(&mut h, C1, 2, 3), &[]);
     h.step(fixtures::adopt(R1, A1, 1));
-    assert_eq!(
-        &*h.settle(),
-        &[turn_ack(C1, 1), drop(1), Request::Turned { run: R1, attempt: A1, turn: 2, body: payload(2) }]
-    );
+    assert_eq!(&*h.settle(), &[turn_ack(C1, 1), Request::Turned { run: R1, attempt: A1, turn: turn_value(2, 2) }]);
     assert_eq!(&*kept(&mut h, 2), &[turn_ack(C1, 2)]);
 }
 
@@ -1565,8 +1561,8 @@ fn a_turn_sent_again_after_a_restart_is_acknowledged_again_and_dropped() {
     let mut h = Harness::new(Limits { turns: 2, ..LIMITS });
     h.step(fixtures::adopt(R1, A1, 7));
     h.hello(C1, 2, &[], &[hosted(R1, A1, Phase::Active)]);
-    assert_eq!(&*turn(&mut h, C1, 7, 1), &[turn_ack(C1, 7), drop(1)]);
-    assert_eq!(&*turn(&mut h, C1, 8, 2), &[Request::Turned { run: R1, attempt: A1, turn: 8, body: payload(2) }]);
+    assert_eq!(&*turn(&mut h, C1, 7, 1), &[turn_ack(C1, 7)]);
+    assert_eq!(&*turn(&mut h, C1, 8, 2), &[Request::Turned { run: R1, attempt: A1, turn: turn_value(8, 2) }]);
 }
 
 #[test]
@@ -1576,8 +1572,9 @@ fn stray_turn_bodies_are_released_when_the_claim_is_fenced_or_lost() {
     turn(&mut h, C1, 1, 1);
     h.loaded();
     h.at(10);
-    assert_eq!(&*h.settle(), &[turn_ack(C1, 1), drop(1)]);
+    assert_eq!(&*h.settle(), &[turn_ack(C1, 1)]);
     assert!(h.domain.turns.is_empty());
+    assert_eq!(h.domain.transcript_bytes(), 0);
 }
 
 #[test]
@@ -1616,19 +1613,16 @@ fn references() -> Assignment {
     Assignment { turns: payload(0), answered: payload(0) }
 }
 fn message(name: Token) -> Message {
-    Message { name, sender: name, words: name }
-}
-fn host_call(name: Token, body: Token) -> Call {
-    Call {
-        contract: 1,
-        name: Box::from(name.raw().to_be_bytes()),
-        tool: Box::from(&b"tool"[..]),
-        writes: false,
-        input: Box::from(body.raw().to_be_bytes()),
-        deadline: Duration::ZERO,
+    Message {
+        number: name.raw(),
+        from: jig_domain_contract::ops::Party::Task(5),
+        kind: jig_domain_contract::ops::MessageKind::Words,
+        words: Box::from(name.raw().to_be_bytes()),
+        at: Wall::EPOCH,
+        hits: 1,
+        eligible: true,
     }
 }
-
 mod progress;
 
 mod fixtures;
@@ -1782,7 +1776,7 @@ fn an_untranslated_task_avoids_only_its_channel_until_loss_for_runs_and_jobs() {
                 run: R1,
                 attempt: A1,
                 answer: Answer::Untranslated,
-                payload: payload(1),
+                terminal: terminal(1),
                 worker: Some(1),
             }]
         );
@@ -1918,7 +1912,7 @@ fn resume_without_placement_still_releases_a_held_turn() {
     h.step(fixtures::adopt(R1, A1, 0));
     assert!(h.domain.ready_to_resume(false));
     resume(&mut h.domain, &h.env, false, &mut h.out);
-    assert_eq!(&*h.drain(), &[Request::Turned { run: R1, attempt: A1, turn: 1, body: payload(1) }]);
+    assert_eq!(&*h.drain(), &[Request::Turned { run: R1, attempt: A1, turn: turn_value(1, 1) }]);
     assert_eq!(&*kept(&mut h, 1), &[turn_ack(C1, 1)]);
 }
 

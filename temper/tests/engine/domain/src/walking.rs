@@ -756,6 +756,7 @@ impl World {
             if crate::waits_for_start(&self.domain, &event) {
                 self.queue(event, 0);
             } else {
+                let event = self.protocol.arrival(event, &self.domain, &self.environment.limits);
                 engine::step(&mut self.domain, &self.environment, event);
             }
             engine::release(&mut self.domain, &self.environment, &mut self.out);

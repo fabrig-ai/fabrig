@@ -56,7 +56,12 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
         Ask::Requests(requests::Ask::PartAnswered { request, outcome }) => {
             adoption::answered(d, env, request, outcome, out);
         }
-        Ask::Requests(requests::Ask::Decide { .. } | requests::Ask::Drop { .. }) => {
+        Ask::Requests(
+            requests::Ask::Decide { .. }
+            | requests::Ask::Call { .. }
+            | requests::Ask::Asked { .. }
+            | requests::Ask::Drop { .. },
+        ) => {
             unreachable!("the root keeps prepared applications")
         }
     }
@@ -74,6 +79,7 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
                 super::hold(d, env, entry, task, name, from, out);
             }
         }
+        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => {}
         resources::Ask::Lost { task, attempt, .. } => super::lost(d, env, task, attempt, out),
         resources::Ask::Holdings { .. }
         | resources::Ask::DelegateHoldings { .. }

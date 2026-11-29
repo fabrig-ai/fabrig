@@ -419,14 +419,10 @@ fn render_read(
         panic!("forge read decoded")
     };
     let mut event = world.protocol.call(CHANNEL, run.task, run.attempt, u64::from(number), body);
-    let engine::Event::Worker(engine::WorkerInput::Link {
-        link: engine::Link::Up { up: host::LinkUp::Call { tool: declared, .. }, .. },
-        ..
-    }) = &mut event
-    else {
-        panic!("worker call")
+    let engine::Event::Worker(engine::WorkerInput::Call { call, .. }) = &mut event else {
+        panic!("decoded worker call")
     };
-    *declared = tool.into();
+    call.tool = tool.into();
     world.send(event);
     for _ in 0..MAX_TICKS {
         world.tick();
