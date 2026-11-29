@@ -6,7 +6,7 @@ use crate::{Deployment, Family, Key, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
-use jig_domain_link::{Bounds, Form, Grant, Scheme};
+use jig_domain_link::Bounds;
 use skein_lib::{List, Queue, Token, Wall};
 use step_journal_fixture::{Journal, accept, decision, fresh};
 use temper_engine_step_kit::assignment::held_assignment;
@@ -319,92 +319,6 @@ fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
     assert!(decision.deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment }).is_err());
 }
 
-fn held_assignment() -> crate::Assignment {
-    use jig_domain_brief as brief;
-    crate::Assignment {
-        check_timeout: None,
-        task: 1,
-        attempt: 1,
-        conversation: 1,
-        live: jig_domain_host::LiveAsk::NONE,
-        charter: 1,
-        run: Box::new(crate::RunCharter {
-            revision: 1,
-            ended_by: jig_domain_tasks::EndedBy::Result,
-            sources: Box::new([Some(1)]),
-            accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
-            placement: jig_domain_fleet::PlacementConstraint {
-                channel: Token::new(1),
-                kind: jig_domain_fleet::HostKind::Worker,
-            },
-            policy: crate::RunPolicy {
-                instructions: Box::new([]),
-                waiting: skein_lib::Duration::from_secs(1),
-                resume: true,
-                turns: 2,
-                time: skein_lib::Duration::from_secs(2),
-                reserve_turns: 1,
-                reserve_time: skein_lib::Duration::from_secs(1),
-                model: crate::Model {
-                    provider: 1,
-                    program: None,
-                    dialect: 1,
-                    endpoint: 1,
-                    name: b"m".as_slice().into(),
-                    cache_life_ms: 0,
-                    window: 1,
-                    output: 1,
-                    input_price: 1,
-                    cached_price: 1,
-                    cache_write_price: None,
-                    output_price: 1,
-                    price_unit: 1,
-                    efforts: Box::new([]),
-                    effort: None,
-                    speeds: Box::default(),
-                    speed: None,
-                },
-                alternatives: Box::new([]),
-                inspect: false,
-                modify: false,
-                shell: false,
-                agents: false,
-                call_timeout: skein_lib::Duration::from_secs(1),
-                tools: crate::RunPolicy::EVERY_FAMILY,
-            },
-            contract: jig_domain_tasks::Contract::Report { words: 1 },
-            authority: jig_domain_tasks::Authority {
-                tools: jig_domain_tasks::Tools(0),
-                models: jig_domain_tasks::Models::NONE,
-                grants: Box::new([]),
-                delegation: jig_domain_tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
-                budget: jig_domain_tasks::Budget { spend: 1, deadline: None },
-                notes: jig_domain_tasks::Scopes(0),
-                note_resources: Box::new([]),
-            },
-            budget: 1,
-        }),
-        sections: Box::new([crate::BriefSection {
-            kind: crate::BriefKind::Core(brief::Core::Task),
-            body: crate::BriefBody::Text(b"12345".as_slice().into()),
-        }]),
-        messages: Box::new([]),
-        saved: Box::new([]),
-        workspace: crate::ForgeWorkspace::default(),
-        workstream: 1,
-        transcript: Box::new([]),
-        answered: Box::new([]),
-        settled: Box::new([]),
-        parts: Box::new([]),
-        grants: Box::new([Grant {
-            form: Form::Credential(Scheme::Bearer),
-            account: 1,
-            generation: 1,
-            valid: skein_lib::Duration::from_secs(1),
-        }]),
-    }
-}
-
 #[test]
 fn a_retained_model_context_counts_its_owned_names() {
     use jig_domain_people as people;
@@ -497,10 +411,6 @@ pub(crate) fn brief_plan(
         budget: env.limits.brief.brief_bytes,
     }
 }
-fn a_conversations_prepared_text_ask_reaches_its_assignment() {
-    use crate::boundary::{PreparedWorkspace, WorkspacePreparation};
-    use crate::route::forge_route::RunWorkspace;
-    use jig_domain_core as core;
 
 fn keep_run_workspace(
     domain: &mut crate::Domain,

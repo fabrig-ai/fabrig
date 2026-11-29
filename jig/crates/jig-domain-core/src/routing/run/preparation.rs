@@ -40,6 +40,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         return hold(core, work, task, tasks::Hold::Effects);
     }
     let writes = workspace.writes.clone();
+    let guide_limit = workspace.guide_limit;
     let attempt = *core.preparation_attempts.get(&task).expect("workspace owns a preparation attempt");
     drop(core.workspace_credentials.remove(&task));
     let Some(current) = super::parts::preparation_facts(core, &context) else {
@@ -229,6 +230,12 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         authority: context.authority,
         budget: allowance.spend,
     };
+    let row = core.tasks.task(task).expect("prepared task");
+    let source = match core.project_charter_set(row.project, row.charters) {
+        Some(set) => set.source.clone(),
+        None => Box::new([]),
+    };
+    let claim_sources = tasks::ClaimSources { build: core.build.clone(), settings: run.revision, source, guide_limit };
     let assignment = Box::new(Assignment {
         live: crate::LiveAsk {
             text: core.tasks.task(task).expect("live task").flags.conversation,
@@ -253,7 +260,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         jig_domain_fleet::HostKind::Worker => jig_domain_fleet::Kinds::Workers,
     };
     let run = ClaimedRun::Agent { assignment, saved: context.saved, unrendered: Box::new([]), kinds, version };
-    let pending = super::claim::Pending::new(attempt, offered, session_end, fresh, run);
+    let pending = super::claim::Pending::new(attempt, offered, session_end, fresh, run).with_sources(claim_sources);
     super::claim::begin(core, env, work, task, pending)
 }
 

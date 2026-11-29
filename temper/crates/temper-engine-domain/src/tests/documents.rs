@@ -557,6 +557,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
                 task,
                 sections: Box::new([]),
                 workspace: parts::Workspace::Items(parts::Items {
+                    guide_limit: 0,
                     token: part,
                     size,
                     writes: Box::new([]),
@@ -638,7 +639,7 @@ enum DocumentHandoff {
     DifferentSize,
 }
 
-fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
+fn prepared_document(handoff: DocumentHandoff) -> (crate::Assignment, u32, Box<[tasks::AttemptRow]>) {
     let (mut domain, env, plan) = plan_document_run(8, Box::new([document(Some(b"Safety"))]));
     let task = plan.task;
     let (sections, answer) = forge_plan(&mut domain, &env, plan);
@@ -682,14 +683,28 @@ fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
         panic!("forge takes its workspace");
     };
     let claimed = step(&mut domain, &env, In::Connector(source, answer));
-    route(&mut domain, &env, claimed);
+    let mut writes = List::uncapped();
+    let mut outputs = Queue::uncapped();
+    let mut claimed = claimed;
+    while let Some(output) = claimed.pop() {
+        if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Attempt(row)))) = &output {
+            writes.push(row.clone()).unwrap();
+        }
+        outputs.push(output);
+    }
+    route(&mut domain, &env, outputs);
     let assignment = crate::link::take_assignment(&mut domain, task).expect("prepared assignment");
     assert_eq!(domain.held_bytes(), crate::budget::section_bytes(&assignment.sections));
     assert!(domain.brief_document_titles.is_empty());
     domain.reclaim();
     assert!(domain.brief_connectors.is_empty());
     assert!(domain.forge.briefs_idle());
-    (domain, env, assignment, size)
+    (assignment, size, writes.into_boxed())
+}
+
+fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
+    let (assignment, size, _) = prepared_document(handoff);
+    (assignment, size)
 }
 
 fn titled_document(assignment: &crate::Assignment) -> &crate::BriefSection {
@@ -892,22 +907,12 @@ fn two_parties_watching_dismissed_get_their_own_documents() {
 
 #[test]
 fn a_root_build_is_kept_on_the_claimed_attempt() {
-    let (mut domain, env, assignment, _) = prepared_document(DocumentHandoff::Held);
-    let out = step(
-        &mut domain,
-        &env,
-        In::Core(core::Event::ClaimPrepared {
-            task: assignment.task,
-            attempt: assignment.attempt,
-            budget: assignment.run.budget,
-            writes: Box::new([]),
-        }),
-    );
-    for output in &out {
-        if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Attempt(row)))) = output {
+    let (assignment, _, rows) = prepared_document(DocumentHandoff::Held);
+    for row in rows {
+        if (row.task, row.attempt) == (assignment.task, assignment.attempt) {
             assert_eq!(row.sources.as_ref().expect("claim sources").build.as_ref(), BUILD);
             return;
         }
     }
-    panic!("claim did not write its attempt: {out:?}");
+    panic!("claim did not write its attempt");
 }

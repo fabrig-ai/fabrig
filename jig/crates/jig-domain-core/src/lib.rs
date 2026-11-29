@@ -309,16 +309,6 @@ fn assert_connector_registry(connectors: &[u16]) {
 
 mod inspect;
 
-/// The assignment waiting for the application to claim its prepared run.
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub struct PendingClaim {
-    pub attempt: u64,
-    pub offered: tasks::Reasons,
-    pub session_end: Option<tasks::SessionEnd>,
-    pub fresh: Option<tasks::Fresh>,
-    pub sources: Option<tasks::ClaimSources>,
-}
-
 impl Core {
     /// The kept project name for a root's read context (domain/model.md, 6.1).
     #[must_use]

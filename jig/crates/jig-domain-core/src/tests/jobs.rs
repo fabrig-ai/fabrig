@@ -419,6 +419,7 @@ fn a_job_claims_the_names_its_connector_planned() {
         &limits,
         Box::new([]),
         parts::Workspace::Items(parts::Items {
+            guide_limit: 0,
             token: JOB_WORKSPACE,
             size: 0,
             writes: Box::new([authority::Write {
@@ -513,6 +514,7 @@ const JOB_WORKSPACE: Token = Token::new(37);
 
 fn job_items(size: u32, credentials: Box<[u32]>) -> parts::Workspace {
     parts::Workspace::Items(parts::Items {
+        guide_limit: 0,
         token: JOB_WORKSPACE,
         size,
         credentials,

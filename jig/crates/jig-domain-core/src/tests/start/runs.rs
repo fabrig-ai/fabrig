@@ -1,7 +1,7 @@
 //! Adoption fits and opening use the same state (domain/engine/restart.md, domain/engine/fleet.md).
 use crate::tests::new_core;
 use crate::{
-    CoreRecord, Event, PendingClaim, RunProof, fleet, people,
+    CoreRecord, Event, RunProof, fleet, people,
     start::{Continuation, LiveSet},
     tests::start::{
         Action, Core, Env, Failure, Key, Phase, Queue, Request, SweepInput, Time, Wall, config, step_phase, tasks,
@@ -236,6 +236,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                     holds: Box::new([]),
                     credentials: Box::new([]),
                     writes: Box::new([]),
+                    guide_limit: 0,
                     unprepared: false,
                 },
             )
@@ -259,6 +260,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 resumed: false,
                 fresh: None,
                 writes: Box::new([]),
+                sources: None,
             }),
         );
         assert_eq!(core.tasks.task(DUE).expect("prepared task").tries, tasks::Tries::NONE);

@@ -23,6 +23,7 @@ fn claim(attempt: u64, resumed: bool) -> Event {
         reasons: tasks::Reasons::FIRST,
         offered: tasks::Reasons::ALL,
         writes: Box::new([]),
+        sources: None,
     })
 }
 

@@ -72,29 +72,6 @@ pub enum Ask {
     },
 }
 
-/// Store mutation issued by a child of the core.
-#[derive(Hash, Debug)]
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(
-        clippy::large_enum_variant,
-        reason = "durable run proofs carry placement evidence; writes retain the shared record vocabulary"
-    )
-)]
-pub enum Write {
-    /// Drop a task transcript whole with its places (jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1;
-    /// jig/docs/design/domain/people/acts.md, 2).
-    DropTranscript { task: u64 },
-    /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
-    DropHistory { task: u64 },
-    /// Copy the old held revision to history without materialising it in the core.
-    CopySettingsRevision(u32),
-    /// Save one authentic core or child record.
-    Save(Record),
-    /// Erase one authentic core or child key.
-    Erase(Key),
-}
-
 /// A run claimed with all its workspace parts, before the root takes them
 /// (`domain/engine/preparation.md`, 5).
 #[derive(Hash, Debug)]
@@ -883,7 +860,11 @@ pub enum Event {
     /// Task lifecycle or hub work.
     Tasks(tasks::Event),
     /// An application asks for one admitted recurring core procedure.
-    StartRecurring { project: u32, authority: tasks::Authority, template: tasks::RecurringTemplate },
+    StartRecurring {
+        project: u32,
+        authority: tasks::Authority,
+        template: tasks::RecurringTemplate,
+    },
     /// The root translated the holdings for a core-authorized connector repair.
     ConnectorRepair {
         seed: Box<crate::effects::connector::RepairSeed>,
@@ -954,7 +935,11 @@ pub enum Event {
         transcript: Box<[u8]>,
     },
     /// Root-translated host payload for a refused task request.
-    RefusedPayload { request: Token, problem: tasks::Problem, payload: Option<PayloadRefusal> },
+    RefusedPayload {
+        request: Token,
+        problem: tasks::Problem,
+        payload: Option<PayloadRefusal>,
+    },
     /// One root-translated named-call answer that needs a durable core decision.
     NamedAnswer {
         to: ReplyTo,

@@ -292,15 +292,15 @@ mod tests {
     #[test]
     fn the_default_sample_reports_the_storys_commits() {
         // The settled story includes the project charter settings commit.
-        // Seed 45 keeps commit 17, before the reply's turn at commit 18 and the terminal at commit 19.
+        // Seed 45 keeps commit 17, before the reply's turn and terminal commits.
         let (outcome, _, _) = story(CHAT_SEED, world::Phase::Story);
         assert_eq!(outcome.chats_answered, 1);
-        assert_eq!(outcome.store_checks.commits, 19);
+        assert_eq!(outcome.store_checks.commits, 20);
         assert_eq!(outcome.store_checks.checked, 1);
         assert_eq!(outcome.store_checks.rehearsals, 1);
         assert_eq!(
             outcome.store_checks.words,
-            "store check: 1 of 19 commits checked (one per run, seed 45, commit 17)"
+            "store check: 1 of 20 commits checked (one per run, seed 45, commit 17)"
         );
     }
 

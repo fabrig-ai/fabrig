@@ -182,21 +182,80 @@ fn connect(core: &mut Core, limits: &Limits, channel: Token, endpoints: &[u32], 
     }
 }
 fn prepare(core: &mut Core, limits: &Limits) -> (Box<RunCharter>, Box<[Grant]>) {
-    send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: TASK });
-    core.contexts.insert(TASK, core.tasks.run_context(TASK).unwrap()).unwrap();
-    crate::routing::run::preparation::begin(core, TASK).expect("fixture attempt");
-    core.begin_transcript(TASK, 0, None);
-    let out = super::briefs::plan_fixture(core, limits, TASK);
+    let (_, assignment, _) = prepare_for(core, limits, TASK, 0);
+    (assignment.run, assignment.grants)
+}
+
+fn prepare_for(
+    core: &mut Core,
+    limits: &Limits,
+    task: u64,
+    guide_limit: u32,
+) -> (u64, Box<Assignment>, Box<[Request]>) {
+    use jig_domain_contract::{self as contract, parts};
+
+    let connector = super::briefs::SERVING;
+    let part = Token::new(10);
+    if guide_limit > 0 {
+        core.connector_recipients.plans.insert(connector).unwrap();
+    }
+    super::briefs::prepare(core, limits, task);
+    let attempt = *core.preparation_attempts.get(&task).unwrap();
+    let out = super::briefs::plan_fixture(core, limits, task);
+    let out = if guide_limit == 0 {
+        out
+    } else {
+        let plan = contract::Up::Parts(parts::Up::Planned {
+            task,
+            sections: Box::new([]),
+            workspace: parts::Workspace::Items(parts::Items {
+                token: part,
+                size: 0,
+                writes: Box::new([]),
+                holds: Box::new([]),
+                credentials: Box::new([]),
+                guide_limit,
+            }),
+        });
+        let planned = watch_connector_outputs(core, limits, connector, plan);
+        let mut asked = false;
+        for request in &planned {
+            if let Request::Ask {
+                connector: source,
+                ask:
+                    Ask::Connector(contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item })),
+            } = request
+            {
+                assert_eq!((*source, *owner, *issued, *item), (connector, task, attempt, part));
+                asked = true;
+            }
+        }
+        assert!(asked, "the workspace was offered for claim");
+        watch_connector_outputs(
+            core,
+            limits,
+            connector,
+            contract::Up::Parts(parts::Up::Claim { task, attempt, part, taken: true }),
+        )
+    };
+    let mut writes = List::with_capacity(u32::try_from(out.len()).unwrap());
+    let mut assigned = None;
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Claimed(claimed) = *held
-            && let ClaimedRun::Agent { assignment, .. } = claimed.run
-        {
-            assert!(core.claim_bindings_usable(TASK, claimed.attempt));
-            return (assignment.run, assignment.grants);
+        match request {
+            Request::Held(held) => {
+                if let Held::Claimed(claimed) = *held
+                    && let ClaimedRun::Agent { assignment, .. } = claimed.run
+                {
+                    assert_eq!(claimed.attempt, attempt);
+                    assert!(assigned.replace(assignment).is_none());
+                }
+            }
+            write @ Request::Write(_) => writes.push(write).unwrap(),
+            Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_) => {}
         }
     }
-    panic!("run prepared");
+    assert!(core.claim_bindings_usable(task, attempt));
+    (attempt, assigned.expect("claimed agent"), writes.into_boxed())
 }
 
 #[test]
@@ -367,10 +426,8 @@ const CHARTER_REVISION: u64 = 4;
 const WORKSPACE_DIRS: u32 = 2;
 
 fn claim_run(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) -> (u64, u32, Box<[Request]>) {
-    let (attempt, run, _) = prepare_for(core, limits, task, guide_limit);
-    let out =
-        watch_outputs(core, limits, Event::ClaimPrepared { task, attempt, budget: run.budget, writes: Box::new([]) });
-    (attempt, run.revision, out)
+    let (attempt, assignment, out) = prepare_for(core, limits, task, guide_limit);
+    (attempt, assignment.run.revision, out)
 }
 
 fn attempt_put(out: &[Request]) -> Option<&tasks::AttemptRow> {

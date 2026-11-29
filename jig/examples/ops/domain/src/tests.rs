@@ -526,8 +526,7 @@ fn started_chat_with_contract(contract: u16) -> (Domain, Env<Limits>, Token) {
             Output::Agent(host::ToAgent::Start { owner, .. }) => started = Some(*owner),
             Output::Agent(_)
             | Output::Commit { .. }
-            | Output::Switch
-            | Output::Load { .. }
+            | Output::ConnectorLoad(_)
             | Output::ReadResult { .. }
             | Output::CoreLoad(_)
             | Output::Store(_)
