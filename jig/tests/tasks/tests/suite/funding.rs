@@ -58,6 +58,7 @@ fn ledger(world: &World, funder: Funder) -> tasks::FundingRecord {
         | Stored::DecidedProposal(_)
         | Stored::Summary(_)
         | Stored::Retention(_)
+        | Stored::Work(_)
         | Stored::LiveCold { .. }
         | Stored::Stub(_)
         | Stored::Activity(_)

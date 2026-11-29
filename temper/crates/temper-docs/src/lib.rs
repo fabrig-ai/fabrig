@@ -89,7 +89,7 @@ pub const HOW_TEMPER_BUILDS_TEMPER: Page = Page {
 
 /// `index`, then the concepts, walks, recipes, ways and reference pages, each by name.
 #[expect(clippy::disallowed_macros, reason = "pages compile their single Markdown source as static data")]
-pub static PAGES: [Page; 78] = [
+pub static PAGES: [Page; 79] = [
     Page {
         name: "index",
         kind: Kind::Index,
@@ -424,7 +424,7 @@ pub static PAGES: [Page; 78] = [
         name: "ctl-goal",
         kind: Kind::Reference,
         title: "temper ctl goal",
-        summary: "Goals: start one from a project template, or read one and its reds after landing.",
+        summary: "Goals: start one in a way or from a template, or read one and its reds after landing.",
         text: include_str!("../../../docs/help/reference/ctl-goal.md"),
     },
     Page {
@@ -452,7 +452,7 @@ pub static PAGES: [Page; 78] = [
         name: "ctl-change",
         kind: Kind::Reference,
         title: "temper ctl change",
-        summary: "Changes: open one or read its way to landing.",
+        summary: "Changes: start or open one, or read its way to landing.",
         text: include_str!("../../../docs/help/reference/ctl-change.md"),
     },
     Page {
@@ -538,6 +538,13 @@ pub static PAGES: [Page; 78] = [
         title: "temper ctl charter",
         summary: "Charters: copy a deployment charter's words into a project file.",
         text: include_str!("../../../docs/help/reference/ctl-charter.md"),
+    },
+    Page {
+        name: "ctl-way",
+        kind: Kind::Reference,
+        title: "temper ctl way",
+        summary: "Ways: list a project's ways, copy a stock way, or move work to the newest revision.",
+        text: include_str!("../../../docs/help/reference/ctl-way.md"),
     },
     Page {
         name: "ctl-revision",

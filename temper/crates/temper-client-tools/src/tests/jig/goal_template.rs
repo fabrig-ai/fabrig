@@ -142,7 +142,7 @@ fn unknown_goal_template_names_send_nothing() {
         *argv.get_mut(5).expect("template selector") = "lean-goal";
         let mut root = f::choice_root(goal_me());
         let call = root.submit(argv.as_slice());
-        assert!(root.sends.is_empty() && root.reads.is_empty());
+        assert!(root.nothing_sent() && root.reads.is_empty() && root.family_reads.is_empty());
         let answer = root.answer(call).expect("unknown name is usage");
         assert_eq!(
             (answer.status, answer.stderr.as_ref()),

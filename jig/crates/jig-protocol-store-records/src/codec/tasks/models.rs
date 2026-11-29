@@ -98,7 +98,8 @@ fn referenced(row: &d::Stored) -> u64 {
             }
             bits
         }
-        d::Stored::Summary(_)
+        d::Stored::Work(_)
+        | d::Stored::Summary(_)
         | d::Stored::Retention(_)
         | d::Stored::Update(_)
         | d::Stored::Result(_)

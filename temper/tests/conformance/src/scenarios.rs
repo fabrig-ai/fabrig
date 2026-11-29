@@ -404,6 +404,10 @@ impl ScenarioApplication for Temper {
                             key: 1,
                             overlap: tasks::RecurringOverlap::Skip,
                             batch: Box::new([tasks::New {
+                                recipe: None,
+                                recipes: None,
+                                symbols: Box::new([]),
+                                charter: None,
                                 charter_scope: tasks::CharterScope::Project,
                                 label: 0,
                                 deadline: tasks::Deadline::Named,
@@ -683,6 +687,9 @@ pub(crate) fn change(world: &mut World, completion: u32) -> Result<(), Violation
             position: 1,
             tool: engine::Tool::Delegate {
                 batch: Box::new([engine::Delegate {
+                    recipe: None,
+                    recipes: None,
+                    charter: None,
                     charter_scope: tasks::CharterScope::Project,
                     executor: tasks::Executor::Procedure { connector: 0, code: 2 },
                     spec: tasks::Spec {

@@ -348,6 +348,7 @@ fn route_now(
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }
         | core::Now::NotesRefused { .. }
+        | core::Now::RecipesMoved { .. }
         | core::Now::ProjectChartersRefused { .. }) => domain.now.push(crate::Request::Now(other)),
     }
 }

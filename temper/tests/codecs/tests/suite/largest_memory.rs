@@ -35,6 +35,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             MilestoneAnswer,
             LimitsAnswer,
             LimitHoldsAnswer,
+            Ways,
             Reading,
             PlaygroundAnswer,
             DeploymentAnswer,

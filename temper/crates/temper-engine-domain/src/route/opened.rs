@@ -135,6 +135,9 @@ fn member(
     // A core part takes the role's models; it carries no model-name context.
     authority.models = None;
     Ok(people::Member {
+        charter: None,
+        recipe: None,
+        recipes: None,
         executor: people::TaskExecutor::Procedure {
             connector: domain.config.forge_connector,
             code: forge_route::CHANGE_CODE,

@@ -1,7 +1,9 @@
 //! Count owned transcript bodies and completed brief text (domain/root.md, 4.1).
-use crate::{Assignment, BriefBody, BriefSection, Payload, Record, Write};
+use crate::{Assignment, BriefBody, BriefSection, Record, Write};
+use jig_domain_hub_link::Payload;
 
-pub(crate) fn turn_bytes(write: &Write) -> u64 {
+#[must_use]
+pub fn turn_bytes(write: &Write) -> u64 {
     if let Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Part(part)))) = write {
         skein_lib::len_u64(part.body.len())
     } else if let Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))) =
@@ -13,7 +15,8 @@ pub(crate) fn turn_bytes(write: &Write) -> u64 {
     }
 }
 
-pub(crate) fn payload_bytes(payload: &Payload) -> u64 {
+#[must_use]
+pub fn payload_bytes(payload: &Payload) -> u64 {
     match payload {
         Payload::Turn { transcript, .. } => skein_lib::len_u64(transcript.len()),
         Payload::Part(part) => skein_lib::len_u64(part.body.len()),
@@ -21,7 +24,8 @@ pub(crate) fn payload_bytes(payload: &Payload) -> u64 {
     }
 }
 
-pub(crate) fn section_bytes(sections: &[BriefSection]) -> u64 {
+#[must_use]
+pub fn section_bytes(sections: &[BriefSection]) -> u64 {
     let mut bytes = 0_u64;
     for section in sections {
         if let crate::BriefKind::Forge(crate::ForgeBriefKind::Document(title)) = &section.kind {
@@ -34,7 +38,8 @@ pub(crate) fn section_bytes(sections: &[BriefSection]) -> u64 {
     bytes
 }
 
-pub(crate) fn assignment_bytes(assignment: &Assignment) -> u64 {
+#[must_use]
+pub fn assignment_bytes(assignment: &Assignment) -> u64 {
     let mut bytes = section_bytes(&assignment.sections);
     for part in &assignment.parts {
         bytes = bytes.checked_add(skein_lib::len_u64(part.body.len())).expect("assignment part bytes fit u64");

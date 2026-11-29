@@ -49,6 +49,10 @@ pub(super) fn make_task_with_budget(
             reply_to: ReplyTo::new(Token::new(3)),
             creator,
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: goal,
                 project: 1,

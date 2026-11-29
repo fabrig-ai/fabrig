@@ -13,7 +13,7 @@ pub(crate) struct ProcedureCall {
 }
 
 pub(crate) fn problem(task: u64, why: tasks::Refusal) -> StepRefusal {
-    StepRefusal::Refused(tasks::Problem { task: Some(task), why, blocked_by: None, capacity: None })
+    StepRefusal::Refused(tasks::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None })
 }
 
 pub(crate) fn refused(core: &Core, task: u64, step: u64, why: StepRefusal) -> Queue<Request> {
@@ -105,7 +105,7 @@ pub(crate) fn apply(
     decision: tasks::ProcedureDecision,
 ) -> Queue<Request> {
     let token = reply_to.into_token();
-    let bindings = match core.bind_batch(&env.limits, &decision.batch, None) {
+    let bindings = match core.bind_batch(&env.limits, Some(task), &decision.batch, None) {
         Ok(bindings) => bindings,
         Err(problem) => {
             drop(core.land(token));

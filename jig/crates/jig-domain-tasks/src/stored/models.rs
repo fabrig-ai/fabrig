@@ -58,7 +58,8 @@ impl crate::Stored {
                     authority(&mut value.after.authority, moved);
                 }
             }
-            crate::Stored::Summary(_)
+            crate::Stored::Work(_)
+            | crate::Stored::Summary(_)
             | crate::Stored::Retention(_)
             | crate::Stored::Update(_)
             | crate::Stored::Result(_)

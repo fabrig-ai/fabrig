@@ -436,6 +436,10 @@ fn make_goal_task(
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(number)),
             creator,
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: GOAL_PROJECT,
@@ -1224,6 +1228,7 @@ fn a_change_drift_account_names_its_held_step_and_the_branch_not_cached_ci() {
     let observed = [0xcd; 32];
     let stale = [0xef; 32];
     let target = change::Judgement {
+        rule_paths: None,
         landing: 9,
         round: 1,
         pull: 10,
@@ -3795,7 +3800,7 @@ fn change_choice_batch(
     change: crate::ChangeCall,
 ) -> Result<Box<[super::super::Delegate]>, super::tasks::Refusal> {
     match super::change_batch(domain, env, 1, context, &[change]) {
-        Ok(batch) => Ok(batch),
+        Ok(plan) => Ok(plan.batch),
         Err(super::ChangeRefused::Refusal(why)) => Err(why),
         Err(super::ChangeRefused::Words(words)) => panic!("unexpected refusal {words:?}"),
     }
@@ -3875,7 +3880,7 @@ fn mixed_change_routes_share_room_within_each_policy_cap() {
         set_project_questions(&mut domain, &env, project_route);
         let changes = change_family(&routes);
         let batch = match super::change_batch(&domain, &env, 1, &context, &changes) {
-            Ok(batch) => batch,
+            Ok(plan) => plan.batch,
             Err(super::ChangeRefused::Refusal(why)) => panic!("{tasks_left} tasks left: {why:?}"),
             Err(super::ChangeRefused::Words(words)) => panic!("{tasks_left} tasks left: {words:?}"),
         };
@@ -4390,6 +4395,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
                     task: None,
                     why: tasks::Refusal::Llm { model: 0, why: fault },
                     blocked_by: None,
+                    recipe: None,
                     capacity: None,
                 }),
             }),
@@ -5290,6 +5296,10 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     for number in [8, 7] {
         batch
             .push(tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: 1,
@@ -6057,3 +6067,5 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
         &[change::Amended { revision: 1, reason: b"Drop the file".as_slice().into() }]
     );
 }
+
+mod way_policy;

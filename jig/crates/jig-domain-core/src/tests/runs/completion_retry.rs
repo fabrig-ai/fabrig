@@ -47,6 +47,7 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::BriefFailed { .. }
                 | Now::RunPrepared { .. }
                 | Now::PartBusy { .. }
+                | Now::RecipesMoved { .. }
                 | Now::ProjectChartersRefused { .. }
                 | Now::RestoreRefused => {}
             },

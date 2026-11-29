@@ -7,8 +7,8 @@
 )]
 use crate::domain::{Domain, record};
 use crate::{
-    Authority, CharterBinding, Contract, Executor, Last, Limits, New, Parameter, Party, Phase, Problem, Refusal, Spec,
-    Was, bound_executor,
+    Authority, CharterBinding, Contract, Executor, Last, Limits, New, Parameter, Party, Phase, Problem, RecipeOrigin,
+    Refusal, Spec, Was, bound_executor,
 };
 use skein_lib::bytes::is_utf8;
 
@@ -42,12 +42,28 @@ impl Domain {
         if !self.ready() {
             return Err(problem(None, Refusal::NotReady));
         }
-        check_with_result_proposal(self, limits, creator, batch, None, None, maker, places, reads_project, bindings)
+        check_with_result_proposal(
+            self,
+            limits,
+            creator,
+            batch,
+            None,
+            None,
+            maker,
+            places,
+            reads_project,
+            bindings,
+            recipe_origin(maker),
+        )
     }
 }
 
+fn recipe_origin(maker: Option<u64>) -> RecipeOrigin {
+    if maker.is_some() { RecipeOrigin::Party } else { RecipeOrigin::Delegate }
+}
+
 fn problem(task: Option<u64>, why: Refusal) -> Problem {
-    Problem { task, why, blocked_by: None, capacity: None }
+    Problem { task, why, blocked_by: None, recipe: None, capacity: None }
 }
 
 pub(crate) fn check(
@@ -57,8 +73,9 @@ pub(crate) fn check(
     batch: &[New],
     reads_project: bool,
     bindings: &[Option<CharterBinding>],
+    origin: RecipeOrigin,
 ) -> Result<(), Problem> {
-    check_with_result_proposal(domain, limits, creator, batch, None, None, None, &[], reads_project, bindings)
+    check_with_result_proposal(domain, limits, creator, batch, None, None, None, &[], reads_project, bindings, origin)
 }
 
 /// Preflight an agent verdict's own delegates after its current run reservation and charge settle.
@@ -82,6 +99,7 @@ pub(crate) fn check_direct_followups(
         &[],
         reads_project,
         bindings,
+        RecipeOrigin::Delegate,
     )
 }
 
@@ -95,7 +113,19 @@ pub(crate) fn check_result_followups(
     reads_project: bool,
     bindings: &[Option<CharterBinding>],
 ) -> Result<(), Problem> {
-    check_with_result_proposal(domain, limits, creator, batch, Some(proposal), None, None, &[], reads_project, bindings)
+    check_with_result_proposal(
+        domain,
+        limits,
+        creator,
+        batch,
+        Some(proposal),
+        None,
+        None,
+        &[],
+        reads_project,
+        bindings,
+        RecipeOrigin::Delegate,
+    )
 }
 
 #[expect(
@@ -114,6 +144,7 @@ fn check_with_result_proposal(
     places: &[crate::DependencyPlace],
     reads_project: bool,
     bindings: &[Option<CharterBinding>],
+    origin: RecipeOrigin,
 ) -> Result<(), Problem> {
     let size = u32::try_from(batch.len()).unwrap_or(u32::MAX);
     if size == 0 {
@@ -212,6 +243,7 @@ fn check_with_result_proposal(
         Party::Person(_) | Party::Deployment { .. } => None,
     };
     check_members(domain, limits, creator, batch, parent, maker, places, reads_project, bindings)?;
+    domain.check_recipes(limits, creator, origin, batch, None)?;
     crate::holds::check_batch(domain, limits, creator, batch)?;
     if !crate::funders::can_reserve(domain, creator, batch, result_proposal, direct_finish) {
         return Err(problem(None, Refusal::Funding));
@@ -251,7 +283,11 @@ fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New])
         }
         if old.number != new.number
             || old.project != new.project
+            || old.recipe != new.recipe
+            || old.recipes != new.recipes
+            || old.symbols != new.symbols
             || old.executor != new.executor
+            || old.charter != new.charter
             || old.charter_scope != new.charter_scope
             || old.spec != new.spec
             || old.contract != new.contract
@@ -468,7 +504,7 @@ fn check_members(
 }
 
 /// A person's report can be answered in words (jig/docs/design/domain/people/README.md, 7).
-fn person_report_floor(executor: Executor, contract: &Contract) -> bool {
+pub(crate) fn person_report_floor(executor: Executor, contract: &Contract) -> bool {
     match executor {
         Executor::Person(crate::PersonAddress::Person(_) | crate::PersonAddress::Role(_)) => match contract {
             Contract::Report { words } => *words != 0,

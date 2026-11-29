@@ -15,7 +15,7 @@ impl Core {
         if let Err(problem) = self.make_room(limits, *creator, &batch) {
             return Err(problem.why);
         }
-        let bindings = match self.bind_batch(limits, &batch, None) {
+        let bindings = match self.bind_batch(limits, crate::settings::binding::creator_task(*creator), &batch, None) {
             Ok(bindings) => bindings,
             Err(problem) => return Err(problem.why),
         };

@@ -1,7 +1,7 @@
 //! Project charter decisions and their restoration through the root's ports.
 #![cfg(test)]
 
-use jig_domain_core::{self as core, ProjectCharters};
+use jig_domain_core::{self as core, ComposedCharter, ProjectCharters};
 use skein_fake_forge_domain as fake;
 use skein_lib::{List, bytes};
 use step_project_fixture::{World, old_store, start};
@@ -34,6 +34,7 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
     assert_eq!(
         sets,
         Some(ProjectCharters {
+            composed: Box::new([]),
             project: PROJECT,
             revision: row.number,
             source,
@@ -59,8 +60,58 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
     assert_eq!((removed.number, removed.commit, removed.refused), (3, Some(fake::commit_bytes(charters_only)), None));
     let cleared = sets.expect("removing ways.toml clears even retained charter files");
     assert_eq!((cleared.project, cleared.revision), (PROJECT, 3));
-    assert!(cleared.charters.is_empty(), "the replacement set is empty");
+    assert!(cleared.charters.is_empty() && cleared.composed.is_empty(), "the replacement set is empty");
     assert_eq!(world.root.core().project_charters(PROJECT), removed.number);
+}
+
+#[test]
+fn the_root_gives_a_composed_way_charter_with_the_revision() {
+    const MILESTONE: &[u8] = b".temper/ways/milestone.toml";
+    const WITH_SETTINGS: &[u8] = br"headline = 'Milestone'
+start = 'lead'
+[tasks.lead]
+executor = { agent = { instructions = ['common', 'lead'], parts = [{ on = ['first'], file = 'designer' }] }, settings = 'reviewer' }
+contract = 'report'
+";
+    const INHERITED_SETTINGS: &[u8] = br"headline = 'Milestone'
+start = 'lead'
+[tasks.lead]
+executor = { agent = { instructions = ['common', 'lead'], parts = [{ on = ['first'], file = 'designer' }] } }
+contract = 'report'
+";
+    let files: &[(&[u8], &[u8])] = &[
+        (WAYS, b"offer = ['milestone']"),
+        (MILESTONE, WITH_SETTINGS),
+        (b".temper/charters/common.md", b"+++\nsettings = 'implementer'\n+++\nCommon instructions."),
+        (b".temper/charters/lead.md", b"+++\nsettings = 'implementer'\n+++\nLead instructions."),
+        (b".temper/charters/designer.md", b"+++\nsettings = 'reviewer'\n+++\nDesign instructions."),
+    ];
+    let mut world = World::with_charters(files, 4, Some(b"reviewer"));
+    for (revision, settings) in [(1, b"reviewer".as_slice()), (2, b"implementer".as_slice())] {
+        if revision == 2 {
+            world.advance(MILESTONE, INHERITED_SETTINGS);
+            world.notice();
+        }
+        let (row, offered) = world.revision_commit();
+        assert_eq!(row.number, revision);
+        assert_eq!(row.refused, None);
+        let set = offered.expect("the revision gave a charter set");
+        assert_eq!(world.root.core().project_charter_set(PROJECT, revision), Some(&set));
+        assert_eq!(
+            set.composed.as_ref(),
+            &[ComposedCharter {
+                way: b"milestone".as_slice().into(),
+                recipe: b"lead".as_slice().into(),
+                settings: settings.into(),
+                instructions: b"Common instructions.\n\nLead instructions.".as_slice().into(),
+                parts: Box::new([core::CharterPart {
+                    on: jig_domain_tasks::Reasons::FIRST,
+                    instructions: b"Design instructions.".as_slice().into(),
+                }]),
+            }]
+        );
+        assert!(world.root.pop_fact().is_none());
+    }
 }
 
 #[test]
@@ -69,6 +120,7 @@ fn start_backfills_an_old_revision_and_does_not_offer_it_again() {
     let mut store = old_store(&limits, true);
     store.keep(revision(&[(IMPLEMENTER, WORDS), (WAYS, OFFERS), (WAY, BUILD)]));
     let expected = ProjectCharters {
+        composed: Box::new([]),
         project: PROJECT,
         revision: 4,
         source: b"acme/shop at 1a2b3c4d5e6f".as_slice().into(),
@@ -107,6 +159,7 @@ fn start_reports_a_core_refusal_or_an_unreadable_file_and_keeps_the_previous_set
     ] {
         let mut store = old_store(&limits, true);
         let previous = ProjectCharters {
+            composed: Box::new([]),
             project: PROJECT,
             revision: 3,
             source: REPOSITORY.into(),

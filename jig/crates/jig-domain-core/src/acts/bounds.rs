@@ -79,13 +79,18 @@ fn creating_executors(
 ) -> Result<(List<u32>, List<super::CreateProcedure>), people::Refusal> {
     let role = core.authority.role(project, held.number()).expect("creating role");
     let mut charters = List::with_capacity(limits.documents.lines);
-    for number in core.current.offered_charters() {
-        if creating_charter(core, limits, party, project, held, number) && charters.push(number).is_err() {
-            return Err(people::Refusal::Limit { which: people::LimitKind::Authority });
-        }
-    }
     let mut procedures = List::with_capacity(limits.documents.lines);
     if core.projections.len() < limits.tasks.tasks {
+        let creator = Creator { project, person: party, role: held };
+        let mut sample = None;
+        for number in core.current.offered_charters() {
+            let executor = tasks::Executor::Agent { charter: number };
+            if sample_start(core, creator, executor, canonical_deadline, limits.tasks.tree_tasks, &mut sample)
+                && charters.push(number).is_err()
+            {
+                return Err(people::Refusal::Limit { which: people::LimitKind::Authority });
+            }
+        }
         for kind in &role.authority.delegation.kinds {
             let authority::Executor::Procedure(procedure) = kind else { continue };
             for connector in core.connectors.iter().copied().chain(core::iter::once(crate::RECURRING)) {
@@ -93,15 +98,8 @@ fn creating_executors(
                     continue;
                 }
                 let executor = tasks::Executor::Procedure { connector, code: *procedure };
-                let supported = create_start(
-                    core,
-                    Creator { project, person: party, role: held },
-                    executor,
-                    0,
-                    canonical_deadline,
-                    limits.tasks.tree_tasks,
-                )
-                .is_ok();
+                let supported =
+                    sample_start(core, creator, executor, canonical_deadline, limits.tasks.tree_tasks, &mut sample);
                 if supported && procedures.push(super::CreateProcedure { connector, code: *procedure }).is_err() {
                     return Err(people::Refusal::Limit { which: people::LimitKind::Authority });
                 }
@@ -216,42 +214,51 @@ fn earliest(left: Option<Wall>, right: Option<Wall>) -> Option<Wall> {
     }
 }
 
-/// Sample the same full goal judge for a configured charter's form fact.
-pub(crate) fn creating_charter(
-    core: &Core,
-    limits: &Limits,
-    party: u64,
-    project: u32,
-    held: people::Role,
-    charter: u32,
-) -> bool {
-    if core.projections.len() >= limits.tasks.tasks {
-        return false;
-    }
-    let Some(policy) = core.authority.policy(project) else { return false };
-    let Some(role) = core.authority.role(project, held.number()) else { return false };
-    let deadline = earliest(
-        role.authority.budget.deadline,
-        earliest(policy.ceiling.budget.deadline, core.authority.rules().ceiling.budget.deadline),
-    );
-    create_start(
-        core,
-        Creator { project, person: party, role: held },
-        tasks::Executor::Agent { charter },
-        0,
-        deadline,
-        limits.tasks.tree_tasks,
-    )
-    .is_ok()
-}
-
+#[derive(Clone, Copy)]
 pub(crate) struct Creator {
     pub(crate) project: u32,
     pub(crate) person: u64,
     pub(crate) role: people::Role,
 }
 
-/// The goal's one full judge, also sampled for fixed supported form facts.
+/// One form has one role, funding pool and set of grants. Reuse the ask's
+/// owned delegate and change only the candidate's executor, models and tools.
+struct StartSample {
+    ask: authority::PersonAsk,
+    models: authority::Models,
+    tools: authority::Tools,
+}
+
+fn sample_start(
+    core: &Core,
+    creator: Creator,
+    executor: tasks::Executor,
+    deadline: Option<Wall>,
+    tasks_left: u32,
+    sample: &mut Option<StartSample>,
+) -> bool {
+    let Some(executor) = offered_executor(core, executor) else { return false };
+    if sample.is_none() {
+        let Ok((_, start)) = start_ask(core, creator, Some(executor), 0, deadline, tasks_left) else {
+            return false;
+        };
+        *sample = Some(start);
+    }
+    let sample = sample.as_mut().expect("a sample holds the common ask");
+    let authority::PersonRequest::Create(tasks) = &mut sample.ask.request else {
+        unreachable!("a create sample holds one delegate");
+    };
+    let task = tasks.first_mut().expect("a create sample holds one delegate");
+    task.executor = executor;
+    task.authority.models = sample.models.run_by(executor);
+    task.authority.tools = executor_tools(executor, sample.tools);
+    let mut findings = Queue::uncapped();
+    let (hard, answer) = judge_start(core, &sample.ask, &mut findings);
+    !hard && answer == authority::Answer::Allow
+}
+
+/// The full goal judge answers the same ask that supplies the form facts.
+#[cfg(test)]
 pub(crate) fn create_start(
     core: &Core,
     creator: Creator,
@@ -260,6 +267,55 @@ pub(crate) fn create_start(
     deadline: Option<Wall>,
     tasks_left: u32,
 ) -> Result<crate::CreateStart, people::Refusal> {
+    // A missing executor is refused after the creator's standing is checked.
+    let executor = offered_executor(core, executor);
+    let (source, StartSample { ask, .. }) = start_ask(core, creator, executor, budget, deadline, tasks_left)?;
+    let mut findings = Queue::uncapped();
+    let (hard, answer) = judge_start(core, &ask, &mut findings);
+    if hard || answer != authority::Answer::Allow {
+        return Err(core.request_refusal(&ask, answer, &mut findings));
+    }
+    let authority::PersonRequest::Create(tasks) = ask.request else {
+        unreachable!("the start ask holds one delegate");
+    };
+    let [task] = *Box::<[_; 1]>::try_from(tasks).expect("the start ask holds one delegate");
+    Ok(crate::CreateStart { source, authority: task.authority })
+}
+
+fn offered_executor(core: &Core, executor: tasks::Executor) -> Option<authority::Executor> {
+    match executor {
+        tasks::Executor::Agent { charter } if core.charter(charter).is_some() => {
+            Some(authority::Executor::Charter(charter))
+        }
+        tasks::Executor::Procedure { connector, code }
+            if code != 0
+                && (core.connectors.contains(&connector)
+                    || connector == crate::RECURRING && code == crate::GATHERING) =>
+        {
+            Some(authority::Executor::Procedure(code))
+        }
+        tasks::Executor::Agent { .. }
+        | tasks::Executor::Job { .. }
+        | tasks::Executor::Person(_)
+        | tasks::Executor::Procedure { .. } => None,
+    }
+}
+
+fn executor_tools(executor: authority::Executor, tools: authority::Tools) -> authority::Tools {
+    match executor {
+        authority::Executor::Procedure(_) => authority::Tools(0),
+        authority::Executor::Charter(_) | authority::Executor::Job(_) | authority::Executor::Role(_) => tools,
+    }
+}
+
+fn start_ask(
+    core: &Core,
+    creator: Creator,
+    executor: Option<authority::Executor>,
+    budget: u64,
+    deadline: Option<Wall>,
+    tasks_left: u32,
+) -> Result<(tasks::Funder, StartSample), people::Refusal> {
     let Creator { project, person, role } = creator;
     standing::role(core, project, Some(role), super::Act::Amend)?;
     if !core.authority.escalations_held(project, role.number()) {
@@ -272,28 +328,7 @@ pub(crate) fn create_start(
     if !role_policy.requests.allows(authority::RequestKind::Create) {
         return Err(people::Refusal::Role { held: Some(role) });
     }
-    let mut given = core.creating_authority(project, person, role, tasks_left);
-    given.budget.spend = budget;
-    given.budget.deadline = deadline;
-    let executor = match executor {
-        tasks::Executor::Agent { charter } => {
-            if core.charter(charter).is_none() {
-                return Err(people::Refusal::NotOffered);
-            }
-            authority::Executor::Charter(charter)
-        }
-        tasks::Executor::Job { .. } | tasks::Executor::Person(_) => return Err(people::Refusal::NotOffered),
-        tasks::Executor::Procedure { connector, code } => {
-            if code == 0
-                || !(core.connectors.contains(&connector) || connector == crate::RECURRING && code == crate::GATHERING)
-            {
-                return Err(people::Refusal::NotOffered);
-            }
-            given.tools = authority::Tools(0);
-            authority::Executor::Procedure(code)
-        }
-    };
-    given.models = given.models.run_by(executor);
+    let executor = executor.ok_or(people::Refusal::NotOffered)?;
     let period_cap = policy.period_spend.min(core.authority.rules().period_spend);
     if budget > period_cap {
         return Err(people::Refusal::Authority {
@@ -301,9 +336,14 @@ pub(crate) fn create_start(
             lacking: people::Lack::Budget { needs: budget, left: period_cap },
         });
     }
-    let hard = !authority::at_most(&given, &policy.ceiling, &core.authority.rules().implies);
+    let mut given = core.creating_authority(project, person, role, tasks_left);
+    given.budget.spend = budget;
+    given.budget.deadline = deadline;
+    let models = given.models;
+    let tools = given.tools;
+    given.models = models.run_by(executor);
+    given.tools = executor_tools(executor, tools);
     let (source, numbers) = core.person_pool(project, person);
-    let mut findings = Queue::uncapped();
     let ask = authority::PersonAsk {
         project,
         role: role.number(),
@@ -311,15 +351,26 @@ pub(crate) fn create_start(
         tasks_left,
         request: authority::PersonRequest::Create(Box::new([authority::Delegate {
             executor,
-            authority: given.clone(),
+            authority: given,
             symbolic: Box::new([]),
         }])),
     };
-    let checked = authority::check_request(&core.authority, &ask, &mut findings);
-    if hard || checked.answer != authority::Answer::Allow {
-        return Err(core.request_refusal(&ask, checked.answer, &mut findings));
-    }
-    Ok(crate::CreateStart { source, authority: given })
+    Ok((source, StartSample { ask, models, tools }))
+}
+
+fn judge_start(
+    core: &Core,
+    ask: &authority::PersonAsk,
+    findings: &mut Queue<authority::Finding>,
+) -> (bool, authority::Answer) {
+    let authority::PersonRequest::Create(tasks) = &ask.request else {
+        unreachable!("the start ask holds one delegate");
+    };
+    let task = tasks.first().expect("the start ask holds one delegate");
+    let policy = core.authority.policy(ask.project).expect("the start ask has a policy");
+    let hard = !authority::at_most(&task.authority, &policy.ceiling, &core.authority.rules().implies);
+    let checked = authority::check_request(&core.authority, ask, findings);
+    (hard, checked.answer)
 }
 
 /// The amendment's one full judge, used for admission and form standing.

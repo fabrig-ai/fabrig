@@ -176,6 +176,7 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
     // Restore the set as the core would on a start after its project received it.
     // Supplying sets from the connector is a separate change.
     let set = core::ProjectCharters {
+        composed: Box::new([]),
         project: PROJECT,
         revision: REVISION,
         source: Box::from(b"Project source".as_slice()),
@@ -206,7 +207,7 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
     let (mut world, _, producer, branch) = change_world_in(world, Change::default());
     assert_eq!(producer.charter, 2);
     let task = live_task(&world, producer.task);
-    assert_eq!(task.scope.as_deref(), Some(b"implementer".as_slice()));
+    assert_eq!(task.scope, Some(jig_domain_tasks::CharterRef::Project(b"implementer".as_slice().into())));
     assert_eq!(task.charters, REVISION);
     assert_eq!(producer.run.policy.instructions.as_ref(), PRODUCER);
     let head = produce(&mut world, &producer, &branch);

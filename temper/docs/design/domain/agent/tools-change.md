@@ -233,6 +233,10 @@ delegate from what it knows:
   among them, alone and in a batch's member alike: that route is retired
   (`../../draft/stock-charters.md`, 3), and the schema offers `"none"` and
   `"up"` alone.
+- **`recipe`,** in a way's work: the change recipe the change is made
+  from, among those its caller's recipe `delegates`; left out, the one
+  there is. Its landing, producer, gates and route are the recipe's,
+  and `landing` and `branch` are refused there (`../ways/README.md`, 6).
 - **Members to come** join each change's object, each optional and
   checked by the root as it decides that change's delegate, leaving
   these as they are.

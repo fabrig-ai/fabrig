@@ -35,6 +35,7 @@ pub mod table;
 #[cfg(test)]
 mod tests;
 mod tier;
+mod way;
 
 pub mod help;
 

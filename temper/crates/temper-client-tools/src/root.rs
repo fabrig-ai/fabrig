@@ -34,6 +34,7 @@ pub struct Root {
     findings: crate::finding::Findings,
     follows: crate::follow::Follows,
     tiers: crate::tier::Tiers,
+    ways: crate::way::Ways,
     next: Option<u32>,
     recovery: crate::recovery::Recovery,
     deadline: Option<Time>,
@@ -62,6 +63,10 @@ pub enum Request {
     Kept {
         line: Box<[u8]>,
     },
+    WaitingForWays {
+        until: Time,
+        line: Box<[u8]>,
+    },
     Progress {
         line: Box<[u8]>,
     },
@@ -77,14 +82,14 @@ impl Root {
     /// # Errors
     /// Refuses client limits that cannot be represented.
     pub fn new(limits: &Limits, seed: u64) -> Result<Self, jig_client::Unusable> {
-        Ok(Self::with_client(Client::new(&limits.domain.client, seed)?, seed, false))
+        Ok(Self::with_client(Client::new(&limits.domain.client, seed)?, seed, false, limits.tools.rows))
     }
     /// # Errors
     /// Refuses client limits that cannot be represented.
     pub fn unlinked(limits: &Limits, seed: u64) -> Result<Self, jig_client::Unusable> {
-        Ok(Self::with_client(Client::unlinked(&limits.domain.client, seed)?, seed, true))
+        Ok(Self::with_client(Client::unlinked(&limits.domain.client, seed)?, seed, true, limits.tools.rows))
     }
-    fn with_client(client: Client, seed: u64, unlinked: bool) -> Self {
+    fn with_client(client: Client, seed: u64, unlinked: bool, rows: u32) -> Self {
         let mut runner = runner::Runner::new(RUNNER.asker(), crate::key::TOOLS, seed);
         runner.parts(&Parts);
         let mut root = Self {
@@ -102,6 +107,7 @@ impl Root {
             findings: crate::finding::Findings::new(),
             follows: crate::follow::Follows::new(),
             tiers: crate::tier::Tiers::new(),
+            ways: crate::way::Ways::new(rows),
             next: Some(1),
             recovery: crate::recovery::Recovery::new(),
             deadline: None,
@@ -170,6 +176,7 @@ impl Root {
         self.findings.json = json;
         self.follows.kept_json(json);
         self.tiers.json = json;
+        self.ways.json = json;
         self.forges.kept_json(json);
         self.devices.kept_json(json);
         self.changed();
@@ -221,7 +228,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
             let active = active
                 .saturating_add(root.devices.calls())
                 .saturating_add(root.tiers.calls())
-                .saturating_add(root.opens.calls());
+                .saturating_add(root.opens.calls())
+                .saturating_add(root.ways.calls());
             if active >= usize::try_from(env.limits.tools.rows).expect("rows fit") {
                 let mut printed = jig::render::failure(b"call limit", json, 1);
                 if call.tool == jig::rows::EXPORT_AT {
@@ -247,6 +255,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     crate::follow::call(&mut root.follows, &root.client, env, called, &mut child);
                 } else if crate::landing::owns(&called.call) {
                     crate::landing::call(&mut root.landings, &root.client, env, called, &mut child);
+                } else if crate::way::owns(&called.call) {
+                    way_call(root, env, called, &mut child);
                 } else if crate::change::open::owns(&called.call) {
                     crate::change::open::call(&mut root.opens, &root.client, env, called, &mut child);
                 } else if crate::change::owns(&called.call) {
@@ -360,6 +370,12 @@ fn drain(
                 runner::Out::Record { number, record } => out.push(Request::Record { number, record }),
                 runner::Out::Ready => out.push(Request::Ready),
                 runner::Out::Kept { line } => out.push(Request::Kept { line }),
+                runner::Out::WaitingForWays { call_number, until, line } => {
+                    if let Some((_, deadline)) = root.patience.get_mut(&call_number) {
+                        *deadline = until.saturating_add(crate::limits::DEADLINE);
+                    }
+                    out.push(Request::WaitingForWays { until, line });
+                }
                 runner::Out::Progress { line } => out.push(Request::Progress { line }),
                 runner::Out::Printed { number, printed } => {
                     let mut finished = List::with_capacity(env.limits.tools.rows);
@@ -508,6 +524,12 @@ fn route_owner(
                 | Told::Ended { .. }
                 | Told::Page { .. } => {}
             }
+            crate::way::told(&mut root.ways, &root.client, env, &told, child);
+            if let Told::Page { handle, page } = &told
+                && let Some(legacy) = crate::way::page(&mut root.ways, &root.client, env, *handle, page, child)
+            {
+                legacy_start(root, env, legacy, child);
+            }
             crate::push::told(&mut root.devices, &root.client, env, &told, child);
             crate::finding::told(&mut root.findings, &root.client, env, &told, child);
             crate::making::told(&mut root.maker, &root.client, env, &told, child);
@@ -525,6 +547,7 @@ fn route_owner(
         }
     }
     if me_changed {
+        crate::way::ready(&mut root.ways, &root.client, env, child);
         crate::push::ready(&mut root.devices, &root.client, env, child);
         crate::finding::ready(&mut root.findings, &root.client, env, child);
         crate::drafts::ready(&mut root.drafts, &root.client, env, child);
@@ -536,6 +559,25 @@ fn route_owner(
         crate::change::ready(&mut root.changes, &root.client, env, child);
         crate::forge::ready(&mut root.adopter, &root.client, &env.limits, child);
         crate::forges::ready(&mut root.forges, &root.client, env, child);
+    }
+}
+fn way_call(root: &mut Root, env: &Env<Limits>, called: runner::Called, out: &mut Queue<runner::Out>) {
+    if let Some(legacy) = crate::way::call(&mut root.ways, &root.client, env, called, out) {
+        legacy_start(root, env, legacy, out);
+    }
+}
+fn legacy_start(root: &mut Root, env: &Env<Limits>, legacy: crate::way::Legacy, out: &mut Queue<runner::Out>) {
+    if let Some(milestone) = legacy.milestone {
+        runner::acts::goal_in_milestone(
+            &mut root.runner,
+            &root.client,
+            &tools_env(env),
+            legacy.called,
+            &milestone,
+            out,
+        );
+    } else {
+        runner::call(&mut root.runner, &root.client, &tools_env(env), legacy.called, out);
     }
 }
 pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -555,6 +597,7 @@ pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
         }
     }
     drain(root, env, &mut client, &mut child, out);
+    crate::way::fire(&mut root.ways, &root.client, env, &mut child);
     jig::wait::fire(&mut root.runner, &root.client, &tools_env(env), &mut child);
     crate::making::fire(&mut root.maker, &root.client, env, &mut child);
     crate::change::fire(&mut root.changes, env, &mut child);
@@ -591,6 +634,7 @@ fn deadline(root: &Root) -> Option<Time> {
         .chain(root.maker.next_deadline())
         .chain(root.changes.next_deadline())
         .chain(root.landings.next_deadline())
+        .chain(root.ways.next_deadline())
         .min()
 }
 

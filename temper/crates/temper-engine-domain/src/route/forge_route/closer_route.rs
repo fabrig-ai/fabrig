@@ -108,7 +108,7 @@ pub(crate) fn start_closer_step(
         }
         None => None,
     };
-    let landing = match domain.forge.closer_checked(task, procedure_step) {
+    let landing_check = match domain.forge.closer_checked(task, procedure_step) {
         Some(Ok(landing)) => Some(landing.clone()),
         Some(Err(_)) => {
             submit(domain, env, row, ProcedureStep::new(StepEnd::Wait), None);
@@ -119,7 +119,7 @@ pub(crate) fn start_closer_step(
     let dependencies = domain.engine.core().tasks.task(task).expect("due closer").dependencies.len();
     let at = goal_report::At { step: procedure_step, dependencies };
     let Some(observation) = goal_report::observed(domain, env, task, at) else { return };
-    let facts = facts(domain, &row, branch.as_deref(), landing, observation);
+    let facts = facts(domain, &row, branch.as_deref(), landing_check, observation);
     let stepped = c::step(&row.closer, &facts);
     let mut replacement = None;
     let (decision, wait) = match stepped.decision {
@@ -141,13 +141,25 @@ pub(crate) fn start_closer_step(
         }
         c::Decision::Check => {
             row.closer = stepped.closer;
+            let base = match landing(domain, env, goal, &repository) {
+                Ok(landing) => landing.base,
+                Err(why) => {
+                    let words = match why {
+                        super::ChangeRefused::Words(words) => words,
+                        super::ChangeRefused::Refusal(_) => short_words(Short::Terms),
+                    };
+                    let decision = super::holds::decision(domain, env, task, words);
+                    submit(domain, env, row, decision, Some(forge::CloserPark::DelegateOrHeld));
+                    return;
+                }
+            };
             domain.work.push(Work::Forge(forge::Event::Closer { row }));
             domain.work.push(Work::Forge(forge::Event::CheckCloser {
                 task,
                 step: procedure_step,
                 repository: repository.provider,
                 branch: branch.expect("only a held goal branch asks containment"),
-                base: repository.landing.clone(),
+                base,
             }));
             return;
         }
@@ -819,21 +831,20 @@ fn delegate(
             (c::Step::Close, super::chat_change(domain, env, &origin, &change, repository, branch.into(), None, spend))
         }
         c::Step::Land => {
+            let landing = landing(domain, env, row.goal, repository).or(Err(Short::Terms))?;
             let words = landing_words(goal_words);
-            let base = repository.landing.clone();
-            let draft = match &facts.landing {
+            let (words, head) = match &facts.landing {
                 Some(c::LandingCheck::Prepared { files, others }) => {
-                    let change = questions_up(prepared_words(row.goal, words, files, *others));
-                    super::prepared_change(domain, env, &origin, &change, repository, base, branch.into(), spend)
+                    (prepared_words(row.goal, words, files, *others), super::ChangeHead::Prepared(branch.into()))
                 }
-                Some(c::LandingCheck::HeldBranch) => {
-                    let change = questions_up(words);
-                    super::chat_change(domain, env, &origin, &change, repository, base, Some(branch.into()), spend)
-                }
+                Some(c::LandingCheck::HeldBranch) => (words, super::ChangeHead::Held(branch.into())),
                 Some(c::LandingCheck::Contained | c::LandingCheck::OnlyPlan { .. }) | None => {
                     unreachable!("the land step has a fresh decision to land")
                 }
             };
+            let change = questions_up(words);
+            let draft =
+                super::build_change(domain, env, &origin, &change, repository, landing.base, head, landing.text, spend);
             (c::Step::Land, draft)
         }
         c::Step::CatchUp => {
@@ -854,8 +865,9 @@ fn delegate(
     for kind in &delegate.authority.delegation.kinds {
         kinds.push(*kind).expect("uncapped executor list");
     }
-    if context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::CLOSE_KIND)) {
-        kinds.push(tasks::AuthorityExecutor::Job(forge::CLOSE_KIND)).expect("uncapped executor list");
+    let close = tasks::AuthorityExecutor::Job(forge::CLOSE_KIND);
+    if context.authority.delegation.kinds.contains(&close) && !kinds.as_slice().contains(&close) {
+        kinds.push(close).expect("uncapped executor list");
     }
     delegate.authority.delegation.kinds = kinds.into_boxed();
     if step == c::Step::Close {
@@ -871,6 +883,39 @@ fn delegate(
         delegate.spec.parameters = expanded.into_boxed();
     }
     Ok(delegate)
+}
+
+struct BranchLanding<'a> {
+    base: Box<[u8]>,
+    text: Option<&'a [u8]>,
+}
+
+/// The goal owns the branch and its recipe. The closer itself is off the way's edges.
+fn landing<'a>(
+    domain: &'a Domain,
+    env: &Env<Limits>,
+    goal: u64,
+    repository: &forge::Repository,
+) -> Result<BranchLanding<'a>, super::ChangeRefused> {
+    let row = domain.tasks().task(goal).ok_or(super::ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
+    if let Some(work) = domain.tasks().work(goal)
+        && let Some(name) = row.recipe.as_deref()
+        && let Some(recipe) = work.named(name)
+        && let Some(text) =
+            super::work_change::change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
+    {
+        let Ok(landing) = temper_protocol_temper_dir::read_change(text) else {
+            return Err(super::ChangeRefused::Refusal(tasks::Refusal::Spec));
+        };
+        let parent = match row.requester {
+            tasks::Party::Task(parent) => Some(parent),
+            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+        };
+        let base = super::work_change::destination(domain, env, parent, repository, landing.into)?;
+        Ok(BranchLanding { base, text: Some(text) })
+    } else {
+        Ok(BranchLanding { base: repository.landing.clone(), text: None })
+    }
 }
 
 fn questions_up(words: Box<[u8]>) -> crate::ChangeCall {

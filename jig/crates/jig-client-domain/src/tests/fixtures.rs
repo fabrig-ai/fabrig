@@ -160,6 +160,9 @@ fn text() -> contract::Text {
 }
 fn document(number: u64) -> contract::Task {
     contract::Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         tasks_left: 0,
         concluded: None,
         talk: None,

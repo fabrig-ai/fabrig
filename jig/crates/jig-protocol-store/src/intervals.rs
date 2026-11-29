@@ -27,8 +27,8 @@ pub(crate) fn collect(ranges: &[RestoreRange]) -> Result<Box<[Range]>, CountFail
     let mut count = 0_u32;
     for range in ranges {
         let size = match range {
-            RestoreRange::Accounts => 3,
-            RestoreRange::People | RestoreRange::Tasks | RestoreRange::Core => 2,
+            RestoreRange::Accounts | RestoreRange::Tasks => 3,
+            RestoreRange::People | RestoreRange::Core => 2,
             RestoreRange::Deployment | RestoreRange::Settings => 1,
             RestoreRange::Census(census) => census_size(census).ok_or(CountFailure::Census)?,
         };
@@ -87,6 +87,7 @@ pub fn restore(range: &RestoreRange) -> Box<[Range]> {
             return Box::new([
                 Range { start: Box::new([keys::JIG, 1, 0]), end: Some(Box::new([keys::JIG, 1, 6])) },
                 Range::prefix(&[keys::JIG, 1, 21]),
+                Range::prefix(&[keys::JIG, 1, 32]),
             ]);
         }
         RestoreRange::Core => {

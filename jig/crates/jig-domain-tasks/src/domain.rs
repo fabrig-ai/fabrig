@@ -75,6 +75,7 @@ pub struct Domain {
     pub(crate) kept: crate::Kept,
     pub(crate) holders: Map<u32, u32>,
     pub(crate) project_charters: Map<u32, u64>,
+    pub(crate) works: Map<u64, crate::WorkRecord>,
     pub(crate) project_charter_holders: Map<(u32, u64), u32>,
     pub(crate) stubs: Map<u64, crate::Stub>,
     pub(crate) alarms: Deadlines<u64>,
@@ -283,7 +284,8 @@ impl Domain {
             kept,
             holders: Map::with_capacity(kept.revisions.checked_add(1).expect("revision bound")),
             project_charters: Map::with_capacity(0),
-            project_charter_holders: Map::with_capacity(limits.tasks),
+            works: Map::with_capacity(limits.tasks),
+            project_charter_holders: Map::with_capacity(limits.tasks.saturating_mul(2)),
             stubs: Map::with_capacity(crate::limits::stub_capacity(limits).expect("valid stub bound")),
             alarms: Deadlines::with_capacity(limits.tasks),
             grace_alarms: Deadlines::with_capacity(limits.tasks),
@@ -1188,7 +1190,10 @@ pub(crate) fn fact(domain: &mut Domain, observation: Fact) {
 }
 
 pub(crate) fn refused(to: ReplyTo, task: Option<u64>, why: Refusal, out: &mut Queue<Request>) {
-    out.push(Request::Refused { reply_to: to, problem: Problem { task, why, blocked_by: None, capacity: None } });
+    out.push(Request::Refused {
+        reply_to: to,
+        problem: Problem { task, why, blocked_by: None, recipe: None, capacity: None },
+    });
 }
 
 pub(crate) fn entrance(domain: &Domain, to: ReplyTo, number: u64) -> Result<ReplyTo, (ReplyTo, Refusal)> {
@@ -1666,6 +1671,10 @@ pub(crate) fn make_admitted(
         Party::Task(number) => Some(number),
         Party::Person(_) | Party::Deployment { .. } => None,
     };
+    let inherited_work = match parent {
+        Some(number) => record(domain, number).expect("creator admitted").work,
+        None => 0,
+    };
     let (root, depth) = match parent {
         Some(number) => {
             let parent = record(domain, number).expect("creator admitted");
@@ -1719,6 +1728,7 @@ pub(crate) fn make_admitted(
         }
         task_mut(domain, number).expect("creator admitted").record.holdings = remaining.into_boxed();
         let old = task_mut(domain, number).expect("creator admitted");
+        crate::recipes::record_made(&env.limits, &mut old.record, &batch);
         old.record.delegates = append(env.limits.delegates, &old.record.delegates, &batch);
         let root_number = root.expect("task creator has a tree root");
         let source_period = crate::funders::original_period(domain, number).expect("admitted creator has a period");
@@ -1777,7 +1787,21 @@ pub(crate) fn make_admitted(
                 waiting.push(*dependency).expect("admitted pending dependencies");
             }
         }
+        let charters = match domain.works.get(&inherited_work) {
+            Some(work) => work.charters,
+            None => domain.newest_project_charters(new.project),
+        };
+        let work = if let Some(recipes) = new.recipes {
+            let start = new.recipe.as_ref().expect("a work root names its recipe").clone();
+            crate::recipes::make(domain, number, new.project, charters, start, recipes, out);
+            number
+        } else {
+            inherited_work
+        };
         let task = Task::new(TaskRecord {
+            work,
+            recipe: new.recipe,
+            recipe_counts: Box::new([]),
             concluded: None,
             session: None,
             talk: None,
@@ -1795,7 +1819,7 @@ pub(crate) fn make_admitted(
             restarted: false,
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
-            charters: domain.newest_project_charters(new.project),
+            charters,
             scope: match bindings.get(at) {
                 Some(Some(binding)) => Some(binding.scope.clone()),
                 Some(None) | None => None,

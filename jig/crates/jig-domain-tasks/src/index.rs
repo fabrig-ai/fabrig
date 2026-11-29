@@ -135,6 +135,7 @@ pub enum Key {
     },
     /// The live task's spec, contract, authority and instructions.
     LiveCold(u64),
+    Work(u64),
     Summary(u64),
     Retention {
         stage: crate::RetentionStage,
@@ -148,7 +149,8 @@ impl Key {
     #[must_use]
     pub const fn live(&self) -> bool {
         match self {
-            Self::PlacedHold(_)
+            Self::Work(_)
+            | Self::PlacedHold(_)
             | Self::Live(_)
             | Self::Stub(_)
             | Self::Ledger(_)

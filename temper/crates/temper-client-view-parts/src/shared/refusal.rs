@@ -88,6 +88,7 @@ fn refused(value: &c::Refusal, words: &Words, answer: bool) -> Feedback {
     let hole = match value {
         c::Refusal::Forgotten { .. } => unreachable!("a restore: restore-ctl"),
         c::Refusal::Judged { why, .. } => Some(Hole::Name(why.bytes().into())),
+        c::Refusal::Recipe { words } => Some(Hole::Name(words.clone())),
         c::Refusal::Account { account, .. } => Some(Hole::Number(u64::from(*account))),
         c::Refusal::Taken { by } => Some(Hole::Number(*by)),
         c::Refusal::Llm { model, .. } => Some(Hole::Name(words.model_name(model.bytes()))),

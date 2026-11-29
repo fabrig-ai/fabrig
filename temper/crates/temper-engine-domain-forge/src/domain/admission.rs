@@ -12,7 +12,7 @@ use skein_lib::{Duration, List, Map, Queue, Token};
 pub(super) type Failed = (Option<Name>, RefusalCause);
 
 pub(super) fn names(d: &mut Domain, env: &Env<Limits>, task: u64, resources: Box<[Name]>, out: &mut Queue<Request>) {
-    let resources = watched_names(d, &resources);
+    let resources = watched_names(d, resources);
     let watches = match plan(d, &env.limits, task, &resources) {
         Ok(watches) => watches,
         Err((resource, cause)) => {
@@ -32,11 +32,27 @@ pub(super) fn names(d: &mut Domain, env: &Env<Limits>, task: u64, resources: Box
     drain(d, env, out);
 }
 
-fn watched_names(d: &Domain, resources: &[Name]) -> Box<[Name]> {
+fn needs_filter(d: &Domain, resources: &[Name]) -> bool {
+    for name in resources {
+        if super::goal_run(d, name) {
+            return true;
+        }
+    }
+    false
+}
+
+fn watched_names(d: &Domain, resources: Box<[Name]>) -> Box<[Name]> {
+    if !needs_filter(d, &resources) {
+        return resources;
+    }
+    filtered_names(d, resources)
+}
+
+fn filtered_names(d: &Domain, resources: Box<[Name]>) -> Box<[Name]> {
     let mut names = List::with_capacity(u32::try_from(resources.len()).expect("bounded task names"));
     for name in resources {
-        if !super::goal_run(d, name) {
-            names.push(name.clone()).expect("filtered task names");
+        if !super::goal_run(d, &name) {
+            names.push(name).expect("filtered task names");
         }
     }
     names.into_boxed()
@@ -46,9 +62,8 @@ fn watched_names(d: &Domain, resources: &[Name]) -> Box<[Name]> {
 pub(super) fn restore_names(d: &mut Domain, out: &mut Queue<Request>) {
     let mut changed = List::with_capacity(d.names.len());
     for (task, resources) in &d.names {
-        let filtered = watched_names(d, resources);
-        if resources != &filtered {
-            changed.push((*task, filtered)).expect("restored task names");
+        if needs_filter(d, resources) {
+            changed.push((*task, filtered_names(d, resources.clone()))).expect("restored task names");
         }
     }
     for (task, resources) in changed.into_boxed() {
@@ -58,10 +73,10 @@ pub(super) fn restore_names(d: &mut Domain, out: &mut Queue<Request>) {
 }
 
 fn plan(d: &Domain, limits: &Limits, task: u64, resources: &[Name]) -> Result<Box<[Watch]>, Failed> {
-    let resource = resources.first().cloned();
-    bound("forge.resources_per_task", limits.resources_per_task, resources.len(), resource.clone())?;
+    let resource = resources.first();
+    bound("forge.resources_per_task", limits.resources_per_task, resources.len(), resource)?;
     if !d.names.contains_key(&task) && task != u64::MAX {
-        bound("forge.tasks", limits.tasks, skein_lib::usize_of(d.names.len()).saturating_add(1), resource.clone())?;
+        bound("forge.tasks", limits.tasks, skein_lib::usize_of(d.names.len()).saturating_add(1), resource)?;
     }
     let mut watches = Map::uncapped();
     for (owner, names) in &d.names {
@@ -74,8 +89,8 @@ fn plan(d: &Domain, limits: &Limits, task: u64, resources: &[Name]) -> Result<Bo
     finish(watches, limits, resource)
 }
 
-fn finish(watches: Map<Resource, Watch>, limits: &Limits, resource: Option<Name>) -> Result<Box<[Watch]>, Failed> {
-    bound("forge.client.resources", limits.client.resources, skein_lib::usize_of(watches.len()), resource.clone())?;
+fn finish(watches: Map<Resource, Watch>, limits: &Limits, resource: Option<&Name>) -> Result<Box<[Watch]>, Failed> {
+    bound("forge.client.resources", limits.client.resources, skein_lib::usize_of(watches.len()), resource)?;
     let mut repositories = Map::uncapped();
     for (resource, _) in &watches {
         repositories.insert(resource.repository, ()).expect("internal repository set");
@@ -236,7 +251,7 @@ pub(super) fn landing_subscription_problem(
     }
     add(d, limits, crate::tiers::watched(d).as_slice(), &mut watches)?;
     add(d, limits, core::slice::from_ref(&name), &mut watches)?;
-    finish(watches, limits, Some(name))?;
+    finish(watches, limits, Some(&name))?;
     Ok(())
 }
 
@@ -248,7 +263,7 @@ fn add(d: &Domain, limits: &Limits, names: &[Name], watches: &mut Map<Resource, 
         }
         let resource = to_client(name, limits).expect("validated name");
         if let skein_forge_client::What::Branch(branch) = &resource.what {
-            bound("forge.client.op_bytes", limits.client.op_bytes, branch.len(), Some(name.clone()))?;
+            bound("forge.client.op_bytes", limits.client.op_bytes, branch.len(), Some(name))?;
         }
         let participating = participating(d, &resource);
         watches.insert(resource.clone(), Watch { resource, participating }).expect("internal watch set");
@@ -266,7 +281,7 @@ pub(super) fn validate(d: &Domain, limits: &Limits, name: &Name) -> Result<(), F
         for part in parts {
             bytes = bytes.saturating_add(part.len()).saturating_add(1);
         }
-        bound("forge.name_bytes", limits.name_bytes, bytes, Some(name.clone()))?;
+        bound("forge.name_bytes", limits.name_bytes, bytes, Some(name))?;
     }
     if !valid_name(d, limits, name) {
         return Err((Some(name.clone()), RefusalCause::InvalidName));
@@ -274,10 +289,14 @@ pub(super) fn validate(d: &Domain, limits: &Limits, name: &Name) -> Result<(), F
     Ok(())
 }
 
-fn bound(member: &'static str, configured: u32, needed: usize, resource: Option<Name>) -> Result<(), Failed> {
+fn bound(member: &'static str, configured: u32, needed: usize, resource: Option<&Name>) -> Result<(), Failed> {
     let needed = u64::try_from(needed).expect("bounded working set");
     let configured = u64::from(configured);
-    if needed > configured { Err((resource, RefusalCause::Limit { member, configured, needed })) } else { Ok(()) }
+    if needed > configured {
+        Err((resource.cloned(), RefusalCause::Limit { member, configured, needed }))
+    } else {
+        Ok(())
+    }
 }
 
 fn retain(d: &mut Domain, task: u64, resources: Box<[Name]>, out: &mut Queue<Request>) {

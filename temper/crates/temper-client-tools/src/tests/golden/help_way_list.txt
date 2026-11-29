@@ -1,0 +1,7 @@
+way list --project PROJECT
+  --project PROJECT: a project's name or number; required. The project
+Read a project's offered ways
+Prints: The state of .temper/, any refusal and the offered ways with their defaults
+--json: the record ways.
+Key: none.
+--json prints the way catalog as the engine supplies it.

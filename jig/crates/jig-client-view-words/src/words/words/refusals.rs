@@ -14,6 +14,9 @@ impl Words {
                 JigPhrase::Word(Word::refusal(refusal)),
                 &[Hole::Number(*question), Hole::Number(by.number())],
             ),
+            Refusal::Recipe { words } => {
+                self.text(b, JigPhrase::Word(Word::Refusal(RefusalWord::Judged)), &[Hole::Name(words.clone())]);
+            }
             Refusal::Judged { why, .. } => self.text(
                 b,
                 JigPhrase::Word(Word::Refusal(RefusalWord::Judged)),

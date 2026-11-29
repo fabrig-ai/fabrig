@@ -184,7 +184,8 @@
   `findings`, the schema's enumeration in that order;
   `paths`, optional, at most 16 repository-relative paths of at most 256
   bytes that the choice would change; `under`, optional, the number of an
-  item with words of the project's classes the choice falls under;
+  item with words of the project's classes the choice falls under, in a
+  way's work of the work's for its kind (`../ways/README.md`, 8);
   `question` at most 400 bytes, each option 120, `why` 400, a call past
   those refused at decoding, saying so. Within them, the charters' words
   have the question one sentence and each option one line, for the

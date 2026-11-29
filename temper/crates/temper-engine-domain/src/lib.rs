@@ -10,15 +10,14 @@ mod admission;
 mod archive;
 mod assemble;
 mod boundary;
-mod budget;
+use temper_engine_domain_boundary::budget;
 mod changes_from;
 mod deadline;
-mod decision;
+use temper_engine_domain_boundary::decision;
 mod deployment_charters;
 mod domain;
 mod engine;
-mod journal_stop;
-pub use journal_stop::JournalStop;
+
 mod limits;
 mod link;
 pub use temper_engine_domain_store::loads;

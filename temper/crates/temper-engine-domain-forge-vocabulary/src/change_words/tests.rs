@@ -427,6 +427,7 @@ fn a_prefix_reviews_words_name_the_round_and_repairs_return_to_the_changes_pull(
         head: SHA1,
         ready_since: skein_lib::Wall::EPOCH,
         target: Judgement {
+            rule_paths: None,
             landing: 81,
             round: 3,
             pull: 17,
@@ -1152,6 +1153,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         base_repair: false,
         queue_repair: None,
         queue_repairs: 0,
+        way_policy: None,
         producing_charter: 2,
         review_charter: 4,
         producing_llm: None,
@@ -1319,6 +1321,7 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                     head: SHA1,
                     ready_since: skein_lib::Wall::EPOCH,
                     target: change::Judgement {
+                        rule_paths: None,
                         landing: 81,
                         round: 1,
                         pull: 9,

@@ -17,7 +17,7 @@ fn first_line_characters(text: &[u8]) -> u64 {
     count
 }
 
-pub(crate) fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
+pub fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
     let count = first_line_characters(text);
     if count <= 60 {
         return;

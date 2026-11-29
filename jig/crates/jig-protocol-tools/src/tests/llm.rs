@@ -38,6 +38,8 @@ fn a_delegate_parses_its_explicit_llm_choice() {
         panic!("delegate")
     };
     assert_eq!(batch[0].llm, Some(chosen()));
+    assert!(batch[0].recipe.is_none());
+    assert!(batch[0].recipes.is_none());
 }
 #[test]
 fn an_amendment_parses_its_explicit_llm_choice() {

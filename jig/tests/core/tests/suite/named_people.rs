@@ -402,6 +402,10 @@ fn raw_new(world: &mut World) -> tasks::New {
     let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task number");
     let source = live_row(world, PERSON_TASK);
     tasks::New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         number,
         project: PROJECT,

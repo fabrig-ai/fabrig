@@ -68,6 +68,9 @@ pub struct UnreadWords {
 /// A complete task document with independently moving revisions.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Task {
+    pub work: u64,
+    pub recipe: Option<Box<[u8]>>,
+    pub recipes: Option<WorkRecipes>,
     pub concluded: Option<Concluded>,
     pub talk: Option<Talk>,
     pub session: Option<Session>,
@@ -859,4 +862,12 @@ pub struct Talk {
 pub struct Session {
     pub first: u64,
     pub last: Wall,
+}
+
+/// The work root's currently retained recipe source.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkRecipes {
+    pub name: Box<[u8]>,
+    pub source: Box<[u8]>,
+    pub revision: u64,
 }

@@ -418,6 +418,10 @@ pub enum LinkNow {
 /// Core output that follows no mutation.
 #[derive(Hash, Debug)]
 pub enum Now {
+    RecipesMoved {
+        root: u64,
+        result: Result<u64, jig_domain_tasks::MoveRefusal>,
+    },
     /// The application's charter set was refused whole.
     ProjectChartersRefused {
         project: u32,
@@ -689,9 +693,17 @@ pub struct CoreBriefBudgets {
 pub enum Event {
     /// Install the application's new project charter set.
     ProjectCharters(crate::ProjectCharters),
+    MoveRecipes {
+        root: u64,
+        recipes: Box<jig_domain_tasks::Recipes>,
+    },
     /// Replace the live procedure's wait report. Empty clears it; at most four waits and
     /// four things per wait (jig/docs/design/domain/engine/waits.md, 6).
-    Waits { connector: u16, task: u64, waits: List<crate::Reported> },
+    Waits {
+        connector: u16,
+        task: u64,
+        waits: List<crate::Reported>,
+    },
     /// One model act at the newest revision (domain/engine/settings-catalogue.md, 1).
     ChangeModel {
         reply_to: ReplyTo,
@@ -717,17 +729,32 @@ pub enum Event {
         change: Box<crate::settings::Proposed>,
     },
     /// Commit a restored release before opening; `room` is the settings restore's write budget.
-    SettingsCommit { room: u32 },
+    SettingsCommit {
+        room: u32,
+    },
     /// A connector's deployment act, without a party or sign-in (domain/people/acts.md, 3).
-    Act { reply_to: ReplyTo, connector: u16, key: [u8; 16], act: Box<people::Act>, carried: Option<Carried> },
+    Act {
+        reply_to: ReplyTo,
+        connector: u16,
+        key: [u8; 16],
+        act: Box<people::Act>,
+        carried: Option<Carried>,
+    },
     /// Refuse new decisions while the service drains (domain/engine/restart.md, 5).
     Stopping,
     /// Place nothing while taking every commit (domain/engine/restart.md, 5).
     Settling,
     /// A connector's state change names its opaque subjects in this decision.
-    Marked { connector: u16, subjects: List<Token> },
+    Marked {
+        connector: u16,
+        subjects: List<Token>,
+    },
     /// An unkeyed one-shot read on the supplied live sign-in.
-    Read { reply: ReplyTo, sign_in: u64, read: crate::reads::Read },
+    Read {
+        reply: ReplyTo,
+        sign_in: u64,
+        read: crate::reads::Read,
+    },
     /// Admit an application request by metadata; its owner retains the value.
     /// A value the request carried is named by its number and digest only.
     Application {
@@ -742,33 +769,86 @@ pub enum Event {
     },
     /// An LLM key ask whose value is already in the secrets' store. People keeps
     /// only the ask's digest; the accounts child receives the carried number.
-    Key { reply_to: ReplyTo, sign_in: u64, key: [u8; 16], ask: Box<people::Ask>, carried: Carried },
+    Key {
+        reply_to: ReplyTo,
+        sign_in: u64,
+        key: [u8; 16],
+        ask: Box<people::Ask>,
+        carried: Carried,
+    },
     /// A connector asks the core within the admitted party decision.
-    ApplicationPart { request: Token, ask: Box<people::Ask> },
+    ApplicationPart {
+        request: Token,
+        ask: Box<people::Ask>,
+    },
     /// A connector's final projection write has settled, or its project has no home there.
-    ProjectionSettled { goal: u64, connector: u16 },
+    ProjectionSettled {
+        goal: u64,
+        connector: u16,
+    },
     /// A protocol-rendered answer; its live reply address is never retained (protocol/store/records.md, 1).
-    SettledCall { to: ReplyTo, key: CallKey, name: Box<[u8]>, call: crate::SettledCall },
+    SettledCall {
+        to: ReplyTo,
+        key: CallKey,
+        name: Box<[u8]>,
+        call: crate::SettledCall,
+    },
     /// A connector owns the decoded effect under this transient owner.
-    EffectStart { owner: Token, connector: u16, origin: crate::EffectOrigin },
+    EffectStart {
+        owner: Token,
+        connector: u16,
+        origin: crate::EffectOrigin,
+    },
     /// Subscribe to an offered connector topic after checking every read resource.
-    SubscribeTopic { to: ReplyTo, key: CallKey, connector: u16, topic: u64, resources: Box<[authority::Effect]> },
+    SubscribeTopic {
+        to: ReplyTo,
+        key: CallKey,
+        connector: u16,
+        topic: u64,
+        resources: Box<[authority::Effect]>,
+    },
     /// Release effect answers whose absolute answer deadline has passed.
     EffectDeadline,
     /// Allocate the person and session named by a new party sign-in.
-    SignIn { reply_to: ReplyTo, identity: people::Identity, held: Option<u64>, until: Option<Wall> },
+    SignIn {
+        reply_to: ReplyTo,
+        identity: people::Identity,
+        held: Option<u64>,
+        until: Option<Wall>,
+    },
     /// Admit a visible subject on a live sign-in, without a request key.
-    Watch { watcher: Token, sign_in: u64, subject: crate::documents::Watched, window: crate::documents::Window },
+    Watch {
+        watcher: Token,
+        sign_in: u64,
+        subject: crate::documents::Watched,
+        window: crate::documents::Window,
+    },
     /// Follow a task's live run from the client's acknowledged turn and offset.
-    WatchRun { watcher: Token, sign_in: u64, task: u64, turn: Option<views::TurnName>, offset: u32 },
+    WatchRun {
+        watcher: Token,
+        sign_in: u64,
+        task: u64,
+        turn: Option<views::TurnName>,
+        offset: u32,
+    },
     /// The client leaves one volatile watch.
-    Unwatch { watcher: Token },
+    Unwatch {
+        watcher: Token,
+    },
     /// The protocol took a watch's held document.
-    Delivered { watcher: Token },
+    Delivered {
+        watcher: Token,
+    },
     /// The protocol took one provisional stream delivery.
-    StreamDelivered { watcher: Token },
+    StreamDelivered {
+        watcher: Token,
+    },
     /// A content call with its opaque source identity, independent of text.
-    RunCall { run: Token, attempt: Token, call: views::Call },
+    RunCall {
+        run: Token,
+        attempt: Token,
+        call: views::Call,
+    },
     /// A main completion's current tool input, before its turn commits.
     RunInput {
         run: Token,
@@ -791,11 +871,19 @@ pub enum Event {
         call: Option<views::Call>,
     },
     /// Once per open attempt, the guides its host reports it read.
-    RunGuides { task: u64, attempt: u64, guides: Box<[crate::Guide]> },
+    RunGuides {
+        task: u64,
+        attempt: u64,
+        guides: Box<[crate::Guide]>,
+    },
     /// Task lifecycle or hub work.
     Tasks(tasks::Event),
     /// An application asks for one admitted recurring core procedure.
-    StartRecurring { project: u32, authority: tasks::Authority, template: tasks::RecurringTemplate },
+    StartRecurring {
+        project: u32,
+        authority: tasks::Authority,
+        template: tasks::RecurringTemplate,
+    },
     /// The root translated the selected connector's workspace writes.
     WorkspacePrepared {
         task: u64,
@@ -811,9 +899,16 @@ pub enum Event {
         workspace: Option<Box<[u8]>>,
     },
     /// The root returned translated workspace names after assembling the run assignment.
-    ClaimPrepared { task: u64, attempt: u64, budget: u64, writes: Box<[tasks::Name]> },
+    ClaimPrepared {
+        task: u64,
+        attempt: u64,
+        budget: u64,
+        writes: Box<[tasks::Name]>,
+    },
     /// A connector refused the held names of a pending task claim.
-    ClaimRefused { task: u64 },
+    ClaimRefused {
+        task: u64,
+    },
     /// The root translated the holdings for a core-authorized connector repair.
     ConnectorRepair {
         seed: Box<crate::effects::connector::RepairSeed>,
@@ -832,13 +927,20 @@ pub enum Event {
         contract: tasks::Contract,
     },
     /// A new deployment funding period, checked against core policy.
-    Period { project: u32, period: u64, budget: u64, next: Option<Wall> },
+    Period {
+        project: u32,
+        period: u64,
+        budget: u64,
+        next: Option<Wall>,
+    },
     /// Party identity or request.
     People(people::Event),
     /// Host, run or attempt.
     Fleet(fleet::Event),
     /// Root-translated part; its body remains opaque.
-    PartPayload { record: crate::PartRecord },
+    PartPayload {
+        record: crate::PartRecord,
+    },
     /// Root-translated contents of a host turn payload.
     TurnPayload {
         run: Token,
@@ -877,17 +979,42 @@ pub enum Event {
         transcript: Box<[u8]>,
     },
     /// Root-translated host payload for a refused task request.
-    RefusedPayload { request: Token, problem: tasks::Problem, payload: Option<PayloadRefusal> },
+    RefusedPayload {
+        request: Token,
+        problem: tasks::Problem,
+        payload: Option<PayloadRefusal>,
+    },
     /// An activation with the root's readiness.
-    Activate { context: Box<tasks::RunContext>, ready: bool },
+    Activate {
+        context: Box<tasks::RunContext>,
+        ready: bool,
+    },
     /// One root-translated named-call answer that needs a durable core decision.
-    NamedAnswer { to: ReplyTo, key: CallKey, part: CallPart },
+    NamedAnswer {
+        to: ReplyTo,
+        key: CallKey,
+        part: CallPart,
+    },
     /// One generic named-call action translated from the root's host vocabulary.
-    NamedAction { to: ReplyTo, key: CallKey, action: NamedAction },
+    NamedAction {
+        to: ReplyTo,
+        key: CallKey,
+        action: NamedAction,
+    },
     /// A run's delegated batch after the connector has translated its tools.
-    Delegate { to: ReplyTo, key: CallKey, batch: Box<[Delegate]> },
+    Delegate {
+        to: ReplyTo,
+        key: CallKey,
+        batch: Box<[Delegate]>,
+    },
     /// A numbered connector's procedure choice in the core's vocabulary.
-    ProcedureStep { task: u64, step: u64, connector: u16, code: u32, decision: ProcedureStep },
+    ProcedureStep {
+        task: u64,
+        step: u64,
+        connector: u16,
+        code: u32,
+        decision: ProcedureStep,
+    },
     /// An account refresh or grant.
     Account(accounts::Event),
     /// A live view.
@@ -895,9 +1022,14 @@ pub enum Event {
     /// A scoped note.
     Notes(notes::Event),
     /// An unsigned public read (jig/docs/design/protocol/client/public-reads.md).
-    PublicRead { reply: ReplyTo, read: crate::PublicRead },
+    PublicRead {
+        reply: ReplyTo,
+        read: crate::PublicRead,
+    },
     /// The root released this read after preceding commits became durable.
-    PublicDurable { read: Token },
+    PublicDurable {
+        read: Token,
+    },
 }
 /// Connector-free shape of a root-owned host payload after refusal.
 #[derive(Hash, Debug)]
@@ -1126,7 +1258,8 @@ impl Event {
             | Self::StartRecurring { .. }
             | Self::Period { .. }
             | Self::NamedAction { .. } => true,
-            Self::ProjectCharters(_)
+            Self::MoveRecipes { .. }
+            | Self::ProjectCharters(_)
             | Self::SettingsCommit { .. }
             | Self::Settling
             | Self::Stopping

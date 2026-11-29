@@ -34,7 +34,7 @@ impl Core {
             let executor = tasks::bound_executor(new.executor, bindings, at);
             self.default_llm(new, executor, number, links.as_slice(), None)?;
             if let Some(template) = &new.recurring {
-                let bindings = self.bind_batch(limits, &template.batch, None)?;
+                let bindings = self.bind_batch(limits, None, &template.batch, None)?;
                 for (at, member) in template.batch.iter().enumerate() {
                     let executor = tasks::bound_executor(member.executor, &bindings, at);
                     self.default_llm(member, executor, number, &[], Some(tasks::Payer::Project(new.project)))?;

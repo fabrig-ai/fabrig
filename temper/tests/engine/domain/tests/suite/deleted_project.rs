@@ -205,6 +205,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         base_repair: false,
         queue_repair: None,
         queue_repairs: 0,
+        way_policy: None,
         producing_charter: 1,
         review_charter: 1,
         producing_llm: None,
@@ -496,7 +497,8 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::MakeKept
             | forge::ApplicationOutcome::Opened { .. }
             | forge::ApplicationOutcome::OpenRefused(_)
-            | forge::ApplicationOutcome::MakeRefused(_) => false,
+            | forge::ApplicationOutcome::MakeRefused(_)
+            | forge::ApplicationOutcome::Work(_) => false,
         },
         forge::Stored::Landing(row) => row.landing.members.iter().any(|member| {
             member.repository.forge == repository.forge && member.repository.repository == repository.repository

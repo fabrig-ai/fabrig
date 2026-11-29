@@ -1,0 +1,22 @@
+change start --project PROJECT TEXT [--repository OWNER/NAME] [--way NAME] [--budget AMOUNT] [--as-allowed] [--after TASK]... [--deadline TIME] [--no-deadline] [--priority PRIORITY] [--model MODEL] [--effort EFFORT] [--speed SPEED] [--ci yes|no] [--up-to-date yes|no] [--approval ROLE:PEOPLE|none]... [--key KEY]
+  --project PROJECT: a project's name or number; required. The project
+  TEXT (text): text, at most 1048576 bytes, or - to read stdin; required. The change's words; the first line is its title
+  --repository OWNER/NAME: text, at most 1048576 bytes; optional. Required if the project has more than one writable repository
+  --way NAME: text, at most 1048576 bytes; optional. An offered way, at most 32 bytes; without a way or template, use the project's default
+  --budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; optional. The work's spend, as task show prints it; or --as-allowed
+  --as-allowed: a switch. Take all your role allows instead of a named budget
+  --after TASK: a number; repeated, at most 32. Wait on this task; repeatable, each task once, in order
+  --deadline TIME: text, at most 1048576 bytes; optional. UTC to the minute, as 2026-10-24T17:00Z
+  --no-deadline: a switch. Give the work no deadline; the alternative to --deadline
+  --priority PRIORITY: a number from 0 to 4294967295; optional. Override the work's priority
+  --model MODEL: text, at most 1048576 bytes, or - to read stdin; optional. Configured model name
+  --effort EFFORT: text, at most 1048576 bytes, or - to read stdin; optional. Effort offered by that model
+  --speed SPEED: text, at most 1048576 bytes, or - to read stdin; optional. The main model's speed; needs --model
+  --ci yes|no: one of yes or no; optional. Require passing CI for the work's landings
+  --up-to-date yes|no: one of yes or no; optional. Require the landing to be up to date
+  --approval ROLE:PEOPLE|none: text, at most 1048576 bytes; repeated, at most 4. An approval by owner or a numbered role; repeat for different roles, or give none alone
+Start a change for a producer to write
+Prints: `done: task N, change`, the way and any ignored values
+--json: the record change_start.
+Key: --key KEY, optional.
+Give --budget AMOUNT or --as-allowed. With no --way, the project chooses its default; with stock ways, Hand it over.

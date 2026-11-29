@@ -236,7 +236,7 @@ fn a_prepared_landing_refuses_parameters_for_another_producer() {
             panic!("malformed change held")
         };
         let tasks::HoldSource::Account { words, .. } = account.as_ref() else { panic!("malformed parameter account") };
-        assert!(words.starts_with(b"malformed prepared landing parameter 21"), "{}", String::from_utf8_lossy(words));
+        assert!(words.starts_with(b"malformed prepared landing parameter 22"), "{}", String::from_utf8_lossy(words));
         assert!(world.jobs.is_empty(), "malformed starts receive no job");
         world.close();
     }

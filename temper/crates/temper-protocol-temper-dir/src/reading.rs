@@ -351,7 +351,7 @@ fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
         return Some(wrong_kind(entry.kind, shape));
     };
     if !is_name(stem) {
-        return Some(Kept::Fault(crate::judge::name_words(stem)));
+        return Some(Kept::Fault(temper_protocol_ways::judgement::name_words(stem)));
     }
     Some(regular(entry.kind, kind))
 }

@@ -8,95 +8,9 @@ use jig_domain_core::{SettledAnswer, SettledCall};
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use skein_lib::{Decimal, List, ReplyTo, Token, Writer};
-use temper_engine_domain_see::{
-    ForgePerson, OfferedModel, ProjectPerson, RepositoryIdentity, SeeAnswer, SeeSettings, inventory,
-};
+use temper_engine_domain_see::{ProjectPerson, SeeAnswer, SeeSettings, inventory};
 
-/// Root to protocol: a relayed call to decode, or one the fleet dropped.
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub enum HostRequest {
-    /// Decode an application ask already fenced by jig.
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
-    },
-    Decode {
-        to: ReplyTo,
-        task: u64,
-        attempt: u64,
-        call: fleet::Call,
-    },
-    Dropped {
-        call: fleet::Call,
-    },
-    /// Decode a whole authorized settings note, without the model call's payload ceiling.
-    SettingsNote {
-        to: ReplyTo,
-        call: Box<Call>,
-        body: Box<[u8]>,
-    },
-}
-
-/// The caller's current asking route, beside its stored judgement
-/// (temper/docs/design/domain/agent/tools.md, HOW names the one way its caller can ask).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum AskHow {
-    Message,
-    Person(u64),
-    None,
-}
-
-/// Root to protocol after the decision commits: render a decided call's
-/// answer, or carry a workspace delivery's settled answer to its host, which
-/// the hub's link names only as text (jig's `domain/hosts/README.md`, 2).
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub enum HostDelivery {
-    /// A push admission's answer, after its write record has committed.
-    Asked {
-        asking: crate::wire::Asking,
-        answer: crate::wire::Answer,
-    },
-    /// Settings reads have no durable call part; inventories include project repositories and people.
-    Settings {
-        to: ReplyTo,
-        answer: Box<jig_domain_core::SettingsAnswer>,
-        repositories: Box<[RepositoryIdentity]>,
-        people: Box<[ProjectPerson]>,
-        forge_people: Box<[ForgePerson]>,
-        offer: Box<[OfferedModel]>,
-        application: Option<temper_engine_domain_forge::settings::SizedValue>,
-        from: u32,
-        requested: Option<u64>,
-    },
-    /// A `see` read's answer (domain/agent/ask-temper.md, 1).
-    See {
-        to: ReplyTo,
-        line: Box<[u8]>,
-        from: u32,
-        answer: Box<SeeAnswer>,
-    },
-    Render {
-        to: ReplyTo,
-        key: CallKey,
-        name: Box<[u8]>,
-        tool: Box<[u8]>,
-        read: Option<Box<skein_forge::api::Read>>,
-        job: Option<skein_forge::api::JobAttempt>,
-        page: Option<(u32, u32)>,
-        ask: AskHow,
-        answer: CallAnswer,
-    },
-    Answer {
-        channel: Token,
-        task: u64,
-        attempt: u64,
-        name: Box<[u8]>,
-        call: SettledCall,
-    },
-}
+pub use temper_engine_domain_boundary::{AskHow, HostDelivery, HostRequest};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Flight {
@@ -261,6 +175,7 @@ pub(crate) struct ChangeChoice {
     named: Option<Box<[u8]>>,
     project: u32,
     producers: Box<[Option<u32>]>,
+    ignored: Box<[Box<[u8]>]>,
 }
 
 pub(crate) fn decode(domain: &mut Domain, to: ReplyTo, task: u64, attempt: u64, call: fleet::Call) {
@@ -382,7 +297,17 @@ fn change_choice(domain: &Domain, task: u64, changes: &[crate::ChangeCall]) -> F
         },
         project: context.project,
         producers: producers.into_boxed(),
+        ignored: Box::new([]),
     }))
+}
+
+pub(super) fn change_ignored(domain: &mut Domain, right: Token, ignored: Box<[Box<[u8]>]>) {
+    if !ignored.is_empty()
+        && let Some(flight) = domain.call_renders.get_mut(&right)
+        && let FlightRender::Change(change) = &mut flight.render
+    {
+        change.ignored = ignored;
+    }
 }
 
 fn person_roles(domain: &Domain, task: u64, batch: &[crate::Delegate]) -> FlightRender {
@@ -600,6 +525,7 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
             None => Some(0),
         }
     };
+    change_notices(domain, &flight.render, &mut call, answer_bytes);
     let excess = render_excess(domain, &call, answer_bytes);
     let fits = excess.is_none();
     if let Some((reason, measured, limit)) = excess {
@@ -637,6 +563,37 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
     } else {
         let id = domain.hub_link.retain(Payload::SettledCall(call));
         domain.work.push(Work::Fleet(fleet::Event::Relayed { to, answer: id }));
+    }
+}
+
+/// Add notices only after jig admitted the delegation, and before keeping the answer.
+fn change_notices(domain: &Domain, render: &FlightRender, call: &mut SettledCall, answer_bytes: Option<u64>) {
+    let FlightRender::Change(change) = render else { return };
+    let SettledAnswer::Host { error: false, body } = &mut call.answer else { return };
+    if change.ignored.is_empty() {
+        return;
+    }
+    let journal = u64::from(domain.limits.journal.transcript_bytes).saturating_sub(answer_bytes.unwrap_or(u64::MAX));
+    let bound = journal.min(u64::from(domain.limits.call_answer_bytes));
+    let bound = usize::try_from(bound).expect("the answer bound fits usize").saturating_sub(call.tool.len());
+    let mut size = body.len();
+    let mut lines = 0_usize;
+    for words in &change.ignored {
+        let next = size.saturating_add(1).saturating_add(words.len());
+        if next > bound {
+            break;
+        }
+        size = next;
+        lines = lines.saturating_add(1_usize);
+    }
+    if lines != 0 {
+        let mut answer = Writer::new(size);
+        answer.put(body).expect("measured call answer");
+        for words in change.ignored.iter().take(lines) {
+            answer.put(b"\n").expect("measured notice separator");
+            answer.put(words).expect("measured notice");
+        }
+        *body = answer.finish();
     }
 }
 

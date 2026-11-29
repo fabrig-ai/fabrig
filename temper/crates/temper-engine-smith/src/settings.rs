@@ -578,7 +578,7 @@ pub(crate) fn refusal(why: &jig_domain_people::Refusal) -> Box<[u8]> {
             out.number(u64::from(*oldest));
             return out.finish();
         }
-        Refusal::Judged { why, .. } => {
+        Refusal::Judged { why, .. } | Refusal::Recipe { words: why } => {
             let mut out = settings_form::Text::measure();
             out.put(b"refused by its owner: ");
             out.put(why);

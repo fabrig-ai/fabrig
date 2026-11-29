@@ -224,6 +224,7 @@ pub fn opening_row() -> ChangeRow {
         base_repair: false,
         queue_repair: None,
         queue_repairs: 0,
+        way_policy: None,
         producing_charter: 2,
         review_charter: 4,
         producing_llm: None,
@@ -674,11 +675,15 @@ pub fn checks(check: skein_forge::api::Check) -> skein_forge::api::Answer {
 
 /// Finish the CI reads this gather asks for, then its ancestry range.
 pub fn finish_open(d: &mut Domain) -> Box<[Request]> {
+    finish_open_checks(d, skein_forge::api::Check::Passed)
+}
+
+pub fn finish_open_checks(d: &mut Domain, check: skein_forge::api::Check) -> Box<[Request]> {
     use skein_forge::api::{Answer, Op, Read};
     for _ in 0_u32..3 {
         let (call, op) = next_call(d);
         if let Op::Read(Read::Checks { .. }) = op {
-            answer(d, call, Ok(checks(skein_forge::api::Check::Passed)));
+            answer(d, call, Ok(checks(check)));
         } else {
             let Op::Read(Read::Commits { .. }) = op else { panic!("CI or ancestry: {op:?}") };
             return answer(d, call, Ok(Answer::Commits { commits: Box::new([]), more: false }));

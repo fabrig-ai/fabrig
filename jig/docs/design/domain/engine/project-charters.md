@@ -50,6 +50,11 @@ through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
     a part as a charter's (`CharterPart`: its reasons and its text). A
     charter names no field: models, tools, hosts, waiting, resume and
     budgets are its settings charter's.
+  - **its composed charters,** each keyed by a work's name and a
+    recipe's name (`../tasks/recipes.md`, 6), with its `settings`, its
+    instructions and its parts as a charter's: one charter the
+    application composed from several of its files for that recipe.
+    Only a recipe names one; it counts toward the set's charters.
   - A set may hold no charter: its project then binds nothing (4).
 - **The project's newest** is the set it was last given. A set whose
   revision isn't above the newest's is refused as stale, and one for a
@@ -84,7 +89,9 @@ through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
 - **Every task made in a project records its project's newest set,**
   its `charters`, the set's revision, or 0 where the project has none,
   as it records the newest settings revision, whatever its parent's.
-  A task in no project records 0.
+  A task in no project records 0. A task made in a work records its
+  work's set instead, the one its root recorded, until the work moves
+  (`../tasks/recipes.md`, 5 and 6).
 - **Bound by name:** a task made naming charter N, in a project whose
   newest set holds a charter named as N is named at the newest settings,
   is made the project's charter of that name: its charter is M, the
@@ -223,10 +230,5 @@ Focused, in the core's and the tasks child's tests; fuzzy where it says.
 
 ## 11. Open questions
 
-- **A piece of work's set:** each new task takes its project's newest;
-  a piece of work keeping its starting set for every task it starts,
-  until amended, is `temper/docs/design/draft/ways-recipes.md`, 2
-  (`temper/docs/design/draft/ways.execution.md`, W4).
-- **Composed in place:** a charter made of several of a project's files
-  for one recipe, keyed by the recipe and the files
-  (`temper/docs/design/draft/ways-charters.md`, 2; W4).
+None: a work's set, a recipe naming a project's charter by its name, and
+charters composed in place are `../tasks/recipes.md`, 6.

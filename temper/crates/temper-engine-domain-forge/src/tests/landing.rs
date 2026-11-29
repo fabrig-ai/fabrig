@@ -1991,6 +1991,7 @@ fn departed_state(why: policy::Leave, since: Wall) -> temper_engine_domain_forge
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the scripted steps cover each kind of leave together")]
 fn every_leave_drops_the_link_and_the_change_takes_its_next_step() {
     use temper_engine_domain_forge_change as c;
     const NEW: [u8; 32] = [19; 32];
@@ -2034,6 +2035,7 @@ fn every_leave_drops_the_link_and_the_change_takes_its_next_step() {
                 ready_since: since,
                 asked: Box::new([9]),
                 target: c::Judgement {
+                    rule_paths: None,
                     landing: 61,
                     round: 0,
                     pull: 2,

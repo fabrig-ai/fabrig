@@ -379,6 +379,7 @@ fn unmade_members_leave_judging_and_keep_landed_records_and_other_links() {
                             ready_since: Wall::from_nanos(1),
                             asked: Box::new([]),
                             target: change::Judgement {
+                                rule_paths: None,
                                 landing: UNMADE,
                                 round: 0,
                                 pull: 1,

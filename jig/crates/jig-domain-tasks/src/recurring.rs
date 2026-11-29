@@ -128,7 +128,17 @@ pub(crate) fn make_batch(
     if !crate::funders::carve_recurring(domain, project, task, period, budget, &mut saves) {
         return;
     }
-    if crate::batch::check(domain, &env.limits, Party::Task(task), &batch, false, bindings).is_err() {
+    if crate::batch::check(
+        domain,
+        &env.limits,
+        Party::Task(task),
+        &batch,
+        false,
+        bindings,
+        crate::RecipeOrigin::Procedure,
+    )
+    .is_err()
+    {
         domain.funding.remove(&funder);
         *domain.funding.get_mut(&Funder::Period { project, period }).expect("period retained") = parent;
         return;

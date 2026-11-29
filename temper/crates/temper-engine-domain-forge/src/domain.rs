@@ -738,6 +738,7 @@ impl Domain {
             return Some(crate::Answered::SetUp(*answer));
         }
         match self.application_outcome(token) {
+            Some(crate::ApplicationOutcome::Work(answer)) => Some(crate::Answered::Work(answer.clone())),
             Some(crate::ApplicationOutcome::Follow(words)) => Some(crate::Answered::Follow(words.clone())),
             Some(crate::ApplicationOutcome::MakeKept) => Some(crate::Answered::Make(crate::MakeAnswer::Kept)),
             Some(crate::ApplicationOutcome::MakeRefused(why)) => {
@@ -2423,8 +2424,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::Overturn { request, token, party, project, number } => {
             crate::away::overturn(d, request, token, party, project, number, out);
         }
-        Event::Decided { to, key, party, project, task, always, call } => {
-            crate::away::decided(d, env, to, key, party, project, task, always, call, out);
+        Event::Decided { to, key, party, project, task, always, work_classes, call } => {
+            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, call, out);
         }
         Event::Looked { request, token, party, project } => {
             crate::status::looked(d, env, request, token, party, project, out);
@@ -6308,31 +6309,45 @@ fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: Pend
     let Some(row) = d.changes.get(&pending.task) else { return };
     if let (Some(before), Some(after), Some(repository)) =
         (pending.base_tip, pending.branch, d.repositories.get(&row.repository))
+        && d.compares_paths(row, repository)
     {
-        let mut compare = false;
-        for held in &d.landing_rules(repository.project) {
-            compare |= !held.rule.sets.is_empty() && crate::covers_branch(&held.rule.pattern, repository, &row.base);
-        }
-        if compare {
-            pending.stage = StepStage::Paths;
-            let repository = row.repository;
-            d.steps.insert(owner, pending).expect("replaces step");
-            gather_read(d, env, owner, repository, skein_forge::api::Read::Compare { before, after }, out);
-            return;
-        }
+        pending.stage = StepStage::Paths;
+        let repository = row.repository;
+        d.steps.insert(owner, pending).expect("replaces step");
+        gather_read(d, env, owner, repository, skein_forge::api::Read::Compare { before, after }, out);
+        return;
     }
     finish_step(d, env, pending, out);
 }
 
+// A prefix is judged against the scope of the whole candidate it will land in.
+// The source branch's comparison still supplies its procedure waits and panel approvals.
+fn gate_touched(d: &Domain, row: &ChangeRow, source: crate::Touched) -> crate::Touched {
+    if row.way_policy.is_none() {
+        return source;
+    }
+    let target = if let change::State::Judging { target, .. } = &row.change.state {
+        Some(target)
+    } else if let Some(change::Handed { ask: change::Ask::Judge(target), .. }) = crate::landing::members::head(row) {
+        Some(target)
+    } else {
+        None
+    };
+    if let Some(target) = target
+        && d.landing_of(row.task) == Some(target.landing)
+        && let Some(landing) = d.landing(target.landing)
+        && landing.landing.preparation == target.round
+    {
+        return match target.rule_paths {
+            Some(paths) => crate::Touched { sets: paths.floor, way_rules: paths.way, whole: true },
+            None => crate::Touched::UNKNOWN,
+        };
+    }
+    source
+}
+
 fn step_touched(d: &Domain, row: &ChangeRow, pending: &PendingStep) -> crate::Touched {
-    // An incomplete comparison covers all classes, regardless of their path sets.
-    if !pending.paths_whole {
-        return crate::Touched::UNKNOWN;
-    }
-    match d.repositories.get(&row.repository) {
-        Some(repository) => crate::touched(&d.project_classes(repository.project), &pending.paths, pending.paths_whole),
-        None => crate::Touched::UNKNOWN,
-    }
+    d.touched_paths(row, &pending.paths, pending.paths_whole)
 }
 
 /// Reverse ancestry is asked only when the head lacks the tip, once per pair
@@ -6919,7 +6934,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
     let touched = step_touched(d, &row, &pending);
     d.keep_touched(row.task, pending.branch, touched);
     if let Some(repository) = d.repositories.get(&row.repository) {
-        let gates = match d.step_gates(&env.limits, &row, repository, touched) {
+        let gates = match d.step_gates(&env.limits, &row, repository, gate_touched(d, &row, touched)) {
             Ok(gates) => gates,
             Err(crate::RefusalCause::InvalidName) => {
                 emit(out, Request::Refused { task: row.task });
@@ -6988,7 +7003,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
     }
     let mut reviewed = false;
     for _ in 0_u32..16 {
-        if !reviewed && in_queue(&row.change.state) && !d.panel_approvals(&row).is_empty() {
+        if !reviewed && reads_approvals(&row) && !d.panel_approvals(&row).is_empty() {
             emit(
                 out,
                 Request::Reviewed {
@@ -7452,6 +7467,19 @@ pub(crate) fn in_queue(state: &change::State) -> bool {
     }
 }
 
+fn reads_approvals(row: &ChangeRow) -> bool {
+    if in_queue(&row.change.state) {
+        return true;
+    }
+    if row.way_policy.is_some()
+        && row.change.way == change::Way::Turn
+        && let change::State::Ready { .. } = row.change.state
+    {
+        return true;
+    }
+    false
+}
+
 /// New review facts change membership without changing the change's first ready time.
 fn reviews_changed(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     let Some(mut row) = d.changes.get(&task).cloned() else { return };
@@ -7707,7 +7735,7 @@ fn change_facts(
         None => true,
     };
     let requires = match d.repositories.get(&row.repository) {
-        Some(repository) => d.requires(repository, &row.base, step_touched(d, row, pending)),
+        Some(repository) => d.change_requires(row, repository, step_touched(d, row, pending)),
         None => crate::Requires { ci: true, up_to_date: true },
     };
     let temper_dir = temper_dir::fact(d, row, pending);
@@ -12220,6 +12248,7 @@ impl Domain {
                         | crate::ApplicationOutcome::Follow(_)
                         | crate::ApplicationOutcome::Opened { .. }
                         | crate::ApplicationOutcome::OpenRefused(_)
+                        | crate::ApplicationOutcome::Work(_)
                         | crate::ApplicationOutcome::MakeRefused(_) => false,
                     } {
                         return Key::Application(key.raw());

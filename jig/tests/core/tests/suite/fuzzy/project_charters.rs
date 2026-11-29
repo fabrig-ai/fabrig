@@ -19,6 +19,7 @@ const PROJECT: u32 = 1;
 
 fn set(revision: u64) -> core::ProjectCharters {
     core::ProjectCharters {
+        composed: Box::new([]),
         project: PROJECT,
         revision,
         source: Box::from(revision.to_be_bytes()),
@@ -42,6 +43,10 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
         reply_to: ReplyTo::new(Token::new(number)),
         creator: template.requester,
         batch: Box::new([tasks::New {
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             label: 0,

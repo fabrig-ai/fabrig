@@ -9,6 +9,7 @@ pub(super) fn refusal(value: people::Refusal) -> application::Refusal {
         | people::Refusal::Concluded { .. }
         | people::Refusal::Forgotten { .. }
         | people::Refusal::Judged { .. }
+        | people::Refusal::Recipe { .. }
         | people::Refusal::NotWellFormed { why: people::Malformed::Name(_), .. }
         | people::Refusal::Stale { .. }
         | people::Refusal::Full { .. }

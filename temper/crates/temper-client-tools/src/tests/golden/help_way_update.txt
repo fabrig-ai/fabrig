@@ -1,0 +1,7 @@
+way update TASK [--key KEY]
+  TASK (task): a number; required. The work's root task
+Move your work to its way's newest revision
+Prints: The revision it moved to, or the refusal
+--json: the record way_update.
+Key: --key KEY, optional.
+Only the work's requester can move it.

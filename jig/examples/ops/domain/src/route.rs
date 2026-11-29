@@ -681,6 +681,7 @@ fn core_now(
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }
         | core::Now::NotesRefused { .. }
+        | core::Now::RecipesMoved { .. }
         | core::Now::ProjectChartersRefused { .. }) => now(domain, Output::Now(other)),
     }
 }

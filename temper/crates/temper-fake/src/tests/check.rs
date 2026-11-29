@@ -261,6 +261,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         base_repair: false,
         queue_repair: None,
         queue_repairs: 0,
+        way_policy: None,
         producing_charter: 2,
         review_charter: 4,
         producing_llm: None,

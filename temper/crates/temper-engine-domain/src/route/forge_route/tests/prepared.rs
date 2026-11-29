@@ -49,7 +49,10 @@ fn prepared_change_uses_parameter_21_and_head_job_pins() {
         Ok(delegate) => delegate,
         Err(why) => panic!("a prepared delegate fits: {:?}", why.task_refusal()),
     };
-    assert!(delegate.spec.parameters.contains(&tasks::Parameter::Bytes { name: 21, value: SOURCE.into() }));
+    assert!(delegate.spec.parameters.contains(&tasks::Parameter::Bytes {
+        name: temper_engine_domain_forge::routing::PREPARED_SOURCE,
+        value: SOURCE.into()
+    }));
     assert!(!delegate.spec.parameters.contains(&tasks::Parameter::Number { name: 11, value: 1 }));
     assert_eq!(super::super::initial_change_title(&delegate.spec.parameters).as_ref(), b"Land the goal");
     let offer = super::super::change_delegate(&domain, &env, task, change::Delegate::Head { before: SHA1 }, None)

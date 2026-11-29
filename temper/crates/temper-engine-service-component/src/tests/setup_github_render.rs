@@ -93,6 +93,7 @@ fn render(words: &[&[u8]], json: bool, record: &Record) -> tools::jig::Printed {
             | cli::Request::Ready
             | cli::Request::Record { .. }
             | cli::Request::Kept { .. }
+            | cli::Request::WaitingForWays { .. }
             | cli::Request::Progress { .. }
             | cli::Request::Fact { .. } => None,
         };

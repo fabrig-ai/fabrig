@@ -71,7 +71,7 @@ impl Core {
         decision: skein_lib::Wall,
     ) -> Result<tasks::Funder, people::Refusal> {
         let bindings = if let tasks::PersonAction::Batch(batch) = &proposal.action {
-            match self.bind_batch(limits, batch, None) {
+            match self.bind_batch(limits, None, batch, None) {
                 Ok(bindings) => bindings,
                 Err(problem) => {
                     return Err(if problem.why == tasks::Refusal::Executor {
@@ -88,6 +88,19 @@ impl Core {
         match &proposal.action {
             tasks::PersonAction::Settings { .. } => return Ok(source),
             tasks::PersonAction::Batch(batch) => {
+                let role_depth = match self.authority.role(project, role.number()) {
+                    Some(role) => Some(role.authority.delegation.depth),
+                    None => None,
+                };
+                if let Err(problem) = self.tasks.check_recipes(
+                    &limits.tasks,
+                    tasks::Party::Person(person),
+                    tasks::RecipeOrigin::Party,
+                    batch,
+                    role_depth,
+                ) {
+                    return Err(people::Refusal::Recipe { words: problem.words() });
+                }
                 if let Err(why) = self.funded_accounts(batch, source) {
                     return Err(self.account_refusal(why));
                 }

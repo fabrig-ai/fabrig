@@ -45,19 +45,36 @@ fn held_by(task: &TaskRecord) -> Option<(u32, u64)> {
 }
 
 pub(crate) fn hold(domain: &mut Domain, task: &TaskRecord) {
-    let Some(key) = held_by(task) else { return };
+    if let Some((project, revision)) = held_by(task) {
+        retain(domain, project, revision);
+    }
+}
+
+pub(crate) fn retain(domain: &mut Domain, project: u32, revision: u64) {
+    if revision == 0 {
+        return;
+    }
+    let key = (project, revision);
     if let Some(count) = domain.project_charter_holders.get_mut(&key) {
-        *count = count.checked_add(1).expect("agent count");
+        *count = count.checked_add(1).expect("holder count");
     } else {
-        let _previous = domain.project_charter_holders.insert(key, 1).expect("at most one set per live agent");
+        let _previous = domain.project_charter_holders.insert(key, 1).expect("at most one set per live agent and work");
     }
 }
 
 pub(crate) fn release(domain: &mut Domain, task: &TaskRecord, out: &mut Queue<Request>) {
-    let Some((project, revision)) = held_by(task) else { return };
+    if let Some((project, revision)) = held_by(task) {
+        forget(domain, project, revision, out);
+    }
+}
+
+pub(crate) fn forget(domain: &mut Domain, project: u32, revision: u64, out: &mut Queue<Request>) {
+    if revision == 0 {
+        return;
+    }
     let key = (project, revision);
-    let count = domain.project_charter_holders.get_mut(&key).expect("set held by live agent");
-    *count = count.checked_sub(1).expect("counted live agent");
+    let count = domain.project_charter_holders.get_mut(&key).expect("set held by live task or work");
+    *count = count.checked_sub(1).expect("counted holder");
     if *count == 0 {
         domain.project_charter_holders.remove(&key);
         out.push(Request::ReleasedProjectCharters { project, revision });

@@ -670,7 +670,8 @@ fn root_at_with_classes_from(
                 | w::Read::Milestone(_)
                 | w::Read::ProposalItems(_)
                 | w::Read::ProgramEnvironment
-                | w::Read::View(_) => {}
+                | w::Read::View(_)
+                | w::Read::Ways(_) => {}
             }
         }
     }

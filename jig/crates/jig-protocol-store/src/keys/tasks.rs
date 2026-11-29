@@ -5,6 +5,10 @@ use skein_lib::Wall;
 #[expect(clippy::too_many_lines, reason = "one arm per durable tasks key keeps their tags together")]
 pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
     match key {
+        Key::Work(root) => {
+            writer.tag(32);
+            writer.u64(*root);
+        }
         Key::Attempt { task, attempt } => {
             writer.tag(22);
             writer.u64(*task);
@@ -117,6 +121,7 @@ pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
 }
 pub(super) fn read(reader: &mut KeyReader<'_>) -> Option<Key> {
     Some(match reader.tag()? {
+        32 => Key::Work(reader.u64()?),
         30 => Key::Summary(reader.u64()?),
         31 => Key::Retention {
             stage: match reader.tag()? {

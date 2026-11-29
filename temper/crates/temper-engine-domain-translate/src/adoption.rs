@@ -15,7 +15,7 @@ pub fn adoption_refusal_words(why: people::Refusal) -> Box<[u8]> {
         people::Refusal::Authority { .. } => b"adopt lacks resource access or authority",
         people::Refusal::Limit { .. } => b"adopt exceeds a configured limit",
         people::Refusal::KeyConflict => b"adopt key names another act",
-        people::Refusal::Judged { why, .. } => {
+        people::Refusal::Judged { why, .. } | people::Refusal::Recipe { words: why } => {
             return Box::from(why.get(..why.len().min(256)).expect("bounded adoption refusal"));
         }
         people::Refusal::Forgotten { .. } => b"adopt revision was forgotten",

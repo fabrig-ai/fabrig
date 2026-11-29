@@ -2498,6 +2498,10 @@ fn a_recurring_procedure_uses_the_root_period_route() {
     hello(&mut driver);
     driver.settle();
     let mut member = tasks::New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         label: 0,
         deadline: tasks::Deadline::Named,
@@ -3115,6 +3119,9 @@ fn finish_task(driver: &mut Driver, assignment: &engine::Assignment, result: tas
 /// One delegate a chat asks for, with no authority of its own beyond its spend.
 fn plain_delegate(words: &[u8]) -> engine::Delegate {
     engine::Delegate {
+        recipe: None,
+        recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Agent { charter: 1 },
         spec: tasks::Spec {

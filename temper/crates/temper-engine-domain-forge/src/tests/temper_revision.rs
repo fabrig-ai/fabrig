@@ -15,7 +15,7 @@ pub(crate) const PROJECT: u32 = 5;
 const REPOSITORY: &[u8] = b"org/repo";
 const BRANCH: &[u8] = b"staging";
 pub(crate) const WAYS: &[u8] = b".temper/ways/build.toml";
-pub(crate) const GOOD: &[u8] = b"format = 1\n";
+pub(crate) const GOOD: &[u8] = b"headline = 'A way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
 
 pub(crate) struct World {
     pub(crate) d: Domain,
@@ -381,9 +381,9 @@ fn only_relevant_home_landing_comparisons_read_the_revision() {
         w.restore_home();
         let before = w.tip();
         let (repository, branch, after) = match movement {
-            Move::Temper => (REPO, BRANCH, w.advance(WAYS, b"format = 1\n# changed\n")),
+            Move::Temper => (REPO, BRANCH, w.advance(WAYS, &[GOOD, b"# changed\n"].concat())),
             Move::Rewind => {
-                let ahead = w.advance(WAYS, b"format = 1\n# removed by rewind\n");
+                let ahead = w.advance(WAYS, &[GOOD, b"# removed by rewind\n"].concat());
                 fake::reset_branch(
                     &mut w.forge,
                     &w.forge_env,
@@ -402,13 +402,13 @@ fn only_relevant_home_landing_comparisons_read_the_revision() {
                 (REPO, BRANCH, before)
             }
             Move::Unknown | Move::Unrelated => (REPO, BRANCH, w.advance(b"README", b"unrelated")),
-            Move::OtherBranch => (REPO, b"other".as_slice(), w.advance(WAYS, b"format = 1\n# other\n")),
+            Move::OtherBranch => (REPO, b"other".as_slice(), w.advance(WAYS, &[GOOD, b"# other\n"].concat())),
             Move::OtherRepo => {
                 let other = api::Repository { repository: REPO.repository + 1, ..REPO };
                 w.event(Event::Restore {
                     record: Stored::Repository(Repository { provider: other, home: false, ..home() }),
                 });
-                (other, BRANCH, w.advance(WAYS, b"format = 1\n# other\n"))
+                (other, BRANCH, w.advance(WAYS, &[GOOD, b"# other\n"].concat()))
             }
         };
         let name = crate::tiers::name(repository, branch);
@@ -461,7 +461,7 @@ fn revision_keeps_last_good_and_retries_only_unread_trees() {
     w.settle();
     assert_eq!(w.root_reads(), reads, "a judgement fault does not arm a retry");
     fake::reset_branch(&mut w.forge, &w.forge_env, REPOSITORY, BRANCH, fake::commit_count(&equal).unwrap(), 7).unwrap();
-    let changed = w.advance(WAYS, b"format = 1\n# changed from the last good read\n");
+    let changed = w.advance(WAYS, &[GOOD, b"# changed from the last good read\n"].concat());
     w.trigger(Some(changed));
     w.settle();
     assert_eq!((w.revision().number, w.revision().commit, w.revision().refused.as_ref()), (2, Some(changed), None));
@@ -534,7 +534,7 @@ fn restart_coalesces_triggers_and_drops_stale_or_retired_home_answers() {
     let (call, repository, read) = w.next().unwrap();
     assert!(matches!(&read, Read::File { head, path, .. } if *head == first && path.as_ref() == b".temper"));
     let result = w.answer_for(repository, &read);
-    let latest = w.advance(WAYS, b"format = 1\n# new tip\n");
+    let latest = w.advance(WAYS, &[GOOD, b"# new tip\n"].concat());
     w.trigger(Some(latest));
     w.trigger(Some(latest));
     assert!(w.next().is_none());
@@ -594,7 +594,7 @@ fn restart_coalesces_triggers_and_drops_stale_or_retired_home_answers() {
 fn refusal_and_tree_size_bounds_leave_the_last_good_revision() {
     let mut files = vec![file(WAYS, GOOD)];
     for n in 0..64_u32 {
-        files.push(file(format!(".temper/ways/a{n:02}.toml").as_bytes(), b"format = 1\n"));
+        files.push(file(format!(".temper/ways/a{n:02}.toml").as_bytes(), GOOD));
     }
     let mut w = World::new(6, files);
     w.restore_home();

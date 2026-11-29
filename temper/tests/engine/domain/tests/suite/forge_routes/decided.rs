@@ -3,6 +3,9 @@ use super::*;
 use skein_lib::Wall;
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject, Way};
 
+#[path = "decided/work.rs"]
+mod work;
+
 const CHANNEL: Token = Token::new(7);
 const CALL: u64 = 96;
 const STEPS: u32 = 200; // A root call's durable round trip, without forge IO.
@@ -149,7 +152,9 @@ fn caller(case: &Case) -> (World, engine::Assignment) {
     };
     let tool = match case.caller {
         Caller::Goal | Caller::Chat | Caller::PersonTask | Caller::Standing => return (world, parent),
-        Caller::ServedGoal => engine::Tool::Goal { words: case.words.into(), advisor: false, agree: false },
+        Caller::ServedGoal => {
+            engine::Tool::Goal { recipe: None, words: case.words.into(), advisor: false, agree: false }
+        }
         Caller::GoalsChild => {
             let mut child = temper_engine_domain_world::fixtures::report_delegate(case.words, Box::new([]));
             child.authority.tools = parent.run.authority.tools;
@@ -163,7 +168,7 @@ fn caller(case: &Case) -> (World, engine::Assignment) {
     (world, run)
 }
 
-fn classes(world: &mut World, classes: Classes) {
+pub(super) fn classes(world: &mut World, classes: Classes) {
     use forge_top::settings;
     use jig_domain_core::settings as s;
     classes.check().expect("valid classes");
@@ -720,7 +725,7 @@ fn an_advisor_is_beyond_authority() {
     let engine::CallAnswer::Delegated(made) = world.scripted_call(
         &goal,
         93,
-        engine::Tool::Goal { words: Box::from(b"Survey".as_slice()), advisor: true, agree: false },
+        engine::Tool::Goal { recipe: None, words: Box::from(b"Survey".as_slice()), advisor: true, agree: false },
     ) else {
         panic!("advisor delegated")
     };

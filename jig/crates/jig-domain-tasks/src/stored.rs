@@ -27,6 +27,7 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, stored: Stored, ou
 fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crate::RestoreCause> {
     let key = stored.key();
     match stored {
+        Stored::Work(row) => crate::recipes::restore(domain, limits, *row)?,
         Stored::PlacedHold(hold) => {
             assert!(!domain.placed.contains_key(&hold.number), "restore {key:?}: duplicate hold index");
             fit::placed(&hold, limits)?;
@@ -123,7 +124,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
 
 fn failed(domain: &mut Domain, failure: crate::RestoreFailure, out: &mut Queue<Request>) {
     let task = match failure.key {
-        crate::Key::Live(number) | crate::Key::Stub(number) => Some(number),
+        crate::Key::Live(number) | crate::Key::Stub(number) | crate::Key::Work(number) => Some(number),
         crate::Key::Ledger(_)
         | crate::Key::Writer(_)
         | crate::Key::Pool(_)
@@ -154,7 +155,7 @@ fn failed(domain: &mut Domain, failure: crate::RestoreFailure, out: &mut Queue<R
     }
     domain.startup = Startup::Failed;
     out.push(Request::RestoreRefused {
-        problem: Problem { task, why: Refusal::Restore, blocked_by: None, capacity: None },
+        problem: Problem { task, why: Refusal::Restore, blocked_by: None, recipe: None, capacity: None },
     });
 }
 
@@ -296,12 +297,21 @@ pub(crate) fn check(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Requ
             return failed(domain, crate::RestoreFailure { key: crate::Key::Live(*number), cause }, out);
         }
     }
+    for (&root, _) in &domain.works {
+        if !crate::recipes::member_lives(domain, root, 0) {
+            return failed(
+                domain,
+                crate::RestoreFailure { key: crate::Key::Work(root), cause: crate::RestoreCause::Accounting },
+                out,
+            );
+        }
+    }
     crate::waits::restore(domain, env, out);
     domain.startup = Startup::Checked;
 }
 
 fn linked_fit(domain: &Domain, limits: &Limits, task: &TaskRecord) -> Result<(), crate::RestoreCause> {
-    if !crate::room::valid(domain, task) {
+    if !crate::room::valid(domain, task) || !crate::recipes::linked(domain, limits, task) {
         return Err(crate::RestoreCause::Accounting);
     }
     if crate::batch::matches_job(task.executor) {

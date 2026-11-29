@@ -2,6 +2,8 @@
 //! Local edges point to earlier nodes. A bounded stack follows named edges,
 //! computing each reached declaration once per walk.
 
+#[expect(clippy::disallowed_types, reason = "scratch holds active shape nodes without per-node limit conversions")]
+use alloc::vec::Vec;
 use core::{cmp::Ordering, mem::size_of};
 use skein_lib::{List, Stack};
 
@@ -50,7 +52,7 @@ fn limit_value(limits: &[u32], offset: usize) -> Option<u64> {
 }
 
 impl Node {
-    fn bound(self, local: &List<Bounds>, limits: &[u32]) -> Option<Bounds> {
+    fn bound(self, local: &[Bounds], limits: &[u32]) -> Option<Bounds> {
         let value = match self {
             Self::Scalar(encoded) => Bounds { encoded, decoded: 0 },
             Self::Bytes { limit } => {
@@ -59,24 +61,24 @@ impl Node {
             }
             Self::List { limit, item, size } => {
                 let count = limit_value(limits, limit)?;
-                let item = local.get(item)?;
+                let item = local.get(skein_lib::usize_of(item))?;
                 Bounds {
                     encoded: 4_u64.checked_add(count.checked_mul(item.encoded)?)?,
                     decoded: count.checked_mul(item.decoded.checked_add(u64::try_from(size).ok()?)?)?,
                 }
             }
             Self::Option { item } => {
-                let item = local.get(item)?;
+                let item = local.get(skein_lib::usize_of(item))?;
                 Bounds { encoded: 1_u64.checked_add(item.encoded)?, decoded: item.decoded }
             }
             Self::Boxed { item, size } => {
-                let item = local.get(item)?;
+                let item = local.get(skein_lib::usize_of(item))?;
                 Bounds { encoded: item.encoded, decoded: item.decoded.checked_add(u64::try_from(size).ok()?)? }
             }
             Self::Record { prefix, fields } => {
                 let mut sum = Bounds { encoded: prefix, decoded: 0 };
                 for field in fields {
-                    let field = local.get(*field)?;
+                    let field = local.get(skein_lib::usize_of(*field))?;
                     sum.encoded = sum.encoded.checked_add(field.encoded)?;
                     sum.decoded = sum.decoded.checked_add(field.decoded)?;
                 }
@@ -85,7 +87,7 @@ impl Node {
             Self::Enum { variants } => {
                 let mut most = Bounds::ZERO;
                 for variant in variants {
-                    most = most.most(*local.get(*variant)?);
+                    most = most.most(*local.get(skein_lib::usize_of(*variant))?);
                 }
                 most.encoded = 1_u64.checked_add(most.encoded)?;
                 most
@@ -111,11 +113,11 @@ fn find(declarations: &[Declaration], name: &str) -> Option<u32> {
     None
 }
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 struct Frame<'a> {
     index: u32,
     declaration: &'a Declaration,
-    local: List<Bounds>,
+    first: usize,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -125,18 +127,22 @@ enum Visit {
     Done(Bounds),
 }
 
+#[expect(clippy::disallowed_types, reason = "one scratch buffer holds only the nodes of the active declaration stack")]
 struct Walk<'a> {
     declarations: &'a [Declaration],
     limits: &'a [u32],
     // A slot per declaration, at the position the name search returns.
     memo: List<Visit>,
     stack: Stack<Frame<'a>>,
+    // Each frame sees only its suffix; a child's suffix is reclaimed at return.
+    local: Vec<Bounds>,
     #[cfg(test)]
     starts: u32,
 }
 
 impl<'a> Walk<'a> {
     #[expect(clippy::disallowed_macros, reason = "the memo slots are allocated and filled once at their final length")]
+    #[expect(clippy::disallowed_types, reason = "scratch grows only as the active shape stack fills")]
     fn new(declarations: &'a [Declaration], limits: &'a [u32]) -> Option<Self> {
         let count = u32::try_from(declarations.len()).ok()?;
         Some(Self {
@@ -144,6 +150,7 @@ impl<'a> Walk<'a> {
             limits,
             memo: List::from_boxed(alloc::vec![Visit::Unseen; declarations.len()].into_boxed_slice()),
             stack: Stack::with_capacity(count),
+            local: Vec::default(),
             #[cfg(test)]
             starts: 0,
         })
@@ -151,9 +158,9 @@ impl<'a> Walk<'a> {
 
     fn start(&mut self, index: u32) -> Option<()> {
         let declaration = self.declarations.get(usize::try_from(index).ok()?)?;
-        let count = u32::try_from(declaration.nodes.len()).ok()?;
+        u32::try_from(declaration.nodes.len()).ok()?;
         *self.memo.get_mut(index)? = Visit::Pending;
-        self.stack.push(Frame { index, declaration, local: List::allocated(count) }).ok()?;
+        self.stack.push(Frame { index, declaration, first: self.local.len() }).ok()?;
         #[cfg(test)]
         {
             self.starts = self.starts.checked_add(1)?;
@@ -168,9 +175,10 @@ impl<'a> Walk<'a> {
             Visit::Pending => return None,
             Visit::Unseen => self.start(index)?,
         }
-        while let Some(frame) = self.stack.top_mut() {
-            let at = usize::try_from(frame.local.len()).ok()?;
-            if let Some(node) = frame.declaration.nodes.get(at) {
+        'walk: while let Some(frame) = self.stack.top().copied() {
+            let at = self.local.len().checked_sub(frame.first)?;
+            // Follow local edges in place until a named edge needs another frame.
+            for node in frame.declaration.nodes.get(at..)? {
                 let bound = match *node {
                     Node::Named(child) => {
                         let index = find(self.declarations, child)?;
@@ -179,7 +187,7 @@ impl<'a> Walk<'a> {
                             Visit::Pending => return None,
                             Visit::Unseen => {
                                 self.start(index)?;
-                                continue;
+                                continue 'walk;
                             }
                         }
                     }
@@ -189,18 +197,20 @@ impl<'a> Walk<'a> {
                     | Node::Option { .. }
                     | Node::Boxed { .. }
                     | Node::Record { .. }
-                    | Node::Enum { .. } => node.bound(&frame.local, self.limits)?,
+                    | Node::Enum { .. } => node.bound(self.local.get(frame.first..)?, self.limits)?,
                 };
-                frame.local.push(bound).ok()?;
-            } else {
-                let bound = *frame.local.last()?;
-                *self.memo.get_mut(frame.index)? = Visit::Done(bound);
-                self.stack.pop()?;
-                // The parent is waiting on this named edge. Finish it without
-                // looking up the freshly computed bound in the memo again.
-                let Some(parent) = self.stack.top_mut() else { return Some(bound) };
-                parent.local.push(bound).ok()?;
+                self.local.push(bound);
             }
+            let bound = *self.local.get(frame.first..)?.last()?;
+            *self.memo.get_mut(frame.index)? = Visit::Done(bound);
+            self.stack.pop()?;
+            self.local.truncate(frame.first);
+            // The parent is waiting on this named edge. Finish it without
+            // looking up the freshly computed bound in the memo again.
+            if self.stack.is_empty() {
+                return Some(bound);
+            }
+            self.local.push(bound);
         }
         None
     }

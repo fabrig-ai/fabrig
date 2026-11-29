@@ -1,10 +1,13 @@
 # ways-recipes: status
 
-2026-11-27. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
+2026-11-28. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
 
 - **Design lags:**
-  - 1, 2: jig's `protocol/configuration-templates.md`, section 1, and jig's `domain/engine/settings.md`, section 1: templates are the deployment's settings, numbered, and none is made from a repository's file; a template's authority narrows the creator's role by levels, not to named templates. jig's `domain/authority.md`, sections 3 and 6: admission can't tell two recipes of one charter apart, and no task is stamped with a recipe.
-  - 2, 3: jig's `domain/tasks/README.md`, sections 3 and 4: a task's model, priority and deadline come from its template and its start alone. `../domain/forge/change/gates.md`, section 1: a plan's gates are designed, and the `change` tool has none. `../domain/forge/queues.md`: a queue orders changes by their goal's priority. `../domain/landing.md`, section 4.1: a landing takes waiting units in order up to the project's `batch`, whatever their work.
-  - 3: `../domain/milestones.md`, sections 1 and 3, and jig's `domain/tasks/gatherings.md`: a milestone holds no branch, each goal lands on its own, and a gathering concludes once its last task ends. `../domain/forge/updates.md`, section 1: a catch-up is made only by its requester's call.
+  - 2: an executor's `model`, `effort`, `speed`, `sub_agents` and `later` are refused by name (`../protocol/way-file.md`, 3.1), W6's; a recipe's priority and deadline are held to jig's admission alone, not yet to the template's and the policy's bounds, W7's.
+  - 2: `holds = ["copy"]`, `offers` and `producer = "handed"` are refused by name until [pair.md](pair.md)'s goal (`../protocol/way-file.md`, 3.2).
+  - 2, 3: a gate's `lens`, `advisory` and `freshness` are refused by name, W8's (`../protocol/way-file.md`, 3.2). `share` is refused, W12's: `../domain/landing.md`, section 4.1 takes waiting units in order up to the project's `batch`, whatever their work, and `../domain/forge/queues.md` orders changes by their goal's priority, not a change's own.
+  - 3: `../domain/milestones.md`, sections 1 and 3, and jig's `domain/tasks/gatherings.md`: a gathering holds no branch and concludes once its last task ends; `../domain/forge/updates.md`, section 1: a catch-up is made only by its requester's call. `holds` on a gathering and `catch_up` are refused, W13's.
   - 5: `../domain/forge/change/branch-path.md` derives a project's paths only; nothing holds or tests a gallery, and Ask temper has no reference of the primitives (`../domain/agent/ask-temper.md`).
-- **Design departs:** none.
+- **Design departs:**
+  - 3: an approval's `role` is `owner` or a project role's number (`../protocol/way-file.md`, 4.3), not a role's name: a project's roles have numbers and no names, which wait for the pages' pass. Goal 21396's designer decided, 2026-11-28.
+  - 3: a way's gate whose judge is the floor's review, kind 3's reviewer at the deployment's words, is that review, run once and counted for both (`../domain/ways/README.md`, 7), so Hand it over in a project without `ways.toml` isn't reviewed twice by one charter. Goal 21396's designer decided, 2026-11-28.

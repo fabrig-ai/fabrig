@@ -52,6 +52,9 @@ pub(super) mod approval_identity;
 mod rules_by_path;
 mod temper_dir;
 mod temper_dir_goal;
+mod ways;
+#[path = "forge_routes/work.rs"]
+mod work;
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;

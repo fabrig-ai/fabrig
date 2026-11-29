@@ -2,14 +2,14 @@
 
 Kind: reference
 
-Goals: start one from a project template, or read one and its reds after landing.
+Goals: start one in a way or from a template, or read one and its reds after landing.
 
 ## goal start
 
 ```
-goal start --project PROJECT [--template TEMPLATE] TEXT [--charter CHARTER] [--priority PRIORITY] [--budget AMOUNT] [--as-allowed] [--deadline TIME] [--model MODEL] [--effort EFFORT] [--sub-agent MODEL[:EFFORT]]... [--milestone TASK] [--after TASK]... [--no-deadline] [--speed SPEED] [--sub-agent-speed MODEL:SPEED]... --key KEY
+goal start --project PROJECT [--template TEMPLATE] TEXT [--charter CHARTER] [--priority PRIORITY] [--budget AMOUNT] [--as-allowed] [--deadline TIME] [--model MODEL] [--effort EFFORT] [--sub-agent MODEL[:EFFORT]]... [--milestone TASK] [--after TASK]... [--no-deadline] [--speed SPEED] [--sub-agent-speed MODEL:SPEED]... [--way NAME] [--ci yes|no] [--up-to-date yes|no] [--approval ROLE:PEOPLE|none]... --key KEY
   --project PROJECT: a project's name or number; required. The project
-  --template TEMPLATE: a name or number from 1 to 4294967295; optional. An offered template by name or number; stock goal template 2 when absent
+  --template TEMPLATE: a name or number from 1 to 4294967295; optional. An offered template by name or number; the stock path without --template uses goal template 2
   TEXT (text): text, at most 1048576 bytes, or - to read stdin; required. The goal's words; the first line, at most 60 characters, is its title
   --charter CHARTER: a name or number from 1 to 4294967295; optional. A charter by name or number, required when the template lets its creator choose; omit when it fixes a charter
   --priority PRIORITY: a number from 0 to 4294967295; optional. Override the template's tracked priority
@@ -24,7 +24,11 @@ goal start --project PROJECT [--template TEMPLATE] TEXT [--charter CHARTER] [--p
   --no-deadline: a switch. Give the goal no deadline; the alternative to --deadline
   --speed SPEED: text, at most 1048576 bytes, or - to read stdin; optional. The main model's speed; needs --model
   --sub-agent-speed MODEL:SPEED: text, at most 1048576 bytes, or - to read stdin; repeated, at most 64. A sub-agent's speed; repeatable, each model once
-Start a goal from a project's template
+  --way NAME: text, at most 1048576 bytes; optional. An offered way, at most 32 bytes; without a way or template, use the project's default
+  --ci yes|no: one of yes or no; optional. Require passing CI for the work's landings
+  --up-to-date yes|no: one of yes or no; optional. Require the landing to be up to date
+  --approval ROLE:PEOPLE|none: text, at most 1048576 bytes; repeated, at most 4. An approval by owner or a numbered role; repeat for different roles, or give none alone
+Start a goal in a way or from a project template
 Prints: `done: task N, goal`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree
 --json: the record goal_create.
 Key: --key KEY, required.

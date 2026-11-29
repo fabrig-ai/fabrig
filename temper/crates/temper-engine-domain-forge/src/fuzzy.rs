@@ -529,3 +529,77 @@ fn red_repairs_replay_with_unique_ids_bounded_attempts_and_judged_ends() {
         }
     }
 }
+
+#[test]
+fn way_rules_never_weaken_a_floor_wait_or_refusal() {
+    use crate::{
+        JudgeVerdict, Touched,
+        change_way::{WayCharter, WayGate, WayPathRule, way_gate_number},
+    };
+    use temper_engine_domain_forge_change::{GateReport, Status};
+    use tests::standing::{fixture, keep, rule, way};
+    let (mut d, mut facts) = fixture();
+    let head = facts.head.unwrap();
+    let task = tests::fixtures::CHANGE;
+    facts.gates = Box::new([facts.gates[0], GateReport { number: way_gate_number(0), ..facts.gates[0] }]);
+    for seed in 0..96 {
+        let mut rng = Rng::new(seed);
+        let mut base = rule();
+        base.ci = rng.chance(500);
+        base.up_to_date = rng.chance(500);
+        base.gates =
+            Box::new([crate::settings::RuleGate { number: 1, blocking: rng.chance(500), freshness: Freshness::Exact }]);
+        if rng.chance(500) {
+            base.approvals = Box::new([way::owner()]);
+        }
+        keep(&mut d, 0, 1, base);
+        let statuses = [Status::Passed, Status::Unknown, Status::Pending, Status::Failed];
+        facts.ci = statuses[usize::try_from(rng.below(4)).unwrap()];
+        facts.contains_base = statuses[usize::try_from(rng.below(4)).unwrap()];
+        facts.gates[0].status = statuses[usize::try_from(rng.below(4)).unwrap()];
+        facts.gates[1].status = statuses[usize::try_from(rng.below(4)).unwrap()];
+        facts.reviews_complete = rng.chance(800);
+        facts.touched = if rng.chance(500) {
+            Touched::UNKNOWN
+        } else {
+            Touched { sets: 0, way_rules: u8::from(rng.chance(500)), whole: true }
+        };
+        let reviewer = Reviewer {
+            at: Wall::EPOCH,
+            person: 7,
+            role: 0,
+            head,
+            verdict: if rng.chance(500) { Verdict::Approve } else { Verdict::RequestChanges },
+        };
+        let known = [reviewer];
+        let reviews = if rng.chance(500) { known.as_slice() } else { &[] };
+        let mut policy = way::policy();
+        policy.landing.ci = rng.chance(500);
+        policy.landing.up_to_date = rng.chance(500);
+        policy.landing.approvals = Box::new([way::owner()]);
+        policy.rules = Box::new([WayPathRule {
+            patterns: Box::new([b"docs/**".as_slice().into()]),
+            landing: policy.landing.clone(),
+            gates: Box::new([b"lens".as_slice().into()]),
+        }]);
+        policy.gates = Box::new([WayGate {
+            name: b"lens".as_slice().into(),
+            defaults: true,
+            path_only: rng.chance(500),
+            charter: WayCharter::Project(b"lens".as_slice().into()),
+        }]);
+        for requirement in [5, 6] {
+            d.changes.get_mut(&task).unwrap().way_policy = None;
+            let floor = d.judge_landing(5, requirement, 0, task, head, &facts, reviews).unwrap();
+            d.changes.get_mut(&task).unwrap().way_policy = Some(Box::new(policy.clone()));
+            let with_way = d.judge_landing(5, requirement, 0, task, head, &facts, reviews).unwrap();
+            match floor {
+                JudgeVerdict::Met => {}
+                JudgeVerdict::Wait => assert_ne!(with_way, JudgeVerdict::Met, "seed {seed}, requirement {requirement}"),
+                JudgeVerdict::Refuse => {
+                    assert_eq!(with_way, JudgeVerdict::Refuse, "seed {seed}, requirement {requirement}");
+                }
+            }
+        }
+    }
+}

@@ -475,6 +475,10 @@ pub(crate) fn decode(outcome: &Outcome, linking: bool, limits: Limits) -> Option
                 | w::Outcome::OverturnRefused(_)
                 | w::Outcome::Checkpointed(_)
                 | w::Outcome::CheckpointRefused(_)
+                | w::Outcome::Started(_)
+                | w::Outcome::WorkRefused(_)
+                | w::Outcome::Unread
+                | w::Outcome::WorkMoved(_)
                 | w::Outcome::EndRefused(_) => None,
             }
         }

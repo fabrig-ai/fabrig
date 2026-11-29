@@ -343,16 +343,30 @@ impl Frame {
         self.document_reply(fd, value);
         true
     }
+    pub(super) fn read_stock_ways(&mut self, fd: Fd, read: w::Owned) {
+        use f::Record as _;
+        use temper_client_protocol_wire::{self as wire, v1 as f};
+
+        assert_eq!(read.owner, w::Owner::Family(w::Family { number: wire::FORGE }));
+        assert_eq!(read.version, wire::CLIENT_VERSION);
+        let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&read.record)).expect("family read");
+        assert_eq!(family.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
+        assert_eq!(family.window, w::Window { rows: 1, after: None });
+        let reading = wire::decode_reading(&family.record, &f::CEILINGS).expect("temper read");
+        assert_eq!(reading.read, f::Read::Ways(f::WaysRead { project: PROJECT }));
+
+        // The project has no ways.toml; a default chat start still uses Jig.
+        let ways = f::Ways { state: f::WaysState::Stock, refused: None, offered: List::with_capacity(0) };
+        let record = ways.encode(&f::CEILINGS).expect("stock ways fit");
+        self.reply(fd, &encode!(w::ReadAnswer::Value(w::Owned { record, ..read })));
+    }
     /// Answer setup's project read, or the task read used by other stories.
-    pub(super) fn read_setup_or_task(&mut self, fd: Fd) {
+    pub(super) fn read_setup_or_task(&mut self, fd: Fd, record: &[u8]) {
         if !self.setting_up_projects() {
             self.read_task(fd);
             return;
         }
-        let request = &self.sockets.get(&fd).expect("read socket").request;
-        let start = skein_lib::bytes::find(request, b"\r\n\r\n").expect("HTTP head");
-        let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&request[start + 4..])).expect("owned read");
-        let read = w::Read::decode(&w::CEILINGS, &mut Reader::new(owned.record.as_ref())).expect("project read");
+        let read = w::Read::decode(&w::CEILINGS, &mut Reader::new(record)).expect("project read");
         let w::Read::Project(read) = read else { panic!("expected project read") };
         assert_eq!(read.project, 3);
         let mut parts = jig_client_test_records::owner_project_record();

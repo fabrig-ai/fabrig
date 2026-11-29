@@ -43,6 +43,9 @@ impl Protocol {
                 to: ReplyTo::new(Token::new(DELEGATE_REPLY)),
                 key: core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
                 batch: Box::new([core::Delegate {
+                    recipe: None,
+                    recipes: None,
+                    charter: None,
                     charter_scope: tasks::CharterScope::Project,
                     deadline: jig_domain_tasks::Deadline::Named,
                     label: 0,

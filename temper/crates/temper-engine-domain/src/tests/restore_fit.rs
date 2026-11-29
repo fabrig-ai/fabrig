@@ -320,6 +320,7 @@ fn a_lone_change_part_stops_the_root_as_an_unreadable_row_before_linking() {
             draft: None,
             goal: None,
             base_repair: false,
+            way_policy: None,
             producing_charter: 2,
             review_charter: 4,
             producing_llm: None,

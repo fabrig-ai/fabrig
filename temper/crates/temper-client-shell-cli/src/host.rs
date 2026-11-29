@@ -25,6 +25,7 @@ mod link;
 mod service;
 mod settings_input;
 mod sign_in;
+mod way;
 const TAG: u64 = 1 << 61;
 const FILES: u64 = 1 << 62;
 const ROOM: u32 = (limits::EXCHANGES + 1) * 128; // Two bounded socket bursts plus pipe and file completions.
@@ -84,6 +85,7 @@ pub struct OneShot {
     stdin: Option<Token>,
     input: Option<Vec<u8>>,
     settings_input: Option<settings_input::SettingsInput>,
+    way: Option<way::WayCopy>,
     settings_notices: Vec<u8>,
     stdin_ended: Option<()>,
     value: Option<skein_lib::Secret>,
@@ -184,6 +186,7 @@ impl OneShot {
             stdin,
             input: None,
             settings_input: None,
+            way: None,
             settings_notices: Vec::new(),
             stdin_ended: None,
             value: None,
@@ -492,7 +495,7 @@ impl OneShot {
         }
         self.sign_out_keep();
         self.signing_keep();
-        if self.status.is_some() || self.directory.writing_charter() {
+        if self.status.is_some() || self.directory.writing_copy() {
             return;
         }
         self.client_link();
@@ -537,6 +540,11 @@ impl OneShot {
                 }
             }
         }
+    }
+    fn waiting_for_ways(&mut self, until: Time, line: Box<[u8]>) {
+        // The root ends this wait at `until`; an act after it gets its usual allowance.
+        self.until = Some(until.saturating_add(limits::DEADLINE));
+        self.output.push(true, line);
     }
     fn root_requests(&mut self) {
         while let Some(request) = self.requests.pop() {
@@ -588,6 +596,10 @@ impl OneShot {
                         self.root_event(jig_client::Event::SignOut);
                         continue;
                     }
+                    if self.way.is_some() {
+                        self.way_ready();
+                        continue;
+                    }
                     if let Some(Parsed::Call { call, json }) = self.call.take() {
                         self.until = (self.class == Class::Read).then(|| self.env.now.saturating_add(limits::DEADLINE));
                         root::step(
@@ -603,6 +615,10 @@ impl OneShot {
                     self.directory.write_record(&record);
                 }
                 root::Request::Printed { printed, .. } => {
+                    if self.way.is_some() {
+                        self.way_charter_words(printed);
+                        continue;
+                    }
                     if self.class == Class::Act {
                         self.file_end = Some(printed.file.clone());
                         self.recovery.printed = Some(printed);
@@ -617,6 +633,7 @@ impl OneShot {
                     }
                     self.print(printed);
                 }
+                root::Request::WaitingForWays { until, line } => self.waiting_for_ways(until, line),
                 root::Request::Kept { line } => self.output.push(true, line),
                 root::Request::Progress { line } => {
                     // The first-repository act has answered and now owns a bounded
@@ -862,8 +879,12 @@ impl Host for OneShot {
         if !self.preparing || self.status.is_some() {
             self.directory.progress(now);
         }
-        if let Some(written) = self.directory.charter_written.take() {
-            self.print(written.printed());
+        if let Some(written) = self.directory.copy_written.take() {
+            if self.way.is_some() {
+                self.way_written(written);
+            } else {
+                self.print(written.printed());
+            }
         }
         if let Some(result) = self.directory.recorded.take() {
             if self.link_file.is_some() {

@@ -90,6 +90,10 @@ pub(super) fn member(
         project,
         executor,
         charter_scope,
+        charter,
+        recipe,
+        recipes,
+        symbols,
         llm,
         spec,
         contract,
@@ -110,7 +114,20 @@ pub(super) fn member(
             return Err(problem(wire::paths::MEMBER_HOLDINGS));
         }
     }
+    let mut encoded_symbols = List::with_capacity(limits.member_symbols);
+    for symbol in symbols {
+        if encoded_symbols.push(mapped::recipe_symbol_to_record(symbol)).is_err() {
+            return Err(problem(wire::paths::MEMBER_SYMBOLS));
+        }
+    }
     Ok(wire::Member {
+        charter: match &charter {
+            Some(reference) => Some(mapped::charter_ref_to_record(reference)),
+            None => None,
+        },
+        recipe: recipe.clone(),
+        recipes: super::record::encode_recipes(recipes.as_deref(), limits)?,
+        symbols: encoded_symbols,
         label: *label,
         flags: mapped::flags_to_record(flags),
         number: *number,
@@ -139,6 +156,10 @@ pub(super) fn read_member(source: wire::Member, limits: &wire::Limits) -> Result
         project,
         executor,
         charter_scope,
+        charter,
+        recipe,
+        recipes,
+        symbols,
         llm,
         spec,
         contract,
@@ -155,7 +176,18 @@ pub(super) fn read_member(source: wire::Member, limits: &wire::Limits) -> Result
     for resource in holdings.into_boxed() {
         resources.push(mapped::holding_to_domain(resource, context)?).expect("same number of holdings");
     }
+    let mut decoded_symbols = List::with_capacity(symbols.len());
+    for symbol in symbols.into_boxed() {
+        decoded_symbols.push(mapped::recipe_symbol_to_domain(symbol)).expect("one symbol per stored symbol");
+    }
     Ok(domain::New {
+        charter: match charter {
+            Some(reference) => Some(mapped::charter_ref_to_domain(reference)),
+            None => None,
+        },
+        recipe,
+        recipes: super::record::decode_recipes(recipes, limits)?,
+        symbols: decoded_symbols.into_boxed(),
         deadline: mapped::deadline_to_domain(deadline),
         label,
         flags: mapped::flags_to_domain(flags),

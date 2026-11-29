@@ -32,13 +32,13 @@ fn released_continuations_are_taken_in_arrival_order_at_the_watermark() {
     }
     assert!(crate::limits::backlog(&domain) >= u64::from(env.limits.watermark));
 
-    let older = Event::Released(crate::Released(crate::Delivery::Fleet(jig_domain_fleet::Event::TurnKept {
+    let older = Event::Released(super::released(crate::Delivery::Fleet(jig_domain_fleet::Event::TurnKept {
         run: skein_lib::Token::new(1),
         attempt: skein_lib::Token::new(1),
         turn: 1,
     })));
     crate::try_step(&mut domain, &env, older).expect("admitted continuation is always taken");
-    let younger = Event::Released(crate::Released(crate::Delivery::Fleet(jig_domain_fleet::Event::Acknowledge {
+    let younger = Event::Released(super::released(crate::Delivery::Fleet(jig_domain_fleet::Event::Acknowledge {
         run: skein_lib::Token::new(1),
         attempt: skein_lib::Token::new(1),
     })));
@@ -101,16 +101,18 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     }
     let released = out.into_boxed();
     let [
-        Request::ToChild(crate::Released(Delivery::ProjectMade { project: 2 })),
+        Request::ToChild(first),
         Request::Store(StoreRequest::Engine(store::Out::Load {
             range: store::Range::Notes(notes::Range::Project { project: PROJECT, after: None }),
             ..
         })),
-        Request::ToChild(crate::Released(Delivery::ProjectMade { project: 3 })),
+        Request::ToChild(last),
     ] = released.as_ref()
     else {
         panic!("one held load at its place: {released:?}");
     };
+    assert_eq!(temper_engine_domain_boundary::released_delivery(first), &Delivery::ProjectMade { project: 2 });
+    assert_eq!(temper_engine_domain_boundary::released_delivery(last), &Delivery::ProjectMade { project: 3 });
 }
 
 #[test]
@@ -246,7 +248,7 @@ fn release_header_commit(domain: &mut Domain, env: &Env<Limits>) -> u64 {
 fn released_callbacks_and_restart_preserve_derived_quiet_readiness() {
     let (mut domain, env) = root();
     resume(&mut domain, &env);
-    let released = crate::Released(crate::Delivery::Fleet(jig_domain_fleet::Event::Acknowledge {
+    let released = super::released(crate::Delivery::Fleet(jig_domain_fleet::Event::Acknowledge {
         run: skein_lib::Token::new(1),
         attempt: skein_lib::Token::new(1),
     }));
@@ -357,6 +359,10 @@ fn a_projection_feed_then_committed_resume_delivers_the_watch() {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
             creator: tasks::Party::Deployment { project: 1 },
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: goal,
                 project: 1,
@@ -494,6 +500,10 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
             creator: tasks::Party::Deployment { project: 1 },
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: goal,
                 project: 1,
@@ -919,7 +929,10 @@ pub(super) fn at_phase_with_limits(
 
 fn serve_switch(domain: &mut Domain, env: &Env<Limits>) {
     let delivery = take_start(domain, env);
-    assert_eq!(delivery.0, crate::Delivery::EngineStore(jig_domain_core::engine::store::Out::Switch));
+    assert_eq!(
+        temper_engine_domain_boundary::released_delivery(&delivery),
+        &crate::Delivery::EngineStore(jig_domain_core::engine::store::Out::Switch)
+    );
     crate::step(domain, env, Event::Released(delivery));
 }
 
@@ -951,7 +964,10 @@ fn a_start_without_pending_still_takes_switch_and_commits_wires_with_its_continu
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);
-    let Some(Request::ToChild(released @ crate::Released(crate::Delivery::Resume(_)))) = out.pop() else {
+    let Some(Request::ToChild(released)) = out.pop() else {
+        panic!("held start continuation");
+    };
+    let crate::Delivery::Resume(_) = temper_engine_domain_boundary::released_delivery(&released) else {
         panic!("held start continuation");
     };
     assert!(out.is_empty());

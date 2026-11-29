@@ -65,6 +65,7 @@ fn facts() -> Facts {
             dependencies: Box::new([]),
             held: false,
             judgement: Status::Passed,
+            judge_at_turn: false,
             refused: None,
             contained: Status::Failed,
             candidate: Some((HEAD, crate::Combine::Merge)),
@@ -943,6 +944,20 @@ fn judgement_is_asked_once_per_member_and_all_must_hold() {
         decide(&post.landing, &f).decision,
         Decision::Leave { member: 1, why: crate::Leave::Refused { gate: 75 } }
     );
+}
+
+#[test]
+fn a_way_review_added_at_the_turn_is_judged_before_the_stack_merges() {
+    let (mut row, mut facts) = stacked(2);
+    row.phase = Phase::Turn { at: at(4) };
+    facts.members[0].judge_at_turn = true;
+    facts.members[0].judgement = Status::Pending;
+    let asked = decide(&row, &facts);
+    assert_eq!(asked.decision, Decision::Judge { member: 0 });
+    let waiting = decide(&asked.landing, &facts);
+    assert_eq!(waiting.decision, Decision::Wait { until: None, on: Awaited::Judgement { member: 0 } });
+    facts.members[0].judgement = Status::Passed;
+    assert_eq!(decide(&waiting.landing, &facts).decision, Decision::Merge { member: 1, candidate: prefix(1) });
 }
 
 #[test]

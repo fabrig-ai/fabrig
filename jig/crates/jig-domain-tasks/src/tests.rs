@@ -51,6 +51,7 @@ mod kept;
 mod keys;
 mod notice_room;
 mod project_charters;
+mod recipes;
 mod refusals;
 pub(crate) mod revisions;
 mod subscriptions;

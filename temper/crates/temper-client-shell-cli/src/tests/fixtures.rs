@@ -580,7 +580,7 @@ impl Frame {
                 Ok(Done::Count(u32::try_from(bytes.len()).expect("written size")))
             }
             Op::Rename { from, to, to_dir, no_replace, .. } => {
-                self.charter_rename(*to_dir, to, *no_replace)?;
+                self.charter_rename(from, *to_dir, to, *no_replace)?;
                 self.rename_file(from, to)
             }
             Op::Stat { fd } => Ok(self.stat(*fd)),
@@ -844,9 +844,7 @@ impl Frame {
                     }
                 }
             }
-            b"/jig/v1/read" if self.chat.is_some() => self.read_chat_activity(fd),
-            b"/jig/v1/read" if self.charter.is_some() => self.read_charter_setting(fd),
-            b"/jig/v1/read" => self.read_setup_or_task(fd),
+            b"/jig/v1/read" => self.read_reply(fd, end + 4),
             b"/jig/v1/sign-out" => {
                 self.hold_stores = Some(());
                 self.reply(fd, &encode!(self.sign_out_answer));
@@ -854,6 +852,17 @@ impl Frame {
             b"/jig/v1/stream-gone" => self.reply(fd, &[]),
             b"/jig/v1/unwatch" => self.reply(fd, &encode!(w::CloseAnswer::Closed)),
             _ => panic!("unexpected HTTP route"),
+        }
+    }
+    fn read_reply(&mut self, fd: Fd, body_at: usize) {
+        let request = &self.sockets.get(&fd).expect("read socket").request;
+        let read =
+            w::Owned::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&request[body_at..])).expect("owned read");
+        match read.owner {
+            w::Owner::Family(_) => self.read_stock_ways(fd, read),
+            w::Owner::Jig if self.chat.is_some() => self.read_chat_activity(fd, &read.record),
+            w::Owner::Jig if self.charter.is_some() => self.read_charter_setting(fd, &read.record),
+            w::Owner::Jig => self.read_setup_or_task(fd, &read.record),
         }
     }
     fn deliver_me(&mut self) {

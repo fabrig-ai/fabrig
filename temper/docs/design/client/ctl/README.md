@@ -77,6 +77,7 @@ bounds are `bounds.md`, section 1, and what they take of jig `README.md`, sectio
   - `tools-waiting.md`: watched reads, conditions and completion.
   - `areas.md`: the areas' overview, parties, plumbing, drafts and milestones.
   - `areas-goals.md`: goals, proposals and task amendments.
+  - `ways.md`: starts in a way, `way list`, `way copy` and `way update`.
   - `areas-accounts.md`: accounts, model choices and moving an account.
   - `areas-forges.md`: forge setup, connects, changes and repository reads.
 

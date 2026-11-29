@@ -48,6 +48,7 @@ impl Census {
                 | tasks::Key::Live(_)
                 | tasks::Key::Ended(_)
                 | tasks::Key::PlacedHold(_)
+                | tasks::Key::Work(_)
                 | tasks::Key::LiveCold(_)
                 | tasks::Key::Stub(_)
                 | tasks::Key::Ledger(_)

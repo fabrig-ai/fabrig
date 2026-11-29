@@ -107,7 +107,7 @@ pub use crate::{
     },
     settings::{
         charters::{Charter, CharterPart, Document},
-        project_charters::{ProjectCharter, ProjectCharters, ProjectChartersFault},
+        project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault},
         templates::Template,
     },
     start::{Census, HeldLimit, Linked, ReadResults, Restore, RestoreRange, restore_cursor},

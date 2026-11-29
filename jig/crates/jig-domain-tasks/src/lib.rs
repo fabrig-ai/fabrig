@@ -124,6 +124,8 @@ mod person_proposals;
 mod procedure;
 mod project_charters;
 mod proposals;
+pub mod recipes;
+pub use recipes::{RecipeOrigin, WorkRecord};
 mod recurring;
 mod refs;
 mod retire;
@@ -229,3 +231,8 @@ pub struct Kept {
 }
 
 pub use jig_domain_contract::resources::{ResourceKind, Rule as HoldKind, Taken};
+
+pub use jig_domain_contract::recipes::{
+    CharterRef, InvalidRecipe, MoveRefusal, Name as RecipeName, Parameters, Recipe, RecipeCharter, RecipeCount,
+    RecipeExecutor, RecipeFault, RecipeTemplate, Recipes, Symbol, TemplateBudget, TemplateDeadline,
+};

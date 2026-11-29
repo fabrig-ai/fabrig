@@ -64,10 +64,12 @@ pub fn covers_branch(pattern: &GatePattern, repository: &Repository, branch: &[u
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Touched {
     pub sets: u8,
+    /// The change text’s matched defaults rules, by index.
+    pub way_rules: u8,
     pub whole: bool,
 }
 impl Touched {
-    pub const UNKNOWN: Self = Self { sets: 0b11_1111, whole: false };
+    pub const UNKNOWN: Self = Self { sets: 0b11_1111, way_rules: u8::MAX, whole: false };
 }
 
 #[must_use]
@@ -85,7 +87,7 @@ pub fn touched(classes: &temper_protocol_reaches::Classes, paths: &[Box<[u8]>], 
             sets |= set_bit(number);
         }
     }
-    Touched { sets, whole }
+    Touched { sets, way_rules: 0, whole }
 }
 
 pub fn set_bit(number: u8) -> u8 {

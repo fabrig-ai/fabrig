@@ -338,6 +338,7 @@ fn check(
             task: Some(number),
             why: Refusal::NotReady,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         }));
     }
@@ -346,6 +347,7 @@ fn check(
             task: Some(number),
             why: Refusal::Unknown,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         }));
     };
@@ -384,6 +386,7 @@ fn check(
                 task: Some(number),
                 why: Refusal::State,
                 blocked_by: None,
+                recipe: None,
                 capacity: None,
             }));
         }
@@ -393,6 +396,7 @@ fn check(
             task: Some(number),
             why: Refusal::Executor,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         }));
     }
@@ -417,6 +421,7 @@ fn check(
             task: Some(number),
             why: Refusal::State,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         }));
     }
@@ -427,6 +432,7 @@ fn check(
             task: Some(number),
             why: Refusal::Read,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         }));
     }
@@ -456,6 +462,7 @@ fn check(
                     task: Some(number),
                     why: Refusal::Reference,
                     blocked_by: None,
+                    recipe: None,
                     capacity: None,
                 }));
             }
@@ -500,6 +507,7 @@ fn check(
             task: Some(number),
             why: Refusal::Busy,
             blocked_by: None,
+            recipe: None,
             capacity: Some(capacity),
         }));
     };
@@ -511,6 +519,7 @@ fn check(
                     task: Some(number),
                     why: Refusal::Reference,
                     blocked_by: None,
+                    recipe: None,
                     capacity: None,
                 }));
             }
@@ -521,6 +530,7 @@ fn check(
                 why: Refusal::Busy,
                 blocked_by: None,
                 capacity: Some(crate::Capacity { cause: crate::capacity::inbox(source, &env.limits), ..capacity }),
+                recipe: None,
             }));
         }
         Some(source)

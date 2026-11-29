@@ -131,6 +131,9 @@ pub struct UnreadWords {
 /// A task page's header, overview, funding, authority and current held decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Task {
+    pub work: u64,
+    pub recipe: Option<Box<[u8]>>,
+    pub recipes: Option<WorkRecipes>,
     pub concluded: Option<tasks::Concluded>,
     pub talk: Option<tasks::Talk>,
     pub session: Option<tasks::Session>,
@@ -495,9 +498,15 @@ pub fn overview_bound(limits: &super::DocumentLimits) -> Option<u64> {
         .checked_add(List::<Parameter>::price(limits.lines)?)?
         .checked_add(lines.checked_mul(text)?)?
         .checked_add(List::<u64>::price(limits.lines)?)?;
+    // The inline work number and option carriers are in Task itself. A work
+    // root can also own the task's recipe name and the recipe set's name and source.
+    let recipe_metadata = u64::from(jig_domain_contract::recipes::NAME_BYTES)
+        .checked_mul(2)?
+        .checked_add(u64::from(jig_domain_contract::recipes::SOURCE_BYTES))?;
     let task =
         u64::try_from(size_of::<Task>())
             .ok()?
+            .checked_add(recipe_metadata)?
             .checked_add(specification)?
             .checked_add(u64::try_from(tasks::HOLD_WORDS).ok()?)?
             .checked_add(text.checked_mul(8)?)?
@@ -589,4 +598,12 @@ pub fn count_phase(counts: &mut PhaseCounts, phase: &tasks::Phase) {
         },
     };
     *count = count.checked_add(1).expect("census bounded by task limits");
+}
+
+/// The work root's currently retained recipe source.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkRecipes {
+    pub name: Box<[u8]>,
+    pub source: Box<[u8]>,
+    pub revision: u64,
 }
