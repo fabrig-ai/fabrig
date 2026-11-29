@@ -2,7 +2,7 @@
 use super::{
     Domain, Env, Limits, Pending, Request, RoundRead, Stage, Waiter, append_words, commit_hex, emit, policy, repository,
 };
-use crate::{LandingEntry, LandingFollow, LandingReadNote, LandingReadNoteKind as Note, LandingRow};
+use crate::{LandingEntry, LandingFollow, LandingReadNote, LandingReadNoteKind as Note, LandingRow, domain::outage};
 use alloc::boxed::Box;
 use skein_forge::api::{Error, Read, Repository};
 use skein_lib::{Decimal, Duration, List, Queue, Time, Token, Wall};
@@ -11,7 +11,7 @@ use skein_lib::{Decimal, Duration, List, Queue, Time, Token, Wall};
 pub(super) struct Progress {
     clock: Clock,
     repository: Repository,
-    paused: bool,
+    fresh_woken: bool,
     reads: u64,
     last: Option<Failure>,
     wait: Option<Wait>,
@@ -212,10 +212,6 @@ fn note(task: u64, round: u16, reading: Box<[u8]>, kind: Note, out: &mut Queue<R
     emit(out, Request::LandingRead(LandingReadNote { task, round, reading, kind }));
 }
 
-fn connected(d: &Domain, forge: u16) -> bool {
-    !crate::domain::connection_wait::disconnected(&d.connection(forge))
-}
-
 // Only the substance of the row advances the landing. Room, like `waiting`,
 // is a wait; the timestamps and hold text only describe it to a person.
 pub(super) fn changed(old: &LandingRow, row: &LandingRow) -> bool {
@@ -340,12 +336,19 @@ pub(super) fn advanced(d: &mut Domain, env: &Env<Limits>, row: &LandingRow) {
         progress.reads = 0;
     } else if let Some(member) = row.landing.members.first() {
         let repository = repository(member);
-        let paused = !connected(d, repository.forge);
         d.landing
             .progress
             .insert(
                 task,
-                Progress { clock: Clock::new(env), repository, paused, reads: 0, last: None, wait: None, run: None },
+                Progress {
+                    clock: Clock::new(env),
+                    repository,
+                    fresh_woken: false,
+                    reads: 0,
+                    last: None,
+                    wait: None,
+                    run: None,
+                },
             )
             .expect("one clock per live landing");
     }
@@ -362,17 +365,16 @@ pub(super) fn issued(d: &mut Domain, env: &Env<Limits>, owner: Token) {
     let task = p.task;
     let failure = Failure::pending(row, p, Cause::Pending);
     let repository = p.repository;
-    let available = connected(d, repository.forge);
     if !d.landing.progress.contains_key(&task) {
         let row = row.clone();
         advanced(d, env, &row);
     }
     if let Some(progress) = d.landing.progress.get_mut(&task) {
-        let was_paused = progress.paused;
-        access(progress, env, repository, available);
+        let changed_forge = progress.repository.forge != repository.forge;
+        progress.repository = repository;
         progress.reads = progress.reads.saturating_add(1);
         progress.last = Some(failure);
-        if was_paused != progress.paused {
+        if changed_forge {
             crate::waits::changed(d, task);
         }
     }
@@ -389,63 +391,12 @@ pub(super) fn answered(d: &mut Domain, p: &Pending, error: Option<Error>) {
     }
 }
 
-fn access(progress: &mut Progress, env: &Env<Limits>, repository: Repository, available: bool) {
-    progress.repository = repository;
-    if progress.paused && available {
-        progress.clock = Clock::new(env);
-        progress.reads = 0;
-    }
-    progress.paused = !available;
-}
-
-pub(super) fn pause(d: &mut Domain, task: u64) {
-    if let Some(progress) = d.landing.progress.get_mut(&task)
-        && !progress.paused
-    {
-        progress.paused = true;
-        crate::waits::changed(d, task);
-    }
-}
-
-pub(super) fn resume(d: &mut Domain, env: &Env<Limits>, task: u64, repository: Repository) {
-    let available = connected(d, repository.forge);
-    if let Some(progress) = d.landing.progress.get_mut(&task) {
-        let was_paused = progress.paused;
-        access(progress, env, repository, available);
-        if was_paused != progress.paused {
-            crate::waits::changed(d, task);
-        }
-    }
-}
-
-pub(super) fn connection(d: &mut Domain, env: &Env<Limits>, forge: u16, available: bool) {
-    let mut affected = List::with_capacity(d.landing.progress.len());
-    for (task, progress) in &d.landing.progress {
-        if progress.repository.forge == forge {
-            affected.push((*task, progress.repository)).expect("one clock per landing");
-        }
-    }
-    for (task, repository) in affected.into_boxed() {
-        if available
-            && let Some(owner) = super::pending_for(d, task)
-            && crate::domain::outage::reading(d, owner)
-        {
-            continue;
-        }
-        let progress = d.landing.progress.get_mut(&task).expect("affected clock");
-        let was_paused = progress.paused;
-        access(progress, env, repository, available);
-        if was_paused != progress.paused {
-            crate::waits::changed(d, task);
-        }
-    }
-}
-
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, row: &LandingRow) {
     advanced(d, env, row);
     if let Some(progress) = d.landing.progress.get_mut(&row.landing.task) {
         progress.run = None;
         progress.wait = None;
+        progress.fresh_woken = false;
     }
 }
 
@@ -454,8 +405,8 @@ pub(super) fn failed(d: &mut Domain, env: &Env<Limits>, row: &LandingRow, failur
     if !d.landing.progress.contains_key(&task) {
         advanced(d, env, row);
     }
-    resume(d, env, task, failure.repository);
     if let Some(progress) = d.landing.progress.get_mut(&task) {
+        progress.repository = failure.repository;
         progress.wait = Some(Wait::Read(failure));
     }
 }
@@ -470,11 +421,11 @@ pub(crate) fn reported_deadline(d: &Domain, task: u64) -> Option<Wall> {
     Some(crate::waits::step_bound(clock.wall, elapsed(until, clock.since)))
 }
 
-pub(super) fn repository_waiting(d: &Domain, task: u64) -> Option<Repository> {
+pub(crate) fn repository_waiting(d: &Domain, task: u64) -> Option<Repository> {
     Some(d.landing.progress.get(&task)?.repository)
 }
 
-pub(super) fn restore_waits(d: &mut Domain, env: &Env<Limits>) {
+pub(super) fn restore_waits(d: &mut Domain) {
     let mut waits = List::with_capacity(d.landing.rows.len());
     for (task, row) in &d.landing.rows {
         if let Some(on) = row.waiting
@@ -485,11 +436,11 @@ pub(super) fn restore_waits(d: &mut Domain, env: &Env<Limits>) {
     }
     for (task, on) in waits.into_boxed() {
         let row = d.landing.rows.get(&task).expect("restored landing").clone();
-        policy_wait(d, env, &row, on, false);
+        policy_wait(d, &row, on, false);
     }
 }
 
-pub(super) fn policy_wait(d: &mut Domain, env: &Env<Limits>, row: &LandingRow, on: policy::Awaited, shared: bool) {
+pub(super) fn policy_wait(d: &mut Domain, row: &LandingRow, on: policy::Awaited, shared: bool) {
     use policy::Awaited;
     let task = row.landing.task;
     let top = super::round_effect_top(row);
@@ -522,7 +473,7 @@ pub(super) fn policy_wait(d: &mut Domain, env: &Env<Limits>, row: &LandingRow, o
             (member, if exempt { None } else { Some(Wait::Poll) })
         }
     };
-    let Some(progress) = d.landing.progress.get(&task) else { return };
+    let Some(progress) = d.landing.progress.get_mut(&task) else { return };
     let repository = match (&wait, &progress.last) {
         (Some(Wait::Poll), Some(last)) => last.repository,
         _ => match row.landing.members.get(usize::from(member)) {
@@ -532,8 +483,8 @@ pub(super) fn policy_wait(d: &mut Domain, env: &Env<Limits>, row: &LandingRow, o
     };
     // A disconnected targeted read may leave no answer to change the clock's
     // provider. The wait's repository, rather than the train as a whole, owns it.
-    resume(d, env, task, repository);
-    d.landing.progress.get_mut(&task).expect("landing clock").wait = wait;
+    progress.repository = repository;
+    progress.wait = wait;
 }
 
 fn pending_merge(d: &Domain, row: &LandingRow) -> bool {
@@ -648,16 +599,74 @@ fn active(d: &Domain, row: &LandingRow) -> bool {
     }
 }
 
+pub(crate) struct FreshWait {
+    pub(crate) forge: u16,
+    pub(crate) since: Wall,
+    start: Time,
+}
+
+impl FreshWait {
+    pub(crate) fn bound(&self, d: &Domain, limits: &Limits) -> Option<Time> {
+        outage::running_bound(d, self.forge, self.start, self.start.saturating_add(limits.waits.step))
+    }
+
+    pub(crate) fn reported_bound(&self, d: &Domain, limits: &Limits) -> Option<Wall> {
+        Some(crate::waits::step_bound(self.since, elapsed(self.bound(d, limits)?, self.start)))
+    }
+}
+
+pub(crate) fn fresh_wait(d: &Domain, task: u64) -> Option<FreshWait> {
+    let repositories = d.fresh_waits.get(&task)?;
+    let since = d.restore_started?;
+    let start = d.restore_now?;
+    if crate::domain::fresh_reads_in(d) {
+        return None;
+    }
+    // A landing's judgement and merge park on all member repositories.
+    let forge = repositories.first()?.forge;
+    Some(FreshWait { forge, since, start })
+}
+
+pub(super) fn fresh_parked(d: &mut Domain, task: u64) {
+    d.landing.due.remove(&task);
+    if let Some(progress) = d.landing.progress.get_mut(&task) {
+        progress.fresh_woken = false;
+    }
+    crate::waits::changed(d, task);
+}
+
+pub(super) fn fresh_held(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    row: &mut LandingRow,
+    wait: FreshWait,
+    out: &mut Queue<Request>,
+) {
+    let reading = skein_lib::bytes::concat(&[
+        b"forge ",
+        Decimal::of(u64::from(wait.forge)).as_bytes(),
+        b"'s fresh reads since the start",
+    ]);
+    let words = skein_lib::bytes::concat(&[b"read: ", &reading, b": not there yet"]);
+    row.read_hold = Some(words.clone());
+    if let Some(progress) = d.landing.progress.get_mut(&row.landing.task) {
+        progress.run = None;
+    }
+    let elapsed = elapsed(env.now, wait.start);
+    note(row.landing.task, row.landing.preparation, reading, Note::Held { elapsed, words }, out);
+}
+
 pub(super) fn bound(d: &Domain, task: u64) -> Option<Time> {
     let row = d.landing.rows.get(&task)?;
     if !active(d, row) {
         return None;
     }
-    let progress = d.landing.progress.get(&task)?;
-    if progress.paused || progress.wait.is_none() {
-        return None;
+    if let Some(wait) = fresh_wait(d, task) {
+        return wait.bound(d, &d.landing.limits);
     }
-    Some(progress.clock.until)
+    let progress = d.landing.progress.get(&task)?;
+    progress.wait.as_ref()?;
+    outage::running_bound(d, progress.repository.forge, progress.clock.since, progress.clock.until)
 }
 
 // A live gather can run out of time without an answer (including before
@@ -671,7 +680,7 @@ fn gather_bound(d: &Domain, p: &Pending) -> Option<Time> {
     }
     let row = d.landing.rows.get(&p.task)?;
     let progress = d.landing.progress.get(&p.task)?;
-    if !active(d, row) || row.waiting.is_some() || progress.paused {
+    if !active(d, row) || row.waiting.is_some() {
         return None;
     }
     if row.landing.phase == policy::Phase::Preparing
@@ -680,10 +689,16 @@ fn gather_bound(d: &Domain, p: &Pending) -> Option<Time> {
     {
         return None;
     }
-    Some(progress.clock.until)
+    outage::running_bound(d, p.repository.forge, progress.clock.since, progress.clock.until)
 }
 
 pub(super) fn armed(d: &Domain, task: u64) -> Option<Time> {
+    if fresh_wait(d, task).is_some() {
+        if d.landing.progress.get(&task)?.fresh_woken || d.landing.decisions.contains_key(&task) {
+            return None;
+        }
+        return bound(d, task);
+    }
     if let Some(owner) = super::pending_for(d, task)
         && let Some(p) = d.landing.pending.get(&owner)
         && p.entry != 0
@@ -697,7 +712,7 @@ pub(super) fn armed(d: &Domain, task: u64) -> Option<Time> {
 }
 
 pub(super) fn deadline(d: &Domain) -> Option<Time> {
-    if d.landing.pending.is_empty() && d.landing.due.is_empty() {
+    if d.landing.pending.is_empty() && d.landing.due.is_empty() && d.fresh_waits.is_empty() {
         return None;
     }
     let mut next: Option<Time> = None;
@@ -713,7 +728,7 @@ pub(super) fn deadline(d: &Domain) -> Option<Time> {
 }
 
 pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    if d.landing.pending.is_empty() && d.landing.due.is_empty() {
+    if d.landing.pending.is_empty() && d.landing.due.is_empty() && d.fresh_waits.is_empty() {
         return;
     }
     let mut due = List::with_capacity(d.landing.progress.len());
@@ -726,6 +741,11 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
     for task in due.into_boxed() {
         d.landing.due.remove(&task);
+        if fresh_wait(d, task).is_some() {
+            d.landing.progress.get_mut(&task).expect("fresh wait's clock").fresh_woken = true;
+            emit(out, Request::WakeProcedure { task });
+            continue;
+        }
         if let Some(owner) = super::pending_for(d, task)
             && let Some(p) = d.landing.pending.get(&owner)
             && p.entry != 0
@@ -840,11 +860,4 @@ fn two_digits(out: &mut List<u8>, value: u64) {
         append_words(out, b"0");
     }
     append_words(out, Decimal::of(value).as_bytes());
-}
-
-// Access checks in the parent's read path don't expose the client's outage state.
-pub(crate) fn unavailable(d: &mut Domain, owner: Token) {
-    if let Some(p) = d.landing.pending.get(&owner) {
-        pause(d, p.task);
-    }
 }

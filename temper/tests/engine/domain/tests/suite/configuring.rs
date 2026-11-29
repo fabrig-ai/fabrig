@@ -1660,6 +1660,34 @@ fn a_stock_chat_create_from_the_client_keeps_its_complete_offer() {
 }
 
 #[test]
+fn the_full_stock_policy_fits_settings_and_the_client_preset() {
+    let config = config();
+    let policy = config.core.defaults.policies.get(&1).expect("stock policy 1");
+    let count = u32::try_from(policy.policy.ceiling.delegation.kinds.len()).expect("stock executor count");
+    let document = core::reads::SettingDocument {
+        project: None,
+        overlay: None,
+        setting: s::Setting::Policy(1),
+        revision: 1,
+        value: Some(s::Value::Policy(Box::new(policy.clone()))),
+        application: None,
+        proposed: None,
+    };
+    // Host rendering restores this document through the neutral form's standard limits.
+    temper_engine_smith::settings_text(&core::SettingsAnswer::Setting(document.clone()), None, &[])
+        .expect("full stock policy fits the standard settings form");
+
+    let preset = temper_client_tools::limits::client().client;
+    let limits = jig_client_protocol_link::Limits::new(preset.domain, preset.exchanges).expect("client limits");
+    let wire = jig_protocol_engine_clients::translate::settings::setting_document(&document, &[], limits.wire())
+        .expect("full stock policy fits the client wire limits");
+    let restored = jig_client_protocol_link::translate::settings::restore_setting_document(&wire, &limits)
+        .expect("full stock policy fits the client preset");
+    let Some(jig_client::contract::SettingValue::Policy(restored)) = restored.value else { panic!("stock policy") };
+    assert_eq!(restored.ceiling.delegation.kinds.len(), count, "the stock delegation fits whole");
+}
+
+#[test]
 fn a_chat_is_offered_no_settings_tools() {
     let config = config();
     let policy = &config.core.defaults.policies.get(&1).expect("stock policy 1").policy;
@@ -2075,7 +2103,6 @@ fn note_world() -> World {
     bounds.loads.bytes = 131_072;
     bounds.loads.reply_bytes = 131_072;
     bounds.loads.transcript_bytes = 131_072;
-    bounds.tasks.charters = 16; // The stock, reference settings and the world's settings charter.
     bounds.authority.segments = 8;
     bounds.call_records = 64;
     bounds.forge.named_calls = 64;
@@ -2309,7 +2336,6 @@ fn a_member_reads_and_proposes_a_whole_model_inline_or_from_a_note() {
         bounds.loads.bytes = 131_072;
         bounds.loads.reply_bytes = 131_072;
         bounds.loads.transcript_bytes = 131_072;
-        bounds.tasks.charters = 17;
         bounds.authority.segments = 8;
         bounds.call_records = 64;
         bounds.forge.named_calls = 64;

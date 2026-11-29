@@ -338,7 +338,7 @@ fn phase(phase: &w::LandingPhase) -> &'static [u8] {
         w::LandingPhase::Cancelled => b"cancelled",
     }
 }
-fn hex(bytes: &[u8; 32]) -> [u8; 64] {
+pub(super) fn hex(bytes: &[u8; 32]) -> [u8; 64] {
     let mut digits = [0; 64];
     for (i, digit) in digits.iter_mut().enumerate() {
         let byte = *bytes.get(i / 2).expect("64 digits in 32 bytes");

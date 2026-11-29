@@ -466,6 +466,515 @@ pub fn limit_set_to_domain(record: crate::v25::LimitSet, context: &crate::record
 }
 
 #[must_use]
+pub fn copy_diagnostic_to_record(value: &temper_engine_domain_forge_vocabulary::CopyDiagnostic) -> crate::v25::CopyDiagnostic {
+    let temper_engine_domain_forge_vocabulary::CopyDiagnostic { output: field_000000, cut: field_000001 } = value;
+    crate::v25::CopyDiagnostic {
+        output: field_000000.clone(),
+        cut: *field_000001
+    }
+}
+
+#[must_use]
+pub fn copy_diagnostic_to_domain(record: crate::v25::CopyDiagnostic) -> temper_engine_domain_forge_vocabulary::CopyDiagnostic {
+    let crate::v25::CopyDiagnostic { output: field_000000, cut: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::CopyDiagnostic {
+        output: field_000000,
+        cut: field_000001
+    }
+}
+
+#[must_use]
+pub fn copy_push_reason_to_record(value: &temper_engine_domain_forge_vocabulary::CopyPushReason) -> crate::v25::CopyPushReason {
+    match value {
+        temper_engine_domain_forge_vocabulary::CopyPushReason::MissingRepository => crate::v25::CopyPushReason::MissingRepository,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::MissingBranch => crate::v25::CopyPushReason::MissingBranch,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::MissingCommit => crate::v25::CopyPushReason::MissingCommit,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Refused => crate::v25::CopyPushReason::Refused,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Unreachable => crate::v25::CopyPushReason::Unreachable,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Broken => crate::v25::CopyPushReason::Broken,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::TimedOut => crate::v25::CopyPushReason::TimedOut,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Cancelled => crate::v25::CopyPushReason::Cancelled,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Unavailable => crate::v25::CopyPushReason::Unavailable,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Busy => crate::v25::CopyPushReason::Busy,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::TooLarge => crate::v25::CopyPushReason::TooLarge,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Nothing => crate::v25::CopyPushReason::Nothing,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Unknown => crate::v25::CopyPushReason::Unknown,
+    }
+}
+
+#[must_use]
+pub fn copy_push_reason_to_domain(record: crate::v25::CopyPushReason) -> temper_engine_domain_forge_vocabulary::CopyPushReason {
+    match record {
+        crate::v25::CopyPushReason::MissingRepository => temper_engine_domain_forge_vocabulary::CopyPushReason::MissingRepository,
+        crate::v25::CopyPushReason::MissingBranch => temper_engine_domain_forge_vocabulary::CopyPushReason::MissingBranch,
+        crate::v25::CopyPushReason::MissingCommit => temper_engine_domain_forge_vocabulary::CopyPushReason::MissingCommit,
+        crate::v25::CopyPushReason::Refused => temper_engine_domain_forge_vocabulary::CopyPushReason::Refused,
+        crate::v25::CopyPushReason::Unreachable => temper_engine_domain_forge_vocabulary::CopyPushReason::Unreachable,
+        crate::v25::CopyPushReason::Broken => temper_engine_domain_forge_vocabulary::CopyPushReason::Broken,
+        crate::v25::CopyPushReason::TimedOut => temper_engine_domain_forge_vocabulary::CopyPushReason::TimedOut,
+        crate::v25::CopyPushReason::Cancelled => temper_engine_domain_forge_vocabulary::CopyPushReason::Cancelled,
+        crate::v25::CopyPushReason::Unavailable => temper_engine_domain_forge_vocabulary::CopyPushReason::Unavailable,
+        crate::v25::CopyPushReason::Busy => temper_engine_domain_forge_vocabulary::CopyPushReason::Busy,
+        crate::v25::CopyPushReason::TooLarge => temper_engine_domain_forge_vocabulary::CopyPushReason::TooLarge,
+        crate::v25::CopyPushReason::Nothing => temper_engine_domain_forge_vocabulary::CopyPushReason::Nothing,
+        crate::v25::CopyPushReason::Unknown => temper_engine_domain_forge_vocabulary::CopyPushReason::Unknown,
+    }
+}
+
+#[must_use]
+pub fn copy_push_failure_to_record(value: &temper_engine_domain_forge_vocabulary::CopyPushFailure) -> crate::v25::CopyPushFailure {
+    let temper_engine_domain_forge_vocabulary::CopyPushFailure { repository: field_000000, reason: field_000001, diagnostic: field_000002 } = value;
+    crate::v25::CopyPushFailure {
+        repository: match field_000000 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        reason: copy_push_reason_to_record(field_000001),
+        diagnostic: copy_diagnostic_to_record(field_000002)
+    }
+}
+
+#[must_use]
+pub fn copy_push_failure_to_domain(record: crate::v25::CopyPushFailure) -> temper_engine_domain_forge_vocabulary::CopyPushFailure {
+    let crate::v25::CopyPushFailure { repository: field_000000, reason: field_000001, diagnostic: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::CopyPushFailure {
+        repository: match field_000000 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        reason: copy_push_reason_to_domain(field_000001),
+        diagnostic: copy_diagnostic_to_domain(field_000002)
+    }
+}
+
+pub fn copy_landing_to_record(value: &temper_engine_domain_forge_vocabulary::CopyLanding) -> Result<crate::v25::CopyLanding, crate::v25::Problem> {
+    Ok(match value {
+        temper_engine_domain_forge_vocabulary::CopyLanding::Conflicted { files: field_000000 } => crate::v25::CopyLanding::Conflicted(crate::v25::CopyFiles {
+            files: {
+                let source = field_000000;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::COPY_FILES_FILES.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = item.clone();
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            }
+        }),
+        temper_engine_domain_forge_vocabulary::CopyLanding::Explained(held) => crate::v25::CopyLanding::Explained(copy_push_failure_to_record(held)),
+        temper_engine_domain_forge_vocabulary::CopyLanding::Landed { commit: field_000000 } => crate::v25::CopyLanding::Landed(crate::v25::CopySavedCommit {
+            commit: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::CopyLanding::Moved => crate::v25::CopyLanding::Moved,
+        temper_engine_domain_forge_vocabulary::CopyLanding::Failed => crate::v25::CopyLanding::Failed,
+        temper_engine_domain_forge_vocabulary::CopyLanding::Refused => crate::v25::CopyLanding::Refused,
+        temper_engine_domain_forge_vocabulary::CopyLanding::Unchanged => crate::v25::CopyLanding::Unchanged,
+    })
+}
+
+#[must_use]
+pub fn copy_landing_to_domain(record: crate::v25::CopyLanding) -> temper_engine_domain_forge_vocabulary::CopyLanding {
+    match record {
+        crate::v25::CopyLanding::Conflicted(held) => {
+            let crate::v25::CopyFiles { files: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::CopyLanding::Conflicted {
+                files: {
+                    let source = field_000000;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                }
+            }
+        },
+        crate::v25::CopyLanding::Explained(held) => temper_engine_domain_forge_vocabulary::CopyLanding::Explained(copy_push_failure_to_domain(held)),
+        crate::v25::CopyLanding::Landed(held) => {
+            let crate::v25::CopySavedCommit { commit: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::CopyLanding::Landed {
+                commit: field_000000
+            }
+        },
+        crate::v25::CopyLanding::Moved => temper_engine_domain_forge_vocabulary::CopyLanding::Moved,
+        crate::v25::CopyLanding::Failed => temper_engine_domain_forge_vocabulary::CopyLanding::Failed,
+        crate::v25::CopyLanding::Refused => temper_engine_domain_forge_vocabulary::CopyLanding::Refused,
+        crate::v25::CopyLanding::Unchanged => temper_engine_domain_forge_vocabulary::CopyLanding::Unchanged,
+    }
+}
+
+pub fn copy_save_to_record(value: &temper_engine_domain_forge_vocabulary::CopySave) -> Result<crate::v25::CopySave, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::CopySave { at: field_000000, outcome: field_000001 } = value;
+    Ok(crate::v25::CopySave {
+        at: skein_codec::convert::wall_to_record(field_000000),
+        outcome: copy_landing_to_record(field_000001)?
+    })
+}
+
+#[must_use]
+pub fn copy_save_to_domain(record: crate::v25::CopySave) -> temper_engine_domain_forge_vocabulary::CopySave {
+    let crate::v25::CopySave { at: field_000000, outcome: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::CopySave {
+        at: skein_codec::convert::wall_to_domain(field_000000),
+        outcome: copy_landing_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn finish_hook_to_record(value: &temper_engine_domain_forge_vocabulary::FinishHook) -> crate::v25::FinishHook {
+    match value {
+        temper_engine_domain_forge_vocabulary::FinishHook::Same => crate::v25::FinishHook::Same,
+        temper_engine_domain_forge_vocabulary::FinishHook::Other => crate::v25::FinishHook::Other,
+        temper_engine_domain_forge_vocabulary::FinishHook::None => crate::v25::FinishHook::None,
+    }
+}
+
+#[must_use]
+pub fn finish_hook_to_domain(record: crate::v25::FinishHook) -> temper_engine_domain_forge_vocabulary::FinishHook {
+    match record {
+        crate::v25::FinishHook::Same => temper_engine_domain_forge_vocabulary::FinishHook::Same,
+        crate::v25::FinishHook::Other => temper_engine_domain_forge_vocabulary::FinishHook::Other,
+        crate::v25::FinishHook::None => temper_engine_domain_forge_vocabulary::FinishHook::None,
+    }
+}
+
+#[must_use]
+pub fn copy_repair_to_record(value: &temper_engine_domain_forge_vocabulary::CopyRepair) -> crate::v25::CopyRepair {
+    let temper_engine_domain_forge_vocabulary::CopyRepair { change: field_000000, head: field_000001 } = value;
+    crate::v25::CopyRepair {
+        change: *field_000000,
+        head: *field_000001
+    }
+}
+
+#[must_use]
+pub fn copy_repair_to_domain(record: crate::v25::CopyRepair) -> temper_engine_domain_forge_vocabulary::CopyRepair {
+    let crate::v25::CopyRepair { change: field_000000, head: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::CopyRepair {
+        change: field_000000,
+        head: field_000001
+    }
+}
+
+#[must_use]
+pub fn copy_offer_state_to_record(value: &temper_engine_domain_forge_vocabulary::CopyOfferState) -> crate::v25::CopyOfferState {
+    match value {
+        temper_engine_domain_forge_vocabulary::CopyOfferState::Standing => crate::v25::CopyOfferState::Standing,
+        temper_engine_domain_forge_vocabulary::CopyOfferState::Superseded => crate::v25::CopyOfferState::Superseded,
+        temper_engine_domain_forge_vocabulary::CopyOfferState::Landed => crate::v25::CopyOfferState::Landed,
+        temper_engine_domain_forge_vocabulary::CopyOfferState::Retired => crate::v25::CopyOfferState::Retired,
+    }
+}
+
+#[must_use]
+pub fn copy_offer_state_to_domain(record: crate::v25::CopyOfferState) -> temper_engine_domain_forge_vocabulary::CopyOfferState {
+    match record {
+        crate::v25::CopyOfferState::Standing => temper_engine_domain_forge_vocabulary::CopyOfferState::Standing,
+        crate::v25::CopyOfferState::Superseded => temper_engine_domain_forge_vocabulary::CopyOfferState::Superseded,
+        crate::v25::CopyOfferState::Landed => temper_engine_domain_forge_vocabulary::CopyOfferState::Landed,
+        crate::v25::CopyOfferState::Retired => temper_engine_domain_forge_vocabulary::CopyOfferState::Retired,
+    }
+}
+
+#[must_use]
+pub fn copy_offer_to_record(value: &temper_engine_domain_forge_vocabulary::CopyOffer) -> crate::v25::CopyOffer {
+    let temper_engine_domain_forge_vocabulary::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007 } = value;
+    crate::v25::CopyOffer {
+        number: *field_000000,
+        commit: *field_000001,
+        base: *field_000002,
+        finish: finish_hook_to_record(field_000003),
+        title: field_000004.clone(),
+        body: field_000005.clone(),
+        repairs: match field_000006 {
+            Some(item) => {
+                let converted = copy_repair_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        state: copy_offer_state_to_record(field_000007)
+    }
+}
+
+#[must_use]
+pub fn copy_offer_to_domain(record: crate::v25::CopyOffer) -> temper_engine_domain_forge_vocabulary::CopyOffer {
+    let crate::v25::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007 } = record;
+    temper_engine_domain_forge_vocabulary::CopyOffer {
+        number: field_000000,
+        commit: field_000001,
+        base: field_000002,
+        finish: finish_hook_to_domain(field_000003),
+        title: field_000004,
+        body: field_000005,
+        repairs: match field_000006 {
+            Some(item) => {
+                let converted = copy_repair_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        state: copy_offer_state_to_domain(field_000007)
+    }
+}
+
+#[must_use]
+pub fn copy_change_to_record(value: &temper_engine_domain_forge_vocabulary::CopyChange) -> crate::v25::CopyChange {
+    let temper_engine_domain_forge_vocabulary::CopyChange { task: field_000000, offer: field_000001, landed: field_000002, onto: field_000003, commit: field_000004 } = value;
+    crate::v25::CopyChange {
+        task: *field_000000,
+        offer: *field_000001,
+        landed: *field_000002,
+        onto: match field_000003 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        commit: match field_000004 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn copy_change_to_domain(record: crate::v25::CopyChange) -> temper_engine_domain_forge_vocabulary::CopyChange {
+    let crate::v25::CopyChange { task: field_000000, offer: field_000001, landed: field_000002, onto: field_000003, commit: field_000004 } = record;
+    temper_engine_domain_forge_vocabulary::CopyChange {
+        task: field_000000,
+        offer: field_000001,
+        landed: field_000002,
+        onto: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        commit: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn copy_due_to_record(value: &temper_engine_domain_forge_vocabulary::CopyDue) -> crate::v25::CopyDue {
+    match value {
+        temper_engine_domain_forge_vocabulary::CopyDue::Replay { from: field_000000, onto: field_000001 } => crate::v25::CopyDue::Replay(crate::v25::CopyReplay {
+            from: *field_000000,
+            onto: *field_000001
+        }),
+        temper_engine_domain_forge_vocabulary::CopyDue::Repair { change: field_000000, head: field_000001 } => crate::v25::CopyDue::Repair(crate::v25::CopyRepair {
+            change: *field_000000,
+            head: *field_000001
+        }),
+    }
+}
+
+#[must_use]
+pub fn copy_due_to_domain(record: crate::v25::CopyDue) -> temper_engine_domain_forge_vocabulary::CopyDue {
+    match record {
+        crate::v25::CopyDue::Replay(held) => {
+            let crate::v25::CopyReplay { from: field_000000, onto: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::CopyDue::Replay {
+                from: field_000000,
+                onto: field_000001
+            }
+        },
+        crate::v25::CopyDue::Repair(held) => {
+            let crate::v25::CopyRepair { change: field_000000, head: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::CopyDue::Repair {
+                change: field_000000,
+                head: field_000001
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn copy_turn_to_record(value: &temper_engine_domain_forge_vocabulary::CopyTurn) -> crate::v25::CopyTurn {
+    let temper_engine_domain_forge_vocabulary::CopyTurn { attempt: field_000000, start: field_000001 } = value;
+    crate::v25::CopyTurn {
+        attempt: *field_000000,
+        start: match field_000001 {
+            Some(item) => {
+                let converted = copy_due_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn copy_turn_to_domain(record: crate::v25::CopyTurn) -> temper_engine_domain_forge_vocabulary::CopyTurn {
+    let crate::v25::CopyTurn { attempt: field_000000, start: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::CopyTurn {
+        attempt: field_000000,
+        start: match field_000001 {
+            Some(item) => {
+                let converted = copy_due_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::CopyRecord) -> Result<crate::v25::CopyRecord, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013 } = value;
+    Ok(crate::v25::CopyRecord {
+        task: *field_000000,
+        repository: *field_000001,
+        base: *field_000002,
+        copy_head: *field_000003,
+        offer_head: *field_000004,
+        saved: match field_000005 {
+            Some(item) => {
+                let converted = copy_save_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        next_offer: *field_000006,
+        offer: match field_000007 {
+            Some(item) => {
+                let converted = copy_offer_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        change: match field_000008 {
+            Some(item) => {
+                let converted = copy_change_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        due: match field_000009 {
+            Some(item) => {
+                let converted = copy_due_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        conflicts: {
+            let source = field_000010;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::COPY_RECORD_CONFLICTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        asks: {
+            let source = field_000011;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::COPY_RECORD_ASKS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        saves_after: *field_000012,
+        turn: match field_000013 {
+            Some(item) => {
+                let converted = copy_turn_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_domain_forge_vocabulary::CopyRecord {
+    let crate::v25::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013 } = record;
+    temper_engine_domain_forge_vocabulary::CopyRecord {
+        task: field_000000,
+        repository: field_000001,
+        base: field_000002,
+        copy_head: field_000003,
+        offer_head: field_000004,
+        saved: match field_000005 {
+            Some(item) => {
+                let converted = copy_save_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        next_offer: field_000006,
+        offer: match field_000007 {
+            Some(item) => {
+                let converted = copy_offer_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        change: match field_000008 {
+            Some(item) => {
+                let converted = copy_change_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        due: match field_000009 {
+            Some(item) => {
+                let converted = copy_due_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        conflicts: {
+            let source = field_000010;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        asks: {
+            let source = field_000011;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        saves_after: field_000012,
+        turn: match field_000013 {
+            Some(item) => {
+                let converted = copy_turn_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn limit_hold_to_record(value: &temper_engine_domain_forge_vocabulary::LimitHold) -> crate::v25::LimitHold {
     let temper_engine_domain_forge_vocabulary::LimitHold { task: field_000000, member: field_000001, configured: field_000002, needed: field_000003, revision: field_000004, at: field_000005, room: field_000006, set: field_000007, order: field_000008 } = value;
     crate::v25::LimitHold {
@@ -2083,6 +2592,7 @@ pub fn delegate_to_record(value: &temper_engine_domain_forge_change::Delegate) -
             }
         }),
         temper_engine_domain_forge_change::Delegate::Close => crate::v25::Delegate::Close,
+        temper_engine_domain_forge_change::Delegate::Finish => crate::v25::Delegate::Finish,
     }
 }
 
@@ -2124,6 +2634,7 @@ pub fn delegate_to_domain(record: crate::v25::Delegate) -> temper_engine_domain_
             }
         },
         crate::v25::Delegate::Close => temper_engine_domain_forge_change::Delegate::Close,
+        crate::v25::Delegate::Finish => temper_engine_domain_forge_change::Delegate::Finish,
     }
 }
 
@@ -3607,6 +4118,9 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Ope
         temper_engine_domain_forge_vocabulary::OpenRefusal::NamePast { bound: field_000000 } => crate::v25::OpenRefusal::NamePast(crate::v25::NamePast {
             bound: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::OpenRefusal::CopyRef { branch: field_000000 } => crate::v25::OpenRefusal::CopyRef(crate::v25::CopyRef {
+            branch: field_000000.clone()
+        }),
     }
 }
 
@@ -3627,6 +4141,12 @@ pub fn open_refusal_to_domain(record: crate::v25::OpenRefusal) -> Result<temper_
             let crate::v25::NamePast { bound: field_000000 } = held;
             temper_engine_domain_forge_vocabulary::OpenRefusal::NamePast {
                 bound: field_000000
+            }
+        },
+        crate::v25::OpenRefusal::CopyRef(held) => {
+            let crate::v25::CopyRef { branch: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::OpenRefusal::CopyRef {
+                branch: field_000000
             }
         },
     })
@@ -3696,6 +4216,64 @@ pub fn work_outcome_to_domain(record: crate::v25::WorkOutcome) -> temper_engine_
     }
 }
 
+#[must_use]
+pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::LandRefusal) -> crate::v25::LandRefusal {
+    match value {
+        temper_engine_domain_forge_vocabulary::LandRefusal::NoCopy => crate::v25::LandRefusal::NoCopy,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Ended => crate::v25::LandRefusal::Ended,
+        temper_engine_domain_forge_vocabulary::LandRefusal::NotRequester { person: field_000000 } => crate::v25::LandRefusal::NotRequester(crate::v25::OfferRequester {
+            person: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::NoOffer => crate::v25::LandRefusal::NoOffer,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Superseded { newest: field_000000 } => crate::v25::LandRefusal::Superseded(crate::v25::SupersededOffer {
+            newest: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::Retired => crate::v25::LandRefusal::Retired,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Landed => crate::v25::LandRefusal::Landed,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Busy { change: field_000000 } => crate::v25::LandRefusal::Busy(crate::v25::CopyBusy {
+            change: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::HeadMoved { change: field_000000 } => crate::v25::LandRefusal::HeadMoved(crate::v25::CopyBusy {
+            change: *field_000000
+        }),
+    }
+}
+
+#[must_use]
+pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_domain_forge_vocabulary::LandRefusal {
+    match record {
+        crate::v25::LandRefusal::NoCopy => temper_engine_domain_forge_vocabulary::LandRefusal::NoCopy,
+        crate::v25::LandRefusal::Ended => temper_engine_domain_forge_vocabulary::LandRefusal::Ended,
+        crate::v25::LandRefusal::NotRequester(held) => {
+            let crate::v25::OfferRequester { person: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::NotRequester {
+                person: field_000000
+            }
+        },
+        crate::v25::LandRefusal::NoOffer => temper_engine_domain_forge_vocabulary::LandRefusal::NoOffer,
+        crate::v25::LandRefusal::Superseded(held) => {
+            let crate::v25::SupersededOffer { newest: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Superseded {
+                newest: field_000000
+            }
+        },
+        crate::v25::LandRefusal::Retired => temper_engine_domain_forge_vocabulary::LandRefusal::Retired,
+        crate::v25::LandRefusal::Landed => temper_engine_domain_forge_vocabulary::LandRefusal::Landed,
+        crate::v25::LandRefusal::Busy(held) => {
+            let crate::v25::CopyBusy { change: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Busy {
+                change: field_000000
+            }
+        },
+        crate::v25::LandRefusal::HeadMoved(held) => {
+            let crate::v25::CopyBusy { change: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::HeadMoved {
+                change: field_000000
+            }
+        },
+    }
+}
+
 pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabulary::ApplicationOutcome) -> Result<crate::v25::ApplicationOutcome, crate::v25::Problem> {
     Ok(match value {
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::Adopted(held) => crate::v25::ApplicationOutcome::Adopted(application_adopted_to_record(held)),
@@ -3715,6 +4293,14 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
         }),
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::OpenRefused(held) => crate::v25::ApplicationOutcome::OpenRefused(crate::v25::OpenRefused { reason: open_refusal_to_record(held) }),
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::Work(held) => crate::v25::ApplicationOutcome::Work(crate::v25::WorkAnswer { outcome: work_outcome_to_record(held)? }),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferLanding { task: field_000000 } => crate::v25::ApplicationOutcome::OfferLanding(crate::v25::OfferLanding {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::LandRefused { task: field_000000, offer: field_000001, reason: field_000002 } => crate::v25::ApplicationOutcome::LandRefused(crate::v25::LandRefused {
+            task: *field_000000,
+            offer: *field_000001,
+            reason: land_refusal_to_record(field_000002)
+        }),
     })
 }
 
@@ -3755,6 +4341,20 @@ pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, con
             let crate::v25::WorkAnswer { outcome: held } = held;
             work_outcome_to_domain(held)
         }),
+        crate::v25::ApplicationOutcome::OfferLanding(held) => {
+            let crate::v25::OfferLanding { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferLanding {
+                task: field_000000
+            }
+        },
+        crate::v25::ApplicationOutcome::LandRefused(held) => {
+            let crate::v25::LandRefused { task: field_000000, offer: field_000001, reason: field_000002 } = held;
+            temper_engine_domain_forge_vocabulary::ApplicationOutcome::LandRefused {
+                task: field_000000,
+                offer: field_000001,
+                reason: land_refusal_to_domain(field_000002)
+            }
+        },
     })
 }
 
@@ -6371,7 +6971,7 @@ pub fn repair_settings_to_domain(record: crate::v25::RepairSettings) -> temper_e
 }
 
 pub fn project_landing_to_record(value: &temper_engine_domain_forge_vocabulary::settings::ProjectLanding) -> Result<crate::v25::ProjectLanding, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::settings::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, merge_job: field_000004, close_job: field_000005, landing_attempts: field_000006, check_timeout_ms: field_000007, gate_retries: field_000008, gate_timeout_ms: field_000009, tier_retries: field_000010, verification_bound_ms: field_000011, wait: field_000012, repairs: field_000013, flakes: field_000014, hook_timeout_max_seconds: field_000015, temper_dir_sign_off: field_000016 } = value;
+    let temper_engine_domain_forge_vocabulary::settings::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, merge_job: field_000004, close_job: field_000005, landing_attempts: field_000006, check_timeout_ms: field_000007, gate_retries: field_000008, gate_timeout_ms: field_000009, tier_retries: field_000010, verification_bound_ms: field_000011, wait: field_000012, repairs: field_000013, flakes: field_000014, hook_timeout_max_seconds: field_000015, temper_dir_sign_off: field_000016, copy_idle_ask_seconds: field_000017, live_copies_per_person: field_000018 } = value;
     Ok(crate::v25::ProjectLanding {
         by: settings_landing_way_to_record(field_000000),
         batch: *field_000001,
@@ -6419,13 +7019,15 @@ pub fn project_landing_to_record(value: &temper_engine_domain_forge_vocabulary::
             None => None,
         },
         hook_timeout_max_seconds: *field_000015,
-        temper_dir_sign_off: *field_000016
+        temper_dir_sign_off: *field_000016,
+        copy_idle_ask_seconds: *field_000017,
+        live_copies_per_person: *field_000018
     })
 }
 
 #[must_use]
 pub fn project_landing_to_domain(record: crate::v25::ProjectLanding) -> temper_engine_domain_forge_vocabulary::settings::ProjectLanding {
-    let crate::v25::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, merge_job: field_000004, close_job: field_000005, landing_attempts: field_000006, check_timeout_ms: field_000007, gate_retries: field_000008, gate_timeout_ms: field_000009, tier_retries: field_000010, verification_bound_ms: field_000011, wait: field_000012, repairs: field_000013, flakes: field_000014, hook_timeout_max_seconds: field_000015, temper_dir_sign_off: field_000016 } = record;
+    let crate::v25::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, merge_job: field_000004, close_job: field_000005, landing_attempts: field_000006, check_timeout_ms: field_000007, gate_retries: field_000008, gate_timeout_ms: field_000009, tier_retries: field_000010, verification_bound_ms: field_000011, wait: field_000012, repairs: field_000013, flakes: field_000014, hook_timeout_max_seconds: field_000015, temper_dir_sign_off: field_000016, copy_idle_ask_seconds: field_000017, live_copies_per_person: field_000018 } = record;
     temper_engine_domain_forge_vocabulary::settings::ProjectLanding {
         by: settings_landing_way_to_domain(field_000000),
         batch: field_000001,
@@ -6473,7 +7075,9 @@ pub fn project_landing_to_domain(record: crate::v25::ProjectLanding) -> temper_e
             None => None,
         },
         hook_timeout_max_seconds: field_000015,
-        temper_dir_sign_off: field_000016
+        temper_dir_sign_off: field_000016,
+        copy_idle_ask_seconds: field_000017,
+        live_copies_per_person: field_000018
     }
 }
 
@@ -9613,6 +10217,9 @@ pub fn topic_to_record(value: &temper_engine_domain_forge_vocabulary::Topic) -> 
         temper_engine_domain_forge_vocabulary::Topic::Findings { project: field_000000 } => crate::v25::Topic::Findings(crate::v25::FindingsTopic {
             project: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::Topic::Copy { holder: field_000000 } => crate::v25::Topic::Copy(crate::v25::CopyTopic {
+            holder: *field_000000
+        }),
     }
 }
 
@@ -9653,15 +10260,28 @@ pub fn topic_to_domain(record: crate::v25::Topic) -> temper_engine_domain_forge_
                 project: field_000000
             }
         },
+        crate::v25::Topic::Copy(held) => {
+            let crate::v25::CopyTopic { holder: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::Topic::Copy {
+                holder: field_000000
+            }
+        },
     }
 }
 
 #[must_use]
 pub fn change_source_to_record(value: &temper_engine_domain_forge_vocabulary::ChangeSource) -> crate::v25::ChangeSource {
-    let temper_engine_domain_forge_vocabulary::ChangeSource { branch: field_000000, at: field_000001 } = value;
+    let temper_engine_domain_forge_vocabulary::ChangeSource { branch: field_000000, at: field_000001, finish: field_000002 } = value;
     crate::v25::ChangeSource {
         branch: field_000000.clone(),
         at: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        finish: match field_000002 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
@@ -9673,10 +10293,17 @@ pub fn change_source_to_record(value: &temper_engine_domain_forge_vocabulary::Ch
 
 #[must_use]
 pub fn change_source_to_domain(record: crate::v25::ChangeSource) -> temper_engine_domain_forge_vocabulary::ChangeSource {
-    let crate::v25::ChangeSource { branch: field_000000, at: field_000001 } = record;
+    let crate::v25::ChangeSource { branch: field_000000, at: field_000001, finish: field_000002 } = record;
     temper_engine_domain_forge_vocabulary::ChangeSource {
         branch: field_000000,
         at: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        finish: match field_000002 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
@@ -10561,6 +11188,34 @@ pub fn ci_recheck_to_domain(record: crate::v25::CiRecheck) -> temper_engine_doma
     }
 }
 
+#[must_use]
+pub fn copy_update_to_record(value: &temper_engine_domain_forge_vocabulary::CopyUpdate) -> crate::v25::CopyUpdate {
+    let temper_engine_domain_forge_vocabulary::CopyUpdate { holder: field_000000, number: field_000001, head: field_000002, commit: field_000003, base: field_000004, hook: field_000005, readback: field_000006 } = value;
+    crate::v25::CopyUpdate {
+        holder: *field_000000,
+        number: *field_000001,
+        head: *field_000002,
+        commit: *field_000003,
+        base: *field_000004,
+        hook: *field_000005,
+        readback: *field_000006
+    }
+}
+
+#[must_use]
+pub fn copy_update_to_domain(record: crate::v25::CopyUpdate) -> temper_engine_domain_forge_vocabulary::CopyUpdate {
+    let crate::v25::CopyUpdate { holder: field_000000, number: field_000001, head: field_000002, commit: field_000003, base: field_000004, hook: field_000005, readback: field_000006 } = record;
+    temper_engine_domain_forge_vocabulary::CopyUpdate {
+        holder: field_000000,
+        number: field_000001,
+        head: field_000002,
+        commit: field_000003,
+        base: field_000004,
+        hook: field_000005,
+        readback: field_000006
+    }
+}
+
 pub fn subscriber_to_record(value: &temper_engine_domain_forge_vocabulary::Subscriber) -> Result<crate::v25::Subscriber, crate::v25::Problem> {
     let temper_engine_domain_forge_vocabulary::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005 } = value;
     Ok(crate::v25::Subscriber {
@@ -11223,7 +11878,7 @@ pub fn sized_value_to_domain(record: crate::v25::SizedValue, context: &crate::re
 #[must_use]
 pub fn setting_edit_to_record(value: &temper_engine_domain_forge_vocabulary::settings::Edit) -> crate::v25::SettingEdit {
     match value {
-        temper_engine_domain_forge_vocabulary::settings::Edit::Set(held) => crate::v25::SettingEdit::Set(sized_value_to_record(held)),
+        temper_engine_domain_forge_vocabulary::settings::Edit::Set(held) => crate::v25::SettingEdit::Set(Box::new(sized_value_to_record(held))),
         temper_engine_domain_forge_vocabulary::settings::Edit::Remove => crate::v25::SettingEdit::Remove,
         temper_engine_domain_forge_vocabulary::settings::Edit::Reset => crate::v25::SettingEdit::Reset,
     }
@@ -11231,7 +11886,7 @@ pub fn setting_edit_to_record(value: &temper_engine_domain_forge_vocabulary::set
 
 pub fn setting_edit_to_domain(record: crate::v25::SettingEdit, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::settings::Edit, crate::v25::Problem> {
     Ok(match record {
-        crate::v25::SettingEdit::Set(held) => temper_engine_domain_forge_vocabulary::settings::Edit::Set(sized_value_to_domain(held, context)?),
+        crate::v25::SettingEdit::Set(held) => temper_engine_domain_forge_vocabulary::settings::Edit::Set(sized_value_to_domain(*held, context)?),
         crate::v25::SettingEdit::Remove => temper_engine_domain_forge_vocabulary::settings::Edit::Remove,
         crate::v25::SettingEdit::Reset => temper_engine_domain_forge_vocabulary::settings::Edit::Reset,
     })
@@ -11841,24 +12496,106 @@ pub fn write_state_to_domain(record: crate::v25::WriteState) -> temper_engine_do
 }
 
 #[must_use]
+pub fn offer_facts_to_record(value: &temper_engine_domain_forge_vocabulary::OfferFacts) -> crate::v25::OfferFacts {
+    let temper_engine_domain_forge_vocabulary::OfferFacts { title: field_000000, body: field_000001, finish: field_000002 } = value;
+    crate::v25::OfferFacts {
+        title: field_000000.clone(),
+        body: field_000001.clone(),
+        finish: finish_hook_to_record(field_000002)
+    }
+}
+
+#[must_use]
+pub fn offer_facts_to_domain(record: crate::v25::OfferFacts) -> temper_engine_domain_forge_vocabulary::OfferFacts {
+    let crate::v25::OfferFacts { title: field_000000, body: field_000001, finish: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::OfferFacts {
+        title: field_000000,
+        body: field_000001,
+        finish: finish_hook_to_domain(field_000002)
+    }
+}
+
+#[must_use]
+pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyWrite) -> crate::v25::CopyWrite {
+    match value {
+        temper_engine_domain_forge_vocabulary::CopyWrite::Offer { base: field_000000, facts: field_000001, repairs: field_000002 } => crate::v25::CopyWrite::Offer(crate::v25::CopyWriteOffer {
+            base: *field_000000,
+            facts: offer_facts_to_record(field_000001),
+            repairs: match field_000002 {
+                Some(item) => {
+                    let converted = copy_repair_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
+        temper_engine_domain_forge_vocabulary::CopyWrite::Rewind { from: field_000000, onto: field_000001 } => crate::v25::CopyWrite::Rewind(crate::v25::CopyReplay {
+            from: *field_000000,
+            onto: *field_000001
+        }),
+    }
+}
+
+#[must_use]
+pub fn copy_write_to_domain(record: crate::v25::CopyWrite) -> temper_engine_domain_forge_vocabulary::CopyWrite {
+    match record {
+        crate::v25::CopyWrite::Offer(held) => {
+            let crate::v25::CopyWriteOffer { base: field_000000, facts: field_000001, repairs: field_000002 } = held;
+            temper_engine_domain_forge_vocabulary::CopyWrite::Offer {
+                base: field_000000,
+                facts: offer_facts_to_domain(field_000001),
+                repairs: match field_000002 {
+                    Some(item) => {
+                        let converted = copy_repair_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
+            }
+        },
+        crate::v25::CopyWrite::Rewind(held) => {
+            let crate::v25::CopyReplay { from: field_000000, onto: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::CopyWrite::Rewind {
+                from: field_000000,
+                onto: field_000001
+            }
+        },
+    }
+}
+
+#[must_use]
 pub fn written_to_record(value: &temper_engine_domain_forge_vocabulary::writes::Written) -> crate::v25::Written {
-    let temper_engine_domain_forge_vocabulary::writes::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003 } = value;
+    let temper_engine_domain_forge_vocabulary::writes::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003, copy: field_000004 } = value;
     crate::v25::Written {
         order: *field_000000,
         operation: written_operation_to_record(field_000001),
         sender: write_sender_to_record(field_000002),
-        state: write_state_to_record(field_000003)
+        state: write_state_to_record(field_000003),
+        copy: match field_000004 {
+            Some(item) => {
+                let converted = copy_write_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn written_to_domain(record: crate::v25::Written) -> temper_engine_domain_forge_vocabulary::writes::Written {
-    let crate::v25::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003 } = record;
+    let crate::v25::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003, copy: field_000004 } = record;
     temper_engine_domain_forge_vocabulary::writes::Written {
         order: field_000000,
         operation: written_operation_to_domain(field_000001),
         sender: write_sender_to_domain(field_000002),
-        state: write_state_to_domain(field_000003)
+        state: write_state_to_domain(field_000003),
+        copy: match field_000004 {
+            Some(item) => {
+                let converted = Box::new(copy_write_to_domain(item));
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

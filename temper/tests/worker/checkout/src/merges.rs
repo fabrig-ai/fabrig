@@ -178,6 +178,9 @@ impl World {
                     | Request::Released { .. }) => {
                         assert!(terminal.replace(answer).is_none(), "one terminal per caller operation");
                     }
+                    Request::PreMerge { .. } | Request::PreMergeNote { .. } => {
+                        panic!("ordinary prepares never probe a hook")
+                    }
                     Request::Results { .. } | Request::ResultsEnd { .. } | Request::Cancel { .. } => {
                         panic!("these scenarios have no outstanding cancellation")
                     }
@@ -270,6 +273,8 @@ impl World {
             | Request::Pushed { .. }
             | Request::Saved { .. }
             | Request::Released { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Io { .. }
             | Request::Cancel { .. }) => panic!("push/save terminal: {other:?}"),
         }
@@ -281,6 +286,8 @@ fn merge_spec(world: &World, case: Case) -> Spec {
         rerun: None,
         key: b"merge".as_slice().into(),
         repositories: Box::new([Repository {
+            copy: false,
+            offer: None,
             admit: false,
             prefixes: Box::new([]),
             save: Some(b"saved".as_slice().into()),
@@ -310,7 +317,7 @@ pub fn run(seed: u64, case: Case, facts: u32) -> Report {
     let mut world = World::new(seed, case, facts);
     let spec = merge_spec(&world, case);
     world.forge.moves();
-    let Request::Prepared { prepared: Prepared::Ready { workspace, conflicts }, .. } =
+    let Request::Prepared { prepared: Prepared::Ready { replayed: _, workspace, conflicts }, .. } =
         world.finish(Event::Prepare { client: Token::new(9), spec }, false)
     else {
         panic!("prepared")
@@ -415,6 +422,8 @@ pub enum PinCase {
 pub fn replaced_pin(case: PinCase) {
     let mut world = World::new(73, Case::Clean, 64);
     let repository = || Repository {
+        copy: false,
+        offer: None,
         admit: false,
         prefixes: Box::new([]),
         name: b"temper".as_slice().into(),
@@ -531,6 +540,8 @@ pub fn resolution_conflict(pushed: bool) {
         rerun: None,
         key: b"resolution".as_slice().into(),
         repositories: Box::new([Repository {
+            copy: false,
+            offer: None,
             admit: false,
             save: None,
             git: None,
@@ -549,7 +560,7 @@ pub fn resolution_conflict(pushed: bool) {
     };
     world.forge.moves();
     let ready = world.finish(Event::Prepare { client: Token::new(9), spec }, false);
-    let Request::Prepared { prepared: Prepared::Ready { workspace, conflicts }, .. } = ready else {
+    let Request::Prepared { prepared: Prepared::Ready { replayed: _, workspace, conflicts }, .. } = ready else {
         panic!("resolution ready with conflicts: {ready:?}")
     };
     assert_eq!(&*conflicts, &[Conflicts { repository: 0, files: Box::new([b"code".as_slice().into()]), cut: false }]);
@@ -630,7 +641,7 @@ pub fn refuse_past_the_bound() {
     let mut world = World::with_extra_conflicts(SEED, case, 64, EXTRA_CONFLICTS);
     let spec = merge_spec(&world, case);
     let prepared = world.finish(Event::Prepare { client: CLIENT, spec }, false);
-    let Request::Prepared { client, prepared: Prepared::Ready { workspace, conflicts } } = prepared else {
+    let Request::Prepared { client, prepared: Prepared::Ready { replayed: _, workspace, conflicts } } = prepared else {
         panic!("merge ready: {prepared:?}")
     };
     assert_eq!(client, CLIENT);
@@ -741,6 +752,8 @@ fn resume_saved_work(world: &mut World, workspace: Token) {
         rerun: None,
         key: b"merge".as_slice().into(),
         repositories: Box::new([Repository {
+            copy: false,
+            offer: None,
             admit: false,
             prefixes: Box::new([]),
             name: b"temper".as_slice().into(),
@@ -782,6 +795,8 @@ pub fn retry_existing_change(movement: Option<bool>, ambiguous: bool) {
         rerun: None,
         key: b"retry".as_slice().into(),
         repositories: Box::new([Repository {
+            copy: false,
+            offer: None,
             admit: false,
             prefixes: Box::new([]),
             save: Some(b"saved".as_slice().into()),
@@ -860,6 +875,8 @@ fn heads_spec(heads: &[u64]) -> Spec {
         rerun: None,
         key: b"heads".as_slice().into(),
         repositories: Box::new([Repository {
+            copy: false,
+            offer: None,
             admit: false,
             prefixes: Box::new([]),
             name: b"temper".as_slice().into(),
@@ -886,7 +903,7 @@ fn prepare_heads(world: &mut World, heads: &[u64]) -> (Token, Vec<u8>) {
 }
 
 fn prepare_single(world: &mut World, spec: Spec) -> (Token, Vec<u8>) {
-    let Request::Prepared { prepared: Prepared::Ready { workspace, conflicts }, .. } =
+    let Request::Prepared { prepared: Prepared::Ready { replayed: _, workspace, conflicts }, .. } =
         world.finish(Event::Prepare { client: Token::new(9), spec }, false)
     else {
         panic!("single repository prepared")
@@ -1020,6 +1037,8 @@ pub fn goal_later_run(case: Case) {
         rerun: None,
         key: b"goal".as_slice().into(),
         repositories: Box::new([Repository {
+            copy: false,
+            offer: None,
             admit: false,
             prefixes: Box::new([]),
             name: b"temper".as_slice().into(),
@@ -1036,7 +1055,7 @@ pub fn goal_later_run(case: Case) {
             save: Some(b"saved".as_slice().into()),
         }]),
     };
-    let Request::Prepared { prepared: Prepared::Ready { workspace, conflicts }, .. } =
+    let Request::Prepared { prepared: Prepared::Ready { replayed: _, workspace, conflicts }, .. } =
         world.finish(Event::Prepare { client: Token::new(9), spec }, false)
     else {
         panic!("goal start prepared")
@@ -1133,6 +1152,8 @@ fn design_spec(tip: u64) -> Spec {
         rerun: None,
         key: b"design".as_slice().into(),
         repositories: Box::new([Repository {
+            copy: false,
+            offer: None,
             admit: false,
             prefixes: Box::new([]),
             name: b"temper".as_slice().into(),

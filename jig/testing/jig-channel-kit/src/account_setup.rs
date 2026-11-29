@@ -220,26 +220,7 @@ impl Setup {
                     return Ok(());
                 };
                 if let c::Ask::Create { tasks, .. } = &mut ask {
-                    let task = tasks.get_mut(0).ok_or("chat")?;
-                    if matches!(story, Story::ApplicationGeneration) {
-                        task.spec.parameters = skein_lib::List::with_capacity(1);
-                        task.spec
-                            .parameters
-                            .push(c::Parameter::Resource { name: 1, connector: 1, resource: 1 })
-                            .map_err(|why| format!("bounded fixture value: {why:?}"))?;
-                    }
-                    if matches!(story, Story::Providers) {
-                        let mut subagents = skein_lib::List::with_capacity(1);
-                        subagents
-                            .push(c::ModelEffort { model: text(b"other")?, effort: None, speed: None })
-                            .map_err(|why| format!("bounded fixture value: {why:?}"))?;
-                        task.llm = Some(c::LlmChoice {
-                            later: None,
-                            account: None,
-                            main: c::ModelEffort { model: text(b"fake")?, effort: None, speed: None },
-                            subagents,
-                        });
-                    }
+                    prepare_chat(tasks.get_mut(0).ok_or("chat")?, story)?;
                 }
                 (*to, *key, ask)
             }
@@ -294,6 +275,34 @@ fn key(number: u64) -> Key {
 
 fn text(value: &[u8]) -> Result<c::Text, String> {
     c::Text::new(value.into(), 512).map_err(|why| format!("bounded fixture value: {why:?}"))
+}
+
+fn prepare_chat(task: &mut c::NewTask, story: Story) -> Result<(), String> {
+    // Only the live conversation views need the conversation flag. The other
+    // result-ended scripts drive ordinary Finite runs through to finish.
+    if task.flags.ended_by == c::EndedBy::Result && !matches!(story, Story::Facts | Story::Input) {
+        task.flags.conversation = false;
+    }
+    if matches!(story, Story::ApplicationGeneration) {
+        task.spec.parameters = skein_lib::List::with_capacity(1);
+        task.spec
+            .parameters
+            .push(c::Parameter::Resource { name: 1, connector: 1, resource: 1 })
+            .map_err(|why| format!("bounded fixture value: {why:?}"))?;
+    }
+    if matches!(story, Story::Providers) {
+        let mut subagents = skein_lib::List::with_capacity(1);
+        subagents
+            .push(c::ModelEffort { model: text(b"other")?, effort: None, speed: None })
+            .map_err(|why| format!("bounded fixture value: {why:?}"))?;
+        task.llm = Some(c::LlmChoice {
+            later: None,
+            account: None,
+            main: c::ModelEffort { model: text(b"fake")?, effort: None, speed: None },
+            subagents,
+        });
+    }
+    Ok(())
 }
 
 fn observe(

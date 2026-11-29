@@ -65,6 +65,7 @@ fn repository_to_domain(repository: v1::Repository) -> worker::Repository {
         account: repository.account,
         save: repository.save,
         admit: repository.admit,
+        copy: repository.copy,
     }
 }
 
@@ -94,6 +95,7 @@ fn qualified_name(remote: &[u8], name: &[u8]) -> Option<Box<str>> {
 #[must_use]
 pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
     worker::JobSpec {
+        finish: None,
         command: spec.command,
         request: spec.request,
         refusal: spec.refusal,
@@ -116,6 +118,23 @@ pub fn workspace(items: Option<&v1::Items>) -> Assigned {
     }
 }
 
+pub(crate) fn offer_title_to_record(bytes: &[u8]) -> Box<[u8]> {
+    offer_words(bytes, v1::CEILINGS.offer_facts_title)
+}
+
+pub(crate) fn offer_body_to_record(bytes: &[u8]) -> Box<[u8]> {
+    offer_words(bytes, v1::CEILINGS.offer_facts_body)
+}
+
+#[expect(clippy::disallowed_methods, reason = "take only the valid UTF-8 prefix of a delivery field")]
+fn offer_words(bytes: &[u8], limit: u32) -> Box<[u8]> {
+    let bytes = match core::str::from_utf8(bytes) {
+        Ok(text) => text.as_bytes(),
+        Err(error) => bytes.get(..error.valid_up_to()).expect("valid prefix within the field"),
+    };
+    Box::from(skein_lib::bytes::utf8_prefix(bytes, skein_lib::usize_of(limit)))
+}
+
 /// What a run left and saved, field for field under the payload's ceilings.
 #[must_use]
 pub fn work(work: &worker::Work) -> (v1::Left, Option<v1::Saved>) {
@@ -123,7 +142,25 @@ pub fn work(work: &worker::Work) -> (v1::Left, Option<v1::Saved>) {
     for head in &work.landed {
         landed.push(worker_wire::landed_to_record(head)).expect("one head per repository");
     }
-    let left = v1::Left { landed };
+    let replay_count = u32::try_from(work.replayed.len()).expect("bounded repositories");
+    let mut replayed = List::with_capacity(replay_count);
+    let reserved = v1::Left::ENCODED_AT_ZERO
+        .saturating_add(u64::from(landed.len()).saturating_mul(v1::Landed::ENCODED_AT_ZERO))
+        .saturating_add(u64::from(replay_count).saturating_mul(v1::Replayed::ENCODED_AT_ZERO));
+    let mut room = u64::from(temper_protocol_worker_wire::LEFT_BYTES)
+        .checked_sub(reserved)
+        .expect("the fixed fields of Left fit its envelope");
+    for row in &work.replayed {
+        let mut files = List::with_capacity(u32::try_from(row.conflicts.len()).expect("bounded conflicts"));
+        for path in &row.conflicts {
+            let bytes = v1::Files::ENCODED_AT_ZERO.saturating_add(skein_lib::len_u64(path.len()));
+            let Some(left) = room.checked_sub(bytes) else { break };
+            room = left;
+            files.push(path.clone()).expect("room for each conflict path");
+        }
+        replayed.push(v1::Replayed { tag: row.tag, conflicts: v1::Files { files } }).expect("one row per replay");
+    }
+    let left = v1::Left { landed, replayed };
     let saved = match &work.saved {
         Some(rows) => {
             let mut repositories = List::with_capacity(u32::try_from(rows.len()).expect("bounded repositories"));
@@ -225,8 +262,77 @@ pub fn value(identity: &v1::Identity) -> Option<crate::identities::Value> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn replay_reports_keep_each_tag_and_only_whole_paths_within_left() {
+        use temper_protocol_worker_wire::{self as payload, v1::Record};
+        // With these fields, 65,536 - (8 + 41 + 2*12) bytes remain for paths;
+        // each one puts 4 bytes of length before its 255 bytes.
+        const PATH_COUNT: u32 = 512;
+        const PATH_BYTES: usize = 255;
+        const FIT: usize = 252;
+        let mut conflicts = List::with_capacity(PATH_COUNT);
+        for index in 0..PATH_COUNT {
+            let mut name = [b'x'; PATH_BYTES];
+            let digits = skein_lib::Decimal::of(u64::from(index));
+            let bytes = digits.as_bytes();
+            for (slot, byte) in name.iter_mut().zip(bytes) {
+                *slot = *byte;
+            }
+            conflicts.push(name.as_slice().into()).expect("one path per index");
+        }
+        let first = worker::Replayed { tag: 17, conflicts: conflicts.into_boxed() };
+        let second = worker::Replayed { tag: 28, conflicts: first.conflicts.clone() };
+        let work = worker::Work {
+            landed: Box::new([worker::Landed { tag: 39, commit: [3; 32], checked: true }]),
+            replayed: Box::new([first, second]),
+            saved: None,
+        };
+        let (left, _) = super::work(&work);
+        let bytes = payload::left(&left);
+        assert!(bytes.len() <= skein_lib::usize_of(payload::LEFT_BYTES));
+        let decoded = v1::Left::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("report decodes");
+        let rows = decoded.replayed.into_boxed();
+        let [first, second] = rows.as_ref() else { panic!("a row for each replay") };
+        assert_eq!((first.tag, second.tag), (17, 28));
+        assert_eq!(first.conflicts.files.as_slice(), &work.replayed[0].conflicts[..FIT]);
+        assert!(second.conflicts.files.is_empty());
+    }
+
+    #[test]
+    fn offer_words_stop_before_a_character_that_crosses_either_bound() {
+        use temper_protocol_worker_wire::{self as payload, v1::Record};
+        let mut title = "t".repeat(skein_lib::usize_of(v1::CEILINGS.offer_facts_title) - 1);
+        let mut body = "b".repeat(skein_lib::usize_of(v1::CEILINGS.offer_facts_body) - 1);
+        let title_len = title.len();
+        let body_len = body.len();
+        title.push('é');
+        body.push('é');
+        let ask = worker::Ask::Admit {
+            tag: 17,
+            branch: b"offer".as_slice().into(),
+            expected: Some([2; 32]),
+            commit: [3; 32],
+            rewind: false,
+            offer: Some(worker::OfferFacts {
+                title: title.as_bytes().into(),
+                body: body.as_bytes().into(),
+                finish: worker::FinishHook::Same,
+            }),
+        };
+        let record = worker_wire::ask_to_record(&ask).expect("bounded ask");
+        let bytes = payload::ask(&record);
+        let v1::Ask::Admit(v1::Admit { offer: Some(facts), .. }) =
+            v1::Ask::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("ask decodes")
+        else {
+            panic!("offer ask")
+        };
+        assert_eq!(&*facts.title, &title.as_bytes()[..title_len]);
+        assert_eq!(&*facts.body, &body.as_bytes()[..body_len]);
+    }
+
     fn items_with_access(access: v1::Access) -> v1::Items {
         let repository = v1::Repository {
+            copy: false,
             admit: false,
             tag: 7,
             name: b"work".as_slice().into(),
@@ -247,6 +353,7 @@ mod tests {
     fn writable_access_carries_the_tasks_own_delivery_to_the_domain() {
         for delivered in [None, Some([7; 32])] {
             let access = v1::Access::Writable(v1::Writable {
+                offer: None,
                 push: b"change/7".as_slice().into(),
                 expected: None,
                 landing: None,
@@ -259,6 +366,7 @@ mod tests {
             assert_eq!(
                 translated.repositories.first().expect("repository").access,
                 temper_worker_domain::wire::Access::Writable {
+                    offer: None,
                     push: b"change/7".as_slice().into(),
                     expected: None,
                     landing: None,
@@ -273,6 +381,7 @@ mod tests {
     fn a_named_pin_reaches_the_workers_workspace_items() {
         for pin in [None, Some([8; 32])] {
             let access = v1::Access::Writable(v1::Writable {
+                offer: None,
                 push: b"change/7".as_slice().into(),
                 expected: None,
                 landing: None,
@@ -285,6 +394,7 @@ mod tests {
             assert_eq!(
                 translated.repositories.first().expect("repository").access,
                 temper_worker_domain::wire::Access::Writable {
+                    offer: None,
                     push: b"change/7".as_slice().into(),
                     expected: None,
                     landing: None,

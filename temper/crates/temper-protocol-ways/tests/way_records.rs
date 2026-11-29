@@ -51,6 +51,7 @@ gates = ["review"]
 fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
     let mut value = WayChange {
         into: Into::Parent,
+        handed: false,
         producer: Some(GateCharter { name: b"fast-build".as_slice().into(), scope: CharterScope::Composed }),
         producer_llm: None,
         priority: None,
@@ -118,6 +119,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
     let branch = WayChange {
         into: Into::Base,
         producer: None,
+        handed: false,
         producer_llm: None,
         priority: None,
         share: None,
@@ -225,6 +227,23 @@ fn change_record_roles_refuse_later() {
         assert_eq!(faults[0].line, line);
         assert_eq!(faults[0].why.as_ref(), b"`later`: a change's producer or gate takes one choice");
     }
+}
+
+#[test]
+fn handed_change_round_trips_without_a_producer() {
+    let bare = b"into = \"base\"\nquestions = \"up\"\ngates = []\nrules = []\n";
+    let landing = b"\n[landing]\nci = true\nup_to_date = true\napprovals = []\n";
+    let old = [bare.as_slice(), landing].concat();
+    let mut value = read_change(&old).unwrap();
+    assert!(!value.handed);
+    value.handed = true;
+    assert!(value.producer.is_none());
+    let text = write_change(&value);
+    assert_eq!(text.as_ref(), [bare.as_slice(), b"handed = true\n", landing].concat());
+    assert_eq!(read_change(&text), Ok(value));
+    let conflict = [b"handed = true\n".as_slice(), EXAMPLE].concat();
+    let faults = read_change(&conflict).unwrap_err();
+    assert!(faults.iter().any(|fault| fault.why.as_ref() == b"`producer`: a handed change has no producer charter"));
 }
 
 #[test]
@@ -418,10 +437,11 @@ mod fuzzy {
     }
 
     fn change(rng: &mut Rng) -> WayChange {
-        let into = pick(rng, &[Into::Parent, Into::Base]);
+        let handed = rng.chance(300);
+        let into = if handed { Into::Base } else { pick(rng, &[Into::Parent, Into::Base]) };
         let questions = pick(rng, &[Questions::Up, Questions::None]);
-        let producer =
-            rng.chance(500).then(|| GateCharter { name: b"a-producer".as_slice().into(), scope: pick(rng, &SCOPES) });
+        let producer = (!handed && rng.chance(500))
+            .then(|| GateCharter { name: b"a-producer".as_slice().into(), scope: pick(rng, &SCOPES) });
         let producer_llm = (producer.is_some() && rng.chance(500)).then(|| models(rng));
         let landing = ResolvedLanding { ci: rng.chance(500), up_to_date: rng.chance(500), approvals: approvals(rng) };
         let default_count = rng.below(9);
@@ -456,7 +476,7 @@ mod fuzzy {
             .collect();
         let priority = (producer.is_some() && rng.chance(500)).then(|| u32::try_from(rng.below(1_u64 << 32)).unwrap());
         let share = rng.chance(500).then(|| share(rng));
-        WayChange { into, producer, producer_llm, questions, landing, gates, rules, priority, share }
+        WayChange { into, producer, producer_llm, handed, questions, landing, gates, rules, priority, share }
     }
 
     fn share(rng: &mut Rng) -> Share {

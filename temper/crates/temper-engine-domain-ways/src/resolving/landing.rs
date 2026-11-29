@@ -3,8 +3,8 @@ use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Approval, Defaults, Executor, Freshness, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate,
-    WayLlm, WayRule,
+    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe, ResolvedLanding,
+    WayChange, WayGate, WayLlm, WayRule,
 };
 
 use temper_protocol_ways::{Grant, GrantValue};
@@ -31,12 +31,13 @@ pub(super) fn resolve(
     };
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
     let (producer, producer_llm) = match &row.producer {
-        Some(name) => {
+        Some(Producer::Recipe(name)) => {
             let producer = named(&input.way.tasks, name)?;
             (Some(template::gate_charter(input, producer, input.stock)?), models(producer))
         }
-        None => (None, None),
+        Some(Producer::Handed) | None => (None, None),
     };
+    let handed = row.producer == Some(Producer::Handed);
     let mut gates = List::with_capacity(17);
     if let Some(names) = &row.gates {
         for name in names {
@@ -87,6 +88,7 @@ pub(super) fn resolve(
         into,
         producer,
         producer_llm,
+        handed,
         questions,
         landing,
         gates: gates.into_boxed(),
@@ -131,7 +133,7 @@ pub fn loosens(input: &Resolving<'_>, grant: &Grant) -> Option<Box<[u8]>> {
         None => &stock,
     };
     for recipe in &input.way.tasks {
-        if (recipe.executor != Executor::Change && recipe.holds_branch != Some(true))
+        if (recipe.executor != Executor::Change && recipe.holds != Some(Holding::Branch))
             || recipe.into == Some(Into::Parent)
         {
             continue;

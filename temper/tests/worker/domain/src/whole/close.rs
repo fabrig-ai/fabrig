@@ -121,6 +121,7 @@ fn assign(world: &mut World, head: u64, program: &[u8], find: bool) -> Result<()
             rerun: None,
             hook_timeout_max_seconds: 3600,
             repositories: Box::new([wire::Repository {
+                copy: false,
                 qualified: None,
                 admit: false,
                 tag: 0,
@@ -130,6 +131,7 @@ fn assign(world: &mut World, head: u64, program: &[u8], find: bool) -> Result<()
                 git: None,
                 start: wire::Start::Branch { branch: b"topic".as_slice().into() },
                 access: wire::Access::Writable {
+                    offer: None,
                     push: b"topic".as_slice().into(),
                     landing: Some(b"goal".as_slice().into()),
                     expected: Some(translate::commit(head).raw()),
@@ -141,6 +143,7 @@ fn assign(world: &mut World, head: u64, program: &[u8], find: bool) -> Result<()
             }]),
         }),
         spec: Ok(wire::JobSpec {
+            finish: None,
             command: program.into(),
             request: REQUEST.into(),
             refusal: false,

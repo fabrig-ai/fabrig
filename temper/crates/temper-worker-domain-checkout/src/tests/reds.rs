@@ -15,6 +15,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
     let mut marked = false;
     for _ in 0..32_u32 {
         let done = match &op {
+            Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
             Op::Reds { at, action: Reds::Prepare { wait_ms, rerun_processes } } => {
                 assert!(pinned);
                 assert_eq!(at.repository.as_ref(), b"a");
@@ -45,8 +46,11 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Push { .. }) => panic!("unexpected prepare: {other:?}"),
         };
         match h.one(Event::Done { owner: hold, done }) {
@@ -65,6 +69,8 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Request::Pushed { .. }
             | Request::Saved { .. }
             | Request::Released { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Cancel { .. }) => panic!("prepare survives optional IO failure: {other:?}"),
         }
     }

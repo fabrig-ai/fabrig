@@ -66,6 +66,8 @@ fn released(change: &Change, now: Wall) -> Change {
 
 pub(super) fn facts() -> Facts {
     Facts {
+        copy_holder: None,
+        failed_checks: 0,
         release_blocked: false,
         produced_nothing: None,
         revision: 0,
@@ -86,6 +88,7 @@ pub(super) fn facts() -> Facts {
         pull: Pull::Open { head: HEAD, base: BASE },
         ci: Ci { head: HEAD, status: Status::Passed },
         execution: None,
+        execution_outage: Duration::ZERO,
         base_ci: Ci { head: BASE, status: Status::Passed },
         base_tip: BASE,
         base_read: BASE,
@@ -2705,4 +2708,45 @@ fn temper_dir_is_a_gate_for_both_ways_and_only_the_queue_updates() {
         };
         assert_eq!(decide(&c, &f, &heard()).decision, expected);
     }
+}
+
+#[test]
+fn copy_repair_waits_for_the_holder_and_returns_to_the_same_failure() {
+    let holder = 41;
+    let state = State::WaitingCopy { holder, head: HEAD };
+    let red =
+        Facts { copy_holder: Some(holder), failed_checks: 2, ci: Ci { head: HEAD, status: Status::Failed }, ..facts() };
+    let red_hold = decide(&change(State::Checking { head: HEAD }), &red, &heard());
+    assert_eq!(red_hold.decision, Decision::Hold(Cause::Copy { holder }));
+    let State::Held { was, hold } = &red_hold.change.state else { panic!("copy hold") };
+    assert_eq!(**was, state);
+    assert_eq!(hold.words.as_ref(), b"2 checks failed at 010101010101: task 41 repairs it");
+    let wait = released(&red_hold.change, at(4));
+    assert_eq!(wait.state, state);
+    assert_eq!(decide(&wait, &red, &heard()).decision, Decision::Wait { until: None });
+    assert_eq!(wait.repairs, 0);
+    let ended = Facts { copy_holder: None, ..red };
+    let reading = decide(&wait, &ended, &heard()).change;
+    assert_eq!(decide(&reading, &ended, &heard()).decision, Decision::Delegate(Delegate::Repair(Repair::Ci)));
+}
+
+#[test]
+fn copy_holds_a_counted_review_without_turning_runner_faults_into_repairs() {
+    let holder = 41;
+    let f = Facts { copy_holder: Some(holder), ..facts() };
+    let review = Heard { review_request: Some(HEAD), ..heard() };
+    let outcome = decide(&change(State::Queued { head: HEAD, ready_since: at(1) }), &f, &review);
+    assert_eq!(outcome.decision, Decision::Hold(Cause::Copy { holder }));
+    let State::Held { hold, .. } = outcome.change.state else { panic!("review hold") };
+    assert!(hold.words.starts_with(b"Review requested changes at "));
+    let red = Facts {
+        ci: Ci { head: HEAD, status: Status::Failed },
+        fault: crate::Fault::Runner { reruns: 0 },
+        rerun: true,
+        ..f
+    };
+    assert_eq!(
+        decide(&change(State::Checking { head: HEAD }), &red, &heard()).decision,
+        Decision::Effect(Effect::Rerun { head: HEAD })
+    );
 }

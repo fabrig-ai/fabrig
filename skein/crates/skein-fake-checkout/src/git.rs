@@ -319,6 +319,19 @@ pub fn merge(forge: &impl Remote, checkout: &mut Checkout, at: &[u8], theirs: u6
     let ours_tree = forge.tree(ours);
     let theirs_tree = forge.tree(theirs);
     let base = common_ancestor(forge, ours, theirs).map_or_else(Tree::new, |commit| forge.tree(commit));
+    Ok(merge_trees(checkout, at, theirs, &base, &ours_tree, &theirs_tree))
+}
+
+/// Merge the fixture's trees, leaving the real second parent in the metadata.
+/// The caller has already checked out the real head and found the named trees.
+pub fn merge_trees(
+    checkout: &mut Checkout,
+    at: &[u8],
+    theirs: u64,
+    base: &Tree,
+    ours_tree: &Tree,
+    theirs_tree: &Tree,
+) -> Merged {
     let paths: BTreeSet<_> = base.keys().chain(ours_tree.keys()).chain(theirs_tree.keys()).cloned().collect();
     let mut tree = Tree::new();
     let mut conflicts = Vec::new();
@@ -354,7 +367,7 @@ pub fn merge(forge: &impl Remote, checkout: &mut Checkout, at: &[u8], theirs: u6
             path,
         );
     }
-    Ok(Merged { conflicts })
+    Merged { conflicts }
 }
 
 /// Merge commit refusal before creating an object or changing metadata

@@ -172,6 +172,7 @@ impl Joint {
                     | temper_worker_domain::Event::ListRead { .. }
                     | temper_worker_domain::Event::AssignJob { .. }
                     | temper_worker_domain::Event::Job { .. }
+                    | temper_worker_domain::Event::PreMerge { .. }
                     | temper_worker_domain::Event::Link(_)
                     | temper_worker_domain::Event::Ready
                     | temper_worker_domain::Event::Lost
@@ -183,6 +184,7 @@ impl Joint {
                     | temper_worker_domain::Event::Live { .. }
                     | temper_worker_domain::Event::Decoded { .. }
                     | temper_worker_domain::Event::EncodedGuides { .. }
+                    | temper_worker_domain::Event::FinishEncoded { .. }
                     | temper_worker_domain::Event::Encoded { .. }
                     | temper_worker_domain::Event::Activity { .. }
                     | temper_worker_domain::Event::Done { .. }

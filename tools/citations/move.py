@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Move documents and numbered sections, preserving the citation checker's readings.
 
-Usage from the repository root: python3 -I -B tools/citations/move.py MAP [--dry-run]
+Usage from the repository root: python3 -I -B tools/citations/move.py MAP [--dry-run] [--date YYYY-MM-DD]
 Exit 0 on success, 2 on a map error or a git failure. Changes are staged, never committed.
 """
+import argparse
 import collections
 import datetime
 import fnmatch
@@ -193,9 +194,9 @@ def slugs(rows):
 
 
 class Plan:
-    def __init__(self, root, tracked, entries, titles, errors):
+    def __init__(self, root, tracked, entries, titles, errors, date):
         self.root, self.tracked, self.entries = root, tracked, entries
-        self.titles, self.errors = titles, errors
+        self.titles, self.errors, self.date = titles, errors, date
         self.moves, self.sections, self.texts, self.by_hand = {}, [], {}, set()
         self.line_cache = {}
         self.edited_away_rows = set()
@@ -720,9 +721,8 @@ class Plan:
             status = path[:-3] + ".status.md"
             name = os.path.basename(path)
             stem = name[:-3]
-            date = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
             self.rows[status] = [Row(None, 0, f"# {stem}: status\n"), Row(None, 0, "\n"),
-                                 Row(None, 0, f"{date}. Where the tree's code lags or departs from [{name}]({name}).\n"),
+                                 Row(None, 0, f"{self.date}. Where the tree's code lags or departs from [{name}]({name}).\n"),
                                  Row(None, 0, "\n")]
         for path in sorted(p for p in self.tracked if p.endswith(".status.md")):
             doc = c.doc_of_status(path)
@@ -1620,10 +1620,22 @@ def apply(plan, contents):
             raise
 
 
+def status_date(text):
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+        try:
+            return datetime.date.fromisoformat(text)
+        except ValueError:
+            pass
+    raise argparse.ArgumentTypeError("expected a date in YYYY-MM-DD form")
+
+
 def main(argv):
-    if len(argv) not in (1, 2) or (len(argv) == 2 and argv[1] != "--dry-run") or argv[0].startswith("--"):
-        print(__doc__, file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+    parser.add_argument("map", type=Path)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--date", type=status_date, metavar="YYYY-MM-DD")
+    args = parser.parse_args(argv)
+    date = args.date or datetime.datetime.now(datetime.timezone.utc).date()
     try:
         root = Path.cwd()
         if Path(git("rev-parse", "--show-toplevel").strip()) != root:
@@ -1631,18 +1643,18 @@ def main(argv):
         if git("--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=no"):
             raise ValueError("working tree has tracked changes; commit or restore them first")
         tracked = set(git("ls-files", "-z").rstrip("\0").split("\0")) - {""}
-        entries, titles, errors = read_map(Path(argv[0]))
-        plan = Plan(root, tracked, entries, titles, errors)
+        entries, titles, errors = read_map(args.map)
+        plan = Plan(root, tracked, entries, titles, errors, date)
         if plan.errors:
             for error in plan.errors:
                 print(f"move: {error}", file=sys.stderr)
             return 2
         contents = plan.rewrite()
-        if len(argv) == 1:
+        if args.dry_run:
+            correct = plan.dry_verify(contents)
+        else:
             apply(plan, contents)
             correct = plan.verify(root)
-        else:
-            correct = plan.dry_verify(contents)
         plan.summary()
         return 0 if correct else 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

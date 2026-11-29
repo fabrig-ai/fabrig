@@ -40,6 +40,7 @@ fn current() -> Current {
         .unwrap();
     Current {
         fixed_providers: Box::new([]),
+        charter_capabilities: None,
         resolved: Map::with_capacity(0),
         defaults,
         changes: Map::with_capacity(PROVIDERS),

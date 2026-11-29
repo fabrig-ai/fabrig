@@ -212,6 +212,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"FOLLOW",
     b"TIER",
     b"TASK",
+    b"OFFER",
     b"PROJECT",
     b"FORGE",
     b"INSTALLATION",

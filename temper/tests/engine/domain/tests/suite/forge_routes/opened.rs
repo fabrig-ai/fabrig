@@ -60,6 +60,153 @@ fn open(world: &mut World, connector: u16, spend: u64) -> (u64, u64) {
     panic!("person's batch did not answer")
 }
 
+fn probe_forge(world: &mut World) {
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Client(skein_forge_client::Event::Read {
+        owner: Token::new(17),
+        repository: forge_world::REPO,
+        read: skein_forge::api::Read::Branch { branch: b"main".as_slice().into() },
+    }))));
+}
+
+// Park taking on its ordinary retry rather than leaving a jig step in flight:
+// this exercises the idle task's news alarm as well as the forge's own stall.
+fn taking_retry(world: &mut World) -> u64 {
+    use skein_forge::api::{Error, Op, Read};
+    world.busy_reads = true;
+    let (task, _) = open(world, 0, 100);
+    for _ in 0..STEPS {
+        world.tick();
+        if world.held_reads.as_ref().is_some_and(|reads| reads.iter().any(|request| {
+            matches!(request, engine::Request::Forge { op: Op::Read(Read::Branch { branch }), .. } if branch.as_ref() == SOURCE)
+        })) {
+            break;
+        }
+    }
+    world.busy_reads = false;
+    let mut source = None;
+    for request in world.held_reads.take().expect("the source read is out") {
+        if let engine::Request::Forge { call, op: Op::Read(Read::Branch { branch }), .. } = &request
+            && branch.as_ref() == SOURCE
+        {
+            source = Some(*call);
+        } else {
+            world.out.push(request);
+        }
+    }
+    world.collect();
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Client(skein_forge_client::Event::Answered {
+        free: 0,
+        rate: None,
+        call: source.expect("taking asks for its source"),
+        cost: 1,
+        result: Err(Error::InvalidAnswer),
+    }))));
+    for _ in 0..STEPS {
+        world.tick();
+        if live_task(world, task).phase == tasks::Phase::Active(tasks::Active::Idle) {
+            return task;
+        }
+    }
+    panic!("taking parks on its retry");
+}
+
+#[test]
+fn an_opened_change_is_not_held_during_its_forges_outage() {
+    use jig_domain_core::{AtBound, Bound, Unbounded, WaitKind, WaitObject};
+    use temper_client_protocol_wire::waits::{CHANGE_TAKING, THING_FORGE};
+
+    let stall = Duration::from_secs(30);
+    let news = Duration::from_secs(10);
+    let mut world = World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits {
+            turn: true,
+            create_branches: true,
+            forge_charter: Some(2),
+            stall: Some(stall),
+            news: Some(news),
+            ..StoryLimits::default()
+        },
+    );
+    let client = skein_forge_client::Limits { read_attempts: 1, ..world.env.limits.forge.client };
+    world = world.with_forge_client(client);
+    world.adopt();
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let task = taking_retry(&mut world);
+    let forge = forge_world::REPO.forge;
+    let original = world.root.forge().inspection_change_read_bound(task).expect("taking's original bound");
+    world.unavailable = true;
+    probe_forge(&mut world);
+    for _ in 0..STEPS {
+        world.tick();
+        if world.root.forge().inspection_outage(forge).is_some() {
+            break;
+        }
+    }
+    let away = world.root.forge().inspection_outage(forge).expect("the probe found the forge away");
+    let entered = change_row(&world, task).change.since;
+    world.jump(stall.saturating_add(news));
+    world.until(Until::Ready);
+    assert_eq!(world.root.forge().inspection_outage(forge), Some(away));
+    assert!(matches!(change_row(&world, task).change.state, change::State::Taking { .. }));
+    assert_eq!(
+        live_task(&world, task).phase,
+        tasks::Phase::Active(tasks::Active::Idle),
+        "neither the stall nor jig's news alarm may hold it"
+    );
+    let waits = world.root.core().waits(task).own;
+    let [wait] = waits.as_slice() else { panic!("one wait behind the outage: {waits:?}") };
+    assert_eq!(
+        (wait.kind, wait.bound, wait.since),
+        (WaitKind::Step, Bound::None(Unbounded::Outage), away.max(entered))
+    );
+    assert!(matches!(&wait.object, WaitObject::Procedure { step: CHANGE_TAKING, things }
+        if things.len() == 1 && things.as_slice()[0].what == THING_FORGE && things.as_slice()[0].number == u64::from(forge)));
+
+    world.held_reads = Some(Vec::new());
+    world.hold_read_for = Some(task);
+    world.unavailable = false;
+    probe_forge(&mut world);
+    for _ in 0..STEPS {
+        world.tick();
+        if world.root.forge().inspection_outage(forge).is_none() {
+            break;
+        }
+    }
+    assert_eq!(world.root.forge().inspection_outage(forge), None);
+    let expected = original.as_nanos() + world.env.wall.as_nanos() - away.as_nanos();
+    let due = skein_lib::Wall::from_nanos(expected);
+    for _ in 0..STEPS {
+        if world.root.core().waits(task).own.iter().any(|w| w.bound == Bound::At { at: due, then: AtBound::Hold }) {
+            break;
+        }
+        world.tick();
+    }
+    assert!(world.root.core().waits(task).own.iter().any(|w| w.bound == Bound::At { at: due, then: AtBound::Hold }));
+    world.advance_to(Time::from_nanos(expected - 1));
+    assert!(!matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }));
+    // Let the world's next tick land on the exact bound.
+    let interval = world.tick_interval;
+    world.tick_interval = Duration::from_nanos(1);
+    for _ in 0..STEPS {
+        world.tick();
+        if matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }) {
+            break;
+        }
+    }
+    let change::State::Held { hold, .. } = change_row(&world, task).change.state else { panic!("stalled taking") };
+    assert_eq!((hold.cause, hold.since), (change::Cause::Stalled, due));
+    assert!(matches!(live_task(&world, task).phase, tasks::Phase::Held { why: tasks::Hold::Stalled, .. }));
+    world.tick_interval = interval;
+    world.hold_read_for = None;
+    world.close();
+}
+
 fn delegate(world: &mut World, task: u64) -> engine::Assignment {
     for _ in 0..STEPS {
         world.tick();
@@ -93,7 +240,7 @@ fn trouble_world(red: bool) -> World {
 
 fn bounded_delegate(world: &World, task: u64, run: &engine::Assignment, head: u64) {
     let row = change_row(world, task);
-    assert_eq!(row.source, Some(forge_top::ChangeSource { branch: SOURCE.into(), at: None }));
+    assert_eq!(row.source, Some(forge_top::ChangeSource { branch: SOURCE.into(), at: None, finish: None }));
     assert_eq!(row.kept, Some(translate::commit(head)));
     assert_eq!((row.producing_charter, row.review_charter), (2, 4));
     assert_eq!(run.charter, row.producing_charter);

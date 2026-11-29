@@ -412,7 +412,7 @@ fn served(prompt: &Prompt) -> (bool, bool) {
             Served::Host(_) => panic!("random scripted driver has no host declarations"),
             Served::Save | Served::Wait | Served::Deliver => {}
             Served::Finish => offered.0 = true,
-            Served::SubAgent => offered.1 = true,
+            Served::SubAgent | Served::InspectAgent => offered.1 = true,
         }
     }
     offered

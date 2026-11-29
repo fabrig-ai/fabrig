@@ -30,6 +30,7 @@ pub(super) fn new(repositories: &[Repository]) -> Option<Box<Stack>> {
         })),
         Start::Base { .. }
         | Start::Branch { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
         | Start::Merge { .. }
@@ -134,12 +135,17 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             at,
             commit: if step == Step::MainCheckout { request.base } else { stack.parent },
             clean: true,
+            keep_ignored: false,
             identity: spec.identity,
             account: spec.account,
         },
-        Step::Merge | Step::MainMerge => {
-            Op::Merge { at, theirs: member(holding, repository).head, identity: spec.identity, account: spec.account }
-        }
+        Step::Merge | Step::MainMerge => Op::Merge {
+            at,
+            theirs: member(holding, repository).head,
+            trees: None,
+            identity: spec.identity,
+            account: spec.account,
+        },
         Step::Brings => Op::Brings {
             at,
             head: member(holding, repository).head,
@@ -209,6 +215,8 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -238,6 +246,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         };
     }
     match done {
+        Done::Replayed { .. } | Done::FinishHook { .. } => unreachable!("not a candidate terminal"),
         Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
         Done::Fetched { .. } => match step {
             Step::Head if stack(holding).outcomes.is_empty() && upstream.is_some() => next(repository, Step::Upstream),
@@ -547,6 +556,8 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -585,7 +596,7 @@ pub(super) fn pushed(
                 super::io(id, op, env, out);
                 return super::State::Pushing {
                     push,
-                    step: super::PushStep::VerifyPrefix { repository, member, failure },
+                    step: super::PushStep::VerifyPrefix { repository, member, failure: Box::new(failure) },
                     asked,
                 };
             }
@@ -598,6 +609,8 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged

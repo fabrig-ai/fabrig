@@ -147,7 +147,8 @@ pub(crate) fn watched(d: &Domain) -> List<Name> {
             | Topic::Ci { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     crate::follows::watches(d, &mut names);
@@ -916,8 +917,8 @@ fn runner_wait(
         && row.result.is_none()
         && follow.run.is_some()
         && follow.outcome.is_none()
-        && let Some(clock) = follow.clock
-        && clock.waited(env.wall) >= env.limits.change_policy.runner_wait
+        && let Some(clock) = follow.counting_clock(d, env.wall)
+        && clock.waited >= env.limits.change_policy.runner_wait
     {
         row.held = Some(TierHeld::RunnerWait);
         holding(d, row, follow);
@@ -928,14 +929,13 @@ fn runner_wait(
 }
 fn poll_at(d: &Domain, env: &Env<Limits>, follow: &crate::runs::Follow) -> Time {
     let poll = d.poll_at(env, follow.repository);
-    match follow.clock {
-        Some(clock) if clock.seen == temper_engine_domain_forge_change::Execution::Waiting => {
-            poll.min(env.now.saturating_add(skein_lib::Duration::from_nanos(
-                env.limits.change_policy.runner_wait.as_nanos().saturating_sub(clock.waited(env.wall).as_nanos()),
-            )))
-        }
-        Some(_) | None => poll,
+    if let Some(clock) = follow.counting_clock(d, env.wall)
+        && clock.seen == temper_engine_domain_forge_change::Execution::Waiting
+    {
+        let remaining = env.limits.change_policy.runner_wait.as_nanos().saturating_sub(clock.waited.as_nanos());
+        return poll.min(env.now.saturating_add(skein_lib::Duration::from_nanos(remaining)));
     }
+    poll
 }
 fn held(d: &mut Domain, env: &Env<Limits>, row: &TierRow, out: &mut Queue<Request>) {
     let task = row.task.expect("tier task");
@@ -1444,7 +1444,7 @@ pub(crate) fn answered(
     let ended = if reporting {
         reported_part(d, env, &mut row, &mut follow, answer, out)
     } else {
-        let ended = run_answered(&mut follow, answer, writer, env);
+        let ended = run_answered(d, &mut follow, answer, writer, env);
         words::observe(&mut row, &follow);
         if row.held.is_none() && row.result.is_none() {
             observed_part(d, env, &mut row, &mut follow, out);
@@ -1466,25 +1466,30 @@ pub(crate) fn answered(
     d.tier_ops.follows.insert(key, follow).expect("replaces follower");
 }
 fn run_answered(
+    d: &Domain,
     follow: &mut crate::runs::Follow,
     answer: Result<api::Answer, api::Error>,
     writer: u64,
     env: &Env<Limits>,
 ) -> bool {
     let previous = follow.clock;
-    let ended = follow.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime).is_some();
+    let forge = follow.repository.forge;
+    let outage = crate::domain::outage::execution_gap(d, forge, previous, env.wall);
+    let ended = follow.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime, outage).is_some();
     // A listing names no job attempts. Its first job reading continues that
     // wait; before the first listing, the tier waited from its dispatch.
     if let Some(clock) = &mut follow.clock {
         match previous {
             None => {
-                clock.waited =
-                    skein_lib::Duration::from_nanos(clock.at.as_nanos().saturating_sub(clock.since.as_nanos()));
+                let outage = crate::domain::outage::within_wall(d, forge, clock.since, clock.at);
+                let waited = clock.at.as_nanos().saturating_sub(clock.since.as_nanos());
+                clock.waited = skein_lib::Duration::from_nanos(waited.saturating_sub(outage.as_nanos()));
             }
-            Some(previous) if previous.run == clock.run && previous.attempt == 0 => {
-                clock.ran = previous.ran(env.wall);
-                clock.waited = previous.waited(env.wall);
-                clock.unknown = previous.unknown(env.wall);
+            Some(previous) if previous.run == clock.run && previous.attempt == 0 && clock.attempt > 0 => {
+                let counted = previous.counted(clock.at, outage);
+                clock.ran = counted.ran;
+                clock.waited = counted.waited;
+                clock.unknown = counted.unknown;
             }
             Some(_) => {}
         }

@@ -197,7 +197,8 @@ fn perform(root: &Path, at: &git::Place, action: git::Reds, fail: bool) -> git::
             | Next::RemakeView { .. }
             | Next::InitView { .. }
             | Next::Alternates { .. }
-            | Next::Scan { .. } => panic!("check operation"),
+            | Next::Scan { .. }
+            | Next::WriteMergeHead { .. } => panic!("check operation"),
         };
     }
     panic!("check settles");

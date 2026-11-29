@@ -750,6 +750,8 @@ pub struct Opening {
     /// Whether its LLM may call `finish`, which the conversation runs as a
     /// write: alone, never beside another call. Only main may.
     pub finish: bool,
+    /// Finite main replies with text as well as offering result tools.
+    pub conversation: bool,
     /// The families it has: its tools, and whether its LLM may ask for
     /// sub-agents, a call whose effect follows the families asked for (a
     /// sub-agent that may modify or run commands is a write).

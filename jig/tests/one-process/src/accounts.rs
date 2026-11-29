@@ -389,14 +389,12 @@ pub fn run(seed: u64, story: Story) -> Outcome {
     }
     world.spawn_restartable(roots, if story == Story::Restart { restarting_service } else { service });
     world.spawn_root(skein_sim::Handle::new(client_root.raw()), |root| {
-        let mut client = NativeClient::new(
-            crate::fixtures::client_settings(),
+        let client = crate::fixtures::client(
+            crate::fixtures::Chat::Finite,
             root,
-            1000,
             seed,
             Script::answered_chat(WORDS, crate::fixtures::ANSWER),
         );
-        client.hold_for_account_sign_in();
         Process::Other(Proc::Client(Box::new(SignalHost::new(client, None))))
     });
     world.spawn(|| Process::Issuer(Box::new(issuer(story))));

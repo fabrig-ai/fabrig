@@ -80,9 +80,11 @@ const STOCK_FORGE_WRITES: u32 = 9_754;
 // Holds the stock goal agent's instructions, four parts and resolved model.
 const STOCK_RUN_BYTES: u32 = 32_768;
 
+/// The world's own charter for the settings family, distinct from the stock charters.
+pub const SETTINGS_CHARTER: u32 = 19;
+
 /// The settings family's tools run on a world's charter (temper/docs/design/testing/checks.md, 4).
 pub fn add_settings_charter(defaults: &mut jig_domain_core::settings::Defaults) {
-    const SETTINGS_CHARTER: u32 = 17;
     const SETTINGS_TEMPLATE: u32 = 12;
     let mut charter = defaults.charters[0].clone();
     charter.number = SETTINGS_CHARTER;
@@ -153,6 +155,7 @@ pub struct World {
     pub documents: Vec<(Token, jig_domain_core::documents::Document)>,
     /// Answers to milestone totals reads at the party boundary.
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
+    copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
     oracle_watcher: u64,
     broken: bool,
     oracle_running: bool,
@@ -215,6 +218,8 @@ pub struct World {
     comparisons_too_large: bool,
     /// Refuse the named section reads while a repair is preparing.
     pub fail_brief_reads: Option<(bool, bool, skein_forge::api::Error)>,
+    /// Lose access on each repair brief's item read and reconnect before other reads.
+    pub interrupt_repair_briefs: bool,
     slow_brief_reads: bool,
     /// Refuse pull file sides at the client answer bound.
     pub files_too_large: bool,
@@ -373,6 +378,7 @@ pub struct StoryLimits {
     pub call_records: Option<u32>,
     pub brief: Option<engine::BriefLimits>,
     pub stall: Option<Duration>,
+    pub news: Option<Duration>,
     pub spec_bytes: Option<u32>,
     pub result_bytes: Option<u32>,
     pub forge_charter: Option<u32>,
@@ -783,6 +789,7 @@ impl World {
             procedure_batch,
             brief,
             stall,
+            news,
             spec_bytes,
             result_bytes,
             authority_batch,
@@ -1089,46 +1096,19 @@ impl World {
                         }
                     }
                     rules.ceiling.grants = grants.into_boxed();
-                    let stock = temper_engine_service_stock::stock::with_models(
-                        Box::new([jig_domain_core::settings::CatalogueModel {
-                            number: 1,
-                            model: walking::charter().policy.model,
-                            first_read: None,
-                            shown: None,
-                            description: None,
-                            picker: true,
-                            withdrawn: false,
-                            source: jig_domain_core::settings::ModelSource::Stock,
-                            estimated: false,
-                        }]),
-                        limits.tasks.result_bytes,
-                    );
                     // Keep stock's job and procedure ceiling; this world offers three charters and one role.
-                    rules.ceiling.delegation.kinds = stock
-                        .rules
-                        .ceiling
-                        .delegation
-                        .kinds
-                        .into_vec()
-                        .into_iter()
+                    rules.ceiling.delegation.kinds = temper_engine_service_stock::stock::DELEGATED_EXECUTORS
+                        .iter()
+                        .copied()
                         .filter(|kind| match kind {
                             authority::Executor::Charter(number) => [1, 2, 4].contains(number),
                             authority::Executor::Role(number) => *number == 0,
+                            authority::Executor::Job(number) if *number == 1 => !refuse_prepare,
                             authority::Executor::Procedure(_) | authority::Executor::Job(_) => true,
                         })
                         .collect();
-                    if refuse_prepare {
-                        rules.ceiling.delegation.kinds = rules
-                            .ceiling
-                            .delegation
-                            .kinds
-                            .into_vec()
-                            .into_iter()
-                            .filter(|kind| *kind != authority::Executor::Job(1))
-                            .collect();
-                    }
-                    limits.authority.executors = 22;
-                    limits.tasks.executor_kinds = 22;
+                    limits.authority.executors = crate::kinds::STOCK_EXECUTORS;
+                    limits.tasks.executor_kinds = crate::kinds::STOCK_EXECUTORS;
                     policy.ceiling = rules.ceiling.clone();
                     let rule = engine::LandingRule {
                         sets: Box::new([]),
@@ -1397,6 +1377,9 @@ impl World {
             if let Some(stall) = stall {
                 limits.forge.change_policy.stall = stall;
             }
+            if let Some(news) = news {
+                limits.waits.news = news;
+            }
             limits.notes.scopes = 3 + limits.authority.grants;
             if stock.is_some() {
                 // The larger resource route needs its full declared journal-write burst.
@@ -1448,7 +1431,7 @@ impl World {
                         .expect("stock standing template"),
                 );
                 config.core.defaults.templates = templates.into_boxed_slice();
-                limits.tasks.charters = 16;
+                limits.tasks.charters = crate::kinds::STOCK_CHARTER_NUMBER;
                 limits.authority.executors += 2;
                 limits.tasks.executor_kinds += 2;
                 let rules = &mut config.core.defaults.rules;
@@ -1910,6 +1893,7 @@ impl World {
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
+            copy_reads: Vec::new(),
             oracle_watcher: 0x4e33,
             broken: false,
             oracle_running: false,
@@ -1962,6 +1946,7 @@ impl World {
             fail_job_reads: false,
             comparisons_too_large: false,
             fail_brief_reads: None,
+            interrupt_repair_briefs: false,
             slow_brief_reads: false,
             files_too_large: false,
             comparison_delay: None,
@@ -2338,15 +2323,26 @@ impl World {
         expected: Option<u64>,
         commit: u64,
     ) -> Option<worker_wire::Answer> {
-        let (number, event) = self.protocol.admit(
+        self.ask_admission(
             attempt,
             worker_wire::Admit {
+                offer: None,
+                rewind: false,
                 tag,
                 branch: branch.into(),
                 expected: expected.map(translate::commit),
                 commit: translate::commit(commit),
             },
-        );
+        )
+    }
+
+    pub fn ask_admission(
+        &mut self,
+        attempt: (Token, u64, u64),
+        ask: worker_wire::Admit,
+    ) -> Option<worker_wire::Answer> {
+        let branch = ask.branch.clone();
+        let (number, event) = self.protocol.admit(attempt, ask);
         self.send(event);
         for _ in 0..STEPS {
             if let Some(answer) = self.push_answers.remove(&number) {
@@ -2510,6 +2506,19 @@ impl World {
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid close job configuration");
+        self
+    }
+
+    /// Install the finish kind before testing a worker's declaration and placement.
+    #[must_use]
+    pub fn with_finish_job(mut self) -> Self {
+        assert_eq!(self.env.now, Time::ZERO);
+        self.restart_config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::finish_bound()]);
+        let config = crate::oracle::config::copy(&self.restart_config);
+        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), config, &self.env.limits);
+        self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
+        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
+            .expect("valid finish job configuration");
         self
     }
 
@@ -3112,16 +3121,20 @@ impl World {
                     }
                     // Nonparticipating keep-up reads Item after u64::MAX. The change
                     // finishes its fresh Checks before its repair enters Preparing.
-                    let preparing_repair = (self.fail_brief_reads.is_some()
-                        || self.slow_brief_reads
-                        || self.repair_checks_delay.is_some())
-                        && self.store.rows.values().any(|row| {
-                            matches!(row,
+                    let brief_failure = if self.interrupt_repair_briefs {
+                        Some((true, false, skein_forge::api::Error::NotConnected))
+                    } else {
+                        self.fail_brief_reads
+                    };
+                    let preparing_repair =
+                        (brief_failure.is_some() || self.slow_brief_reads || self.repair_checks_delay.is_some())
+                            && self.store.rows.values().any(|row| {
+                                matches!(row,
                             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
                                 if row.spec.words.starts_with(b"Repair ")
                                     && row.phase == tasks::Phase::Active(tasks::Active::Preparing))
-                        });
-                    if let Some((pull, checks, error)) = self.fail_brief_reads
+                            });
+                    if let Some((pull, checks, error)) = brief_failure
                         && preparing_repair
                         && ((pull
                             && matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Item { after: 0, .. })))
@@ -3137,6 +3150,13 @@ impl World {
                                 result: Err(error),
                             },
                         ))));
+                        if self.interrupt_repair_briefs {
+                            // NotConnected records an outage until Connected, not until a call answers.
+                            self.events.push_back(
+                                crate::fixtures::connection(&self.restart_config, repository.forge)
+                                    .expect("the interrupted brief's forge is configured"),
+                            );
+                        }
                         continue;
                     }
                     if self.files_too_large
@@ -3271,6 +3291,9 @@ impl World {
                     }
                     Delivery::Read { reply, answer } => self.reads.push((reply, answer)),
                     Delivery::Document { watcher, document } => self.documents.push((watcher, *document)),
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Copy(copy) } => {
+                        self.copy_reads.push((reply, copy));
+                    }
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }
@@ -3334,7 +3357,11 @@ impl World {
                             && matches!(
                                 answer,
                                 engine::ApplicationAnswer::Work(_)
-                                    | engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::CoreRefused(_))
+                                    | engine::ApplicationAnswer::Adopt(
+                                        forge_top::ApplicationOutcome::CoreRefused(_)
+                                            | forge_top::ApplicationOutcome::OfferLanding { .. }
+                                            | forge_top::ApplicationOutcome::LandRefused { .. }
+                                    )
                             ) =>
                     {
                         answers.push((to.into_token(), answer));
@@ -4790,6 +4817,24 @@ impl World {
             self.tick();
         }
         panic!("party read did not finish");
+    }
+
+    /// Join the copy record through the same authenticated read as ctl's task details.
+    pub(crate) fn party_copy(&mut self, project: u32, task: u64) -> Option<Box<forge_top::CopyView>> {
+        const REPLY: Token = Token::new(0x4e32);
+        self.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+            reply: ReplyTo::new(REPLY),
+            sign_in: self.signed_in.expect("reader session"),
+            scope: people::ApplicationScope::Project(project),
+            query: engine::ForgeRead::Copy { task },
+        }));
+        for _ in 0..STEPS {
+            if let Some(index) = self.copy_reads.iter().position(|(found, _)| *found == ReplyTo::new(REPLY)) {
+                return self.copy_reads.remove(index).1;
+            }
+            self.tick();
+        }
+        panic!("copy read did not finish");
     }
 
     /// Inspect the transport evidence under the same party read caps, also for live tasks.

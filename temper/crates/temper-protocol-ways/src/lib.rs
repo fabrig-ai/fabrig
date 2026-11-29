@@ -30,8 +30,8 @@ pub use way_record::{read_change, read_landing, write_change, write_landing};
 pub use way_stock::{stock_defaults, stock_ways};
 pub use way_types::{
     AgentCharter, Approval, CharterScope, Combine, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet,
-    Defaults, Edge, Executor, Freshness, GateCharter, GateFrom, Into, Landing, Name, Questions, Recipe,
-    ResolvedLanding, Share, StockWay, Wake, Way, WayChange, WayGate, WayLlm, WayModel, WayRule, WaysToml,
+    Defaults, Edge, Executor, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name, Producer, Questions,
+    Recipe, ResolvedLanding, Share, StockWay, Wake, Way, WayChange, WayGate, WayLlm, WayModel, WayRule, WaysToml,
 };
 pub use ways::{read_way, read_ways_toml};
 

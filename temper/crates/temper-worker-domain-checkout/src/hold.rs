@@ -142,6 +142,9 @@ mod candidate;
 mod catch_up;
 mod design;
 mod detail;
+mod offer;
+pub(crate) mod pre_merge;
+mod replay;
 
 mod reds;
 
@@ -260,9 +263,11 @@ struct Holding {
     tips: List<Tips>,
     /// Moved to the client exactly once when preparation succeeds.
     conflicts: List<Conflicts>,
+    replayed: List<Conflicts>,
     /// What this prepare fetched, never a previous hold's observations.
     fetched: List<Fetched>,
     candidate: Option<Box<candidate::Stack>>,
+    pre_merge: pre_merge::Mode,
 }
 
 /// The operation's own clock, separate from the prepare and its permit wait.
@@ -284,7 +289,7 @@ struct Fetched {
 /// newest commit its push branch is known to have from this hold (the start,
 /// until a push lands); saved starts instead fetch the delivery baseline.
 /// `delivered` records whether this hold pushed its head; `unchecked` requires
-/// a fresh commit while that head is its last save.
+/// a fresh commit while that head is its last save, except on a copy.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Tips {
     start: Commit,
@@ -304,7 +309,6 @@ pub(crate) struct Tips {
 }
 
 #[derive(Debug)]
-#[expect(clippy::large_enum_variant, reason = "diagnostics stay inline with a fixed byte capacity")]
 enum State {
     /// Holds a workspace and borrows stores, waiting for a preparation permit.
     Queued {
@@ -371,6 +375,10 @@ enum PrepareStep {
     Make,
     Clone {
         repository: u32,
+    },
+    Replay {
+        repository: u32,
+        step: replay::Step,
     },
     /// Its starting point.
     Fetch {
@@ -453,6 +461,10 @@ enum PrepareStep {
         ours: Commit,
         base: Commit,
     },
+    PreMerge {
+        repository: u32,
+        phase: pre_merge::Phase,
+    },
     /// A producer's merge start asks whether its branch holds the base (domain/worker/checkouts.md).
     CompareBase {
         repository: u32,
@@ -467,6 +479,7 @@ enum PrepareStep {
         repository: u32,
         theirs: Commit,
         head: Option<u32>,
+        trees: Option<crate::git::Trees>,
     },
     CommitHead {
         repository: u32,
@@ -520,6 +533,10 @@ fn unchecked_head(to: &To) -> bool {
 /// The operation or dependency answer a pushing hold waits for.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum PushStep {
+    Offer {
+        repository: u32,
+        step: offer::Step,
+    },
     ReadPush {
         target: admission::Target,
         commit: Commit,
@@ -545,7 +562,7 @@ enum PushStep {
     VerifyPrefix {
         repository: u32,
         member: u32,
-        failure: Done,
+        failure: Box<Done>,
     },
     Design {
         delivery: design::Delivery,
@@ -560,10 +577,11 @@ enum PushStep {
     Push {
         repository: u32,
     },
-    /// The branch a push that may have landed went to.
+    /// The branch a push that may have landed went to. Keep its diagnostic
+    /// out of the hold slab's other states, which have nothing to verify.
     Verify {
         repository: u32,
-        failure: Done,
+        failure: Box<Done>,
     },
 }
 
@@ -590,7 +608,14 @@ enum Next {
 // ([`conclude`]).
 
 #[expect(clippy::manual_map, reason = "the step subset boxes the optional recovery mark without a closure")]
-pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, client: Token, spec: Spec, out: &mut Queue<Request>) {
+pub(crate) fn prepare(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    client: Token,
+    spec: Spec,
+    pre_merge: bool,
+    out: &mut Queue<Request>,
+) {
     let mark = out.len();
     if !fits(&spec, &env.limits) {
         refuse_prepare(&mut domain.facts, client, Refusal::Invalid, out);
@@ -608,6 +633,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, client: Token, spe
     domain.facts.push(Fact::Held { client, cached });
     let tips = List::with_capacity(count(repositories.len()));
     let conflicts = List::with_capacity(count(repositories.len()));
+    let replayed = List::with_capacity(count(repositories.len()));
     let candidate = candidate::new(&repositories);
     let holding = Holding {
         client,
@@ -630,8 +656,10 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, client: Token, spe
         repositories,
         tips,
         conflicts,
+        replayed,
         fetched: List::uncapped(),
         candidate,
+        pre_merge: if pre_merge { pre_merge::Mode::Enabled } else { pre_merge::Mode::Disabled },
     };
     let hold = Hold {
         holding,
@@ -817,6 +845,20 @@ pub(crate) fn push_admission(
                 ),
             }
         }
+        State::Preparing {
+            step: PrepareStep::Replay { repository, step: replay::Step::Admit { old, commit } },
+            asked,
+            ..
+        } => {
+            let (next, words) = match answer {
+                Ok(()) => (replay::next(repository, replay::Step::Push { old, commit }), Box::from(b"".as_slice())),
+                Err(why) => (
+                    Next::Failed(Failure::Refused { repository }),
+                    admission::refusal(&replay::branch(&hold.holding, repository), &why),
+                ),
+            };
+            prepare_next(&mut hold.holding, &mut domain.cache, id, next, words, asked, env, out)
+        }
         State::Preparing { step: PrepareStep::AdmitCreate { repository, commit }, asked, .. } => {
             let (next, words) = match answer {
                 Ok(()) => (Next::Step(PrepareStep::Create { repository, commit }), Box::from(b"".as_slice())),
@@ -850,6 +892,7 @@ fn waiting_for_answer(step: &PushStep) -> bool {
         | PushStep::Prefix { .. }
         | PushStep::VerifyPrefix { .. }
         | PushStep::Design { .. }
+        | PushStep::Offer { .. }
         | PushStep::CompareLanding { .. }
         | PushStep::Commit { .. }
         | PushStep::Push { .. }
@@ -903,7 +946,10 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
     let was_active = active(&hold.state) || hold.holding.recovering;
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
-        State::Preparing { step: PrepareStep::AdmitCreate { .. }, .. } => {
+        State::Preparing {
+            step: PrepareStep::AdmitCreate { .. } | PrepareStep::Replay { step: replay::Step::Admit { .. }, .. },
+            ..
+        } => {
             out.push(Request::WithdrawAdmission { client: hold.holding.client });
             out.push(Request::Prepared { client: hold.holding.client, prepared: Prepared::Aborted });
             match now {
@@ -912,6 +958,21 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
                 Asked::Nothing => unreachable!("a client asks to abort or to release"),
             }
         }
+        State::Preparing { step: step @ PrepareStep::PreMerge { phase, .. }, asked, timing } if phase.external() => {
+            if asked == Asked::Nothing {
+                out.push(Request::PreMerge {
+                    client: hold.holding.client,
+                    hold: id.token(),
+                    op: crate::PreMerge::Stop,
+                });
+            }
+            State::Preparing { step, asked: outranking(asked, now), timing }
+        }
+        State::Preparing {
+            step: step @ PrepareStep::Replay { step: replay::Step::Push { .. }, .. },
+            asked,
+            timing,
+        } => State::Preparing { step, asked: outranking(asked, now), timing },
         State::Preparing { step, asked, timing } => {
             State::Preparing { step, asked: cancelling(id, asked, now, out), timing }
         }
@@ -990,9 +1051,9 @@ fn optional(state: &State) -> bool {
 #[expect(clippy::too_many_lines, reason = "each live operation state handles its own terminal")]
 pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: Done, out: &mut Queue<Request>) {
     let mark = out.len();
-    let done = bounded_done(done, &env.limits);
     let id = Id::from_token(owner);
     let hold = domain.holds.get_mut(id).expect("a hold lives until its operation has ended");
+    let done = bounded_done(done, &env.limits, &hold.state);
     hold.operation = None;
     if hold.marking {
         domain.facts.push(Fact::Ended { client: hold.holding.client, done: ending(&done) });
@@ -1015,7 +1076,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
     let previous = if hold.marked { Some(held_tips(&hold.holding)) } else { None };
     let told = ending(&done);
     domain.facts.push(Fact::Ended { client: hold.holding.client, done: told });
-    if !optional(&hold.state) && damages(&done) {
+    if !optional(&hold.state) && !pre_merge::retrying(&hold.state, &done) && damages(&done) {
         domain.cache.spoil(hold.holding.workspace);
     }
     let was_active = active(&hold.state) || hold.holding.recovering;
@@ -1044,6 +1105,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
         }
 
         State::Preparing { step, asked, timing } => {
+            pre_merge::merged(holding, step, &done, asked, out);
             let detail = detail::preparation_detail(holding, step, &done, timing, env.now);
             store_succeeded = done == Done::Succeeded;
             let next = prepared(holding, &mut domain.cache, step, done, &env.limits);
@@ -1065,6 +1127,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::Default { .. }
                 | PrepareStep::ReadCreate { .. }
                 | PrepareStep::AdmitCreate { .. }
+                | PrepareStep::Replay { .. }
                 | PrepareStep::Create { .. }
                 | PrepareStep::Refetch { .. }
                 | PrepareStep::CheckOut { .. }
@@ -1076,6 +1139,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::FetchBase { .. }
                 | PrepareStep::PointBase { .. }
                 | PrepareStep::CheckOutMerge { .. }
+                | PrepareStep::PreMerge { .. }
                 | PrepareStep::CompareBase { .. }
                 | PrepareStep::CompareHead { .. }
                 | PrepareStep::Merge { .. }
@@ -1243,6 +1307,8 @@ fn sent(facts: &mut Facts, cache: &mut Cache, holding: &Holding, out: &Queue<Req
             | Request::WithdrawAdmission { .. }
             | Request::Held { .. }
             | Request::Results { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. } => continue,
             Request::Prepared { client, prepared } => {
                 Fact::Prepared { client: *client, prepared: preparation(prepared) }
@@ -1274,9 +1340,9 @@ fn ending(done: &Done) -> Ending {
         Done::Looked { holds } => Ending::Looked { holds: *holds },
         Done::IsAncestor { contains } => Ending::IsAncestor { contains: *contains },
         Done::Brings { brings } => Ending::Brings { brings: *brings },
-        Done::Results { .. } | Done::Message { .. } | Done::Succeeded => Ending::Succeeded,
+        Done::Results { .. } | Done::Message { .. } | Done::FinishHook { .. } | Done::Succeeded => Ending::Succeeded,
         Done::Fetched { commit } => Ending::Fetched { commit: *commit },
-        Done::Committed { commit } => Ending::Committed { commit: *commit },
+        Done::Committed { commit } | Done::Replayed { commit } => Ending::Committed { commit: *commit },
         Done::Unchanged => Ending::Unchanged,
         Done::Exists => Ending::Exists,
         Done::Rejected => Ending::Rejected,
@@ -1289,7 +1355,7 @@ fn ending(done: &Done) -> Ending {
 fn preparation(prepared: &Prepared) -> Preparation {
     match prepared {
         Prepared::Candidate { workspace, .. } => Preparation::Ready { workspace: *workspace, conflicts: 0 },
-        Prepared::Ready { workspace, conflicts } | Prepared::Recovered { workspace, conflicts, .. } => {
+        Prepared::Ready { workspace, conflicts, .. } | Prepared::Recovered { workspace, conflicts, .. } => {
             let mut paths = 0_u64;
             for conflict in conflicts {
                 paths = paths
@@ -1327,7 +1393,7 @@ fn paths_fit(files: &[Box<[u8]>], limits: &Limits) -> bool {
     true
 }
 
-fn bounded_done(done: Done, limits: &Limits) -> Done {
+fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
     match done {
         Done::Paths { files } => {
             if files.is_empty() || paths_fit(&files, limits) {
@@ -1337,6 +1403,13 @@ fn bounded_done(done: Done, limits: &Limits) -> Done {
             }
         }
         Done::Conflicted { files, cut } => {
+            if cut
+                && files.is_empty()
+                && let State::Preparing { step: PrepareStep::Replay { step: replay::Step::Apply { .. }, .. }, .. } =
+                    state
+            {
+                return Done::Conflicted { files, cut };
+            }
             if paths_fit(&files, limits) {
                 Done::Conflicted { files, cut }
             } else {
@@ -1353,6 +1426,8 @@ fn bounded_done(done: Done, limits: &Limits) -> Done {
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
@@ -1402,6 +1477,9 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
     if let PrepareStep::Candidate { repository, step } = step {
         return candidate::after(holding, repository, step, done);
     }
+    if let PrepareStep::Replay { repository, step } = step {
+        return replay::after(holding, repository, step, done);
+    }
     match &done {
         Done::Fetched { commit } => remember_fetch(holding, step, *commit),
         Done::Succeeded
@@ -1416,6 +1494,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
@@ -1460,6 +1540,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 | Done::ParentUnreachable { .. }
                 | Done::Looked { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::IsAncestor { .. }
                 | Done::Merged
@@ -1493,7 +1575,9 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         PrepareStep::Mark | PrepareStep::Marked => unreachable!("mark completes outside repository preparation"),
         PrepareStep::Pack { repository, .. } => Next::Ready { pack_from: after(repository) },
         PrepareStep::Reds { .. } => unreachable!("reds settled above"),
-        PrepareStep::Candidate { .. } => unreachable!("candidate preparation was dispatched before the fetch memo"),
+        PrepareStep::Candidate { .. } | PrepareStep::Replay { .. } => {
+            unreachable!("special preparation was dispatched before the fetch memo")
+        }
         PrepareStep::Store { repository, look } => match done {
             Done::Succeeded => Next::Stores { from: after(repository), look },
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
@@ -1502,6 +1586,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1531,6 +1617,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Exists
             | Done::Rejected
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1549,6 +1637,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1573,6 +1663,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1599,6 +1691,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1625,6 +1719,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1649,6 +1745,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1670,6 +1768,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1693,6 +1793,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1713,6 +1815,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Committed { .. }
@@ -1735,6 +1839,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Committed { .. }
@@ -1755,6 +1861,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Committed { .. }
@@ -1777,6 +1885,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Committed { .. }
@@ -1801,6 +1911,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Committed { .. }
@@ -1823,7 +1935,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                     design_merged: None,
                     caught_up: None,
                     landing,
-                    expected: if nth(holding, repository).start.is_saved() {
+                    expected: if nth(holding, repository).copy || nth(holding, repository).start.is_saved() {
                         nth(holding, repository).expected.or(pushed)
                     } else {
                         nth(holding, repository).expected
@@ -1847,6 +1959,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1854,6 +1968,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 unreachable!("io ends a checkout with its own terminals")
             }
         },
+        PrepareStep::PreMerge { repository, phase } => pre_merge::git_done(holding, repository, phase, done),
         merge @ (PrepareStep::FetchBase { .. }
         | PrepareStep::PointBase { .. }
         | PrepareStep::CheckOutMerge { .. }
@@ -1887,6 +2002,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1901,6 +2018,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Committed { .. }
@@ -1923,12 +2042,19 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
             | Done::Conflicted { .. } => unreachable!("io ends a checkout with its own terminals"),
         },
-        PrepareStep::Merge { repository, theirs, head } => match done {
+        PrepareStep::Merge { repository, theirs, head, trees } => match done {
+            Done::Failed { fault: Fault::Broken } | Done::FailedWithOutput { fault: Fault::Broken, .. }
+                if trees.is_some() =>
+            {
+                pre_merge::recheck(repository, None)
+            }
             Done::Merged => match head {
                 Some(head) => Next::Step(PrepareStep::CommitHead { repository, head }),
                 None if nth(holding, repository).landing.is_some() => {
@@ -1958,6 +2084,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Rejected => unreachable!("io ends a merge with its own terminals"),
@@ -1984,6 +2112,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::Conflicted { .. } => unreachable!("ancestry query has its own terminals"),
         },
@@ -1993,6 +2123,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
                 repository,
                 theirs: merged_head(holding, repository, head),
                 head: Some(head),
+                trees: None,
             }),
             Done::Failed { .. } | Done::FailedWithOutput { .. } => Next::Failed(Failure::Transient),
             Done::Succeeded
@@ -2007,6 +2138,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::Conflicted { .. } => unreachable!("ancestry query has its own terminals"),
         },
@@ -2029,6 +2162,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged => unreachable!("explicit merge commit has its own terminals"),
@@ -2053,6 +2188,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged => unreachable!("explicit merge commit has its own terminals"),
@@ -2070,6 +2207,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -2088,6 +2227,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -2108,6 +2249,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Default { .. }
         | PrepareStep::ReadCreate { .. }
         | PrepareStep::AdmitCreate { .. }
+        | PrepareStep::Replay { .. }
         | PrepareStep::Create { .. }
         | PrepareStep::Refetch { .. }
         | PrepareStep::PointLanding { .. }
@@ -2115,6 +2257,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Counts { .. }
         | PrepareStep::PinReplaced { .. }
         | PrepareStep::CheckOut { .. }
+        | PrepareStep::PreMerge { .. }
         | PrepareStep::FetchPush { .. } => unreachable!("merge preparation has only its own steps"),
     }
 }
@@ -2141,6 +2284,7 @@ fn checked_out_merge(holding: &mut Holding, repository: u32, ours: Commit, base:
         Start::Base { .. }
         | Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
             unreachable!("only merge starts check out here")
@@ -2155,6 +2299,7 @@ fn start_want(start: &Start) -> Want {
         | Start::Branch { branch }
         | Start::Saved { branch }
         | Start::Merge { branch, .. }
+        | Start::Replay { branch, .. }
         | Start::Merged { branch, .. } => Want::Branch { branch: copy_of(branch) },
         Start::Commit { commit } => Want::Commit { commit: *commit },
         Start::Prepare { request } => Want::Commit { commit: request.from },
@@ -2185,12 +2330,14 @@ fn remember_fetch(holding: &mut Holding, step: PrepareStep, commit: Commit) {
         | PrepareStep::Make
         | PrepareStep::Clone { .. }
         | PrepareStep::AdmitCreate { .. }
+        | PrepareStep::Replay { .. }
         | PrepareStep::Create { .. }
         | PrepareStep::CheckOut { .. }
         | PrepareStep::PinReplaced { .. }
         | PrepareStep::PointLanding { .. }
         | PrepareStep::PointBase { .. }
         | PrepareStep::CheckOutMerge { .. }
+        | PrepareStep::PreMerge { .. }
         | PrepareStep::CompareBase { .. }
         | PrepareStep::CompareHead { .. }
         | PrepareStep::Merge { .. }
@@ -2271,11 +2418,15 @@ fn fetched_start(holding: &Holding, repository: u32, ours: Commit) -> Next {
     if let Start::Prepare { .. } = spec.start {
         return candidate::first(repository);
     }
+    if let Start::Replay { .. } = spec.start {
+        return replay::first(holding, repository, ours);
+    }
     let merge = match spec.start {
         Start::Merge { .. } => true,
         Start::Base { .. }
         | Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
         | Start::Merged { .. } => false,
@@ -2300,6 +2451,7 @@ fn after_start(holding: &Holding, repository: u32, ours: Commit, pin: Option<Com
         Start::Base { .. }
         | Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
             let landing = if landing_branch(spec).is_some() { pin } else { None };
@@ -2324,9 +2476,12 @@ fn after_replaced_pin(holding: &Holding, repository: u32, ours: Commit, pushed: 
         Start::Merged { heads, .. } => {
             fetch_base(holding, repository, ours, *heads.first().expect("admitted heads are nonempty"), Some(0))
         }
-        Start::Saved { .. } => Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed }),
+        Start::Saved { .. } | Start::Replay { .. } => {
+            Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
+        }
         Start::Base { .. } | Start::Branch { .. } | Start::Prepare { .. } | Start::Commit { .. } => {
-            Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed: Some(ours) })
+            let pushed = if nth(holding, repository).copy { pushed } else { Some(ours) };
+            Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
         }
     }
 }
@@ -2380,7 +2535,8 @@ fn begin_merge(holding: &mut Holding, repository: u32, ours: Commit, merging: Op
     holding.tips.push(tips).expect("room for each repository's tips");
     match merging {
         None => Next::Step(PrepareStep::CompareHead { repository, head: 0 }),
-        Some(theirs) => Next::Step(PrepareStep::Merge { repository, theirs, head: None }),
+        Some(_) if holding.pre_merge.enabled() => pre_merge::check(repository),
+        Some(theirs) => Next::Step(PrepareStep::Merge { repository, theirs, head: None, trees: None }),
     }
 }
 
@@ -2456,7 +2612,7 @@ fn prepare_next(
         // At most one fetched-start and one retained-tree transition per repository.
         for _ in 0..holding.repositories.len().saturating_mul(2).saturating_add(1) {
             next = match next {
-                Next::Step(step @ PrepareStep::CheckOut { .. }) => {
+                Next::Step(step @ PrepareStep::CheckOut { repository, .. }) if !nth(holding, repository).copy => {
                     prepared(holding, cache, step, Done::Succeeded, &env.limits)
                 }
                 Next::Step(PrepareStep::Fetch { repository }) => {
@@ -2550,6 +2706,22 @@ fn prepare_step(
             },
         },
         PrepareStep::Candidate { repository, step } => candidate::op(holding, repository, step),
+        PrepareStep::Replay { repository, step: replay::Step::Admit { old, commit } } => {
+            admission::ask_with(
+                holding,
+                id,
+                repository,
+                replay::branch(holding, repository),
+                Some(old),
+                commit,
+                crate::Admission::Rewind,
+                out,
+            );
+            let timing =
+                Timing { started: env.now, timeout: Duration::from_millis(u64::from(env.limits.reds_read_ms)) };
+            return State::Preparing { step, asked: Asked::Nothing, timing };
+        }
+        PrepareStep::Replay { repository, step } => replay::op(holding, repository, step),
         PrepareStep::Look { repository } => {
             let store = borrowed(holding, repository).token;
             let repository = nth(holding, repository);
@@ -2662,7 +2834,8 @@ fn prepare_step(
         PrepareStep::CheckOut { repository, commit, .. } => Op::CheckOut {
             at: place(workspace, nth(holding, repository)),
             commit,
-            clean: !nth(holding, repository).start.is_saved(),
+            clean: !nth(holding, repository).start.is_saved() || crate::cache::has_copy(&holding.repositories),
+            keep_ignored: nth(holding, repository).copy,
             identity: nth(holding, repository).identity,
             account: nth(holding, repository).account,
         },
@@ -2686,6 +2859,7 @@ fn prepare_step(
             at: place(workspace, nth(holding, repository)),
             commit: ours,
             clean: true,
+            keep_ignored: nth(holding, repository).copy,
             identity: nth(holding, repository).identity,
             account: nth(holding, repository).account,
         },
@@ -2697,9 +2871,18 @@ fn prepare_step(
             ancestor: merged_head(holding, repository, head),
             commit: tips(holding, repository).head,
         },
-        PrepareStep::Merge { repository, theirs, .. } => Op::Merge {
+        PrepareStep::PreMerge { repository, phase } => {
+            if phase.external() {
+                let timing = Timing { started: env.now, timeout: Duration::from_secs(0) };
+                pre_merge::ask(holding, id.token(), repository, phase, out);
+                return State::Preparing { step, asked: Asked::Nothing, timing };
+            }
+            pre_merge::git_op(holding, repository, phase)
+        }
+        PrepareStep::Merge { repository, theirs, trees, .. } => Op::Merge {
             at: place(workspace, nth(holding, repository)),
             theirs,
+            trees,
             identity: nth(holding, repository).identity,
             account: nth(holding, repository).account,
         },
@@ -2717,6 +2900,7 @@ fn prepare_step(
             at: place(workspace, nth(holding, repository)),
             commit: tips(holding, repository).head,
             clean: true,
+            keep_ignored: nth(holding, repository).copy,
             identity: nth(holding, repository).identity,
             account: nth(holding, repository).account,
         },
@@ -2814,7 +2998,7 @@ fn push_from(
                 at,
                 parent,
                 merging,
-                always: tips(holding, repository).unchecked,
+                always: !spec.copy && tips(holding, repository).unchecked,
                 title,
                 body,
                 identity: spec.identity,
@@ -2857,13 +3041,19 @@ fn pushed(
             return candidate::pushed(holding, id, push, repository, member, asked, done, None, env, out);
         }
         PushStep::VerifyPrefix { repository, member, failure } => {
-            return candidate::pushed(holding, id, push, repository, member, asked, done, Some(failure), env, out);
+            return candidate::pushed(holding, id, push, repository, member, asked, done, Some(*failure), env, out);
         }
         PushStep::Design { delivery, step } => {
             return design::pushed(holding, id, push, delivery, step, asked, done, env, out);
         }
         PushStep::Commit { repository } => match asked {
             Asked::Nothing => match committed(holding, repository, done, &push.to) {
+                Ok(()) if offer::checked(holding, &push.to, repository) => {
+                    if let Some(commit) = unpushed(holding, &push.to, repository) {
+                        return push_commit(holding, id, push, repository, commit, env, out);
+                    }
+                    return offer::begin(holding, id, push, repository, asked, env, out);
+                }
                 Ok(()) if design::checked(nth(holding, repository), &push.to) => {
                     return design::begin(holding, id, push, repository, env, out);
                 }
@@ -2932,6 +3122,9 @@ fn pushed(
                 Err(failure) => (repository, failed_landing(failure)),
             },
         },
+        PushStep::Offer { repository, step } => {
+            return offer::after(holding, id, push, repository, step, asked, done, env, out);
+        }
         PushStep::CompareLanding { repository } => {
             let landing = match done {
                 Done::IsAncestor { contains: false } if asked == Asked::Nothing => {
@@ -2963,17 +3156,28 @@ fn pushed(
                 | Done::ParentUnreachable { .. }
                 | Done::Looked { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::Conflicted { .. } => unreachable!("an ancestry query has its own terminals"),
             };
             (repository, landing)
         }
         PushStep::Push { repository } => match pushed_to(holding, &push.to, repository, done) {
+            Ok(Landing::Landed { .. }) if offer::checked(holding, &push.to, repository) => {
+                return offer::begin(holding, id, push, repository, asked, env, out);
+            }
             Ok(landing) => (repository, landing),
             Err(failure) => return verify(holding, id, push, repository, asked, failure, env, out),
         },
         PushStep::Verify { repository, failure } => {
-            (repository, verified(holding, &push.to, repository, done, failure))
+            let landing = verified(holding, &push.to, repository, done, *failure);
+            if let Landing::Landed { .. } = landing
+                && offer::checked(holding, &push.to, repository)
+            {
+                return offer::begin(holding, id, push, repository, asked, env, out);
+            }
+            (repository, landing)
         }
     };
     complete_push(holding, id, push, repository, landing, asked, env, out)
@@ -3029,6 +3233,8 @@ fn committed(holding: &mut Holding, repository: u32, done: Done, to: &To) -> Res
         | Done::Paths { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged => {
@@ -3047,13 +3253,15 @@ fn unpushed(holding: &Holding, to: &To, repository: u32) -> Option<Commit> {
             // A saved tree is unfinished work even when a prior mid-run delivery
             // already put it on the target. Establish this hold's landing with a
             // guarded push before reporting it; subsequent finishes reuse it.
-            if nth(holding, repository).start.is_saved() && !tips.delivered {
+            if !nth(holding, repository).copy && nth(holding, repository).start.is_saved() && !tips.delivered {
                 return Some(tips.head);
             }
             tips.pushed
         }
         To::Saved => {
-            if holding.recovering {
+            if nth(holding, repository).copy && !holding.recovering {
+                tips.pushed.or(Some(tips.start))
+            } else if holding.recovering {
                 None
             } else {
                 Some(tips.start)
@@ -3097,10 +3305,15 @@ fn push_commit(
     let identity = spec.identity;
     let account = spec.account;
     let expected = match push.to {
+        To::Saved if spec.copy => tips(holding, repository).expected,
         To::Branches | To::Unchecked => tips(holding, repository).expected,
         To::Saved => None,
     };
-    let op = Op::Push { at, remote, commit, branch, expected, identity, account };
+    let op = if spec.copy {
+        admission::leased_op(holding, repository, branch, commit, expected)
+    } else {
+        Op::Push { at, remote, commit, branch, expected, rewind: false, identity, account }
+    };
     io(id, op, env, out);
     State::Pushing { push, step: PushStep::Push { repository }, asked: Asked::Nothing }
 }
@@ -3131,6 +3344,8 @@ fn pushed_to(holding: &mut Holding, to: &To, repository: u32, done: Done) -> Res
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
@@ -3173,7 +3388,7 @@ fn verify(
         env,
         out,
     );
-    State::Pushing { push, step: PushStep::Verify { repository, failure }, asked }
+    State::Pushing { push, step: PushStep::Verify { repository, failure: Box::new(failure) }, asked }
 }
 
 /// Pushing, a verification done: the push landed if its branch is at the
@@ -3192,6 +3407,8 @@ fn verified(holding: &mut Holding, to: &To, repository: u32, done: Done, failure
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
@@ -3204,15 +3421,21 @@ fn verified(holding: &mut Holding, to: &To, repository: u32, done: Done, failure
 /// The head of the repository at `repository` landed on the branch `to`
 /// names.
 fn land(holding: &mut Holding, to: &To, repository: u32) -> Landing {
+    let copy = nth(holding, repository).copy;
     let tips = tips_mut(holding, repository);
     match to {
         To::Branches | To::Unchecked => {
             tips.pushed = Some(tips.head);
             tips.delivered = true;
             tips.unchecked = unchecked_head(to);
-            if tips.expected.is_some() {
+            if copy || tips.expected.is_some() {
                 tips.expected = Some(tips.head);
             }
+        }
+        To::Saved if copy => {
+            tips.pushed = Some(tips.head);
+            tips.expected = Some(tips.head);
+            tips.unchecked = true;
         }
         To::Saved => {}
     }
@@ -3298,6 +3521,8 @@ const fn damages(done: &Done) -> bool {
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
@@ -3332,6 +3557,8 @@ fn failed_landing(done: Done) -> Landing {
         | Done::Paths { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged => unreachable!("only a failed invocation is explained"),
@@ -3391,6 +3618,14 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
                     && candidate::fits(repository, request, limits)
             }
             Start::Commit { .. } => true,
+            Start::Replay { branch, .. } => {
+                repository.copy
+                    && repository.admit
+                    && repository.push.as_deref() == Some(&**branch)
+                    && limits.conflicts > 0
+                    && limits.path_bytes > 0
+                    && named(branch, limits)
+            }
             Start::Merged { branch, heads } => {
                 named(branch, limits)
                     && (1..=64).contains(&heads.len())
@@ -3413,7 +3648,18 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
             Some(branch) => named(branch, limits),
             None => true,
         };
+        let offer = if let Some(target) = &repository.offer {
+            repository.copy
+                && repository.admit
+                && named(&target.branch, limits)
+                && repository.push.is_some()
+                && repository.push.as_deref() != Some(&*target.branch)
+        } else {
+            true
+        };
         if !directory
+            || !offer
+            || (repository.copy && repository.save.is_some() && repository.save != repository.push)
             || !reached
             || !start
             || !push
@@ -3446,6 +3692,7 @@ fn matches_prepare(start: &Start) -> bool {
         Start::Prepare { .. } => true,
         Start::Base { .. }
         | Start::Branch { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
         | Start::Merge { .. }
@@ -3484,6 +3731,7 @@ fn landing_branch(repository: &Repository) -> Option<&[u8]> {
         Start::Base { .. }
         | Start::Saved { .. }
         | Start::Prepare { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Merge { .. }
         | Start::Merged { .. } => None,
@@ -3498,6 +3746,7 @@ fn creates_base(holding: &Holding, repository: u32) -> bool {
         Start::Base { .. } => true,
         Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
         | Start::Merge { .. }
@@ -3721,6 +3970,8 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::Results { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. }) => produced.push(other),
         }
     }
@@ -3840,12 +4091,18 @@ pub(crate) fn prepared_head(hold: &Hold, repository: u32) -> Option<Commit> {
 
 fn ready(holding: &mut Holding, out: &mut Queue<Request>) -> State {
     let conflicts = mem::replace(&mut holding.conflicts, List::with_capacity(0)).into_boxed();
+    let replayed = mem::replace(&mut holding.replayed, List::with_capacity(0)).into_boxed();
     let prepared = if holding.recovered {
-        Prepared::Recovered { workspace: holding.disk, conflicts, saved: holding.saved.clone().expect("taken-up save") }
+        Prepared::Recovered {
+            workspace: holding.disk,
+            conflicts,
+            saved: holding.saved.clone().expect("taken-up save"),
+            replayed,
+        }
     } else {
         match &holding.candidate {
             Some(stack) => Prepared::Candidate { workspace: holding.disk, outcome: candidate::result(stack) },
-            None => Prepared::Ready { workspace: holding.disk, conflicts },
+            None => Prepared::Ready { workspace: holding.disk, conflicts, replayed },
         }
     };
     out.push(Request::Prepared { client: holding.client, prepared });
@@ -3860,18 +4117,27 @@ fn recovered(holding: &mut Holding) -> Next {
         return Next::Stores { from: 0, look: false };
     };
     let mut original_starts = List::uncapped();
+    let mut replay_due = false;
     for (index, spec) in holding.repositories.iter_mut().enumerate() {
-        if spec.push.is_some() {
+        if let Start::Replay { .. } = spec.start {
+            // Taking up the crashed hold advances the lease, not the replay base.
+            spec.expected = Some(repositories.get(index).expect("matching recovered repository").commit);
+            replay_due = true;
+        } else if spec.push.is_some() {
             let start = Start::Saved { branch: spec.save.clone().expect("matched save destination") };
             let original = mem::replace(&mut spec.start, start);
             original_starts.push((count(index), original)).expect("writable repository");
         }
     }
     holding.original_starts = original_starts.into_boxed();
+    holding.recovered = true;
+    if replay_due {
+        holding.kept = None;
+        return Next::Step(PrepareStep::Fetch { repository: 0 });
+    }
     let mark = holding.kept.as_mut().expect("recovering a held mark");
     mark.state = crate::git::KeptState::Kept;
     mark.repositories = repositories;
-    holding.recovered = true;
     Next::Step(PrepareStep::CompareKept { repository: 0 })
 }
 
@@ -3913,6 +4179,9 @@ fn restore_tips(holding: &mut Holding) {
 }
 
 fn matches_kept(holding: &Holding) -> bool {
+    if holding.pre_merge.enabled() {
+        return false;
+    }
     let Some(mark) = &holding.kept else {
         return false;
     };

@@ -12,7 +12,8 @@ This document holds the checkout's git operations, split from [`git.md`](git.md)
 | `Counts` | 2: one in the store, one in the worker's directory (1.3) | `Fetched { commit }`, `Succeeded` |
 | `Create` | 1 | `Succeeded`, `Exists` |
 | `CheckOut` | 2 | `Succeeded` |
-| `Merge` | 1 or 2 | `Merged`, `Conflicted { files }` |
+| `Merge` | 1 or 2, and 6 to 9 from given trees (1.6) | `Merged`, `Conflicted { files }` |
+| `Contents` | 2 or more (1.15) | `Succeeded` |
 | `Commit` | 1 to 4; a delivery adds 2 to 5, and a scan of files for a merge | `Committed { commit }`, `Unchanged`, `Conflicted { files }` |
 | `Push` | 1, or 2 with an expected head | `Succeeded`, `Rejected` |
 | `IsAncestor` | 1 | `IsAncestor { contains }` |
@@ -267,9 +268,9 @@ git clean -ffdxq                                                          only w
 
 ### 1.6 Merge
 
-`Merge { at, theirs, identity, account }`: merge fetched `theirs` into the
+`Merge { at, theirs, trees, identity, account }`: merge fetched `theirs` into the
 checked-out commit, without committing, leaving conflicts and the merge's
-state on disk.
+state on disk; with `trees`, from the trees a hook gave (below).
 
 ```
 git -c remote.origin.promisor=true merge --no-commit --no-ff -- <theirs>     with the identity's header (section 5)
@@ -338,6 +339,39 @@ git diff-files --name-only -z --diff-filter=U          only after exit 1
 - **Who commits it** is the domain's (`../domain/worker/checkouts.md`): a
   producer's clean merge and each head of a base with heads merged in at
   once, any other merge at its run's first push or save.
+- **From given trees** (`tooling.md`, 4.3): `Merge` with `trees`, the
+  head's, theirs' and their merge base's tree, a merge job's `pre-merge`
+  hook's, run on the head checked out clean (1.5), merges the tree
+  `trees.theirs` into `trees.head`, `trees.base` their merge base, as
+  git merges two commits of those trees made on one commit of the
+  base's tree, and leaves the merge in progress as above, but with HEAD
+  the checked-out commit and `MERGE_HEAD` `theirs`: the index's stages,
+  the marked files and the tree are the given trees' merge, and the
+  merge's parents the real ones. Its steps, each failing `Broken` but
+  the merge itself, whose exits are classified as above:
+  1. **The trees' objects:** each tree, and each object it reaches, is
+     read from the worker's directory and from the run's, where the hook
+     wrote them (1.13); each one the worker's directory lacks is copied
+     into its objects, so that the merge, 1.7's commit and 1.8's push
+     find them there, and the run's git through the view's alternates. An
+     id that names no tree in either is `Broken`.
+  2. **Commits of the trees,** made in the worker's directory and named
+     by no reference (`git commit-tree`, authored as the identity, as
+     1.7's): the base's with no parent, the head's and theirs' each on
+     the base's.
+  3. **The merge:** the head's commit checked out, as 1.5's first
+     invocation, then theirs' merged into it, as this section's first
+     invocation, with the identity's header.
+  4. **Its real parents:** HEAD pointed at the checked-out commit
+     (`git update-ref --no-deref HEAD <commit>`) and `MERGE_HEAD` at
+     `theirs`, the index and the work tree as the merge left them.
+
+  After exit 1, the second invocation and `diff-files` run as above, on
+  the real history (`HEAD...<theirs>`). `Merged` and `Conflicted` end it
+  as above. The commits of step 2 stay unreachable in the worker's
+  directory and go with it. A merge from trees that ends `Broken` leaves
+  the caller to check the head out again and merge `theirs` without them
+  (`tooling.md`, 4.3).
 
 ### 1.7 Commit
 
@@ -486,6 +520,12 @@ git push --porcelain --force-with-lease=refs/heads/<branch>:<e> -- <url> <commit
   still at `e`. `--force` and a `+` refspec are never used.
 - **`merge-base` exits** 0 (go on), 1 (`Rejected`), anything else
   `Broken`.
+- **A copy's replay is the one rewind** (`../domain/copies/offers.md`,
+  6): `Push` with `rewind` set, on a copy's repository from a replay
+  start alone, requires its expected head, skips the ancestry check, and
+  pushes under the same lease, so it lands only over the copy's head the
+  engine admitted; its status line's `+` (a forced update) is
+  `Succeeded` for it alone. It never runs without a lease.
 
 The push's status line decides:
 
@@ -755,6 +795,36 @@ its git directory named as in `git.md`, section 3:
   Other readers of the store, a check out's and a merge's, take no lock.
 - **Under the local deadline** (`git.md`, section 7): a repack it kills leaves its
   temporary files in `objects/pack` (`git-later.md`, section 1).
+
+### 1.15 Contents
+
+`Contents { at, theirs, identity, account }`: fetch the contents of every
+file of `theirs`' tree, and of each merge base's tree of `theirs` and the
+checked-out commit, that the worker's directory lacks, checking nothing
+out, for a merge job's `pre-merge` hook, which reads those trees and can
+fetch nothing (`tooling.md`, 4.3). The head's contents are there, its
+check out having fetched them (1.5).
+
+```
+git merge-base --all HEAD <theirs>
+git rev-list --objects --no-object-names --missing=print <theirs>^{tree} <merge base>^{tree} ...
+git -c remote.origin.promisor=true fetch origin --filter=blob:none --stdin     each batch's ids on stdin, with the identity's header (section 5)
+```
+
+- **The merge bases,** each a line of the first invocation's stdout; exit
+  1 with none is no merge base, and the trees are `theirs`' alone.
+- **What it lacks,** the second's lines that start `?`, each a missing
+  object's id: read as a stream, never kept whole, since a tree lists
+  every file. It fetches nothing (`--missing=print`).
+- **The fetch** is git's own form, as 1.5's lazy fetch runs it, a batch
+  of ids at a time, into the worker's directory's objects, where the run's
+  git finds them through the view's alternates (1.13); none enters the
+  store. All of it runs under the operation's one remote deadline (`git.md`,
+  section 7), and a fetch's failure ends it, classified by `git.md`, section 6's
+  table, as a check out's fetch is.
+- **Exit 0 from each:** `Succeeded`, nothing missing left; any other
+  exit, but the fetch's, is `Broken`. It writes no view: the run's git
+  reads what it fetched through the alternates the view already holds.
 
 ## 2. Open questions
 

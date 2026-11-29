@@ -11,10 +11,7 @@ use skein_lib::{Decimal, Env, List, Queue};
 use temper_engine_domain_forge::settings;
 
 use crate::{Decision, Domain, Limits, Work};
-mod dependencies;
-mod follows;
-mod landing;
-pub(super) use landing::restored as restored_repairs;
+use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
 
 pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: application::Ask) {
     let mut out = Queue::uncapped();
@@ -118,10 +115,10 @@ fn restore(
                 }),
             },
             settings::Judged::Refuse(why) if item.kind == 13 => {
-                application::Judged::Refuse { why: dependencies::words(item.number, &[&why.words()]) }
+                application::Judged::Refuse { why: dependency_words(item.number, &[&why.words()]) }
             }
             settings::Judged::Refuse(why) if item.kind == 12 => {
-                application::Judged::Refuse { why: follows::words(item.number, &[&why.words()]) }
+                application::Judged::Refuse { why: follow_words(item.number, &[&why.words()]) }
             }
             settings::Judged::Accept { .. } | settings::Judged::Same | settings::Judged::Refuse(_) => {
                 judgement(answer.clone())
@@ -134,10 +131,11 @@ fn restore(
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
             let why = match way_refusal(domain, None, &asked) {
                 Some(_) => Some(settings::Refusal::Way.words()),
-                None => follows::refusal(domain, &asked)
-                    .or(dependencies::refusal(domain, &asked))
-                    .or(landing::refusal(domain, &asked))
-                    .or(owner_refusal_words(domain, &settings::Bounds { roles: owner_roles, ..*bounds }, &asked)),
+                None => project_refusal(domain, &asked).or(owner_refusal_words(
+                    domain.core(),
+                    &settings::Bounds { roles: owner_roles, ..*bounds },
+                    &asked,
+                )),
             };
             if let Some(why) = why {
                 answer = application::Judged::Refuse { why };
@@ -192,25 +190,82 @@ fn judge(
     let answer = answers.first().expect("one forge judgement per item").clone();
     match answer {
         settings::Judged::Refuse(why) if asked.kind == 13 => {
-            application::Judged::Refuse { why: dependencies::words(asked.number, &[&why.words()]) }
+            application::Judged::Refuse { why: dependency_words(asked.number, &[&why.words()]) }
         }
         settings::Judged::Refuse(why) if asked.kind == 12 => {
-            application::Judged::Refuse { why: follows::words(asked.number, &[&why.words()]) }
+            application::Judged::Refuse { why: follow_words(asked.number, &[&why.words()]) }
         }
         settings::Judged::Refuse(_) => judgement(answer),
         settings::Judged::Accept { .. } | settings::Judged::Same => {
             match way_refusal(domain, Some(owner), &asked)
                 .or(approval_refusal(domain, &asked))
-                .or(follows::refusal(domain, &asked))
-                .or(dependencies::refusal(domain, &asked))
-                .or(landing::refusal(domain, &asked))
-                .or(owner_refusal_words(domain, &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
+                .or(project_refusal(domain, &asked))
+                .or(owner_refusal_words(domain.core(), &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
             {
                 Some(why) => application::Judged::Refuse { why },
                 None => judgement(answer),
             }
         }
     }
+}
+
+fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
+    let settings::Edit::Set(value) = &asked.edit else { return None };
+    let core = domain.core();
+    let forge = &domain.forge;
+    let standing_owner = if let settings::Value::Follow(follow) = &value.value
+        && let settings::FollowOwner::Task(owner) = follow.owner
+        && let Some(row) = core.tasks.task(owner)
+    {
+        row.label == 3 && super::findings::stands(domain, asked.scope, &settings::AreaOwner::Task(owner)).is_some()
+    } else {
+        false
+    };
+    if let settings::Value::Landing(landing) = &value.value {
+        if let Some(why) = project_settings::turn_refusal(
+            landing,
+            domain.config.prepare_kind.is_some(),
+            domain.config.prepare_capacity,
+            domain.config.turn_capacity,
+        ) {
+            return Some(why);
+        }
+        if landing.temper_dir_sign_off
+            && let Some(why) = sign_off_refusal(domain, asked.scope)
+        {
+            return Some(why);
+        }
+        if let Some(repairs) = &landing.repairs {
+            return project_settings::repair_refusal(core, &crate::limits::core_limits(&domain.limits), repairs);
+        }
+        return None;
+    }
+    project_settings::refusal(core, forge, asked, standing_owner)
+}
+
+fn sign_off_refusal(domain: &Domain, project: u32) -> Option<Box<[u8]>> {
+    let owner = jig_domain_people::Role::Owner.number();
+    for (forge, host) in domain.forge.writable_forges(project) {
+        if fake_forge(domain, forge) {
+            return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
+        }
+        if eligible_people(domain, project, forge, owner) == 0 {
+            return Some(skein_lib::bytes::concat(&[
+                b"temper_dir_sign_off: no eligible project owner on forge ",
+                host,
+            ]));
+        }
+    }
+    None
+}
+
+pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {
+    project_settings::restored_repairs(
+        domain.engine.core(),
+        &mut domain.forge,
+        &crate::limits::core_limits(&domain.limits),
+        spec_bytes,
+    );
 }
 
 fn way_refusal(domain: &Domain, owner: Option<skein_lib::Token>, asked: &settings::Asked) -> Option<Box<[u8]>> {
@@ -499,7 +554,7 @@ fn typed(domain: &Domain, proposal: Option<u64>, item: &application::Item) -> Op
         application::Edit::Remove => settings::Edit::Remove,
         application::Edit::Reset => settings::Edit::Reset,
     };
-    follows::defaults(domain, &mut edit);
+    project_settings::follow_defaults(&domain.forge, &mut edit);
     Some(settings::Asked { kind: item.kind, scope: item.scope, number: item.number, edit })
 }
 
@@ -541,7 +596,8 @@ pub(super) fn read(
                 super::ways::view::read(domain, env, decision, reply, sign_in, project, address);
                 return;
             }
-            crate::ForgeRead::Limits { .. }
+            crate::ForgeRead::Copy { .. }
+            | crate::ForgeRead::Limits { .. }
             | crate::ForgeRead::LimitHolds { .. }
             | crate::ForgeRead::Setting { .. }
             | crate::ForgeRead::RevisionSetting { .. }
@@ -556,6 +612,9 @@ pub(super) fn read(
         Some(why) => crate::Delivery::Read { reply, answer: Answer::None(why) },
         None => {
             let answer = match query {
+                crate::ForgeRead::Copy { task } => {
+                    crate::ForgeReadAnswer::Copy(super::copy_read::read(domain, env, sign_in, scope, task))
+                }
                 crate::ForgeRead::History(_) => unreachable!("history reads have their own answer"),
                 crate::ForgeRead::View { .. } => unreachable!("view reads have their own answer"),
                 crate::ForgeRead::Ways { project } => {
@@ -607,6 +666,14 @@ pub(super) fn read(
     super::emit(decision, &env.limits, delivery);
 }
 
+pub(super) fn read_party(domain: &Domain, env: &Env<Limits>, sign_in: u64) -> Option<u64> {
+    domain.core().people.person(sign_in, env.now, env.wall)
+}
+
+pub(super) fn read_role(domain: &Domain, party: u64, project: u32) -> Option<jig_domain_people::Role> {
+    domain.core().people.role(party, project)
+}
+
 fn read_refusal(
     domain: &Domain,
     env: &Env<Limits>,
@@ -616,23 +683,24 @@ fn read_refusal(
 ) -> Option<jig_domain_core::reads::Why> {
     use jig_domain_core::reads::Why;
     use jig_domain_people::{ApplicationScope, DEPLOYMENT};
-    let party = domain.engine.core().people.person(sign_in, env.now, env.wall);
+    if let crate::ForgeRead::Copy { .. } = query {
+        // The copy read applies task visibility and deliberately answers with no record on refusal.
+        return None;
+    }
+    let party = read_party(domain, env, sign_in);
     match party {
         None => Some(if domain.engine.core().people.ready() { Why::SignedOut } else { Why::Unknown }),
         Some(party) => {
             let permitted = match scope {
                 ApplicationScope::Deployment => match query {
-                    crate::ForgeRead::History(query) => {
-                        domain.engine.core().people.role(party, query.project).is_some()
-                    }
+                    crate::ForgeRead::Copy { .. } => unreachable!("copy reads apply task visibility"),
+                    crate::ForgeRead::History(query) => read_role(domain, party, query.project).is_some(),
                     crate::ForgeRead::View { project, .. }
                     | crate::ForgeRead::Finding { project, .. }
                     | crate::ForgeRead::Ways { project }
-                    | crate::ForgeRead::Milestone { project, .. } => {
-                        domain.engine.core().people.role(party, *project).is_some()
-                    }
+                    | crate::ForgeRead::Milestone { project, .. } => read_role(domain, party, *project).is_some(),
                     crate::ForgeRead::ProgramEnvironment => {
-                        domain.engine.core().people.role(party, DEPLOYMENT) == Some(jig_domain_people::Role::Owner)
+                        read_role(domain, party, DEPLOYMENT) == Some(jig_domain_people::Role::Owner)
                     }
                     crate::ForgeRead::LimitHolds { .. }
                     | crate::ForgeRead::Setting { kind: 20, scope: 0, number: 1 }
@@ -640,12 +708,11 @@ fn read_refusal(
                     crate::ForgeRead::Limits { .. }
                     | crate::ForgeRead::Setting { .. }
                     | crate::ForgeRead::RevisionSetting { .. }
-                    | crate::ForgeRead::ProposalItems { .. } => {
-                        domain.engine.core().people.role(party, DEPLOYMENT).is_some()
-                    }
+                    | crate::ForgeRead::ProposalItems { .. } => read_role(domain, party, DEPLOYMENT).is_some(),
                 },
                 ApplicationScope::Project(project) => {
                     let own_kind = match query {
+                        crate::ForgeRead::Copy { .. } => unreachable!("copy reads apply task visibility"),
                         crate::ForgeRead::History(query) => query.project == project,
                         crate::ForgeRead::View { project: requested, .. }
                         | crate::ForgeRead::Finding { project: requested, .. }
@@ -669,7 +736,7 @@ fn read_refusal(
                         | crate::ForgeRead::ProposalItems { .. }
                         | crate::ForgeRead::ProgramEnvironment => false,
                     };
-                    project != DEPLOYMENT && own_kind && domain.engine.core().people.role(party, project).is_some()
+                    project != DEPLOYMENT && own_kind && read_role(domain, party, project).is_some()
                 }
                 ApplicationScope::Own => false,
             };
@@ -687,8 +754,8 @@ fn limit_holds(
     after: Option<u64>,
 ) -> crate::ForgeReadAnswer {
     use jig_domain_people::{ApplicationScope, DEPLOYMENT};
-    let party = domain.engine.core().people.person(sign_in, env.now, env.wall).expect("authorized hold read");
-    let deployment = domain.engine.core().people.role(party, DEPLOYMENT).is_some();
+    let party = read_party(domain, env, sign_in).expect("authorized hold read");
+    let deployment = read_role(domain, party, DEPLOYMENT).is_some();
     let mut ordered = skein_lib::Map::with_capacity(domain.forge_limit_holds.len());
     for row in domain.forge_limit_holds() {
         if row.task <= after.unwrap_or(0) {
@@ -696,9 +763,7 @@ fn limit_holds(
         }
         let Some(task) = domain.engine.core().tasks.task(row.task) else { continue };
         let visible = match scope {
-            ApplicationScope::Deployment => {
-                deployment || domain.engine.core().people.role(party, task.project).is_some()
-            }
+            ApplicationScope::Deployment => deployment || read_role(domain, party, task.project).is_some(),
             ApplicationScope::Project(project) => task.project == project,
             ApplicationScope::Own => false,
         };
@@ -829,78 +894,6 @@ fn revision_value(
         }
     }
     crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number) }
-}
-
-fn owner_refusal_words(domain: &Domain, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    match owner_refusal(domain, bounds, asked) {
-        Some(why) => Some(why.words()),
-        None => None,
-    }
-}
-fn owner_refusal(domain: &Domain, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<settings::Refusal> {
-    let value = match &asked.edit {
-        settings::Edit::Set(value) => &value.value,
-        settings::Edit::Remove | settings::Edit::Reset => return None,
-    };
-    match value {
-        settings::Value::ProjectAreas(value) => {
-            for area in &value.areas {
-                if !owner_of_project(domain, bounds, asked.scope, &area.owner) {
-                    let mut name = List::uncapped();
-                    for part in [b"area ".as_slice(), area.name.as_ref()] {
-                        for &byte in part {
-                            name.push(byte).expect("bounded area name");
-                        }
-                    }
-                    return Some(settings::Refusal::Owner { name: name.into_boxed(), owner: area.owner.clone() });
-                }
-            }
-            None
-        }
-        settings::Value::ProjectTriager(value) => {
-            if owner_of_project(domain, bounds, asked.scope, &value.owner) {
-                None
-            } else {
-                Some(settings::Refusal::Owner { name: b"triager".as_slice().into(), owner: value.owner.clone() })
-            }
-        }
-        settings::Value::Landing(_)
-        | settings::Value::Gates(_)
-        | settings::Value::Rule(_)
-        | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
-        | settings::Value::Ways(_)
-        | settings::Value::Classes(_)
-        | settings::Value::Goal(_)
-        | settings::Value::CharterWords(_)
-        | settings::Value::ProjectWords(_)
-        | settings::Value::Dependency(_)
-        | settings::Value::Follow(_)
-        | settings::Value::AgentFigures(_)
-        | settings::Value::Welcome(_)
-        | settings::Value::Limits(_) => None,
-    }
-}
-fn owner_of_project(domain: &Domain, bounds: &settings::Bounds, project: u32, owner: &settings::AreaOwner) -> bool {
-    match owner {
-        settings::AreaOwner::Task(number) => {
-            let Some(task) = domain.engine.core().tasks.task(*number) else { return false };
-            if task.project != project {
-                return false;
-            }
-            match task.phase {
-                jig_domain_tasks::Phase::Ended(_) => false,
-                jig_domain_tasks::Phase::Closing(_)
-                | jig_domain_tasks::Phase::Waiting
-                | jig_domain_tasks::Phase::Active(_)
-                | jig_domain_tasks::Phase::Held { .. } => true,
-            }
-        }
-        settings::AreaOwner::Party(number) => domain.engine.core().people.role(*number, project).is_some(),
-        settings::AreaOwner::Role(number) => *number < bounds.roles,
-        settings::AreaOwner::Charter(number) => *number > 0 && *number <= jig_domain_people::NUMBERS,
-        settings::AreaOwner::CharterNamed(name) => jig_domain_people::is_name(name),
-    }
 }
 
 fn history_begin(

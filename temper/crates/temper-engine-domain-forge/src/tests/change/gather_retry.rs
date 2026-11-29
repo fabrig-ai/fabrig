@@ -33,7 +33,7 @@ fn unstarted(state: c::State, since: Wall) -> ChangeRow {
 
 fn taking(clock: &Env<Limits>) -> Domain {
     let mut row = unstarted(c::State::Taking { requested: false }, clock.wall);
-    row.source = Some(ChangeSource { branch: SOURCE.into(), at: None });
+    row.source = Some(ChangeSource { branch: SOURCE.into(), at: None, finish: None });
     start(clock, row)
 }
 
@@ -66,15 +66,15 @@ fn an_unrequested_close_rereads_both_tips_at_backoff() {
 }
 
 #[test]
-fn a_taking_timeout_retries_at_fixed_backoff() {
+fn a_taking_invalid_answer_retries_at_fixed_backoff() {
     let mut clock = gather_clock();
     let mut d = taking(&clock);
-    let first = fixtures::answer_next_at(&mut d, &clock, Err(Error::Timeout));
+    let first = fixtures::answer_next_at(&mut d, &clock, Err(Error::InvalidAnswer));
     assert_gather_wait(&first, wall_after(&clock, GATHER_BACKOFF));
 
     fixtures::advance(&mut d, &mut clock, GATHER_BACKOFF);
     gather(&mut d, &clock);
-    let again = fixtures::answer_next_at(&mut d, &clock, Err(Error::Timeout));
+    let again = fixtures::answer_next_at(&mut d, &clock, Err(Error::InvalidAnswer));
     assert_gather_wait(&again, wall_after(&clock, GATHER_BACKOFF));
 }
 
@@ -84,10 +84,10 @@ fn the_read_bound_caps_the_next_backoff_retry() {
     clock.limits.change_policy.stall = STALL;
     let bound = wall_after(&clock, STALL);
     let mut d = taking(&clock);
-    fixtures::answer_next_at(&mut d, &clock, Err(Error::Timeout));
+    fixtures::answer_next_at(&mut d, &clock, Err(Error::InvalidAnswer));
 
     fixtures::advance(&mut d, &mut clock, GATHER_BACKOFF);
     gather(&mut d, &clock);
-    let again = fixtures::answer_next_at(&mut d, &clock, Err(Error::Timeout));
+    let again = fixtures::answer_next_at(&mut d, &clock, Err(Error::InvalidAnswer));
     assert_gather_wait(&again, bound);
 }

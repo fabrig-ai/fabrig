@@ -61,6 +61,7 @@ pub(super) struct World {
     pub(super) forge: Forge,
     pub(super) message_reads: Vec<git::Commit>,
     pub(super) cut_message: bool,
+    pub(super) pre_merge_trees: Option<git::Trees>,
     pub(super) workspace: Option<Token>,
     held_push: Option<(Token, git::Op)>,
     pub(super) report: Report,
@@ -105,6 +106,7 @@ impl World {
             forge,
             message_reads: Vec::new(),
             cut_message: false,
+            pre_merge_trees: None,
             workspace: None,
             held_push: None,
             stops: 0,
@@ -146,6 +148,24 @@ impl World {
             temper_worker_domain::step(&mut self.domain, &self.env, event, &mut self.out);
         }
         Err("the job story did not settle".into())
+    }
+
+    fn pre_merge_answer(
+        &self,
+        op: temper_worker_domain::checkout::PreMerge,
+    ) -> temper_worker_domain::checkout::PreMergeAnswer {
+        use temper_worker_domain::checkout::{PreMerge, PreMergeAnswer, PreMergeNote};
+        match op {
+            PreMerge::Check { at } => {
+                let path = [translate::path(&at).as_slice(), b"/.temper/hooks/pre-merge"].concat();
+                if self.disk.exists(&path) { PreMergeAnswer::Found { seconds: None } } else { PreMergeAnswer::Absent }
+            }
+            PreMerge::Run { .. } => PreMergeAnswer::Ran {
+                trees: Some(self.pre_merge_trees.expect("a fake hook has three staged trees")),
+                note: PreMergeNote::Said { text: b"replayed the split".as_slice().into(), stderr: Box::new([]) },
+            },
+            PreMerge::Stop => panic!("this fake hook runs to completion"),
+        }
     }
 
     fn take(&mut self, request: Request) {
@@ -194,8 +214,13 @@ impl World {
                     | git::Op::CheckOut { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
+                    | git::Op::Replay { .. }
+                    | git::Op::FinishHook { .. }
+                    | git::Op::Tracked { .. }
+                    | git::Op::PushLeased { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
+                    | git::Op::Contents { .. }
                     | git::Op::Merge { .. } => {}
                 }
                 let done = translate::perform(&mut self.forge, &mut self.disk, op);
@@ -205,8 +230,13 @@ impl World {
                 };
                 self.owed.push_back(Event::Done { owner, done });
             }
+            Request::PreMerge { job, op } => {
+                let answer = self.pre_merge_answer(op);
+                self.owed.push_back(Event::PreMerge { hold: job.hold, answer });
+            }
             Request::Job { owner, op } => self.operations.push_back((owner, op)),
-            Request::Paused { .. }
+            Request::PreMergeNote { .. }
+            | Request::Paused { .. }
             | Request::Git { .. }
             | Request::AgentSignalled { .. }
             | Request::AgentStopped { .. }
@@ -233,6 +263,7 @@ impl World {
             | Request::Encode { .. }
             | Request::Fact { .. }
             | Request::EncodeGuides { .. }
+            | Request::EncodeFinish { .. }
             | Request::CancelIo { .. } => panic!("unscripted request"),
         }
     }
@@ -242,6 +273,7 @@ impl World {
             .into_iter()
             .enumerate()
             .map(|(index, name)| wire::Repository {
+                copy: false,
                 qualified: None,
                 admit: false,
                 tag: u64::try_from(index).expect("repository tag"),
@@ -252,6 +284,7 @@ impl World {
                 start: wire::Start::Base { branch: b"main".as_slice().into() },
                 access: if name == b"work" && delivers {
                     wire::Access::Writable {
+                        offer: None,
                         push: b"topic".as_slice().into(),
                         landing: None,
                         expected: None,
@@ -267,6 +300,7 @@ impl World {
             .collect();
         let spec = if decoded {
             Ok(wire::JobSpec {
+                finish: None,
                 command: b"home/tools/check".as_slice().into(),
                 request: b"request".as_slice().into(),
                 refusal: false,

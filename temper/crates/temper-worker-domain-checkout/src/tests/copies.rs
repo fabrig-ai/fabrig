@@ -1,0 +1,221 @@
+use super::*;
+
+const WORKSTREAM: &[u8] = b"holder";
+const COPY: &[u8] = b"copy";
+const OFFER: &[u8] = b"offer";
+const OLD: Commit = Commit::new([1; 32]);
+const OFFERED: Commit = Commit::new([2; 32]);
+const NEXT: Commit = Commit::new([3; 32]);
+const ONTO: Commit = Commit::new([4; 32]);
+const FROM: Commit = Commit::new([5; 32]);
+const CLIENT: Token = Token::new(1);
+const REPLAY_LIMITS: Limits = Limits { conflicts: 2, path_bytes: 64, ..LIMITS };
+
+fn copy(start: Start) -> Spec {
+    let repo = Repository {
+        copy: true,
+        admit: true,
+        start,
+        push: Some(bytes(COPY)),
+        save: Some(bytes(COPY)),
+        expected: Some(OLD),
+        offer: Some(crate::OfferTarget { branch: bytes(OFFER), expected: Some(OFFERED) }),
+        ..repository(b"a", true)
+    };
+    spec(WORKSTREAM, Box::new([repo]))
+}
+
+fn saved() -> Spec {
+    copy(Start::Saved { branch: bytes(COPY) })
+}
+
+fn branch_read(op: Op, destination: &[u8]) {
+    let Op::Fetch { want: Want::Branch { branch }, .. } = op else { panic!("read {destination:?}: {op:?}") };
+    assert_eq!(branch.as_ref(), destination);
+}
+
+fn end(h: &mut Harness, hold: Token, done: Done) -> Request {
+    h.one(Event::Done { owner: hold, done })
+}
+
+fn grant(h: &mut Harness, hold: Token) -> Op {
+    io(h.one(Event::PushAdmission { hold, answer: Ok(()) }), hold)
+}
+
+fn push_of(op: Op, branch: &[u8], old: Commit, new: Commit, rewind: bool) {
+    let Op::Push { branch: destination, expected, commit, rewind: forced, .. } = op else {
+        panic!("leased push: {op:?}")
+    };
+    assert_eq!((destination.as_ref(), expected, commit, forced), (branch, Some(old), new, rewind));
+}
+
+fn question(hold: Token, branch: &[u8], expected: Commit, commit: Commit, admission: crate::Admission) -> Request {
+    Request::AdmitPush {
+        client: CLIENT,
+        hold,
+        repository: 0,
+        branch: bytes(branch),
+        expected: Some(expected),
+        commit,
+        admission,
+    }
+}
+
+#[test]
+fn a_saved_copy_starts_again_in_its_warm_workspace() {
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), saved());
+    h.one(Event::Release { hold });
+    let (hold, op) = h.prepare(CLIENT.raw(), saved());
+    branch_read(op, COPY);
+    let Op::Point { .. } = h.next(hold, Done::Fetched { commit: OLD }) else { panic!("pin the start") };
+    let Op::Counts { .. } = h.next(hold, Done::Succeeded) else { panic!("counts for the pin") };
+    let Op::CheckOut { clean, keep_ignored, commit, .. } = h.next(hold, Done::Succeeded) else {
+        panic!("reset the warm tree")
+    };
+    assert_eq!((clean, keep_ignored, commit), (true, true, OLD));
+}
+
+#[test]
+fn parking_a_changed_copy_saves_unchecked_under_its_lease() {
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), saved());
+    let Op::Commit { always, snapshot, .. } = io(h.one(Event::Save { hold, message: message() }), hold) else {
+        panic!("commit the park")
+    };
+    assert!(!always && snapshot.is_none(), "a save takes the tree without a delivery snapshot");
+    branch_read(h.next(hold, Done::Committed { commit: NEXT }), COPY);
+    assert_eq!(
+        end(&mut h, hold, Done::Fetched { commit: OLD }),
+        question(hold, COPY, OLD, NEXT, crate::Admission::Ordinary)
+    );
+    push_of(grant(&mut h, hold), COPY, OLD, NEXT, false);
+    assert_eq!(
+        end(&mut h, hold, Done::Succeeded),
+        Request::Saved {
+            client: CLIENT,
+            outcome: Outcome::Pushed { landings: Box::new([Landing::Landed { commit: NEXT }]) },
+        }
+    );
+}
+
+#[test]
+fn an_unchanged_copy_parks_without_a_push() {
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), saved());
+    h.one(Event::Save { hold, message: message() });
+    assert_eq!(
+        end(&mut h, hold, Done::Unchanged),
+        Request::Saved { client: CLIENT, outcome: Outcome::Pushed { landings: Box::new([Landing::Unchanged]) } }
+    );
+}
+
+fn checked(h: &mut Harness, hold: Token) -> Op {
+    io(h.one(Event::Push { hold, message: message() }), hold)
+}
+
+fn to_offer(h: &mut Harness, hold: Token, hook: Op, commit: Commit) {
+    let Op::FinishHook { commit: checked_commit, .. } = hook else { panic!("read the checked tree: {hook:?}") };
+    assert_eq!(checked_commit, commit);
+    let finish = crate::FinishHook::Other;
+    branch_read(h.next(hold, Done::FinishHook { finish }), OFFER);
+    assert_eq!(
+        end(h, hold, Done::Fetched { commit: OFFERED }),
+        question(hold, OFFER, OFFERED, commit, crate::Admission::Offer { message: message(), finish })
+    );
+    push_of(grant(h, hold), OFFER, OFFERED, commit, false);
+    assert_eq!(
+        end(h, hold, Done::Succeeded),
+        Request::Pushed {
+            client: CLIENT,
+            outcome: Outcome::Pushed { landings: Box::new([Landing::Landed { commit }]) },
+        }
+    );
+}
+
+#[test]
+fn a_checked_copy_lands_one_commit_on_copy_then_offer() {
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), saved());
+    checked(&mut h, hold);
+    branch_read(h.next(hold, Done::Committed { commit: NEXT }), COPY);
+    assert_eq!(
+        end(&mut h, hold, Done::Fetched { commit: OLD }),
+        question(hold, COPY, OLD, NEXT, crate::Admission::Ordinary)
+    );
+    push_of(grant(&mut h, hold), COPY, OLD, NEXT, false);
+    let hook = h.next(hold, Done::Succeeded);
+    to_offer(&mut h, hold, hook, NEXT);
+}
+
+#[test]
+fn the_saved_copy_is_offered_without_making_another_commit() {
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), saved());
+    // An unchecked push earlier in this hold leaves `unchecked` set, which
+    // would force an empty commit on a non-copy repository's delivery.
+    h.one(Event::PushUnchecked { hold });
+    h.next(hold, Done::Committed { commit: NEXT });
+    end(&mut h, hold, Done::Fetched { commit: OLD });
+    grant(&mut h, hold);
+    end(&mut h, hold, Done::Succeeded);
+    let Op::Commit { always: false, .. } = checked(&mut h, hold) else { panic!("a copy never forces a new commit") };
+    let hook = h.next(hold, Done::Unchanged);
+    to_offer(&mut h, hold, hook, NEXT);
+}
+
+fn applying(h: &mut Harness) -> Token {
+    let previous = h.ready(CLIENT.raw(), saved());
+    h.one(Event::Release { hold: previous });
+    let (hold, op) = h.prepare(CLIENT.raw(), copy(Start::Replay { branch: bytes(COPY), from: FROM, onto: ONTO }));
+    branch_read(op, COPY);
+    let onto = h.next(hold, Done::Fetched { commit: OLD });
+    let Op::Fetch { want: Want::Commit { commit: ONTO }, .. } = onto else { panic!("fetch exact onto") };
+    let ancestry = h.next(hold, Done::Fetched { commit: ONTO });
+    let Op::IsAncestor { ancestor: FROM, commit: OLD, .. } = ancestry else { panic!("check replay ancestry") };
+    let checkout = h.next(hold, Done::IsAncestor { contains: true });
+    let Op::CheckOut { commit: OLD, keep_ignored: true, .. } = checkout else { panic!("prepare old copy") };
+    let replay = h.next(hold, Done::Succeeded);
+    let Op::Replay { from: FROM, onto: ONTO, .. } = replay else { panic!("replay from the offer onto the landing") };
+    hold
+}
+
+fn prepared_replay(h: &mut Harness, hold: Token, pin: Op, base: Commit, start: Commit) -> Prepared {
+    let Op::Point { into: Into::Landing, commit, .. } = pin else { panic!("pin the copy base") };
+    assert_eq!(commit, base);
+    let Op::Counts { .. } = h.next(hold, Done::Succeeded) else { panic!("counts for the pin") };
+    let Op::CheckOut { commit, keep_ignored: true, .. } = h.next(hold, Done::Succeeded) else {
+        panic!("warm checkout after replay")
+    };
+    assert_eq!(commit, start);
+    prepared(end(h, hold, Done::Succeeded))
+}
+
+#[test]
+fn prepare_admits_and_pushes_the_rewind_before_starting_on_it() {
+    let mut h = Harness::new(REPLAY_LIMITS);
+    let hold = applying(&mut h);
+    assert_eq!(
+        end(&mut h, hold, Done::Replayed { commit: NEXT }),
+        question(hold, COPY, OLD, NEXT, crate::Admission::Rewind)
+    );
+    push_of(grant(&mut h, hold), COPY, OLD, NEXT, true);
+    let pin = h.next(hold, Done::Succeeded);
+    let Prepared::Ready { replayed, .. } = prepared_replay(&mut h, hold, pin, ONTO, NEXT) else {
+        panic!("ready after rewind")
+    };
+    assert!(replayed.is_empty());
+}
+
+#[test]
+fn prepare_keeps_the_conflicted_copy_and_reports_its_paths() {
+    let mut h = Harness::new(REPLAY_LIMITS);
+    let hold = applying(&mut h);
+    let files: Box<[Box<[u8]>]> = Box::new([bytes(b"src/conflicted")]);
+    let pin = h.next(hold, Done::Conflicted { files: files.clone(), cut: false });
+    let Prepared::Ready { replayed, conflicts, .. } = prepared_replay(&mut h, hold, pin, OLD, OLD) else {
+        panic!("ready from old copy, with no push")
+    };
+    assert!(conflicts.is_empty());
+    assert_eq!(replayed.as_ref(), [crate::Conflicts { repository: 0, files, cut: false }]);
+}

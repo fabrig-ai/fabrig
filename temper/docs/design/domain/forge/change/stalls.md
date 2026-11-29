@@ -23,9 +23,11 @@ default, 30 minutes, outlasts an ordinary CI run so a healthy change
 is never held just for waiting, yet tells the person of a check that
 never reports within the same sitting.
 
-- **A wait for access is not one:** while its forge is not connected,
-  or its repository not reachable (`../adoption-connection.md`, 1, `../adoption.md`, 7), the stall
-  does not count.
+- **A wait for access is not one:** while its forge is in an outage
+  (`../keeping-up.md`, 5), not connected (`../adoption-connection.md`,
+  1) or away, the stall does not count, and what it counted before
+  stays counted: the outage moves its bound later by its gap, and its
+  end counts nothing afresh (2026-11-29, `../waits.md`, 2).
 - **Nor is a wait for its agent:** while the change's producer, repair,
   resolution or merge job is a live task, running, between its tries or
   waiting for a host, the stall does not count. An agent working for an
@@ -59,17 +61,18 @@ never reports within the same sitting.
   its first read, and past it the change is held at that step, its
   words that step's (section 3). That count is the reads' own
   (2026-11-14): kept while the reads start over on news or are retried
-  for capacity, counted afresh from a release or from an exemption's
-  end, and gone once the reads decide. It moves nothing the step's own
+  for capacity, counted afresh from a release or from an agent's or a
+  dependency's exemption's end, moved by an outage's gap as the stall is
+  (2026-11-29), and gone once the reads decide. It moves nothing the step's own
   wait counts from, so the step's waits keep their rules: a conflict's
   settling, an approval's wait, CI's alarm, checking's execution clock
   (section 2).
 - **An exemption stands only while its cause does:** its agent a live
   task, that agent's question open, a dependency not ended, its forge
-  not connected or its repository out of reach. Once the cause ends,
-  the stall counts from that end, and no record left of a cause that
-  has ended (a question whose asker ended, a writer slot whose writer
-  ended) keeps it from counting.
+  in an outage. Once the cause ends, the stall counts from that end, but
+  for an outage, after which it goes on with what it had counted; and no
+  record left of a cause that has ended (a question whose asker ended, a
+  writer slot whose writer ended) keeps it from counting.
 - **The stall is a reported wait's bound** (2026-11-24): the forge
   reports the change's wait to the core as a `step` record whose bound
   is the instant this section, its execution clock (2.3) or its reads'
@@ -130,10 +133,18 @@ reading saw. So:
   waiting, and the clock stops until a job runs again.
 - **It starts afresh** where the stall does: the clock belongs to the
   head and the change's `since` it began under, so a new head, a
-  release, a re-run temper writes, or an exemption's end (section 1),
-  each counting the stall afresh, start it afresh. So does a reading
-  that names a newer run or a higher attempt than the clock has seen: a
-  new attempt or a re-run, by temper or by anyone.
+  release, a re-run temper writes, or an agent's or a dependency's
+  exemption's end (section 1), each counting the stall afresh, start it
+  afresh. So does a reading that names a newer run or a higher attempt
+  than the clock has seen: a new attempt or a re-run, by temper or by
+  anyone.
+- **It counts no outage** (2026-11-29, `../waits.md`, 2): the part of an
+  interval between two readings that falls within an outage of its forge
+  (`../keeping-up.md`, 5) counts to nothing, and what the clock counted
+  before stays counted. The change's `since`, moved by that outage's gap
+  (section 1), keeps the clock it began under. A gate's run and a tier's
+  run count the same way (`../../landing-proof.md`, 2.1;
+  `../../after-landing-runs.md`, 2).
 - **It is kept across a restart,** on the change's record
   (`Change.clock`), and the first reading after counts the interval the
   engine was down to what the clock last saw.
@@ -238,7 +249,10 @@ A step not listed says its own wait in the same shape. A change held
 on its step's own reads (section 1, *What a step reads is waited on
 too*) says that step's WHAT where the table gives one, and otherwise
 `the forge to answer its reads` (2026-11-14): `no progress at producing
-for 30 minutes: waiting for the forge to answer its reads`.
+for 30 minutes: waiting for the forge to answer its reads`. A change
+held waiting on its repositories' fresh reads after a start
+(`../waits.md`, 2) says `forge N's fresh reads since the start`, N its
+minutes the step figure's (2026-11-29).
 
 ## 4. A stall on CI says why
 

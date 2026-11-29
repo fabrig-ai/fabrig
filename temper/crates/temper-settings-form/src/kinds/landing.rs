@@ -1,4 +1,4 @@
-//! Settings taken at the next start (temper/docs/design/domain/landing-settings.md, 1.1).
+//! Project landing and copy settings (temper/docs/design/domain/landing-settings.md, 1.1).
 use crate::file::{Decoder, Error, Fields, error, field, optional};
 use alloc::boxed::Box;
 use skein_json::{Kind, writer::Encoder};
@@ -17,6 +17,24 @@ fn number(d: &Decoder<'_>, fields: &Fields, name: &[u8], default: u64) -> Result
         },
         None => Ok(default),
     }
+}
+fn copy_idle_ask_seconds(d: &Decoder<'_>, fields: &Fields) -> Result<u32, Error> {
+    let name = b"copy_idle_ask_seconds";
+    let why = b"must be whole seconds from 3600 to 31536000";
+    let seconds = number(d, fields, name, 259_200).or(Err(error(name, why)))?;
+    if !(3_600..=31_536_000).contains(&seconds) {
+        return Err(error(name, why));
+    }
+    Ok(u32::try_from(seconds).expect("checked copy idle span"))
+}
+fn live_copies_per_person(d: &Decoder<'_>, fields: &Fields) -> Result<u16, Error> {
+    let name = b"live_copies_per_person";
+    let why = b"must be a whole number from 1 to 1024";
+    let copies = number(d, fields, name, 16).or(Err(error(name, why)))?;
+    if !(1..=1_024).contains(&copies) {
+        return Err(error(name, why));
+    }
+    Ok(u16::try_from(copies).expect("checked live copy cap"))
 }
 fn text(d: &Decoder<'_>, fields: &Fields, name: &[u8]) -> Result<Option<Box<[u8]>>, Error> {
     match optional(fields, name) {
@@ -90,6 +108,8 @@ pub(super) fn landing(d: &Decoder<'_>, at: u32) -> Result<w::ProjectLanding, Err
             b"verification_bound_ms",
             b"wait",
             b"repairs",
+            b"copy_idle_ask_seconds",
+            b"live_copies_per_person",
         ],
     )?;
     let by = match text(d, &f, b"by")?.as_deref() {
@@ -126,6 +146,8 @@ pub(super) fn landing(d: &Decoder<'_>, at: u32) -> Result<w::ProjectLanding, Err
             landing_attempts: u8::try_from(number(d, &f, b"landing_attempts", 3)?)
                 .or(Err(error(b"landing_attempts", b"u8 bound")))?,
             check_timeout_ms,
+            copy_idle_ask_seconds: copy_idle_ask_seconds(d, &f)?,
+            live_copies_per_person: live_copies_per_person(d, &f)?,
             temper_dir_sign_off: boolean(d, &f, b"temper_dir_sign_off", false)?,
             hook_timeout_max_seconds: u32::try_from(number(
                 d,
@@ -389,6 +411,8 @@ pub(super) fn render_landing(v: &w::ProjectLanding, out: &mut Encoder) {
         out.key(b"repairs");
         repairs::render(repairs, out);
     }
+    uint(out, b"copy_idle_ask_seconds", u64::from(v.copy_idle_ask_seconds));
+    uint(out, b"live_copies_per_person", u64::from(v.live_copies_per_person));
     out.object_end();
 }
 fn combine_word(v: &w::SettingsCombine) -> &'static [u8] {

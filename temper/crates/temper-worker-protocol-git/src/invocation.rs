@@ -1,5 +1,5 @@
 //! Sized builders for protocol/git.md, section 3, and protocol/git-operations.md, section 1, and protocol/git.md, section 5.
-use crate::Identity;
+use crate::{Identity, contents, tree_merge};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Token, Writer, base64};
 use temper_worker_domain_checkout::git;
@@ -27,6 +27,8 @@ pub const SETTINGS: [&[u8]; 13] = [
 /// One invocation in an operation's fixed sequence.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
+    Contents(contents::Step),
+    TreeMerge(tree_merge::Step),
     Reds(crate::reds::CheckCommand),
     /// A place in Pack (protocol/git-operations.md, 1.14); None is the repository.
     CountObjects {
@@ -99,6 +101,7 @@ pub enum Command {
         commit: git::Commit,
     },
     Clean,
+    Copy(crate::copies::Command),
     Merge {
         theirs: git::Commit,
     },
@@ -116,6 +119,11 @@ pub enum Command {
     DiffPaths {
         before: git::Commit,
         after: git::Commit,
+    },
+    Tracked {
+        commit: git::Commit,
+        /// None reads the run's staged paths; Some then reads the work tree against the worker's index.
+        staged: Option<Box<[Box<[u8]>]>>,
     },
     WriteTree,
     CommitTree {
@@ -160,14 +168,19 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::Counts { at, .. }
         | git::Op::Create { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Replay { at, .. }
+        | git::Op::FinishHook { at, .. }
         | git::Op::Look { at, .. }
         | git::Op::DiffPaths { at, .. }
+        | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
+        | git::Op::Contents { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::Commit { at, .. }
-        | git::Op::Push { at, .. } => at.git.as_deref(),
+        | git::Op::Push { at, .. }
+        | git::Op::PushLeased { at, .. } => at.git.as_deref(),
     }
 }
 
@@ -198,11 +211,18 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Contents { .. }
+            | git::Op::Replay { .. }
+            | git::Op::FinishHook { .. }
             | git::Op::Merge { .. }
             | git::Op::Message { .. }
-            | git::Op::Commit { .. } => unreachable!("ancestry is part of a push"),
+            | git::Op::Commit { .. }
+            | git::Op::Tracked { .. }
+            | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
         },
         Command::Reds(_)
+        | Command::Contents(_)
+        | Command::TreeMerge(_)
         | Command::SnapshotHead
         | Command::SnapshotMerge { .. }
         | Command::SnapshotReachable { .. }
@@ -217,6 +237,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::DeleteCounts
         | Command::Version
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -224,6 +245,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::UpdateIndex { .. }
         | Command::Add
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::MergeBases { .. }
@@ -290,7 +312,7 @@ fn fetch(out: &mut List<Box<[u8]>>, remote: &[u8], filter: &[u8], source: &[u8],
 fn push(out: &mut List<Box<[u8]>>, bytes: &[u8]) {
     out.push(Box::from(bytes)).expect("fixed vector fits its capacity");
 }
-fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
+pub(crate) fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
     for byte in bytes {
         push(out, byte);
     }
@@ -299,6 +321,21 @@ fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
 /// Git's subcommand as argv names it (temper/docs/design/protocol/git.md, section 6).
 pub(crate) const fn word(command: &Command) -> &'static [u8] {
     match command {
+        Command::Contents(step) => match step {
+            contents::Step::Bases { .. } => b"merge-base",
+            contents::Step::Missing { .. } => b"rev-list",
+            contents::Step::Fetch { .. } => b"fetch",
+        },
+        Command::TreeMerge(step) => match step {
+            tree_merge::Step::Head => b"rev-parse",
+            tree_merge::Step::Types { .. } => b"cat-file",
+            tree_merge::Step::Import { .. } => b"pack-objects",
+            tree_merge::Step::Connected { .. } => b"rev-list",
+            tree_merge::Step::Commit { .. } => b"commit-tree",
+            tree_merge::Step::Checkout { .. } => b"checkout",
+            tree_merge::Step::Merge { .. } => b"merge",
+            tree_merge::Step::Restore { .. } => b"update-ref",
+        },
         Command::Reds(check) => match check {
             crate::reds::CheckCommand::Pin | crate::reds::CheckCommand::Merge => b"rev-parse",
             crate::reds::CheckCommand::Base { .. } | crate::reds::CheckCommand::Ancestor { .. } => b"merge-base",
@@ -318,9 +355,11 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::UpdateRef { .. } | Command::UpdateCounts { .. } | Command::DeleteCounts => b"update-ref",
         Command::Create { .. } | Command::Push { .. } => b"push",
         Command::CheckOut { .. } => b"checkout",
+        Command::Copy(command) => command.subject(),
         Command::Clean => b"clean",
         Command::Merge { .. } => b"merge",
         Command::DiffPaths { .. } => b"diff-tree",
+        Command::Tracked { .. } => b"diff",
         Command::Unmerged => b"diff-files",
         Command::UpdateIndex { .. } => b"update-index",
         Command::Add => b"add",
@@ -371,13 +410,18 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::Point { at, .. }
         | git::Op::Create { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Replay { at, .. }
+        | git::Op::FinishHook { at, .. }
         | git::Op::DiffPaths { at, .. }
+        | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
+        | git::Op::Contents { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::Commit { at, .. }
-        | git::Op::Push { at, .. } => at,
+        | git::Op::Push { at, .. }
+        | git::Op::PushLeased { at, .. } => at,
     };
     arguments_at(command, Some(&git_dir(at)), Some(&place(at)))
 }
@@ -386,7 +430,10 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
 #[must_use]
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
     let extra = match command {
-        Command::BringsList { bases, .. } => u32::try_from(bases.len()).expect("bounded merge-base stdout"),
+        Command::Copy(crate::copies::Command::Replay { .. }) => 14,
+        Command::BringsList { bases, .. } | Command::Contents(contents::Step::Missing { roots: bases, .. }) => {
+            u32::try_from(bases.len()).expect("bounded merge-base stdout")
+        }
         Command::Reds(_)
         | Command::CountObjects { .. }
         | Command::Repack { .. }
@@ -408,6 +455,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::FetchCounts { .. }
         | Command::Create { .. }
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -416,19 +464,27 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::Add
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
         | Command::IsAncestor { .. }
-        | Command::Push { .. } => 0,
+        | Command::Push { .. }
+        | Command::TreeMerge(_)
+        | Command::Contents(contents::Step::Bases { .. } | contents::Step::Fetch { .. }) => 0,
     };
     let mut out = List::with_capacity(40_u32.checked_add(extra).expect("bounded argv"));
     for setting in SETTINGS {
         words(&mut out, &[b"-c", setting]);
     }
-    if let Command::CheckOut { .. } | Command::Merge { .. } | Command::MergeHistory { .. } | Command::Repack { .. } =
-        command
+    if let Command::CheckOut { .. }
+    | Command::Copy(crate::copies::Command::Replay { .. } | crate::copies::Command::Abort { .. })
+    | Command::Merge { .. }
+    | Command::MergeHistory { .. }
+    | Command::Repack { .. }
+    | Command::Contents(contents::Step::Fetch { .. })
+    | Command::TreeMerge(tree_merge::Step::Checkout { .. } | tree_merge::Step::Merge { .. }) = command
     {
         words(&mut out, &[b"-c", b"remote.origin.promisor=true"]);
     }
@@ -439,6 +495,8 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         push(&mut out, &joined(&[b"--work-tree=", directory]));
     }
     match command {
+        Command::Contents(step) => contents_arguments(&mut out, step),
+        Command::TreeMerge(step) => tree_arguments(&mut out, step, git_dir),
         Command::Reds(check) => {
             for argument in crate::reds::arguments(check) {
                 out.push(argument).expect("check argv");
@@ -524,6 +582,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         }
         Command::CheckOut { commit } => words(&mut out, &[b"checkout", b"--force", b"--detach", &hex(*commit)]),
         Command::Clean => words(&mut out, &[b"clean", b"-ffdxq"]),
+        Command::Copy(command) => command.arguments(&mut out),
         Command::Merge { theirs } => words(&mut out, &[b"merge", b"--no-commit", b"--no-ff", b"--", &hex(*theirs)]),
         Command::MergeHistory { theirs } => words(
             &mut out,
@@ -551,6 +610,24 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
                 b"--",
             ],
         ),
+        Command::Tracked { commit, staged } => {
+            words(
+                &mut out,
+                &[
+                    b"diff",
+                    b"--name-only",
+                    b"--no-renames",
+                    b"--no-ext-diff",
+                    b"--no-textconv",
+                    b"--ignore-submodules=none",
+                    b"-z",
+                ],
+            );
+            if staged.is_none() {
+                push(&mut out, b"--cached");
+            }
+            words(&mut out, &[&hex(*commit), b"--"]);
+        }
         Command::Unmerged => words(&mut out, &[b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"]),
         Command::UpdateIndex { .. } => words(&mut out, &[b"update-index", b"--add", b"--remove", b"-z", b"--stdin"]),
         Command::Add => words(&mut out, &[b"add", b"--all", b"--", b".", HIDDEN_LOG_EXCLUSION]),
@@ -592,10 +669,101 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
     out.into_boxed()
 }
 
+fn contents_arguments(out: &mut List<Box<[u8]>>, step: &contents::Step) {
+    match step {
+        contents::Step::Bases { theirs } => words(out, &[b"merge-base", b"--all", b"HEAD", &hex(*theirs)]),
+        contents::Step::Missing { roots, .. } => {
+            words(out, &[b"rev-list", b"--objects", b"--no-object-names", b"--missing=print"]);
+            for root in roots {
+                push(out, &joined(&[&hex(*root), b"^{tree}"]));
+            }
+            push(out, b"--");
+        }
+        contents::Step::Fetch { .. } => words(
+            out,
+            &[
+                b"fetch",
+                b"origin",
+                b"--filter=blob:none",
+                b"--stdin",
+                b"--no-tags",
+                b"--no-write-fetch-head",
+                b"--no-recurse-submodules",
+            ],
+        ),
+    }
+}
+
+fn tree_arguments(out: &mut List<Box<[u8]>>, step: &tree_merge::Step, git_dir: Option<&[u8]>) {
+    use tree_merge::{Side, Step};
+    match *step {
+        Step::Head => words(out, &[b"rev-parse", b"--verify", b"HEAD"]),
+        Step::Types { .. } => words(out, &[b"cat-file", b"--batch-check=%(objecttype)"]),
+        Step::Import { .. } => words(
+            out,
+            &[
+                b"pack-objects",
+                b"--quiet",
+                b"--revs",
+                b"--local",
+                b"--no-reuse-object",
+                b"--",
+                &joined(&[git_dir.expect("tree import names the worker's git directory"), b"/objects/pack/pack"]),
+            ],
+        ),
+        Step::Connected { trees, .. } => words(
+            out,
+            &[
+                b"rev-list",
+                b"--objects",
+                b"--quiet",
+                b"--missing=error",
+                &hex(trees.base),
+                &hex(trees.head),
+                &hex(trees.theirs),
+                b"--",
+            ],
+        ),
+        Step::Commit { tree, side, .. } => {
+            words(out, &[b"commit-tree", &hex(tree)]);
+            match side {
+                Side::Base => words(out, &[b"-m", b"temper merge base tree"]),
+                Side::Head { base } => words(out, &[b"-p", &hex(base), b"-m", b"temper merge head tree"]),
+                Side::Theirs { base, .. } => words(out, &[b"-p", &hex(base), b"-m", b"temper merge theirs tree"]),
+            }
+        }
+        Step::Checkout { head, .. } => words(out, &[b"checkout", b"--force", b"--detach", &hex(head)]),
+        Step::Merge { theirs, .. } => words(out, &[b"merge", b"--no-commit", b"--no-ff", b"--", &hex(theirs)]),
+        Step::Restore { .. } => words(out, &[b"update-ref", b"--stdin"]),
+    }
+}
+
+/// These invocations borrow objects, not the run's config or references. A
+/// pack goes directly into the worker's objects, so no pack bytes enter io.
+fn tree_objects(out: &mut List<Box<[u8]>>, at: &git::Place) {
+    let worker = joined(&[&git_dir(at), b"/objects"]);
+    let prefix = b"GIT_ALTERNATE_OBJECT_DIRECTORIES=\"";
+    let mut size = prefix.len().checked_add(1).expect("environment key and closing quote");
+    for byte in &worker {
+        size = size.checked_add(if *byte == b'"' || *byte == b'\\' { 2 } else { 1 }).expect("bounded path");
+    }
+    let mut alternate = Writer::new(size);
+    alternate.put(prefix).expect("measured environment");
+    for byte in &worker {
+        if *byte == b'"' || *byte == b'\\' {
+            alternate.put(b"\\").expect("measured escape");
+        }
+        alternate.put(&[*byte]).expect("measured path");
+    }
+    alternate.put(b"\"").expect("measured closing quote");
+    out.push(alternate.finish()).expect("environment slot");
+    push(out, &joined(&[b"GIT_OBJECT_DIRECTORY=", &place(at), b"/.git/objects"]));
+}
+
 /// Whole environment; no PATH or inherited variable reaches git.
 #[must_use]
 pub fn environment(home: &[u8], kind: Option<git::Kind>, identity: Option<&Identity>) -> Box<[Box<[u8]>]> {
-    environment_for(home, kind, identity, true, None)
+    environment_for(home, kind, identity, true, None, None)
 }
 pub(crate) fn environment_for(
     home: &[u8],
@@ -603,6 +771,7 @@ pub(crate) fn environment_for(
     identity: Option<&Identity>,
     credentials: bool,
     index: Option<&[u8]>,
+    run_objects: Option<&git::Place>,
 ) -> Box<[Box<[u8]>]> {
     let identity = match kind {
         Some(
@@ -613,6 +782,8 @@ pub(crate) fn environment_for(
             | git::Kind::Commit
             | git::Kind::Push
             | git::Kind::CheckOut
+            | git::Kind::Contents
+            | git::Kind::Replay
             | git::Kind::Merge,
         ) => identity,
         None
@@ -623,6 +794,7 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::Look
+            | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message
             | git::Kind::Brings
@@ -631,7 +803,10 @@ pub(crate) fn environment_for(
             | git::Kind::Make,
         ) => None,
     };
-    let mut out = List::with_capacity(15);
+    let mut out = List::with_capacity(17);
+    if let Some(at) = run_objects {
+        tree_objects(&mut out, at);
+    }
     if let Some(index) = index {
         let root = home.strip_suffix(b"/home").expect("worker home beneath its root");
         push(&mut out, &joined(&[b"GIT_INDEX_FILE=", root, b"/", index, b"/temper-scan"]));
@@ -669,19 +844,14 @@ pub(crate) fn environment_for(
             | git::Kind::Create
             | git::Kind::Push
             | git::Kind::CheckOut
+            | git::Kind::Contents
+            | git::Kind::Replay
             | git::Kind::Merge,
         ) => {
             if let Some(identity) = identity
                 && credentials
             {
-                let raw = joined(&[&identity.login, b":", identity.token.expose()]);
-                let size = u32::try_from(raw.len()).expect("channel identity length fits u32");
-                let size =
-                    base64::encoded_len(base64::Alphabet::Standard, size).expect("bounded identity encoding fits u32");
-                let mut encoded = Writer::new(skein_lib::usize_of(size));
-                base64::encode(base64::Alphabet::Standard, &raw, &mut encoded).expect("measured encoding fits");
-                let header = joined(&[b"GIT_CONFIG_VALUE_0=Authorization: Basic ", &encoded.finish()]);
-                words(&mut out, &[b"GIT_CONFIG_COUNT=1", b"GIT_CONFIG_KEY_0=http.extraHeader", &header]);
+                extra_header(&mut out, identity);
             }
         }
         None
@@ -692,6 +862,7 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::Look
+            | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message
             | git::Kind::Brings
@@ -701,6 +872,16 @@ pub(crate) fn environment_for(
         ) => {}
     }
     out.into_boxed()
+}
+
+fn extra_header(out: &mut List<Box<[u8]>>, identity: &Identity) {
+    let raw = joined(&[&identity.login, b":", identity.token.expose()]);
+    let size = u32::try_from(raw.len()).expect("channel identity length fits u32");
+    let size = base64::encoded_len(base64::Alphabet::Standard, size).expect("bounded identity encoding fits u32");
+    let mut encoded = Writer::new(skein_lib::usize_of(size));
+    base64::encode(base64::Alphabet::Standard, &raw, &mut encoded).expect("measured encoding fits");
+    let header = joined(&[b"GIT_CONFIG_VALUE_0=Authorization: Basic ", &encoded.finish()]);
+    words(out, &[b"GIT_CONFIG_COUNT=1", b"GIT_CONFIG_KEY_0=http.extraHeader", &header]);
 }
 
 /// Title, optional blank line and body, and the final newline.
@@ -713,13 +894,17 @@ pub fn message(title: &[u8], body: &[u8]) -> Box<[u8]> {
 #[must_use]
 pub fn hex(commit: git::Commit) -> Box<[u8]> {
     let raw = commit.raw();
-    let mut size = 20_usize;
-    for byte in raw.get(20..).expect("fixed id") {
-        if *byte != 0 {
-            size = 32;
-        }
+    if raw.get(20..).expect("fixed id") == [0; 12] {
+        hex_at(commit, Format::Sha1)
+    } else {
+        hex_at(commit, Format::Sha256)
     }
-    let mut out = Writer::new(size.checked_mul(2).expect("fixed id"));
+}
+
+pub(crate) fn hex_at(commit: git::Commit, width: Format) -> Box<[u8]> {
+    let raw = commit.raw();
+    let size = width.digits().checked_div(2).expect("two digits per byte");
+    let mut out = Writer::new(width.digits());
     for byte in raw.get(..size).expect("fixed id") {
         for digit in [byte >> 4_u32, byte & 15] {
             let byte = if digit < 10 {
@@ -737,14 +922,21 @@ pub fn hex(commit: git::Commit) -> Box<[u8]> {
 /// Only complete lowercase ids are accepted.
 #[must_use]
 pub fn object(digits: &[u8]) -> Option<git::Commit> {
-    if digits.len() != 40 && digits.len() != 64 {
-        return None;
-    }
+    let (id, _) = object_with_format(digits)?;
+    Some(id)
+}
+
+pub(crate) fn object_with_format(digits: &[u8]) -> Option<(git::Commit, Format)> {
+    let width = match digits.len() {
+        40 => Format::Sha1,
+        64 => Format::Sha256,
+        _ => return None,
+    };
     let mut raw = [0; 32];
     for (&[high, low], byte) in digits.as_chunks::<2>().0.iter().zip(raw.iter_mut()) {
         *byte = nibble(high)?.checked_mul(16)?.checked_add(nibble(low)?)?;
     }
-    Some(git::Commit::new(raw))
+    Some((git::Commit::new(raw), width))
 }
 fn nibble(byte: u8) -> Option<u8> {
     match byte {
@@ -799,6 +991,13 @@ pub enum Format {
     Sha256,
 }
 impl Format {
+    pub(crate) const fn digits(self) -> usize {
+        match self {
+            Self::Sha1 => 40,
+            Self::Sha256 => 64,
+        }
+    }
+
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {

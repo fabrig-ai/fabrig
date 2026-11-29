@@ -280,50 +280,79 @@ impl Look {
 }
 
 #[derive(Debug)]
-pub(crate) struct Alternates {
+pub(crate) struct WriteFile {
     path: Box<[u8]>,
     bytes: Box<[u8]>,
-    remote: Box<[u8]>,
-    format: invocation::Format,
+    next: Option<Box<Next>>,
     fd: Option<Fd>,
     written: u32,
-    closing: bool,
-    failed: bool,
+    overwrite: bool,
+    phase: WritePhase,
 }
-impl Alternates {
-    pub fn new(at: &git::Place, store: Token, remote: Box<[u8]>, format: invocation::Format) -> Self {
+#[derive(Debug)]
+enum WritePhase {
+    Open,
+    Write,
+    Truncate,
+    Close { failed: bool },
+}
+impl WriteFile {
+    pub fn alternates(at: &git::Place, store: Token, remote: Box<[u8]>, format: invocation::Format) -> Self {
         let path = invocation::joined(&[&invocation::git_dir(at), b"/objects/info/alternates"]);
         let bytes = invocation::joined(&[b"../../../../stores/", &name(store), b"/objects\n"]);
-        Self { path, bytes, remote, format, fd: None, written: 0, closing: false, failed: false }
+        Self::new(path, bytes, Next::Run(Command::Remote { remote, format }), false)
+    }
+    pub fn replace(path: Box<[u8]>, bytes: Box<[u8]>, next: Next) -> Self {
+        Self::new(path, bytes, next, true)
+    }
+    fn new(path: Box<[u8]>, bytes: Box<[u8]>, next: Next, overwrite: bool) -> Self {
+        Self { path, bytes, next: Some(Box::new(next)), fd: None, written: 0, overwrite, phase: WritePhase::Open }
     }
     pub fn first(&self, settings: &Settings) -> Action {
-        Action::Run(open(settings.root, self.path.clone(), OpenHow::CreateNoFollow { mode: Some(0o600) }))
+        let how = if self.overwrite { OpenHow::WriteNoFollow } else { OpenHow::CreateNoFollow { mode: Some(0o600) } };
+        Action::Run(open(settings.root, self.path.clone(), how))
     }
     pub fn complete(&mut self, result: Result<Done, Error>, stop: bool) -> Action {
-        if self.closing {
-            self.fd = None;
-            return if self.failed || result.is_err() || stop {
-                broken()
-            } else {
-                Action::Operation(Next::Run(Command::Remote { remote: self.remote.clone(), format: self.format }))
-            };
+        let failed = match self.phase {
+            WritePhase::Open => {
+                let Ok(fd) = fd(result) else { return broken() };
+                self.fd = Some(fd);
+                false
+            }
+            WritePhase::Write => match super::count(result) {
+                Ok(0) | Err(_) => true,
+                Ok(count) => {
+                    self.written = self.written.checked_add(count).expect("bounded file length");
+                    false
+                }
+            },
+            WritePhase::Truncate => return self.close(stop || result.is_err()),
+            WritePhase::Close { failed } => {
+                self.fd = None;
+                return if failed || result.is_err() || stop {
+                    broken()
+                } else {
+                    Action::Operation(*self.next.take().expect("file written once"))
+                };
+            }
+        };
+        if stop || failed {
+            return self.close(true);
         }
-        if self.fd.is_none() {
-            let Ok(fd) = fd(result) else {
-                return broken();
-            };
-            self.fd = Some(fd);
-        } else if let Ok(count) = super::count(result) {
-            self.written = self.written.checked_add(count).expect("alternates length");
-        } else {
-            self.failed = true;
+        let fd = self.fd.expect("file opened");
+        if skein_lib::usize_of(self.written) == self.bytes.len() {
+            if self.overwrite {
+                self.phase = WritePhase::Truncate;
+                return Action::Run(Op::Truncate { fd, length: u64::from(self.written) });
+            }
+            return self.close(false);
         }
-        let fd = self.fd.expect("alternates opened");
-        if stop || self.failed || usize::try_from(self.written).expect("small file") == self.bytes.len() {
-            self.closing = true;
-            return close(fd);
-        }
+        self.phase = WritePhase::Write;
         Action::Run(Op::Write { fd, bytes: self.bytes.clone(), from: self.written, at: u64::from(self.written) })
+    }
+    fn close(&mut self, failed: bool) -> Action {
+        self.phase = WritePhase::Close { failed };
+        close(self.fd.expect("file opened"))
     }
 }
 

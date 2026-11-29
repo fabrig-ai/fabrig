@@ -137,6 +137,13 @@ fn a_landing_layout_without_hook_ceiling_defaults_to_an_hour() {
 fn a_landing_layout_without_temper_dir_sign_off_defaults_to_off() {
     landing_layout_defaults(" temper_dir_sign_off: bool = false");
 }
+#[test]
+fn a_landing_layout_without_copy_bounds_reads_the_defaults() {
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let landing = family.current.lines().find(|line| line.starts_with("record ProjectLanding {")).unwrap();
+    let (fields, _) = landing.split_once(" copy_idle_ask_seconds:").unwrap();
+    landing_layout_defaults(landing[fields.len()..].strip_suffix(" }").unwrap());
+}
 fn landing_layout_defaults(field: &str) {
     use super::fixtures;
     use crate::records;
@@ -1018,10 +1025,12 @@ fn a_held_answer_in_an_earlier_layout_defaults_to_no_question_or_blocker() {
 }
 
 fn previous_branches_layout(current: &str) -> Box<str> {
-    let before =
-        current.replace(", writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision }", " }");
-    assert_ne!(before, current);
-    before.into_boxed_str()
+    // Keep the Row variants that precede branch writes without depending on the tail.
+    let value = current.lines().find(|line| line.starts_with("enum Value {")).expect("Row value variants");
+    let (before, _) = value.split_once(", writes: Writes, ").expect("first branch-write variant");
+    let added = value.strip_prefix(before).expect("Row variant prefix");
+    assert_eq!(current.matches(added).count(), 1);
+    current.replace(added, " }").into_boxed_str()
 }
 
 #[test]

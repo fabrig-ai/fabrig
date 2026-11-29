@@ -318,6 +318,7 @@ fn ready_since(row: &ChangeRow) -> Wall {
         | State::CancellingGates { .. }
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
+        | State::WaitingCopy { .. }
         | State::Repairing { .. }
         | State::Landing { .. }
         | State::Landed { .. }

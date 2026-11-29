@@ -14,6 +14,9 @@ use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 use temper_engine_domain_forge_landing::{Combine, Gate};
 
+pub const COPY_IDLE_ASK_SECONDS_DEFAULT: u32 = 259_200;
+pub const LIVE_COPIES_PER_PERSON_DEFAULT: u16 = 16;
+
 pub const CARRIER: u32 = jig_client_protocol_wire::CEILINGS.application_value_bytes;
 
 /// Whether a project's checks can flake (temper/docs/design/domain/forge/judgement.md, 4).
@@ -45,6 +48,8 @@ pub struct ProjectLanding {
     pub verification_bound_ms: u64,
     pub wait: temper_engine_domain_forge_change::Wait,
     pub repairs: Option<super::RepairSettings>,
+    pub copy_idle_ask_seconds: u32,
+    pub live_copies_per_person: u16,
 }
 impl Default for ProjectLanding {
     fn default() -> Self {
@@ -66,6 +71,8 @@ impl Default for ProjectLanding {
             verification_bound_ms: 7_200_000,
             wait: temper_engine_domain_forge_change::Wait::Cleared,
             repairs: None,
+            copy_idle_ask_seconds: COPY_IDLE_ASK_SECONDS_DEFAULT,
+            live_copies_per_person: LIVE_COPIES_PER_PERSON_DEFAULT,
         }
     }
 }
@@ -270,6 +277,12 @@ pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
         {
             return Err(refuse(field, b"must be a relative path of 1 to 4096 bytes without NUL or .. segments"));
         }
+    }
+    if !(3_600..=31_536_000).contains(&v.copy_idle_ask_seconds) {
+        return Err(refuse(b"copy_idle_ask_seconds", b"must be 3600 to 31536000"));
+    }
+    if !(1..=1_024).contains(&v.live_copies_per_person) {
+        return Err(refuse(b"live_copies_per_person", b"must be 1 to 1024"));
     }
     if let Some(repairs) = &v.repairs {
         if v.wait != temper_engine_domain_forge_change::Wait::Landed {

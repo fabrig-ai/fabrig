@@ -52,9 +52,10 @@ are `../../client/ctl/ways.md`.
   new`.
 - **The ways offered:** where the project's repository revision holds
   `ways.toml` (`../forge/temper-dir.md`, 3), its `offer`, and no stock
-  way; else the stock ways, Hand it over and Milestone
+  way; else the stock ways, Hand it over, Milestone and Pair
   (`../../protocol/way-file.md`, 8). A project with no home has nothing
-  to read and is offered the stock ways.
+  to read and is offered the stock ways. Pair fits `chat start` alone,
+  and only by name: a `chat start` naming no way runs as today.
 - **The default,** for a start naming neither `--way` nor `--template`:
   with `ways.toml`, its `[default]` for the command, else the first
   offered way that fits; none fitting is refused, naming the command and
@@ -237,6 +238,14 @@ as well, every time.
   deployment can't run it. The recipe keeps its models as a text of
   temper's instead (6), by name, since a model the catalogue lacks has
   no index.
+- **A copy's holder** (`../copies/README.md`): an agent's template in a
+  conversation, listed and untracked, ended by its result, whose
+  resources name the copy's symbol (`../copies/README.md`, 2), so that
+  its task holds a copy as a goal's holds its branch; and whose
+  authority allows no task beneath it, so that jig refuses every
+  creation it asks for, a leaf's included (`../copies/README.md`, 4).
+  Its run is Finite in conversation (jig's `domain/hosts/charters.md`,
+  4).
 - **Approvals that can be met:** each approval the layers leave a
   change's or a branch's landing is checked as a kind 2 rule's
   enforcing approval is when it is set
@@ -294,7 +303,10 @@ as well, every time.
     each gate's charter and models; a change's own priority (3); and its
     share (`../landing-share.md`, 2). The root copies it onto each change
     it makes from the recipe, as one parameter of the change's, in place
-    of the producer's and the route's of today.
+    of the producer's and the route's of today;
+  - *a copy holder's recipe:* the name of the recipe its `offers`
+    names, a text, from which "Land this" makes the change it opens
+    (`../copies/offers.md`, 2).
 - **A change records its way** as it starts, from that parameter: its
   rule (7), its own priority and its share, and the name of its work's
   way from jig's record of the work, so that forming judges another
@@ -315,7 +327,10 @@ as well, every time.
   person adds to the work's gathering, from its `gathers` recipe; a task
   an agent starts with the `goal` tool, from the recipe its `delegates`
   names; a change it starts with the `change` tool, from its change
-  recipe, the call's repository, branch, words and dependencies added.
+  recipe, the call's repository, branch, words and dependencies added;
+  and the change "Land this" opens, from the change recipe the copy
+  holder's `offers` names, rooted at the person and made along no edge
+  (`../copies/offers.md`, 2).
   The creation's own values (3) go over the template's, and jig admits
   it only along an edge, within `at_most`, counting the creator's
   children of that recipe, live and ended

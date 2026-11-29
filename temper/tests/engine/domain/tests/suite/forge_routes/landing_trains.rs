@@ -527,7 +527,7 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
     let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 102, b"failures");
     let child_branch = goal_landing::row(&world, child).branch.clone();
     world.run_push_edit(&producer, &child_branch, b"failures", b"", 1);
-    world.fail_brief_reads = Some((true, false, api::Error::NotConnected));
+    world.interrupt_repair_briefs = true;
     let answer = goal_landing::mine(&mut world, &goal, 103, br#"{"words":"Land the goal","branch":"mine"}"#);
     let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("main change: {answer:?}") };
     let whole = made[0].task;
@@ -555,7 +555,7 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
     finish_child(&mut world, &producer, b"Repair the gate through the goal train");
     await_change(&mut world, child);
     let head = goal_branch::branch_tip(&mut world, &branch);
-    world.fail_brief_reads = None;
+    world.interrupt_repair_briefs = false;
     assert_ne!(head, old);
     for _ in 0..PAIR_TICKS {
         world.tick();

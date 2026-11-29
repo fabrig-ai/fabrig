@@ -150,10 +150,13 @@ impl Driver {
                     | Request::Hello(_)
                     | Request::Link(_)
                     | Request::Answer { .. }
+                    | Request::EncodeFinish { .. }
                     | Request::JobAnswer { .. }
                     | Request::Stop
                     | Request::Abandon
                     | Request::Io { .. }
+                    | Request::PreMerge { .. }
+                    | Request::PreMergeNote { .. }
                     | Request::Job { .. }
                     | Request::CancelIo { .. }) => self.requests.push(request),
                 }

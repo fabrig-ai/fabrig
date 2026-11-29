@@ -707,6 +707,7 @@ fn held_producing(why: tasks::Hold) -> (World, u64, u64) {
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             pushed: Box::new([forge::Pushed {
                 tag: producer.workspace.repositories[0].tag,
                 commit: temper_engine_forge_world::translate::commit(head),
@@ -1869,19 +1870,20 @@ fn landed_waiting_for_restart_reads() -> (forge::Domain, skein_lib::Env<forge::L
     row.pull = Some(1);
     let mut out = Queue::uncapped();
     domain.restore_begin(env.wall);
-    for event in [
-        forge::Event::Restore { record: forge::Stored::Repository(repository) },
-        forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) },
-        forge::Event::Restore {
+    let events = [
+        Box::new(forge::Event::Restore { record: forge::Stored::Repository(repository) }),
+        Box::new(forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) }),
+        Box::new(forge::Event::Restore {
             record: forge::Stored::Names {
                 task,
                 resources: Box::new([forge::Name { forge: 1, repository: 2, what: forge::What::Pull(1) }]),
             },
-        },
-        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        forge::Event::CatchUp,
-    ] {
-        forge::step(&mut domain, &env, event, &mut out);
+        }),
+        Box::new(forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }),
+        Box::new(forge::Event::CatchUp),
+    ];
+    for event in events {
+        forge::step(&mut domain, &env, *event, &mut out);
     }
     domain.offered_change(task);
     forge::step(

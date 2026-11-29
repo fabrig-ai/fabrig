@@ -3,6 +3,7 @@
 //! (temper/docs/design/domain/worker/jobs.md, "A command is a process").
 mod files;
 mod hooks;
+mod pre_merge;
 use super::Worker;
 use alloc::boxed::Box;
 use root::tooling::{Event, Exit, Hooks, Request, cut_text, hook_failure, tail_after_line};
@@ -17,6 +18,7 @@ pub(super) struct Jobs {
     processes: Map<Token, Process>,
     files: Map<Token, files::File>,
     checks: Map<Token, hooks::Check>,
+    pre_merges: Map<Token, pre_merge::Hook>,
 }
 #[derive(Debug)]
 struct Process {
@@ -27,15 +29,17 @@ struct Process {
     pipes: [Option<Token>; 2],
     ended: [bool; 2],
     exit: Option<Exit>,
+    signal: Option<u32>,
     told: bool,
     killed: Option<io::kernel::Reason>,
     aborted: bool,
+    check: bool,
     tail: ByteRing,
     setup: Box<[u8]>,
 }
 #[derive(Debug)]
 struct Timeout {
-    line: Box<[u8]>,
+    line: Option<Box<[u8]>>,
     cut_bytes: u32,
 }
 
@@ -51,6 +55,7 @@ impl Jobs {
             processes: Map::with_capacity(slots),
             files: Map::with_capacity(slots),
             checks: Map::with_capacity(slots),
+            pre_merges: Map::with_capacity(slots),
         }
     }
     pub(super) fn accepts(&self, owner: Token) -> bool {
@@ -62,7 +67,7 @@ impl Jobs {
         false
     }
     pub(super) fn empty(&self) -> bool {
-        self.processes.is_empty() && self.files.is_empty() && self.checks.is_empty()
+        self.processes.is_empty() && self.files.is_empty() && self.checks.is_empty() && self.pre_merges.is_empty()
     }
     pub(super) fn deadline(&self) -> Option<Time> {
         let mut next: Option<Time> = None;
@@ -185,26 +190,44 @@ impl Worker {
         }
     }
     fn job_command(&mut self, owner: Token, spawn: io::kernel::Spawn, deadline: Time, program: &[u8], hooks: Hooks) {
-        if let Some(remainder) = program.strip_prefix(spawn.dir.as_ref())
-            && let Some(command) = remainder.strip_prefix(b"/")
-            && let Some((_, hook)) = root::tooling::hook_path(command)
-        {
-            let op = self.job_token();
-            match hooks::Check::start(op, deadline, spawn, program, hook, hooks) {
-                Ok((check, kind)) => {
-                    self.jobs.checks.insert(owner, check).expect("root bounds job checks");
-                    self.submitted.push(io::kernel::Submit { op, kind });
-                }
-                Err(tail) => self.job_not_run(owner, Exit::NotRun, tail),
+        let hook = job_hook(program, &spawn.dir, spawn.args.is_empty());
+        if let Some(hook) = hook {
+            if let Err(tail) = self.job_check(owner, spawn, deadline, program, hook, hooks) {
+                self.job_not_run(owner, Exit::NotRun, tail);
             }
         } else {
-            self.job_spawn(owner, spawn, deadline, None);
+            self.job_spawn(owner, spawn, deadline, None, false);
         }
     }
-    fn job_spawn(&mut self, owner: Token, spawn: io::kernel::Spawn, deadline: Time, time: Option<Timeout>) {
+    fn job_check(
+        &mut self,
+        owner: Token,
+        spawn: io::kernel::Spawn,
+        deadline: Time,
+        program: &[u8],
+        hook: &[u8],
+        hooks: Hooks,
+    ) -> Result<(), Box<[u8]>> {
+        let op = self.job_token();
+        let (check, kind) = hooks::Check::start(op, deadline, spawn, program, hook, hooks)?;
+        self.jobs.checks.insert(owner, check).expect("root bounds job checks");
+        self.submitted.push(io::kernel::Submit { op, kind });
+        Ok(())
+    }
+    fn job_spawn(
+        &mut self,
+        owner: Token,
+        spawn: io::kernel::Spawn,
+        deadline: Time,
+        time: Option<Timeout>,
+        check: bool,
+    ) {
         let token = self.job_token();
-        let mut process = Process::new(owner, deadline, self.env.limits.tooling.tail_bytes, &self.path, &spawn);
+        let tail = self.env.limits.tooling.tail_bytes;
+        let tail = if check { tail.min(self.payload.diagnostic_output) } else { tail };
+        let mut process = Process::new(owner, deadline, tail, &self.path, &spawn);
         process.time = time;
+        process.check = check;
         self.jobs.processes.insert(token, process).expect("root bounds jobs");
         self.io.push(io::Request::Spawn { owner: token, spawn });
     }
@@ -246,13 +269,16 @@ impl Worker {
             }
         }
         if check.ended() {
-            match self.jobs.checks.remove(&owner).expect("drained hook check").end(&self.path) {
+            let end = self.jobs.checks.remove(&owner).expect("drained hook check").end(&self.path);
+            if self.jobs.pre_merges.contains_key(&owner) {
+                self.pre_merge_checked(owner, end);
+                return Ok(());
+            }
+            match end {
                 hooks::End::Run { spawn, deadline, time } => {
-                    let moment = match spawn.args.first() {
-                        Some(verb) => verb.as_ref(),
-                        None => b"",
-                    };
-                    let Timing { duration, cut, line } = command_time(time, moment);
+                    let check = spawn.args.is_empty();
+                    let default = if check { self.agent.run_limits.check_timeout } else { HOOK_TIME };
+                    let Timing { duration, cut, line } = command_time(time, hooks::moment(&spawn), default);
                     let cut_bytes = if let Some(line) = cut {
                         let size = u32::try_from(line.len()).expect("bounded cut line");
                         above(&mut self.events, owner, Event::TimeCut { owner, line });
@@ -261,9 +287,13 @@ impl Worker {
                         0
                     };
                     let at = now.saturating_add(duration);
-                    // At equality the hook owns its time; only an earlier job deadline wins.
-                    let time = if at <= deadline { Some(Timeout { line, cut_bytes }) } else { None };
-                    self.job_spawn(owner, spawn, deadline.min(at), time);
+                    // Finish is a check within the assignment's deadline; tooling keeps its existing tie order.
+                    let time = if at < deadline || (at == deadline && !check) {
+                        Some(Timeout { line: Some(line), cut_bytes })
+                    } else {
+                        None
+                    };
+                    self.job_spawn(owner, spawn, deadline.min(at), time, check);
                 }
                 hooks::End::NotRun { exit, tail } => self.job_not_run(owner, exit, tail),
             }
@@ -289,7 +319,14 @@ impl Worker {
         };
         match file.complete(complete, self.aborted.is_some()) {
             files::Next::Run(op) => self.job_file(file, op),
-            files::Next::End(event) => above(&mut self.events, file.owner(), event),
+            files::Next::End(event) => {
+                if self.jobs.pre_merges.contains_key(&file.owner()) {
+                    self.pre_merge_event(file.owner(), event, None);
+                } else {
+                    above(&mut self.events, file.owner(), event);
+                }
+            }
+            files::Next::Removed(removed) => self.pre_merge_removed(file.owner(), removed),
         }
         Ok(())
     }
@@ -304,8 +341,25 @@ impl Worker {
         }
         let token = found.expect("owned job event");
         let process = self.jobs.processes.get_mut(&token).expect("job process");
-        let most = self.env.limits.tooling.tail_bytes.min(self.env.limits.host.detail_bytes);
-        if process.up(token, event, most, &mut self.io, &mut self.events) {
+        let most = self.env.limits.tooling.tail_bytes.min(if process.check {
+            self.payload.diagnostic_output
+        } else {
+            self.env.limits.host.detail_bytes
+        });
+        let owner = process.owner;
+        if self.jobs.pre_merges.contains_key(&owner) {
+            let mut events = Queue::uncapped();
+            let gone = process.up(token, event, most, &mut self.io, &mut events);
+            let signal = process.signal;
+            if gone {
+                drop(self.jobs.processes.remove(&token));
+            }
+            for _ in 0..events.len() {
+                let event = events.pop().expect("each process event is drained once");
+                let root::Event::Job { event, .. } = event else { unreachable!("process produces job events") };
+                self.pre_merge_event(owner, event, signal);
+            }
+        } else if process.up(token, event, most, &mut self.io, &mut self.events) {
             drop(self.jobs.processes.remove(&token));
         }
     }
@@ -343,25 +397,37 @@ impl Worker {
         }
     }
 }
-fn command_time(time: hooks::CommandTime, moment: &[u8]) -> Timing {
-    let usual = u32::try_from(HOOK_TIME.as_millis().div_euclid(1000)).expect("hook time in seconds");
-    let (seconds, cut, path) = match time {
+fn command_time(time: hooks::CommandTime, moment: &[u8], default: Duration) -> Timing {
+    let (duration, cut, path) = match time {
         hooks::CommandTime::Hook { path, asked, ceiling } => {
             let cut = match asked {
                 Some(asked) if asked > ceiling => Some(cut_text(moment, asked, ceiling)),
                 Some(_) | None => None,
             };
-            (asked.unwrap_or(usual).min(ceiling), cut, Some(path))
+            let ceiling = Duration::from_secs(u64::from(ceiling));
+            let duration = match asked {
+                Some(asked) => Duration::from_secs(u64::from(asked)),
+                None => default,
+            };
+            (duration.min(ceiling), cut, Some(path))
         }
-        hooks::CommandTime::Fallback { ceiling } => (usual.min(ceiling), None, None),
+        hooks::CommandTime::Fallback { ceiling } => (default.min(Duration::from_secs(u64::from(ceiling))), None, None),
     };
-    let number = Decimal::of(u64::from(seconds));
-    let why = joined(&[b"ran past its ", number.as_bytes(), b" s"]);
+    let millis = duration.as_millis();
+    let (count, unit) =
+        if millis % 1_000 == 0 { (millis / 1_000, b" s".as_slice()) } else { (millis, b" ms".as_slice()) };
+    let number = Decimal::of(count);
+    let why = joined(&[b"ran past its ", number.as_bytes(), unit]);
     let line = match path {
         Some(path) => hook_failure(&path, &why),
         None => joined(&[b"fallback command: ", &why]),
     };
-    Timing { duration: Duration::from_secs(u64::from(seconds)), cut, line }
+    Timing { duration, cut, line }
+}
+
+fn timeout_why(seconds: u64) -> Box<[u8]> {
+    let number = Decimal::of(seconds);
+    joined(&[b"ran past its ", number.as_bytes(), b" s"])
 }
 
 fn above(events: &mut Queue<root::Event>, owner: Token, event: Event) {
@@ -372,6 +438,14 @@ fn is_due(deadline: Option<Time>, now: Time) -> bool {
         Some(at) => at <= now,
         None => false,
     }
+}
+fn job_hook<'a>(program: &'a [u8], directory: &[u8], check: bool) -> Option<&'a [u8]> {
+    let command = program.strip_prefix(directory)?.strip_prefix(b"/")?;
+    if check {
+        return if command == root::tooling::FINISH_HOOK { Some(command) } else { None };
+    }
+    let (_, hook) = root::tooling::hook_path(command)?;
+    Some(hook)
 }
 fn relative(path: &[u8], bound: u32) -> bool {
     if path.is_empty()
@@ -413,9 +487,11 @@ impl Process {
             pipes: [None; 2],
             ended: [false; 2],
             exit: None,
+            signal: None,
             told: false,
             killed: None,
             aborted: false,
+            check: false,
             tail: ByteRing::new(tail_bytes),
             setup: joined(&[b"spawn command ", &spawn.program, b" in ", root, b"/", &spawn.dir]),
         }
@@ -497,7 +573,10 @@ impl Process {
                 if self.exit.is_none() {
                     self.exit = Some(match exit {
                         io::kernel::Exit::Code(code) => Exit::Code(code),
-                        io::kernel::Exit::Signal(_) => Exit::Signal,
+                        io::kernel::Exit::Signal(signal) => {
+                            self.signal = Some(signal);
+                            Exit::Signal
+                        }
                     });
                 }
             }
@@ -505,7 +584,7 @@ impl Process {
                 let index = usize::from(self.pipes.first() != Some(&Some(owner)));
                 match up {
                     stream::Up::Bytes(bytes) => {
-                        if index == 1 {
+                        if index == 1 || self.check {
                             self.tail.write(&bytes);
                         }
                         if !self.aborted {
@@ -567,11 +646,23 @@ impl Process {
         self.told = true;
         self.deadline = None;
         let exit = self.exit.take().unwrap_or(Exit::Signal);
-        let mut tail = core::mem::replace(&mut self.tail, ByteRing::new(0)).tail();
+        let ring = core::mem::replace(&mut self.tail, ByteRing::new(0));
+        let mut cut = ring.dropped();
+        let mut tail = ring.tail();
         if exit == Exit::Time {
             let timeout = self.time.take().expect("timed command");
-            tail = tail_after_line(&timeout.line, &tail, most.saturating_sub(timeout.cut_bytes));
+            if let Some(line) = timeout.line {
+                let bound = most.saturating_sub(timeout.cut_bytes);
+                let keep = skein_lib::usize_of(bound).saturating_sub(line.len().saturating_add(1));
+                cut = cut.saturating_add(skein_lib::len_u64(tail.len().saturating_sub(keep)));
+                tail = tail_after_line(&line, &tail, bound);
+            }
         }
-        above(events, self.owner, Event::Exited { owner: self.owner, exit, tail });
+        let event = if self.check {
+            Event::CheckExited { owner: self.owner, exit, tail, cut }
+        } else {
+            Event::Exited { owner: self.owner, exit, tail }
+        };
+        above(events, self.owner, event);
     }
 }

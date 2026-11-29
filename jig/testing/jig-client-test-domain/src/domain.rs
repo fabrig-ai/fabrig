@@ -9,6 +9,7 @@ pub struct Domain {
     pub(crate) client: jig_client::Client,
     pub(crate) salt: u64,
     pub(crate) unlinked: bool,
+    pub(crate) plain_result_tasks: bool,
 }
 #[must_use]
 pub fn new(limits: &Limits, seed: u64) -> Domain {
@@ -48,9 +49,16 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
         client,
         salt: rng.next_u64(),
         unlinked,
+        plain_result_tasks: false,
     }
 }
 impl Domain {
+    /// Keep the conversation template offered to the fake person, but create
+    /// ordinary Finite tasks from its result-ended requests.
+    pub fn create_plain_result_tasks(&mut self) {
+        self.plain_result_tasks = true;
+    }
+
     #[must_use]
     pub const fn client(&self) -> &jig_client::Client {
         &self.client

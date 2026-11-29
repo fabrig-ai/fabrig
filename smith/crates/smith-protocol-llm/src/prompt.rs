@@ -78,6 +78,7 @@ fn translate(
             | llm::Served::Deliver
             | llm::Served::Finish
             | llm::Served::SubAgent
+            | llm::Served::InspectAgent
             | llm::Served::Wait => {}
         }
     }
@@ -177,7 +178,7 @@ fn served_name(descriptor: &llm::Served) -> &[u8] {
         llm::Served::Finish => b"finish",
         llm::Served::Save => b"save",
         llm::Served::Deliver => b"deliver",
-        llm::Served::SubAgent => b"sub_agent",
+        llm::Served::SubAgent | llm::Served::InspectAgent => b"sub_agent",
         llm::Served::Host(tool) => &tool.name,
     }
 }
@@ -288,6 +289,7 @@ fn inventory(input: &llm::Prompt, schemas: &[ToolSchema], limits: &Limits) -> Re
             | llm::Served::Deliver
             | llm::Served::Finish
             | llm::Served::SubAgent
+            | llm::Served::InspectAgent
             | llm::Served::Wait => {}
         }
     }

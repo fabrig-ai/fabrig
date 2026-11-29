@@ -4,7 +4,7 @@ use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
 use crate::way_share::{self, Source};
 use crate::way_toml::{File, line, member, name_words, repeated, unknown};
-use crate::{AgentCharter, ComposedPart, ContractKind, Edge, Executor, Landing, Recipe, Wake};
+use crate::{AgentCharter, ComposedPart, ContractKind, Edge, Executor, Holding, Landing, Producer, Recipe, Wake};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
 use jig_domain_tasks::{REASON_NAMES, Reasons};
@@ -43,19 +43,20 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
     let default_name = if defaults { Some(name.as_ref()) } else { None };
     let executor = read_executor(file, table, line(value.line), default_name)?;
     let class = executor_name(&executor);
-    let mut holds_branch = None;
+    let mut holding = None;
     if class == b"agent"
         && !defaults
         && let Some(raw) = file.value(table, b"holds")
     {
-        holds_branch = holds(file, raw);
+        holding = holds(file, raw);
     }
     let contract = read_contract(file, table, class);
     let mut row = Recipe {
         name,
         executor,
         contract,
-        holds_branch,
+        holds: holding,
+        offers: None,
         labels: None,
         conversation: None,
         delegates: None,
@@ -134,7 +135,10 @@ fn executor_name(executor: &Executor) -> &'static [u8] {
 }
 
 fn recipe_key(key: &[u8]) -> bool {
-    Place::Recipe.recognizes(key) || Place::Change.recognizes(key) || Place::Branch.recognizes(key)
+    Place::Recipe.recognizes(key)
+        || Place::Change.recognizes(key)
+        || Place::Branch.recognizes(key)
+        || Place::Copy.recognizes(key)
 }
 
 fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
@@ -143,7 +147,7 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
     let person = class == b"person";
     let change = class == b"change";
     let gathering = class == b"gathering";
-    let branch = row.holds_branch == Some(true);
+    let branch = row.holds == Some(Holding::Branch);
     let why: &[u8] = match key {
         b"budget" | b"deadline" | b"priority" => return true,
         b"labels" if person && row.contract != Some(ContractKind::Report) => return true,
@@ -154,6 +158,8 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
             return false;
         }
         b"holds" | b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
+        b"offers" if row.holds == Some(Holding::Copy) => return true,
+        b"offers" => b"only an agent holding a copy offers",
         b"tracked" if agent || person => return true,
         b"tracked" => b"only an agent or a person can set tracking",
         b"lens" | b"advisory" | b"freshness" if agent && row.contract == Some(ContractKind::Verdict) => return true,
@@ -180,6 +186,7 @@ fn misplaced(file: &mut File, raw: Value, key: &[u8], why: &[u8], name: &[u8], c
 fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw: Value) {
     match key {
         b"holds" => {} // Read before members whose availability depends on the holding.
+        b"offers" => row.offers = file.name(raw, key, b"a recipe name"),
         b"labels" => row.labels = file.names(raw, key, b"an array of 1 to 8 distinct verdict labels", 1, 8),
         b"conversation" => row.conversation = file.boolean(table, key),
         b"delegates" => row.delegates = delegates(file, raw),
@@ -200,9 +207,9 @@ fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw
         b"into" => row.into = into(file, raw),
         b"producer" => {
             if file.string(raw) == Some(b"handed") {
-                file.bad(raw, key, b"this temper-engine reads no `handed` producer");
-            } else {
-                row.producer = file.name(raw, key, b"a producer recipe name");
+                row.producer = Some(Producer::Handed);
+            } else if let Some(name) = file.name(raw, key, b"a producer recipe name or `handed`") {
+                row.producer = Some(Producer::Recipe(name));
             }
         }
         b"gates" => row.gates = gate_names(file, raw, key),
@@ -223,7 +230,6 @@ pub(crate) fn priority(file: &mut File, raw: Value) -> Option<u32> {
 
 fn refused_later(key: &[u8]) -> Option<&'static [u8]> {
     match key {
-        b"offers" => Some(b"this temper-engine reads no `offers` in a way"),
         b"catch_up" => Some(b"this temper-engine reads no `catch_up` in a way"),
         _ => None,
     }
@@ -370,19 +376,16 @@ fn read_contract(file: &mut File, table: Table, class: &[u8]) -> Option<Contract
     }
 }
 
-fn holds(file: &mut File, raw: Value) -> Option<bool> {
-    let why = b"`[]` or `[\"branch\"]`";
+fn holds(file: &mut File, raw: Value) -> Option<Holding> {
+    let why = b"`[]`, `[\"branch\"]` or `[\"copy\"]`";
     let array = file.bounded(raw, b"holds", why, 0, 1, false)?;
     if file.elements(array).is_empty() {
-        return Some(false);
+        return Some(Holding::None);
     }
     let value = file.element(array, 0);
     match file.string(value) {
-        Some(b"branch") => Some(true),
-        Some(b"copy") => {
-            file.bad(value, b"holds", b"this temper-engine reads no copy holding in a way");
-            None
-        }
+        Some(b"branch") => Some(Holding::Branch),
+        Some(b"copy") => Some(Holding::Copy),
         Some(_) | None => {
             file.bad(value, b"holds", why);
             None

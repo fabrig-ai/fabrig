@@ -7,6 +7,99 @@ use alloc::boxed::Box;
 use skein_forge::api::{Answer, Error};
 use skein_lib::{List, Queue};
 
+// The checking delegate is a fence before the branch make, including after restore.
+pub(super) fn finish_gate(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) -> bool {
+    let Some(row) = d.changes.get_mut(&task) else { return false };
+    let Some(crate::ChangeSource { finish: Some(_), .. }) = &row.source else { return false };
+    if row.change.state != (change::State::Taking { requested: false }) {
+        return false;
+    }
+    let decision = match row.delegate {
+        None => change::Decision::Delegate(change::Delegate::Finish),
+        Some((_, change::Delegate::Finish)) => match row.delegate_status {
+            change::Status::Passed => return false,
+            change::Status::Unknown | change::Status::Pending => change::Decision::Wait { until: None },
+            change::Status::Failed => {
+                row.change.state = change::State::Held {
+                    was: Box::new(row.change.state.clone()),
+                    hold: change::Hold::new(change::Cause::Failed, env.wall),
+                };
+                let saved = row.clone();
+                save_change(d, out, saved);
+                change::Decision::Hold(change::Cause::Failed)
+            }
+        },
+        Some((
+            _,
+            change::Delegate::Produce
+            | change::Delegate::Close
+            | change::Delegate::Merge { .. }
+            | change::Delegate::Repair(_)
+            | change::Delegate::Resolve { .. }
+            | change::Delegate::Gate { .. },
+        )) => {
+            unreachable!("only the finish check can precede taking a handed change")
+        }
+    };
+    emit(
+        out,
+        Request::ChangeDecision { task, decision, entry: None, evidence: None, close_at: None, close_refusal: None },
+    );
+    true
+}
+
+pub(super) fn finish_result(
+    d: &mut Domain,
+    task: u64,
+    child: u64,
+    status: change::Status,
+    words: &[u8],
+    out: &mut Queue<Request>,
+) -> bool {
+    let Some(row) = d.changes.get_mut(&task) else { return false };
+    if row.delegate != Some((child, change::Delegate::Finish)) {
+        return false;
+    }
+    if row.change.state != (change::State::Taking { requested: false })
+        || row.ending.is_some()
+        || row.delegate_status == change::Status::Passed
+    {
+        return true;
+    }
+    row.delegate_status = status;
+    match status {
+        change::Status::Passed => match crate::jobs::finished(words) {
+            crate::jobs::Finish::Passed(None) => {}
+            crate::jobs::Finish::Refused(line) => row.ending = Some(crate::Ending::Failed { line }),
+            crate::jobs::Finish::Passed(Some(_)) | crate::jobs::Finish::Stale | crate::jobs::Finish::Invalid => {
+                row.delegate_status = change::Status::Failed;
+                row.producer_failure = Some(Box::from(b"finish check returned an invalid answer".as_slice()));
+            }
+        },
+        change::Status::Failed => {
+            let reason = if words.is_empty() { b"worker failed" } else { words };
+            row.producer_failure =
+                Some(crate::text::fit(&skein_lib::bytes::concat(&[b"finish check: ", reason]), 512, b"..."));
+        }
+        change::Status::Unknown | change::Status::Pending => {}
+    }
+    let saved = row.clone();
+    if let Some(crate::Ending::Failed { line }) = &saved.ending
+        && let Some(holder) = super::handed_holder(d, &saved)
+    {
+        super::copy_repair::news(
+            d,
+            holder,
+            crate::Class::Kept,
+            &skein_lib::bytes::concat(&[b"Finish job refused: ", line]),
+            out,
+        );
+    }
+    save_change(d, out, saved);
+    emit(out, Request::WakeProcedure { task });
+    true
+}
+
 pub(super) fn answered(
     d: &mut Domain,
     env: &Env<Limits>,

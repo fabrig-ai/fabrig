@@ -1,4 +1,5 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
+mod copies;
 mod members;
 mod offers;
 pub(super) mod role_control;
@@ -25,7 +26,7 @@ struct Prepared {
 }
 
 #[derive(Clone, Copy, Debug, Hash)]
-pub(super) struct Admission {
+pub(crate) struct Admission {
     pub request: Token,
     pub token: Token,
     pub retention: Duration,
@@ -107,6 +108,7 @@ fn root_member(
     call: &Start,
     selection: Selection<'_>,
 ) -> Result<Member, Refusal> {
+    let person = selection.person;
     let resolved = resolution(domain, env, decision, call.project, selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     if call.values.priority.is_some() && call.command != Command::Change && recipe.template.tracked.is_none() {
@@ -117,6 +119,9 @@ fn root_member(
             &resolved.recipes.name,
             b"`, isn't tracked; only tracked work has a priority",
         ])));
+    }
+    if copies::holds_copy(domain, recipe) {
+        copies::admit(domain, call.project, person)?;
     }
     let mut member = members::fill(domain, env.wall, requester, None, &resolved.recipes, recipe, call)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));

@@ -1,6 +1,8 @@
 //! The job capability beside smith and the checkout: routing and translation
 //! and temper's own one-member prepare (temper/docs/design/domain/worker/jobs.md).
 
+pub(crate) mod finish;
+mod pre_merge;
 mod prepare;
 
 use alloc::boxed::Box;
@@ -18,6 +20,9 @@ pub(crate) struct Spec {
     own: Option<Box<prepare::Request>>,
     result: Option<(Box<[u8]>, u8)>,
     ceiling: u32,
+    finish: Option<finish::Finish>,
+    deadline: Duration,
+    pre_merge: Option<Box<[u8]>>,
     value: Option<Result<wire::JobSpec, wire::Undecodable>>,
 }
 
@@ -84,6 +89,15 @@ pub(crate) fn assign(
     if own.is_none() && crate::assignment::has_prefixes(&items) {
         return refuse(domain, run, attempt, b"prefixes require temper prepare", env, out);
     }
+    let finish = if job.kind == tooling::FINISH_KIND {
+        let Ok(spec) = &spec else { return refuse(domain, run, attempt, b"finish job spec", env, out) };
+        match finish::admit(spec, &items) {
+            Ok(finish) => Some(finish),
+            Err(why) => return refuse(domain, run, attempt, why, env, out),
+        }
+    } else {
+        None
+    };
     let ceiling = items.hook_timeout_max_seconds;
     if domain.job_specs.len() == domain.job_specs.capacity() || workspace::stage_job(domain, &mut job, items).is_none()
     {
@@ -97,7 +111,19 @@ pub(crate) fn assign(
     let title = commit_title(job.kind, request);
     let prior = domain
         .job_specs
-        .insert((run, attempt), Spec { title, own, result: None, ceiling, value: Some(spec) })
+        .insert(
+            (run, attempt),
+            Spec {
+                title,
+                own,
+                result: None,
+                ceiling,
+                deadline: job.deadline,
+                finish,
+                pre_merge: None,
+                value: Some(spec),
+            },
+        )
         .expect("one staged spec per hosted slot and the entering assignment");
     assert!(prior.is_none(), "wire retries were dropped");
     route::host_step(domain, env, host::Event::Down(host::LinkDown::AssignJob { job }));
@@ -117,7 +143,7 @@ fn refused(domain: &mut Domain, run: Token, attempt: Token, refusal: host::JobRe
         run,
         attempt,
         answer,
-        work: wire::Work { landed: Box::new([]), saved: None },
+        work: wire::Work { landed: Box::new([]), saved: None, replayed: Box::new([]) },
         preparation: None,
     });
 }
@@ -129,6 +155,7 @@ pub(crate) fn run(
     kind: JobKind,
     deadline: Duration,
     workspace: Option<Token>,
+    out: &mut Queue<Request>,
 ) {
     let hosting = domain.host.hosting(owner).expect("the hub starts an admitted job");
     let spec = domain.job_specs.get_mut(&(hosting.run, hosting.attempt)).expect("an admitted job has a staged spec");
@@ -146,12 +173,15 @@ pub(crate) fn run(
     let Some(workspace) = workspace else {
         return start_refused(domain, env, owner, b"job workspace");
     };
+    domain.jobs.insert(owner, workspace).expect("one job per hosted slot");
+    if kind == tooling::FINISH_KIND {
+        return finish::run(domain, env, owner, workspace, deadline, ceiling, out);
+    }
     let (directory, _) = workspace::job_directory(domain, workspace);
     let number = Decimal::of(directory.raw());
     let mut path = Writer::new(b"workspaces/".len().checked_add(number.as_bytes().len()).expect("bounded directory"));
     path.put(b"workspaces/").expect("directory prefix");
     path.put(number.as_bytes()).expect("directory token");
-    domain.jobs.insert(owner, workspace).expect("one job per hosted slot");
     step(
         domain,
         env,
@@ -193,6 +223,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, owner: Token, event:
         | tooling::Event::Written { owner, .. }
         | tooling::Event::Spawned { owner }
         | tooling::Event::Exited { owner, .. }
+        | tooling::Event::CheckExited { owner, .. }
         | tooling::Event::TimeCut { owner, .. }
         | tooling::Event::Read { owner, .. }
         | tooling::Event::Gone { owner } => *owner,
@@ -207,6 +238,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, owner: Token, event:
             event @ (tooling::Event::Written { .. }
             | tooling::Event::Spawned { .. }
             | tooling::Event::Exited { .. }
+            | tooling::Event::CheckExited { .. }
             | tooling::Event::Read { .. }
             | tooling::Event::Gone { .. }) => step(domain, env, event),
         }
@@ -225,7 +257,9 @@ pub(crate) fn up(domain: &mut Domain, env: &Env<Limits>, request: tooling::Reque
             host::FromJob::StartRefused { owner, why }
         }
         tooling::Request::Ended { owner, end } => {
+            let Some(end) = finish::hook_end(domain, owner, end) else { return };
             let end = match end {
+                tooling::End::Checked { .. } => unreachable!("checked ends are for finish jobs"),
                 tooling::End::Finished { result, deliver } => finished(domain, env, owner, result, deliver),
                 tooling::End::Absent => {
                     let hosting = domain.host.hosting(owner).expect("an absent hook has a job");
@@ -245,6 +279,9 @@ pub(crate) fn up(domain: &mut Domain, env: &Env<Limits>, request: tooling::Reque
             host::FromJob::Ended { owner, end }
         }
         tooling::Request::Gone { owner, detail } => {
+            if finish::hook_gone(domain, env, owner, out) {
+                return;
+            }
             domain.jobs.remove(&owner);
             host::FromJob::Gone { owner, detail }
         }
@@ -293,6 +330,7 @@ fn in_directory<'a>(program: &'a [u8], directory: &[u8]) -> Option<&'a [u8]> {
 }
 
 fn finished(domain: &Domain, env: &Env<Limits>, owner: Token, result: Box<[u8]>, deliver: bool) -> host::JobEnd {
+    let result = pre_merge::with_note(domain, owner, result);
     if deliver {
         match delivery(domain, owner, env.limits.host.detail_bytes) {
             Ok(delivery) => host::JobEnd::Finished { result, delivery: Some(delivery) },
@@ -564,14 +602,33 @@ fn job_reason(answer: &host::JobEnding) -> Box<[u8]> {
     Box::from(why)
 }
 
-/// The own request supplies the checkout's one-member combine, after item admission.
-pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::checkout::Spec) {
-    let Some(hosting) = domain.host.hosting(owner) else { return };
-    let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return };
+/// The own request supplies the one-member combine; only a merge job enables pre-merge.
+pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::checkout::Spec) -> bool {
+    let Some(hosting) = domain.host.hosting(owner) else { return false };
+    let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return false };
     if let Some(request) = &job.own {
         spec.repositories.first_mut().expect("own prepare has one repository").start = prepare::start(request);
     }
+    let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
+    let [repo] = spec.repositories.as_ref() else { return false };
+    kind == JobKind(3) && repo.landing.is_none() && is_merge(&repo.start)
 }
+
+fn is_merge(start: &crate::checkout::Start) -> bool {
+    use crate::checkout::Start;
+    match start {
+        Start::Merge { .. } => true,
+        Start::Base { .. }
+        | Start::Branch { .. }
+        | Start::Commit { .. }
+        | Start::Saved { .. }
+        | Start::Prepare { .. }
+        | Start::Replay { .. }
+        | Start::Merged { .. } => false,
+    }
+}
+
+pub(crate) use pre_merge::{note as pre_merge_note, request as pre_merge};
 
 pub(crate) fn candidate(domain: &mut Domain, owner: Token, outcome: &crate::checkout::Candidate) {
     let hosting = domain.host.hosting(owner).expect("a job prepared a candidate");

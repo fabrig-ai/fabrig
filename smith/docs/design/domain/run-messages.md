@@ -71,6 +71,21 @@
   policy (`run.md`, 7.2). In the wind-down a successful text reply tells its fence
   and parks at once; queued unread words belong to a later activation,
   never to work beyond this budget.
+- **A Finite run in conversation** (`../protocol/charter.md`, 2,
+  `conversation`): a Finite run that converses with a person as an Open
+  run does, and keeps a Finite run's tools, as temper's pair does
+  (temper's `temper/docs/design/draft/pair.md`, 3.2). Its text replies are
+  Open text replies, above: they spend no nudge, queued messages take
+  precedence, then it listens for the charter's waiting interval and
+  parks, at once for a zero interval. Its `finish`, `deliver` and `save`
+  are a Finite run's (`run.md`, 7.2; `run-delivery.md`, 1.2 and 1.5): a
+  `finish` ends the run with its result, judged against the contract, a
+  `finish` crossing a message as above. Its wind-down never finishes on
+  its own: the wind-down's final turn asks for a reply saying what is
+  left, and a successful text reply parks, as an Open run's does; one
+  that isn't fails as a Finite run's unsuccessful end does. Its
+  sub-agents take `inspect` alone (`run.md`, 5.3). What is offered and
+  refused otherwise is a Finite run's.
 - **Awaiting** a first message is waiting without a session (`run-start.md`, 1.4): told,
   timed and parked the same way. It has read nothing, so its waiting
   names no fence.

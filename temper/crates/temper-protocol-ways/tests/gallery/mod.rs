@@ -53,9 +53,13 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
 }
 
 #[test]
-fn gallery_uses_the_stock_texts_for_stock_ways() {
+fn built_gallery_entries_use_the_stock_texts_for_stock_ways() {
     for stock in stock_ways() {
         let entry = gallery().iter().find(|entry| entry.name == stock.name).expect("stock way in gallery");
+        if stock.name == b"pair" {
+            assert!(entry.needs.is_some() && entry.files.is_empty(), "Pair is stock, not a built gallery entry");
+            continue;
+        }
         let file = entry.files.first().expect("stock way file");
         let name = str::from_utf8(stock.name).expect("stock name is UTF-8");
         assert_eq!(file.text, stock.text, "stock way {name}");

@@ -118,7 +118,8 @@ fn render(world: &World, op: &Op) -> Option<Box<[u8]>> {
             | Next::InitView { .. }
             | Next::RemakeView { .. }
             | Next::Alternates { .. }
-            | Next::Scan { .. } => panic!("only check operations"),
+            | Next::Scan { .. }
+            | Next::WriteMergeHead { .. } => panic!("only check operations"),
         };
     }
     panic!("bounded operation");

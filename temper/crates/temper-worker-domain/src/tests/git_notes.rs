@@ -37,9 +37,14 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
+        | Op::Contents { .. }
         | Op::Merge { .. }
+        | Op::Replay { .. }
+        | Op::FinishHook { .. }
         | Op::Commit { .. }
-        | Op::Push { .. } => panic!("read-only prepare does not ask this operation"),
+        | Op::Push { .. }
+        | Op::Tracked { .. }
+        | Op::PushLeased { .. } => panic!("read-only prepare does not ask this operation"),
     }
 }
 
@@ -68,6 +73,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             },
             items: Ok(items),
             spec: Ok(wire::JobSpec {
+                finish: None,
                 command: b"app/check".as_slice().into(),
                 request: Box::new([]),
                 refusal: false,
@@ -114,6 +120,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::SourceFault
             | Request::Hello(_)
             | Request::Answer { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::CancelRelay { .. }
             | Request::Stop
@@ -121,6 +128,8 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::Process(_)
             | Request::Encode { .. }
             | Request::Fact { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::CancelIo { .. } => panic!("unexpected prepare request: {request:?}"),
         }
     }
@@ -176,7 +185,14 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
             Some(Git::Fetch { want: Want::Default, into: Into::Landing }),
         ),
         (
-            Op::CheckOut { at: at.clone(), commit: COMMIT, clean: true, identity: 0, account: None },
+            Op::CheckOut {
+                keep_ignored: false,
+                at: at.clone(),
+                commit: COMMIT,
+                clean: true,
+                identity: 0,
+                account: None,
+            },
             Some(Git::CheckOut { commit: COMMIT }),
         ),
         (
@@ -192,9 +208,10 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
         (Op::Pack { at: at.clone(), store: Some(Token::new(0)) }, None),
         (Op::Pack { at: at.clone(), store: None }, None),
         (Op::Point { at: at.clone(), into: Into::Landing, commit: COMMIT }, None),
-        (Op::Merge { at: at.clone(), theirs: COMMIT, identity: 0, account: None }, None),
+        (Op::Merge { at: at.clone(), theirs: COMMIT, trees: None, identity: 0, account: None }, None),
         (
             Op::Push {
+                rewind: false,
                 at,
                 remote: b"org/app".as_slice().into(),
                 commit: COMMIT,

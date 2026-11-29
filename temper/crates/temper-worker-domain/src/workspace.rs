@@ -72,6 +72,7 @@ pub(crate) struct Items {
     from_saved: Box<[bool]>,
     landed: Map<u64, ([u8; 32], bool)>,
     saved: Option<Box<[wire::SavedRepository]>>,
+    replayed: Box<[wire::Replayed]>,
     recovered: bool,
     delivery: Option<agent::Delivery>,
     preparation: Option<wire::Preparation>,
@@ -155,7 +156,8 @@ fn stage_items(
             wire::Start::Base { .. }
             | wire::Start::Branch { .. }
             | wire::Start::Commit { .. }
-            | wire::Start::Merged { .. } => false,
+            | wire::Start::Merged { .. }
+            | wire::Start::Replay { .. } => false,
         };
         from_saved.push(saved).expect("room for each item start");
     }
@@ -168,6 +170,7 @@ fn stage_items(
         from_saved: from_saved.into_boxed(),
         landed: Map::with_capacity(count),
         saved: None,
+        replayed: Box::new([]),
         recovered: false,
         delivery: None,
         preparation: None,
@@ -182,6 +185,22 @@ fn stage_items(
     let old = domain.items_by_run.insert((run, attempt), token).expect("room for each staged run");
     assert!(old.is_none(), "the root dropped an attempt it hosts");
     Some(token)
+}
+
+/// Without a delivery jig has no Left token of its own. A replay report
+/// still uses the assignment's token every time the answer goes up.
+pub(crate) fn name_replays(domain: &Domain, run: Token, attempt: Token, ending: &mut host::Ending) {
+    let work = match ending {
+        host::Ending::Ended { work, .. } | host::Ending::Parked { work } | host::Ending::Failed { work, .. } => work,
+        host::Ending::Refused(_) => return,
+    };
+    if work.left.is_none()
+        && let Some(token) = domain.items_by_run.get(&(run, attempt))
+        && let Some(items) = domain.items.get(token)
+        && !items.replayed.is_empty()
+    {
+        work.left = Some(*token);
+    }
 }
 
 /// temper's parts of `answer`, matched by its tokens: what the run left on
@@ -229,11 +248,13 @@ fn work_parts(
     preparation: Option<host::Preparation>,
 ) -> (wire::Work, Option<wire::Preparation>) {
     let mut landed = List::with_capacity(0);
+    let mut replayed: Box<[wire::Replayed]> = Box::new([]);
     let mut saved = None;
     if let Some(work) = work {
         if let Some(left) = work.left {
             let items = domain.items.get(&left).expect("a run's items live to its answer");
             saved.clone_from(&items.saved);
+            replayed.clone_from(&items.replayed);
             landed = List::with_capacity(items.landed.len());
             for (tag, (commit, checked)) in &items.landed {
                 landed
@@ -256,7 +277,7 @@ fn work_parts(
         }
         None => None,
     };
-    (wire::Work { landed: landed.into_boxed(), saved }, preparation)
+    (wire::Work { landed: landed.into_boxed(), saved, replayed }, preparation)
 }
 
 /// The engine is done with the answer of the run `run`'s attempt `attempt`,
@@ -366,8 +387,13 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
     let fresh = domain.preparing.insert(owner, id).expect("a prepare for every slot");
     assert!(fresh.is_none(), "a run's workspace is prepared once");
     let mut spec = translate::spec(workstream, spec);
-    crate::jobs::checkout_spec(domain, owner, &mut spec);
-    let then = Then { checkout: Some(checkout::Event::Prepare { client: id.token(), spec }), host: None };
+    let client = id.token();
+    let prepare = if crate::jobs::checkout_spec(domain, owner, &mut spec) {
+        checkout::Event::PrepareMergeJob { client, spec }
+    } else {
+        checkout::Event::Prepare { client, spec }
+    };
+    let then = Then { checkout: Some(prepare), host: None };
     follow(domain, env, id, then);
 }
 
@@ -485,7 +511,7 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, client: Token, hold: 
 pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, prepared: checkout::Prepared) {
     let id = Id::<Workspace>::from_token(client);
     let prepared = match prepared {
-        checkout::Prepared::Recovered { workspace, conflicts, saved } => {
+        checkout::Prepared::Recovered { workspace, conflicts, saved, replayed } => {
             let record = domain.workspaces.get(id).expect("preparing workspace");
             let items = domain.items.get_mut(&record.items).expect("assignment items");
             let mut repositories = List::with_capacity(record.repositories);
@@ -505,12 +531,12 @@ pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, pr
             }
             items.saved = Some(repositories.into_boxed());
             items.recovered = true;
-            checkout::Prepared::Ready { workspace, conflicts }
+            checkout::Prepared::Ready { workspace, conflicts, replayed }
         }
         checkout::Prepared::Candidate { workspace, outcome } => {
             let owner = domain.workspaces.get(id).expect("preparing workspace").run;
             crate::jobs::candidate(domain, owner, &outcome);
-            checkout::Prepared::Ready { workspace, conflicts: Box::new([]) }
+            checkout::Prepared::Ready { workspace, conflicts: Box::new([]), replayed: Box::new([]) }
         }
         ready @ (checkout::Prepared::Ready { .. }
         | checkout::Prepared::Refused { .. }
@@ -541,8 +567,16 @@ pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, pr
             checkout::Prepared::Candidate { .. } | checkout::Prepared::Recovered { .. } => {
                 unreachable!("special preparation moved to workspace metadata")
             }
-            checkout::Prepared::Ready { workspace, conflicts } => {
+            checkout::Prepared::Ready { workspace, conflicts, replayed } => {
                 record.conflicts = conflicts;
+                let item = domain.items.get_mut(&items).expect("the assignment lives through prepare");
+                let mut rows = List::with_capacity(u32::try_from(replayed.len()).expect("bounded repositories"));
+                for row in replayed {
+                    let tag =
+                        *item.tags.get(skein_lib::usize_of(row.repository)).expect("replayed repository has a tag");
+                    rows.push(wire::Replayed { tag, conflicts: row.files }).expect("one row per replay");
+                }
+                item.replayed = rows.into_boxed();
                 if !abandoned && let Some(hold) = hold {
                     for (index, root) in record.roots.iter_mut().enumerate() {
                         let index = u32::try_from(index).expect("bounded repositories");
@@ -555,7 +589,7 @@ pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, pr
                     items,
                     hold,
                     abandoned,
-                    checkout::Prepared::Ready { workspace, conflicts: Box::new([]) },
+                    checkout::Prepared::Ready { workspace, conflicts: Box::new([]), replayed: Box::new([]) },
                     &mut then,
                 )
             }
@@ -791,7 +825,7 @@ fn ended(
         checkout::Prepared::Candidate { .. } | checkout::Prepared::Recovered { .. } => {
             unreachable!("special preparation moved to workspace metadata")
         }
-        checkout::Prepared::Ready { workspace: directory, conflicts } => {
+        checkout::Prepared::Ready { workspace: directory, conflicts, replayed: _ } => {
             assert!(conflicts.is_empty(), "conflicts moved to the workspace record before the transition");
             assert!(!abandoned, "a released hold's prepare ends aborted");
             then.host = Some(host::Event::Prepared { owner, workspace: client });
@@ -941,6 +975,17 @@ pub(crate) fn job_directory(domain: &Domain, workspace: Token) -> (Token, Option
         }
     }
     (directory, writable)
+}
+
+/// A finish job can borrow its idle checkout's operation owner until its own git step drains.
+pub(crate) fn job_hold(domain: &Domain, workspace: Token) -> Token {
+    let record = domain.workspaces.get(Id::from_token(workspace)).expect("a prepared job workspace");
+    match record.state {
+        State::Ready { hold, asked: None, .. } => hold,
+        State::Ready { asked: Some(_), .. } | State::Preparing { .. } | State::Releasing | State::Closed => {
+            unreachable!("a finish job owns an idle checkout")
+        }
+    }
 }
 
 /// The prepared checkout's repositories, in the assignment's order.
@@ -1119,6 +1164,7 @@ mod tests {
         let mut items = fixtures::items(&[b"playground", b"work"]);
         for repository in &mut items.repositories {
             repository.access = wire::Access::Writable {
+                offer: None,
                 push: Box::from(b"topic".as_slice()),
                 expected: None,
                 landing: None,
@@ -1162,6 +1208,7 @@ mod tests {
         for (repository, tag) in items.repositories.iter_mut().zip(tags) {
             repository.tag = tag;
             repository.access = wire::Access::Writable {
+                offer: None,
                 push: Box::from(b"topic".as_slice()),
                 expected: None,
                 landing: None,

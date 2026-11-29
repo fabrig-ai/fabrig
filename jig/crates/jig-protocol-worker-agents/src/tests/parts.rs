@@ -16,6 +16,7 @@ fn endpoints() -> Endpoints {
 fn charter() -> Box<[u8]> {
     let value = charter::Charter {
         mode: smith_domain_run::Mode::Finite,
+        conversation: false,
         instructions: b"help".as_slice().into(),
         brief: Box::new([]),
         tools: Box::new([]),

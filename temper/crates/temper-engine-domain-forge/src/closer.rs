@@ -1,4 +1,5 @@
 //! Durable goal closer progress and fresh containment (temper/docs/design/domain/forge/branches-closer.md, 1).
+use crate::domain::outage;
 use crate::{Domain, Key, Limits, Name, Request, Stored};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
@@ -9,6 +10,7 @@ pub use temper_engine_domain_forge_vocabulary::closer::*;
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, CloserRow>,
+    pub(crate) projects: Map<u64, u32>,
     pub(crate) reads: Map<Token, Reading>,
     pub(crate) selection_reads: Map<Token, (u64, Repository)>,
     pub(crate) branch_waits: Map<u64, Name>,
@@ -25,10 +27,19 @@ pub(crate) struct Progress {
 
 #[derive(Hash, Debug)]
 pub(crate) enum Wait {
-    Landing { read: Box<[u8]>, last: Option<LastAnswer> },
-    Reporting(ReportRead, Option<Error>),
-    Making,
+    Landing { forge: u16, read: Box<[u8]>, last: Option<LastAnswer> },
+    Reporting { forge: u16, read: ReportRead, last: Option<Error> },
+    Making { forge: u16 },
     OperatorHold,
+}
+
+impl Wait {
+    pub(crate) fn forge(&self) -> Option<u16> {
+        match self {
+            Self::Landing { forge, .. } | Self::Reporting { forge, .. } | Self::Making { forge } => Some(*forge),
+            Self::OperatorHold => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
@@ -63,6 +74,7 @@ enum Stage {
 impl State {
     pub(crate) fn raise(&mut self, tasks: u32) {
         self.rows.raise(tasks);
+        self.projects.raise(tasks);
         self.reads.raise(tasks);
         self.selection_reads.raise(tasks);
         self.branch_waits.raise(tasks);
@@ -73,6 +85,7 @@ impl State {
     pub(crate) fn new(tasks: u32) -> Self {
         Self {
             rows: Map::with_capacity(tasks),
+            projects: Map::with_capacity(tasks),
             reads: Map::with_capacity(tasks),
             selection_reads: Map::with_capacity(tasks),
             branch_waits: Map::with_capacity(tasks),
@@ -83,6 +96,11 @@ impl State {
     }
 }
 impl Domain {
+    /// The root supplies the closer's project, so an outage edge can find its adopted home.
+    pub fn bind_closer_project(&mut self, task: u64, project: u32) {
+        self.closing.projects.insert(task, project).expect("one project per live closer task");
+    }
+
     #[must_use]
     pub fn closer(&self, task: u64) -> Option<&CloserRow> {
         self.closing.rows.get(&task)
@@ -155,6 +173,7 @@ pub(crate) fn restored(d: &mut Domain, since: Wall, row: &CloserRow) {
 }
 
 pub(crate) fn ended(d: &mut Domain, task: u64) {
+    d.closing.projects.remove(&task);
     if d.closing.progress.remove(&task).is_some() {
         idle(d, task);
     }
@@ -188,7 +207,7 @@ fn idle(d: &mut Domain, task: u64) {
     }
     for owner in &owners {
         d.closing.reads.remove(owner);
-        crate::domain::outage::forget_read(d, *owner);
+        outage::forget_read(d, *owner);
     }
     let mut owners = List::with_capacity(d.closing.selection_reads.len());
     for (owner, reading) in &d.closing.selection_reads {
@@ -198,7 +217,7 @@ fn idle(d: &mut Domain, task: u64) {
     }
     for owner in &owners {
         d.closing.selection_reads.remove(owner);
-        crate::domain::outage::forget_read(d, *owner);
+        outage::forget_read(d, *owner);
     }
 }
 
@@ -228,8 +247,8 @@ pub(crate) fn check(
     d.closing.branch_waits.remove(&task);
     if d.landing_held() {
         set_wait(d, task, Wait::OperatorHold);
-    } else if !matches_landing_wait(d, task) {
-        set_wait(d, task, Wait::Landing { read: branch_words(&branch), last: None });
+    } else if !same_landing_wait(d, task, repository.forge) {
+        set_wait(d, task, Wait::Landing { forge: repository.forge, read: branch_words(&branch), last: None });
     }
     let Some(sequence) = d.sequence.checked_add(1) else { return };
     d.sequence = sequence;
@@ -342,7 +361,7 @@ pub(crate) fn answered(
     d.closing.reads.insert(owner, reading).expect("replaces check");
     // Keep the last answer across retries until another answer arrives.
     if let Some(progress) = d.closing.progress.get_mut(&task)
-        && let Some(Wait::Landing { read, last: None }) = &mut progress.wait
+        && let Some(Wait::Landing { read, last: None, .. }) = &mut progress.wait
     {
         read.clone_from(&d.closing.reads.get(&owner).expect("next containment read").read);
     }
@@ -437,6 +456,7 @@ fn covered(d: &Domain, task: u64) -> Option<(Commit, Commit)> {
         | temper_engine_domain_forge_change::State::Updating { .. }
         | temper_engine_domain_forge_change::State::WaitingProducer { .. }
         | temper_engine_domain_forge_change::State::Resolving { .. }
+        | temper_engine_domain_forge_change::State::WaitingCopy { .. }
         | temper_engine_domain_forge_change::State::Repairing { .. }
         | temper_engine_domain_forge_change::State::Landing { .. }
         | temper_engine_domain_forge_change::State::Held { .. }
@@ -468,7 +488,7 @@ pub(crate) fn read_selection(
     d.sequence = d.sequence.checked_add(1).expect("closer read sequence");
     let owner = Token::new(d.sequence | (1_u64 << 62));
     d.closing.selection_reads.insert(owner, (task, repository)).expect("one selection read per closer");
-    set_wait(d, task, Wait::Reporting(report_read(&read), None));
+    set_wait(d, task, Wait::Reporting { forge: repository.forge, read: report_read(&read), last: None });
     crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
 
@@ -491,7 +511,9 @@ pub(crate) fn selection_answered(
     let read = temper_engine_domain_forge_closer::selection_read(&row.closer);
     save(d, env, row, out);
     match read {
-        Some(read) => set_wait(d, task, Wait::Reporting(report_read(&read), None)),
+        Some(read) => {
+            set_wait(d, task, Wait::Reporting { forge: repository.forge, read: report_read(&read), last: None });
+        }
         None => set_idle(d, task),
     }
     out.push(Request::CloserChecked { task });
@@ -559,8 +581,9 @@ pub(crate) fn park(d: &mut Domain, task: u64, wait: CloserPark, out: &mut Queue<
         CloserPark::DelegateOrHeld => idle(d, task),
         CloserPark::Making(name) => {
             if d.goal_branch_waiting(&name) {
+                let forge = name.forge;
                 d.closing.branch_waits.insert(task, name).expect("one branch wait per closer");
-                set_wait(d, task, Wait::Making);
+                set_wait(d, task, Wait::Making { forge });
             } else {
                 set_idle(d, task);
                 out.push(Request::WakeProcedure { task });
@@ -573,13 +596,12 @@ pub(crate) fn park(d: &mut Domain, task: u64, wait: CloserPark, out: &mut Queue<
     }
 }
 
-fn matches_landing_wait(d: &Domain, task: u64) -> bool {
-    if let Some(progress) = d.closing.progress.get(&task)
-        && let Some(Wait::Landing { .. }) = progress.wait
-    {
-        return true;
+fn same_landing_wait(d: &Domain, task: u64, forge: u16) -> bool {
+    let Some(progress) = d.closing.progress.get(&task) else { return false };
+    match &progress.wait {
+        Some(Wait::Landing { forge: previous, .. }) => *previous == forge,
+        Some(Wait::Reporting { .. } | Wait::Making { .. } | Wait::OperatorHold) | None => false,
     }
-    false
 }
 
 fn branch_words(branch: &[u8]) -> Box<[u8]> {
@@ -607,14 +629,18 @@ fn read_result(d: &mut Domain, reading: &Reading, error: Option<Error>) {
         Some(error) => LastAnswer::Refused(error),
         None => LastAnswer::NotThereYet,
     };
-    set_wait(d, reading.task, Wait::Landing { read: reading.read.clone(), last: Some(last) });
+    set_wait(
+        d,
+        reading.task,
+        Wait::Landing { forge: reading.repository.forge, read: reading.read.clone(), last: Some(last) },
+    );
 }
 
 // Shared forge outages can retain a read without sending it back to its owner.
 pub(crate) fn selection_unavailable(d: &mut Domain, owner: Token, error: Error) {
     if let Some((task, _)) = d.closing.selection_reads.get(&owner)
         && let Some(progress) = d.closing.progress.get_mut(task)
-        && let Some(Wait::Reporting(_, last)) = &mut progress.wait
+        && let Some(Wait::Reporting { last, .. }) = &mut progress.wait
     {
         *last = Some(error);
     }
@@ -631,20 +657,14 @@ fn report_read(read: &Read) -> ReportRead {
     }
 }
 
-fn bounded(wait: &Wait) -> bool {
-    match wait {
-        Wait::Landing { .. } | Wait::Reporting(..) | Wait::Making => true,
-        Wait::OperatorHold => false,
-    }
+pub(crate) fn bound(d: &Domain, progress: &Progress, figure: Duration) -> Option<Wall> {
+    outage::wall_bound(d, progress.wait.as_ref()?.forge()?, progress.since, figure)
 }
 
 pub(crate) fn deadline(d: &Domain) -> Option<Wall> {
     let mut first: Option<Wall> = None;
     for (_, progress) in &d.closing.progress {
-        if let Some(wait) = &progress.wait
-            && bounded(wait)
-        {
-            let at = crate::waits::step_bound(progress.since, d.landing.limits.waits.step);
+        if let Some(at) = bound(d, progress, d.landing.limits.waits.step) {
             first = Some(match first {
                 Some(first) => first.min(at),
                 None => at,
@@ -657,9 +677,8 @@ pub(crate) fn deadline(d: &Domain) -> Option<Wall> {
 pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut expired = List::with_capacity(d.closing.progress.len());
     for (task, progress) in &d.closing.progress {
-        if let Some(wait) = &progress.wait
-            && bounded(wait)
-            && crate::waits::step_bound(progress.since, env.limits.waits.step) <= env.wall
+        if let Some(at) = bound(d, progress, env.limits.waits.step)
+            && at <= env.wall
         {
             expired.push(*task).expect("one expiry per closer");
         }
@@ -675,7 +694,7 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
 
 fn stall_words(d: &Domain, task: u64, figure: Duration, wait: Wait) -> Box<[u8]> {
     match wait {
-        Wait::Landing { read, last } => {
+        Wait::Landing { read, last, .. } => {
             let last = match last {
                 Some(LastAnswer::Refused(error)) => crate::effect_words::error_words(error),
                 Some(LastAnswer::NotThereYet) => Box::from(b"not there yet".as_slice()),
@@ -683,7 +702,7 @@ fn stall_words(d: &Domain, task: u64, figure: Duration, wait: Wait) -> Box<[u8]>
             };
             crate::waits::stalled_words(b"landing", figure, &read, Some(&last))
         }
-        Wait::Reporting(read, last) => {
+        Wait::Reporting { read, last, .. } => {
             let what = match read {
                 ReportRead::Pull(number) => {
                     bytes::concat(&[b"pull request #", skein_lib::Decimal::of(number).as_bytes()])
@@ -694,7 +713,7 @@ fn stall_words(d: &Domain, task: u64, figure: Duration, wait: Wait) -> Box<[u8]>
             let last = crate::waits::read_answer(last);
             crate::waits::stalled_words(b"reporting", figure, &what, Some(&last))
         }
-        Wait::Making => {
+        Wait::Making { .. } => {
             let answer = match d.closing.branch_waits.get(&task) {
                 Some(name) => match crate::domain::goal_branch::last_answer(d, name) {
                     Some(error) => Some(crate::effect_words::error_words(error)),

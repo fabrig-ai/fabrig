@@ -93,6 +93,7 @@ impl Domain {
                     | change::State::Preparing { .. }
                     | change::State::Updating { .. }
                     | change::State::Resolving { .. }
+                    | change::State::WaitingCopy { .. }
                     | change::State::Repairing { .. }
                     | change::State::Landed { .. }
                     | change::State::Red { .. }
@@ -151,6 +152,7 @@ impl Domain {
             (&row.change.state, None)
         };
         let step = match state {
+            change::State::WaitingCopy { .. } => PanelStep::Repairing(change::Repair::Ci),
             change::State::NoChange { .. } | change::State::Ended => PanelStep::Ended,
             change::State::Taking { .. } => PanelStep::Taking,
             change::State::Producing { .. } | change::State::WaitingProducer { .. } => PanelStep::Producing,

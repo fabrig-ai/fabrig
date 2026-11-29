@@ -20,7 +20,6 @@ use temper_engine_domain_forge_vocabulary::writes::{Actor, Seen};
 
 #[path = "landing_read_wait.rs"]
 pub(crate) mod read_wait;
-pub(crate) use read_wait::unavailable as read_unavailable;
 
 #[path = "landing_follow.rs"]
 mod saved_follow;
@@ -92,6 +91,7 @@ enum Ready {
 enum ReadStep {
     Failed(read_wait::Failure),
     Stalled,
+    Fresh,
     RoomExpired(Box<[u8]>),
     Held { released: bool },
     CleanupFailed,
@@ -374,6 +374,18 @@ impl Domain {
     pub fn landing_held(&self) -> bool {
         self.landing.held
     }
+    /// The committed kind 4 fields that govern copies live; landing itself still takes its settings at restore.
+    #[must_use]
+    pub fn copy_bounds(&self, project: u32) -> (u32, u16) {
+        use crate::settings::{COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT, Value};
+        if let Some(value) = self.setting(4, project, 1)
+            && let Value::Landing(landing) = &value.value
+        {
+            return (landing.copy_idle_ask_seconds, landing.live_copies_per_person);
+        }
+        (COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT)
+    }
+
     /// The landing built at restore, never the current proposed or committed setting.
     #[must_use]
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
@@ -837,10 +849,19 @@ impl Domain {
     /// Each ready turn change names a train to judge; the root filters kept tasks.
     #[must_use]
     pub fn waiting_trains(&self) -> Box<[(api::Repository, Box<[u8]>)]> {
-        let mut trains = List::with_capacity(self.landing.limits.changes);
+        let mut trains: List<(api::Repository, Box<[u8]>)> = List::with_capacity(self.landing.limits.changes);
         for (_, row) in &self.changes {
-            if waiting(self, row) && !trains.as_slice().contains(&(row.repository, row.base.clone())) {
-                trains.push((row.repository, row.base.clone())).expect("bounded changes");
+            if waiting(self, row) {
+                let mut seen = false;
+                for (repository, branch) in &trains {
+                    if *repository == row.repository && *branch == row.base {
+                        seen = true;
+                        break;
+                    }
+                }
+                if !seen {
+                    trains.push((row.repository, row.base.clone())).expect("bounded changes");
+                }
             }
         }
         trains.into_boxed()
@@ -880,7 +901,7 @@ impl Domain {
     /// The top owns each landing's bounded retry deadline (domain/landing.md, 4.2).
     pub fn wait_landing(&mut self, env: &Env<Limits>, task: u64, until: Option<Wall>) {
         if let Some(row) = self.landing.rows.get(&task)
-            && row.room.is_some()
+            && (row.room.is_some() || read_wait::fresh_wait(self, task).is_some())
         {
             self.landing.due.remove(&task);
             return;
@@ -940,10 +961,10 @@ pub(crate) fn append_words(words: &mut List<u8>, bytes: &[u8]) {
 #[expect(clippy::match_like_matches_macro, reason = "the foundation requires explicit matching")]
 pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
-        && d.landing_of(row.task).is_none()
-        && row.asks.is_empty()
-        && !d.turn_approval_wait(row)
         && if let change::State::Ready { .. } = row.change.state { true } else { false }
+        && row.asks.is_empty()
+        && d.landing_of(row.task).is_none()
+        && !d.turn_approval_wait(row)
 }
 fn ordered_changes(d: &Domain, joined: &[u64], graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
     let mut ordered = List::with_capacity(d.landing.limits.changes);
@@ -1000,6 +1021,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Queued { .. }
@@ -1453,6 +1475,7 @@ pub(crate) fn step(
     if heard.released
         && let Some(row) = d.landing.rows.get(&task).cloned()
     {
+        d.fresh_waits.remove(&task);
         read_wait::released(d, env, &row);
     }
     if let Some(row) = d.landing.rows.get(&task)
@@ -1501,6 +1524,10 @@ pub(crate) fn step(
         && let Some(why) = crate::room::expired_landing(d, env, task)
     {
         read_ready(d, task, ReadStep::RoomExpired(why), out);
+        return;
+    }
+    if entry != 0 && !heard.cancelled && read_wait::fresh_wait(d, task).is_some() {
+        read_ready(d, task, ReadStep::Fresh, out);
         return;
     }
     if let Some(token) = pending {
@@ -1802,6 +1829,24 @@ fn read_decision(d: &mut Domain, env: &Env<Limits>, task: u64, step: ReadStep, o
         leave_room(d, &mut row);
     }
     let decision = match step {
+        ReadStep::Fresh => {
+            read_wait::fresh_parked(d, task);
+            if let Some(wait) = read_wait::fresh_wait(d, task)
+                && let Some(at) = wait.bound(d, &env.limits)
+                && at <= env.now
+            {
+                if let Some(owner) = pending_for(d, task) {
+                    d.landing.pending.remove(&owner);
+                    d.read_line.leave(Waiter::Landing(owner));
+                    crate::domain::outage::forget_read(d, owner);
+                }
+                read_wait::fresh_held(d, env, &mut row, wait, out);
+                row.landing.phase = policy::Phase::Held { was: Box::new(row.landing.phase), why: policy::Hold::Read };
+                policy::Decision::Hold(policy::Hold::Read)
+            } else {
+                policy::Decision::Wait { until: None, on: policy::Awaited::Read }
+            }
+        }
         ReadStep::RoomExpired(why) => {
             if let Some(owner) = pending_for(d, task) {
                 d.landing.pending.remove(&owner);
@@ -1883,10 +1928,6 @@ pub(crate) fn fire_reads(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Requ
     read_wait::fire(d, env, out);
 }
 
-pub(crate) fn read_connection(d: &mut Domain, env: &Env<Limits>, forge: u16, connected: bool) {
-    read_wait::connection(d, env, forge, connected);
-}
-
 pub(crate) fn answered(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -1939,7 +1980,6 @@ fn advance(
             }
             Err(api::Error::NotConnected) => {
                 p.retry = Retry::Disconnected;
-                read_wait::pause(d, p.task);
                 d.landing.pending.insert(owner, p).expect("keeps the gather's slot");
                 return;
             }
@@ -1948,7 +1988,6 @@ fn advance(
     }
     let error = answer.as_ref().err().copied();
     if !cached {
-        read_wait::resume(d, env, p.task, p.repository);
         read_wait::answered(d, &p, error);
     }
     let Some(row) = d.landing.rows.get(&p.task).cloned() else {
@@ -2040,6 +2079,7 @@ fn advance(
                                 | change::State::Updating { .. }
                                 | change::State::WaitingProducer { .. }
                                 | change::State::Resolving { .. }
+                                | change::State::WaitingCopy { .. }
                                 | change::State::Repairing { .. }
                                 | change::State::Landing { .. }
                                 | change::State::NoChange { .. }
@@ -2320,17 +2360,19 @@ fn advance(
             }
             let writer = d.writers.get(&key.repository.forge).copied().unwrap_or(0);
             // Another landing can have completed this key while this read was in flight.
-            let Some(flight) = d.landing.flights.get_mut(&key) else {
+            let Some(flight) = d.landing.flights.get(&key) else {
                 p.stage = Stage::Collect;
                 collect(d, env, owner, p, out);
                 return;
             };
+            let outage = crate::domain::outage::execution_gap(d, flight.repository.forge, flight.clock, env.wall);
+            let flight = d.landing.flights.get_mut(&key).expect("known flight");
             let previous_run = match &flight.run {
                 Some(run) => Some(run.id),
                 None => None,
             };
             let listing = if let Ok(api::Answer::Runs { .. }) = &answer { true } else { false };
-            let ended = flight.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime);
+            let ended = flight.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime, outage);
             let next = if listing && pages < env.limits.client.rows { flight.read() } else { None };
             let candidate = flight.commit;
             let current_run = match &flight.run {
@@ -3426,7 +3468,7 @@ impl Domain {
         } else {
             emit(out, Request::WakeProcedure { task });
         }
-        crate::room::ask(self, env, out);
+        crate::room::finish_step(self, env, out);
     }
 }
 
@@ -3659,11 +3701,10 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                     }
                     let gate_timeout = d.landing_gate_timeout(row.landing.project);
                     if row.room.is_none()
-                        && let Some(clock) = flight.clock
-                        && (clock.ran(env.wall) > gate_timeout
-                            || clock.waited(env.wall) >= env.limits.change_policy.runner_wait)
                         && flight.outcome.is_none()
                         && flight.run.is_some()
+                        && let Some(clock) = flight.counting_clock(d, env.wall)
+                        && (clock.ran > gate_timeout || clock.waited >= env.limits.change_policy.runner_wait)
                     {
                         fact.expired = Some(fact.run);
                     }
@@ -3833,7 +3874,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         } else {
             false
         };
-        read_wait::policy_wait(d, env, &row, on, shared);
+        read_wait::policy_wait(d, &row, on, shared);
         if !read_wait::changed(d.landing.rows.get(&p.task).expect("pending landing"), &row)
             && let Some(until) = read_wait::bound(d, p.task)
             && until <= env.now
@@ -5732,9 +5773,9 @@ pub(crate) fn restoring(d: &mut Domain, env: &Env<Limits>, row: &LandingRow) {
 }
 
 pub(crate) fn restore_waits(d: &mut Domain, env: &Env<Limits>) {
-    read_wait::restore_waits(d, env);
+    read_wait::restore_waits(d);
     for (task, row) in &d.landing.rows {
-        if row.room.is_some() || d.landing.unmade.contains_key(task) {
+        if row.room.is_some() || d.landing.unmade.contains_key(task) || read_wait::fresh_wait(d, *task).is_some() {
             continue;
         }
         match row.landing.phase {
@@ -6516,7 +6557,7 @@ pub(crate) fn defer_merge(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
         None => Box::new([]),
     };
     if super::domain::wait_fresh(d, task, &repositories) {
-        d.landing.due.remove(&task);
+        read_wait::fresh_parked(d, task);
     }
 }
 
@@ -7411,7 +7452,7 @@ fn emit_decision(out: &mut Queue<Request>, request: Request, d: &mut Domain, env
         if let policy::Decision::Wait { on: on @ policy::Awaited::Run { .. }, .. } = decision
             && let Some(row) = d.landing.rows.get(task).cloned()
         {
-            read_wait::policy_wait(d, env, &row, *on, false);
+            read_wait::policy_wait(d, &row, *on, false);
         }
         read_wait::decided(d, env, *task, *decision, out);
         let waiting = if let policy::Decision::Wait { on, .. } = decision { Some(*on) } else { None };

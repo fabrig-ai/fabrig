@@ -5,7 +5,7 @@
 //! a delegate or effect. The top reports Pending while a write is outstanding.
 //! This policy never reads the forge or commits an outbox entry itself.
 use alloc::boxed::Box;
-use skein_lib::{Duration, List, Wall, bytes::copy_of};
+use skein_lib::{Decimal, Duration, List, Wall, bytes::copy_of};
 
 use crate::{
     Ask, AuthorityHold, AuthorityLack, Cause, Change, CloseOutdated, Decision, Delegate, Early, Effect, EffectResult,
@@ -30,6 +30,7 @@ pub fn step(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits:
     stepped
 }
 
+#[expect(clippy::too_many_lines, reason = "orders release, cancellation and writer fences before advancing a phase")]
 fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: &Limits) -> Stepped {
     let mut next = change.clone();
     if facts.kept {
@@ -79,6 +80,18 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
         next.state = State::NoChange { words: contained_words(b"its head ", head) };
         next.owns_turn = false;
         return Stepped { took: None, change: next, decision: Decision::NoChange };
+    }
+    if let State::WaitingCopy { holder, head } = next.state {
+        if facts.copy_holder == Some(holder) {
+            if facts.behind.is_none()
+                && let Some(observed) = facts.branch
+                && observed != head
+            {
+                return hold_copy(next, holder, observed, b"Change moved", now);
+            }
+            return Stepped { took: None, change: next, decision: Decision::Wait { until: None } };
+        }
+        return take_pushed_head(next, facts.branch.unwrap_or(head), now);
     }
     if let Some(since) = facts.behind {
         let until = Wall::from_nanos(since.as_nanos().saturating_add(limits.stall.as_nanos()));
@@ -168,6 +181,7 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
         | State::Repairing { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. }
         | State::Landed { .. }
         | State::NoChange { .. }
@@ -183,6 +197,7 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
 fn head_may_end(state: &State) -> bool {
     match state {
         State::Taking { .. }
+        | State::WaitingCopy { .. }
         | State::Held { .. }
         | State::Updating { .. }
         | State::Preparing { .. }
@@ -287,6 +302,7 @@ fn after_landing(change: &Change, facts: &Facts, standing: &Heard, now: Wall) ->
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
         | State::Repairing { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. } => return None,
     };
     Some(Stepped { took: None, change: change.clone(), decision })
@@ -386,6 +402,7 @@ fn advance_phase(
         | State::Uncleared { .. }
         | State::NoChange { .. }
         | State::Ended
+        | State::WaitingCopy { .. }
         | State::Held { .. } => {
             unreachable!("terminal states returned above")
         }
@@ -418,6 +435,7 @@ fn step_head(state: &State, last: Option<[u8; 32]>, effect: EffectResult, update
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
         | State::Repairing { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. }
         | State::Landed { .. }
         | State::NoChange { .. }
@@ -454,7 +472,8 @@ pub fn held_on_ci(state: &State) -> bool {
         | Cause::Updates
         | Cause::Rejected
         | Cause::Questions
-        | Cause::CloseRefused => false,
+        | Cause::CloseRefused
+        | Cause::Copy { .. } => false,
     }
 }
 
@@ -500,6 +519,7 @@ pub fn release(
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
         | State::Repairing { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. }
         | State::Landed { .. }
         | State::Red { .. }
@@ -571,6 +591,12 @@ pub fn release(
             }
         },
     };
+    if let Some((was @ State::WaitingCopy { .. }, Hold { cause: Cause::Copy { .. }, .. })) = predecessor {
+        next.state = was.clone();
+        next.released = None;
+        next.since = now;
+        return Some(Stepped { took: None, change: next, decision });
+    }
     if let Some(facts) = facts {
         let standing = standing?;
         if let Some(stepped) = settle_landed(change, facts, standing, now) {
@@ -668,7 +694,8 @@ fn forget_release(next: &mut Change, was: &State, cause: Cause) {
         | Cause::Failed
         | Cause::CloseRefused
         | Cause::Rejected
-        | Cause::Authority(_) => {}
+        | Cause::Authority(_)
+        | Cause::Copy { .. } => {}
     }
 }
 
@@ -682,6 +709,7 @@ fn delegate_wait(state: &State) -> bool {
         | State::Opening { .. }
         | State::Recreating { .. }
         | State::Reopening { .. }
+        | State::WaitingCopy { .. }
         | State::Checking { .. }
         | State::Judging { .. }
         | State::Gating { .. }
@@ -721,6 +749,7 @@ fn resolving_state(state: &State) -> bool {
         | State::Updating { .. }
         | State::WaitingProducer { .. }
         | State::Repairing { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. }
         | State::Landed { .. }
         | State::Held { .. }
@@ -909,7 +938,8 @@ fn reenter_phase(mut change: Change, was: &State, why: Cause, facts: &Facts, sta
         | Cause::Failed
         | Cause::CloseRefused
         | Cause::Rejected
-        | Cause::Authority(_) => {
+        | Cause::Authority(_)
+        | Cause::Copy { .. } => {
             change.state = reentry(&mut change, was, why, facts, standing);
             Stepped { took: None, change, decision: Decision::None }
         }
@@ -1007,6 +1037,7 @@ fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
         | State::Repairing { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. } => was.clone(),
     }
 }
@@ -1156,6 +1187,7 @@ fn producing(
                 Some(
                     Delegate::Produce
                     | Delegate::Close
+                    | Delegate::Finish
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }
                     | Delegate::Gate { .. },
@@ -1491,7 +1523,7 @@ fn checking(
 
 fn wait_for_ci(mut change: Change, head: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
     if let Some(reading) = facts.execution {
-        let clock = crate::Clock::observe(change.clock, change.since, head, reading, now);
+        let clock = crate::Clock::observe(change.clock, change.since, head, reading, now, facts.execution_outage);
         change.clock = Some(clock);
         checking_clock(change, clock, facts, now, limits)
     } else {
@@ -2018,6 +2050,20 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             Status::Passed => {}
         }
     }
+    if let Some(holder) = facts.copy_holder
+        && let Some(head) = facts.branch
+    {
+        let count = Decimal::of(u64::from(facts.failed_checks.max(1)));
+        let words = match why {
+            Repair::Ci | Repair::Semantic | Repair::Landing { .. } | Repair::LandingAt { .. } => {
+                skein_lib::bytes::concat(&[count.as_bytes(), b" checks failed"])
+            }
+            Repair::Review { .. } => copy_of(b"Review requested changes"),
+            Repair::TemperDir { .. } => copy_of(b".temper/ check failed"),
+            Repair::Gate(number) => skein_lib::bytes::concat(&[b"Gate ", Decimal::of(number).as_bytes(), b" failed"]),
+        };
+        return hold_copy(change, holder, head, &words, now);
+    }
     if change.repairs >= limits.repairs {
         return hold(change, Cause::Repairs, now);
     }
@@ -2036,6 +2082,31 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
     change.state = State::Repairing { requested: true, why };
     change.since = now;
     Stepped { took: None, change, decision: Decision::Delegate(Delegate::Repair(why)) }
+}
+
+/// Retain the repair head behind both the hold and the released wait.
+#[must_use]
+pub fn hold_copy(mut change: Change, holder: u64, head: [u8; 32], what: &[u8], now: Wall) -> Stepped {
+    change.state = State::WaitingCopy { holder, head };
+    change.last_head = Some(head);
+    change.released = None;
+    let mut stepped = hold(change, Cause::Copy { holder }, now);
+    if let State::Held { hold, .. } = &mut stepped.change.state {
+        let suffix = b" repairs it";
+        let who = Decimal::of(holder);
+        let mut words = List::with_capacity(512);
+        let length = what.len().min(440);
+        put(&mut words, what.get(..length).expect("bounded prefix"));
+        put(&mut words, b" at ");
+        for &byte in head.iter().take(6) {
+            put(&mut words, &[skein_lib::bytes::hex_digit(byte >> 4), skein_lib::bytes::hex_digit(byte & 15)]);
+        }
+        put(&mut words, b": task ");
+        put(&mut words, who.as_bytes());
+        put(&mut words, suffix);
+        hold.words = words.into_boxed();
+    }
+    stepped
 }
 
 fn update_due(
@@ -2176,6 +2247,7 @@ fn ci_state(state: &State) -> bool {
         | State::Updating { .. }
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. }
         | State::Landed { .. }
         | State::Red { .. }
@@ -2220,9 +2292,10 @@ fn waiting_producer(
             Some(Delegate::Resolve { .. } | Delegate::Merge { .. }) => {
                 resolving_due(change, facts.base_tip, facts, standing, now, limits)
             }
-            Some(Delegate::Produce | Delegate::Close | Delegate::Repair(_) | Delegate::Gate { .. }) | None => {
-                conflict_due(change, base, head, facts, standing, now, limits)
-            }
+            Some(
+                Delegate::Produce | Delegate::Close | Delegate::Finish | Delegate::Repair(_) | Delegate::Gate { .. },
+            )
+            | None => conflict_due(change, base, head, facts, standing, now, limits),
         },
     }
 }
@@ -2245,6 +2318,7 @@ fn resolving(
             Some(
                 Delegate::Produce
                 | Delegate::Close
+                | Delegate::Finish
                 | Delegate::Repair(_)
                 | Delegate::Resolve { .. }
                 | Delegate::Gate { .. }
@@ -2269,7 +2343,9 @@ fn delegated(
         change.state = match delegate {
             Delegate::Repair(why) => State::Repairing { requested: true, why },
             Delegate::Resolve { base } | Delegate::Merge { base, .. } => State::Resolving { requested: true, base },
-            Delegate::Produce | Delegate::Close | Delegate::Gate { .. } => unreachable!("delegated phase has one kind"),
+            Delegate::Produce | Delegate::Close | Delegate::Finish | Delegate::Gate { .. } => {
+                unreachable!("delegated phase has one kind")
+            }
         };
         return Stepped { took: None, change, decision: Decision::Delegate(delegate) };
     }
@@ -2290,7 +2366,8 @@ fn delegated(
     }
 }
 
-fn take_pushed_head(mut change: Change, head: [u8; 32], now: Wall) -> Stepped {
+#[must_use]
+pub fn take_pushed_head(mut change: Change, head: [u8; 32], now: Wall) -> Stepped {
     change.released_resolution = false;
     change.clean = Box::new([]);
     change.gate_failures = Box::new([]);
@@ -2356,6 +2433,7 @@ pub fn review_failed(change: &Change, number: u64, head: [u8; 32], now: Wall, li
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
         | State::Repairing { .. }
+        | State::WaitingCopy { .. }
         | State::Landing { .. }
         | State::Landed { .. }
         | State::NoChange { .. }
@@ -2412,13 +2490,13 @@ pub fn authority_account(why: AuthorityHold) -> Box<[u8]> {
     match why.lack {
         AuthorityLack::Tasks => {
             put(&mut words, b"its ");
-            put(&mut words, skein_lib::Decimal::of(why.had).as_bytes());
+            put(&mut words, Decimal::of(why.had).as_bytes());
             put(&mut words, b" tasks are made");
         }
         AuthorityLack::Depth => put(&mut words, b"its depth is used"),
         AuthorityLack::Spend => {
             put(&mut words, b"its spend is below a run's reserve (it has ");
-            put(&mut words, skein_lib::Decimal::of(why.had).as_bytes());
+            put(&mut words, Decimal::of(why.had).as_bytes());
             put(&mut words, b" left)");
         }
     }
@@ -2434,7 +2512,7 @@ pub fn authority_account(why: AuthorityHold) -> Box<[u8]> {
         );
     }
     put(&mut words, b"; cancel: task cancel ");
-    put(&mut words, skein_lib::Decimal::of(why.recovery.task).as_bytes());
+    put(&mut words, Decimal::of(why.recovery.task).as_bytes());
     put(&mut words, b" REASON");
     if why.lack == AuthorityLack::Tasks {
         task_amend_words(&mut words, why);
@@ -2452,20 +2530,20 @@ pub fn authority_recovery(why: AuthorityHold, revision: u64, account: &[u8]) -> 
     let mut words = List::with_capacity(512);
     put(&mut words, account);
     put(&mut words, b"; then release it: task release ");
-    put(&mut words, skein_lib::Decimal::of(why.recovery.task).as_bytes());
+    put(&mut words, Decimal::of(why.recovery.task).as_bytes());
     put(&mut words, b" --hold ");
-    put(&mut words, skein_lib::Decimal::of(revision).as_bytes());
+    put(&mut words, Decimal::of(revision).as_bytes());
     put(&mut words, b"; or ask afresh; bare release holds again");
     words.into_boxed()
 }
 
 fn task_amend_words(words: &mut List<u8>, why: AuthorityHold) {
     put(words, b"; grant more tasks: task amend ");
-    put(words, skein_lib::Decimal::of(why.recovery.task).as_bytes());
+    put(words, Decimal::of(why.recovery.task).as_bytes());
     put(words, b" --rev ");
-    put(words, skein_lib::Decimal::of(why.recovery.spec).as_bytes());
+    put(words, Decimal::of(why.recovery.spec).as_bytes());
     put(words, b" --tasks ");
-    put(words, skein_lib::Decimal::of(why.recovery.tasks.saturating_add(2)).as_bytes());
+    put(words, Decimal::of(why.recovery.tasks.saturating_add(2)).as_bytes());
     put(words, b" REASON");
 }
 
@@ -2481,6 +2559,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. }
         | Delegate::Produce
         | Delegate::Close
+        | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
         | Delegate::Merge { .. } => {}
@@ -2494,6 +2573,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. } => spend.review,
         Delegate::Produce
         | Delegate::Close
+        | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
         | Delegate::Merge { .. } => spend.coding,

@@ -10,6 +10,7 @@ fn waiting() -> (Harness, Token, u64, u64) {
     repo.admit = true;
     repo.tag = 173;
     repo.access = wire::Access::Writable {
+        offer: None,
         push: b"topic".as_slice().into(),
         expected: None,
         landing: None,
@@ -34,6 +35,8 @@ fn waiting() -> (Harness, Token, u64, u64) {
     assert_eq!(
         *ask,
         wire::Ask::Admit {
+            offer: None,
+            rewind: false,
             tag: 173,
             branch: b"topic".as_slice().into(),
             expected: Some(TIP.raw()),

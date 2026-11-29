@@ -161,6 +161,19 @@ A change with parameter 19 has no producing task. Its own branch is
 `temper/<root>/c<task>`, named in its batch as a produced change's is
 (`../branches.md`), and its first state is taking (4).
 
+A source that is a copy's or an offer's ref, by its name's marker under
+the repository's prefix (`../branches.md`), is refused as `OpenChange`'s
+`branch` (`copy_ref`, naming it), and so is one in a parameter 19 that
+no "Land this" made: only "Land this" opens a change from an offer
+(`../../copies/README.md`, 2).
+
+**A handed change** is the one "Land this" makes (`../../copies/offers.md`,
+3): parameter 19 the offer ref at the offer's commit, and parameter 20,
+a number, the copy holder's task, which no other change carries. Its
+row keeps the offer's commit as `kept` from its first save, so taking
+reads no source: it runs the finish job first where the offer asks
+(`../../copies/offers.md`, 4), then makes its branch at `kept`.
+
 ## 4. Taking
 
 - **Its own branch is held from admission:** the hold is taken as the
@@ -197,6 +210,14 @@ A change with parameter 19 has no producing task. Its own branch is
   error, and the hold reaches the person as a hold of a task they made
   does. Released, it resumes where it stopped, reading where nothing was
   kept and making otherwise, its stall counted afresh.
+- **An outage is not such an error:** a read or a make that ends
+  `Unavailable` or `Timeout` after the client's attempts, or
+  `NotConnected`, puts its forge in an outage (`../keeping-up.md`, 5),
+  and taking waits behind it as any step does (`../waits.md`, 2,
+  *Behind an outage*): nothing holds it while the outage lasts, and at
+  its end the stall goes on with what it had counted, its bound moved
+  by the outage's gap. Only the other errors the client gives up on
+  hold it.
 - **Cancelled while taking,** it ends as a cancel does, its own branch
   deleted where it was made (`README.md`, 4); one not made only loses
   its hold.

@@ -4,7 +4,7 @@ use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
 use crate::way_recipe::{gate_names, priority};
 use crate::way_share::{self, Source};
-use crate::way_toml::{File, line};
+use crate::way_toml::{File, line, member};
 use crate::{
     Approval, CharterScope, Combine, Fault, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, Share,
     WayChange, WayGate, WayRule,
@@ -44,15 +44,22 @@ fn extract(file: &mut File) -> Option<WayChange> {
     let root = file.doc.root();
     file.record_keys(
         root,
-        &[b"into", b"questions", b"producer", b"landing", b"gates", b"rules", b"priority", b"share"],
+        &[b"into", b"questions", b"producer", b"handed", b"landing", b"gates", b"rules", b"priority", b"share"],
     );
     let into = if let Some(raw) = file.required(root, b"into", 0) { into(file, raw) } else { None };
     let questions = if let Some(raw) = file.required(root, b"questions", 0) { questions(file, raw) } else { None };
+    let handed = file.boolean(root, b"handed").unwrap_or(false);
+    if handed && into == Some(Into::Parent) {
+        file.faults.add(file.at(root, b"into"), member(b"into", b"a handed change lands into `base`"));
+    }
     let mut producer = None;
     let mut producer_llm = None;
     if let Some(raw) = file.value(root, b"producer")
         && let Some(table) = file.table(raw, b"producer", b"a producer charter table")
     {
+        if handed {
+            file.faults.add(line(raw.line), member(b"producer", b"a handed change has no producer charter"));
+        }
         producer_llm = way_llm::fields(file, table, Outer::Record(&[b"charter", b"scope"]), Later::Procedure);
         producer = charter(file, table, line(raw.line));
     }
@@ -84,6 +91,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
         questions: questions?,
         producer,
         producer_llm,
+        handed,
         landing: landing?,
         gates,
         rules,
@@ -298,7 +306,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     if change.rules.is_empty() {
         text.put(b"rules = []\n");
     }
-    if let Some(producer) = &change.producer {
+    if change.handed {
+        text.put(b"handed = true\n");
+    } else if let Some(producer) = &change.producer {
         text.put(b"\n[producer]\n");
         text.charter(producer);
         if let Some(llm) = &change.producer_llm {

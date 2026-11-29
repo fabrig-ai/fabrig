@@ -5,10 +5,12 @@ pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
+mod copy_read;
 mod diagnostics;
 pub(crate) mod forge_route;
 pub(crate) mod held;
 pub(crate) mod host_route;
+pub(crate) mod land_offer;
 mod making;
 mod opened;
 pub(crate) mod playground;
@@ -372,7 +374,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.start_wall = Some(env.wall);
             domain.start_pending = pending;
             // A setup host may hand the forge a kept record before its store walk.
-            domain.forge.restore_begin(env.wall);
+            domain.forge.restore_begin_at(&environment_forge(env));
             domain.work.push(Work::EngineStore(store::In::Opened { pending }));
             while let Some(Event::Store(crate::StoreInput::Census(_))) = domain.store_answers.iter().next() {
                 let Some(Event::Store(crate::StoreInput::Census(census))) = domain.store_answers.pop() else {
@@ -644,6 +646,14 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Core(event) => {
+                // Connector records can outlive their tasks (including during reconciliation).
+                // Only a live core task can own a wait report.
+                if let core::Event::Waits { task, .. } = &event {
+                    let Some(row) = domain.tasks().task(*task) else { continue };
+                    if let tasks::Phase::Ended(_) = row.phase {
+                        continue;
+                    }
+                }
                 let period = if let core::Event::Period { project, .. } = &event { Some(*project) } else { None };
                 let routed = forge_route::step_core(domain, env, event);
                 route_engine_requests(domain, env, decision, routed);
@@ -906,7 +916,7 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
         }
         if let tasks::Executor::Procedure {
             connector,
-            code: forge_route::CHANGE_CODE | forge_route::LANDING_CODE | forge_route::GOAL_CLOSER_CODE,
+            code: code @ (forge_route::CHANGE_CODE | forge_route::LANDING_CODE | forge_route::GOAL_CLOSER_CODE),
         } = task.executor
             && connector == domain.config.forge_connector
         {
@@ -917,6 +927,9 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
                 | tasks::Phase::Closing(_)
                 | tasks::Phase::Held { .. } => {
                     live.push(task.number).expect("live procedure is among live tasks");
+                    if code == forge_route::GOAL_CLOSER_CODE {
+                        domain.forge.bind_closer_project(task.number, task.project);
+                    }
                 }
             }
         }
@@ -938,41 +951,30 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 /// Only charter values set at an entrance are checked; resets and stored
 /// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
 pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {
-    use core::settings::{Edit, Setting, Value};
-    let host = domain.host_part;
+    use core::settings::{Edit, Setting};
+    let current = &domain.engine.core().current;
     for (index, item) in items.iter().enumerate() {
-        if let Setting::Charter(_) = item.setting
-            && let Edit::Set(value) = &item.edit
+        let Setting::Charter(number) = item.setting else { continue };
+        if let Edit::Set(_) = &item.edit
+            && let Some(charter) = current.made_charter(number, false, items)
+            && let Err(short) = domain.host_part.check(&charter)
         {
-            let made;
-            let charter = match value {
-                Value::Charter(charter) => charter,
-                Value::Overlay(overlay) => {
-                    let Some(Value::Charter(default)) = domain.engine.core().current.default_value(item.setting) else {
-                        // Jig refuses an overlay without a default as reference.
-                        continue;
-                    };
-                    made = core::settings::overlaid(default, overlay);
-                    &made
-                }
-                Value::Template(_)
-                | Value::Policy(_)
-                | Value::Rules(_)
-                | Value::Model(_)
-                | Value::Limits(_)
-                | Value::Provider(_)
-                | Value::Worker(_)
-                | Value::Application(_) => {
-                    continue;
-                }
-            };
-            if let Err(short) = host.check(charter) {
-                return Some(people::Refusal::Judged {
-                    at: u32::try_from(index).expect("bounded settings items"),
-                    setting: item.setting,
-                    why: short.words(),
-                });
-            }
+            return Some(people::Refusal::Judged {
+                at: u32::try_from(index).expect("bounded settings items"),
+                setting: item.setting,
+                why: short.words(),
+            });
+        }
+        if let Some(link) = current.charter_capabilities
+            && (number == link.source || number == link.target)
+            && let Some(charter) = current.made_charter(link.target, false, items)
+            && let Err(short) = domain.host_part.check(&charter)
+        {
+            return Some(people::Refusal::Judged {
+                at: u32::try_from(index).expect("bounded settings items"),
+                setting: item.setting,
+                why: short.words(),
+            });
         }
     }
     None

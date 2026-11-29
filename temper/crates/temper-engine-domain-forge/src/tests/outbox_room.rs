@@ -198,6 +198,22 @@ fn room_reports_follow_live_holders_then_the_latest_end_or_join() {
 }
 
 #[test]
+fn a_live_room_holder_keeps_its_wait_through_an_outage() {
+    use jig_domain_core_vocabulary::waits::{ReportedBound, Unbounded};
+    let mut d = full();
+    let start = env();
+    wait_in(&mut d, &start, FIRST, 1);
+    fixtures::connection_at(&mut d, &start, Connection::NotConnected);
+    let due = later(&start, start.limits.waits.room);
+    fire_at(&mut d, &due, due.wall);
+    assert_eq!(d.inspection_outage(REPO.forge), Some(start.wall));
+    let writer = refusals::entry(1).task;
+    assert_eq!(room_wait(&d, &due, FIRST).bound, ReportedBound::None(Unbounded::Behind(writer)));
+    assert_eq!(d.inspection_room_wait(FIRST), None);
+    assert_eq!(d.change(FIRST).unwrap().room, Some(1));
+}
+
+#[test]
 fn restored_room_clocks_start_with_the_engine_not_the_catch_up() {
     use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
     let joined = env();
@@ -673,17 +689,18 @@ fn two_places() -> (Domain, Env<Limits>) {
     clock.limits.entries = TWO_PLACES;
     let mut d = domain_with_limits(&clock.limits);
     d.restore_begin(clock.wall);
-    for event in [
-        Event::Connection {
+    let events = [
+        Box::new(Event::Connection {
             forge: REPO.forge,
             state: Connection::Connected { id: WRITER, login: b"bot".as_slice().into() },
-        },
-        Event::Restore { record: Stored::Repository(adopted()) },
-        Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        Event::CatchUp,
-        Event::Enqueue { entry: status(STATUS, WRITER) },
-    ] {
-        step_at(&mut d, &clock, event);
+        }),
+        Box::new(Event::Restore { record: Stored::Repository(adopted()) }),
+        Box::new(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }),
+        Box::new(Event::CatchUp),
+        Box::new(Event::Enqueue { entry: status(STATUS, WRITER) }),
+    ];
+    for event in events {
+        step_at(&mut d, &clock, *event);
     }
     (d, clock)
 }

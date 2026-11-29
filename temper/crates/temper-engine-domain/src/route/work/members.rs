@@ -65,6 +65,11 @@ pub(super) fn fill(
     recipe: &Recipe,
     call: &Start,
 ) -> Result<Member, Refusal> {
+    if super::copies::holds_copy(domain, recipe)
+        && let Err(reason) = temper_engine_domain_translate::copy_home(&domain.forge, call.project)
+    {
+        return Err(words(reason));
+    }
     let charter = recipe.charter_ref(&recipes.name);
     let charter_revision = match parent {
         Some(task) => domain.tasks().work_charters(task).unwrap_or(recipes.revision),

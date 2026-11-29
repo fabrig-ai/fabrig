@@ -63,6 +63,11 @@ use temper_worker_domain_tooling as tooling;
 #[derive(PartialEq, Eq, Debug)]
 #[expect(clippy::large_enum_variant, reason = "an assignment crosses whole, as jig's reference root takes it")]
 pub enum Event {
+    /// Terminal for `EncodeFinish`.
+    FinishEncoded {
+        owner: Token,
+        result: Option<Box<[u8]>>,
+    },
     /// Application guide report encoded by the service for the hub.
     EncodedGuides {
         owner: Token,
@@ -123,6 +128,11 @@ pub enum Event {
     Job {
         owner: Token,
         event: tooling::Event,
+    },
+    /// A preparatory hook has drained all its IO.
+    PreMerge {
+        hold: Token,
+        answer: crate::checkout::PreMergeAnswer,
     },
     /// From the engine: any other record of jig's link. An assignment here
     /// has no workspace items.
@@ -302,6 +312,11 @@ pub enum Request {
         work: wire::Work,
         preparation: Option<wire::Preparation>,
     },
+    /// Encode the typed finish answer before giving jig its retained result.
+    EncodeFinish {
+        owner: Token,
+        answer: wire::FinishAnswer,
+    },
     /// A job's answer with the workspace parts its work and permanent
     /// preparation failure name. Retained parts accompany every replay;
     /// a refusal has no parts and holds nothing.
@@ -352,11 +367,34 @@ pub enum Request {
     CancelIo {
         owner: Token,
     },
+    /// Find, run or stop a merge job's preparatory hook.
+    PreMerge {
+        job: PreMergeJob,
+        op: crate::checkout::PreMerge,
+    },
+    /// The job's preparatory hook outcome and bounded stderr, for the worker log.
+    PreMergeNote {
+        run: Token,
+        attempt: Token,
+        text: Box<[u8]>,
+        stderr: Box<[u8]>,
+    },
     /// A job capability operation: `Write`, `Spawn`, `Kill` or `Read` only.
     Job {
         owner: Token,
         op: tooling::Request,
     },
+}
+
+/// The names and bounds of a merge job while its checkout is being prepared.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PreMergeJob {
+    pub hold: Token,
+    pub run: Token,
+    pub attempt: Token,
+    pub ceiling: u32,
+    pub deadline: skein_lib::Duration,
+    pub most: u32,
 }
 
 /// One of smith's payloads, handed out to be encoded.
