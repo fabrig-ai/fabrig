@@ -1886,13 +1886,6 @@ fn landed_waiting_for_restart_reads() -> (forge::Domain, skein_lib::Env<forge::L
     for event in events {
         forge::step(&mut domain, &env, *event, &mut out);
     }
-    forge::step(
-        &mut domain,
-        &env,
-        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        &mut out,
-    );
-    forge::step(&mut domain, &env, forge::Event::CatchUp, &mut out);
     domain.offered_change(task);
     forge::step(
         &mut domain,
