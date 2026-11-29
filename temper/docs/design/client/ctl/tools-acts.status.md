@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
-- **Not yet:** 1, `task land`: no such act [in flight: change 23380].
 
 
 - **Not yet:** 1: `draft list`, `draft ready` and `draft not-ready`,

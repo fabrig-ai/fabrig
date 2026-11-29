@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [checkouts-push.md](checkouts-push.md).
 
-- **Not yet:** 3, *A copy's hold is the exception*: a checked delivery after a save always makes a new commit [in flight: change 23358].
 
 
 - **Not yet:** 4: *It asks*: the worker

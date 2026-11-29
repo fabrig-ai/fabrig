@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [git-operations.md](git-operations.md).
 
-- **Not yet:** 1.8, *A copy's replay is the one rewind*: no push rewinds [in flight: change 23358].
 
 Section 1.7's delivery snapshot has no known implementation gap: it reads
 HEAD and MERGE_HEAD, checks a second parent against freshly fetched remote

@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [stock.md](stock.md).
 
-- **Not yet:** 2 and 3: no charter 17, a pair's [in flight: change 23328].
 
 
 

@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
-- **Not yet:** 1, *The finish job, kind 5*: no worker declares or runs kind 5 [in flight: change 23360].
 
 
 
