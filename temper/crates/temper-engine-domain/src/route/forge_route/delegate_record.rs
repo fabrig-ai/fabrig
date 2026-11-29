@@ -1,5 +1,5 @@
-//! A release and an ended stall exemption read the delegate's durable terminal
-//! (temper/docs/design/domain/forge/change/repairs.md, Stalls and A release).
+//! Repair verdicts during a pending step and recovery on release read the
+//! delegate's durable terminal (temper/docs/design/domain/forge/change/repairs.md, 1).
 use super::{
     Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token, Work, emit, forge, forge_change,
     tasks,
@@ -7,6 +7,37 @@ use super::{
 use crate::boundary::Read;
 use alloc::boxed::Box;
 use jig_domain_core as core;
+
+/// A repair can end after the current step's inbox was fenced. Its verdict
+/// changes the forge facts for that step without widening the inbox prefix.
+pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, record: &core::Record) {
+    let core::Record::Tasks(tasks::Stored::Ended(ended)) = record else { return };
+    let tasks::Party::Task(task) = ended.requester else { return };
+    let tasks::Phase::Ended(ending @ tasks::Ending::Done(tasks::TaskResult::Verdict { code, .. })) = &ended.phase
+    else {
+        return;
+    };
+    let Some(owner) = domain.tasks().task(task) else { return };
+    if owner.placed.is_some() || !domain.tasks().procedure_pending(task) {
+        return;
+    }
+    let Some(row) = domain.forge.change(task) else { return };
+    let Some((child, kind @ forge_change::Delegate::Repair(_))) = row.delegate else { return };
+    if ended.number != child || row.frozen() || !super::repair_verdict(kind, *code) {
+        return;
+    }
+    let repository = row.repository;
+    let base = row.base.clone();
+    super::super::forge_event(domain, env, decision, result_event(task, child, kind, ending, ended.ended_at));
+    // The earlier gather may have read a live repair, or no gather may remain.
+    // Read current standing under the same step fence in either case.
+    if let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate() {
+        let step = super::change_step(domain, env, task, entry, repository, &base, false);
+        domain.work.push(Work::Forge(step));
+    } else {
+        super::start_refused(domain, task);
+    }
+}
 
 pub(super) fn release_reason(why: tasks::Why) -> bool {
     why == tasks::Why::Released || why == tasks::Why::Measured
@@ -183,35 +214,40 @@ pub(crate) fn loaded(
             forge::Event::ProducedTitle { task, child, title: title.words.clone(), report: words.clone() },
         );
     }
-    let (status, no_change, flake, no_test, failed, cancelled, words) = terminal(ending, kind);
     // An end recovered by a release cannot spend that release's fresh allowance.
     let ended_at = match (ended.ended_at, released_at) {
         (Some(at), Some(released)) => Some(at.max(released)),
         (at, None) => at,
         (None, Some(_)) => None,
     };
-    super::super::forge_event(
-        domain,
-        env,
-        decision,
-        forge::Event::DelegateResult {
-            task,
-            child,
-            ended_at,
-            status,
-            no_change,
-            flake,
-            no_test,
-            failed,
-            lost: false,
-            cancelled,
-            words,
-        },
-    );
+    super::super::forge_event(domain, env, decision, result_event(task, child, kind, ending, ended_at));
     if let Some(context) = domain.engine.core().tasks.run_context(task)
         && !super::start_recovered_change(domain, env, &context, Some((child, ended_at)))
     {
         super::start_refused(domain, task);
+    }
+}
+
+fn result_event(
+    task: u64,
+    child: u64,
+    kind: forge_change::Delegate,
+    ending: &tasks::Ending,
+    ended_at: Option<skein_lib::Wall>,
+) -> forge::Event {
+    let (status, no_change, flake, no_test, failed, cancelled, words) = terminal(ending, kind);
+    forge::Event::DelegateResult {
+        task,
+        child,
+        ended_at,
+        status,
+        no_change,
+        flake,
+        no_test,
+        failed,
+        lost: false,
+        cancelled,
+        words,
     }
 }
 

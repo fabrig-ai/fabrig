@@ -3,14 +3,14 @@
 Provisional, 2026-11-17. fabrig names nothing of whoever runs its
 development: no repository, tool, machine or session of that lab
 (`AGENTS.md`, 1). Two checks hold the rule, with one list of names: the
-Rust test `tests/boundary/tests/outward.rs` (package `fabrig-boundary`,
-in the focused suite), which the gate and every delivery that builds
+Rust test `outward::no_file_names_the_lab` in `tests/boundary/tests/repository/outward.rs`
+(package `fabrig-boundary`, in the focused suite), which the gate and every delivery that builds
 run, and the text check `tools/outward/outward.py`, which builds nothing,
 for a prose-only delivery (`tools/pre-pr/design.md`, 3 and 4). Written
 from `temper/docs/design/draft/archive/small-fixes-1116.md`, 3.
 
 This document spells no name: the list is the only place that does,
-beside the Rust test's own cases.
+beside the Rust step and fixture cases.
 
 ## 1. In one page
 
@@ -75,8 +75,9 @@ beside the Rust test's own cases.
   UTF-8 is an error.
 - **Left out,** and nothing else:
   - `tools/outward/names.txt`, which spells the names;
-  - `tests/boundary/tests/outward.rs`, whose cases spell names to pin
-    the matching;
+  - `tests/boundary/tests/repository/outward.rs`, whose cases spell names
+    to pin the matching, and `tests/boundary/tests/outward.rs`, whose verdict
+    fixture spells names;
   - every path inside a plan's directory, `<tree>/docs/plan/<draft>/…`:
     a path of at least five components whose second and third are `docs`
     and `plan`, the transient run files of whoever runs a plan;
@@ -142,19 +143,20 @@ beside the Rust test's own cases.
 
 ## 5. Testing
 
-- **The Rust test's own cases** stand, reading the list: each name
-  found, names on a line never overlapping, product words passing, the
-  left-out paths, the binary rule, the verdict's text and a symlink read
-  as its target's path. A malformed list's lines are refused, from a
-  list given as text.
-- **The prefilter against a naive one,** in the same file: on texts
+- **In the repository step,** cases read the list: each name is found,
+  names on a line never overlap, product words pass, and a symlink is
+  read as its target's path.
+- **In `tests/boundary/tests/outward.rs`,** inline fixtures pin the
+  left-out paths, the binary rule, the verdict's text and refusal of a
+  malformed list.
+- **The prefilter against a naive one,** in the repository step: on texts
   built from the list (each entry's name in upper, lower and mixed
   case at a text's start, middle and end; each name with its last
   byte cut or changed; two names spliced; product words), the Rust
   prefilter holds exactly where a naive search finds some entry's
   whole name, case folded. It stays in the focused suite, a few
   hundred texts at most.
-- **They agree,** in `tests/boundary/tests/outward.rs`: a scratch git
+- **They agree,** in `tests/boundary/tests/repository/outward.rs`: a scratch git
   repository holding files with names of each kind of entry (each left
   and right mark, a name with digits, two names on a line, one in a
   symlink's target), a binary file, a file in a plan's directory and a

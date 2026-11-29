@@ -1,7 +1,7 @@
 # A copy's offers, and "Land this"
 
-Provisional, 2026-11-29, from `../../draft/pair.md`, sections 3.4 to
-3.7 (`../../draft/pair.execution.md`, P1). What a copy's holder
+Provisional, 2026-11-29, from `../../draft/archive/pair.md`, sections 3.4 to 3.7
+ (`../../draft/archive/pair.execution.md`, P1). What a copy's holder
 (`README.md`) offers when it delivers; how its person lands an offer,
 by code, with no agent turn; how the change it opens is repaired while
 the copy is open; and how the copy moves onto the base once that change
@@ -115,7 +115,7 @@ with no agent turn:
   the change takes a commit, not a ref, the finish job checks that
   commit, and the copy's own refs are written by its holder alone
   (`README.md`, 2), so a turn running meanwhile changes nothing of what
-  lands (`../../draft/pair.status.md`, *Design departs*).
+  lands (`../../draft/archive/pair.status.md`, *Design departs*).
 
 ## 4. The finish job
 
@@ -210,7 +210,7 @@ it (`../worker/jobs.md`):
 
 ## 7. Its states
 
-As both clients will draw them (`../../draft/pair.md`, 3.7), from the
+As both clients will draw them (`../../draft/archive/pair.md`, 3.7), from the
 records: pairing, a turn running; paused, parked; asks you, a hold on
 the holder or on its change waiting for the person; landing, its change
 live; landed, its change landed since the last turn; closed, its holder
@@ -262,6 +262,6 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
 ## 10. Later
 
 - **Duplicate checks** between `deliver` and `finish` beyond the link
-  rule, the user's "tbd" (`../../draft/pair.md`, opening).
+  rule, the user's "tbd" (`../../draft/archive/pair.md`, opening).
 - **A replay after a conflict** tried again, or offered to the agent as
   a merge.

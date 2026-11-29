@@ -13,14 +13,14 @@ const TEST_MIN_DIGEST: hearth_lib::encode::Digest = hearth_lib::encode::Digest([
     0xb2, 0x26, 0xdf, 0x34, 0x8e, 0x50, 0x21, 0xb5, 0xd6, 0xd3, 0x7f, 0x63, 0x8b,
 ]);
 pub const TEST_REPOSITORY: &[File] = &[
-    file("envs/boot.json", include_bytes!("../../repos/test/envs/boot.json")),
-    file("envs/min.json", include_bytes!("../../repos/test/envs/min.json")),
-    file("fleet.json", include_bytes!("../../repos/test/fleet.json")),
-    file("hosts/test/test-min.json", include_bytes!("../../repos/test/hosts/test/test-min.json")),
-    file("hosts/test/test.json", include_bytes!("../../repos/test/hosts/test/test.json")),
-    file("hosts/test/test-boot.json", include_bytes!("../../repos/test/hosts/test/test-boot.json")),
-    file("tasks/hearth/task.json", include_bytes!("../../repos/test/tasks/hearth/task.json")),
-    file("tasks/boot/task.json", include_bytes!("../../repos/test/tasks/boot/task.json")),
+    file("envs/boot.json", include_bytes!("../repository/envs/boot.json")),
+    file("envs/min.json", include_bytes!("../repository/envs/min.json")),
+    file("fleet.json", include_bytes!("../repository/fleet.json")),
+    file("hosts/test/test-min.json", include_bytes!("../repository/hosts/test/test-min.json")),
+    file("hosts/test/test.json", include_bytes!("../repository/hosts/test/test.json")),
+    file("hosts/test/test-boot.json", include_bytes!("../repository/hosts/test/test-boot.json")),
+    file("tasks/hearth/task.json", include_bytes!("../repository/tasks/hearth/task.json")),
+    file("tasks/boot/task.json", include_bytes!("../repository/tasks/boot/task.json")),
 ];
 const fn file(path: &'static str, body: &'static [u8]) -> File {
     File { path, body, mode: 0o644 }

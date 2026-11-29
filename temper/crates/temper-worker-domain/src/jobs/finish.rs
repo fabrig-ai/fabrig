@@ -233,7 +233,7 @@ pub(crate) fn git_done(domain: &mut Domain, env: &Env<Limits>, owner: Token, don
         return;
     }
     let answer = match done {
-        Done::Paths { files } => {
+        Done::Paths { files, .. } => {
             let Phase::Scan(refused) = &mut active.phase else { unreachable!("the tracked scan returns paths") };
             if files.is_empty() {
                 match refused.take() {

@@ -15,11 +15,10 @@ fn identifier_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 128
 }
 
-fn codec_module(name: &str) -> bool {
+fn codec_module(kit: &Path, name: &str) -> bool {
     let Some((family, version)) = name.rsplit_once("_v") else {
         return false;
     };
-    let root = super::tests::kit_root();
     // Client layouts can have a different path suffix from the frozen family version.
     let wire_schema = match family {
         "client" => Some(CLIENT_SCHEMA),
@@ -27,7 +26,7 @@ fn codec_module(name: &str) -> bool {
         _ => None,
     };
     if let Some(schema) = wire_schema {
-        let Ok(file) = File::open(root.join(schema)) else { return false };
+        let Ok(file) = File::open(kit.join(schema)) else { return false };
         let header = format!("family jig-{family}-wire {version}");
         return BufReader::new(file).lines().next().is_some_and(|line| line.is_ok_and(|line| line == header));
     }
@@ -38,7 +37,7 @@ fn codec_module(name: &str) -> bool {
         "crates/jig-protocol-engine-clients/schema",
     ]
     .iter()
-    .any(|directory| root.join(directory).join(format!("{family}-v{version}.schema")).is_file())
+    .any(|directory| kit.join(directory).join(format!("{family}-v{version}.schema")).is_file())
 }
 
 fn forbidden_name(name: &str, codec: bool) -> bool {
@@ -217,6 +216,16 @@ fn foreign_fields(path: &Path, source: &str) -> Vec<usize> {
     fields
 }
 
+// Only the boundary harness's public entry point and its fixture import use the step's name.
+fn boundary_entry_point(path: &Path, source: &str, at: usize, word: &str) -> bool {
+    if word != concat!("repo", "sitory") || !path.ends_with("tests/boundary/src/lib.rs") {
+        return false;
+    }
+    let before = source[..at].rsplit('\n').next();
+    let after = source[at + word.len()..].split('\n').next();
+    matches!((before, after), (Some("pub mod "), Some(";")) | (Some("use "), Some(" as tree;")))
+}
+
 fn vocabulary_matches(path: &Path, source: &str, words: &[String]) -> Vec<String> {
     let lower = source.to_ascii_lowercase();
     let bytes = source.as_bytes();
@@ -224,7 +233,9 @@ fn vocabulary_matches(path: &Path, source: &str, words: &[String]) -> Vec<String
     let foreign = foreign_fields(path, source);
     for (word_index, word) in words.iter().enumerate() {
         for (at, _) in lower.match_indices(word.as_str()) {
-            if word.as_bytes() == [0x67, 0x69, 0x74] && foreign.contains(&at) {
+            if (word.as_bytes() == [0x67, 0x69, 0x74] && foreign.contains(&at))
+                || boundary_entry_point(path, source, at, word)
+            {
                 continue;
             }
             if !at.checked_sub(1).and_then(|before| bytes.get(before)).is_some_and(u8::is_ascii_alphanumeric)
@@ -249,14 +260,23 @@ fn vocabulary_matches(path: &Path, source: &str, words: &[String]) -> Vec<String
         .collect()
 }
 
-pub(super) fn breaches(path: &Path, source: &str) -> Vec<String> {
-    scan(path, source, &[], true)
+#[cfg(test)]
+fn breaches(path: &Path, source: &str) -> Vec<String> {
+    scan(path, source, &[], Scan::Names)
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Scan<'a> {
+    Vocabulary,
+    #[cfg(test)]
+    Names,
+    KitNames(&'a Path),
 }
 
 // Vocabulary searches and the source walk share source locations.
-pub(super) fn scan(path: &Path, source: &str, words: &[String], names: bool) -> Vec<String> {
+pub(crate) fn scan(path: &Path, source: &str, words: &[String], mode: Scan<'_>) -> Vec<String> {
     let mut failures = vocabulary_matches(path, source, words);
-    if !names {
+    if matches!(mode, Scan::Vocabulary) {
         return failures;
     }
     let bytes = source.as_bytes();
@@ -264,19 +284,16 @@ pub(super) fn scan(path: &Path, source: &str, words: &[String], names: bool) -> 
     let mut line = 1;
     while index < bytes.len() {
         let start = index;
-        let literal = if names && matches!(bytes[index], b'b' | b'c' | b'r' | b'"' | b'\'') {
-            literal_end(source, index)
-        } else {
-            None
-        };
+        let literal =
+            if matches!(bytes[index], b'b' | b'c' | b'r' | b'"' | b'\'') { literal_end(source, index) } else { None };
         let mut text_kind = None;
         if let Some(end) = literal {
             index = end;
             text_kind = Some("string");
-        } else if names && matches!(bytes.get(index..index + 2), Some(b"//" | b"/*")) {
+        } else if matches!(bytes.get(index..index + 2), Some(b"//" | b"/*")) {
             index = comment_end(bytes, index);
             text_kind = Some("comment");
-        } else if names && identifier_byte(bytes[index]) && !bytes[index].is_ascii_digit() {
+        } else if identifier_byte(bytes[index]) && !bytes[index].is_ascii_digit() {
             while bytes.get(index).is_some_and(|byte| identifier_byte(*byte)) {
                 index += 1;
             }
@@ -313,7 +330,7 @@ pub(super) fn scan(path: &Path, source: &str, words: &[String], names: bool) -> 
                 && !approval_kind
                 && !approval_input_bound
                 && forbidden_name(name, false)
-                && (!codec_module(name) || forbidden_name(name, true))
+                && (!matches!(mode, Scan::KitNames(kit) if codec_module(kit, name)) || forbidden_name(name, true))
             {
                 failures.push(format!("{}:{line}: identifier {name}", path.display()));
             }
@@ -367,10 +384,10 @@ fn approval_input_bound_keeps_its_contract_name_only_in_the_wire_module() {
         ("crates/jig-client-protocol-wire/src/lib.rs", "CODE_UNTYPED_BYTES", true),
     ];
     for (site, name, rejected) in cases {
-        let path = super::tests::kit_root().join(site);
+        let path = Path::new(site);
         let source = format!("use crate::{name};");
         let expected = if rejected { vec![format!("{}:1: identifier {name}", path.display())] } else { Vec::new() };
-        assert_eq!(breaches(&path, &source), expected, "{site}: {name}");
+        assert_eq!(breaches(path, &source), expected, "{site}: {name}");
     }
 }
 
@@ -389,35 +406,6 @@ fn approval_kind_keeps_only_its_contract_member_name() {
         let failures = breaches(Path::new(site), source);
         assert_eq!(!failures.is_empty(), rejected, "{site}: {source}: {failures:?}");
     }
-}
-
-#[test]
-fn versioned_codec_names_require_a_schema() {
-    let path = Path::new("fixture/codecs.rs");
-    let source = "use crate::{public_v1, client_v44, cursor_v2, unknown_v1, public_v2, client_v45, cursor_v3};";
-    assert_eq!(
-        breaches(path, source),
-        [
-            "fixture/codecs.rs:1: identifier unknown_v1",
-            "fixture/codecs.rs:1: identifier public_v2",
-            "fixture/codecs.rs:1: identifier client_v45",
-            "fixture/codecs.rs:1: identifier cursor_v3",
-        ]
-    );
-}
-
-#[test]
-fn kept_codec_names_require_a_retained_schema() {
-    let path = Path::new("fixture/codecs.rs");
-    let source = "use crate::{people_v17, people_v16, people_v0, unknown_v16};";
-    assert_eq!(
-        breaches(path, source),
-        [
-            "fixture/codecs.rs:1: identifier people_v16",
-            "fixture/codecs.rs:1: identifier people_v0",
-            "fixture/codecs.rs:1: identifier unknown_v16",
-        ]
-    );
 }
 
 #[test]

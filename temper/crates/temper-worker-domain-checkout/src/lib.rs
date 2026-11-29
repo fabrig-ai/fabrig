@@ -37,15 +37,16 @@ mod cache;
 mod domain;
 mod facts;
 pub mod git;
+pub mod goal_plan;
 mod hold;
 mod limits;
 #[cfg(test)]
 mod tests;
 
 pub use boundary::{
-    Admission, Candidate, CandidateMember, CandidateSpec, Combination, Conflicts, Event, Failure, FinishHook, Landing,
-    Message, OfferTarget, Outcome, PreMerge, PreMergeAnswer, PreMergeNote, Prepared, Refusal, Repository, Request,
-    SAVED, Spec, Start,
+    Admission, Candidate, CandidateMember, CandidateSpec, Combination, Conflicts, Event, Failure, FinishHook, HeadSpec,
+    Landing, Message, OfferTarget, Outcome, PreMerge, PreMergeAnswer, PreMergeNote, Prepared, Refusal, Repository,
+    Request, SAVED, Spec, Start,
 };
 pub use cache::{Store, Workspace};
 pub use domain::{Domain, step};

@@ -24,6 +24,8 @@ import xml.etree.ElementTree as ET
 REPAIR_LINE = "repair: read skein/docs/foundation/testing-strategy.md in full first, then ask 8.1's three questions in order: does the test belong to its tier; if it does, can it be made faster; if neither, take the measurements to the user."
 
 GROUPS = ("skein", "smith", "jig", "temper", "hearth", "repository")
+REPOSITORY_STEP = 'fabrig-boundary::repository'
+REPOSITORY_STEP_LAYER = 'repository-step'
 KEYS = {"cpu_suite_s", "cpu_test_s", "wall_hard_s"}
 # nextest's abort message for the signals of cancellation (tools/tiers/design.md, 7.3).
 CANCELLED = re.compile(r'\baborted with signal (?:9|15)\b')
@@ -840,12 +842,16 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
                  starved=sum(test['starved'] for test in tests),
                  starved_run=run['starved'] or ('wall_hard_s' in limits and run['wall_s'] > limits['wall_hard_s']),
                  unobserved=len(unobserved), leaked=None, incomplete=None, cpu_by='process')
-    suite_processes = [p for p in processes if p['kind'] in SUITE_PROCESS_KINDS]
+    step_processes = [p for p in processes if p['binary_id'] == REPOSITORY_STEP]
+    step = dict(cpu_s=figure(sum(p['cpu_s'] for p in step_processes), 'step cpu_s'),
+                instructions=sum_counts(p['instructions'] for p in step_processes),
+                wall_s=figure(sum(p['wall_s'] for p in step_processes), 'step wall_s')) if step_processes else None
+    suite_processes = [p for p in processes if budget_process(p)]
     for field in ('cpu_s', 'user_s', 'system_s'):
         suite[field] = figure(sum(process[field] for process in suite_processes), field)
     if fail_fast:
         return dict(pair=pair, tests=tests, suite=suite, processes=processes, failures=failures,
-                    layers=[], trees=[], counting=counting, references=[], swings=[],
+                    layers=[], trees=[], step=step, counting=counting, references=[], swings=[],
                     unobserved=unobserved, warnings=warnings, over_budget=[], fail_fast=True,
                     verdict='stopped after a failure, no budget judged')
     over = []
@@ -858,6 +864,7 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
     for process in suite_processes:
         key = process['tree'], process['layer']
         measured[key] = measured.get(key, 0.0) + process['cpu_s']
+    at_main = budget_binaries((ledger or {}).get('binaries', {}))
     grouped = dict(measured)
     ran = {process['binary_id'] for process in suite_processes}
     for binary, entry in head.items():
@@ -865,7 +872,7 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
             key = entry['tree'], entry['layer']
             grouped[key] = grouped.get(key, 0.0) + entry['cpu_s']
     if ledger is not None:
-        main = ledger_figures({binary: entry for binary, entry in ledger['binaries'].items()
+        main = ledger_figures({binary: entry for binary, entry in at_main.items()
                                if layer_selected(entry['layer'], selected_layers)})
     layer_order = {name: index for index, name in enumerate(data.get('layers', []))}
 
@@ -886,7 +893,7 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
     held = held_budgets(gate_limits, ledger, ledger_figures(binaries), selected_layers)
     instruction_binaries = instruction_head(data, head, ledger, partial)
     head_counts = layer_counts(instruction_binaries, lambda entry: entry['instructions'])
-    main_counts = layer_counts((ledger or {}).get('binaries', {}), binary_count)
+    main_counts = layer_counts(at_main, binary_count)
     counted = counting is not None and counting['counted']
     instruction_held = instruction_budgets(gate_limits, ledger, head_counts, main_counts,
                                            layer_counts(binaries, binary_count), selected_layers, counted)
@@ -975,7 +982,8 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
         if ledger is not None:
             trees[tree]['main_s'] += main_cpu
     warnings.extend(f'unplaced: {binary} has no layer (tools/tiers/layers.md)'
-                    for binary in sorted({p['binary_id'] for p in processes if p['layer'] is None}))
+                    for binary in sorted({p['binary_id'] for p in processes
+                                           if p['layer'] is None and p['binary_id'] != REPOSITORY_STEP}))
     (over if gate else warnings).extend(layer_over)
     references = reference_rows(data, gate_limits, ledger, base, warnings, over if gate else warnings)
     swings = [row for row in swinging_tests(ledger) if layer_selected(row['layer'], selected_layers)] if ledger is not None else []
@@ -992,14 +1000,16 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
             main_reasons = ledger.get('check_reasons', [])
             spent = ledger.get('spent_check_reasons', [])
             reasons = [reason for reason in gate_limits.get('check_reasons', [])
-                       if ((reason in main_reasons and reason not in spent) if reason['kind'] == 'budget'
+                       if reason['binary'] != REPOSITORY_STEP
+                       and ((reason in main_reasons and reason not in spent) if reason['kind'] == 'budget'
                            else reason not in main_reasons)]
             check_reasons, check_moves, used_budget_reasons = checks_done_verdict(
-                data, head, suite_processes, ledger['binaries'], partial, reasons, over, warnings)
+                data, head, suite_processes, at_main, partial, reasons, over, warnings)
     verdict = ('over budget' if over else 'starved' if suite['starved_run'] or suite['starved']
                else 'within budget' if limits or (gate and gate_limits) else 'no budget set')
     return dict(pair=pair, tests=tests, suite=suite, processes=processes, failures=failures,
-                layers=layers, trees=list(trees.values()), counting=counting, references=references, swings=swings,
+                layers=layers, trees=list(trees.values()), step=step, counting=counting,
+                references=references, swings=swings,
                 checks={binary: entry['checks'] for binary, entry in head.items() if 'checks' in entry},
                 check_reasons=check_reasons, check_moves=check_moves,
                 used_budget_check_reasons=used_budget_reasons, unobserved=unobserved, warnings=warnings,
@@ -1008,6 +1018,8 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
 
 def reference_values(profile, tree, layer, binary, name):
     """A test's reference and reason's line (tools/tiers/references.md, 6)."""
+    if binary == REPOSITORY_STEP:
+        return None, None
     reference = (profile.get(tree, {}).get(layer, {}).get(
         'reference_s', profile.get('references', {}).get(layer)) if layer is not None else None)
     line = next((line['cpu_s'] for line in profile.get('reasons', [])
@@ -1036,7 +1048,7 @@ def reference_runs(entry):
 def swinging_tests(ledger):
     """Tests whose last three figures alone swing (tools/tiers/references.md, 6)."""
     rows = []
-    for binary, entry in sorted(ledger['binaries'].items()):
+    for binary, entry in sorted(budget_binaries(ledger['binaries']).items()):
         for name, alone in sorted(entry['alone'].items()):
             if len(alone) != 3:
                 continue
@@ -1142,12 +1154,20 @@ def layer_selected(layer, selected_layers):
     return selected_layers is None or layer is None or layer in selected_layers
 
 
+def budget_process(process):
+    return process['kind'] in SUITE_PROCESS_KINDS and process['binary_id'] != REPOSITORY_STEP
+
+
+def budget_binaries(binaries):
+    """Drop the step even from figures recorded under checks (tools/tiers/budgets.md, 4)."""
+    return {binary: entry for binary, entry in binaries.items() if binary != REPOSITORY_STEP}
+
+
 def head_binaries(processes, workspace, ledger, selected_layers=None):
     """The head's whole figures, including unlisted targets (budgets.md, 8)."""
     head = {}
     for process in processes:
-        if (process['kind'] not in SUITE_PROCESS_KINDS
-                or not layer_selected(process['layer'], selected_layers)):
+        if not budget_process(process) or not layer_selected(process['layer'], selected_layers):
             continue
         binary = process['binary_id']
         if binary not in head:
@@ -1161,7 +1181,7 @@ def head_binaries(processes, workspace, ledger, selected_layers=None):
     if ledger is not None:
         for entry in workspace:
             binary = entry['binary_id']
-            if (binary not in head and not entry['listed'] and binary in ledger['binaries']
+            if (binary != REPOSITORY_STEP and binary not in head and not entry['listed'] and binary in ledger['binaries']
                     and layer_selected(entry['layer'], selected_layers)):
                 head[binary] = dict(tree=entry['tree'], layer=entry['layer'],
                                     cpu_s=binary_median(ledger['binaries'][binary]),
@@ -1270,7 +1290,7 @@ def checks_done_verdict(data, head, processes, main_binaries, partial, reasons, 
             observed.setdefault(process['binary_id'], set()).update(process['tests'])
     if data['cancelled'] is not None:
         for test in data['tests']:
-            if test['process'] is None:
+            if test['process'] is None and test['binary_id'] != REPOSITORY_STEP:
                 observed.setdefault(test['binary_id'], set()).add(test['test_name'])
     planned = partial_test_names(data, partial) if partial else {}
 
@@ -1579,7 +1599,7 @@ def instruction_head(data, head, ledger, partial):
     counted = dict(head)
     for entry in data.get('workspace', []):
         binary = entry['binary_id']
-        if (binary in partial and binary not in counted
+        if (binary != REPOSITORY_STEP and binary in partial and binary not in counted
                 and layer_selected(entry['layer'], data.get('selected_layers'))):
             counted[binary] = dict(entry, cpu_s=0.0)
     for binary in partial & counted.keys():
@@ -1626,7 +1646,7 @@ def fold_binaries(data, head, tests, ledger, partial):
     # An unobserved binary may have no process and still keeps its last whole CPU.
     workspace = {entry['binary_id']: entry for entry in data.get('workspace', [])}
     for binary in partial - head.keys():
-        if binary in old and binary in workspace:
+        if binary != REPOSITORY_STEP and binary in old and binary in workspace:
             entry = workspace[binary]
             if not layer_selected(entry['layer'], data.get('selected_layers')):
                 continue
@@ -1662,7 +1682,7 @@ def fold_ledger(directory, result, limits, ledger=None):
     for (tree, layer), state in held_budgets(profile, ledger, figures, selected_layers).items():
         folded_budgets.setdefault(tree, {})[layer] = {key: state[key] for key in ('ceiling_s', 'lowest_s')}
     head_counts = layer_counts(instruction_head(data, head, ledger, partial), lambda entry: entry['instructions'])
-    main_counts = layer_counts((ledger or {}).get('binaries', {}), binary_count)
+    main_counts = layer_counts(budget_binaries((ledger or {}).get('binaries', {})), binary_count)
     counted = (data.get('counting') or {}).get('counted', False)
     for (tree, layer), state in instruction_budgets(
             profile, ledger, head_counts, main_counts, layer_counts(binaries, binary_count),
@@ -1746,7 +1766,8 @@ def summarize_records(items, pair, limits, run, timeouts, failures):
                 for name in limits.get('auto_reap', [])] if pair != 'tools' else []
     over = [line + '\n' + REPAIR_LINE for line in over]
     return dict(pair=pair, tests=tests, warnings=warnings, suite=dict(totals, tests=len(tests), wall_s=run['wall_s'],
-                starved_run=wall_starved, unobserved=0, cpu_by='test'), processes=[], layers=[], trees=[], counting=None, references=[], swings=[], failures=failures, unobserved=[], over_budget=over,
+                starved_run=wall_starved, unobserved=0, cpu_by='test'), processes=[], layers=[], trees=[], step=None,
+                counting=None, references=[], swings=[], failures=failures, unobserved=[], over_budget=over,
                 verdict="over budget" if over else "starved" if wall_starved or timeouts else "within budget" if limits else "no budget set")
 
 
@@ -1794,6 +1815,9 @@ def print_summary(result, as_json=False):
                 growth = row['instructions_growth']
                 figures += ', instruction growth ' + ('none' if growth is None else f'{growth:.2f}%')
             print(f'{kind} {label}: {figures}')
+    if (step := result.get('step')) is not None:
+        count = step['instructions'] if step['instructions'] is not None else 'none'
+        print(f"repository step: {step['cpu_s']:.2f} CPU s, {count} instructions, {step['wall_s']:.2f} s wall")
     for row in result['references']:
         figures = ', '.join(f"{key.removesuffix('_s')} {row[key] if row[key] is not None else 'none'} s"
                             for key in ('cpu_s', 'reference_s', 'line_s', 'main_cpu_s', 'limit_s'))

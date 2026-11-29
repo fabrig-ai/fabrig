@@ -4,106 +4,12 @@
 //! and fail when they cover no shared file. Unreadable sources always fail.
 //! One reader serves every target of the run (tools/crates/design.md, 3).
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use fabrig_boundary::{Package, Trees, packages};
+use fabrig_boundary::shared_test_code::{Exception, Sharing, findings, measure};
+use fabrig_boundary::{Trees, packages};
 use serde_json::{Value, json};
 use skein_scratch::Scratch;
-
-struct Exception {
-    package: &'static str,
-    path: &'static str,
-    until: &'static str,
-}
-
-const EXCEPTIONS: &[Exception] = &[
-    Exception {
-        package: "temper-client-shell-terminal",
-        path: "temper/crates/temper-client-shell-terminal/tests/support/world.rs",
-        until: "its area, when it next works on its library's tests (tools/crates/design.md, 3.2)",
-    },
-    Exception {
-        package: "temper-engine-domain-ways",
-        path: "temper/crates/temper-engine-domain-ways/src/tests/invariants.rs",
-        until: "its area, when it next works on its library's tests (tools/crates/design.md, 3.2)",
-    },
-];
-
-struct Sharing {
-    package: String,
-    files: BTreeMap<PathBuf, Vec<String>>,
-    failures: Vec<String>,
-}
-
-fn measure(workspace: &Path, package: &Package, trees: &mut Trees) -> Sharing {
-    let mut sharing = Sharing { package: package.name.clone(), files: BTreeMap::new(), failures: Vec::new() };
-    for target in package.targets.iter().filter(|target| target.test) {
-        let tree = trees.tree(&package.directory, &target.root);
-        let binary = format!("{} {}", target.kinds.join("/"), target.name);
-        sharing.failures.extend(tree.failures.into_iter().map(|why| format!("{binary}: {why}")));
-        for file in tree.files.keys() {
-            match file.strip_prefix(workspace) {
-                Ok(path) => sharing.files.entry(path.to_path_buf()).or_default().push(binary.clone()),
-                Err(why) => sharing.failures.push(format!("{binary}: {}: {why}", file.display())),
-            }
-        }
-    }
-    sharing.files.retain(|_, binaries| binaries.len() >= 2);
-    sharing
-}
-
-fn covers(exception: &Exception, sharing: &Sharing, file: &Path) -> bool {
-    exception.package == sharing.package && file.starts_with(exception.path)
-}
-
-fn findings(sharings: &[Sharing], exceptions: &[Exception]) -> Vec<String> {
-    let mut failures = Vec::new();
-    for sharing in sharings {
-        failures.extend(sharing.failures.iter().map(|why| format!("{}: {why}", sharing.package)));
-        for (file, binaries) in &sharing.files {
-            if !exceptions.iter().any(|exception| covers(exception, sharing, file)) {
-                failures.push(format!("{}: {}: {}", sharing.package, file.display(), binaries.join(", ")));
-            }
-        }
-    }
-    for exception in exceptions {
-        if !sharings.iter().any(|sharing| sharing.files.keys().any(|file| covers(exception, sharing, file))) {
-            failures.push(format!(
-                "{}: {} (until {}): remove it: the check's exceptions only shrink",
-                exception.package, exception.path, exception.until
-            ));
-        }
-    }
-    failures
-}
-
-#[test]
-fn workspace_test_binaries_share_only_excepted_sources() {
-    let workspace = skein_scratch::paths::workspace();
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
-        .current_dir(&workspace)
-        .output()
-        .expect("cargo metadata starts");
-    assert!(output.status.success(), "cargo metadata: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
-    let packages = packages(&String::from_utf8(output.stdout).expect("cargo metadata is UTF-8"))
-        .expect("workspace metadata reads");
-    let mut trees = Trees::default();
-    let sharings: Vec<_> = packages.iter().map(|package| measure(&workspace, package, &mut trees)).collect();
-    eprintln!("Read {} Rust source files.", trees.read);
-    for exception in EXCEPTIONS {
-        let count: usize = sharings
-            .iter()
-            .map(|sharing| sharing.files.keys().filter(|file| covers(exception, sharing, file)).count())
-            .sum();
-        eprintln!("{}: {}: {count} shared files", exception.package, exception.path);
-    }
-    let failures = findings(&sharings, EXCEPTIONS);
-    assert!(failures.is_empty(), "Shared test code findings:\n{}", failures.join("\n"));
-}
 
 fn scratch(files: &[(&str, &str)]) -> Scratch {
     let scratch = Scratch::new("boundary-shared-test-code");

@@ -1,155 +1,14 @@
-use super::graph::{all_crates, breaches};
-use super::parse_manifest;
-use super::{forbidden_words, kit_root, source_files, workspace_manifest, workspace_vocabulary};
+use crate::manifest::parse_manifest;
+use crate::names::{Scan, scan};
+use crate::tree::graph::{all_crates, breaches};
+use crate::tree::vocabulary::{
+    PARTS, forbidden_words, vocabulary_breaches, vocabulary_files, vocabulary_part, workspace_vocabulary,
+};
+use skein_scratch::Scratch;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
-
-const PARTS: usize = 16;
-
-fn vocabulary_breaches(path: &Path, source: &str, words: &[String]) -> Vec<String> {
-    super::super::names::scan(path, source, words, false)
-}
-
-fn vocabulary_files(root: &Path) -> Vec<(PathBuf, u64)> {
-    let mut files = Vec::new();
-    source_files(root, true, &[".rs", "Cargo.toml", ".schema"], &mut files);
-    files.retain(|path| {
-        !path.ancestors().any(|parent| {
-            parent.file_name().is_some_and(|name| name == "generated")
-                && parent.parent().is_some_and(|parent| parent.file_name().is_some_and(|name| name == "src"))
-        }) && (path.extension().is_none_or(|extension| extension != "schema")
-            || path.parent().is_some_and(|parent| parent.file_name().is_some_and(|name| name == "schema")))
-    });
-    files.sort();
-    files
-        .into_iter()
-        .map(|path| {
-            let bytes = fs::metadata(&path).expect("source has metadata").len();
-            (path, bytes)
-        })
-        .collect()
-}
-
-fn vocabulary_part(files: &[(PathBuf, u64)], part: usize, words: &[String]) -> Vec<String> {
-    let total = files.iter().map(|(_, bytes)| bytes).sum::<u64>().max(1);
-    let mut before = 0;
-    let mut failures = Vec::new();
-    for (path, bytes) in files {
-        let file_part = (before * u64::try_from(PARTS).expect("part count fits") / total)
-            .min(u64::try_from(PARTS - 1).expect("last part fits"));
-        before += bytes;
-        if file_part != u64::try_from(part).expect("part fits") {
-            continue;
-        }
-        let source = fs::read_to_string(path).expect("source is readable");
-        let source = if path.file_name().is_some_and(|name| name == "Cargo.toml") && workspace_manifest(&source) {
-            workspace_vocabulary(&source)
-        } else {
-            source
-        };
-        failures.extend(super::super::names::scan(
-            path,
-            &source,
-            words,
-            path.extension().is_some_and(|extension| extension == "rs" || extension == "schema"),
-        ));
-    }
-    failures
-}
-
-fn kit_vocabulary(part: usize) {
-    let failures = vocabulary_part(&vocabulary_files(&kit_root()), part, &forbidden_words());
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-#[test]
-fn kit_sources_keep_the_kit_vocabulary() {
-    kit_vocabulary(0);
-}
-
-#[test]
-fn kit_sources_part_02_keep_the_kit_vocabulary() {
-    kit_vocabulary(1);
-}
-
-#[test]
-fn kit_sources_part_03_keep_the_kit_vocabulary() {
-    kit_vocabulary(2);
-}
-
-#[test]
-fn kit_sources_part_04_keep_the_kit_vocabulary() {
-    kit_vocabulary(3);
-}
-
-#[test]
-fn kit_sources_part_05_keep_the_kit_vocabulary() {
-    kit_vocabulary(4);
-}
-
-#[test]
-fn kit_sources_part_06_keep_the_kit_vocabulary() {
-    kit_vocabulary(5);
-}
-
-#[test]
-fn kit_sources_part_07_keep_the_kit_vocabulary() {
-    kit_vocabulary(6);
-}
-
-#[test]
-fn kit_sources_part_08_keep_the_kit_vocabulary() {
-    kit_vocabulary(7);
-}
-
-#[test]
-fn kit_sources_part_09_keep_the_kit_vocabulary() {
-    kit_vocabulary(8);
-}
-
-#[test]
-fn kit_sources_part_10_keep_the_kit_vocabulary() {
-    kit_vocabulary(9);
-}
-
-#[test]
-fn kit_sources_part_11_keep_the_kit_vocabulary() {
-    kit_vocabulary(10);
-}
-
-#[test]
-fn kit_sources_part_12_keep_the_kit_vocabulary() {
-    kit_vocabulary(11);
-}
-
-#[test]
-fn kit_sources_part_13_keep_the_kit_vocabulary() {
-    kit_vocabulary(12);
-}
-
-#[test]
-fn kit_sources_part_14_keep_the_kit_vocabulary() {
-    kit_vocabulary(13);
-}
-
-#[test]
-fn kit_sources_part_15_keep_the_kit_vocabulary() {
-    kit_vocabulary(14);
-}
-
-#[test]
-fn kit_sources_part_16_keep_the_kit_vocabulary() {
-    kit_vocabulary(15);
-}
-
-#[test]
-fn the_workspace_share_keeps_the_kit_vocabulary() {
-    let (path, share) = crate::manifest::workspace_share(&kit_root());
-    let failures = vocabulary_breaches(&path, &workspace_vocabulary(&share), &forbidden_words());
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
 
 #[test]
 fn workspace_fixture_omits_only_dependency_sources() {
@@ -193,30 +52,6 @@ fn fixtures_name_the_path_and_the_breach() {
 }
 
 #[test]
-fn name_fixture_reports_each_file_line_and_breach() {
-    let source = include_str!("../../fixtures/names.txt");
-    let failures = super::super::names::breaches(Path::new("fixture/names.rs"), source);
-    assert_eq!(
-        failures,
-        [
-            "fixture/names.rs:1: identifier AnswerV2",
-            "fixture/names.rs:2: identifier finish_v19",
-            "fixture/names.rs:3: identifier TypedCall",
-            "fixture/names.rs:4: identifier UntypedCall",
-            concat!("fixture/names.rs:5: identifier ", "Leg", "acy", "Call"),
-            "fixture/names.rs:6: identifier assign_typed",
-            concat!("fixture/names.rs:7: identifier ", "leg", "acy", "_call"),
-            concat!("fixture/names.rs:8: comment ", "LEG", "ACY"),
-            concat!("fixture/names.rs:10: comment ", "leg", "acy"),
-            concat!("fixture/names.rs:12: string ", "leg", "acy"),
-            concat!("fixture/names.rs:13: string ", "leg", "acy"),
-            concat!("fixture/names.rs:14: string ", "leg", "acy"),
-            concat!("fixture/names.rs:15: string ", "leg", "acy"),
-        ]
-    );
-}
-
-#[test]
 fn one_source_walk_checks_all_patterns_in_quotes_comments_and_name_boundaries() {
     use std::fmt::Write as _;
 
@@ -243,25 +78,16 @@ fn one_source_walk_checks_all_patterns_in_quotes_comments_and_name_boundaries() 
         }
     }
     expected.sort();
-    for names in [false, true] {
-        let mut actual = super::super::names::scan(path, &source, &words, names);
+    for mode in [Scan::Vocabulary, Scan::Names] {
+        let mut actual = scan(path, &source, &words, mode);
         actual.sort();
         assert_eq!(actual, expected, "all patterns retain the independent boundary definition");
     }
 }
 
-struct VocabularyFixture(PathBuf);
-
-impl Drop for VocabularyFixture {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).expect("fixture is removed");
-    }
-}
-
-fn vocabulary_fixture(word: &str) -> VocabularyFixture {
-    let root = std::env::temp_dir().join(format!("jig-vocabulary-{}", std::process::id()));
-    let fixture = VocabularyFixture(root);
-    let family = fixture.0.join("crates/sample");
+fn vocabulary_fixture(word: &str) -> Scratch {
+    let fixture = Scratch::new("jig-vocabulary");
+    let family = fixture.path().join("crates/sample");
     for directory in ["schema", "src/generated"] {
         fs::create_dir_all(family.join(directory)).expect("fixture directory is created");
     }
@@ -275,17 +101,17 @@ fn vocabulary_fixture(word: &str) -> VocabularyFixture {
 fn vocabulary_fixture_reports_schema_and_source_past_a_byte_split() {
     let word = ["for", "ge"].concat();
     let fixture = vocabulary_fixture(&word);
-    let files = vocabulary_files(&fixture.0);
+    let files = vocabulary_files(fixture.path());
     assert_eq!(files.len(), 2, "generated sources are replaced by their schema");
     let total = files.iter().map(|(_, bytes)| bytes).sum::<u64>();
     assert!(total / u64::try_from(PARTS).expect("part count fits") < 256, "the word follows a byte split");
     let words = forbidden_words();
-    let failures: Vec<_> = (0..PARTS).flat_map(|part| vocabulary_part(&files, part, &words)).collect();
+    let failures: Vec<_> = (0..PARTS).flat_map(|part| vocabulary_part(fixture.path(), &files, part, &words)).collect();
     assert_eq!(
         failures,
         [
-            format!("{}:1: {word}", fixture.0.join("crates/sample/schema/example.schema").display()),
-            format!("{}:1: {word}", fixture.0.join("crates/sample/src/lib.rs").display()),
+            format!("{}:1: {word}", fixture.path().join("crates/sample/schema/example.schema").display()),
+            format!("{}:1: {word}", fixture.path().join("crates/sample/src/lib.rs").display()),
         ]
     );
 }
@@ -307,8 +133,8 @@ fn banned_words_are_reported_in_identifiers_comments_and_strings() {
             format!("fixture/words.rs:6: string {word}"),
             format!("fixture/words.rs:8: string {upper}"),
         ];
-        assert_eq!(super::super::names::breaches(path, &source), expected);
+        assert_eq!(scan(path, &source, &[], Scan::Names), expected);
         let current = format!("fn {word}ness() {{}} // x{word}\nconst TEXT: &str = \"{word}s\";");
-        assert_eq!(super::super::names::breaches(path, &current).len(), 0);
+        assert_eq!(scan(path, &current, &[], Scan::Names).len(), 0);
     }
 }

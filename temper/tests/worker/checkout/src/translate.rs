@@ -7,7 +7,10 @@ use skein_lib::Token;
 use std::collections::BTreeMap;
 use temper_fake_checkout::Checkout;
 use temper_fake_checkout::git::{self, Pushed, Remote, What};
-use temper_worker_domain_checkout::git::{Commit, Done, Fault, Missing, Op, Place, Trees};
+use temper_worker_domain_checkout::{
+    git::{Commit, Done, Fault, Missing, Op, Place, Trees},
+    goal_plan::{Compare, Compared, Entry, Scan},
+};
 
 mod machine;
 pub use machine::{cut, perform_with_capacity, used, writes};
@@ -80,6 +83,7 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::IsAncestor { at, .. }
         | Op::Contents { at, .. }
         | Op::Merge { at, .. }
+        | Op::ProjectHead { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. }
         | Op::PushLeased { at, .. } => Some(at.workspace),
@@ -98,6 +102,7 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Fetch { identity, .. }
         | Op::Counts { identity, .. }
         | Op::Create { identity, .. }
+        | Op::ProjectHead { identity, .. }
         | Op::Commit { identity, .. }
         | Op::Push { identity, .. }
         | Op::PushLeased { identity, .. } => Some(*identity),
@@ -129,7 +134,8 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Push { remote, .. }
         | Op::PushLeased { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
-        Op::Reds { .. }
+        Op::ProjectHead { .. }
+        | Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
         | Op::Point { .. }
@@ -343,20 +349,59 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
+        Op::ProjectHead { at, tip, source, base, title, .. } => {
+            let at = path(&at);
+            let (tip, source, base) = (fake(tip), fake(source), fake(base));
+            for commit in [tip, source, base] {
+                assert!(git::object_present(disk, &at, commit), "projection input was fetched");
+            }
+            let mut tree = forge.tree(source);
+            tree.retain(|path, _| !goal_path(path));
+            for (path, content) in forge.tree(base) {
+                if goal_path(&path) {
+                    tree.insert(path, content);
+                }
+            }
+            if tip != source && tree == forge.tree(tip) && contains(forge, source, tip) {
+                Done::Unchanged
+            } else {
+                let merging = (tip != source).then_some(source);
+                let made = forge.store(tip, merging, true, tree, &title).expect("projection commits its tree");
+                let object = [git::directory(disk, &at).as_slice(), format!("/objects/{made}").as_bytes()].concat();
+                disk.write(&object, b"");
+                Done::Committed { commit: commit(made) }
+            }
+        }
         Op::DiffPaths { at, before, after, markdown } => {
             assert_cloned(disk, &at);
-            let before = forge.tree(fake(before));
-            let after = forge.tree(fake(after));
-            let paths: std::collections::BTreeSet<_> = before.keys().chain(after.keys()).collect();
-            Done::Paths {
-                files: paths
-                    .into_iter()
-                    .filter(|path| before.get(*path) != after.get(*path))
-                    .filter(|path| markdown || !path.ends_with(b".md"))
-                    .take(1)
-                    .map(|path| path.clone().into_boxed_slice())
-                    .collect(),
+            let (before, after) = (fake(before), fake(after));
+            let old = forge.tree(before);
+            let new = forge.tree(after);
+            let directory = path(&at);
+            let old_links = temper_fake_git::tree::links(disk, &directory, before);
+            let new_links = temper_fake_git::tree::links(disk, &directory, after);
+            let mut compare = Compare::new(markdown);
+            for (change, path) in temper_fake_git::tree::changed(&old, &old_links, &new, &new_links) {
+                compare.path(path, change == temper_fake_git::tree::Change::Deleted);
             }
+            match compare.result() {
+                Compared::First { path } => return Done::paths(Box::new([path.clone()])),
+                Compared::Neither => return Done::paths(Box::new([])),
+                Compared::CheckPlan => {}
+            }
+            let mut plan = Scan::empty();
+            for (name, bytes) in new.range(b".goal/".to_vec()..) {
+                if !name.starts_with(b".goal/") {
+                    break;
+                }
+                let entry = if new_links.contains(name) {
+                    Entry::Link
+                } else {
+                    Entry::Regular { bytes: skein_lib::len_u64(bytes.len()) }
+                };
+                plan.entry(name, entry);
+            }
+            plan.done()
         }
         Op::Brings { at, head, base, upstream } => {
             assert_cloned(disk, &at);
@@ -468,6 +513,10 @@ pub fn perform_within_capacity(
         }
         done => done,
     }
+}
+
+fn goal_path(path: &[u8]) -> bool {
+    path == b".goal" || path.starts_with(b".goal/")
 }
 
 fn failed(fault: git::Fault) -> Done {

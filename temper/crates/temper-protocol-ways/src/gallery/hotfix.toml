@@ -1,0 +1,24 @@
+format = 1
+headline = "A fix, fast: first in line, decided now, told after"
+start = "change"
+
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+priority = 0
+gates = []
+landing = { ci = true, up_to_date = true }
+
+[tasks.build]
+executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }
+contract = "change"
+
+[reaches]
+wording = "decide"
+retry = "decide"
+tests = "decide"
+implementation = "decide"
+dependency = "decide"
+departure = "decide"
+findings = "decide"

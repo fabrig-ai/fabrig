@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use super::codec_memory::family;
+use skein_codec_memory::family;
 use skein_codec_tests::every_v3::Record;
 
 const CAP: u64 = 64 * 1024 * 1024;

@@ -4,7 +4,6 @@ static HEAP: skein_heap::Counting = skein_heap::Counting;
 mod compose;
 mod debian;
 mod decoded;
-mod decoders;
 mod diff_reuse;
 mod entries;
 mod errors;

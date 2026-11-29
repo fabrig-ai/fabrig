@@ -59,6 +59,9 @@ all. Then temper's:
    - `landing-prepare.md`: preparing candidates, rounds and merge trains.
    - `landing-proof.md`: keys, receipts and proof by dispatch.
    - `landing-turn.md`: the landing turn and its trains.
+   - `landing-share.md`: a change's share, from its way: which waiting
+     units may share a landing, how many changes it holds, and each
+     member's own combine in the prepare.
    - `landing-search.md`: a red round of several units narrowed by
      prefixes: probes at unit boundaries, the blamed unit repaired, the
      green prefix landed and the units above it in the next round.

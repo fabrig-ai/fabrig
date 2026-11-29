@@ -105,6 +105,7 @@ fn setup(count: usize) -> Domain {
                     task: *task,
                     writer: None,
                     beside: None,
+                    dot_goal: crate::DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     drift: None,
                 },

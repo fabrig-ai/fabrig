@@ -47,7 +47,7 @@ From a survey of main at `ef2c22f0e9`, 2026-11-08.
   - **A plain root build unifies them:** the root is a virtual workspace of 350 members with no `default-members`, so `cargo build` builds them all and unifies their features. That compiles smith's fixtures and skein's fake GitHub seam into the products, which the release job's per-package builds leave out.
   - **`TEMPER_BUNDLE=none`** skips the browser's bundle, and development builds set it (`AGENTS.md`, section 1).
 - **Checks there are:**
-  - `tests/boundary/` holds the binaries' dependency closures (`binaries.rs`), dependency direction (`direction.rs`) and fail-stop in every binary (`fail_stop.rs`).
+  - The checks of the binaries' dependency closures, dependency direction and fail-stop in every binary now run in the repository step (`tests/boundary/tests/repository/binaries.rs`, `tests/boundary/tests/repository/direction.rs` and `tests/boundary/tests/repository/fail_stop.rs`).
   - `tools/lints/` copies clippy profiles to every crate.
   - Generated pages are compared byte for byte, and `SKEIN_CODEGEN_WRITE=1` rewrites them.
 
@@ -184,8 +184,8 @@ temper-box COMMAND --help prints one command; temper-box help pages lists the pa
 Each runs in the focused suite, in `tests/boundary/` unless it says otherwise.
 
 1. **Layout:** from `cargo metadata`, every binary target is `<tree>/bin/<name>/main.rs`, in a package named `<name>` with no library.
-2. **`main.rs`:** at most 30 lines, beside `fail_stop.rs`'s check of the same files.
-3. **No features:** every workspace manifest, read as `direction.rs` reads them. No `[features]` section, and no `optional`, `default-features` or `features` on a workspace dependency.
+2. **`main.rs`:** at most 30 lines, beside `tests/boundary/tests/repository/fail_stop.rs`'s check of the same files.
+3. **No features:** every workspace manifest, read as in `tests/boundary/tests/repository/direction.rs`. No `[features]` section, and no `optional`, `default-features` or `features` on a workspace dependency.
 4. **Environment access:** clippy's `disallowed-methods` in every `tools/lints/` profile lists 3.5's functions. The one crate per binary that reads them, the build scripts and the test harnesses say so with a scoped `expect`. smith's own clippy configurations, outside `tools/lints/`, take the rule in smith's round.
 5. **Declared names:** every token `<TREE>_[A-Z0-9_]+` in the tracked files outside `docs/` (code, scripts, manifests and CI) is declared in a table or in the test set's document, in the set its name says. Every declared variable is read or set somewhere. Made-up names in tests' data take no tree's prefix, so the check needs no exclusion for them.
 6. **Documents:** each binary's generated documents match its table.
@@ -355,7 +355,7 @@ smith's features and skein's `seam` stay, as check 3's exceptions, until their t
 - **Its plans go on as designed:**
   - M3 and M4 land where they would, and this draft's milestones move them into `temper/bin/`. A milestone not yet started when this draft's conventions land starts there.
   - M6 publishes the client's file as `temper`, and `temper-box` in each commit's directory (section 5).
-- **Its closure test** (`tests/boundary/tests/binaries.rs`) reads each binary's package's dependency graph alone, with `cargo tree`; building the binaries stays the release job's. Once no tree has features left, a root build gives the same binaries as the release job's per-package builds.
+- **Its closure test** (`tests/boundary/tests/repository/binaries.rs`) reads each binary's package's normal dependency closure with `cargo tree`, keeping the rows separate; building the binaries stays the release job's. Once no tree has features left, a root build gives the same binaries as the release job's per-package builds.
 
 ## 8. What changes in the code
 

@@ -226,6 +226,7 @@ impl Forge {
                     Delegate::Gate { .. } => {}
                     Delegate::Produce
                     | Delegate::Close
+                    | Delegate::Head { .. }
                     | Delegate::Finish
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }

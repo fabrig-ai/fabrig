@@ -1,6 +1,6 @@
 # shell-table: status
 
-2026-11-23. Where the tree's code lags or departs from [shell-table.md](shell-table.md).
+2026-11-29. Where the tree's code lags or departs from [shell-table.md](shell-table.md).
 
 - **Not yet:** 1.4: `Table::reach`, `Reached` and `Table::unknown`.
 - **Departs:** 1.2: the page's `environment:` part, and a command page's, also list

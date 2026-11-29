@@ -35,7 +35,7 @@ The `sweep` module runs the gate's seeds, fresh campaign seeds or one replayed
 seed, and names failing cases. It checks configured faults across seeds and
 leaves out named combinations before injection, never findings
 (`skein/docs/design/testing/sweeps.md`, 4 and 5). The mode's variables are in
-[`test_env::TESTS`](../../docs/design/cli/test-env.md).
+[`test_env::TESTS`](reference/test-env.md).
 
 The `domain` module is the shared machinery of domain worlds:
 

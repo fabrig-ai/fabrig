@@ -542,7 +542,7 @@ def budget_table(root):
     return []
 
 
-def close_measurements(runs, partial_binaries):
+def close_measurements(runs, cpu):
     """Read the counts of whole binaries from the focused steps (section 4.1)."""
     measured = {}
     landed = {f'fabrig-boundary::{name}' for name in planner()['LANDED_CASES']}
@@ -553,13 +553,19 @@ def close_measurements(runs, partial_binaries):
             continue
         counting = counting or {}
         if not counting.get('counted'):
+            # A run of only the step supplies no figures for the close to judge.
+            if results['processes'] and all(record['binary_id'] == cpu['REPOSITORY_STEP']
+                    for field in ('processes', 'tests', 'unobserved') for record in results[field]):
+                continue
             raise ValueError(counting.get('why') or 'counting did not start')
         # The gate measures these binaries with their landed cases included.
-        partial = partial_binaries(results) | landed
+        partial = cpu['partial_binaries'](results) | landed
         for process in results['processes']:
+            if not cpu['budget_process'](process):
+                continue
             binary = process['binary_id']
             key = process['tree'], process['layer']
-            if process['kind'] not in ('tests', 'fresh') or binary in partial or None in key:
+            if binary in partial or None in key:
                 continue
             count = process['instructions']
             if type(count) is not int or count < 0:
@@ -661,7 +667,7 @@ def close_budgets(root, repository, env, runs, published=UNSELECTED_COUNTS):
             print(f"budgets: no {which}counts in main's published counts; no {which}verdict at close", flush=True)
             continue
         try:
-            measured = close_measurements(profile_runs, cpu['partial_binaries'])
+            measured = close_measurements(profile_runs, cpu)
         except (OSError, ValueError, KeyError, TypeError) as error:
             print(f'budgets: no {which}verdict at close, instruction counts unavailable: {error_line(error)}',
                   flush=True)
@@ -828,6 +834,9 @@ def journeys(root, paths, base):
     return [failure('journeys', '\n'.join(log))]
 
 
+OUTWARD_KEY = ('fabrig-boundary::repository', 'outward::no_file_names_the_lab')
+
+
 def outward(root, env, paths=None):
     """A policy change or a known outward failure requires the repository-wide scan."""
     args = ['python3', '-I', '-B', 'tools/outward/outward.py']
@@ -845,8 +854,7 @@ def outward(root, env, paths=None):
             print(log, end='', flush=True)
         code = result.returncode
     if code == 1:
-        errors = [failure('test fabrig-boundary::outward no_file_names_the_lab', log,
-                          ('fabrig-boundary::outward', 'no_file_names_the_lab'))]
+        errors = [failure('test ' + ' '.join(OUTWARD_KEY), log, OUTWARD_KEY)]
     else:
         errors = command_errors('outward', code, log, name='check outward')
     return code, errors
@@ -1375,7 +1383,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     if paths:
         errors += timed('citations', lambda: citations(tree_id, root, env, base_id))[1]
     if paths:
-        key = ('fabrig-boundary::outward', 'no_file_names_the_lab')
+        key = OUTWARD_KEY
         full_scan = ('test', *key) in reds or any(p.startswith('tools/outward/') for p in paths)
         rc, found = timed('outward', lambda: outward(root, env, None if full_scan else paths))
         errors += found

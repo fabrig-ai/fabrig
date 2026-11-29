@@ -288,7 +288,7 @@ tests catches a panic:
 
 **A world's library is its own.** No package depends on a world; its own suite
 reads its kit through its library, which re-exports it.
-`jig/tests/boundary/src/tests/kits.rs` holds this. Two packages named as worlds
+`jig/tests/boundary/src/repository/kits.rs` holds this. Two packages named as worlds
 are kits by design: skein's world harness, `skein-world`
 (`skein/docs/design/testing/layout.md`, 1), and smith's `smith-agent-process-world`.
 

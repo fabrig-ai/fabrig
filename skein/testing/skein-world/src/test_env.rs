@@ -25,7 +25,7 @@ pub const FUZZY_CASE: Variable = Variable {
     way: Way::Reads,
 };
 
-/// The test variables documented in `skein/docs/design/cli/test-env.md`.
+/// The test variables documented in `skein/testing/skein-world/reference/test-env.md`.
 pub const TESTS: TestTable = TestTable { tree: "skein", variables: &[FUZZY_CAMPAIGN, FUZZY_CASE] };
 
 pub(crate) type EnvironmentEntry = (Box<[u8]>, Box<[u8]>);

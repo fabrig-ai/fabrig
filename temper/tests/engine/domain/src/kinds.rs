@@ -12,7 +12,7 @@ pub const SEED: u64 = 9763;
 /// Kind 9 includes the pair's words at charter 17.
 pub const STOCK_CHARTER_NUMBER: u32 = 17;
 /// Twelve charters, four procedures, four jobs and three roles.
-pub const STOCK_EXECUTORS: u32 = 23;
+pub const STOCK_EXECUTORS: u32 = 24;
 
 /// Stock kinds, with the walking world's small agents and deterministic clock.
 #[must_use]
