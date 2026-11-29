@@ -119,22 +119,10 @@ fn a_request_sent_twice_is_made_once_across_an_engine_restart() {
         1
     );
     let words = format!("words: {:?}", b"Once after restart");
-    let asks: Vec<_> = owner
-        .trace
-        .iter()
-        .filter(|event| {
-            event.starts_with("input Core(People(Ask") && event.contains("ask: Say") && event.contains(&words)
-        })
-        .collect();
-    assert!(asks.len() >= 2, "the actual Say must reach the engine again after restart");
-    let keys: std::collections::BTreeSet<_> = asks
-        .iter()
-        .map(|event| {
-            let start = event.find("key: [").expect("actual request key");
-            let end = event[start..].find("], ask:").expect("whole key followed by ask") + start + 1;
-            &event[start..end]
-        })
-        .collect();
+    let acts: Vec<_> =
+        owner.trace.iter().filter(|event| is_party_act(event, "Message {") && event.contains(&words)).collect();
+    assert!(acts.len() >= 2, "the message must reach the engine again after restart");
+    let keys: std::collections::BTreeSet<_> = acts.iter().map(|event| party_act_key(event)).collect();
     assert_eq!(keys.len(), 1, "every actual retry preserves the original request key");
 }
 

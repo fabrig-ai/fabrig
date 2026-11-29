@@ -200,20 +200,9 @@ fn a_reload_with_a_stop_pending_recovers_its_lost_committed_answer_by_the_origin
     assert_eq!(answers(&mut world), 2);
     let owner = &world.front().session.driver.world;
     assert_eq!(owner.cancellations.iter().filter(|(task, _)| *task == 1).count(), 1);
-    let asks: Vec<_> = owner
-        .trace
-        .iter()
-        .filter(|event| event.starts_with("input Core(People(Ask") && event.contains("ask: Stop"))
-        .collect();
-    assert!(asks.len() >= 2, "the pending stop is actually replayed after reload");
-    let keys: std::collections::BTreeSet<_> = asks
-        .iter()
-        .map(|event| {
-            let start = event.find("key: [").expect("actual request key");
-            let end = event[start..].find("], ask:").expect("complete key") + start + 1;
-            &event[start..end]
-        })
-        .collect();
+    let acts: Vec<_> = owner.trace.iter().filter(|event| is_party_act(event, "Stop {")).collect();
+    assert!(acts.len() >= 2, "the pending stop is actually replayed after reload");
+    let keys: std::collections::BTreeSet<_> = acts.iter().map(|event| party_act_key(event)).collect();
     assert_eq!(keys.len(), 1);
 }
 
@@ -304,20 +293,9 @@ fn a_crash_after_the_stop_commit_cold_restarts_offline_and_answers_the_same_key_
     assert_eq!(answers(&mut world), 2);
     let owner = &world.front().session.driver.world;
     assert!(!owner.stopped);
-    let asks: Vec<_> = owner
-        .trace
-        .iter()
-        .filter(|event| event.starts_with("input Core(People(Ask") && event.contains("ask: Stop"))
-        .collect();
-    assert!(asks.len() >= 2, "the committed stop is genuinely asked again after cold restart");
-    let keys: std::collections::BTreeSet<_> = asks
-        .iter()
-        .map(|event| {
-            let start = event.find("key: [").expect("actual request key");
-            let end = event[start..].find("], ask:").expect("complete key") + start + 1;
-            &event[start..end]
-        })
-        .collect();
+    let acts: Vec<_> = owner.trace.iter().filter(|event| is_party_act(event, "Stop {")).collect();
+    assert!(acts.len() >= 2, "the committed stop is genuinely asked again after cold restart");
+    let keys: std::collections::BTreeSet<_> = acts.iter().map(|event| party_act_key(event)).collect();
     assert_eq!(keys.len(), 1);
 }
 
