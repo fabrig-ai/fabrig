@@ -357,12 +357,20 @@ impl Builder {
         let mut matching = List::with_capacity(new.declarations());
         let old_names = Names { schema: old, shape: None };
         let new_names = Names { schema: new, shape: None };
+        let same_text = old.text() == new.text();
         for at in 0..new.declarations() {
-            let part = Named::Declaration(DeclIx::new(at));
-            let found = match old_names.matched(new_names, part, self.policy) {
-                Some(Named::Declaration(at)) => Some(at),
-                None => None,
-                Some(Named::Field(_) | Named::Variant(_)) => unreachable!("declaration matching"),
+            let decl = DeclIx::new(at);
+            let part = Named::Declaration(decl);
+            // Current names are unique. A declaration still at its text
+            // position with its current name needs no name-table lookup.
+            let found = if same_text || (at < old.declarations() && old_names.spelled(part) == new_names.spelled(part)) {
+                Some(decl)
+            } else {
+                match old_names.matched(new_names, part, self.policy) {
+                    Some(Named::Declaration(at)) => Some(at),
+                    None => None,
+                    Some(Named::Field(_) | Named::Variant(_)) => unreachable!("declaration matching"),
+                }
             };
             matching.push(found).expect("one declaration match slot per text declaration");
         }
