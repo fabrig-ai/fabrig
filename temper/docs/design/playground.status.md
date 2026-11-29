@@ -30,7 +30,6 @@ doubling startup refuses, and `documents.text_bytes`,
 `tasks.spec_bytes` and `tasks.result_bytes`, counted by payload alone.
 
 - **Not yet:**
-  - 3, 5.1 and 9: story A's kept log is still `temper/tests/playground/tests/fixtures/story-a.log`, read across packages by path, as are the story's description, catalogue and deployment; `temper_playground::stories` exports neither the log nor the catalogue, and `Story` still holds the description [in flight: change 24665].
   - 4: the reset without the box: its fake forge's removal waits for the
     box (`domain/forge/adoption-connection.md`, 1, and its status).
   - 6: the playground forge's links shown as text.
