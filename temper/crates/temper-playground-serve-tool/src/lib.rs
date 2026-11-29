@@ -57,36 +57,40 @@ fn read_head<'a>(reader: &mut impl Read, head: &'a mut [u8; HEAD_BYTES]) -> io::
     Ok(Some(head))
 }
 
-struct Host {
-    root: PathBuf,
-    headers: Vec<(String, String, String)>,
-}
-
-impl Host {
-    fn open(root: &Path) -> io::Result<Self> {
-        let root = root.canonicalize()?;
-        let text = fs::read_to_string(root.join("headers"))?;
-        let mut headers: Vec<(String, String, String)> = Vec::new();
-        for line in text.lines() {
-            let (path, field) = line.split_once(": ").expect("header path");
-            let (name, value) = field.split_once(": ").expect("header value");
-            assert!(!name.contains(['\r', '\n']) && !value.contains(['\r', '\n']));
-            headers.push((path.strip_suffix('*').expect("header wildcard").into(), name.into(), value.into()));
-        }
-        headers.sort_by_key(|(prefix, _, _)| prefix.len());
-        Ok(Self { root, headers })
+/// Read the bundle's `path-prefix*: Header-Name: value` lines and return a field lookup.
+/// A longer matching prefix overrides a field from a shorter one.
+pub fn headers(text: &str) -> impl Fn(&str) -> BTreeMap<String, String> + use<> {
+    let mut headers: Vec<(String, String, String)> = Vec::new();
+    for line in text.lines() {
+        let (path, field) = line.split_once(": ").expect("header path");
+        let (name, value) = field.split_once(": ").expect("header value");
+        assert!(!name.contains(['\r', '\n']) && !value.contains(['\r', '\n']));
+        headers.push((path.strip_suffix('*').expect("header wildcard").into(), name.into(), value.into()));
     }
-
-    fn fields(&self, path: &str) -> BTreeMap<String, String> {
+    headers.sort_by_key(|(prefix, _, _)| prefix.len());
+    move |path| {
         let mut fields = BTreeMap::new();
-        for (prefix, name, value) in &self.headers {
+        for (prefix, name, value) in &headers {
             if path.starts_with(prefix) {
                 fields.insert(name.clone(), value.clone());
             }
         }
         fields
     }
+}
 
+struct Host<F> {
+    root: PathBuf,
+    fields_for: F,
+}
+
+fn open_host(root: &Path) -> io::Result<Host<impl Fn(&str) -> BTreeMap<String, String> + use<>>> {
+    let root = root.canonicalize()?;
+    let fields_for = headers(&fs::read_to_string(root.join("headers"))?);
+    Ok(Host { root, fields_for })
+}
+
+impl<F: Fn(&str) -> BTreeMap<String, String>> Host<F> {
     fn file(&self, path: &str) -> io::Result<PathBuf> {
         // Bundle names are literal file names; refuse escaped separators and traversal too.
         if !path.starts_with('/')
@@ -111,7 +115,7 @@ impl Host {
         let mut words = text.split_whitespace();
         let method = words.next().unwrap_or("");
         let path = words.next().unwrap_or("/").split('?').next().expect("path");
-        let mut fields = self.fields(path);
+        let mut fields = (self.fields_for)(path);
         let (status, body, content_type) = if matches!(method, "GET" | "HEAD") {
             match self.file(path) {
                 Ok(file) => {
@@ -199,7 +203,7 @@ fn refuse(command: &Command, why: &str) -> ExitCode {
 }
 
 fn serve(root: &Path) -> io::Result<()> {
-    let host = Host::open(root)?;
+    let host = open_host(root)?;
     let listener = TcpListener::bind("127.0.0.1:0")?;
     println!("http://{}/", listener.local_addr()?);
     io::stdout().flush()?;
@@ -213,7 +217,7 @@ fn serve(root: &Path) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEAD_BYTES, Host, TABLE, read_head};
+    use super::{HEAD_BYTES, TABLE, open_host, read_head};
     use std::{fs, io::Read, os::unix::fs::symlink};
 
     #[test]
@@ -265,8 +269,7 @@ mod tests {
         fs::create_dir_all(scratch.path().join("out/digest")).expect("digest directory");
         fs::write(scratch.path().join("out/index.html"), b"page").expect("page");
         fs::write(scratch.path().join("out/digest/boot.js"), b"script").expect("script");
-        let headers =
-            include_str!("../../temper-playground-page/playground/headers").replace("{bundle}", "/bundle/digest");
+        let headers = include_str!("../tests/fixtures/headers").replace("{bundle}", "/bundle/digest");
         fs::write(scratch.path().join("out/headers"), headers).expect("headers");
         scratch
     }
@@ -275,14 +278,14 @@ mod tests {
     fn digest_files_and_page_routes_apply_the_headers_file() {
         let scratch = bundle();
         let root = scratch.path().join("out");
-        let host = Host::open(&root).expect("host");
+        let host = open_host(&root).expect("host");
         for (path, file, cache) in [
             ("/bundle/digest/boot.js", "digest/boot.js", FILES_CACHE),
             ("/", "index.html", PAGE_CACHE),
             ("/chats/1", "index.html", PAGE_CACHE),
         ] {
             assert_eq!(host.file(path).expect("mapped file"), root.join(file).canonicalize().expect("file"));
-            let fields = host.fields(path);
+            let fields = (host.fields_for)(path);
             assert_eq!(fields["Cache-Control"].as_bytes(), cache);
             assert!(fields["Content-Security-Policy"].contains("worker-src 'self'"));
             for (name, value) in [
@@ -301,7 +304,7 @@ mod tests {
         let scratch = bundle();
         fs::write(scratch.path().join("outside"), b"outside").expect("outside file");
         symlink(scratch.path().join("outside"), scratch.path().join("out/digest/escape")).expect("symlink");
-        let host = Host::open(&scratch.path().join("out")).expect("host");
+        let host = open_host(&scratch.path().join("out")).expect("host");
         for path in ["/bundle/../outside", "/../outside", "/bundle/%2e%2e/outside", "/bundle/digest/escape"] {
             assert_eq!(host.file(path).expect_err("outside refused").kind(), std::io::ErrorKind::PermissionDenied);
         }
