@@ -388,6 +388,7 @@ fn removal_retires_waiting_reads_and_keeps_watches_from_returning() {
         Event::Restore {
             record: Stored::Hold(Hold {
                 beside: None,
+                caught_up: None,
                 design_writers: Box::new([]),
                 name: name.clone(),
                 task: 7,

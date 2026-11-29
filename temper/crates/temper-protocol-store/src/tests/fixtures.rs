@@ -421,6 +421,7 @@ fn add_holds(name: &top::Name, rows: &mut List<(&'static str, top::Stored)>) {
             label,
             top::Stored::Hold(top::Hold {
                 beside: None,
+                caught_up: None,
                 design_writers: Box::new([]),
                 name: name.clone(),
                 task: 1,

@@ -135,6 +135,8 @@ pub struct Domain {
     pub(crate) forge_unsubscribing: Map<Token, (u64, forge::Topic)>,
     pub(crate) forge_reading:
         Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
+    pub(crate) catch_up_making: Map<u64, forge_route::way_catch_up::Target>,
+    pub(crate) catch_up_reading: Map<Token, forge_route::way_catch_up::Reading>,
     pub(crate) status_reading: Map<Token, forge_route::status_route::Reading>,
     pub(crate) next_status_owner: u32,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
@@ -757,6 +759,8 @@ impl Domain {
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
             forge_unsubscribing: Map::with_capacity(limits.fleet.calls),
             forge_reading: Map::with_capacity(limits.fleet.calls),
+            catch_up_making: Map::uncapped(),
+            catch_up_reading: Map::uncapped(),
             status_reading: Map::uncapped(),
             next_status_owner: 0,
             forge_limit_holds: Map::with_capacity(limits.tasks.tasks),
@@ -924,6 +928,8 @@ impl Domain {
             && self.forge_subscribing.is_empty()
             && self.forge_unsubscribing.is_empty()
             && self.forge_reading.is_empty()
+            && self.catch_up_reading.is_empty()
+            && self.catch_up_making.is_empty()
             && self.status_reading.is_empty()
             && self.forge.briefs_idle()
             && self.call_renders.is_empty()

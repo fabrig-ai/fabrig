@@ -285,6 +285,7 @@ impl Round {
                 },
                 task: 99,
                 writer: None,
+                caught_up: None,
                 design_writers: Box::new([]),
                 drift: None,
                 beside: None,

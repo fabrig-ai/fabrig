@@ -110,6 +110,7 @@ impl Pressure {
                     writer: Some(Writer::Run { task: WRITER, attempt: WRITER_ATTEMPT }),
                     drift: None,
                     beside: None,
+                    caught_up: None,
                     design_writers: Box::new([]),
                 },
             )

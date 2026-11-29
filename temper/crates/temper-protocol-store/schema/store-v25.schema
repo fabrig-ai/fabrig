@@ -35,7 +35,7 @@ enum DriftChange { branch: BranchDrift, pull_closed: Number, retargeted: Retarge
 record Drift { at: u64 change: DriftChange }
 record DesignWriter { task: u64 attempt: u64 rereading: bool }
 record HeadBeside { head: fixed 32 waiting: option fixed 32 }
-record Hold { beside: option HeadBeside = none name: Name task: u64 writer: option Writer design_writers: list 65536 DesignWriter drift: option Drift }
+record Hold { beside: option HeadBeside = none name: Name task: u64 writer: option Writer design_writers: list 65536 DesignWriter drift: option Drift caught_up: option fixed 32 = none }
 # 04.2: family 4, Names.
 record Names { task: u64 resources: list 1024 Name }
 # A task's kept limit hold (protocol/configuration/limit-settings.md, 6).

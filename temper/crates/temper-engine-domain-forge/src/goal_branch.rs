@@ -402,6 +402,9 @@ fn read_result(
                 emit(out, Request::Save { read_afresh: None, release: None, record: Stored::BranchHead(head) });
             }
             super::writes::accept_head(d, &pending.name, commit, out);
+            if !copy {
+                emit(out, Request::CatchUpMade { name: pending.name.clone() });
+            }
             wake(d, &pending.name, out);
             if copy {
                 copy_branch::advance(d, env, pending.task, out);
@@ -555,8 +558,12 @@ fn make(
         return;
     }
     let pending = take_making(d, owner, task);
+    let goal = is_goal(d, &pending.name);
     let hold = d.holds.get_mut(&pending.name).expect("making's hold");
     hold.writer = Some(Writer::Entry(number));
+    if goal {
+        hold.caught_up = Some(commit);
+    }
     save_hold(out, hold.clone());
     plan.admit(d, &entry, out);
     keep_entry(d, entry, Some(number), out);
@@ -796,10 +803,12 @@ pub(super) fn outcome(d: &mut Domain, number: u64, outcome: Outcome, out: &mut Q
         Outcome::Withdrawn => Some(Box::from(b"branch making withdrawn before completion".as_slice())),
         Outcome::Uncertain | Outcome::Queued => unreachable!("unsettled returned above"),
     };
-    if let Some(reason) = reason
-        && !(copy_branch::is_copy(d, &name) && d.releases.contains_key(&task))
-    {
-        failed(task, name.clone(), &reason, out);
+    if let Some(reason) = reason {
+        if !(copy_branch::is_copy(d, &name) && d.releases.contains_key(&task)) {
+            failed(task, name.clone(), &reason, out);
+        }
+    } else if is_goal(d, &name) {
+        emit(out, Request::CatchUpMade { name: name.clone() });
     }
     wake(d, &name, out);
 }

@@ -890,6 +890,8 @@ pub struct Hold {
     pub beside: Option<HeadBeside>,
     /// Last outside change requiring a person to release this hold.
     pub drift: Option<Drift>,
+    /// The base commit read at making, or most recently tried by a catch-up by way.
+    pub caught_up: Option<skein_forge::api::Commit>,
 }
 
 /// Heads ordered by containment before a late write is recorded (domain/forge/branches.md, 3).
@@ -2546,6 +2548,11 @@ pub enum Event {
         act: crate::follows::FollowAct,
         authorized: bool,
     },
+    WayCaughtUp {
+        name: Name,
+        task: u64,
+        commit: skein_forge::api::Commit,
+    },
     Follow {
         row: crate::FollowRow,
     },
@@ -3256,6 +3263,13 @@ pub enum Request {
         words: Box<[u8]>,
         findings: Box<[u8]>,
         signers: Box<[u64]>,
+    },
+    CatchUpLanding {
+        repository: skein_forge::api::Repository,
+        branch: Box<[u8]>,
+    },
+    CatchUpMade {
+        name: Name,
     },
     /// Make the tier run's task; the root answers `TierTask` or `TierRefused`.
     FollowRun {

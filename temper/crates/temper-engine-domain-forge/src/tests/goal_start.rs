@@ -28,6 +28,7 @@ fn held_goal() -> Domain {
         Event::Restore {
             record: Stored::Hold(Hold {
                 beside: None,
+                caught_up: None,
                 design_writers: Box::new([]),
                 name: name(G),
                 task: GOAL,

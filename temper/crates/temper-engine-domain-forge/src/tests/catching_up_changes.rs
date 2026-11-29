@@ -604,6 +604,7 @@ fn restored_goal(d: &mut Domain) {
             task: 7,
             writer: None,
             beside: None,
+            caught_up: None,
             design_writers: Box::new([]),
             drift: None,
         }),

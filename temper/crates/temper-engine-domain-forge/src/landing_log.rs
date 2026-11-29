@@ -62,6 +62,7 @@ pub(crate) fn landed(
         draft: change.draft.clone(),
     };
     let branch = change.base.clone();
+    out.push(Request::CatchUpLanding { repository, branch: branch.clone() });
     let mut tiers = List::with_capacity(d.landing.limits.tiers.tiers);
     for tier in crate::tiers::configured_all(d, repository) {
         let follows = match &tier.follows {

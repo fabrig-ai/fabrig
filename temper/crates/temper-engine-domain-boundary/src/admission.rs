@@ -199,7 +199,8 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::JobSuspended { .. }
             | forge::Event::SetupPerson { .. }
             | forge::Event::PlaceChosen { .. }
-            | forge::Event::Milestone { .. } => true,
+            | forge::Event::Milestone { .. }
+            | forge::Event::WayCaughtUp { .. } => true,
         },
     }
 }

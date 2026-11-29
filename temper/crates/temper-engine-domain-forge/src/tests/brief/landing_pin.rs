@@ -131,6 +131,7 @@ fn read_only_repairs_goal_runs_and_landing_prepares_name_no_pin() {
                 writer: None,
                 beside: None,
                 drift: None,
+                caught_up: None,
                 design_writers: Box::new([]),
             }),
         },

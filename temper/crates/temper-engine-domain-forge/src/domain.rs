@@ -1798,6 +1798,28 @@ impl Domain {
         self.holds.get(name)
     }
 
+    /// Held branches admitted by the branch maker, including restored ones (updates.md, 1).
+    #[must_use]
+    pub fn made_branches(&self) -> Box<[Name]> {
+        let mut names = List::with_capacity(self.holds.len());
+        for (name, hold) in &self.holds {
+            if (hold.caught_up.is_some() || goal_branch::is_goal(self, name)) && self.branch_head(name).is_some() {
+                names.push(name.clone()).expect("bounded by branch holds");
+            }
+        }
+        names.into_boxed()
+    }
+
+    /// A made branch's path, once its making no longer owns a read or write.
+    #[must_use]
+    pub fn made_branch(&self, name: &Name, limits: &Limits) -> Option<Box<[u8]>> {
+        let What::Branch(parts) = &name.what else { return None };
+        if self.branch_head(name).is_none() || goal_branch::waiting(self, name) {
+            return None;
+        }
+        crate::items::joined_branch(parts, limits.name_bytes)
+    }
+
     /// The last durable head observed for a named branch.
     #[must_use]
     pub fn branch_head(&self, name: &Name) -> Option<skein_forge::api::Commit> {
@@ -2157,6 +2179,14 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::StatusTask { project, party, task } => crate::status::task(d, env.wall, party, project, Some(task), out),
         Event::StatusRefused { project, party } => crate::status::task(d, env.wall, party, project, None, out),
         Event::StatusHeard { task, report } => crate::status::heard(d, env.wall, task, report, out),
+        Event::WayCaughtUp { name, task, commit } => {
+            if let Some(hold) = d.holds.get_mut(&name)
+                && hold.task == task
+            {
+                hold.caught_up = Some(commit);
+                save_hold(out, hold.clone());
+            }
+        }
         Event::Follow { row } => crate::follows::register(d, row, out),
         Event::TierTask { repository, tier, number, task } => {
             crate::tiers::task(d, repository, tier, number, Some(task), out);
@@ -3491,8 +3521,15 @@ fn saved_work(d: &mut Domain, env: &Env<Limits>, task: u64, branches: &[Name], o
         if !valid_name(d, &env.limits, name) || d.holds.contains_key(name) || d.holds.len() == env.limits.holds {
             continue;
         }
-        let row =
-            Hold { beside: None, design_writers: Box::new([]), name: name.clone(), task, writer: None, drift: None };
+        let row = Hold {
+            beside: None,
+            caught_up: None,
+            design_writers: Box::new([]),
+            name: name.clone(),
+            task,
+            writer: None,
+            drift: None,
+        };
         d.holds.insert(name.clone(), row.clone()).expect("saved-work hold capacity checked");
         emit(out, Request::Save { record: Stored::Hold(row), release: None, read_afresh: None });
     }
@@ -3737,12 +3774,15 @@ fn hold(
     };
     let row = match d.holds.get_mut(&resource) {
         Some(row) => {
+            if row.task != task {
+                row.caught_up = None;
+            }
             row.task = task;
             row.writer = writer;
             row.drift = drift;
             row.clone()
         }
-        None => Hold { name: resource.clone(), task, writer, design_writers, beside: None, drift },
+        None => Hold { name: resource.clone(), task, writer, design_writers, beside: None, drift, caught_up: None },
     };
     d.holds.insert(resource.clone(), row.clone()).expect("preflighted hold capacity");
     if let Some(base) = base {

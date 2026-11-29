@@ -22,7 +22,15 @@ fn resource(branch: &[u8]) -> skein_forge_client::Resource {
     skein_forge_client::Resource { repository: REPO, what: skein_forge_client::What::Branch(branch.into()) }
 }
 fn hold(branch: &[u8], task: u64) -> Hold {
-    Hold { name: name(branch), task, writer: None, design_writers: Box::new([]), beside: None, drift: None }
+    Hold {
+        name: name(branch),
+        task,
+        writer: None,
+        caught_up: None,
+        design_writers: Box::new([]),
+        beside: None,
+        drift: None,
+    }
 }
 fn release_row(task: u64) -> ReleaseRow {
     ReleaseRow {

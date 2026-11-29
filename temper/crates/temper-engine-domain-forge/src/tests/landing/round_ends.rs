@@ -1280,6 +1280,7 @@ fn another_tasks_branch_holds_cleanup_without_a_deletion() {
             name,
             task: OTHER_HOLDER,
             writer: None,
+            caught_up: None,
             design_writers: Box::new([]),
             beside: None,
             drift: None,

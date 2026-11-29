@@ -103,7 +103,15 @@ fn subscription() -> Stored {
     })
 }
 fn hold(task: u64, writer: Option<Writer>) -> Stored {
-    Stored::Hold(Hold { name: branch(), task, writer, beside: None, design_writers: Box::new([]), drift: None })
+    Stored::Hold(Hold {
+        name: branch(),
+        task,
+        writer,
+        beside: None,
+        caught_up: None,
+        design_writers: Box::new([]),
+        drift: None,
+    })
 }
 fn owner_rows() -> [Stored; 7] {
     [

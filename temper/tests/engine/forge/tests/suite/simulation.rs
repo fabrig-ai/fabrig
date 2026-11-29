@@ -1539,6 +1539,8 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::ResourceRefused { .. }
                 | top::Request::HeadRefused { .. }
                 | top::Request::FullTableFact { .. }
+                | top::Request::CatchUpLanding { .. }
+                | top::Request::CatchUpMade { .. }
                 | top::Request::LostReadFailed { .. }
                 | top::Request::MakeFailed { .. }
                 | top::Request::Outcome { .. }

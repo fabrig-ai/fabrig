@@ -52,6 +52,7 @@ fn branch_head_records_respect_capacity_and_refuse_only_new_names() {
                             writer: None,
                             drift: None,
                             beside: None,
+                            caught_up: None,
                             design_writers: Box::new([]),
                         },
                     )
@@ -226,6 +227,7 @@ fn branch_heads_free_exactly_the_unneeded_subset() {
                                     writer: None,
                                     drift: None,
                                     beside: None,
+                                    caught_up: None,
                                     design_writers: Box::new([]),
                                 },
                             )

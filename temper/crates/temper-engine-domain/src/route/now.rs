@@ -12,6 +12,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
     match now {
         core::Now::RequestRefused { request, problem } => {
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
+            forge_route::way_catch_up::make_refused(domain, env, request.raw(), &problem);
         }
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host continuations belong to the engine"),
         core::Now::SettledCallRefused { to, tool, .. } => {

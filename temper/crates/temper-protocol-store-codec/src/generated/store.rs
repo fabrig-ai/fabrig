@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x3b, 0xae, 0x5c, 0xe4, 0x21, 0x53, 0xaa, 0xb2, 0xc8, 0x1d, 0x63, 0xea, 0x66, 0x5c, 0x02, 0x8e, 0xd0, 0x1d, 0x98,
-    0x51, 0x85, 0xde, 0x9d, 0x0e, 0xce, 0x26, 0x10, 0x78, 0x7e, 0x59, 0xe9, 0xbb,
+    0x45, 0x4e, 0x6d, 0xc8, 0xa7, 0x55, 0x13, 0xa8, 0xe1, 0xf8, 0xd1, 0xc3, 0x1b, 0x3e, 0x18, 0x2c, 0x00, 0xe8, 0x63,
+    0xf1, 0x85, 0xca, 0xf3, 0x90, 0x07, 0xa8, 0xc9, 0x6d, 0x8d, 0x9e, 0x81, 0x5c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2734,6 +2734,7 @@ pub mod paths {
     pub const HOLD_WRITER: Path = Path::new("Hold.writer");
     pub const HOLD_DESIGN_WRITERS: Path = Path::new("Hold.design_writers");
     pub const HOLD_DRIFT: Path = Path::new("Hold.drift");
+    pub const HOLD_CAUGHT_UP: Path = Path::new("Hold.caught_up");
     pub const HOLD_TAIL: Path = Path::new("Hold (tail)");
     pub const NAMES_TASK: Path = Path::new("Names.task");
     pub const NAMES_RESOURCES: Path = Path::new("Names.resources");
@@ -6745,6 +6746,7 @@ pub struct Hold {
     pub writer: Option<Writer>,
     pub design_writers: List<DesignWriter>,
     pub drift: Option<Drift>,
+    pub caught_up: Option<[u8; 32]>,
 }
 
 // Record: Hold.
@@ -6760,11 +6762,13 @@ impl Hold {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, hold_design_writers), item: 6, size: size_of::<DesignWriter>() },
         skein_codec::bounds::Node::Named("Drift"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 186;
+    pub const ENCODED_AT_ZERO: u64 = 219;
 }
 
 impl Record for Hold {
@@ -6795,6 +6799,7 @@ impl Record for Hold {
         field::write(field::Optional { item: field::Nested }, &self.writer, limits, out, paths::HOLD_WRITER)?;
         field::write(field::Sequence { limit: limits.hold_design_writers.min(CEILINGS.hold_design_writers), minimum: 17, item: field::Nested }, &self.design_writers, limits, out, paths::HOLD_DESIGN_WRITERS)?;
         field::write(field::Optional { item: field::Nested }, &self.drift, limits, out, paths::HOLD_DRIFT)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.caught_up, limits, out, paths::HOLD_CAUGHT_UP)?;
         Ok(())
     }
 
@@ -6806,6 +6811,7 @@ impl Record for Hold {
             writer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLD_WRITER)?,
             design_writers: field::read(field::Sequence { limit: limits.hold_design_writers.min(CEILINGS.hold_design_writers), minimum: 17, item: field::Nested }, limits, reader, paths::HOLD_DESIGN_WRITERS)?,
             drift: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLD_DRIFT)?,
+            caught_up: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::HOLD_CAUGHT_UP)?,
         })
     }
 }

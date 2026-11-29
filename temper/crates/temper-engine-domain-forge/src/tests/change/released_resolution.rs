@@ -235,6 +235,7 @@ fn a_failed_resolutions_release_takes_the_clients_drift_baseline() {
                 task: fixtures::CHANGE,
                 writer: None,
                 beside: None,
+                caught_up: None,
                 design_writers: Box::new([]),
                 drift: None,
             }),
