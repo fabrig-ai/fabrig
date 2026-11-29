@@ -68,6 +68,7 @@ smith-domain-session.workspace = true
 smith-domain-tools.workspace = true
 
 [dev-dependencies]
+temper-docs.workspace = true
 temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
 jig-protocol-store-kit.workspace = true

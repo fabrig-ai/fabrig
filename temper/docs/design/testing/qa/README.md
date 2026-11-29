@@ -118,7 +118,8 @@ Q7's; the two kinds of place as one framework (`kinds.md`) are Q8's.
   WHY` on stderr, exit 1, with nothing recorded. The place's commands
   add their own statuses (`places.md`, 4 and 5).
 - **Its reference documents,** its arguments' and its environment's in
-  `../../cli/`, rendered from its table (`../tools.md`, 4.4).
+  `temper-qa-tool`'s `reference/`, rendered from its table
+  (`../tools.md`, 4.4).
 
 ## 3. Its home and configuration
 

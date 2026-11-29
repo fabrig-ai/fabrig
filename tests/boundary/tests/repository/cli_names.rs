@@ -1,7 +1,10 @@
 //! Declared environment names (skein/docs/foundation/cli.md, 5 and 9, check 5).
-//! Tracked UTF-8 files outside docs name only variables declared by their tree,
-//! in the set their names say. Owner-set constants are Rust
-//! constants, not variables. Every declaration is read or set outside docs.
+//! Declarations come from tracked `<tree>/<directory>/<crate>/reference/*-env.md`
+//! outside `docs/`. The use scan skips `docs/` and crate references ending in
+//! `-args.md` or `-env.md`. The remaining tracked UTF-8 files name only
+//! variables declared by their tree, in the set their names say.
+//! Owner-set constants are Rust constants, not variables. Every declaration is
+//! read or set outside the excluded documents.
 //! Each file is split into maximal ASCII words in one pass, looking each word up
 //! among the trees' prefixes and declared names (cli.md, 9, check 5).
 //! The document parser reads skein/docs/design/runtime/shell-table.md, 1.3's headings and
@@ -67,15 +70,46 @@ const EXCEPTIONS: &[Exception] = &[
     Exception { what: "SMITH_UNSET_FIXTURE", until: "smith's round" },
 ];
 
-fn document_tree(path: &str) -> Option<&str> {
+fn reference_tree<'a>(path: &'a str, suffix: &str) -> Option<&'a str> {
+    if !path.ends_with(suffix) {
+        return None;
+    }
     let parts: Vec<&str> = path.split('/').collect();
     match parts.as_slice() {
-        [tree, "docs", "design", "cli", file]
-            if TREES.iter().any(|(name, _)| name == tree) && file.ends_with("-env.md") =>
-        {
+        [tree, directory, _, "reference", _] if *directory != "docs" && TREES.iter().any(|(name, _)| name == tree) => {
             Some(tree)
         }
         _ => None,
+    }
+}
+
+fn document_tree(path: &str) -> Option<&str> {
+    reference_tree(path, "-env.md")
+}
+
+fn skip_use_scan(path: &str) -> bool {
+    path.split('/').any(|part| part == "docs")
+        || document_tree(path).is_some()
+        || reference_tree(path, "-args.md").is_some()
+}
+
+#[test]
+fn reference_document_paths() {
+    let cases = [
+        ("temper/crates/temper-box-shell/reference/temper-box-env.md", Some("temper"), true),
+        ("temper/crates/temper-box-shell/reference/temper-box-args.md", None, true),
+        ("smith/benchmarks/tasks/fixtures/01-backoff/reference/README.md", None, false),
+        ("temper/crates/temper-box-shell/reference/README.md", None, false),
+        ("temper/docs/help/reference/commands.md", None, true), // Skipped as docs, not as a crate reference.
+        ("temper/crates/temper-box-shell/src/table.rs", None, false),
+        ("temper/docs/help/reference/commands-env.md", None, true),
+        ("temper/docs/design/cli/temper-box-env.md", None, true),
+        ("temper/crates/temper-box-shell/data/reference/example-env.md", None, false),
+        ("other/crates/tool/reference/tool-env.md", None, false),
+    ];
+    for (path, tree, skipped) in cases {
+        assert_eq!(document_tree(path), tree, "declaration document: {path}");
+        assert_eq!(skip_use_scan(path), skipped, "skip use scan: {path}");
     }
 }
 
@@ -113,7 +147,7 @@ fn scan(root: &Path) -> Result<Scan, String> {
     let declared = scan.names.declared();
     let declared = declared.iter().map(String::as_str).collect();
     for path in paths {
-        if OWN.contains(&path) || path.split('/').any(|part| part == "docs") {
+        if OWN.contains(&path) || skip_use_scan(path) {
             continue;
         }
         let absolute = root.join(path);

@@ -294,5 +294,5 @@
   placeholders and says nothing. Default: so.
 - **A directory that isn't UTF-8** (`../forge/records.md`): `program_environment` carries its
   bytes as they are, and the page draws text. Default: the command isn't
-  drawn as it would run; the flags `../../../help/box.md`, section 5, shows
+  drawn as it would run; the flags `../../../../crates/temper-docs/help/box.md`, section 5, shows
   still do.

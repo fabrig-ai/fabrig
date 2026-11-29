@@ -47,11 +47,8 @@ fn defaults(model: &engine::Model, words: u32) -> settings::Defaults {
 fn reference_items(model: &engine::Model, words: u32) -> Box<[settings::Item]> {
     use jig_client::contract as c;
     let limits = temper_client_tools::limits::tools();
-    let decoded = temper_client_tools::jig::settings_file::decode(
-        include_bytes!("../../../../../../docs/examples/reference/settings.json"),
-        &limits,
-    )
-    .expect("shipped reference settings");
+    let decoded = temper_client_tools::jig::settings_file::decode(temper_docs::reference::SETTINGS.as_bytes(), &limits)
+        .expect("shipped reference settings");
     let mut items = skein_lib::List::with_capacity(2); // Charter 5's overlay and template 4.
     for item in decoded.into_boxed() {
         if item.setting == c::Setting::Charter(c::SettingNumber { number: CHARTER })

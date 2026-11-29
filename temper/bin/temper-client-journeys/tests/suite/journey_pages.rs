@@ -1,5 +1,5 @@
-//! The shipped writer script on real git (temper/docs/design/client/journey-writer.md, 7).
-//! The fake cargo starts the built writer and supplies the page printer's answer.
+//! The shipped writer command on real git (temper/docs/design/client/journey-writer.md, 7).
+//! The fake cargo supplies the page printer's answer.
 use skein_scratch::Scratch;
 use std::{
     fs,
@@ -17,9 +17,6 @@ const CARGO: &str = r"#!/usr/bin/env -S python3 -I -B
 import json, os, pathlib, sys
 root = pathlib.Path(os.environ['WRITER_FAKE'])
 package = sys.argv[sys.argv.index('-p') + 1]
-if package == 'temper-client-journeys':
-    binary = os.environ['WRITER_BINARY']
-    os.execv(binary, [binary] + sys.argv[sys.argv.index('--') + 1:])
 assert package == 'temper-client-walk', package
 with (root / 'print.log').open('a') as log:
     log.write(json.dumps({'args': sys.argv[1:], 'bundle': os.environ.get('TEMPER_INTERNAL_BUNDLE')}) + '\n')
@@ -80,7 +77,7 @@ impl Repositories {
 
     #[expect(clippy::disallowed_methods, reason = "cli C4: PATH, through temper's test table once it exists")]
     fn command(&self, program: &str, directory: &Path) -> Command {
-        let path = std::env::var_os("PATH").expect("git, sh and python3 on PATH");
+        let path = std::env::var_os("PATH").expect("git and python3 on PATH");
         let mut paths = vec![self.scratch.path().join("bin")];
         paths.extend(std::env::split_paths(&path));
         let mut command = Command::new(program);
@@ -89,7 +86,6 @@ impl Repositories {
             .env_clear()
             .env("PATH", std::env::join_paths(paths).expect("fake neighbours first"))
             .env("WRITER_FAKE", self.scratch.path())
-            .env("WRITER_BINARY", env!("CARGO_BIN_EXE_temper-client-journeys"))
             .env("HOME", self.scratch.path().join("home"))
             .env("XDG_CONFIG_HOME", self.scratch.path().join("home"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -134,8 +130,12 @@ impl Repositories {
     }
 
     fn run(&self, arguments: &[&str], status: i32) -> Output {
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/journey-pages.sh");
-        let output = self.command("sh", &self.person).arg(script).args(arguments).output().expect("writer's run");
+        let output = self
+            .command(env!("CARGO_BIN_EXE_temper-client-journeys"), &self.person)
+            .arg("writer")
+            .args(arguments)
+            .output()
+            .expect("writer's run");
         assert_eq!(
             output.status.code(),
             Some(status),

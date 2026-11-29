@@ -505,29 +505,7 @@ fn each_row_says_what_it_does_and_prints() {
 
 #[test]
 fn the_project_reference_is_what_the_table_renders() {
-    let mut project = None;
-    for group in table::GROUPS {
-        if group.name == b"project" {
-            project = Some(group);
-            break;
-        }
-    }
-    let group = project.expect("project group");
-    let mut measured = skein_lib::Writer::new(temper_docs::PAGE_BYTES);
-    crate::help::reference(group, &mut measured).expect("project reference fits");
-    let mut out = skein_lib::Writer::new(measured.written());
-    crate::help::reference(group, &mut out).expect("project reference measured");
-    let rendered = out.finish();
-    let path = std::path::Path::new("../../docs/help/reference/ctl-project.md");
-    let write = temper_test_env::rewrite();
-    if write {
-        std::fs::write(path, &rendered).expect("write project reference");
-    }
-    assert_eq!(
-        std::fs::read(path).expect("project reference"),
-        rendered.as_ref(),
-        "regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
-    );
+    reference_matches(b"project", b"ctl-project");
 }
 
 #[test]
@@ -585,6 +563,7 @@ mod reference {
         super::reference_matches(b"charter", b"ctl-charter");
     }
 }
+#[expect(clippy::disallowed_methods, reason = "the test prints the rendered Markdown on a mismatch")]
 fn reference_matches(group_name: &[u8], page_name: &[u8]) {
     let mut group = None;
     for candidate in table::GROUPS {
@@ -600,14 +579,18 @@ fn reference_matches(group_name: &[u8], page_name: &[u8]) {
     crate::help::reference(group, &mut out).expect("reference measured");
     let rendered = out.finish();
     let page = temper_docs::find(page_name).expect("reference page");
-    let write = temper_test_env::rewrite();
-    if write {
-        let path = std::path::Path::new("../../docs/help/reference").join(page.name).with_extension("md");
+    if temper_test_env::rewrite() {
+        let path = std::path::Path::new("../temper-docs/help/reference").join(page.name).with_extension("md");
         std::fs::write(path, &rendered).expect("write group reference");
         return;
     }
-    let page = temper_docs::find(page_name).expect("reference page");
-    assert_eq!(page.text.as_bytes(), rendered.as_ref(), "{}: the lead updates the reference page", page.name);
+    assert_eq!(
+        page.text.as_bytes(),
+        rendered.as_ref(),
+        "{} should be:\n{}\nregenerate with SKEIN_CODEGEN_WRITE=1 and this test",
+        page.name,
+        core::str::from_utf8(&rendered).expect("reference UTF-8")
+    );
 }
 
 #[test]

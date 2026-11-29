@@ -21,9 +21,10 @@ use temper_client_domain::{
     pages::Act,
 };
 
-/// "Run temper on a server" (temper/docs/help/server.md), on GitHub: the
+/// "Run temper on a server" (temper/crates/temper-docs/help/server.md), on GitHub: the
 /// browser serves no help pages (the look request welcome-forgejo-card).
-pub(crate) const DEPLOYMENT: &[u8] = b"https://github.com/fabrig-ai/fabrig/blob/main/temper/docs/help/server.md";
+pub(crate) const DEPLOYMENT: &[u8] =
+    b"https://github.com/fabrig-ai/fabrig/blob/main/temper/crates/temper-docs/help/server.md";
 
 #[derive(Clone, Copy)]
 pub(crate) enum Place {

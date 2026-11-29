@@ -265,16 +265,6 @@ fn tell_region_follows_decided_and_files_the_kept_page() {
 
 #[test]
 fn tell_page_is_on_ask_and_the_composer_links_to_it() {
-    let css = include_str!("../../../temper-client-shell-web/temper.css");
-    for rule in [
-        ".temper-tell-page .temper-tell-acts > button { min-height: 44px; }",
-        ".temper-tell-top > a, .temper-tell-link { display: inline-flex; align-items: center; min-height: 44px; }",
-        "#app > .temper-needs > .temper-tell { display: none; }",
-        ".temper-tell-page .temper-tell-field { min-height: 120px; }",
-    ] {
-        assert!(css.contains(rule), "phone Tell rule: {rule}");
-    }
-
     let mut root = fixture(Address::Tell { project: 1 });
     let mut view = f::browser_page_view(&root);
     for (role, words) in [

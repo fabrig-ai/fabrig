@@ -39,12 +39,12 @@ Draft, 2026-11-18, from the user's words that day: "start the template numbers d
 - **A deployment's own item is one at a number where this build has no stock item.** Below 33 it's refused:
   - **at a set:** "template 9 is among the stock's numbers, 1 to 32; your own templates take 33 to 64";
   - **at a proposal's decision,** the same way;
-  - **at a start,** as the start refuses any stored setting out of shape, naming each such item. `temper-engine upgrade --check` and `temper-box upgrade --check` (`../cli/temper-engine-args.md`) say so before a redeploy.
+  - **at a start,** as the start refuses any stored setting out of shape, naming each such item. `temper-engine upgrade --check` and `temper-box upgrade --check` (`temper/crates/temper-engine-shell/reference/temper-engine-args.md`) say so before a redeploy.
 - **Past 64** it's refused as past the kind's numbers.
 - **Not refused:** a removal at such a number, which offers nothing.
 - **A change of a stock item stays at its number.** Setting, removing or resetting a number where the stock has an item works as today, whatever its number.
 - **jig keeps the rule.** It's jig's settings mechanism, for its core kinds, with the line a constant of jig's. temper's companion kinds follow their items.
-- **Help and Ask temper say it.** `../../help/template.md` and `../../help/charter.md` say that a deployment's own items take 33 to 64. Ask temper proposes the lowest free number from 33 for a new template, charter or policy. A model keeps taking the highest free number.
+- **Help and Ask temper say it.** `../../../crates/temper-docs/help/template.md` and `../../../crates/temper-docs/help/charter.md` say that a deployment's own items take 33 to 64. Ask temper proposes the lowest free number from 33 for a new template, charter or policy. A model keeps taking the highest free number.
 
 ## 5. What's stored already
 

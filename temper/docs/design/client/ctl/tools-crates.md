@@ -158,8 +158,8 @@ builds already holds.
 ### 4.3 Data and paths
 
 - **temper's tests read files by path from their package's directory,** which doesn't move:
-  `src/tests/golden/`, `src/tests/fixtures/overlays/`, the help reference under `temper/docs/help/`
-  and the reference settings under `temper/docs/examples/`. Each stays as it is.
+  `src/tests/golden/`, `src/tests/fixtures/overlays/`, and the help reference under
+  `temper/docs/help/` stay where they are. The reference settings come from `temper_docs::reference`.
 - **`.config/fixture-readers.toml`** keeps `temper-client-tools`' entry. jig's part has no
   `src/tests/fixtures/` directory, so no entry of its own.
 

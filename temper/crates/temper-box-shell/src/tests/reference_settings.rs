@@ -43,7 +43,7 @@ fn documents(documents: &List<CharterDocument>) {
 
 #[test]
 fn the_reference_settings_file_decodes() {
-    let source = include_bytes!("../../../../docs/examples/reference/settings.json");
+    let source = temper_docs::reference::SETTINGS.as_bytes();
     let items = settings_form::file::decode(source, &temper_client_tools::limits::form())
         .expect("the reference decodes as a ctl settings file");
     assert_eq!(items.len(), ITEMS);
@@ -120,11 +120,9 @@ fn the_reference_settings_file_decodes() {
 
 #[test]
 fn the_reference_settings_fit_the_reference_profile() {
-    let items = settings_form::file::decode(
-        include_bytes!("../../../../docs/examples/reference/settings.json"),
-        &temper_client_tools::limits::form(),
-    )
-    .expect("reference settings");
+    let items =
+        settings_form::file::decode(temper_docs::reference::SETTINGS.as_bytes(), &temper_client_tools::limits::form())
+            .expect("reference settings");
     let engine = reference_engine(true);
     let limits = &engine.limits.core.tasks;
     let stock = temper_service::stock::with_models(engine.llm.models.clone(), limits.result_bytes);
@@ -157,8 +155,7 @@ fn the_reference_charters_fit_a_stock_worker_and_the_run_bound() {
     use jig_domain_fleet::{CharterNeeds, HostKind, ModelNeed, Needs, Version};
 
     let room: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../docs/examples/reference/room.json"))
-            .expect("reference room");
+        serde_json::from_slice(temper_docs::reference::ROOM.as_bytes()).expect("reference room");
     let run_bytes = 65_536_u64;
     let bounds = reference_worker_bounds(&room["agent"]);
     let engine = reference_engine(false);
@@ -239,11 +236,9 @@ fn reference_worker_bounds(room: &serde_json::Value) -> jig_domain_link::Bounds 
 #[test]
 fn the_reference_sets_main_and_goal_branch_landing_rules() {
     use temper_engine_domain_forge::{GateLast, settings};
-    let items = settings_form::file::decode(
-        include_bytes!("../../../../docs/examples/reference/settings.json"),
-        &temper_client_tools::limits::form(),
-    )
-    .expect("reference settings");
+    let items =
+        settings_form::file::decode(temper_docs::reference::SETTINGS.as_bytes(), &temper_client_tools::limits::form())
+            .expect("reference settings");
     for (number, last, checks) in
         [(1, GateLast::Exact(b"main".as_slice().into()), true), (2, GateLast::Open(b"temper".as_slice().into()), false)]
     {
@@ -271,7 +266,7 @@ fn the_reference_sets_main_and_goal_branch_landing_rules() {
 
 fn reference_engine(reference: bool) -> jig_protocol_config::Engine {
     let owned: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../docs/examples/owned.json")).expect("owned JSON");
+        serde_json::from_slice(temper_service_core::startup::OWNED.as_bytes()).expect("owned JSON");
     let engine = owned["engine"].clone();
     let stock = temper_service::limits::stock();
     let (mut base, _own) =
@@ -444,9 +439,7 @@ fn check_reference_delegation(mut engine: jig_protocol_config::Engine) {
 
 #[test]
 fn init_limits_hold_reference_delegation() {
-    for bytes in
-        [&temper_config_shell::init_document(true), include_bytes!("../../../../docs/examples/owned.json").as_slice()]
-    {
+    for bytes in [&temper_config_shell::init_document(true), temper_service_core::startup::OWNED.as_bytes()] {
         let document: serde_json::Value = serde_json::from_slice(bytes).expect("shipped configuration JSON");
         assert!(document["engine"].get("limits").is_none());
     }
@@ -457,11 +450,9 @@ fn init_limits_hold_reference_delegation() {
 fn the_reference_project_file_shows_its_goals_and_lands_main_alone() {
     use temper_engine_domain_forge::{GateLast, settings};
 
-    let items = settings_form::file::decode(
-        include_bytes!("../../../../docs/examples/reference/project.json"),
-        &temper_client_tools::limits::form(),
-    )
-    .expect("reference project settings");
+    let items =
+        settings_form::file::decode(temper_docs::reference::PROJECT.as_bytes(), &temper_client_tools::limits::form())
+            .expect("reference project settings");
     assert_eq!(items.len(), 2);
     assert_eq!(
         items.get(0).expect("project ways first").setting,
@@ -566,7 +557,7 @@ fn the_stock_settings_document_decodes_in_every_client() {
 
 #[test]
 fn the_reference_has_no_foreman() {
-    let source = include_bytes!("../../../../docs/examples/reference/settings.json");
+    let source = temper_docs::reference::SETTINGS.as_bytes();
     assert!(bytes::find(source, b"foreman").is_none());
     let items = settings_form::file::decode(source, &temper_client_tools::limits::form()).expect("reference settings");
     assert!(!items.iter().any(|item| item.setting == Setting::Charter(SettingNumber { number: 6 })));

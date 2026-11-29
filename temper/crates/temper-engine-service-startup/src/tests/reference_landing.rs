@@ -1,5 +1,4 @@
 //! Reference landing settings (temper/docs/design/protocol/configuration/reference.md).
-#![expect(clippy::disallowed_macros, reason = "the reference settings are compiled into their reader regression")]
 use super::fixtures;
 use crate::startup::{Problems, application, lines};
 use jig_protocol_config::{self as config, read};
@@ -13,11 +12,8 @@ use temper_engine_domain_forge::{GateLast, settings};
 fn the_reference_landing_settings_decode() {
     // protocol/configuration/reference.md: main and goal branches.
     const RULES: usize = 2;
-    let items = file::decode(
-        include_bytes!("../../../../docs/examples/reference/settings.json"),
-        &temper_client_tools::limits::form(),
-    )
-    .expect("reference settings file");
+    let items = file::decode(temper_docs::reference::SETTINGS.as_bytes(), &temper_client_tools::limits::form())
+        .expect("reference settings file");
     let mut rules = 0;
     for item in &items {
         if let Setting::Application { kind, scope, number } = item.setting {
@@ -56,11 +52,8 @@ fn the_reference_landing_settings_decode() {
 
 #[test]
 fn the_reference_landing_settings_are_project_kinds() {
-    let items = file::decode(
-        include_bytes!("../../../../docs/examples/reference/landing.json"),
-        &temper_client_tools::limits::form(),
-    )
-    .expect("landing settings file");
+    let items = file::decode(temper_docs::reference::LANDING.as_bytes(), &temper_client_tools::limits::form())
+        .expect("landing settings file");
     assert_eq!(items.len(), 2);
     for (item, kind) in items.iter().zip([4, 5]) {
         assert_eq!(item.setting, Setting::Application { kind, scope: 1, number: 1 });

@@ -12,7 +12,7 @@ BASELINES = {f'{tree}/scripts/old-forms.txt'
              for tree in ('skein', 'smith', 'jig', 'temper', 'hearth')}
 ROW = re.compile(rb'(\S+)([ \t]+)([0-9]+)([ \t]*(?:\r?\n)?)')
 RECORDINGS = {
-    'temper/tests/playground/tests/fixtures/story-a.log': (
+    'temper/crates/temper-playground/stories/a/story-a.log': (
         'temper/tests/playground/tests/suite/walk.rs',
         ['cargo', 'nextest', 'run', '-p', 'temper-playground-world', '--test', 'suite',
          '-E', 'test(=walk::story_a_walks_from_the_welcome_to_the_csv_change_landed)']),
@@ -149,8 +149,9 @@ def regenerate(repository, path, stages, conflicts):
     previous = target.read_bytes()
     mode = target.stat().st_mode
     try:
-        # Require a fresh output: success without writing cannot settle a file.
-        target.unlink()
+        # The walk's build embeds this file. Leave it empty so the build can run
+        # but success without a write still cannot settle the conflict.
+        target.write_bytes(b'')
         subprocess.run(command, cwd=repository, check=True, stdin=subprocess.DEVNULL,
                        env={**os.environ, 'SKEIN_CODEGEN_WRITE': '1', 'TEMPER_INTERNAL_BUNDLE': 'none'})
         if target.is_symlink() or not target.is_file():

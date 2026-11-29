@@ -1,15 +1,15 @@
 # The reference's settings
 
 `settings.json`, `room.json`, `landing.json` and `project.json` are the
-reference's profile (`../../design/protocol/configuration/reference.md`), applied
+reference's profile (`../../../docs/design/protocol/configuration/reference.md`), applied
 over the stock as `temper help configure` says. They stay out of the binary:
 what a deployment runs until an owner applies them is the stock, and the
 Ask temper chat derives the reference from its description
-(`../../design/draft/configuring.md`, 8.1). What follows stays out of it too.
+(`../../../docs/design/draft/configuring.md`, 8.1). What follows stays out of it too.
 
 The engine's and application's limit figures are `limits` and `temper-limits`
 settings over the stock, not deployment-document members
-(`../../design/protocol/configuration/limit-settings.md`, 2 and 8). The
+(`../../../docs/design/protocol/configuration/limit-settings.md`, 2 and 8). The
 reference's in-process checks supply them typed through
 `temper-limits-fixtures::reference_over`; the document fragment `limits.json`
 is not part of this profile. A change's question bound,
@@ -27,12 +27,12 @@ of the box unit's PATH and the runner's path. An interactive shell's Python or g
 user's tool directory alone is insufficient. The job runs from its
 workspace root, its repository under its own name; `request.json` and
 `TEMPER_JOB` are absolute paths when the process runs
-(`../../design/protocol/tooling.md`, 2 and 4.1).
+(`../../../docs/design/protocol/tooling.md`, 2 and 4.1).
 
 ## A call's room
 
 The reference takes a payload of 63,740 bytes and output of 48,000 tokens,
-the fallback in `../../design/protocol/configuration/settings-output.md`, 1. Its agent's
+the fallback in `../../../docs/design/protocol/configuration/settings-output.md`, 1. Its agent's
 measured largest turn is 18,431,842 bytes. The stock derives its carriers
 from that turn and payload; `room.json` holds only the agent's and worker's
 figures, not engine or application overrides.

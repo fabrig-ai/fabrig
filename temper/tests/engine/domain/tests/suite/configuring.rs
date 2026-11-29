@@ -2056,8 +2056,7 @@ fn assert_submitted_settings(world: &mut World, run: &engine::Assignment, settin
 fn reference_settings(world: &mut World, run: &engine::Assignment) -> serde_json::Value {
     use serde_json::json;
     let reference: serde_json::Value =
-        serde_json::from_str(include_str!("../../../../../docs/examples/reference/settings.json"))
-            .expect("reference settings");
+        serde_json::from_str(temper_docs::reference::SETTINGS).expect("reference settings");
     let mut items = Vec::new();
     for (at, item) in reference["items"].as_array().expect("reference items").iter().enumerate() {
         if item["setting"]["kind"] == "charter" {

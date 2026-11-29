@@ -11,10 +11,7 @@ use std::{
 
 use skein_scratch::{Scratch, paths};
 
-const FIXTURE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../crates/temper-client-journeys-tool/src/look_git_lists.tsv"
-));
+const FIXTURE: &str = include_str!("../../src/look_git_lists.tsv");
 
 type Arguments = Vec<Box<[u8]>>;
 

@@ -83,8 +83,8 @@ desktop browsers are well supported (the user, 10-26).
 
 | Crate | Where | What |
 |---|---|---|
-| `temper-playground` | `crates/` | the world's composition and its stories' documents; on wasm32, the worker's start |
-| `temper-playground-page` | `crates/` | the page's entry, a `cdylib` for wasm32 with a bundle of its own: skein's worker platform for the shipped shell's loop, the starter, the frame, the failure page and the page's files (`index.html`, `playground.css`, `headers`) (section 6; `client/web/shell.md`, 1) |
+| `temper-playground` | `crates/` | the world's composition and its stories' documents, with story A's kept log beside them (section 9); on wasm32, the worker's start |
+| `temper-playground-page` | `crates/` | the page's entry, a `cdylib` for wasm32 with a bundle of its own: skein's worker platform for the shipped shell's loop, the starter, the frame with each story's description, the failure page and the page's files (`index.html`, `playground.css`, `headers`) (section 6; `client/web/shell.md`, 1) |
 | `temper-fake-git-hosted` | `crates/` | moved from `testing/`, its fixtures staying with the tests: the fake git program the world hosts ships in it; what the composition takes from `tests/fake-checkout` moves to it too |
 | `temper-playground-world` | `tests/playground` | the stories walked natively, through the client's host (section 9) |
 
@@ -159,7 +159,16 @@ desktop browsers are well supported (the user, 10-26).
   its own (`protocol/setup/playground.md`), which hold the scripts and the
   seeded repositories with their files, CI and cues; its pace; and a
   description of what the visitor is expected to do, which the frame
-  shows.
+  shows. The description is the frame's, kept in
+  `temper-playground-page` beside the story's name, since the page links
+  no world; the rest is `temper-playground`'s, in its `stories/`, under
+  the story's name.
+- **Exported for the tests that read them:** `temper_playground::stories`
+  gives each story's documents (`stories::A`), and story A's model
+  catalogue and kept log as consts of their own (section 9), so that a
+  const is linked only where it is used and the log stays out of the
+  worker's module. Another package reads them through this API, never
+  by path (`draft/own-files.md`, 2).
 - **Its pace** is the fakes' latencies, which their documents gain: the
   fake LLM's before each reply's pieces, the fake forge's CI's before
   its verdict, each a fixed duration, so that a delegate's phases show
@@ -326,9 +335,11 @@ delegate's phases; the frame's speed changes how long the person waits
 - **The wasm32 builds,** in the gate: `temper-playground`, and the web
   shell with `playground`, with clippy's lints as errors for
   `wasm32-unknown-unknown`.
-- **A log replayed:** a session log of story A, kept as a fixture,
-  replays natively under the one-process world's referee to the same
-  end. A change that makes it differ is a new log, recorded again, or a
+- **A log replayed:** a session log of story A, kept beside the story in
+  `temper-playground` (`stories/a/story-a.log`) and exported with it
+  (5.1), replays natively under the one-process world's referee to the same
+  end. `temper-playground-world`'s walk writes it there when asked to
+  record. A change that makes it differ is a new log, recorded again, or a
   finding.
 - **Clear of its byte bounds, in the gate:** story A's kept log replays
   natively the same over its deployment with each byte bound it

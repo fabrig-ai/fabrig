@@ -32,8 +32,9 @@ shrink (section 9). The reasons are the user's, of 2026-11-08
 - **One help:** `-h`, `--help` and `help` print the same page of public
   commands, flags and variables, in the same format for every binary
   (section 7).
-- **The reference:** `<tree>/docs/design/cli/`, generated from the
-  tables and checked against them (section 8).
+- **The reference:** each binary's `<binary>-args.md` and
+  `<binary>-env.md`, in its table's crate, under `reference/`,
+  generated from the table and checked against it there (section 8).
 - **Checked by code:** the layout, `main.rs`'s size, no features,
   environment access, declared names, the generated documents and help
   (section 9).
@@ -298,28 +299,48 @@ pages.
 
 ## 8. The reference documents
 
-- **Under `<tree>/docs/design/cli/`:**
-  - for each binary, `<binary>-args.md` (its commands, arguments and
-    flags) and `<binary>-env.md` (the variables it alone reads or sets);
-  - `<tree>/docs/design/cli/common-env.md`, for the variables two or
-    more of the tree's binaries read, the host's among them;
-  - `<tree>/docs/design/cli/test-env.md`, for the test set, from the tree's test table: one
-    table in its test-support crate, through which tests read them.
+- **Beside the table they come from,** in the directory of the crate
+  that holds it, under `reference/`, so that a package reads only its
+  own files (`temper/docs/design/draft/own-files.md`, 2 and 3.5, the
+  user's choice of 2026-11-29). The file names say the binary, since a
+  crate's name needn't be its binary's:
+  - for each binary, `<crate>/reference/<binary>-args.md` (its
+    commands, arguments and flags) and `<crate>/reference/<binary>-env.md`
+    (every variable it reads or sets, those other binaries of its tree
+    read too and the host's among them);
+  - `<crate>/reference/test-env.md`, for the test set, from the tree's
+    test table: one table in its test-support crate, through which tests
+    read them, the document in that crate.
     - temper's is `temper-test-env`'s
       (`temper/docs/design/cli/README.md`, 11.1);
     - skein's is the world harness's, `skein_world::test_env::TESTS`,
-      a `TestTable` whose tree is `skein`. It holds the fuzzy sweeps'
-      two variables (`../design/testing/sweeps.md`, 4.3), and skein's
-      round brings the rest of skein's test set into it. Its document
-      is checked and rewritten in `skein-world`'s own tests;
+      a `TestTable` whose tree is `skein`, its document in
+      `skein-world`. It holds the fuzzy sweeps' two variables
+      (`../design/testing/sweeps.md`, 4.3), and skein's round brings the
+      rest of skein's test set into it;
     - the other trees' come with their rounds.
-- **Each is generated from the tables:** public entries first, then
+  - A tree whose binaries have no table yet keeps its hand-written
+    environment document the same way, in the crate that reads or sets
+    what it lists: smith's, `smith-env.md`, naming `SMITH_CHECK_RESULTS`,
+    is in `smith-protocol-machine`, which sets it, until smith's round.
+- **No common page.** A variable that several of a tree's binaries read
+  is in each one's environment document, rendered from that binary's
+  table alone, so that each document depends on its own table and is
+  checked in its own crate. A shared page would need every table of the
+  tree, and with it each binary's document, which leaves out what the
+  page holds, so the binaries' documents would be checked outside their
+  crates. It is the smaller of the two ways
+  `temper/docs/design/draft/own-files.md`, 10 offers, which the user
+  asked for, 2026-11-29.
+- **Each is generated from its table:** public entries first, then
   "Internal", each with its set, form, default, line and notes. A test
-  checks each byte for byte, and the tree's rewrite switch rewrites
-  them, as it does the tree's other generated pages. A change to an
-  entry changes its document in the same commit.
+  in the table's crate checks each byte for byte, reading it from the
+  crate's own directory, and the tree's rewrite switch rewrites it
+  there, as it does the tree's other generated pages. A change to an
+  entry changes its document in the same commit. No test reads a
+  reference under a `docs/` directory.
 - **They're the contract** for what they list. Design documents cite
-  them rather than restate the names.
+  them, by their path in the crate, rather than restate the names.
 
 ## 9. The checks
 
@@ -348,9 +369,14 @@ otherwise.
    that removes it. smith's own clippy configurations, outside
    `tools/lints/`, take the rule in smith's round.
 5. **Declared names:** every token `<TREE>_[A-Z0-9_]+` in the tracked
-   files outside a `docs/` directory (code, scripts, manifests and CI)
-   is declared in a table or in the test set's document, in the set its
-   name says. Every declared variable is read or set somewhere.
+   files outside a `docs/` directory (code, scripts, manifests and CI),
+   but the reference documents of section 8, is declared in a table or
+   in the test set's document, in the set its name says. Every declared
+   variable is read or set somewhere. The declarations it reads are the
+   environment documents of section 8, each tracked
+   `<tree>/<directory>/<crate>/reference/<name>-env.md` outside `docs/`;
+   a reference document, `-args.md` or `-env.md` there, is no read or
+   set of what it names, as a design document is none.
    Made-up names in tests' data take no tree's prefix, so the check
    needs no exclusion for them. The tokens `SKEIN_SET`,
    `SMITH_SET`, `JIG_STORE_SET` and `JIG_SET` name owner sets, Rust
@@ -362,7 +388,8 @@ otherwise.
    up among the trees' prefixes and the declared names: its cost grows
    with the tree's bytes, not with the bytes times the names declared.
 6. **Documents:** each binary's generated documents match its table, in
-   the tests of the crate that holds it.
+   the tests of the crate that holds it, read from that crate's
+   `reference/` (section 8).
 7. **Help,** in each binary's step tests:
    - `-h`, `--help` and `help` print the same page, listing exactly the
      public entries;

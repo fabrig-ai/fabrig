@@ -1,4 +1,5 @@
 //! The client host on every target and the browser's shell on wasm32.
+//! The gallery uses this shell's bundle assets (temper/docs/design/client/web/gallery.md, 1).
 #![forbid(unsafe_code)]
 #[cfg(target_arch = "wasm32")]
 use jig_client_shell_web::{adapter, sign_in};
@@ -28,6 +29,14 @@ mod push;
 pub mod records;
 #[cfg(any(target_arch = "wasm32", test))]
 mod reload;
+
+/// Path to the browser bundle's first stylesheet.
+pub const MAIN_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/temper.css");
+/// Path to the browser bundle's second stylesheet.
+pub const TASK_PAGES_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/task-pages.css");
+/// Path to the browser bundle's files directory.
+pub const FILES_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/files");
+
 /// The frame's reports (temper/docs/design/playground.md, 6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {

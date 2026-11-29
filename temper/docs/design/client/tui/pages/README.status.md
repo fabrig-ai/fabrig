@@ -6,7 +6,7 @@
   change 3434].
 - **Not yet:** 2, *`/quit`*: the commands reference's notes for bare
   `temper` (`temper-shell`'s `rows.rs`, printed into
-  `../../../../help/reference/commands.md` and held by `temper-box-shell`'s
+  `../../../../../crates/temper-docs/help/reference/commands.md` and held by `temper-box-shell`'s
   `tests/help.rs`) say "`/exit` or Ctrl+C closes it", where
   `temper help tui` and the TUI's list name `/quit`.
 - **Not yet:** 2, *`/tell`*: its `about`, the screen, so that a word told

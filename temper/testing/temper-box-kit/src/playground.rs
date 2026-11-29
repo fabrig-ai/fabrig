@@ -18,8 +18,7 @@ enum Page {
 /// Story A's shipped deployment document, before the story applies any settings.
 #[must_use]
 pub fn story_a_document() -> serde_json::Value {
-    serde_json::from_slice(include_bytes!("../../../crates/temper-playground/stories/a/deployment.json"))
-        .expect("story A deployment")
+    serde_json::from_slice(temper_playground::stories::A.deployment).expect("story A deployment")
 }
 
 struct Judge {

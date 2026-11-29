@@ -4,10 +4,9 @@ use core::net::SocketAddr;
 use skein_lib::Wall;
 use temper_fake::{credential, forge, llm};
 
-/// A deployment, its scripted neighbours and the visitor's description.
+/// A deployment and its scripted neighbours.
 pub struct Story {
     pub name: &'static str,
-    pub description: &'static str,
     pub deployment: &'static [u8],
     pub llm: &'static [u8],
     pub forge: &'static [u8],
@@ -16,7 +15,6 @@ pub struct Story {
 /// The box's three suggested requests, paced for the browser.
 pub const A: Story = Story {
     name: "a",
-    description: include_str!("../stories/a/description.txt"),
     // The closer procedure and close job give the story seventeen authority executor places.
     // Its task executor places hold the same eighteen-kind stock delegation.
     // Two added 8-byte executor places make its largest stock chat payload 1,117 bytes.
@@ -24,6 +22,12 @@ pub const A: Story = Story {
     llm: include_bytes!("../stories/a/llm.json"),
     forge: include_bytes!("../stories/a/forge.json"),
 };
+
+/// Story A's model catalogue.
+pub const A_CATALOGUE: &[u8] = include_bytes!("../stories/a/catalogue.json");
+
+/// Story A's kept session log. Separate from `Story` so the worker does not link it.
+pub const A_RECORDING: &[u8] = include_bytes!("../stories/a/story-a.log");
 
 /// Stories offered by the playground's frame.
 #[must_use]
