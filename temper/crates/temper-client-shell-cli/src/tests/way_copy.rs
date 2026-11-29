@@ -300,5 +300,5 @@ fn judge(case: &Case) -> Verdict {
         bytes: Some(u64::from(FILE_BYTES)),
         parts: 4,
     });
-    reading.judge(Home::Here, &DeploymentCharters { offered: Box::new(offered), limit: CHARTER_FILES })
+    reading.judge(Home::Here, &DeploymentCharters { reviewer: None, offered: Box::new(offered), limit: CHARTER_FILES })
 }

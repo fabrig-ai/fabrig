@@ -418,6 +418,37 @@ fn a_settings_decision_replaces_the_forges_deployment_charters() {
 }
 
 #[test]
+fn a_settings_decision_updates_the_forges_floor_review_words() {
+    use temper_engine_domain_forge::{FloorReviewer, settings as forge};
+    const NAME: &[u8] = b"reviewer";
+    const INSTRUCTIONS: &[u8] = b"Check that the change meets its brief.";
+    let mut config = resume_fixture::config(7);
+    config.core.defaults.charters = Box::new([deployment_charter(NAME)]);
+    config.kinds_stock = Box::new([forge::Stock {
+        kind: 3,
+        scope: 0,
+        number: 2, // kind 3's floor review slot
+        value: forge::SizedValue { value: forge::Value::Charter(CHARTER), size: 8 },
+    }]);
+    let (mut root, env) = owner_root_with_config(config, &resume_fixture::limits());
+    let mut charter = deployment_charter(NAME);
+    charter.policy.instructions = INSTRUCTIONS.into();
+    let part = core::CharterPart {
+        on: jig_domain_tasks::Reasons::FIRST,
+        instructions: b"Review the design too.".as_slice().into(),
+    };
+    charter.parts = Box::new([part.clone()]);
+    let items =
+        Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Charter(Box::new(charter))) }]);
+    let reply = settled(&mut root, &env, with_items(change(), items));
+    assert_eq!(
+        root.forge.deployment_charters().reviewer,
+        Some(FloorReviewer { name: Some(NAME.into()), instructions: INSTRUCTIONS.into(), parts: Box::new([part]) }),
+        "settings decision: {reply:?}"
+    );
+}
+
+#[test]
 fn the_forge_has_restored_deployment_charters_before_its_first_read() {
     use super::resume::{repository, restored_start_store};
     use resume_fixture::Until;
@@ -529,7 +560,7 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
             let mut limits = env.limits;
             limits.journal.run_bytes = run_bytes;
             limits.tasks.charter_parts = PARTS;
-            let deployment = crate::deployment_charters::snapshot(core, &limits, &host);
+            let deployment = crate::deployment_charters::snapshot(core, CHARTER, &limits, &host);
             let offered = &deployment.offered[0];
             assert_eq!(
                 (offered.bytes, offered.parts),

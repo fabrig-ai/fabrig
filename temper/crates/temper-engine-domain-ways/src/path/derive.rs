@@ -114,12 +114,19 @@ impl Segment {
 struct Drawing {
     stops: List<Stop>,
     repaired: bool,
+    draw: bool,
     stop_limit: usize, // room set aside for bars yet to be drawn
+    count: usize,
 }
 
 impl Drawing {
     fn push(&mut self, stop: Stop) {
-        if self.stops.as_slice().len() < self.stop_limit {
+        self.count = self.count.saturating_add(1);
+        self.keep(stop);
+    }
+
+    fn keep(&mut self, stop: Stop) {
+        if self.draw && self.stops.as_slice().len() < self.stop_limit {
             self.stops.push(stop).expect("stops before reserved bars");
         }
     }
@@ -260,7 +267,7 @@ impl Drawing {
             preceding.truncate(u32::try_from(keep).expect("path stop bound fits u32"));
             let landing = core::mem::replace(&mut self.stops, preceding);
             for stop in landing.into_boxed() {
-                self.push(stop);
+                self.keep(stop);
             }
         }
         if let Some(charter) = close_charter {
@@ -628,13 +635,19 @@ fn draft() -> Stop {
     stop(Actor::Person, Step::Draft, b"draft", Opens::Nothing, card)
 }
 
-pub(super) fn stops(inputs: &Inputs) -> Box<[Stop]> {
+pub(super) struct Stops {
+    pub(super) stops: Box<[Stop]>,
+    pub(super) count: usize,
+}
+
+pub(super) fn stops(inputs: &Inputs, draw: bool) -> Stops {
     let nested = match &inputs.start {
         Start::Way(start) => start.held.len() > 1,
         Start::Chat | Start::Goal { .. } => false,
     };
     let bound = if nested { NESTED_STOPS } else { STOPS };
-    let mut drawing = Drawing { stops: List::uncapped(), repaired: false, stop_limit: bound.saturating_sub(1) };
+    let mut drawing =
+        Drawing { stops: List::uncapped(), repaired: false, draw, stop_limit: bound.saturating_sub(1), count: 0 };
     match inputs.start {
         Start::Chat => {
             drawing.push(ask());
@@ -688,9 +701,9 @@ pub(super) fn stops(inputs: &Inputs) -> Box<[Stop]> {
                 drawing.stop_limit = drawing.stop_limit.saturating_sub(held);
             }
             drawing.way_start(inputs, start);
-            for (index, branch) in start.held.iter().take(held).enumerate() {
+            for (index, branch) in start.held.iter().enumerate() {
                 drawing.segment(inputs, Segment::WayHeld(index));
-                if nested {
+                if nested && index < held {
                     drawing.stop_limit = drawing.stop_limit.saturating_add(1);
                 }
                 drawing.push(bar(&inputs.branch, Some(branch.kind)));
@@ -698,6 +711,7 @@ pub(super) fn stops(inputs: &Inputs) -> Box<[Stop]> {
         }
     }
     drawing.segment(inputs, Segment::Base);
-    drawing.stops.push(bar(&inputs.branch, None)).expect("room reserved for the landing branch's bar");
-    drawing.stops.into_boxed()
+    drawing.stop_limit = bound;
+    drawing.push(bar(&inputs.branch, None));
+    Stops { stops: drawing.stops.into_boxed(), count: drawing.count }
 }

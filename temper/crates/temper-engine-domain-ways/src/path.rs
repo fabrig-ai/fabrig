@@ -10,7 +10,7 @@ mod way;
 pub use approvals::approval_words;
 pub use rows::{PathRule, PathRules, rules_by_path};
 pub use scopes::{by_path, set_names};
-pub use way::{WayStart, way_start};
+pub use way::{WayStart, candidate_start, way_start};
 /// Who acts at a stop (domain/forge/change/branch-path.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Actor {
@@ -223,5 +223,11 @@ pub fn derive(inputs: &Inputs) -> Path {
         }
         None => None,
     };
-    Path { repository, branch: inputs.branch.clone(), stops: derive::stops(inputs) }
+    Path { repository, branch: inputs.branch.clone(), stops: derive::stops(inputs, true).stops }
+}
+
+/// Count every stop the path would draw, including stops past the drawing bound.
+#[must_use]
+pub fn stop_count(inputs: &Inputs) -> usize {
+    derive::stops(inputs, false).count
 }

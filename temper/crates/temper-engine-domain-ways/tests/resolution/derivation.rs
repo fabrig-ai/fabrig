@@ -7,7 +7,7 @@ use temper_engine_domain_forge_vocabulary::{
 };
 use temper_engine_domain_ways::{
     ASKED, Actor, FACTS, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path, PathRules, Repository, Role, STOPS,
-    Start, Step, Stop, VALUE, WHO, WORDS, derive, way_start,
+    Start, Step, Stop, VALUE, WHO, WORDS, derive, stop_count, way_start,
 };
 
 #[path = "../../src/tests/invariants.rs"]
@@ -64,15 +64,19 @@ pub(super) fn drawn(work: &Resolved, inputs: Inputs) -> Path {
     drawn_with_bound(work, inputs, STOPS)
 }
 
-pub(super) fn drawn_with_bound(work: &Resolved, mut inputs: Inputs, bound: usize) -> Path {
+pub(super) fn drawn_with_bound(work: &Resolved, inputs: Inputs, bound: usize) -> Path {
+    let path = derive(&path_inputs(work, inputs));
+    invariants::bounds_at(&path, bound);
+    path
+}
+
+fn path_inputs(work: &Resolved, mut inputs: Inputs) -> Inputs {
     let mut reviewer = jig_test_profile::start_values::charter();
     reviewer.name = Some(name(b"reviewer"));
     reviewer.number = inputs.reviewer;
     inputs.start =
         Start::Way(Box::new(way_start(&work.recipes, &work.start, Some(&reviewer), None).expect("work lands")));
-    let path = derive(&inputs);
-    invariants::bounds_at(&path, bound);
-    path
+    inputs
 }
 
 fn stop(path: &Path, step: Step) -> &Stop {
@@ -456,4 +460,22 @@ fn nested_and_nonnested_paths_keep_their_own_stop_bounds() {
             path.stops.iter().filter(|stop| stop.step == Step::Branch).map(|stop| stop.words.as_ref()).collect();
         assert_eq!(drawn.as_ref(), bars);
     }
+}
+
+#[test]
+fn the_nested_stop_count_includes_the_first_undrawn_stop() {
+    // The gallery's 25 stops, plus two review gates on all three segments and two main-only sign-offs.
+    const PATH_STOPS: usize = 33;
+    let work = resolve_path_fixture(&Room::new(), b"one-landing-milestone", ONE_LANDING_MILESTONE);
+    let mut inputs = path_inputs(&work, floor());
+    let extra_review = RuleGate { number: FLOOR_GATE + 1, blocking: false, freshness: JudgeFreshness::Clean };
+    inputs.rules[0].rule.gates =
+        Box::new([inputs.rules[0].rule.gates[0], extra_review, RuleGate { number: FLOOR_GATE + 2, ..extra_review }]);
+    let mut main = inputs.rules[0].clone();
+    main.number = FLOOR_RULE + 1;
+    main.rule.pattern.last = GateLast::Exact(b"main".as_slice().into());
+    main.rule.gates = Box::default();
+    main.rule.approvals = [1, 2].map(|role| RuleApproval { role, people: 1, freshness: JudgeFreshness::Clean }).into();
+    inputs.rules = Box::new([inputs.rules[0].clone(), main]);
+    assert_eq!((stop_count(&inputs), derive(&inputs).stops.len()), (PATH_STOPS, NESTED_STOPS));
 }
