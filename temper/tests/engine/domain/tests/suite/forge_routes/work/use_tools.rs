@@ -5,6 +5,8 @@ use engine::{
 };
 use temper_engine_domain::ways::RECIPE_CHANGE;
 
+#[path = "use_tools/milestones.rs"]
+mod milestones;
 #[path = "use_tools/role_control.rs"]
 mod role_control;
 
@@ -482,8 +484,8 @@ fn role_start_refusals_name_the_grant_before_checking_the_way() {
         &mut world,
         &role,
         97,
-        role_goal(named_way(b"gather")),
-        b"starts with a gathering; it does not fit `goal`",
+        role_change(named_way(b"gather")),
+        b"starts with a gathering; it does not fit `change`",
     );
     world.oracle_settle();
 }

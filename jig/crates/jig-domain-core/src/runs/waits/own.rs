@@ -550,7 +550,8 @@ fn party_clock(core: &Core, since: Wall, figure: Duration, deadline: Option<Wall
 
 fn proposal_passes(core: &Core, limits: &Limits, row: &TaskRecord, holder: tasks::ProposalHolder) -> bool {
     let Some(proposal) = &row.proposal else { return false };
-    core.proposal_holder(limits, row.number, &proposal.action, Some(holder), core.run_wall).is_some()
+    core.proposal_holder(limits, row.number, &proposal.action, proposal.as_holder, Some(holder), core.run_wall)
+        .is_some()
 }
 
 // A deadline already passed when the wait begins is due immediately. Keep the

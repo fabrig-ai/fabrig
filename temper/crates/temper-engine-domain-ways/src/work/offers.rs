@@ -34,6 +34,27 @@ pub fn catalog<'a>(
 }
 
 pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, command: Command) -> Result<Way, Refusal> {
+    let (way, _) = select_start(project, catalog, wanted, command, false)?;
+    Ok(way)
+}
+
+/// An explicit role goal can name a gathering; an unnamed one still uses the goal default.
+pub fn select_role(
+    project: &[u8],
+    catalog: &Catalog<'_>,
+    wanted: Option<&[u8]>,
+    command: Command,
+) -> Result<(Way, Command), Refusal> {
+    select_start(project, catalog, wanted, command, wanted.is_some() && command == Command::Goal)
+}
+
+fn select_start(
+    project: &[u8],
+    catalog: &Catalog<'_>,
+    wanted: Option<&[u8]>,
+    command: Command,
+    gathering: bool,
+) -> Result<(Way, Command), Refusal> {
     let names = names(catalog);
     let requested = wanted.or(default(catalog, command));
     if let Some(name) = requested {
@@ -41,25 +62,28 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, comm
             if offered.as_ref() == name {
                 let way = read_way(catalog, name)?;
                 let (fits, description) = fits(&way);
-                if fits != Some(command) {
-                    return Err(Refusal::NotFitting(bytes::concat(&[
-                        b"way `",
-                        name,
-                        b"` starts with ",
-                        description,
-                        b"; it does not fit `",
-                        command.name(),
-                        b"`",
-                    ])));
+                if fits == Some(command) {
+                    return Ok((way, command));
                 }
-                return Ok(way);
+                if gathering && fits == Some(Command::Milestone) {
+                    return Ok((way, Command::Milestone));
+                }
+                return Err(Refusal::NotFitting(bytes::concat(&[
+                    b"way `",
+                    name,
+                    b"` starts with ",
+                    description,
+                    b"; it does not fit `",
+                    command.name(),
+                    b"`",
+                ])));
             }
         }
     } else if let Catalog::Own { .. } = catalog {
         for name in &names {
             let way = read_way(catalog, name)?;
             if fits(&way).0 == Some(command) {
-                return Ok(way);
+                return Ok((way, command));
             }
         }
     }
@@ -163,7 +187,7 @@ pub fn default<'a>(catalog: &'a Catalog<'_>, command: Command) -> Option<&'a [u8
     }
 }
 
-/// The granted ways still offered for this command, in grant order.
+/// The granted ways a role can name for this command, in grant order.
 #[must_use]
 pub fn fitting<'a>(catalog: &Catalog<'_>, granted: &'a [Box<[u8]>], command: Command) -> Box<[&'a [u8]]> {
     let offered = names(catalog);
@@ -171,9 +195,11 @@ pub fn fitting<'a>(catalog: &Catalog<'_>, granted: &'a [Box<[u8]>], command: Com
     for name in granted {
         if offered.contains(name)
             && let Ok(way) = read_way(catalog, name)
-            && fits(&way).0 == Some(command)
         {
-            fitting.push(name.as_ref()).expect("one fitting entry per granted way");
+            let kind = fits(&way).0;
+            if kind == Some(command) || command == Command::Goal && kind == Some(Command::Milestone) {
+                fitting.push(name.as_ref()).expect("one fitting entry per granted way");
+            }
         }
     }
     fitting.into_boxed()

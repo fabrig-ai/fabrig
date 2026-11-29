@@ -17,11 +17,25 @@ pub(super) fn select(
     command: Command,
 ) -> Result<Way, Refusal> {
     let digits = Decimal::of(u64::from(project));
-    let project = match domain.engine.core().project_name(project) {
+    offers::select(project_name(domain, project, &digits), catalog, wanted, command)
+}
+
+pub(super) fn select_role(
+    domain: &Domain,
+    project: u32,
+    catalog: &Catalog<'_>,
+    wanted: Option<&[u8]>,
+    command: Command,
+) -> Result<(Way, Command), Refusal> {
+    let digits = Decimal::of(u64::from(project));
+    offers::select_role(project_name(domain, project, &digits), catalog, wanted, command)
+}
+
+fn project_name<'a>(domain: &'a Domain, project: u32, digits: &'a Decimal) -> &'a [u8] {
+    match domain.engine.core().project_name(project) {
         Some(name) => name.as_bytes(),
         None => digits.as_bytes(),
-    };
-    offers::select(project, catalog, wanted, command)
+    }
 }
 
 pub(in crate::route) fn ways(domain: &Domain, project: u32) -> WorkWays {

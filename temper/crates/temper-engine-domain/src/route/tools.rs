@@ -487,15 +487,17 @@ fn work_tool(
                         && super::work::tool::starts_way(domain, context.project, &goal.work);
                     match goal_grant(domain, key.task, role, starts_way, &goal) {
                         Err(why) => Err(why),
-                        Ok(grant) if starts_way => one_member(super::goal::standing(
-                            domain,
-                            env,
-                            decision,
-                            key.task,
-                            &context,
-                            goal,
-                            grant.as_ref(),
-                        )),
+                        Ok(grant) if starts_way => {
+                            match super::goal::standing(domain, env, decision, key.task, &context, goal, grant.as_ref())
+                            {
+                                Ok(super::goal::Standing::Delegate(member)) => one_member(Ok(*member)),
+                                Ok(super::goal::Standing::Propose { batch, reason }) => {
+                                    propose_call(domain, to, key, ProposedAction::Batch(batch), reason, true);
+                                    return;
+                                }
+                                Err(why) => Err(why),
+                            }
+                        }
                         Ok(_) if goal.agree => {
                             super::goal::request_words(domain, env, decision, to, key, goal.words, goal.recipe);
                             return;

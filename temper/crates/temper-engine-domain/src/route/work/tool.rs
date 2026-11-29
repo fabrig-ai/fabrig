@@ -1,6 +1,6 @@
 //! A run uses its work's recipes, or a standing role starts its command's default way
 //! (temper/docs/design/domain/ways/README.md, 6 and 10).
-use super::{Decision, Domain, Env, Limits, Prepared, Refusal, Requester, Start, core, offers, people, tasks};
+use super::{Decision, Domain, Env, Limits, Refusal, Requester, Start, core, offers, people, tasks};
 use crate::{RoleWork, route::forge_route::ChangeRefused};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
@@ -172,8 +172,20 @@ pub(in crate::route) fn start(
     env: &Env<Limits>,
     decision: &mut Decision,
     task: u64,
-    call: Start,
+    mut call: Start,
     spend: u64,
+    grant: Option<&Grant>,
+) -> Result<core::Delegate, ChangeRefused> {
+    let member = prepare(domain, env, decision, task, &mut call, grant)?;
+    Ok(task_member(member, spend))
+}
+
+pub(in crate::route) fn prepare(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    call: &mut Start,
     grant: Option<&Grant>,
 ) -> Result<core::Delegate, ChangeRefused> {
     let requester = Requester::Task(task);
@@ -196,28 +208,32 @@ pub(in crate::route) fn start(
     {
         return Err(disallowed(grant, &catalog, name, call.command));
     }
-    let way = match offers::select(domain, call.project, &catalog, wanted, call.command) {
-        Ok(way) => way,
+    let (way, command) = match offers::select_role(domain, call.project, &catalog, wanted, call.command) {
+        Ok(selected) => selected,
         Err(why) => return Err(role_refused(why)),
     };
     if !allowed(grant, &way.name) {
         return Err(disallowed(grant, &catalog, &way.name, call.command));
     }
     let selection = super::Selection { person, way, origin: catalog.origin(), grant };
-    match super::start_selected(domain, env, decision, requester, call, selection) {
-        Ok(Prepared::Task { mut delegate, description }) => {
-            assert!(description.ignored.is_empty(), "role starts have no root agent LLM values");
-            // A given budget uses the tool's ordinary allocation, not a way value
-            // chosen by the role. A recipe's own amount is left to jig's admission.
-            if let people::Budget::AsAllowed { cap } = delegate.budget {
-                delegate.authority.budget.spend = spend.min(cap.unwrap_or(u64::MAX));
-                delegate.budget = people::Budget::Named;
-            }
-            Ok(*delegate)
-        }
-        Ok(Prepared::Party { .. }) => unreachable!("a role starts its own task"),
-        Err(why) => Err(role_refused(why)),
+    call.command = command;
+    let requester = if command == Command::Milestone { Requester::Person(person) } else { requester };
+    let member = match super::root_member(domain, env, decision, requester, call, selection) {
+        Ok(member) => member,
+        Err(why) => return Err(role_refused(why)),
+    };
+    assert!(member.ignored.is_empty(), "role starts have no root agent LLM values");
+    Ok(member.delegate)
+}
+
+pub(in crate::route) fn task_member(mut delegate: core::Delegate, spend: u64) -> core::Delegate {
+    // A given budget uses the tool's ordinary allocation, not a way value
+    // chosen by the role. A recipe's own amount is left to jig's admission.
+    if let people::Budget::AsAllowed { cap } = delegate.budget {
+        delegate.authority.budget.spend = spend.min(cap.unwrap_or(u64::MAX));
+        delegate.budget = people::Budget::Named;
     }
+    delegate
 }
 
 fn role_refused(why: Refusal) -> ChangeRefused {

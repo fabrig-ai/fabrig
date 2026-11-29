@@ -196,6 +196,7 @@ pub(crate) fn person_proposal_decide(
         proposal: number,
         by: person,
         moved: None,
+        given: None,
     });
     routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecideProposal {
         reply_to: ReplyTo::new(request),
@@ -231,6 +232,7 @@ pub(crate) fn person_proposal_accept(
             proposal: proposal.number,
             by: person,
             moved: None,
+            given: None,
         });
         routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecideProposal {
             reply_to: ReplyTo::new(request),
@@ -286,6 +288,13 @@ pub(crate) fn person_proposal_accept(
         | tasks::ProposalAction::ReleasePlaced { .. }
         | tasks::ProposalAction::Release { .. } => {}
     }
+    let given = match core.people.role(person, proposal.project) {
+        Some(role) => match core.resolve_proposal_budget(&proposal.action, proposal.as_holder, person, role) {
+            Ok(given) => given,
+            Err(why) => return pool_refused(&mut routed.work, request, why),
+        },
+        None => None,
+    };
     let event = match proposal.action {
         tasks::ProposalAction::Settings { .. } => unreachable!("settings has its own acceptance"),
         tasks::ProposalAction::Effect { .. } | tasks::ProposalAction::ProcedureEffect { .. } => {
@@ -293,10 +302,8 @@ pub(crate) fn person_proposal_accept(
         }
         tasks::ProposalAction::Batch(mut batch) => {
             crate::admission::deadlines::resolve(&mut batch, decision);
-            let held = match core.people.role(person, proposal.project) {
-                Some(role) => core.authority.escalations_held(proposal.project, role.number()),
-                None => false,
-            };
+            let role = core.people.role(person, proposal.project).expect("proposal acceptance checked role");
+            let held = core.authority.escalations_held(proposal.project, role.number());
             if proposal.as_holder && !held {
                 pool_refused(&mut routed.work, request, Refusal::NoEscalationHolder);
                 return;
@@ -311,8 +318,13 @@ pub(crate) fn person_proposal_accept(
                 routed.work.push(Work::Event(Event::Tasks(event)));
             }
             for member in &mut batch {
-                member.funder =
-                    tasks::Funder::Pool { project: proposal.project, person, period: core.period(proposal.project) };
+                member.funder = source;
+                if let Some(given) = given
+                    && member.number == given.task
+                {
+                    member.authority.budget.spend = given.amount;
+                    member.numbers.budget = given.amount;
+                }
             }
             if result_followups {
                 tasks::Event::MakeResultFollowups {
@@ -411,6 +423,7 @@ pub(crate) fn person_proposal_accept(
         proposer: proposal.proposer,
         proposal: proposal.number,
         message,
+        given,
     });
     routed.work.push(Work::Event(Event::Tasks(crate::routing::flight::bind(event, request))));
 }
@@ -810,6 +823,7 @@ fn task_settings_decide(
         proposal: row.number,
         by: person,
         moved: None,
+        given: None,
     });
     routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecideSettingsProposal {
         reply_to: Some(ReplyTo::new(request)),
