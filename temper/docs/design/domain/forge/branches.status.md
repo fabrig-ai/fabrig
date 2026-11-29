@@ -1,6 +1,8 @@
 # branches: status
 
-2026-11-27. Where the tree's code lags or departs from [branches.md](branches.md).
+2026-11-29. Where the tree's code lags or departs from [branches.md](branches.md).
+
+- **Not yet:** the opening's names: no copy or offer ref is made or deleted [in flight: change 23359].
 
 
 `change/repairs.md` has no known implementation gap in a resolution's files:
