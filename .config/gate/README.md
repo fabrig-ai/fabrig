@@ -35,7 +35,9 @@ with product or build inputs also run the regular Gate. A failed replay is red.
    binaries in parallel (`tools/tiers/design.md`, 11), with nextest as their front
    end, selecting and building. One-process runs by default the layers that
    replay, step tests and domain, system, machine, protocol, io and simulated
-   worlds, with the repository's checks, by `tools/tiers/layers.toml`, and leaves
+   worlds, with the repository's checks, by `tools/tiers/layers.toml`, and the
+   repository step, `fabrig-boundary::repository`, charged to no layer
+   (`tools/repository-step/design.md`, 5), and leaves
    out the real-loop and end-to-end binaries, which run after landing; it judges
    only the layers it ran, with or without `--gate` (`tools/tiers/layers.md`, 9.1;
    `tools/tiers/budgets.md`, 4.1). A rerun of named tests, `-E 'binary_id(=B) &
