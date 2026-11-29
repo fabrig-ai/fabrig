@@ -5,6 +5,7 @@
     reason = "step tests are ordinary Rust (testing-strategy.md, section 4)"
 )]
 mod arrivals;
+mod contract;
 mod fixtures;
 mod names;
 mod projects;

@@ -1,56 +1,12 @@
 //! A request's canonical original name context and tagged selectors (protocol/store/records.md, 1).
 use crate::{Action, Amendment, Ask, Authority, Member, Operation, PolicyChange};
 use alloc::boxed::Box;
+pub use jig_domain_contract::ops::party::Models;
 
 use crate::MODELS;
 pub const MODEL_NAME_BYTES: u32 = 4_096;
 /// The most bytes in a configured model's description (protocol/limits.md).
 pub const MODEL_DESCRIPTION_BYTES: u32 = 512;
-
-/// A literal ALL or a frozen mask into its enclosing record's model-name context.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Models {
-    All,
-    Named(u64),
-}
-impl Models {
-    pub const ALL: Self = Self::All;
-    pub const NONE: Self = Self::Named(0);
-    #[must_use]
-    pub const fn bits(self) -> u64 {
-        match self {
-            Self::All => u64::MAX,
-            Self::Named(bits) => bits,
-        }
-    }
-    #[must_use]
-    pub const fn is_all(self) -> bool {
-        match self {
-            Self::All => true,
-            Self::Named(_) => false,
-        }
-    }
-    #[must_use]
-    pub const fn from_parts(bits: u64, all: bool) -> Self {
-        if all { Self::All } else { Self::Named(bits) }
-    }
-    /// Reordering and removal affect effective authority, never a retained ask's identity.
-    #[must_use]
-    pub fn remap(self, moved: &[u64; 64]) -> Self {
-        match self {
-            Self::All => Self::All,
-            Self::Named(bits) => {
-                let mut result = 0;
-                for (bit, today) in moved.iter().enumerate() {
-                    if bits.checked_shr(u32::try_from(bit).expect("bounded bit")).unwrap_or(0) & 1 == 1 {
-                        result |= today;
-                    }
-                }
-                Self::Named(result)
-            }
-        }
-    }
-}
 
 #[must_use]
 /// Protocols validate UTF-8; the domain checks count, lengths and canonical byte order.
