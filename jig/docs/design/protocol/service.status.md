@@ -2,6 +2,7 @@
 
 2026-11-29. Where jig's code lags or departs from [service.md](service.md).
 
+- **Not yet:** 2: a host tool's call is decoded when the core hands it out, not as it arrives. [in flight: change 23897]
 
 
 

@@ -1,7 +1,9 @@
 # charters: status
 
-2026-11-11. Where the tree's code lags or departs from [charters.md](charters.md).
+2026-11-29. Where the tree's code lags or departs from [charters.md](charters.md).
 
+- **Not yet:** 1: `ops`'s root and the test service check no charter's encoded bound at configuration. [in flight: change 23899]
+- **Not yet:** 2: the protocol layer decodes a call after the fleet has admitted it. [in flight: change 23897]
 
 - **Not yet:**  the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.
    the whole document: the test root puts

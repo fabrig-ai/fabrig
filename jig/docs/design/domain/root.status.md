@@ -2,6 +2,10 @@
 
 2026-11-29. Where jig's code lags or departs from [root.md](root.md).
 
+- **Not yet:** 5: a run's call is fenced, then handed out to be decoded, and no staged call is kept under a token. [in flight: change 23897]
+- **Not yet:** 5: a fenced run's answer is handed to the root, read with its parts and given back. [in flight: change 23907]
+- **Not yet:** 5: a recorded call's rendered bytes come back as `Event::SettledCall`. [in flight: change 23908]
+- **Not yet:** 5: an ask's answer comes back as a fleet event the root builds. [in flight: change 23909]
 
 - **Departs:** 3, 5, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers`, `busy` and `public_reads` beside
