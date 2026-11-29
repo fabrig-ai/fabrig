@@ -7,7 +7,6 @@
 - **Not yet:** 1: GitHub's turn, its
   ref fast-forwarded (kind 19), a squashed member's pull request closed
   there, and its stories on the fake GitHub.
-- **Not yet:** 2: forming takes waiting units up to `batch`, reading no change's share [in flight: change 24165].
 - **Departs:** 1: `turn` is refused for every repository on GitHub
   (`temper-engine-domain-forge/src/landing.rs`, `project_landing`), not only
   where temper cannot fast-forward main, because GitHub's turn is not built.

@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [queues.md](queues.md).
 
-- **Not yet:** the whole document, *Ordered by priority*: a change is ordered by its goal's priority alone, never its own [in flight: change 24169].
 - **Not yet:**
   -  the request-to-repair fuzzy coverage remains `change/gates.status.md`, 1.
   -  the real-process update-recovery trial remains `updates.status.md`, 1, and `README.status.md`, 10.

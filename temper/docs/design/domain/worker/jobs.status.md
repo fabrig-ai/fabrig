@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
-- **Not yet:** 2: the prepare kind combines every member by the request's `combine`, reading no member's own [in flight: change 24168].
 
 
 
