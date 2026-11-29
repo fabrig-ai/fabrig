@@ -1,7 +1,7 @@
 use super::*;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_temper_dir::{
-    AgentCharter, Approval, Command, Executor, Freshness, Landing, Questions, read_ways_toml, stock_ways,
+    AgentCharter, Approval, Command, Executor, Freshness, Landing, Questions, STOCK_LAND, read_ways_toml, stock_ways,
 };
 
 mod faults;
@@ -38,7 +38,8 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     let fixture = std::fs::read(root.join("ways.toml")).unwrap();
     let ways = read_ways_toml(&fixture).expect("the fixture reads standalone too");
     let names = [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice())];
-    assert_eq!(ways.offer.as_ref(), names);
+    assert_eq!(ways.offer.as_ref(), [&[Box::from(b"land".as_slice())], names.as_slice()].concat());
+    assert_eq!(ways.chat.executor, agent(b"chat"));
     assert_eq!(ways.default.as_ref(), [(Command::Change, names[0].clone()), (Command::Milestone, names[1].clone())]);
     assert_eq!(
         ways.defaults.landing_base,
@@ -61,7 +62,7 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     assert_eq!((rule.ci, rule.up_to_date, &rule.approvals), (Some(true), None, &None));
     assert_eq!(rule.gates.as_deref().unwrap(), [Box::from(b"review".as_slice())]);
     assert_eq!(ways.tasks[0].executor, agent(b"reviewer"));
-    for name in &names {
+    for name in &ways.offer {
         check_stock(&root, name);
     }
 }
@@ -104,7 +105,11 @@ fn judge_ways(reading: &Reading, pair: bool) {
 }
 
 fn check_stock(root: &Path, name: &[u8]) {
-    let stock = stock_ways().iter().find(|stock| stock.name == name).expect("fixture names a stock way");
+    let stock = [&STOCK_LAND]
+        .into_iter()
+        .chain(stock_ways())
+        .find(|stock| stock.name == name)
+        .expect("fixture names a stock way");
     let path = root.join("ways").join(format!("{}.toml", core::str::from_utf8(name).unwrap()));
     assert_eq!(std::fs::read(path).unwrap(), stock.text);
 }

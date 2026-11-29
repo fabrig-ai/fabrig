@@ -10,7 +10,7 @@ use temper_client_tools::{
     },
     table::CHARTER_COPY_AT,
 };
-use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, Name, gallery, read_way, stock_ways};
+use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, Name, gallery, read_way};
 
 mod offer;
 
@@ -51,14 +51,10 @@ pub(super) struct WayCopy {
 impl WayCopy {
     fn new(call: &Call, json: bool) -> Result<Self, Vec<u8>> {
         let Some(Value::Text(name)) = value(call, 0) else { unreachable!("way copy takes a name") };
-        let (name, text, charters) = if let Some(stock) = stock_ways().iter().find(|stock| stock.name == name.as_ref())
-        {
-            (stock.name, stock.text, [].as_slice())
-        } else {
-            let entry = gallery_way(name)?;
-            let (way, charters) = entry.files.split_first().expect("the built way's file comes first");
-            (entry.name, way.text, charters)
-        };
+        let entry = gallery_way(name)?;
+        let (way, charters) = entry.files.split_first().expect("the built way's file comes first");
+        let name = entry.name;
+        let text = way.text;
         let into = if let Some(Value::Text(path)) = value(call, 1) { Some(path.as_ref()) } else { None };
         let destination = Destination::new(into).ok_or_else(|| BAD_PATH.to_vec())?;
         let target = destination.target(Kind::Way, name, json).ok_or_else(|| BAD_PATH.to_vec())?;

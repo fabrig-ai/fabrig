@@ -280,6 +280,7 @@ fn agreement_and_depth_faults_pin_the_related_recipe() {
 fn copy_and_handed_faults_pin_each_contradiction_and_its_line() {
     let copy = format!("{BASE}holds = ['copy']\nconversation = true\n");
     let offered = format!("{copy}offers = 'land'\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\n");
+    let landing = core::str::from_utf8(STOCK_LAND.text).expect("the stock text is UTF-8");
     for (source, line, why) in [
         (copy.replace("conversation = true\n", ""), 5, "`holds`: an agent holding a copy must be in a conversation"),
         (
@@ -296,8 +297,19 @@ fn copy_and_handed_faults_pin_each_contradiction_and_its_line() {
             7,
             "`offers` names `missing`, not a change with `producer = \"handed\"`",
         ),
-        (offered.replace("offers = 'land'\n", ""), 9, "`producer`: a handed change must be named by `offers`"),
+        (
+            offered.replace("offers = 'land'\n", ""),
+            9,
+            "`producer`: a handed change must be the start of a way taking `[\"diff\"]` or be named by `offers`",
+        ),
         (format!("{offered}into = 'parent'\n"), 11, "`into`: a handed change lands into `base`"),
+        (landing.replace("into = \"base\"\n", ""), 10, "`into`: a handed change lands into `base`"),
+        (landing.replace("into = \"base\"", "into = \"parent\""), 10, "`into`: a handed change lands into `base`"),
+        (
+            format!("{landing}\n[tasks.other]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n"),
+            19,
+            "`producer`: a handed change must be the start of a way taking `[\"diff\"]` or be named by `offers`",
+        ),
     ] {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
@@ -490,4 +502,59 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
             ".temper/ways/fast.toml:4: `missing` has no file: .temper/charters/missing.md",
         ]
     );
+}
+
+#[test]
+fn only_one_landing_exit_may_be_offered() {
+    const LAND: &str = ".temper/ways/land.toml";
+    const SHIP: &str = ".temper/ways/ship.toml";
+    let mut tree = tree(&[
+        At::Listing(WAYS),
+        At::File(LAND, STOCK_LAND.text),
+        At::File(SHIP, STOCK_LAND.text),
+        At::File(OFFERS, b"format = 1\noffer = ['land']\n"),
+    ]);
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading, false);
+    tree.replace_file(OFFERS, b"format = 1\noffer = ['land', 'ship']\n");
+    only_fault(&tree, (OFFERS, 2, "`offer` names two landing exits, `land` and `ship`; a project offers one"));
+}
+
+#[test]
+fn a_landing_exit_is_not_a_command_default() {
+    let mut tree = project(CHANGE.as_bytes());
+    tree.file(".temper/ways/ship.toml", STOCK_LAND.text);
+    tree.file(OFFERS, b"offer = ['ship', 'fast']\n[default]\nchange = 'fast'\n");
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading, false);
+    tree.replace_file(OFFERS, b"offer = ['ship', 'fast']\n[default]\nchange = 'ship'\n");
+    only_fault(&tree, (OFFERS, 3, "`default.change` names `ship`, a landing exit, which only an accept starts"));
+}
+
+#[test]
+fn chat_is_reserved_even_for_an_unoffered_way_file() {
+    let mut tree = project(BASE.as_bytes());
+    tree.file(OFFERS, b"offer = ['fast']\n");
+    tree.file(".temper/ways/chat.toml", BASE.as_bytes());
+    only_fault(
+        &tree,
+        (
+            ".temper/ways/chat.toml",
+            0,
+            "`chat` names the chat's recipe, `[chat]` in ways.toml; give this way another name",
+        ),
+    );
+}
+
+#[test]
+fn only_a_written_chat_recipe_requires_its_project_charter() {
+    let mut tree = project(BASE.as_bytes());
+    tree.file(OFFERS, b"offer = ['fast']\n");
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading, false);
+    tree.replace_file(
+        OFFERS,
+        b"offer = ['fast']\n[chat]\nexecutor = { agent = 'chat' }\nholds = ['copy']\nconversation = true\n",
+    );
+    only_fault(&tree, (OFFERS, 3, "`chat` has no file: .temper/charters/chat.md"));
 }

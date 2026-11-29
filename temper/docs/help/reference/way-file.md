@@ -59,6 +59,22 @@ Choose what reaches the requester.
 Form: A reaches table, taken whole.
 If omitted: The project default.
 
+### `takes`
+
+Choose what the way's start takes from a chat's offer.
+
+Form: An array of distinct offer inputs; this build reads only `diff`.
+If omitted: Not a chat exit.
+
+## The values of `takes`
+
+### `diff`
+
+Land the offered commit as a change from the chat's offer ref. Only an accept starts this way.
+
+Form: Alone, on a way starting with a handed change into `base`.
+If omitted: Do not land the offered commit.
+
 ## A recipe in `[tasks.NAME]`
 
 ### `executor`
@@ -527,7 +543,7 @@ If omitted: `1`.
 
 ### `offer`
 
-Offer these ways to the project.
+Offer these ways to the project. Those with `takes` are the chat's exits, in this order.
 
 Form: At least one distinct way name.
 If omitted: Required.
@@ -552,6 +568,13 @@ Define gates for `defaults` to name.
 
 Form: Up to 8 named default gate recipes.
 If omitted: No project default gate recipes.
+
+### `chat`
+
+Set how the project's chat runs. The chat is not a way.
+
+Form: A chat recipe table.
+If omitted: The stock's chat recipe.
 
 ## The command choices in `[default]`
 
@@ -757,6 +780,57 @@ Count a verdict at the head it judged, or also across clean updates from the lan
 
 Form: `exact` or `clean`.
 If omitted: `clean`.
+
+## The chat's recipe in `[chat]`
+
+### `executor`
+
+Choose the chat's charter and optional settings and models.
+
+Form: An agent executor table.
+If omitted: Required.
+
+### `contract`
+
+Give the chat a report contract.
+
+Form: `report`.
+If omitted: `report`.
+
+### `holds`
+
+Give the chat its own copy.
+
+Form: `["copy"]`.
+If omitted: Required.
+
+### `conversation`
+
+Run the chat in a conversation.
+
+Form: `true`.
+If omitted: Required.
+
+### `wakes`
+
+Choose when to wake the agent.
+
+Form: Distinct names from `results`, `questions`, `news`, `words` and `timers`.
+If omitted: The charter's wake policy.
+
+### `budget`
+
+Ask for funds at the task's start, within policy and parent limits. A start flag or tool split can set the work's value.
+
+Form: A nonnegative amount in the deployment's unit, up to 184,467,440,737,095,516.15 with at most two decimals.
+If omitted: The creation's budget.
+
+### `deadline`
+
+Set a deadline within the applicable ceilings. A start can set its own deadline.
+
+Form: 60 to 31,536,000 whole seconds from the task's start.
+If omitted: The project's template for this kind of work.
 
 ## A standing role's grant lines
 

@@ -4,13 +4,37 @@ Kind: reference
 
 Examples of ways, defaults, the floor's settings and standing roles' grants a project can choose to use.
 
-## pair
+## land
 
 Kind: a way.
 
-Work with one agent in its own copy and say Land this without waiting for a review.
+Land what you and the chat made when you accept it, after CI and with no review since you were there.
 
-This build doesn't hold it: it needs a pair's own copy and its Land this.
+### `.temper/ways/land.toml`
+
+```
+# .temper/ways/land.toml: Land this, the chat's own change
+format = 1
+headline = "Land what you and the agent made"
+line = "The change you made together, checked by CI, lands in main."
+start = "land"
+takes = ["diff"]
+
+[tasks.land]
+executor = "change"
+into = "base"
+producer = "handed"
+gates = []                                      # no review: you were there
+landing = { ci = true, up_to_date = true }
+
+[reaches]                                       # present and empty: everything asks, as Pair's did
+```
+
+Copy the way into the project's home repository and land the files.
+
+```
+temper ctl DIR way copy land
+```
 
 ## hand-it-over
 

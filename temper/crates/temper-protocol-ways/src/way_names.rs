@@ -7,6 +7,7 @@ use temper_protocol_reaches::Kind;
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Place {
     Way,
+    Takes,
     Recipe,
     Change,
     Branch,
@@ -29,6 +30,7 @@ pub(crate) enum Place {
     Set,
     Rule,
     DefaultGate,
+    Chat,
     GrantLine,
     GrantValue,
 }
@@ -153,6 +155,7 @@ struct Section {
 impl Place {
     const ALL: &[Self] = &[
         Self::Way,
+        Self::Takes,
         Self::Recipe,
         Self::Change,
         Self::Branch,
@@ -175,6 +178,7 @@ impl Place {
         Self::Set,
         Self::Rule,
         Self::DefaultGate,
+        Self::Chat,
         Self::GrantLine,
         Self::GrantValue,
     ];
@@ -182,6 +186,7 @@ impl Place {
     fn section(self) -> Section {
         let (title, rows): (&[u8], &[Row]) = match self {
             Self::Way => (b"A way's file", WAY),
+            Self::Takes => (b"The values of `takes`", TAKES),
             Self::Recipe => (b"A recipe in `[tasks.NAME]`", RECIPE),
             Self::Change => (b"A change recipe", CHANGE),
             Self::Branch => (b"An agent recipe holding a branch", BRANCH),
@@ -204,6 +209,7 @@ impl Place {
             Self::Set => (b"A `defaults.sets` entry", SET),
             Self::Rule => (b"A `defaults.rules` entry", RULE),
             Self::DefaultGate => (b"A gate recipe in `ways.toml`'s `[tasks.NAME]`", DEFAULT_GATE),
+            Self::Chat => (b"The chat's recipe in `[chat]`", CHAT),
             Self::GrantLine => (b"A standing role's grant lines", GRANT_LINE),
             Self::GrantValue => (b"A standing role's grant values", GRANT_VALUE),
         };
@@ -243,7 +249,19 @@ const WAY: &[Row] = &[
         b"Define the way's recipes; delegation and gathering may reach at most four levels from `start`.",
     ),
     Row { absent: b"The project default", ..REACHES_KEY },
+    row(
+        b"takes",
+        b"An array of distinct offer inputs; this build reads only `diff`",
+        b"Not a chat exit",
+        b"Choose what the way's start takes from a chat's offer.",
+    ),
 ];
+const TAKES: &[Row] = &[row(
+    b"diff",
+    b"Alone, on a way starting with a handed change into `base`",
+    b"Do not land the offered commit",
+    b"Land the offered commit as a change from the chat's offer ref. Only an accept starts this way.",
+)];
 
 const EXECUTOR: Row = recipe(
     For::EveryRecipe,
@@ -275,15 +293,30 @@ const FRESHNESS: Row = recipe(
     b"`clean`",
     b"Count a verdict at the head it judged, or also across clean updates from the landing branch.",
 );
+const WAKES: Row = recipe(
+    For::Agent,
+    b"wakes",
+    b"Distinct names from `results`, `questions`, `news`, `words` and `timers`",
+    b"The charter's wake policy",
+    b"Choose when to wake the agent.",
+);
+const BUDGET: Row = recipe(For::EveryRecipe, b"budget", b"A nonnegative amount in the deployment's unit, up to 184,467,440,737,095,516.15 with at most two decimals", b"The creation's budget", b"Ask for funds at the task's start, within policy and parent limits. A start flag or tool split can set the work's value.");
+const DEADLINE: Row = recipe(
+    For::EveryRecipe,
+    b"deadline",
+    b"60 to 31,536,000 whole seconds from the task's start",
+    b"The project's template for this kind of work",
+    b"Set a deadline within the applicable ceilings. A start can set its own deadline.",
+);
 const RECIPE: &[Row] = &[
     EXECUTOR, CONTRACT,
     recipe(For::PersonVerdict, b"labels", b"1 to 8 distinct names", b"`[\"approve\", \"request-changes\"]`", b"Give the person the verdicts they can return."),
     recipe(For::Agent, b"holds", b"`[\"branch\"]`, `[\"copy\"]` or `[]`", b"`[]`", b"A branch holder is tracked and not a conversation. A copy holder is untracked, in a conversation, with a report contract and no delegation."),
     recipe(For::Agent, b"conversation", b"Boolean", b"`false`", b"Open a conversation. It ends by result for a copy holder, or by the requester otherwise."),
     recipe(For::Agent, b"delegates", b"A table of up to 8 recipes of this way, not a producer or gate", b"No delegation", b"Allow starts named here, within what policy allows."),
-    recipe(For::Agent, b"wakes", b"Distinct names from `results`, `questions`, `news`, `words` and `timers`", b"The charter's wake policy", b"Choose when to wake the agent."),
-    recipe(For::EveryRecipe, b"budget", b"A nonnegative amount in the deployment's unit, up to 184,467,440,737,095,516.15 with at most two decimals", b"The creation's budget", b"Ask for funds at the task's start, within policy and parent limits. A start flag or tool split can set the work's value."),
-    recipe(For::EveryRecipe, b"deadline", b"60 to 31,536,000 whole seconds from the task's start", b"The project's template for this kind of work", b"Set a deadline within the applicable ceilings. A start can set its own deadline."),
+    WAKES,
+    BUDGET,
+    DEADLINE,
     recipe(For::Tracked, b"priority", b"Integer from 0 to 4,294,967,295", b"The project's template for this kind of work", b"Order tracked work. A start can set its own priority."),
     recipe(For::AgentOrPerson, b"tracked", b"Boolean", b"`true` for an agent holding a branch; `false` otherwise", b"Track the work and give it a priority."),
     LENS, ADVISORY, FRESHNESS,
@@ -464,7 +497,12 @@ const NARROW: &[Row] = &[
 
 const OFFER: &[Row] = &[
     FORMAT,
-    row(b"offer", b"At least one distinct way name", b"Required", b"Offer these ways to the project."),
+    row(
+        b"offer",
+        b"At least one distinct way name",
+        b"Required",
+        b"Offer these ways to the project. Those with `takes` are the chat's exits, in this order.",
+    ),
     row(
         b"default",
         b"A table from start command to offered way name",
@@ -483,6 +521,26 @@ const OFFER: &[Row] = &[
         b"No project default gate recipes",
         b"Define gates for `defaults` to name.",
     ),
+    row(
+        b"chat",
+        b"A chat recipe table",
+        b"The stock's chat recipe",
+        b"Set how the project's chat runs. The chat is not a way.",
+    ),
+];
+const CHAT: &[Row] = &[
+    row(
+        b"executor",
+        b"An agent executor table",
+        b"Required",
+        b"Choose the chat's charter and optional settings and models.",
+    ),
+    row(b"contract", b"`report`", b"`report`", b"Give the chat a report contract."),
+    row(b"holds", b"`[\"copy\"]`", b"Required", b"Give the chat its own copy."),
+    row(b"conversation", b"`true`", b"Required", b"Run the chat in a conversation."),
+    Row { applies: For::ThisTable, ..WAKES },
+    Row { applies: For::ThisTable, ..BUDGET },
+    Row { applies: For::ThisTable, ..DEADLINE },
 ];
 const fn command(command: Command, line: &'static [u8]) -> Row {
     typed(Name::Command(command), b"A name in `offer`", b"No project default for this command", line)
@@ -650,10 +708,10 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
             Place::Part => activation_reasons(out)?,
             Place::Rule => out.put(b"\nA default path rule needs at least one of `ci`, `up_to_date`, `approvals` and `gates`.\n")?,
             Place::GrantLine => out.put(b"\nWrite grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.\n")?,
-            Place::Way | Place::Recipe | Place::Change | Place::Branch | Place::Copy | Place::Delegation | Place::Agent
+            Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Copy | Place::Delegation | Place::Agent
             | Place::Composition | Place::Later | Place::SubAgent | Place::Landing | Place::Approval
             | Place::Reaches | Place::Narrow | Place::Offer | Place::Command | Place::Defaults
-            | Place::LandingTarget | Place::GateTarget | Place::Set | Place::DefaultGate | Place::GrantValue => {}
+            | Place::LandingTarget | Place::GateTarget | Place::Set | Place::DefaultGate | Place::Chat | Place::GrantValue => {}
         }
         for row in section.rows {
             out.put(b"\n### `")?;

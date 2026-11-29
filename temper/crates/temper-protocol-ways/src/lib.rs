@@ -6,6 +6,7 @@ extern crate alloc;
 mod fault;
 mod way_checks;
 mod way_defaults;
+mod way_exits;
 mod way_gallery;
 mod way_grant;
 mod way_landing;
@@ -20,17 +21,18 @@ mod way_types;
 mod ways;
 
 pub use fault::Fault;
+pub use way_exits::{exit_kind, exits};
 pub use way_gallery::{GalleryEntry, GalleryFile, GalleryKind, gallery, gallery_reference};
 pub use way_grant::{Grant, GrantValue, GrantedValue, read_grant, write_grant};
 pub use way_llm::{read_llm, write_llm};
 pub use way_names::way_file_reference;
 pub use way_reaches::{read_classes, write_classes};
 pub use way_record::{read_change, read_landing, write_change, write_landing};
-pub use way_stock::{stock_defaults, stock_ways};
+pub use way_stock::{STOCK_LAND, stock_defaults, stock_ways};
 pub use way_types::{
     AgentCharter, Approval, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,
-    Executor, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name, Producer, Questions, Recipe,
-    ResolvedLanding, StockWay, Wake, Way, WayChange, WayGate, WayLlm, WayModel, WayRule, WaysToml,
+    Executor, Exit, ExitKind, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name, Producer, Questions,
+    Recipe, ResolvedLanding, StockWay, Take, Wake, Way, WayChange, WayGate, WayLlm, WayModel, WayRule, WaysToml,
 };
 pub use ways::{read_way, read_ways_toml};
 

@@ -1,6 +1,6 @@
 //! Agreement of recipes, guardrails and charter links (temper/docs/design/protocol/way-file.md, 3.2–3.3 and 9).
 use crate::way_toml::{File, member};
-use crate::{ContractKind, Executor, Holding, Into, Producer, Recipe, Way};
+use crate::{ContractKind, Executor, ExitKind, Holding, Into, Producer, Recipe, Way, exit_kind};
 use skein_lib::{Set, bytes};
 use skein_toml::Table;
 
@@ -59,6 +59,7 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
     }
     if let Some(start) = find(&way.tasks, &way.start)
         && is_parent_change(start)
+        && !is_handed_change(start)
     {
         file.faults.add(
             file.at(file.doc.root(), b"start"),
@@ -95,18 +96,33 @@ fn check_copy(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
             file.faults.add(file.at(table, b"offers"), why);
         }
     }
-    if is_handed_change(recipe) {
-        if !is_offered(&way.tasks, &recipe.name) {
-            file.faults
-                .add(file.at(table, b"producer"), member(b"producer", b"a handed change must be named by `offers`"));
+}
+
+pub(crate) fn check_handed(file: &mut File, way: &Way, tasks: Table) {
+    let landing = exit_kind(way) == Some(ExitKind::Landing);
+    for recipe in &way.tasks {
+        if !is_handed_change(recipe) {
+            continue;
         }
-        if recipe.into == Some(Into::Parent) {
-            file.faults.add(file.at(table, b"into"), member(b"into", b"a handed change lands into `base`"));
+        let table = file.table_at(tasks, &recipe.name).expect("a read recipe has its table");
+        let start_of_exit = landing && recipe.name == way.start;
+        if !start_of_exit && !is_offered(&way.tasks, &recipe.name) {
+            file.faults.add(
+                file.at(table, b"producer"),
+                member(
+                    b"producer",
+                    b"a handed change must be the start of a way taking `[\"diff\"]` or be named by `offers`",
+                ),
+            );
+        }
+        if recipe.into == Some(Into::Parent) || (start_of_exit && recipe.into != Some(Into::Base)) {
+            let at = if recipe.into.is_some() { file.at(table, b"into") } else { file.at(table, b"producer") };
+            file.faults.add(at, member(b"into", b"a handed change lands into `base`"));
         }
     }
 }
 
-fn is_handed_change(recipe: &Recipe) -> bool {
+pub(crate) fn is_handed_change(recipe: &Recipe) -> bool {
     recipe.executor == Executor::Change && recipe.producer == Some(Producer::Handed)
 }
 

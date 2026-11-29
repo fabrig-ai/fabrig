@@ -1,6 +1,9 @@
 //! Links from way files into the tree (temper/docs/design/protocol/way-file.md, 9).
 use crate::reading::{Format, Held, Kept, Reading};
-use crate::{AgentCharter, CHARTERS, Command, DeploymentCharters, Executor, Name, Recipe, WAYS, WAYS_TOML};
+use crate::{
+    AgentCharter, CHARTERS, Command, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind,
+    read_way,
+};
 use jig_domain_people::settings::is_name;
 use skein_lib::bytes;
 use skein_toml::Table;
@@ -15,7 +18,12 @@ pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCha
             file.faults_mut().next_phase();
             check_commands(&mut file, tree, &parsed.default);
             file.faults_mut().next_phase();
+            check_landing_exits(&mut file, tree, &parsed.offer);
+            file.faults_mut().next_phase();
             charters(&mut file, &parsed.tasks, Some(tree), deployment);
+            if let Some(table) = file.table_at(file.root(), b"chat") {
+                recipe_charters(&mut file, table, &parsed.chat, Some(tree), deployment);
+            }
             file.report(WAYS_TOML, report);
         }
         Err(faults) => faults.report(WAYS_TOML, report),
@@ -81,15 +89,61 @@ fn check_offer(file: &mut File, tree: &Reading, offered: &[Name]) {
     }
 }
 
+fn check_landing_exits(file: &mut File, tree: &Reading, offered: &[Name]) {
+    if offered.len() < 2 {
+        return;
+    }
+    let mut first: Option<&[u8]> = None;
+    for name in offered {
+        if let Some(body) = way_body(tree, name)
+            && let Ok(parsed) = read_way(name, body)
+            && exit_kind(&parsed) == Some(ExitKind::Landing)
+        {
+            if let Some(first) = first {
+                let why = bytes::concat(&[
+                    b"`offer` names two landing exits, `",
+                    first,
+                    b"` and `",
+                    name,
+                    b"`; a project offers one",
+                ]);
+                let at = file.at(file.root(), b"offer");
+                file.faults_mut().add(at, why);
+                return;
+            }
+            first = Some(name);
+        }
+    }
+}
+
+fn way_body<'a>(tree: &'a Reading, name: &[u8]) -> Option<&'a [u8]> {
+    let path = way_path(name);
+    if let Some(Kept::File { kind: Format::Way, held: Held::Bytes(body) }) = tree.entries.get(path.as_ref()) {
+        Some(body)
+    } else {
+        None
+    }
+}
+
 fn check_commands(file: &mut File, tree: &Reading, defaults: &[(Command, Name)]) {
     let Some(table) = file.table_at(file.root(), b"default") else { return };
     for (command, name) in defaults {
-        let path = way_path(name);
-        if let Some(Kept::File { kind: Format::Way, held: Held::Bytes(body) }) = tree.entries.get(path.as_ref())
+        if let Some(body) = way_body(tree, name)
             && let Ok(mut way_file) = File::open(body, true)
         {
             let parsed = way(&mut way_file, name);
-            if let Some(start) = find(&parsed.tasks, &parsed.start) {
+            if exit_kind(&parsed) == Some(ExitKind::Landing) {
+                let key = command.name();
+                let why = bytes::concat(&[
+                    b"`default.",
+                    key,
+                    b"` names `",
+                    name,
+                    b"`, a landing exit, which only an accept starts",
+                ]);
+                let at = file.at(table, key);
+                file.faults_mut().add(at, why);
+            } else if let Some(start) = find(&parsed.tasks, &parsed.start) {
                 check_command(file, table, *command, name, start);
             }
         }
@@ -118,33 +172,36 @@ fn check_command(file: &mut File, table: Table, command: Command, name: &[u8], s
 fn charters(file: &mut File, recipes: &[Recipe], source: Option<&Reading>, deployment: &DeploymentCharters) {
     let Some(tasks) = file.table_at(file.root(), b"tasks") else { return };
     for recipe in recipes {
-        match &recipe.executor {
-            Executor::Agent { charter, settings, .. } => {
-                let task = file.table_at(tasks, &recipe.name).expect("a read recipe has a table");
-                let executor = file.table_at(task, b"executor").expect("an agent has an executor table");
-                match charter {
-                    AgentCharter::Named(name) => {
-                        let at = file.at(executor, b"agent");
-                        charter_link(file, at, name, source, deployment);
-                    }
-                    AgentCharter::Composed { .. } => {
-                        let charter = file.table_at(executor, b"agent").expect("a composed charter is a table");
-                        composed_links(file, charter, source, deployment);
-                    }
-                }
-                if let Some(name) = settings
-                    && !offered(deployment, name)
-                {
-                    let why = bytes::concat(&[
-                        b"`settings` names `",
-                        name,
-                        b"`, which this deployment's settings don't offer",
-                    ]);
-                    let at = file.at(executor, b"settings");
-                    file.faults_mut().add(at, why);
-                }
+        let task = file.table_at(tasks, &recipe.name).expect("a read recipe has a table");
+        recipe_charters(file, task, recipe, source, deployment);
+    }
+}
+
+fn recipe_charters(
+    file: &mut File,
+    table: Table,
+    recipe: &Recipe,
+    source: Option<&Reading>,
+    deployment: &DeploymentCharters,
+) {
+    if let Executor::Agent { charter, settings, .. } = &recipe.executor {
+        let executor = file.table_at(table, b"executor").expect("an agent has an executor table");
+        match charter {
+            AgentCharter::Named(name) => {
+                let at = file.at(executor, b"agent");
+                charter_link(file, at, name, source, deployment);
             }
-            Executor::Change | Executor::Gathering | Executor::Person => {}
+            AgentCharter::Composed { .. } => {
+                let charter = file.table_at(executor, b"agent").expect("a composed charter is a table");
+                composed_links(file, charter, source, deployment);
+            }
+        }
+        if let Some(name) = settings
+            && !offered(deployment, name)
+        {
+            let why = bytes::concat(&[b"`settings` names `", name, b"`, which this deployment's settings don't offer"]);
+            let at = file.at(executor, b"settings");
+            file.faults_mut().add(at, why);
         }
     }
 }

@@ -876,9 +876,22 @@ mod fuzzy {
                 ],
             );
             let with_gate = format!("{good}{GATE}");
-            for (way, defaults, (from, to, line, why)) in
-                [(good.as_str(), None, old_member), (with_gate.as_str(), Some(DEFAULTS), new_member)]
-            {
+            let land = format!(
+                "headline = 'Ship {seed}'\nstart = 'land'\ntakes = ['diff']\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n"
+            );
+            let take_member = pick(
+                &mut rng,
+                &[
+                    ("['diff']", "['diff', 'diff']", 3, "`takes` names `diff` twice"),
+                    ("['diff']", "['words']", 3, "`takes`: this temper-engine takes no `words` from an offer"),
+                    ("['diff']", "'diff'", 3, "`takes`: an array of distinct offer input names"),
+                ],
+            );
+            for (way, defaults, (from, to, line, why)) in [
+                (good.as_str(), None, old_member),
+                (with_gate.as_str(), Some(DEFAULTS), new_member),
+                (land.as_str(), None, take_member),
+            ] {
                 let (reading, _) = project_with_defaults(way, defaults).read(FILE_BYTES);
                 let judged = reading.judge(Home::Here, &deployment);
                 assert_eq!(judged, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}: original");

@@ -1,4 +1,4 @@
-offer = ["hand-it-over", "milestone"]
+offer = ["land", "hand-it-over", "milestone"]
 
 [default]
 change = "hand-it-over"
@@ -24,3 +24,9 @@ gates = ["review"]
 [tasks.review]
 executor = { agent = "reviewer" }
 contract = "verdict"
+
+[chat]
+executor = { agent = "chat" }
+contract = "report"
+holds = ["copy"]
+conversation = true

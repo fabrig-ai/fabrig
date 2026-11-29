@@ -50,30 +50,7 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
         holding = holds(file, raw);
     }
     let contract = read_contract(file, table, class);
-    let mut row = Recipe {
-        name,
-        executor,
-        contract,
-        holds: holding,
-        offers: None,
-        labels: None,
-        conversation: None,
-        delegates: None,
-        wakes: None,
-        budget: None,
-        deadline: None,
-        priority: None,
-        tracked: None,
-        lens: None,
-        advisory: None,
-        freshness: None,
-        gathers: None,
-        into: None,
-        producer: None,
-        gates: None,
-        landing: Landing::EMPTY,
-        questions: None,
-    };
+    let mut row = recipe_row(name, executor, contract, holding);
     for index in file.entries(table) {
         let entry = file.entry(table, index);
         let key = bytes::copy_of(file.key(entry));
@@ -123,7 +100,101 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
     Some(row)
 }
 
-fn executor_name(executor: &Executor) -> &'static [u8] {
+fn recipe_row(name: Box<[u8]>, executor: Executor, contract: Option<ContractKind>, holding: Option<Holding>) -> Recipe {
+    Recipe {
+        name,
+        executor,
+        contract,
+        holds: holding,
+        offers: None,
+        labels: None,
+        conversation: None,
+        delegates: None,
+        wakes: None,
+        budget: None,
+        deadline: None,
+        priority: None,
+        tracked: None,
+        lens: None,
+        advisory: None,
+        freshness: None,
+        gathers: None,
+        into: None,
+        producer: None,
+        gates: None,
+        landing: Landing::EMPTY,
+        questions: None,
+    }
+}
+
+pub(crate) fn chat(file: &mut File, value: Value) -> Recipe {
+    let mut row = recipe_row(b"chat".as_slice().into(), Executor::Person, None, None);
+    let Some(table) = file.table(value, b"chat", b"a chat recipe table") else { return row };
+    let at = line(value.line);
+    if let Some(raw) = file.required(table, b"executor", at)
+        && let Some(agent) = file.table(raw, b"executor", b"an agent table for the chat")
+        && let Some(executor) = charter_executor(file, agent, line(raw.line), None)
+    {
+        row.executor = executor;
+    }
+    let _holds = file.required(table, b"holds", at);
+    let _conversation = file.required(table, b"conversation", at);
+    for index in file.entries(table) {
+        let entry = file.entry(table, index);
+        let key = bytes::copy_of(file.key(entry));
+        let raw = entry.value;
+        if !Place::Chat.recognizes(&key) {
+            if let Some(why) = chat_refusal(&key) {
+                file.bad(raw, &key, why);
+            } else {
+                file.faults.add(line(entry.line), unknown(&key));
+            }
+            continue;
+        }
+        match key.as_ref() {
+            b"executor" => {}
+            b"holds" => {
+                let why = b"the chat must have `holds = [\"copy\"]`";
+                if let Some(array) = file.bounded(raw, &key, why, 1, 1, false) {
+                    let item = file.element(array, 0);
+                    if file.string(item) == Some(b"copy") {
+                        row.holds = Some(Holding::Copy);
+                    } else {
+                        file.bad(item, &key, why);
+                    }
+                }
+            }
+            b"conversation" => {
+                if let ValueKind::Boolean(true) = raw.kind {
+                    row.conversation = Some(true);
+                } else {
+                    file.bad(raw, &key, b"the chat must have `conversation = true`");
+                }
+            }
+            b"contract" => {
+                if file.string(raw) == Some(b"report") {
+                    row.contract = Some(ContractKind::Report);
+                } else {
+                    file.bad(raw, &key, b"the chat's contract is `report`");
+                }
+            }
+            _ => member_value(file, table, &mut row, &key, raw),
+        }
+    }
+    row
+}
+
+fn chat_refusal(key: &[u8]) -> Option<&'static [u8]> {
+    match key {
+        b"delegates" => Some(b"the chat starts nothing; its exits are offers"),
+        b"offers" => Some(b"the chat's exits are the ways `offer` names that have `takes`"),
+        b"tracked" | b"priority" => Some(b"the chat is untracked"),
+        _ if recipe_key(key) => Some(b"the chat's recipe has no such member"),
+        _ => None,
+    }
+}
+
+pub(crate) fn executor_name(executor: &Executor) -> &'static [u8] {
     match executor {
         Executor::Agent { .. } => b"agent",
         Executor::Person => b"person",
