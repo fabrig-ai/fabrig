@@ -10,6 +10,7 @@
   connector refuses so; temper's forge makes room instead.
 
 - **Not yet:** 1 and 2: an owner's `RemoveProject` of a project with live tasks is admitted and cancels them, where it is refused *live tasks*, naming its live roots [in flight: change 628].
+- **Not yet:** 1 and 2: a deletion under way holds no place in the deployment's projects, so a `MakeProject` it would have refused reaches the authority child, whose full policy table fails the core's check, and the core's and the people child's tables of deletions under way can be passed [in flight: change PENDING].
 - **Not yet:** 2: no mark outlives a deletion, so a deleted project's read answers unknown, not gone, and an owner's removal answer goes with the deletion's row, a resend after it answered unknown [in flight: change 629].
 
 - **Not yet:**  service credential changes remain `README.status.md`, 3. 1:

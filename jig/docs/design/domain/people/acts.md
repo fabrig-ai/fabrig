@@ -71,7 +71,7 @@ The operations as the client sends them are
 | `ReissueService`, a service by its party's number, in the deployment's scope | owner in the deployment, or owner of every project whose roster holds the service; never the service itself; never in a compound request | the service's sign-ins ended, its party, roles and history kept; a new credential answered once (below) |
 | `ChangeSettings`, in the deployment's scope | owner in the deployment for the deployment's items, and owner of each project whose items it names (`README.md`, section 3 and 4); the revision they saw, the newest; the set within the checks and bounds of ../engine/settings.md, 1 and 8; every connector judging an item of its kinds accepting it | the settings changed in one decision, the new revision answered; running work staying or moved, as it asks (../engine/settings.md, 2 and 4) |
 | `MoveToNewest`, in the deployment's scope | owner in the deployment; a revision held | every live agent task on it that may move set to the newest, in one decision, those moved and those that could not counted in the answer (../engine/settings.md, 4) |
-| `MakeProject`, in the deployment's scope | owner in the deployment (`README.md`, section 3); a name in shape that no other project holds (../model.md, 6.1); a policy among the settings (../engine/settings.md, 1); room in the deployment's projects | a project, numbered next, its policy a copy of the configured one, its maker its owner and only party (2) |
+| `MakeProject`, in the deployment's scope | owner in the deployment (`README.md`, section 3); a name in shape that no other project holds (../model.md, 6.1); a policy among the settings (../engine/settings.md, 1); room in the deployment's projects, a deletion under way holding its place (2) | a project, numbered next, its policy a copy of the configured one, its maker its owner and only party (2) |
 | `RemoveProject` | owner of the project; a project that is live, not being deleted; no live task in it, else refused *live tasks*, naming its live roots (2); a grace within the tasks child's bound (../tasks/README.md, section 6), or none; never in a compound request | the project closed in the decision that admits it, answered removed then, marked deleted, and deleted whole in the steps that follow (2) |
 | `SetVisibility` | owner of the project, never project 0; a project that is live, not being deleted | the project public or private from that decision, `me` saying so (`public-reading.md`, 2) |
 | edit or delete a note | the note's scope within their role | the note revised (../engine/briefs.md, section 2) |
@@ -407,7 +407,11 @@ refused for its grace.
   the project, the step it has reached (its tasks, its own rows, its
   adoptions released) and its grace, saved with each step's decision
   and erased with the last, at most one per project the deployment has
-  room for. At each start, once the core is ready, each kept deletion
+  room for: a project being deleted keeps its place in the deployment's
+  projects, and its policy's in the authority child's, until its deletion
+  ends, so a `MakeProject` finding every place held, by open projects and
+  deletions under way, is refused `Limit`, `Projects` (1), as at a full
+  table, and a deletion always finds its row's room. At each start, once the core is ready, each kept deletion
   goes on from its step with its grace, its project closed from the
   start as from its decision, so a deletion a restart cut ends whole
   and no start serves a half-deleted project; a grace past a bound
