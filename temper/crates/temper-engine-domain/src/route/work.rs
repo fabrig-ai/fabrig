@@ -74,7 +74,8 @@ pub(crate) fn start(
         if call.command != Command::Goal || call.way.is_some() || requester != Requester::Person(person) {
             return Err(words(b"a milestone's way decides the goal; do not name a way beside the milestone"));
         }
-        let Member { delegate, symbols, ignored } = make(domain, parent, None, Making { call: &call, requester })?;
+        let Member { delegate, symbols, ignored } =
+            make(domain, env.wall, parent, None, Making { call: &call, requester })?;
         let description = description(domain.engine.core().work(parent).expect("member of a work"), ignored);
         let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared::Party {
@@ -87,7 +88,16 @@ pub(crate) fn start(
     let origin = catalog.origin();
     let resolved = resolution(domain, env, decision, project, person, origin, &way, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    let member = members::fill(domain, requester, None, &resolved.recipes, recipe, &call)?;
+    if call.values.priority.is_some() && recipe.template.tracked.is_none() {
+        return Err(Refusal::Words(bytes::concat(&[
+            b"--priority: `",
+            &recipe.name,
+            b"`, the start of way `",
+            &resolved.recipes.name,
+            b"`, isn't tracked; only tracked work has a priority",
+        ])));
+    }
+    let member = members::fill(domain, env.wall, requester, None, &resolved.recipes, recipe, &call)?;
     let description = description(&resolved.recipes, member.ignored);
     let mut delegate = member.delegate;
     delegate.recipes = Some(Box::new(resolved.recipes));
@@ -156,15 +166,17 @@ fn resolution(
         }
     }
     let mut shapes = List::with_capacity(3);
-    for number in [1, 2, 8] {
-        let Some(shape) = engine.current.template(number) else {
-            return Err(words(b"the deployment lacks the chat, goal or milestone template"));
-        };
-        if let tasks::Contract::Report { .. } = shape.contract {
-            shapes.push(shape.clone()).expect("the three creation shapes");
-        } else {
-            return Err(words(b"the deployment's chat, goal and milestone templates must report"));
+    for shape in engine.project_templates(project) {
+        if let 1 | 2 | 8 = shape.number {
+            if let tasks::Contract::Report { .. } = shape.contract {
+                shapes.push(shape).expect("the three creation shapes");
+            } else {
+                return Err(words(b"the deployment's chat, goal and milestone templates must report"));
+            }
         }
+    }
+    if shapes.len() != 3 {
+        return Err(words(b"the deployment lacks the chat, goal or milestone template"));
     }
     let classes = domain.forge.project_classes(project);
     let questions = match domain.forge.project_questions(project) {

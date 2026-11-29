@@ -31,6 +31,7 @@ pub struct Resolving<'a> {
     pub charters: &'a [Name],
     pub composed: &'a [(Name, Name)],
     pub deployment: &'a [(Name, u32)],
+    /// The project's merged templates 1 (chat), 2 (goal) and 8 (milestone), with policy overrides applied.
     pub shapes: &'a [Template],
     pub text_bytes: u32,
     pub requester: PersonAddress,
