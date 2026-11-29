@@ -40,6 +40,7 @@ impl Hosts {
             front: true,
             set_up: false,
             box_log: Box::default(),
+            site: Box::default(),
         }));
         host
     }

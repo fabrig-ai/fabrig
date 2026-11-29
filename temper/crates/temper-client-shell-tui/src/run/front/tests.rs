@@ -32,6 +32,7 @@ fn child() -> Child {
         .into(),
         directory: Fd::new(7),
         log: b"/data/box/logs/box.log".as_slice().into(),
+        site: b"localhost:9443".as_slice().into(),
     })
 }
 fn boxed() -> Child {

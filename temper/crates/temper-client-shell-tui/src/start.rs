@@ -287,6 +287,7 @@ struct BoxStart {
     arguments: Box<[Box<[u8]>]>,
     link: Option<PathBuf>,
     log: Box<[u8]>,
+    site: Box<[u8]>,
 }
 
 impl BoxStart {
@@ -302,6 +303,7 @@ impl BoxStart {
             arguments: self.arguments,
             directory,
             log: self.log,
+            site: self.site,
             environment: environment
                 .iter()
                 .map(|(name, value)| {
@@ -329,9 +331,14 @@ fn box_log(data: &[u8]) -> Box<[u8]> {
 
 /// `temper box`'s terminal case; its arguments remain the box's to read.
 #[must_use]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the front receives the captured start and resolved directories and site"
+)]
 pub fn run_box(
     executable: &[u8],
     directories: &directories::Directories,
+    site: Box<[u8]>,
     arguments: &[Box<[u8]>],
     environment: &[EnvironmentEntry],
     working: &[u8],
@@ -348,6 +355,7 @@ pub fn run_box(
             cfg!(target_os = "linux"),
         ),
         log: box_log(&directories.data),
+        site,
     };
     match start(None, environment, working, version, clock, Some(front)) {
         Ok(code) => code,

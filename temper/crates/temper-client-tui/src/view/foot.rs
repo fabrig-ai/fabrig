@@ -300,8 +300,12 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(notice) => Some(words.notice(notice)),
             None => None,
         },
-        box_start: if super::welcome::shown(root, tui) && (tui.local() == Local::Signing || super::landing(root)) {
-            front::start(tui, words)
+        box_start: if super::welcome::shown(root, tui)
+            && !temper_client_domain::pages::welcome::signed_in(root)
+            && !super::sign_in_drawn(root, tui)
+            && (tui.local() == Local::Signing || super::landing(root))
+        {
+            front::start(tui)
         } else {
             None
         },
@@ -380,7 +384,7 @@ pub(super) fn project_name(root: &Domain, number: Option<u32>) -> Option<Box<[u8
     None
 }
 #[expect(clippy::disallowed_methods, reason = "display widths read characters from validated UTF-8 view words")]
-fn width(bytes: &[u8]) -> u32 {
+pub(super) fn width(bytes: &[u8]) -> u32 {
     let mut columns = 0_u32;
     for character in core::str::from_utf8(bytes).expect("view words are UTF-8").chars() {
         columns = columns.saturating_add(u32::from(skein_ui_screen::width(character)));

@@ -2,7 +2,14 @@
 use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, limits, theme::ThemeChoice};
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
-use skein_lib::{List, Lru, Queue, Secret, Set, bytes::copy_of};
+use skein_lib::{List, Lru, Queue, Secret, Set, Wall, bytes::copy_of};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Download {
+    pub since: Wall,
+    pub first_byte: Option<Wall>,
+    pub last_growth: Wall,
+}
 
 #[derive(Debug)]
 #[expect(
@@ -48,6 +55,8 @@ pub struct Tui {
     set_up: bool,
     me_read: bool,
     box_log_path: Box<[u8]>,
+    site: Box<[u8]>,
+    download: Option<Download>,
     starting: Queue<Box<[u8]>>,
     box_stage: BoxStage,
     stop_asked: bool,
@@ -240,6 +249,7 @@ pub enum Told {
     Front {
         set_up: bool,
         box_log: Box<[u8]>,
+        site: Box<[u8]>,
     },
     /// The root has read `me` in front at least once in this run.
     MeRead,
@@ -249,6 +259,7 @@ pub enum Told {
     },
     Stage {
         stage: BoxStage,
+        at: Wall,
     },
     BoxLine {
         line: BoxLine,
@@ -319,6 +330,8 @@ impl Tui {
             set_up: false,
             me_read: false,
             box_log_path: Box::default(),
+            site: Box::default(),
+            download: None,
             starting: Queue::with_capacity(limits::STARTING),
             box_stage: BoxStage::Finding,
             stop_asked: false,
@@ -551,32 +564,49 @@ impl Tui {
             },
         }
     }
-    fn stage(&mut self, stage: BoxStage) -> bool {
-        match &self.box_stage {
+    #[must_use]
+    pub fn site(&self) -> &[u8] {
+        &self.site
+    }
+    pub(crate) const fn download(&self) -> Option<Download> {
+        self.download
+    }
+    fn stage(&mut self, stage: BoxStage, at: Wall) -> bool {
+        let before = match &self.box_stage {
             BoxStage::Ended { .. } => return false,
             BoxStage::Failed { .. } => {
                 let BoxStage::Ended { .. } = &stage else { return false };
+                None
             }
-            BoxStage::Finding
-            | BoxStage::Fetching { .. }
-            | BoxStage::Starting
-            | BoxStage::Running
-            | BoxStage::Stopping => {}
-        }
-        let stage = match stage {
+            BoxStage::Fetching { done, .. } => Some(*done),
+            BoxStage::Finding | BoxStage::Starting | BoxStage::Running | BoxStage::Stopping => None,
+        };
+        let (stage, download) = match stage {
             BoxStage::Failed { why } => {
                 let first = skein_lib::bytes::find(&why, b"\n").unwrap_or(why.len());
                 let end = first.min(usize::try_from(limits::LOG_LINE).expect("log bound fits memory"));
-                BoxStage::Failed { why: copy_of(why.get(..end).expect("bounded first line")) }
+                (BoxStage::Failed { why: copy_of(why.get(..end).expect("bounded first line")) }, None)
+            }
+            BoxStage::Fetching { done, .. } => {
+                let mut download = self.download.unwrap_or(Download { since: at, first_byte: None, last_growth: at });
+                if done > 0 && download.first_byte.is_none() {
+                    download.first_byte = Some(at);
+                }
+                if let Some(before) = before
+                    && done > before
+                {
+                    download.last_growth = at;
+                }
+                (stage, Some(download))
             }
             BoxStage::Finding
-            | BoxStage::Fetching { .. }
             | BoxStage::Starting
             | BoxStage::Running
             | BoxStage::Stopping
-            | BoxStage::Ended { .. } => stage,
+            | BoxStage::Ended { .. } => (stage, None),
         };
-        let changed = self.box_stage != stage;
+        let changed = self.box_stage != stage || self.download != download;
+        self.download = download;
         if stage == BoxStage::Stopping {
             self.stop_asked = true;
         }
@@ -894,11 +924,12 @@ impl Tui {
                 self.me_read |= self.front;
                 changed
             }
-            Told::Front { set_up, box_log } => {
-                let changed = !self.front || self.set_up != set_up || self.box_log_path != box_log;
+            Told::Front { set_up, box_log, site } => {
+                let changed = !self.front || self.set_up != set_up || self.box_log_path != box_log || self.site != site;
                 self.front = true;
                 self.set_up = set_up;
                 self.box_log_path = box_log;
+                self.site = site;
                 changed
             }
             Told::Address { address } => {
@@ -906,7 +937,7 @@ impl Tui {
                 self.address = address;
                 changed
             }
-            Told::Stage { stage } => self.stage(stage),
+            Told::Stage { stage, at } => self.stage(stage, at),
             Told::BoxLine { line } => self.box_line(line),
             Told::Quitting => {
                 let changed = !self.quitting;

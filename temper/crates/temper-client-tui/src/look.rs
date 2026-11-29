@@ -14,6 +14,8 @@ pub const HEADER: Region = Region { owner: OWNER, number: 7 };
 pub(crate) const HEADER_LINE: Region = Region { owner: OWNER, number: 8 };
 /// Sign-in's place and address each keep one clipped row.
 pub(crate) const SIGN_IN_LINE: Region = Region { owner: OWNER, number: 9 };
+/// The welcome's startup row keeps one line, even before any link is available.
+pub(crate) const BOX_ROW: Region = Region { owner: OWNER, number: 10 };
 pub const TITLE: Style = Style { owner: OWNER, token: 0 };
 pub const HINT: Style = Style { owner: OWNER, token: 1 };
 pub const LIVE: Style = Style { owner: OWNER, token: 2 };
@@ -51,6 +53,8 @@ pub const MARK_CYAN: Style = Style { owner: OWNER, token: 32 };
 pub const MARK_BLUE: Style = Style { owner: OWNER, token: 33 };
 pub const WHY: Style = Style { owner: OWNER, token: 34 };
 pub const MARK_VIOLET: Style = Style { owner: OWNER, token: 35 };
+/// The same mark as `STEP_NOW`, with bold confined to the step's words.
+pub(crate) const BOX_STEP: Style = Style { owner: OWNER, token: 36 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -91,6 +95,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-mark-blue",
         b"tui-why",
         b"tui-mark-violet",
+        b"tui-box-step",
     ],
     regions: &[
         b"tui-top",
@@ -103,6 +108,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-header",
         b"tui-header-line",
         b"tui-sign-in-line",
+        b"tui-box-row",
     ],
 };
 /// The link field's binding token under OWNER.

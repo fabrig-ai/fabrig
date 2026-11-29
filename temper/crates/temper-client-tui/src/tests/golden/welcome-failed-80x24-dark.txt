@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  temper box · a whole deployment on this machine
 
- Welcome. Set temper up in your browser: open this link on this machine.
+ Welcome. Set temper up in your browser: its link comes once the box starts.
 
  temper-box could not start: WHY
 

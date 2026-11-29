@@ -220,6 +220,7 @@ impl World {
                 environment: vec![Box::from(b"HOME=/home/person".as_slice())].into(),
                 directory,
                 log: b"/data/box/logs/box.log".as_slice().into(),
+                site: b"localhost:9443".as_slice().into(),
             }),
             engine: jig_client_shell_native::Engine::Plain(skein_io::Addr::Ip(std::net::SocketAddr::from((
                 [127, 0, 0, 1],

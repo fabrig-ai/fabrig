@@ -92,6 +92,10 @@ fn site(environment: &[EnvironmentEntry]) -> Result<Origin, (u8, String)> {
     Ok(Origin { host: host.as_bytes().into(), port })
 }
 
+fn front_site(environment: &[EnvironmentEntry]) -> Result<Box<[u8]>, (u8, String)> {
+    Ok(temper_fetch::fetch::authority(&site(environment)?))
+}
+
 struct Inputs {
     beside: PathBuf,
     cache: PathBuf,
@@ -211,6 +215,7 @@ pub(crate) fn run(arguments: &[Box<[u8]>], captured: &Capture) -> Result<u8, (u8
         return Ok(temper_client_shell_tui::start::run_box(
             executable.as_os_str().as_bytes(),
             &resolved.directories,
+            front_site(&captured.environment)?,
             arguments,
             &captured.environment,
             working.as_os_str().as_bytes(),

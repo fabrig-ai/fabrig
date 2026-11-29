@@ -60,3 +60,37 @@ fn setup_and_log_facts_are_ordered_and_optional() {
         }
     }
 }
+
+#[test]
+fn site_is_an_optional_ordered_front_fact() {
+    for bad in [b"site\n".as_slice(), b"site bare\n", b"site \"localhost:9443\" extra\n"] {
+        assert!(lines(bad).is_err(), "strict site field: {bad:?}");
+    }
+    let site = b"localhost:9443".as_slice();
+    assert!(lines(&written(&[Line::Site(site.into())])).expect("site line") == [Line::Site(site.into())]);
+    assert_eq!(written(&[Line::Site(site.into())]).as_ref(), b"site \"localhost:9443\"\n");
+    let log = b"/data/box/logs/box.log".as_slice();
+    let mut given = fixture::setup(true, log);
+    assert!(facts(&lines(&Recorder::new(&given).file).unwrap()).unwrap().0.site.is_empty(), "older facts read");
+    given.site = site.into();
+    let mut records = lines(&Recorder::new(&given).file).expect("start facts");
+    let at = records.len() - 1;
+    assert!(records[(at - 2)..] == [Line::SetUp, Line::BoxLog(log.into()), Line::Site(site.into())]);
+    assert_eq!(facts(&records).expect("ordered facts").0.site.as_ref(), site);
+    records.extend([
+        Line::Turn { now: Time::from_nanos(1), wall: Wall::from_nanos(1) },
+        Line::Start,
+        Line::Read,
+        Line::Deadline(None),
+        Line::End(None),
+    ]);
+    assert!(Replay::new(&written(&records)).is_ok());
+    let mut without_front = records.clone();
+    without_front.retain(|line| !matches!(line, Line::Front | Line::SetUp | Line::BoxLog(_)));
+    assert!(Replay::new(&written(&without_front)).is_err(), "site is a front fact");
+    for inserted in [at, at - 1, at + 3] {
+        let mut bad = records.clone();
+        bad.insert(inserted, Line::Site(site.into()));
+        assert!(Replay::new(&written(&bad)).is_err(), "repeated or misplaced site");
+    }
+}

@@ -6,7 +6,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_lib::{
-    Decimal, List,
+    List,
     bytes::{concat, copy_of, utf8_prefix},
 };
 use skein_ui::{Style, phrases::Hole};
@@ -26,38 +26,31 @@ pub(crate) struct StoppingNote {
     pub end: Option<Box<[u8]>>,
 }
 
-pub(crate) fn stage(tui: &Tui, words: &Words) -> Option<(Box<[u8]>, Style)> {
-    let line = match tui.box_stage() {
-        BoxStage::Finding => words.say(Word::FindingBox, &[]),
-        BoxStage::Fetching { done, total } => match total {
-            Some(total) => {
-                words.say(Word::DownloadingBoxTotal, &[Hole::Name(megabytes(*done)), Hole::Name(megabytes(*total))])
-            }
-            None => words.say(Word::DownloadingBox, &[Hole::Name(megabytes(*done))]),
-        },
-        BoxStage::Starting => words.say(Word::StartingBox, &[]),
-        BoxStage::Failed { why } => {
-            return Some((words.say(Word::FailedBox, &[Hole::Name(lossy(why))]), look::REFUSED));
-        }
-        BoxStage::Running | BoxStage::Stopping | BoxStage::Ended { .. } => return None,
-    };
-    Some((line, look::HINT))
-}
-pub(crate) fn start(tui: &Tui, words: &Words) -> Option<Box<[u8]>> {
+pub(super) fn failure(tui: &Tui, words: &Words) -> Option<Box<[u8]>> {
     match tui.box_stage() {
-        BoxStage::Finding | BoxStage::Fetching { .. } | BoxStage::Starting => {
-            let (line, _style) = stage(tui, words).expect("a starting stage has a line");
-            Some(line)
-        }
-        BoxStage::Running => {
+        BoxStage::Failed { why } => Some(words.say(Word::FailedBox, &[Hole::Name(lossy(why))])),
+        BoxStage::Finding
+        | BoxStage::Fetching { .. }
+        | BoxStage::Starting
+        | BoxStage::Running
+        | BoxStage::Stopping
+        | BoxStage::Ended { .. } => None,
+    }
+}
+pub(super) fn start(tui: &Tui) -> Option<Box<[u8]>> {
+    match tui.box_stage() {
+        BoxStage::Starting | BoxStage::Running => {
             let mut last = None;
             for line in tui.box_lines() {
                 last = Some(line);
             }
-            let line = last?;
-            Some(lossy(without_time(line)))
+            Some(lossy(without_time(last?)))
         }
-        BoxStage::Failed { .. } | BoxStage::Stopping | BoxStage::Ended { .. } => None,
+        BoxStage::Finding
+        | BoxStage::Fetching { .. }
+        | BoxStage::Failed { .. }
+        | BoxStage::Stopping
+        | BoxStage::Ended { .. } => None,
     }
 }
 fn without_time(line: &[u8]) -> &[u8] {
@@ -72,14 +65,6 @@ fn without_time(line: &[u8]) -> &[u8] {
         }
     }
     line.get(10..).expect("the time prefix fits the line")
-}
-fn megabytes(bytes: u64) -> Box<[u8]> {
-    concat(&[
-        Decimal::of(bytes.checked_div(1_000_000).expect("nonzero divisor")).as_bytes(),
-        b".",
-        Decimal::of(bytes.checked_div(100_000).expect("nonzero divisor").checked_rem(10).expect("nonzero divisor"))
-            .as_bytes(),
-    ])
 }
 fn end_words(end: BoxEnd, words: &Words) -> Box<[u8]> {
     match end {
