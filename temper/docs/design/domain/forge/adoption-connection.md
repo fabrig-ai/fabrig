@@ -86,10 +86,11 @@ This document holds a forge's connection, access state and removal, split from [
   connecting, then connected, or set up failed with the engine's step
   that stopped (`../../protocol/forge/engine.md`, 8), offered again. `SetUp` is
   a keyed request, admitted by the core first (`../../client/engine.md`
-  ): the connector keeps its answer as its outcome, in memory
-  alone, the latest per kept forge under its request's token and
-  one more for any forge not kept, and answers unknown for a token
-  it no longer holds.
+  ): the connector keeps its answer in memory under its request's token,
+  and answers unknown for a token it no longer holds. Pending setups and
+  answers share `forge.applications` places; a kept setup answer holds
+  its place until expiry. A setup, connect or picker read that finds
+  its `forge.applications` room full is refused busy.
 - **The deployment's forges,** the subject `forges`
   (`../../client/forge/deployment.md`): the connector makes its document, one
   row per kept forge in number order, but an ended one (below),
@@ -129,9 +130,10 @@ This document holds a forge's connection, access state and removal, split from [
   alone, refused *role* to any other party; refused *no such forge* for
   a forge not kept or already ended, and *not taken* for the
   playground's forge, which the playground's reset removes in a
-  decision of its own, the deployment's removal
-  (`../../protocol/setup/playground.md`). The deployment removes a forge by that
-  reset alone, the connector's own act, which needs no grant: `engine.acts`
+  decision of its own (`../../protocol/setup/playground.md`). Starts
+  and resets are refused busy when their respective `forge.applications`
+  places are full. Only that reset removes the playground's forge; it
+  is the connector's own act, which needs no grant: `engine.acts`
   grants a connector jig's acts in the deployment's name (jig's
   `domain/people/acts.md`, 3), and a forge's removal is none of them. In
   one decision the forge is ended; the rest follows as kept acts:

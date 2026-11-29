@@ -126,6 +126,10 @@ Held by skein's `forge/client.md`, section 3. temper's part:
     wrong work. A restart that replays the step refuses it again: a full
     table never stops the engine. Released, the change goes on, and its
     branch's head is recorded at its next push or read.
+- **Pull observations:** a new pull that finds `forge.client.resources`
+  pull rows already kept is refused as a branch observation is, naming
+  the limit and the configured and required counts; the rows already
+  kept stay.
 
 ## 2. Keeping up
 
@@ -313,7 +317,9 @@ the branch's head, the base's tip, the pull request, CI on the exact
 head and on the base's tip, the ancestry range from the head to the base's
 tip, the pull request's reviews, and the files of the pull requests an
 overlap compares. These are also the facts the forge's requirements are
-judged on (`change/gates.md`, 2).
+judged on (`change/gates.md`, 2). With `forge.changes` gathers in flight,
+a new gather is refused, naming the limit and the configured and
+required counts.
 
 A change that has landed or ended gathers no brief, and no comparison of its saved work or its branch against its head is read for it, however its watched resources move; a read already in flight is answered and its answer dropped. Its verification's reads of its landing (`../after-landing.md`, section 6) are its only reads. Its panel keeps its last facts (`change/panel.md`, 1). **Its facts are frozen** (2026-11-15) from the step that ends it, its ending decided, before its row's state is: its pull request and its branch raise no drift on any live task, whatever the forge says of them (closed, reopened, retargeted, moved or deleted), so they wake and hold neither a change on the same branch, nor the branch's holder, nor its goal, and its history gains no event from them (`../landing-history.md`, 2.2). A live change on the same branch judges its own pull request and branch as ever (`change/drift.md`, 1).
 
@@ -542,7 +548,10 @@ gives: fresh reads first, a write's own checks and finds among them;
 then writes; then keeping up; then the slow pass. temper's values:
 `forge.client.rate` requests per `forge.client.window_ms`, with
 `forge.client.reserve` of each window kept for keeping up and the slow
-pass.
+pass. An admitted call waits in its queue if `forge.client.calls` are
+in flight or the rate window is spent. A call ending or a window opening
+lets dispatch resume when both bounds allow it, within the reader's own
+deadline.
 
 ## 5. A forge away
 

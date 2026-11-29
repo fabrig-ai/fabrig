@@ -410,7 +410,8 @@ with its application intervals (jig's `protocol/store/README.md`, 7):
 
 `temper ctl landing history --project PROJECT [--change TASK | --landing
 TASK] [--since TIME] [--until TIME] [--after CURSOR] [--json]`, a read
-of the forge's family (`../client/ctl/tools-reads.md`, 1):
+of the forge's family (`../client/ctl/tools-reads.md`, 1). With eight
+history reads already in flight (`READS`), another is refused busy.
 
 - **Its order:** the project's events by number; with `--change` or
   `--landing`, that change's or landing's, through its index (4.1), each
