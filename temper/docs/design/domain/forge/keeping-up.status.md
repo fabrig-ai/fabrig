@@ -20,4 +20,3 @@
   `ancestry_status`), a landing member's main (`landing.rs`) and a lost
   run's observed head (`domain.rs`, `lost_read`) (skein's `forge/vocabulary.md`,
   1.2).
-- **Not yet:** 5: no outage is recorded with its start and length: the connector keeps only which forges are away (`temper-engine-domain-forge/src/outage.rs`, `State`) and each change's own connection wait [in flight: change 23663].
