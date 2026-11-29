@@ -206,7 +206,13 @@ pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskReco
                 matches
             }
             Subject::Chips { tasks } => tasks.as_slice().contains(&row.number),
-            Subject::Inbox { party } => core.people.role(*party, row.project).is_some(),
+            Subject::Inbox { .. } => {
+                let mut shown = false;
+                for number in &trees {
+                    shown |= binding.inbox_tasks.as_slice().contains(number);
+                }
+                shown
+            }
             Subject::Terminal { .. }
             | Subject::Accounts { .. }
             | Subject::Frame { .. }
@@ -480,6 +486,14 @@ fn append(requests: Queue<Request>, out: &mut Queue<Request>) {
     }
 }
 
+fn inbox_visibility(core: &Core, party: u64, project: u32) -> Option<views::End> {
+    if core.people.role(party, project).is_some() && (project == people::DEPLOYMENT || core.open_project(project)) {
+        None
+    } else {
+        Some(views::End::NotAllowed)
+    }
+}
+
 fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) -> Option<views::End> {
     let subject = &core.view_names.get(binding.subject).expect("bound subject").subject;
     match subject {
@@ -565,7 +579,11 @@ fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) ->
                 Some(views::End::NotAllowed)
             }
         }
-        Subject::Frame { .. } | Subject::Inbox { .. } | Subject::Terminal { .. } | Subject::Accounts { .. } => None,
+        Subject::Inbox { project: Some(project), .. } => inbox_visibility(core, binding.party, *project),
+        Subject::Frame { .. }
+        | Subject::Inbox { project: None, .. }
+        | Subject::Terminal { .. }
+        | Subject::Accounts { .. } => None,
         Subject::Proposal { .. }
         | Subject::Escalation { .. }
         | Subject::Question { .. }

@@ -61,7 +61,12 @@ pub fn subject_cases() -> [(&'static str, w::Subject, core::documents::Watched, 
     use core::documents as d;
     [
         ("Frame", w::Subject::Me, d::Watched::Frame, 32),
-        ("Inbox", w::Subject::Inbox(w::SubjectInbox { window: 3 }), d::Watched::Inbox, 3),
+        (
+            "Inbox",
+            w::Subject::Inbox(w::SubjectInbox { window: 3, project: None }),
+            d::Watched::Inbox { project: None },
+            3,
+        ),
         ("Task", task_subject(), d::Watched::Task { task: 7 }, 32),
         ("Tree", w::Subject::Tree(w::SubjectTree { task: 7, window: 3 }), d::Watched::Tree { task: 7 }, 3),
         (

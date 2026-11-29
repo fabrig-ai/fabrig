@@ -17,7 +17,7 @@ pub(crate) fn watch(watcher: Token, sign_in: u64, value: w::Subject, rows: u32) 
     }
     let (subject, rows) = match value {
         w::Subject::Me => (d::Watched::Frame, rows),
-        w::Subject::Inbox(value) => (d::Watched::Inbox, value.window),
+        w::Subject::Inbox(value) => (d::Watched::Inbox { project: value.project }, value.window),
         w::Subject::Task(value) => (d::Watched::Task { task: value.task }, rows),
         w::Subject::Tree(value) => (d::Watched::Tree { task: value.task }, value.window),
         w::Subject::Chips(value) => (d::Watched::Chips { tasks: value.tasks }, rows),
@@ -103,7 +103,7 @@ pub(crate) fn delivery(
             let rows = super::pieces(&pieces, limits.chips_rows, w::paths::CHIPS_ROWS)?;
             w::DeliveryValue::Chips(w::Chips { rows })
         }
-        d::Document::Inbox(value) => w::DeliveryValue::Inbox(inbox::document(value, limits)?),
+        d::Document::Inbox(value) => w::DeliveryValue::Inbox(inbox::document(value, models, limits)?),
         d::Document::Lines(value) => w::DeliveryValue::Tasks(super::queries::lines(value, slots, limits)?),
         d::Document::Run(value) => w::DeliveryValue::RunState(live::run(value)?),
         d::Document::Accounts(value) => w::DeliveryValue::Accounts(super::accounts::document(value, limits)?),

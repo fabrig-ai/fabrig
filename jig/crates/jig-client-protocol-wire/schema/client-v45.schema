@@ -743,8 +743,6 @@ record InboxCursorNumber { number: u64 }
 record InboxCursorInbox { task: u64 object: InboxObject at: option u64 }
 enum InboxCursor { number: InboxCursorNumber, inbox: InboxCursorInbox }
 record InboxSelection { cursor: InboxCursor goals: list 64 u64 }
-record InboxEntry { reply: option TaskLine task: TaskLink project: option u32 object: InboxObject activity: option u64 at: option u64 unread: option bool cursor: InboxCursor projects: list 32 u32 bound: option WaitBound = none }
-record InboxPage { selection: option bytes 16777216 cut: bool rows: bytes 16777216 before: option Cursor after: option Cursor }
 record PoolLedger { source: Funder parent: option Funder numbers: Numbers left: u64 closed: bool began: option u64 next: option u64 }
 record MeParty { number: u64 kind: PartyKind login: DocumentText name: DocumentText }
 record Needs { questions: u32 proposals: u32 escalations: u32 person_tasks: u32 }
@@ -811,6 +809,9 @@ record PersonContractChoice { options: bytes 16777216 }
 enum PersonContract { choice: PersonContractChoice, words }
 record ShownResult { task: TaskLink result: option ResultDocument }
 record PersonTask { task: Chip revision: Revision requester: Requester spec: SpecificationDocument address: PersonAddress taken_by: option u64 since: option u64 stall: option duration deadline: option u64 contract: TaskContractDocument results: bytes 16777216 cut: bool acts: bytes 16777216 }
+enum Card { question: boxed Question, proposal: boxed Proposal, escalation: boxed Escalation, person_task: boxed PersonTask, result: boxed ResultDocument, left_off }
+record InboxEntry { reply: option TaskLine task: TaskLink project: option u32 object: InboxObject activity: option u64 at: option u64 unread: option bool cursor: InboxCursor projects: list 32 u32 bound: option WaitBound = none card: option Card = none }
+record InboxPage { selection: option bytes 16777216 cut: bool rows: bytes 16777216 before: option Cursor after: option Cursor }
 enum RecurringOverlap { skip, wait }
 record Recurring { chip: Chip key: u32 batch: bytes 16777216 budget: u64 overlap: RecurringOverlap current_period: u64 began: option u64 next: option u64 last_period: u64 pending_period: option u64 last_batch: list 32 u64 cut: bool }
 enum ProjectResourceRole { owned, participant, unavailable, context, fork }
@@ -848,7 +849,7 @@ record Tree { root: Chip rows: bytes 16777216 folded: list 32 TreeFold held_belo
 record SubjectTask { task: u64 }
 record SubjectTree { task: u64 window: u32 }
 record SubjectChips { tasks: list 32 u64 }
-record SubjectInbox { window: u32 }
+record SubjectInbox { window: u32 project: option u32 = none }
 record SubjectTasks { query: TaskQuery window: u32 }
 record SubjectRun { task: u64 turn: option ProvisionalTurnName offset: u32 }
 record SubjectTerminal { terminal: u64 }

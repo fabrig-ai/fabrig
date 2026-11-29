@@ -140,6 +140,7 @@ pub(crate) fn route_view(core: &mut Core, env: &Env<Limits>, event: views::Event
 pub(crate) use super::marks::{touch_number, touch_people_row, touch_task};
 
 // Construct and move each document into the decision that asked for it.
+#[expect(clippy::too_many_lines, reason = "watch construction and delivery share one bounded scratch")]
 pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<views::Request>) -> Queue<Request> {
     let mut ready = Queue::uncapped();
     let mut documents = Map::with_capacity(env.limits.views.watchers);
@@ -162,6 +163,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                         continue;
                     }
                     Ok(document) => {
+                        remember_inbox_tasks(core, &env.limits, watcher, &document);
                         let previous = documents.insert(watcher, document).expect("bounded construction scratch");
                         assert!(previous.is_none(), "one construction per watcher");
                         views::Made::Ready
@@ -243,6 +245,13 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
     out
 }
 
+fn remember_inbox_tasks(core: &mut Core, limits: &Limits, watcher: Token, document: &documents::Document) {
+    if let documents::Document::Inbox(inbox) = document {
+        let binding = core.watch_binding_mut(watcher).expect("bound inbox watch");
+        binding.inbox_tasks = documents::inbox_tasks(inbox, limits);
+    }
+}
+
 fn refused(watcher: Token, why: WatchRefusal) -> Queue<Request> {
     let mut out = Queue::uncapped();
     out.push(Request::Now(Box::new(Now::WatchRefused { watcher, why })));
@@ -279,7 +288,7 @@ pub(crate) fn open(
         | Watched::Chips { .. }
         | Watched::Terminal { .. }
         | Watched::Accounts
-        | Watched::Inbox
+        | Watched::Inbox { .. }
         | Watched::Query { .. }
         | Watched::Settings
         | Watched::Deployment
@@ -329,7 +338,7 @@ fn open_follow(
             | Watched::Chips { .. }
             | Watched::Terminal { .. }
             | Watched::Accounts
-            | Watched::Inbox
+            | Watched::Inbox { .. }
             | Watched::Query { .. }
             | Watched::Run { .. }
             | Watched::Settings
@@ -342,7 +351,15 @@ fn open_follow(
         return refused(watcher, WatchRefusal::Busy);
     }
     let subject = named_subject(subject, party);
-    let window = Window { rows: window.rows.min(env.limits.documents.rows), ..window };
+    let rows = if let Subject::Inbox { .. } = subject {
+        let Some(rows) = documents::inbox_rows(&env.limits) else {
+            return refused_subject(watcher, &subject, WatchRefusal::Unknown);
+        };
+        window.rows.clamp(1, rows)
+    } else {
+        window.rows.min(env.limits.documents.rows)
+    };
+    let window = Window { rows, ..window };
     if core.watch_token(watcher).is_some() || core.watch_flights() >= env.limits.views.watchers {
         return refused_subject(watcher, &subject, WatchRefusal::Busy);
     }
@@ -383,7 +400,14 @@ fn open_follow(
     let view_window = views::Window { rows: window.rows, after: None };
     let watcher = core.fly(crate::routing::flight::Flight::Watch {
         watcher,
-        binding: WatchBinding { party, sign_in, subject: name, window, parts: crate::reads::parts::retry::Wait::None },
+        binding: WatchBinding {
+            party,
+            sign_in,
+            subject: name,
+            window,
+            inbox_tasks: List::with_capacity(0),
+            parts: crate::reads::parts::retry::Wait::None,
+        },
     });
     if let Subject::Terminal { terminal, .. } = core.view_names.get(name).expect("admitted subject").subject {
         core.accounts.offer_terminal(party, watcher, terminal);
@@ -432,7 +456,7 @@ fn named_subject(subject: Watched, party: u64) -> Subject {
         Watched::Task { task } => Subject::Task { task },
         Watched::Tree { task } => Subject::Tree { task },
         Watched::Chips { tasks } => Subject::Chips { tasks },
-        Watched::Inbox => Subject::Inbox { party },
+        Watched::Inbox { project } => Subject::Inbox { party, project },
         Watched::Accounts => Subject::Accounts { party },
         Watched::Terminal { terminal } => Subject::Terminal { party, terminal },
         Watched::Query { query } => Subject::Query { query },

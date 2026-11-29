@@ -8,6 +8,8 @@ context crate::Limits
 direction to domain
 # Additional client translation leaves.
 refuses s::text_to_domain
+refuses h::card_to_domain
+with context h::card_to_domain
 refuses h::charter_words_to_domain
 refuses h::basis_to_domain
 refuses h::decision_to_domain
@@ -580,8 +582,6 @@ record InboxCursorNumber
 record InboxCursorInbox
 enum InboxCursor = c::InboxCursor { inbox { at via s::wall } }
 record InboxSelection by hand
-record InboxEntry = c::InboxEntry { reply boxed, at via s::wall }
-record InboxPage by hand
 record PoolLedger = c::PoolLedger { began via s::wall, next via s::wall }
 record MeParty = c::MeParty
 record Needs = c::Needs
@@ -638,6 +638,9 @@ record Question by hand
 # Check the result before its task link.
 record ShownResult by hand
 record PersonTask by hand
+enum Card by hand
+record InboxEntry = c::InboxEntry { reply boxed, at via s::wall }
+record InboxPage by hand
 enum RecurringOverlap = c::RecurringOverlap
 record Recurring by hand
 enum ProjectResourceRole = c::ProjectResourceRole

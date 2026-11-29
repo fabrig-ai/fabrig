@@ -471,6 +471,7 @@ fn entries() -> List<c::InboxEntry> {
     {
         entries
             .push(c::InboxEntry {
+                card: None,
                 reply: None,
                 task: c::TaskLink::Stored { number, status: None },
                 project: Some(PROJECT),

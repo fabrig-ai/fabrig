@@ -85,7 +85,8 @@ fn waiting(core: &mut Core, limits: &Limits, task: u64, kinds: &[people::EntryKi
 
 fn inbox(core: &Core, limits: &Limits, rows: u32) -> Inbox {
     let Document::Inbox(value) =
-        make(core, limits, 1, &Subject::Inbox { party: 1 }, &Window { rows, after: None }, Wall::EPOCH).unwrap()
+        make(core, limits, 1, &Subject::Inbox { party: 1, project: None }, &Window { rows, after: None }, Wall::EPOCH)
+            .unwrap()
     else {
         panic!("whole inbox document")
     };
@@ -137,7 +138,8 @@ fn assert_source_needs(core: &mut Core, limits: &Limits, expected: &[InboxObject
     let mut after = None;
     for (index, object) in expected.iter().enumerate() {
         let Document::Inbox(page) =
-            make(core, limits, 1, &Subject::Inbox { party: 1 }, &Window { rows: 1, after }, Wall::EPOCH).unwrap()
+            make(core, limits, 1, &Subject::Inbox { party: 1, project: None }, &Window { rows: 1, after }, Wall::EPOCH)
+                .unwrap()
         else {
             panic!("one need per page")
         };
@@ -1064,7 +1066,14 @@ fn whole_inbox_context_distinguishes_unsupplied_from_empty_and_refuses_depth_ove
     assert_eq!(inbox_selection_bound(16, limits.tasks.depth), None);
     assert_eq!(document_with_context_bound(&limits, &core.kinds), None);
     assert_eq!(
-        make(&core, &limits, 1, &Subject::Inbox { party: 1 }, &Window { rows: 16, after: None }, Wall::EPOCH),
+        make(
+            &core,
+            &limits,
+            1,
+            &Subject::Inbox { party: 1, project: None },
+            &Window { rows: 16, after: None },
+            Wall::EPOCH
+        ),
         Err(Missing::TooLarge)
     );
 }

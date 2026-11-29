@@ -1,6 +1,6 @@
 //! Ended positions are supplied for one decision, never retained (domain/people/README.md, 5).
 use crate::domain::{Pending, answer_decided};
-use crate::{Ask, Domain, EntryKind, Key, Limits, Outcome, Request, Seen, Stored, Update};
+use crate::{Ask, Domain, Key, Limits, Outcome, Request, Seen, Stored};
 use skein_lib::{Env, Id, Queue, Token};
 
 /// The loaded position and owner header for one authenticated ended mark.
@@ -76,15 +76,5 @@ fn mark_cached(domain: &mut Domain, party: u64, task: u64, through: u64, last_re
             }
         }
     }
-    if let Some(recent) = domain.recent.get_mut(&party) {
-        for item in recent.as_mut() {
-            if let Update::ChatReply(reply) = item.update
-                && reply.entry.task == task
-                && let EntryKind::ChatReply { message } = reply.entry.kind
-                && message <= through
-            {
-                item.gone = true;
-            }
-        }
-    }
+    super::inbox::forget_recent_chat(domain, task, Some(party), through);
 }

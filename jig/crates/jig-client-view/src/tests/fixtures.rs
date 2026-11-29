@@ -483,6 +483,7 @@ pub(crate) fn inbox_entry(key: jig_client::contract::ObjectKey) -> jig_client::c
         ObjectKey::Note { .. } => panic!("notes have their own source"),
     };
     InboxEntry {
+        card: None,
         projects: skein_lib::List::with_capacity(0),
         reply: None,
         task: TaskLink::Stored { number: task, status: None },

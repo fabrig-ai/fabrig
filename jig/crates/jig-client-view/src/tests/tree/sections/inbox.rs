@@ -46,6 +46,7 @@ fn words(selected: bool) -> Words {
 }
 fn row(object: InboxObject) -> InboxEntry {
     InboxEntry {
+        card: None,
         projects: List::with_capacity(0),
         reply: None,
         task: TaskLink::Stored { number: u64::MAX, status: None },

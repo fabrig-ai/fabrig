@@ -297,7 +297,7 @@ pub(crate) fn wait_cases(root: &mut Harness) -> [WaitCase; WAIT_SUBJECTS] {
         },
         WaitCase {
             argv: WAIT_INBOX,
-            watch: client::Watchable::Jig(c::Subject::Inbox { window: crate::limits::ROWS }),
+            watch: client::Watchable::Jig(c::Subject::Inbox { window: crate::limits::ROWS, project: None }),
             delivery: c::Delivery::Inbox(Box::new(inbox)),
             read_digest: last_digest(&inbox_read.stdout),
         },

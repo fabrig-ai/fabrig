@@ -1188,7 +1188,7 @@ fn an_arranged_project_page_opens_the_goals_watch_once() {
         watches.as_slice(),
         &[
             Subject::Tasks { query: crate::state::queries::goals(1), window: LIMITS.client.rows },
-            Subject::Inbox { window: LIMITS.client.rows }
+            Subject::Inbox { window: LIMITS.client.rows, project: None }
         ]
     );
     assert_eq!(

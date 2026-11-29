@@ -173,6 +173,7 @@ Call: ceilings encoded=16974430 decoded=16974592; at_most(3) encoded=96 decoded=
 CallIdentity: ceilings encoded=65556 decoded=65536; at_most(3) encoded=23 decoded=3
 Cancel: ceilings encoded=65561 decoded=65536; at_most(3) encoded=28 decoded=3
 Capacity: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+Card: ceilings encoded=462555310 decoded=462582416; at_most(3) encoded=2374 decoded=4813
 CatalogueEntry: ceilings encoded=10058 decoded=10432; at_most(3) encoded=315 decoded=462
 CeilingDimension: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CeilingHolder: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
@@ -395,7 +396,7 @@ Inbox: ceilings encoded=50331724 decoded=50331648; at_most(3) encoded=85 decoded
 InboxCursor: ceilings encoded=36 decoded=0; at_most(3) encoded=36 decoded=0
 InboxCursorInbox: ceilings encoded=35 decoded=0; at_most(3) encoded=35 decoded=0
 InboxCursorNumber: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-InboxEntry: ceilings encoded=102761392 decoded=102761504; at_most(3) encoded=605 decoded=366
+InboxEntry: ceilings encoded=565316703 decoded=565343920; at_most(3) encoded=2980 decoded=5179
 InboxGroup: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 InboxObject: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 InboxObjectEscalation: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -961,7 +962,7 @@ StreamText: ceilings encoded=17105900 decoded=17105984; at_most(3) encoded=186 d
 StreamsFull: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 Subject: ceilings encoded=261 decoded=256; at_most(3) encoded=84 decoded=36
 SubjectChips: ceilings encoded=260 decoded=256; at_most(3) encoded=28 decoded=24
-SubjectInbox: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+SubjectInbox: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 SubjectRun: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
 SubjectTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 SubjectTasks: ceilings encoded=93 decoded=48; at_most(3) encoded=83 decoded=36

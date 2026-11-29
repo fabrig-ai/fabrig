@@ -32,6 +32,7 @@ mod catalogue;
 mod chip_phase;
 mod deployment;
 mod inbox_deployment;
+pub(crate) use inbox_deployment::inbox_tasks;
 mod inbox_selection;
 mod live_delegates;
 mod objects;
@@ -114,11 +115,17 @@ pub fn make(
             Ok(Document::Tree(tree))
         }
         Subject::Query { query } => Ok(Document::Lines(lines(core, limits, party, query, window)?)),
-        Subject::Inbox { party: owner } => {
+        Subject::Inbox { party: owner, project } => {
             if *owner != party {
                 return Err(Missing::NotAllowed);
             }
-            Ok(Document::Inbox(inbox_deployment::inbox(core, limits, party, window)?))
+            Ok(Document::Inbox(inbox_deployment::inbox(
+                core,
+                limits,
+                party,
+                window,
+                Some(inbox_deployment::Watch { project: *project, decision }),
+            )?))
         }
         Subject::Terminal { party: owner, terminal } => {
             if *owner != party {
@@ -151,6 +158,16 @@ pub fn make(
         }
         Subject::Note { .. } => Err(Missing::Ended),
     }
+}
+
+/// The inbox read keeps its unadorned, unscoped live prefix. Its read filter
+/// is applied by the reader, independently of watch admission.
+pub(crate) fn inbox_read(core: &Core, limits: &Limits, party: u64, window: &Window) -> Result<Document, Missing> {
+    if document_bound(&limits.documents).is_none() {
+        return Err(Missing::TooLarge);
+    }
+    let window = Window { rows: window.rows.min(limits.documents.rows), ..*window };
+    Ok(Document::Inbox(inbox_deployment::inbox(core, limits, party, &window, None)?))
 }
 
 /// Join volatile live observations to a loaded owner row. The reader checks

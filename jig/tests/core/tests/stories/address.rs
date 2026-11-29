@@ -5,6 +5,58 @@ use jig_core_world::stories::instructions::task_document;
 use jig_core_world::world::Setup;
 
 #[test]
+fn a_person_task_inbox_card_follows_its_specification_and_continues_its_words() {
+    use jig_core_world::{reads, watches};
+    use jig_domain_core::documents::{Card, Document, Watched};
+    use jig_domain_core::reads::{Answer, Read, TaskTextField};
+    const SEED: u64 = 189;
+    const BOUND: u32 = 16;
+    const NEW_WORDS: &[u8] = b"check the longer updated report";
+    let (configuration, mut limits) = person_world_fixture(SEED);
+    limits.core.documents.text_bytes = BOUND;
+    let mut world = World::new(Setup { seed: SEED, configuration: Some(configuration), limits, ..Setup::default() });
+    world.reads = Some(Parties::new(world.store.applied));
+    let parent = world.assignments[0];
+    let child = member(&world, tasks::Executor::Person(tasks::PersonAddress::Role(0)), b"first report");
+    let task = delegate(&mut world, parent, 1, child);
+    world.watches = Some(watches::Parties::new(SEED, world.store.applied, true, world.sign_in.expect("signed in")));
+    watches::open(&mut world, 6, Watched::Inbox { project: Some(1) });
+    let Document::Inbox(first) = watches::latest(&world, 6) else { panic!("inbox") };
+    let Some(Card::PersonTask(first)) = &first.needs.get(0).expect("person task").card else { panic!("person card") };
+    assert_eq!(first.spec.words.bytes.as_ref(), b"first report");
+    reads::ask(&mut world, 80_010, Read::PersonTask { task });
+    let Answer::Document(read) = reads::latest(&world) else { panic!("person task read") };
+    let Document::PersonTask(read) = read.as_ref() else { panic!("person task document") };
+    let Document::Inbox(first) = watches::latest(&world, 6) else { panic!("inbox") };
+    assert_eq!(first.needs.get(0).expect("person need").card, Some(Card::PersonTask(read.clone())));
+
+    ask(
+        &mut world,
+        191,
+        people::Ask::Amend { project: 1, task, revision: 0, release: None, amendment: amendment(NEW_WORDS) },
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: false }))
+    );
+    let Document::Inbox(next) = watches::latest(&world, 6) else { panic!("replacement inbox") };
+    let Some(Card::PersonTask(next)) = &next.needs.get(0).expect("person need").card else { panic!("person card") };
+    let offset = usize::try_from(BOUND).unwrap();
+    assert_eq!(next.spec.words.bytes.as_ref(), &NEW_WORDS[..offset]);
+    assert!(next.spec.words.cut);
+    reads::ask(
+        &mut world,
+        80_011,
+        Read::TaskText { task, field: TaskTextField::Specification, from: u64::from(BOUND) },
+    );
+    let Answer::TaskText(rest) = reads::latest(&world) else { panic!("task text continuation") };
+    assert_eq!(rest.bytes.as_ref(), &NEW_WORDS[offset..]);
+    assert_eq!(rest.next, None);
+    world.watches.as_ref().expect("watched inbox").finish();
+    world.close();
+}
+
+#[test]
 fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_answer_after_restart() {
     let (configuration, limits) = person_world_fixture(185);
     let mut w = World::new(Setup { seed: 185, configuration: Some(configuration), limits, ..Setup::default() });

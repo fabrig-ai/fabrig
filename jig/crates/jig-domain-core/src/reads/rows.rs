@@ -1316,6 +1316,7 @@ fn inbox_row(
                 return Err(Missing::Unknown);
             }
             Ok(Some(PageRow::Inbox(documents::InboxEntry {
+                card: None,
                 projects: List::with_capacity(0),
                 reply: None,
                 task: documents::TaskLink::Retained {
@@ -1366,6 +1367,7 @@ fn inbox_row(
                 let (at, bound) = crate::runs::waits::inbox_timing(core, limits, *entry);
                 let cursor = documents::Cursor::Inbox { task: owner.number, object, at: Some(at) };
                 return Ok(Some(PageRow::Inbox(documents::InboxEntry {
+                    card: None,
                     projects: List::with_capacity(0),
                     reply: None,
                     task: documents::TaskLink::Live(documents::chip_from_row_with_core(core, limits, owner)?),
@@ -1460,6 +1462,7 @@ fn person_proposal_need(
     };
     let cursor = documents::Cursor::Inbox { task: proposal.first(), object, at: Some(at) };
     Ok(Some(PageRow::Inbox(documents::InboxEntry {
+        card: None,
         reply: None,
         task: documents::TaskLink::Stored { number: proposal.first(), status: None },
         projects,
@@ -1520,6 +1523,7 @@ fn reply_update(
         return Err(Missing::Unknown);
     }
     Ok(Some(PageRow::Inbox(documents::InboxEntry {
+        card: None,
         projects: List::with_capacity(0),
         reply,
         task: documents::TaskLink::Retained {

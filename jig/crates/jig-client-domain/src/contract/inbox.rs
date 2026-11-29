@@ -20,6 +20,16 @@ pub enum InboxCursor {
     Inbox { task: u64, object: InboxObject, at: Option<Wall> },
 }
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Card {
+    Question(Box<super::Question>),
+    Proposal(Box<super::Proposal>),
+    Escalation(Box<super::Escalation>),
+    PersonTask(Box<super::PersonTask>),
+    Result(Box<super::Result>),
+    LeftOff,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct InboxEntry {
     pub reply: Option<Box<TaskLine>>,
     pub task: TaskLink,
@@ -32,6 +42,7 @@ pub struct InboxEntry {
     pub unread: Option<bool>,
     pub cursor: InboxCursor,
     pub projects: List<u32>,
+    pub card: Option<Card>,
 }
 /// Parallel owner selection facts; roots are self followed by the exact supplied
 /// bounded ancestry. A row cursor associates context, never replaces row identity.

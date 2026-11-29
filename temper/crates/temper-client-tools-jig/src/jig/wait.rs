@@ -153,7 +153,7 @@ fn watch(
         Subject::Me => (c::Subject::Me, b"me"),
         Subject::Accounts => (c::Subject::Accounts, b"accounts"),
         Subject::Workers => (c::Subject::Deployment, b"workers"),
-        Subject::Inbox => (c::Subject::Inbox { window }, b"inbox"),
+        Subject::Inbox => (c::Subject::Inbox { window, project: None }, b"inbox"),
         Subject::Task(task) => (c::Subject::Task { task: *task }, b"task"),
         Subject::Tree(task) => (c::Subject::Tree { task: *task, window }, b"tree"),
         Subject::Run(task) => (c::Subject::Run { task: *task, turn: None, offset: 0 }, b"run"),

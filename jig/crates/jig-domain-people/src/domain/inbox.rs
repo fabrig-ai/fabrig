@@ -121,9 +121,15 @@ impl Domain {
     /// expose an older reference ahead of an omitted store row.
     #[must_use]
     pub fn cached_updates(&self, limits: &Limits, person: u64) -> Option<Box<[Update]>> {
+        self.cached_updates_for(limits, person, None)
+    }
+
+    /// The relevant updates from a prefix kept before a watch cuts its window.
+    #[must_use]
+    pub fn cached_updates_for(&self, limits: &Limits, person: u64, project: Option<u32>) -> Option<Box<[Update]>> {
         self.identity(person)?;
         let mut result = List::with_capacity(limits.inbox_entries);
-        if let Some(recent) = self.recent.get(&person) {
+        if let Some(recent) = self.recent.get(&(person, project)) {
             for &item in recent {
                 if item.gone {
                     continue;
@@ -278,15 +284,30 @@ impl Domain {
     /// Exact needs and updates counted up to `inbox_entries`, independently of visible cache room.
     #[must_use]
     pub fn counts(&self, limits: &Limits, person: u64) -> Option<Counts> {
-        let needs = self.needs(person)?;
+        self.inbox_counts(limits, person, None)
+    }
+
+    /// Bounded unread count in one project, or across all projects.
+    #[must_use]
+    pub fn inbox_counts(&self, limits: &Limits, person: u64, scope: Option<u32>) -> Option<Counts> {
+        let needs = match scope {
+            Some(project) => self.project_needs(person, project),
+            None => self.needs(person)?,
+        };
         let mut unread = 0_u128;
         for ((owner, project), count) in &self.chat_updates {
-            if *owner == person && role(self, person, *project).is_some() {
+            if *owner == person
+                && (scope.is_none() || scope == Some(*project))
+                && role(self, person, *project).is_some()
+            {
                 unread = unread.checked_add(*count).expect("issued reply census");
             }
         }
         for ((owner, project), refs) in &self.result_census {
-            if *owner == person && role(self, person, *project).is_some() {
+            if *owner == person
+                && (scope.is_none() || scope == Some(*project))
+                && role(self, person, *project).is_some()
+            {
                 unread = unread
                     .checked_add(u128::try_from(refs.len()).expect("bounded results"))
                     .expect("bounded result census");
@@ -294,7 +315,10 @@ impl Domain {
         }
         for (_, entries) in &self.replies {
             for entry in entries {
-                if matches_notice(entry.kind) && unread_reply(self, person, *entry) {
+                if (scope.is_none() || scope == Some(entry.project))
+                    && matches_notice(entry.kind)
+                    && unread_reply(self, person, *entry)
+                {
                     unread = unread.checked_add(1).expect("bounded notice counts");
                 }
             }
@@ -418,9 +442,19 @@ fn cache_update(domain: &mut Domain, limits: &Limits, party: u64, update: Update
     if limits.inbox_entries == 0 || !domain.people.contains_key(&party) {
         return;
     }
+    let project = match update {
+        Update::Result(row) => row.project,
+        Update::Reply(row) => row.project,
+        Update::ChatReply(row) => row.entry.project,
+    };
+    cache_prefix(domain, limits, (party, None), update);
+    cache_prefix(domain, limits, (party, Some(project)), update);
+}
+
+fn cache_prefix(domain: &mut Domain, limits: &Limits, key: (u64, Option<u32>), update: Update) {
     let mut result = List::with_capacity(limits.inbox_entries);
     let mut inserted = false;
-    if let Some(old) = domain.recent.get(&party) {
+    if let Some(old) = domain.recent.get(&key) {
         for &item in old {
             if item.update == update {
                 return;
@@ -437,7 +471,7 @@ fn cache_update(domain: &mut Domain, limits: &Limits, party: u64, update: Update
     if !inserted && result.room() > 0 {
         result.push(Recent { update, gone: false }).expect("recent prefix room");
     }
-    assert!(domain.recent.insert(party, result.into_boxed()).is_ok(), "one recent prefix per known party");
+    assert!(domain.recent.insert(key, result.into_boxed()).is_ok(), "one recent prefix per known party and scope");
 }
 
 fn matches_notice(kind: EntryKind) -> bool {
@@ -599,24 +633,29 @@ pub(super) fn mark_seen(domain: &mut Domain, limits: &Limits, party: u64, seen: 
     }
 }
 
-fn forget_chat(domain: &mut Domain, limits: &Limits, task: u64, out: &mut Queue<Request>) {
-    let mut owners = List::with_capacity(limits.people);
-    for (party, _) in &domain.recent {
-        owners.push(*party).expect("one recent prefix per party");
+pub(super) fn forget_recent_chat(domain: &mut Domain, task: u64, party: Option<u64>, through: u64) {
+    let mut keys = List::with_capacity(domain.recent.len());
+    for (key, _) in &domain.recent {
+        if party.is_none() || party == Some(key.0) {
+            keys.push(*key).expect("existing prefix keys");
+        }
     }
-    for party in owners.into_boxed() {
-        let mut kept = List::with_capacity(limits.inbox_entries);
-        if let Some(old) = domain.recent.get(&party) {
-            for &item in old {
-                let forgotten = match item.update {
-                    Update::ChatReply(reply) => reply.entry.task == task,
-                    Update::Result(_) | Update::Reply(_) => false,
-                };
-                kept.push(Recent { update: item.update, gone: item.gone || forgotten }).expect("same prefix");
+    for key in keys.into_boxed() {
+        let recent = domain.recent.get_mut(&key).expect("existing prefix");
+        for item in recent.as_mut() {
+            if let Update::ChatReply(reply) = item.update
+                && reply.entry.task == task
+                && let EntryKind::ChatReply { message } = reply.entry.kind
+                && message <= through
+            {
+                item.gone = true;
             }
         }
-        assert!(domain.recent.insert(party, kept.into_boxed()).is_ok(), "existing prefix");
     }
+}
+
+fn forget_chat(domain: &mut Domain, limits: &Limits, task: u64, out: &mut Queue<Request>) {
+    forget_recent_chat(domain, task, None, u64::MAX);
     if let Some(chat) = domain.chat_totals.remove(&task) {
         let unseen = chat.last_reply.saturating_sub(*domain.conversations_seen.get(&(chat.party, task)).unwrap_or(&0));
         let count = *domain.chat_updates.get(&(chat.party, chat.project)).unwrap_or(&0);
@@ -886,25 +925,7 @@ pub(super) fn project_chat(domain: &mut Domain, limits: &Limits, state: State, r
     project_replies(domain, limits, party, replies);
     if !live {
         // Keep read hints suppressed after Link retires the loaded position's witness.
-        if let Some(recent) = domain.recent.get_mut(&party) {
-            for item in recent.as_mut() {
-                match item.update {
-                    Update::ChatReply(reply) => {
-                        if reply.entry.task == task {
-                            match reply.entry.kind {
-                                EntryKind::ChatReply { message } => item.gone |= message <= through,
-                                EntryKind::Reply { .. }
-                                | EntryKind::Proposal { .. }
-                                | EntryKind::Escalation { .. }
-                                | EntryKind::Question { .. }
-                                | EntryKind::PersonTask => unreachable!("chat update kind"),
-                            }
-                        }
-                    }
-                    Update::Result(_) | Update::Reply(_) => {}
-                }
-            }
-        }
+        forget_recent_chat(domain, task, Some(party), through);
         if let Some(entries) = domain.unread.get_mut(&party) {
             for entry in entries.as_mut() {
                 if entry.task == task

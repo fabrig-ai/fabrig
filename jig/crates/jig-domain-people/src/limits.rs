@@ -83,6 +83,7 @@ pub fn valid(limits: &Limits) -> bool {
         && limits.requests.checked_add(limits.room_refusals).is_some()
         && limits.people.checked_mul(limits.projects).is_some()
         && waiting_capacity(limits).is_some()
+        && recent_places(limits).is_some()
 }
 
 /// Retained operation answers own configured names, not observed login inventory.
@@ -104,4 +105,8 @@ fn inbox_capacity(limits: &Limits) -> Option<u32> {
 }
 fn waiting_capacity(limits: &Limits) -> Option<u32> {
     limits.people.checked_add(limits.projects.checked_mul(limits.holdings)?)
+}
+
+pub(crate) fn recent_places(limits: &Limits) -> Option<u32> {
+    limits.people.checked_mul(limits.projects.checked_add(1)?)
 }

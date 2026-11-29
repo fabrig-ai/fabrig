@@ -210,3 +210,15 @@ pub(crate) fn setting_policy_to_domain(
 ) -> Result<c::SettingPolicy, w::Problem> {
     super::settings::restore_setting_policy(&value, limits)
 }
+
+pub(crate) fn card_to_domain(record: w::Card, limits: &Limits) -> Result<c::Card, w::Problem> {
+    use super::pages;
+    Ok(match record {
+        w::Card::Question(value) => c::Card::Question(Box::new(pages::question_fields(&value, limits)?)),
+        w::Card::Proposal(value) => c::Card::Proposal(Box::new(pages::proposal_fields(&value, limits)?)),
+        w::Card::Escalation(value) => c::Card::Escalation(Box::new(pages::escalation_from_record(*value, limits)?)),
+        w::Card::PersonTask(value) => c::Card::PersonTask(Box::new(pages::person_task_fields(&value, limits)?)),
+        w::Card::Result(value) => c::Card::Result(Box::new(super::documents::result_fields(&value, limits)?)),
+        w::Card::LeftOff => c::Card::LeftOff,
+    })
+}

@@ -223,7 +223,8 @@ fn a_live_person_task_is_absent_from_chats_inbox_results_and_me_projects() {
     };
     assert!(chats.lines.is_empty());
     let Document::Inbox(inbox) =
-        make(&core, &env.limits, PERSON, &Subject::Inbox { party: PERSON }, &window(), env.wall).unwrap()
+        make(&core, &env.limits, PERSON, &Subject::Inbox { party: PERSON, project: None }, &window(), env.wall)
+            .unwrap()
     else {
         panic!("inbox")
     };
@@ -510,7 +511,8 @@ fn failures_past_the_tries_hold_without_an_inbox_until_cancelled() {
     }
     for person in [PERSON, OTHER] {
         let Document::Inbox(inbox) =
-            make(&core, &env.limits, person, &Subject::Inbox { party: person }, &window(), env.wall).unwrap()
+            make(&core, &env.limits, person, &Subject::Inbox { party: person, project: None }, &window(), env.wall)
+                .unwrap()
         else {
             panic!("inbox")
         };

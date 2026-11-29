@@ -63,7 +63,10 @@ impl Client {
         }
         self.event(
             now,
-            Event::Watch { handle: WATCH, subject: c::Watchable::Jig(c::contract::Subject::Inbox { window: 2 }) },
+            Event::Watch {
+                handle: WATCH,
+                subject: c::Watchable::Jig(c::contract::Subject::Inbox { window: 2, project: None }),
+            },
         );
     }
     fn start(&mut self, now: Time, kept: List<c::Record>, credential: skein_lib::Secret) {

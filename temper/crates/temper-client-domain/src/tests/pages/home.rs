@@ -78,7 +78,8 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
     let forges = opened(&out, &forge::forges::watch(&f::limits().forge).unwrap()).unwrap();
     let settings = opened(&out, &Watchable::Jig(c::Subject::Settings)).unwrap();
     let away = opened(&out, &forge::away::watch(&f::limits().forge).unwrap()).unwrap();
-    let standing = opened(&out, &Watchable::Jig(c::Subject::Inbox { window: f::limits().client.domain.rows }));
+    let standing =
+        opened(&out, &Watchable::Jig(c::Subject::Inbox { window: f::limits().client.domain.rows, project: None }));
     let mut out = Queue::uncapped();
     crate::step(
         &mut root,
@@ -88,9 +89,12 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
     );
     let status = opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
     let decided = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
-    let inbox = opened(&out, &Watchable::Jig(c::Subject::Inbox { window: root.pages().inbox().unwrap().window }))
-        .or(standing)
-        .unwrap();
+    let inbox = opened(
+        &out,
+        &Watchable::Jig(c::Subject::Inbox { window: root.pages().inbox().unwrap().window, project: None }),
+    )
+    .or(standing)
+    .unwrap();
     let mut live = None;
     let mut closed = None;
     for request in &out {
@@ -1982,9 +1986,11 @@ fn home_watches_decided_while_open() {
         let out = event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
         finish_closes(&mut f, &out);
         if let Some(project) = shown {
-            let watch =
-                opened(&out, &Watchable::Jig(c::Subject::Inbox { window: f.root.pages().inbox().unwrap().window }))
-                    .unwrap_or(f.inbox);
+            let watch = opened(
+                &out,
+                &Watchable::Jig(c::Subject::Inbox { window: f.root.pages().inbox().unwrap().window, project: None }),
+            )
+            .unwrap_or(f.inbox);
             let mut rows = List::with_capacity(1);
             rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, project, 0)).unwrap();
             let out = f::inbox_entries(&mut f.root, watch, rows);

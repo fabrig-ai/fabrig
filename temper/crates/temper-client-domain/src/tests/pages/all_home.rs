@@ -758,8 +758,10 @@ fn away_uses_the_newest_finished_spell_after_the_latest_look() {
 fn all_home_counts_unfiltered_cards_and_every_approval() {
     for (case, inbox_cut, more) in [("whole", false, 0), ("inbox cut", true, 0), ("approvals cut", false, 1)] {
         let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::AllHome);
-        let inbox =
-            fixture.watch(Watchable::Jig(c::Subject::Inbox { window: fixture.root.pages().inbox().unwrap().window }));
+        let inbox = fixture.watch(Watchable::Jig(c::Subject::Inbox {
+            window: fixture.root.pages().inbox().unwrap().window,
+            project: None,
+        }));
         let mut rows = List::with_capacity(1);
         rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, FIRST, 0)).unwrap();
         let document =

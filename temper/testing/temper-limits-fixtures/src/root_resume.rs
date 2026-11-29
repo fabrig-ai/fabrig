@@ -16,6 +16,8 @@ pub fn documents(authority: &authority::Limits, tasks: &tasks::Limits) -> jig_do
         executors: authority.executors.max(tasks.executor_kinds),
         implications: authority.implications,
         rows: 4,
+        card_bytes: 65_536,
+        inbox_bytes: 1_048_576,
         text_bytes: 4_096,
         chips: 4,
         lines: 4,

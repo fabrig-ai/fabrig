@@ -52,6 +52,7 @@ pub(in crate::codec) fn wire_inbox_entry(
     limits: &w::Limits,
 ) -> Result<w::InboxEntry, w::Problem> {
     Ok(w::InboxEntry {
+        card: None,
         projects: value.projects.clone(),
         reply: value.reply.as_ref().map(|item| wire_task_line(item, limits)).transpose()?,
         task: wire_task_link(&value.task, limits)?,

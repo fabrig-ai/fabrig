@@ -120,6 +120,7 @@ fn question_page() -> Answer {
         (42, d::InboxObject::Question { message: 3 }),
     ] {
         rows.push(jig_domain_core::reads::PageRow::Inbox(d::InboxEntry {
+            card: None,
             reply: None,
             task: d::TaskLink::Stored { number: task, status: None },
             project: Some(7),

@@ -120,12 +120,24 @@ impl Story {
         holder: bool,
         edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
     ) -> Self {
-        Self::live_batch_serving(seed, holder, None, edit)
+        Self::live_batch_with_client(seed, holder, crate::fixtures::domain_limits(), edit)
+    }
+
+    /// The two-root world with a receiving profile supplied by the story.
+    #[must_use]
+    pub fn live_batch_with_client(
+        seed: u64,
+        holder: bool,
+        client: jig_client_domain::Limits,
+        edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
+    ) -> Self {
+        Self::live_batch_serving(seed, holder, client, None, edit)
     }
 
     fn live_batch_serving(
         seed: u64,
         holder: bool,
+        client: jig_client_domain::Limits,
         additional: Option<jig_protocol_engine_clients::Served>,
         edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
     ) -> Self {
@@ -142,7 +154,7 @@ impl Story {
             policy.roles[0].decides = a::Proposals(0);
             config.core.seed_projects[0].policy.policy = policy;
         }
-        let mut story = Self::configured(seed, &limits, config);
+        let mut story = Self::configured_peers(seed, &limits, config, crate::fixtures::peers(), client);
         if let Some(owner) = additional {
             story.engine.env.limits.families = 3;
             let mut settings = crate::fixtures::settings(story.engine.limits.core.documents.rows);
@@ -165,9 +177,10 @@ impl Story {
     #[must_use]
     pub fn live_batch_parts(seed: u64) -> Self {
         let owner = jig_protocol_engine_clients::Served { family: Some(7), version: 12, layout: [7; 32] };
-        let mut story = Self::live_batch_serving(seed, true, Some(owner), |config, _| {
-            config.core.parts = jig_test_domain::parts::kinds();
-        });
+        let mut story =
+            Self::live_batch_serving(seed, true, crate::fixtures::domain_limits(), Some(owner), |config, _| {
+                config.core.parts = jig_test_domain::parts::kinds()
+            });
         story.engine.driver.world.domain.script_parts();
         story
     }

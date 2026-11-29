@@ -64,7 +64,7 @@ pub struct Domain {
     chat_totals: Map<u64, ChatTotal>,
     chat_updates: Map<(u64, u32), u128>,
     result_census: Map<(u64, u32), Box<[ResultRef]>>,
-    recent: Map<u64, Box<[Recent]>>,
+    recent: Map<(u64, Option<u32>), Box<[Recent]>>,
     unread: Map<u64, Box<[ResultRef]>>,
     waiting: Map<Whom, Box<[Entry]>>,
     needs: Map<NeedSource, Box<[Entry]>>,
@@ -179,7 +179,7 @@ impl Domain {
             result_census: Map::with_capacity(
                 limits.people.checked_mul(limits.projects).expect("project result census"),
             ),
-            recent: Map::with_capacity(limits.people),
+            recent: Map::with_capacity(crate::limits::recent_places(limits).expect("party and project prefixes")),
             unread: Map::with_capacity(limits.people),
             needs: Map::with_capacity(limits.inbox_tasks),
             waiting: Map::with_capacity(

@@ -2167,6 +2167,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                         [(9, c::InboxObject::Question { message: 1 }), (10, c::InboxObject::Escalation { revision: 1 })]
                     {
                         rows.push(c::InboxEntry {
+                            card: None,
                             reply: None,
                             task: c::TaskLink::Stored { number, status: None },
                             project: Some(1),

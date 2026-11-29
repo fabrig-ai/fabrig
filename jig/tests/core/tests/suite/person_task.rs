@@ -131,7 +131,7 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
         tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), .. }
     ));
     world.watches = Some(watches::Parties::new(SEED, world.store.applied, true, world.sign_in.expect("person")));
-    watches::open(&mut world, 20, core::documents::Watched::Inbox);
+    watches::open(&mut world, 20, core::documents::Watched::Inbox { project: None });
     let core::documents::Document::Inbox(inbox) = watches::latest(&world, 20) else { panic!("Inbox document") };
     assert!(inbox.needs.is_empty());
     assert!(inbox.updates.is_empty());

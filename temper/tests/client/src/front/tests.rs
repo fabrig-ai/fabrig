@@ -300,7 +300,7 @@ fn the_joint_world_delivers_the_components_owner_documents() {
     front.bind(CLIENT, fixtures::PARTY);
     front.callbacks.clear();
     for (number, subject) in [
-        (91, c::Subject::Inbox { window: limits.client.domain.rows }),
+        (91, c::Subject::Inbox { window: limits.client.domain.rows, project: None }),
         (92, c::Subject::Deployment),
         (93, c::Subject::Accounts),
     ] {

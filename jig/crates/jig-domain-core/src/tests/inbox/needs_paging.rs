@@ -33,6 +33,18 @@ fn fixture() -> (Core, Limits) {
     core.names = Map::with_capacity(2);
     core.names.insert(1, Box::from("First project")).unwrap();
     core.names.insert(2, Box::from("Second project")).unwrap();
+    let policy = core.authority.policy(1).expect("first policy").clone();
+    limits.authority.projects = 2;
+    core.authority = jig_domain_authority::Domain::new(core.authority.rules().clone(), limits.authority).unwrap();
+    let mut out = Queue::uncapped();
+    for project in [1, 2] {
+        jig_domain_authority::step(
+            &mut core.authority,
+            jig_domain_authority::Event::Policy { project, policy: policy.clone() },
+            &mut out,
+        );
+        assert_eq!(out.pop(), Some(jig_domain_authority::PolicyFact::Added { project }));
+    }
     send_task(
         &mut core,
         &limits,
@@ -131,7 +143,7 @@ fn document(core: &Core, limits: &Limits) -> Inbox {
         core,
         limits,
         1,
-        &Subject::Inbox { party: 1 },
+        &Subject::Inbox { party: 1, project: None },
         &Window { rows: limits.documents.rows, after: None },
         Wall::EPOCH,
     )

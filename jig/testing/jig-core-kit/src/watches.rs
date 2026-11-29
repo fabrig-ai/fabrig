@@ -237,10 +237,12 @@ impl Parties {
                 | root::Write::DropTranscript { .. } => {}
             }
         }
-        for consumer in self.consumers.values_mut() {
+        for (watcher, consumer) in &mut self.consumers {
+            let last_delivered = self.deliveries.iter().rev().find(|(key, _, _)| key == watcher);
             let touched = writes.iter().any(|write| match write {
                 root::Write::Save(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))) => {
-                    query_subject(&consumer.subject, row)
+                    shown_in_inbox(last_delivered.map(|(_, _, document)| document), row.number)
+                        || query_subject(&consumer.subject, row)
                         || task_subject(&consumer.subject, row.number)
                         || matches!(&consumer.subject, Watched::Jig(Subject::Project { project }) if *project == row.project)
                         || match row.requester {
@@ -434,6 +436,15 @@ impl Parties {
     }
 }
 
+fn shown_in_inbox(value: Option<&Document>, task: u64) -> bool {
+    let Some(Document::Inbox(inbox)) = value else { return false };
+    inbox
+        .needs
+        .iter()
+        .chain(inbox.updates.iter())
+        .any(|row| matches!(row.cursor, core::documents::Cursor::Inbox { task: displayed, .. } if displayed == task))
+}
+
 fn task_subject(watched: &Watched, task: u64) -> bool {
     let subject = match watched {
         Watched::Jig(subject) => subject,
@@ -523,7 +534,7 @@ fn party_subject(watched: &Watched, party: u64) -> bool {
         Subject::Terminal { .. } | Subject::Accounts { .. } => {
             unreachable!("Parties open no accounts watch; the accounts story uses the client peer")
         }
-        Subject::Frame { party: watched } | Subject::Inbox { party: watched } => *watched == party,
+        Subject::Frame { party: watched } | Subject::Inbox { party: watched, .. } => *watched == party,
         Subject::Task { .. }
         | Subject::Tree { .. }
         | Subject::Run { .. }
@@ -559,7 +570,7 @@ pub fn world(seed: u64, automatic: bool) -> crate::world::World {
         (1, core::documents::Watched::Frame),
         (2, core::documents::Watched::Task { task }),
         (3, core::documents::Watched::Tree { task }),
-        (4, core::documents::Watched::Inbox),
+        (4, core::documents::Watched::Inbox { project: None }),
     ] {
         open(&mut world, watcher, subject);
     }
@@ -617,7 +628,7 @@ pub(crate) fn named_subject(value: &core::documents::Watched, party: u64) -> Sub
         W::Task { task } => Subject::Task { task: *task },
         W::Tree { task } => Subject::Tree { task: *task },
         W::Chips { tasks } => Subject::Chips { tasks: tasks.clone() },
-        W::Inbox => Subject::Inbox { party },
+        W::Inbox { project } => Subject::Inbox { party, project: *project },
         W::Accounts | W::Terminal { .. } => {
             unreachable!("Parties open no accounts watch; the accounts story uses the client peer")
         }

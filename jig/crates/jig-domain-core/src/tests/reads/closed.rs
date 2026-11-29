@@ -395,7 +395,7 @@ fn no_document_lists_a_closed_project_or_its_tasks() {
         };
         assert!(lines.lines.is_empty());
         let Document::Inbox(inbox) =
-            make(&core, &limits, party, &Subject::Inbox { party }, &window(), Wall::EPOCH).unwrap()
+            make(&core, &limits, party, &Subject::Inbox { party, project: None }, &window(), Wall::EPOCH).unwrap()
         else {
             panic!("party inbox");
         };

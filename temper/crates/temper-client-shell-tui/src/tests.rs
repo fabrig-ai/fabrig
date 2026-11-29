@@ -2985,8 +2985,9 @@ fn waiting_at(chat: bool) -> Host {
     let duties = admit(&mut host, duties);
     let window = host.root.pages().inbox().expect("waiting inbox").window;
     watches.asked.extend(duties.asked);
-    let inbox_watch = watch(&watches, &w::Subject::Inbox(w::SubjectInbox { window }));
+    let inbox_watch = watch(&watches, &w::Subject::Inbox(w::SubjectInbox { window, project: None }));
     let entry = w::InboxEntry {
+        card: None,
         projects: List::with_capacity(0),
         reply: None,
         task: records::stored_link_record(),
@@ -3497,7 +3498,7 @@ fn home_with_brief(tasks: &w::Tasks, brief: bool) -> Host {
     let arrived = delivery(&mut host, across, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
     duties.asked.extend(admit(&mut host, arrived).asked);
     let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch = watch(&duties, &w::Subject::Inbox(w::SubjectInbox { window }));
+    let inbox_watch = watch(&duties, &w::Subject::Inbox(w::SubjectInbox { window, project: None }));
     let mut inbox = records::owner_inbox_record();
     inbox.needs = Box::default();
     inbox.updates = Box::default();

@@ -23,9 +23,10 @@ pub enum Subject {
     Chips {
         tasks: List<u64>,
     },
-    /// Party inbox across projects.
+    /// The party’s inbox across projects or for one project.
     Inbox {
         window: u32,
+        project: Option<u32>,
     },
     /// Filtered live tasks in one project.
     Tasks {

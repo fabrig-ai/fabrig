@@ -114,7 +114,7 @@ pub(crate) fn inbox_window(needs: u32, updates: u32, more: bool) -> c::Inbox {
     }
 }
 pub(crate) fn inbox_watch() -> client::Watchable {
-    client::Watchable::Jig(c::Subject::Inbox { window: crate::limits::ROWS })
+    client::Watchable::Jig(c::Subject::Inbox { window: crate::limits::ROWS, project: None })
 }
 /// Print a first inbox page while preserving its real group continuations.
 pub(crate) fn inbox_json_answer(needs: u32, updates: u32, more: bool) -> crate::jig::Printed {
@@ -174,6 +174,7 @@ pub(crate) fn owner_first_window(rows: u32, more: bool) -> (c::InboxPage, c::Inb
         let object = c::InboxObject::Question { message: u64::from(index) };
         entries
             .push(c::InboxEntry {
+                card: None,
                 projects: List::with_capacity(0),
                 reply: None,
                 task: c::TaskLink::Stored { number: task, status: None },

@@ -346,3 +346,19 @@ fn standard_sse_edge_accepts_the_largest_stream_frame() {
         }
     }
 }
+
+#[test]
+fn standard_inbox_fits_eight_rows_with_sixty_four_kib_cards() {
+    let mut limits = crate::stock().core;
+    assert_eq!(limits.documents.card_bytes, 65_536);
+    assert_eq!(limits.documents.inbox_bytes, 1_048_576);
+    assert_eq!(jig_domain_core_vocabulary::documents::inbox_row_bytes(&limits), Some(128_648));
+    assert_eq!(jig_domain_core_vocabulary::documents::inbox_rows(&limits), Some(8));
+    // Envelope plus eight worst-case rows. One byte less fits only seven.
+    limits.documents.inbox_bytes = 1_029_261;
+    assert_eq!(jig_domain_core_vocabulary::documents::inbox_rows(&limits), Some(8));
+    limits.documents.inbox_bytes -= 1;
+    assert_eq!(jig_domain_core_vocabulary::documents::inbox_rows(&limits), Some(7));
+    limits.documents.inbox_bytes = 128_724;
+    assert_eq!(jig_domain_core_vocabulary::documents::inbox_rows(&limits), None);
+}

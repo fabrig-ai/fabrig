@@ -666,6 +666,12 @@ fn the_small_window_setting_names_a_valid_narrower_window() {
 }
 
 #[test]
+fn the_client_holds_a_standard_inbox() {
+    let inbox_bytes = jig_protocol_config::stock().core.documents.inbox_bytes;
+    assert!(limits::client().client.domain.document_bytes >= inbox_bytes);
+}
+
+#[test]
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
     let mut client = limits::client();
     assert_eq!(client.client.domain.authority, 24);

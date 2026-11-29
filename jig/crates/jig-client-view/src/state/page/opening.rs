@@ -22,7 +22,7 @@ pub(crate) fn section(
     match section {
         Section::Inbox { group, project } => {
             domain.inbox.filter = super::inbox::Filter { project, kind: None, goal: None };
-            open_once(domain, Subject::Inbox { window: lent.domain_limits().rows }, owner, out);
+            open_once(domain, Subject::Inbox { window: lent.domain_limits().rows, project: None }, owner, out);
             super::conversations::start_group(domain, group, out);
         }
         Section::Conversations { project } => {
@@ -70,7 +70,7 @@ fn project_section(
             {
                 open_goals(domain, project, lent.domain_limits().rows, owner, out);
             }
-            open_once(domain, Subject::Inbox { window: lent.domain_limits().rows }, owner, out);
+            open_once(domain, Subject::Inbox { window: lent.domain_limits().rows, project: None }, owner, out);
             domain.inbox.filter = super::inbox::Filter { project: Some(project), kind: None, goal: None };
         }
         ProjectSection::Goals => {

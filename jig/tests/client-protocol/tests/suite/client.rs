@@ -55,7 +55,7 @@ fn a_client_reads_the_project_me_names_by_its_handle() {
 fn a_dropped_stream_makes_each_handle_behind_then_live_with_me() {
     let mut story = Story::live(fixtures::SEED);
     story.watch(ME, Watchable::Jig(contract::Subject::Me));
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2 }));
+    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
     assert!(
         story.run_until(
             |s| s.client.document(INBOX).expect("watched handle").state == State::Live,
@@ -76,7 +76,7 @@ fn a_dropped_stream_makes_each_handle_behind_then_live_with_me() {
 #[test]
 fn each_delivery_the_client_took_reaches_the_core_as_taken() {
     let mut story = Story::live(fixtures::SEED);
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2 }));
+    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
     assert!(
         story.run_until(
             |s| s.client.document(INBOX).expect("watched handle").state == State::Live,
@@ -290,7 +290,7 @@ fn an_engine_outside_jig_s_version_leaves_the_client_out_of_date_sending_nothing
     let exchanges = story.exchanges();
     story.send(STOP, stop(STOP_TASK));
     story.read(PROJECT_PAGE, Readable::Jig(contract::Read::Project { project: PROJECT_NUMBER }));
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2 }));
+    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
     assert!(story.run_until(|_| true, Duration::from_secs(1)));
     assert_eq!(story.exchanges(), exchanges);
     assert_eq!(story.made(fixtures::FIRST_OWNER), 0);
@@ -316,7 +316,7 @@ fn the_previous_jig_layout_leaves_the_client_out_of_date_naming_jig() {
     let exchanges = story.exchanges();
     story.send(STOP, stop(STOP_TASK));
     story.read(PROJECT_PAGE, Readable::Jig(contract::Read::Project { project: PROJECT_NUMBER }));
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2 }));
+    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
     assert!(story.run_until(|_| true, Duration::from_secs(1)));
     assert_eq!(story.exchanges(), exchanges);
     assert_eq!(story.made(fixtures::FIRST_OWNER), 0);
@@ -526,6 +526,77 @@ const PROPOSE: Key = Key { asker: Asker::JIG, number: 86 };
 const WITHDRAW: Key = Key { asker: Asker::JIG, number: 87 };
 const PROPOSAL: Handle = Handle { asker: Asker::JIG, number: 88 };
 #[test]
+fn a_left_off_proposal_is_read_whole_with_another_read() {
+    const WORDS: usize = 34_000;
+    let mut client = fixtures::domain_limits();
+    client.long_text = 65_536;
+    client.document_bytes = 1_048_576;
+    client.ask_bytes = u64::from(fixtures::MESSAGE_BYTES);
+    client.requests.bytes = 1_048_576;
+    let mut story = Story::live_batch_with_client(fixtures::SEED, true, client, |_, limits| {
+        limits.core.documents.text_bytes = u32::try_from(WORDS).unwrap();
+        limits.core.tasks.spec_bytes = 40_000;
+        limits.core.people.spec_bytes = 40_000;
+        limits.core.people.amendment_bytes = 50_000;
+        limits.core.tasks.batch_bytes = 100_000;
+    });
+    let mut tasks = fixtures::proposed_tasks();
+    for task in tasks.iter_mut() {
+        task.spec.words =
+            contract::Text::new(vec![b'w'; WORDS].into_boxed_slice(), u32::try_from(WORDS).unwrap()).unwrap();
+    }
+    story.send(
+        PROPOSE,
+        Ask::Jig(Box::new(contract::Ask::Propose {
+            project: 1,
+            action: contract::ProposeAction::Batch { tasks },
+            reason: contract::Text::new(Box::from(b"long proposal".as_slice()), 32).unwrap(),
+        })),
+    );
+    assert!(story.run_until(|s| !s.answered(PROPOSE).is_empty(), PROOF_WAIT));
+    assert!(
+        matches!(
+            story.answered(PROPOSE).as_slice(),
+            [Outcome::Answered(Answered::Jig(contract::Answer::Done(contract::Outcome::Document(
+                contract::DocumentOutcome::Proposed { proposal: 1, .. }
+            ))))]
+        ),
+        "proposal reply: {:?}",
+        story.answered(PROPOSE)
+    );
+    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: Some(1) }));
+    assert!(story.run_until(|s| s.client.document(INBOX).expect("watched inbox").state == State::Live, PROOF_WAIT));
+    let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = story.client.document(INBOX).expect("inbox").latest
+    else {
+        panic!("project inbox delivery")
+    };
+    let row = inbox.needs.get(0).expect("proposal row");
+    assert_eq!(row.card, Some(contract::Card::LeftOff));
+    let contract::ObjectKey::Proposal(proposal) = row.card_key() else { panic!("proposal key") };
+
+    // Both reads are queued before the next exchange iteration.
+    let before = story.exchanges();
+    story.read(PROPOSAL, Readable::Jig(contract::Read::Proposal { proposal }));
+    story.read(PROJECT_PAGE, Readable::Jig(contract::Read::Project { project: 1 }));
+    assert!(story.run_until(|s| !s.pages(PROPOSAL).is_empty() && !s.pages(PROJECT_PAGE).is_empty(), PROOF_WAIT));
+    assert_eq!(story.exchanges() - before, 1);
+    let pages = story.pages(PROPOSAL);
+    let [Readout::Jig(contract::ReadResult::Value(contract::ReadValue::Proposal(proposal)))] = pages.as_slice() else {
+        panic!("whole proposal read")
+    };
+    let contract::ProposalAction::Batch(tasks) = &proposal.action else { panic!("proposed batch") };
+    assert_eq!(tasks.len(), 2);
+    for task in tasks {
+        assert_eq!(task.spec.specification.words.bytes.bytes(), vec![b'w'; WORDS]);
+        assert!(!task.spec.specification.words.cut);
+    }
+    assert!(matches!(
+        story.pages(PROJECT_PAGE).as_slice(),
+        [Readout::Jig(contract::ReadResult::Value(contract::ReadValue::Project(_)))]
+    ));
+}
+
+#[test]
 fn a_party_proposes_a_batch_and_withdraws_it_before_it_is_decided() {
     let mut story = Story::live_batch(fixtures::SEED, true);
     story.send(
@@ -544,12 +615,19 @@ fn a_party_proposes_a_batch_and_withdraws_it_before_it_is_decided() {
         ))))]
     );
     let key = contract::ProposalKey { proposer: contract::Proposer::Party(fixtures::FIRST_OWNER), number: 1 };
+    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: Some(1) }));
+    assert!(story.run_until(|s| s.client.document(INBOX).expect("watched inbox").state == State::Live, PROOF_WAIT));
     story.read(PROPOSAL, Readable::Jig(contract::Read::Proposal { proposal: key }));
     assert!(story.run_until(|s| !s.pages(PROPOSAL).is_empty(), PROOF_WAIT));
     let pages = story.pages(PROPOSAL);
     let [Readout::Jig(contract::ReadResult::Value(contract::ReadValue::Proposal(value)))] = pages.as_slice() else {
         panic!("proposal document: {pages:?}")
     };
+    let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = story.client.document(INBOX).expect("inbox").latest
+    else {
+        panic!("project inbox delivery")
+    };
+    assert_eq!(inbox.needs.get(0).expect("pending proposal").card, Some(contract::Card::Proposal(value.clone())));
     assert_eq!(value.key, key);
     assert_eq!(
         value.waiting.holder,

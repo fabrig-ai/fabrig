@@ -1163,6 +1163,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
             sign_in: 10,
             subject,
             window: window(),
+            inbox_tasks: List::with_capacity(0),
             parts: crate::reads::parts::retry::Wait::None,
         },
     });

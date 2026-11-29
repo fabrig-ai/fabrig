@@ -112,7 +112,7 @@ pub(crate) fn request(
         people::Ask::Cancel { task, .. } => (Act::Cancel, documents::Subject::Task { task: *task }),
         people::Ask::Move { task, .. } => (Act::Move, documents::Subject::Task { task: *task }),
         people::Ask::MarkSeen { seen } => match seen {
-            people::Seen::Results { .. } => (Act::Seen, documents::Subject::Inbox { party: person }),
+            people::Seen::Results { .. } => (Act::Seen, documents::Subject::Inbox { party: person, project: None }),
             people::Seen::Conversation { task, .. } => (Act::Seen, documents::Subject::Task { task: *task }),
         },
         people::Ask::EditNote { scope, change, .. } => {

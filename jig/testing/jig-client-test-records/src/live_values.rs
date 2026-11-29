@@ -152,6 +152,7 @@ pub fn live_inbox_cursor_record() -> w::InboxCursor {
 #[must_use]
 pub fn inbox_both_groups_record() -> w::Inbox {
     let need = w::InboxEntry {
+        card: None,
         projects: List::with_capacity(0),
         reply: None,
         task: stored_link_record(),
@@ -164,6 +165,7 @@ pub fn inbox_both_groups_record() -> w::Inbox {
         cursor: live_inbox_cursor_record(),
     };
     let update = w::InboxEntry {
+        card: None,
         projects: List::with_capacity(0),
         reply: Some(task_line_record()),
         task: stored_link_record(),

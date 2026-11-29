@@ -114,6 +114,7 @@ pub fn inbox_cursor() -> d::Cursor {
 }
 pub fn inbox_entry() -> d::InboxEntry {
     d::InboxEntry {
+        card: None,
         projects: List::with_capacity(0),
         reply: Some(Box::new(tasks_document().lines.get(0).expect("fixture line").clone())),
         task: d::TaskLink::Stored { number: 7, status: Some(t::Status::Failed) },
@@ -135,6 +136,7 @@ pub fn inbox_document() -> d::Inbox {
         then: jig_domain_core_vocabulary::waits::AtBound::Overdue,
     });
     d::Inbox {
+        card_bytes: 65_536,
         party: 19,
         needs: List::from_boxed(Box::new([need])),
         updates: List::from_boxed(Box::new([inbox_entry()])),

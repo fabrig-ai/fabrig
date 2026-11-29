@@ -243,6 +243,7 @@ fn settings_proposal_projects_cross_the_row_and_document_wire() {
     );
     let object = d::InboxObject::Proposal { proposer: source.proposer, number: source.number };
     let row = d::InboxEntry {
+        card: None,
         projects: source.projects,
         reply: None,
         task: d::TaskLink::Stored { number: 0, status: None },
