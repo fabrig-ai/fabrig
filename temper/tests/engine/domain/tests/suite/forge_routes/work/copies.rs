@@ -179,6 +179,32 @@ fn deliver(world: &mut World, run: &engine::Assignment, commit: u64, finish: wir
 }
 
 #[test]
+fn stock_pair_gets_checked_copy_tools_and_inherits_shell() {
+    const IMPLEMENTER: u32 = 2;
+    const START_PAIR: u8 = 181;
+    for shell in [false, true] {
+        let mut defaults = goal_branch::stock_defaults();
+        let implementer =
+            defaults.charters.iter_mut().find(|charter| charter.number == IMPLEMENTER).expect("implementer");
+        implementer.policy.shell = shell;
+        let mut world = adopted(unadopted_with(&defaults));
+        host_stock(&mut world);
+        let (task, _, _) = started(start(&mut world, START_PAIR, pair_request()), b"pair");
+        let run = first_turn(&mut world, task);
+        let [item] = run.workspace.repositories.as_ref() else { panic!("one home") };
+        assert!(item.delivers);
+        assert!(item.copy.is_some() && item.landing.is_none(), "deliver to the offer, not to a goal's design");
+        let charter = temper_engine_smith::charter(&run);
+        assert!(charter.grants.deliver.expect("copy delivery").checks_must_pass);
+        assert!(charter.grants.save);
+        assert!(charter.grants.tools.modify);
+        assert_eq!(charter.grants.tools.shell, shell);
+        reply(&mut world, &run, engine::Parts::none());
+        world.close();
+    }
+}
+
+#[test]
 fn stock_pair_lands_offer_two_and_replays_onto_the_landed_commit() {
     let mut world = world();
     host_stock(&mut world);

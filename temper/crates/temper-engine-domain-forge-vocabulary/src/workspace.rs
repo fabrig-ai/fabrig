@@ -42,7 +42,7 @@ pub struct ForgeRepository {
     pub copy: Option<Box<CopyCheckout>>,
     /// Branches a prepare job may create, in stack order.
     pub prefixes: Box<[Box<[u8]>]>,
-    /// This repository delivers for a goal run (temper/docs/design/domain/forge/branches.md, 1).
+    /// This repository delivers for a report run: a goal design or a copy offer.
     pub delivers: bool,
     /// This task's saved-work branch, under this repository's prefix.
     pub save: Option<Box<[u8]>>,

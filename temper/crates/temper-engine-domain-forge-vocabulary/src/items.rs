@@ -48,7 +48,7 @@ pub struct Seed {
 #[derive(Debug)]
 pub struct Item {
     pub copy: Option<Box<crate::workspace::CopyCheckout>>,
-    /// This item delivers a goal's design straight to its goal branch.
+    /// This item's workspace can deliver for a report run: a goal design or a copy offer.
     pub delivers: bool,
     pub provider: api::Repository,
     pub name: Box<[u8]>,

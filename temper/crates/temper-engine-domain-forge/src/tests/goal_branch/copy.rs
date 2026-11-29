@@ -191,6 +191,16 @@ fn copy_item(d: &Domain) -> items::Item {
     .expect("one copy item")
 }
 
+#[test]
+fn a_copy_item_delivers_to_its_copy_and_offer() {
+    let d = ready_copy(None);
+    let item = copy_item(&d);
+    assert!(item.delivers);
+    assert_eq!(item.push.as_deref(), Some(COPY));
+    assert_eq!(item.copy.expect("offer target").offer.as_ref(), OFFER);
+    assert_eq!(item.landing, None);
+}
+
 fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
     outputs(
         d,

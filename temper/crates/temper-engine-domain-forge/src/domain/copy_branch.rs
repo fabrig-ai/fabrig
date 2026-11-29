@@ -292,6 +292,7 @@ impl Domain {
             item.bytes = item.bytes.checked_add(skein_lib::len_u64(branch.len()))?;
         }
         item.start = start;
+        item.delivers = true;
         item.copy = Some(Box::new(CopyCheckout {
             copy_head: copy.copy_head,
             offer,

@@ -1,7 +1,8 @@
 //! Translate the core charter into Smith's without adding policy
 //! (domain/hosts/charters.md; smith's `domain/run-start.md`, section 1).
 //! A Finite report takes delivery only with the policy's modify grant and
-//! the root's workspace delivery fact; its outcome keeps the contract's forms.
+//! the root's workspace delivery fact, and save only in conversation.
+//! Its outcome keeps the contract's forms.
 
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -166,7 +167,7 @@ pub fn charter(charter: Charter) -> Option<run::Charter> {
                 modify: charter.workspace.modify && deliver.is_some(),
                 shell: charter.workspace.shell,
             },
-            save: deliver.is_some() && outcome.change.is_some(),
+            save: deliver.is_some() && (outcome.change.is_some() || charter.conversation),
             deliver,
             agents: charter.agents,
             host_tools: tools.into_boxed(),
