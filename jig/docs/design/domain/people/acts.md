@@ -21,8 +21,12 @@ see the bound and when it frees; its size is the deployment's
 requests at the retention it advertises.
 Busy and not ready are not saved. After authentication and validation,
 retained-key replay or conflict and pending-key joins or conflicts are
-checked before a new request needs room. An identical pending request
-joins its waiters; a different ask under that key conflicts.
+checked before a new request needs room. A full pending-key table or a
+full creation flight table (loading inputs or gathering holdings), each
+bounded by `people.pending`, answers `Again(Busy)` without keeping a key.
+An identical pending request joins its waiters; past `people.waiters`
+it is answered `Again(Busy)`, without disturbing the replies already
+waiting. A different ask under that key conflicts.
 
 A top-level `Seen` uses the same keyed transport and pending checks,
 but bypasses completed-answer capacity and saves no `Answer`, on success
