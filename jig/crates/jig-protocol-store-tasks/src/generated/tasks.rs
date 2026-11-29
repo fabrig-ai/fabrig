@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xc6, 0xbb, 0x02, 0xff, 0xe6, 0x59, 0x9c, 0xa2, 0x77, 0x40, 0xab, 0x5b, 0xb6, 0x5d, 0x63, 0x98, 0xa2, 0xb3, 0xa5,
-    0x23, 0x28, 0x08, 0xfd, 0x84, 0x26, 0x44, 0x32, 0xec, 0x29, 0x6f, 0xad, 0x55,
+    0x18, 0x54, 0xa5, 0x53, 0xb8, 0x8b, 0x24, 0x01, 0x2b, 0x09, 0x90, 0x46, 0xaf, 0x3d, 0xfd, 0x85, 0x51, 0x0a, 0xb1,
+    0x87, 0x48, 0xa2, 0xf7, 0x19, 0x97, 0xfb, 0x83, 0x64, 0x83, 0x12, 0xc7, 0x4c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -40,8 +40,28 @@ pub struct Limits {
     pub authority_note_resources: u32,
     pub segment_bytes: u32,
     pub name_path: u32,
+    pub charter_project_value: u32,
+    pub charter_composed_way: u32,
+    pub charter_composed_recipe: u32,
+    pub recipe_project_value: u32,
+    pub recipe_template_resources: u32,
+    pub recipe_edge_recipe: u32,
+    pub recipe_name: u32,
+    pub recipe_delegates: u32,
+    pub recipe_gathers_some: u32,
+    pub recipe_parameters: u32,
+    pub recipes_name: u32,
+    pub recipes_source: u32,
+    pub recipes_parameters: u32,
+    pub recipes_recipes: u32,
+    pub recipe_count_recipe: u32,
+    pub work_record_start: u32,
+    pub work_stamp_recipe_some: u32,
+    pub work_stamp_counts: u32,
     pub member_dependencies: u32,
     pub member_holdings: u32,
+    pub member_recipe_some: u32,
+    pub member_symbols: u32,
     pub recurring_template_batch: u32,
     pub result_field_name: u32,
     pub result_field_value: u32,
@@ -77,6 +97,12 @@ pub struct Limits {
     pub approval_message_state: u32,
     pub verdict_message_fields: u32,
     pub word_words: u32,
+    pub guide_workspace: u32,
+    pub guide_commit: u32,
+    pub guide_path: u32,
+    pub run_sources_build: u32,
+    pub run_sources_source: u32,
+    pub run_sources_guides_some: u32,
     pub activity_words_words: u32,
     pub kept_line_pending: u32,
     pub now_written_line_line: u32,
@@ -90,6 +116,7 @@ pub struct Limits {
     pub task_history_proposal_rows: u32,
     pub task_history_instructions_some: u32,
     pub task_history_refused: u32,
+    pub task_history_scope_some: u32,
     pub task_run_replies: u32,
     pub task_definition_dependencies: u32,
     pub task_definition_waiting_on: u32,
@@ -106,6 +133,7 @@ pub struct Limits {
     pub hot_history_question_lines: u32,
     pub hot_history_proposal_rows: u32,
     pub hot_history_refused: u32,
+    pub hot_history_scope_some: u32,
     pub hot_definition_dependencies: u32,
     pub hot_definition_waiting_on: u32,
     pub hot_definition_added: u32,
@@ -119,6 +147,7 @@ pub struct Limits {
     pub model_name_value: u32,
     pub row_models: u32,
     pub task_problem_blocked_by_some: u32,
+    pub task_problem_recipe_some: u32,
     pub result_followups_delegates_value: u32,
     pub end_failed_with_reason_reason: u32,
     pub end_refused_with_reason_reason: u32,
@@ -148,8 +177,28 @@ pub const CEILINGS: Limits = Limits {
     authority_note_resources: 65_536,
     segment_bytes: 4_096,
     name_path: 65_536,
+    charter_project_value: 32,
+    charter_composed_way: 32,
+    charter_composed_recipe: 32,
+    recipe_project_value: 32,
+    recipe_template_resources: 32,
+    recipe_edge_recipe: 32,
+    recipe_name: 32,
+    recipe_delegates: 8,
+    recipe_gathers_some: 32,
+    recipe_parameters: 64,
+    recipes_name: 32,
+    recipes_source: 256,
+    recipes_parameters: 64,
+    recipes_recipes: 8,
+    recipe_count_recipe: 32,
+    work_record_start: 32,
+    work_stamp_recipe_some: 32,
+    work_stamp_counts: 8_192,
     member_dependencies: 64,
     member_holdings: 64,
+    member_recipe_some: 32,
+    member_symbols: 32,
     recurring_template_batch: 67_108_864,
     result_field_name: 524_288,
     result_field_value: 524_288,
@@ -185,6 +234,12 @@ pub const CEILINGS: Limits = Limits {
     approval_message_state: 524_288,
     verdict_message_fields: 1_048_576,
     word_words: 524_288,
+    guide_workspace: 256,
+    guide_commit: 256,
+    guide_path: 256,
+    run_sources_build: 64,
+    run_sources_source: 256,
+    run_sources_guides_some: 64,
     activity_words_words: 524_288,
     kept_line_pending: 64,
     now_written_line_line: 512,
@@ -198,6 +253,7 @@ pub const CEILINGS: Limits = Limits {
     task_history_proposal_rows: 128,
     task_history_instructions_some: 524_288,
     task_history_refused: 128,
+    task_history_scope_some: 32,
     task_run_replies: 128,
     task_definition_dependencies: 64,
     task_definition_waiting_on: 64,
@@ -214,6 +270,7 @@ pub const CEILINGS: Limits = Limits {
     hot_history_question_lines: 128,
     hot_history_proposal_rows: 128,
     hot_history_refused: 128,
+    hot_history_scope_some: 32,
     hot_definition_dependencies: 64,
     hot_definition_waiting_on: 64,
     hot_definition_added: 64,
@@ -227,6 +284,7 @@ pub const CEILINGS: Limits = Limits {
     model_name_value: 4_096,
     row_models: 64,
     task_problem_blocked_by_some: 8_192,
+    task_problem_recipe_some: 256,
     result_followups_delegates_value: 67_108_864,
     end_failed_with_reason_reason: 128,
     end_refused_with_reason_reason: 128,
@@ -256,8 +314,28 @@ pub const LIMIT_NAMES: &[&str] = &[
     "authority_note_resources",
     "segment_bytes",
     "name_path",
+    "charter_project_value",
+    "charter_composed_way",
+    "charter_composed_recipe",
+    "recipe_project_value",
+    "recipe_template_resources",
+    "recipe_edge_recipe",
+    "recipe_name",
+    "recipe_delegates",
+    "recipe_gathers_some",
+    "recipe_parameters",
+    "recipes_name",
+    "recipes_source",
+    "recipes_parameters",
+    "recipes_recipes",
+    "recipe_count_recipe",
+    "work_record_start",
+    "work_stamp_recipe_some",
+    "work_stamp_counts",
     "member_dependencies",
     "member_holdings",
+    "member_recipe_some",
+    "member_symbols",
     "recurring_template_batch",
     "result_field_name",
     "result_field_value",
@@ -293,6 +371,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "approval_message_state",
     "verdict_message_fields",
     "word_words",
+    "guide_workspace",
+    "guide_commit",
+    "guide_path",
+    "run_sources_build",
+    "run_sources_source",
+    "run_sources_guides_some",
     "activity_words_words",
     "kept_line_pending",
     "now_written_line_line",
@@ -306,6 +390,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_history_proposal_rows",
     "task_history_instructions_some",
     "task_history_refused",
+    "task_history_scope_some",
     "task_run_replies",
     "task_definition_dependencies",
     "task_definition_waiting_on",
@@ -322,6 +407,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "hot_history_question_lines",
     "hot_history_proposal_rows",
     "hot_history_refused",
+    "hot_history_scope_some",
     "hot_definition_dependencies",
     "hot_definition_waiting_on",
     "hot_definition_added",
@@ -335,6 +421,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "model_name_value",
     "row_models",
     "task_problem_blocked_by_some",
+    "task_problem_recipe_some",
     "result_followups_delegates_value",
     "end_failed_with_reason_reason",
     "end_refused_with_reason_reason",
@@ -368,8 +455,28 @@ impl Limits {
             self.authority_note_resources,
             self.segment_bytes,
             self.name_path,
+            self.charter_project_value,
+            self.charter_composed_way,
+            self.charter_composed_recipe,
+            self.recipe_project_value,
+            self.recipe_template_resources,
+            self.recipe_edge_recipe,
+            self.recipe_name,
+            self.recipe_delegates,
+            self.recipe_gathers_some,
+            self.recipe_parameters,
+            self.recipes_name,
+            self.recipes_source,
+            self.recipes_parameters,
+            self.recipes_recipes,
+            self.recipe_count_recipe,
+            self.work_record_start,
+            self.work_stamp_recipe_some,
+            self.work_stamp_counts,
             self.member_dependencies,
             self.member_holdings,
+            self.member_recipe_some,
+            self.member_symbols,
             self.recurring_template_batch,
             self.result_field_name,
             self.result_field_value,
@@ -405,6 +512,12 @@ impl Limits {
             self.approval_message_state,
             self.verdict_message_fields,
             self.word_words,
+            self.guide_workspace,
+            self.guide_commit,
+            self.guide_path,
+            self.run_sources_build,
+            self.run_sources_source,
+            self.run_sources_guides_some,
             self.activity_words_words,
             self.kept_line_pending,
             self.now_written_line_line,
@@ -418,6 +531,7 @@ impl Limits {
             self.task_history_proposal_rows,
             self.task_history_instructions_some,
             self.task_history_refused,
+            self.task_history_scope_some,
             self.task_run_replies,
             self.task_definition_dependencies,
             self.task_definition_waiting_on,
@@ -434,6 +548,7 @@ impl Limits {
             self.hot_history_question_lines,
             self.hot_history_proposal_rows,
             self.hot_history_refused,
+            self.hot_history_scope_some,
             self.hot_definition_dependencies,
             self.hot_definition_waiting_on,
             self.hot_definition_added,
@@ -447,6 +562,7 @@ impl Limits {
             self.model_name_value,
             self.row_models,
             self.task_problem_blocked_by_some,
+            self.task_problem_recipe_some,
             self.result_followups_delegates_value,
             self.end_failed_with_reason_reason,
             self.end_refused_with_reason_reason,
@@ -481,8 +597,28 @@ impl Limits {
             authority_note_resources: self.authority_note_resources.min(most),
             segment_bytes: self.segment_bytes.min(most),
             name_path: self.name_path.min(most),
+            charter_project_value: self.charter_project_value.min(most),
+            charter_composed_way: self.charter_composed_way.min(most),
+            charter_composed_recipe: self.charter_composed_recipe.min(most),
+            recipe_project_value: self.recipe_project_value.min(most),
+            recipe_template_resources: self.recipe_template_resources.min(most),
+            recipe_edge_recipe: self.recipe_edge_recipe.min(most),
+            recipe_name: self.recipe_name.min(most),
+            recipe_delegates: self.recipe_delegates.min(most),
+            recipe_gathers_some: self.recipe_gathers_some.min(most),
+            recipe_parameters: self.recipe_parameters.min(most),
+            recipes_name: self.recipes_name.min(most),
+            recipes_source: self.recipes_source.min(most),
+            recipes_parameters: self.recipes_parameters.min(most),
+            recipes_recipes: self.recipes_recipes.min(most),
+            recipe_count_recipe: self.recipe_count_recipe.min(most),
+            work_record_start: self.work_record_start.min(most),
+            work_stamp_recipe_some: self.work_stamp_recipe_some.min(most),
+            work_stamp_counts: self.work_stamp_counts.min(most),
             member_dependencies: self.member_dependencies.min(most),
             member_holdings: self.member_holdings.min(most),
+            member_recipe_some: self.member_recipe_some.min(most),
+            member_symbols: self.member_symbols.min(most),
             recurring_template_batch: self.recurring_template_batch.min(most),
             result_field_name: self.result_field_name.min(most),
             result_field_value: self.result_field_value.min(most),
@@ -518,6 +654,12 @@ impl Limits {
             approval_message_state: self.approval_message_state.min(most),
             verdict_message_fields: self.verdict_message_fields.min(most),
             word_words: self.word_words.min(most),
+            guide_workspace: self.guide_workspace.min(most),
+            guide_commit: self.guide_commit.min(most),
+            guide_path: self.guide_path.min(most),
+            run_sources_build: self.run_sources_build.min(most),
+            run_sources_source: self.run_sources_source.min(most),
+            run_sources_guides_some: self.run_sources_guides_some.min(most),
             activity_words_words: self.activity_words_words.min(most),
             kept_line_pending: self.kept_line_pending.min(most),
             now_written_line_line: self.now_written_line_line.min(most),
@@ -531,6 +673,7 @@ impl Limits {
             task_history_proposal_rows: self.task_history_proposal_rows.min(most),
             task_history_instructions_some: self.task_history_instructions_some.min(most),
             task_history_refused: self.task_history_refused.min(most),
+            task_history_scope_some: self.task_history_scope_some.min(most),
             task_run_replies: self.task_run_replies.min(most),
             task_definition_dependencies: self.task_definition_dependencies.min(most),
             task_definition_waiting_on: self.task_definition_waiting_on.min(most),
@@ -547,6 +690,7 @@ impl Limits {
             hot_history_question_lines: self.hot_history_question_lines.min(most),
             hot_history_proposal_rows: self.hot_history_proposal_rows.min(most),
             hot_history_refused: self.hot_history_refused.min(most),
+            hot_history_scope_some: self.hot_history_scope_some.min(most),
             hot_definition_dependencies: self.hot_definition_dependencies.min(most),
             hot_definition_waiting_on: self.hot_definition_waiting_on.min(most),
             hot_definition_added: self.hot_definition_added.min(most),
@@ -560,6 +704,7 @@ impl Limits {
             model_name_value: self.model_name_value.min(most),
             row_models: self.row_models.min(most),
             task_problem_blocked_by_some: self.task_problem_blocked_by_some.min(most),
+            task_problem_recipe_some: self.task_problem_recipe_some.min(most),
             result_followups_delegates_value: self.result_followups_delegates_value.min(most),
             end_failed_with_reason_reason: self.end_failed_with_reason_reason.min(most),
             end_refused_with_reason_reason: self.end_refused_with_reason_reason.min(most),
@@ -591,8 +736,28 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AUTHORITY_NOTE_RESOURCES,
     paths::SEGMENT_BYTES,
     paths::NAME_PATH,
+    paths::CHARTER_PROJECT_VALUE,
+    paths::CHARTER_COMPOSED_WAY,
+    paths::CHARTER_COMPOSED_RECIPE,
+    paths::RECIPE_PROJECT_VALUE,
+    paths::RECIPE_TEMPLATE_RESOURCES,
+    paths::RECIPE_EDGE_RECIPE,
+    paths::RECIPE_NAME,
+    paths::RECIPE_DELEGATES,
+    paths::RECIPE_GATHERS,
+    paths::RECIPE_PARAMETERS,
+    paths::RECIPES_NAME,
+    paths::RECIPES_SOURCE,
+    paths::RECIPES_PARAMETERS,
+    paths::RECIPES_RECIPES,
+    paths::RECIPE_COUNT_RECIPE,
+    paths::WORK_RECORD_START,
+    paths::WORK_STAMP_RECIPE,
+    paths::WORK_STAMP_COUNTS,
     paths::MEMBER_DEPENDENCIES,
     paths::MEMBER_HOLDINGS,
+    paths::MEMBER_RECIPE,
+    paths::MEMBER_SYMBOLS,
     paths::RECURRING_TEMPLATE_BATCH,
     paths::RESULT_FIELD_NAME,
     paths::RESULT_FIELD_VALUE,
@@ -628,6 +793,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::APPROVAL_MESSAGE_STATE,
     paths::VERDICT_MESSAGE_FIELDS,
     paths::WORD_WORDS,
+    paths::GUIDE_WORKSPACE,
+    paths::GUIDE_COMMIT,
+    paths::GUIDE_PATH,
+    paths::RUN_SOURCES_BUILD,
+    paths::RUN_SOURCES_SOURCE,
+    paths::RUN_SOURCES_GUIDES,
     paths::ACTIVITY_WORDS_WORDS,
     paths::KEPT_LINE_PENDING,
     paths::NOW_WRITTEN_LINE_LINE,
@@ -641,6 +812,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_HISTORY_PROPOSAL_ROWS,
     paths::TASK_HISTORY_INSTRUCTIONS,
     paths::TASK_HISTORY_REFUSED,
+    paths::TASK_HISTORY_SCOPE,
     paths::TASK_RUN_REPLIES,
     paths::TASK_DEFINITION_DEPENDENCIES,
     paths::TASK_DEFINITION_WAITING_ON,
@@ -657,6 +829,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HOT_HISTORY_QUESTION_LINES,
     paths::HOT_HISTORY_PROPOSAL_ROWS,
     paths::HOT_HISTORY_REFUSED,
+    paths::HOT_HISTORY_SCOPE,
     paths::HOT_DEFINITION_DEPENDENCIES,
     paths::HOT_DEFINITION_WAITING_ON,
     paths::HOT_DEFINITION_ADDED,
@@ -670,6 +843,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MODEL_NAME_VALUE,
     paths::ROW_MODELS,
     paths::TASK_PROBLEM_BLOCKED_BY,
+    paths::TASK_PROBLEM_RECIPE,
     paths::RESULT_FOLLOWUPS_DELEGATES_VALUE,
     paths::END_FAILED_WITH_REASON_REASON,
     paths::END_REFUSED_WITH_REASON_REASON,
@@ -911,6 +1085,71 @@ pub mod paths {
     pub const DEADLINE_SPAN_VALUE: Path = Path::new("DeadlineSpan.value");
     pub const DEADLINE_SPAN_TAIL: Path = Path::new("DeadlineSpan (tail)");
     pub const DEADLINE_TAG: Path = Path::new("Deadline (tag)");
+    pub const CHARTER_SCOPE_TAG: Path = Path::new("CharterScope (tag)");
+    pub const CHARTER_PROJECT_VALUE: Path = Path::new("CharterProject.value");
+    pub const CHARTER_PROJECT_TAIL: Path = Path::new("CharterProject (tail)");
+    pub const CHARTER_COMPOSED_WAY: Path = Path::new("CharterComposed.way");
+    pub const CHARTER_COMPOSED_RECIPE: Path = Path::new("CharterComposed.recipe");
+    pub const CHARTER_COMPOSED_TAIL: Path = Path::new("CharterComposed (tail)");
+    pub const CHARTER_REF_TAG: Path = Path::new("CharterRef (tag)");
+    pub const RECIPE_DEPLOYMENT_VALUE: Path = Path::new("RecipeDeployment.value");
+    pub const RECIPE_DEPLOYMENT_TAIL: Path = Path::new("RecipeDeployment (tail)");
+    pub const RECIPE_PROJECT_VALUE: Path = Path::new("RecipeProject.value");
+    pub const RECIPE_PROJECT_TAIL: Path = Path::new("RecipeProject (tail)");
+    pub const RECIPE_CHARTER_TAG: Path = Path::new("RecipeCharter (tag)");
+    pub const RECIPE_AGENT_VALUE: Path = Path::new("RecipeAgent.value");
+    pub const RECIPE_AGENT_TAIL: Path = Path::new("RecipeAgent (tail)");
+    pub const RECIPE_EXECUTOR_TAG: Path = Path::new("RecipeExecutor (tag)");
+    pub const RECIPE_AMOUNT_VALUE: Path = Path::new("RecipeAmount.value");
+    pub const RECIPE_AMOUNT_TAIL: Path = Path::new("RecipeAmount (tail)");
+    pub const RECIPE_ALLOWANCE_CAP: Path = Path::new("RecipeAllowance.cap");
+    pub const RECIPE_ALLOWANCE_TAIL: Path = Path::new("RecipeAllowance (tail)");
+    pub const RECIPE_BUDGET_TAG: Path = Path::new("RecipeBudget (tag)");
+    pub const RECIPE_DEADLINE_TAG: Path = Path::new("RecipeDeadline (tag)");
+    pub const RECIPE_SYMBOL_CONNECTOR: Path = Path::new("RecipeSymbol.connector");
+    pub const RECIPE_SYMBOL_SYMBOL: Path = Path::new("RecipeSymbol.symbol");
+    pub const RECIPE_SYMBOL_TAIL: Path = Path::new("RecipeSymbol (tail)");
+    pub const RECIPE_TEMPLATE_EXECUTOR: Path = Path::new("RecipeTemplate.executor");
+    pub const RECIPE_TEMPLATE_CONTRACT: Path = Path::new("RecipeTemplate.contract");
+    pub const RECIPE_TEMPLATE_SHALLOWER: Path = Path::new("RecipeTemplate.shallower");
+    pub const RECIPE_TEMPLATE_BUDGET: Path = Path::new("RecipeTemplate.budget");
+    pub const RECIPE_TEMPLATE_DEADLINE: Path = Path::new("RecipeTemplate.deadline");
+    pub const RECIPE_TEMPLATE_TRACKED: Path = Path::new("RecipeTemplate.tracked");
+    pub const RECIPE_TEMPLATE_FLAGS: Path = Path::new("RecipeTemplate.flags");
+    pub const RECIPE_TEMPLATE_LABEL: Path = Path::new("RecipeTemplate.label");
+    pub const RECIPE_TEMPLATE_GRACE: Path = Path::new("RecipeTemplate.grace");
+    pub const RECIPE_TEMPLATE_LLM: Path = Path::new("RecipeTemplate.llm");
+    pub const RECIPE_TEMPLATE_RESOURCES: Path = Path::new("RecipeTemplate.resources");
+    pub const RECIPE_TEMPLATE_WAKE: Path = Path::new("RecipeTemplate.wake");
+    pub const RECIPE_TEMPLATE_TAIL: Path = Path::new("RecipeTemplate (tail)");
+    pub const RECIPE_EDGE_RECIPE: Path = Path::new("RecipeEdge.recipe");
+    pub const RECIPE_EDGE_AT_MOST: Path = Path::new("RecipeEdge.at_most");
+    pub const RECIPE_EDGE_TAIL: Path = Path::new("RecipeEdge (tail)");
+    pub const RECIPE_NAME: Path = Path::new("Recipe.name");
+    pub const RECIPE_TEMPLATE: Path = Path::new("Recipe.template");
+    pub const RECIPE_DELEGATES: Path = Path::new("Recipe.delegates");
+    pub const RECIPE_GATHERS: Path = Path::new("Recipe.gathers");
+    pub const RECIPE_PARAMETERS: Path = Path::new("Recipe.parameters");
+    pub const RECIPE_TAIL: Path = Path::new("Recipe (tail)");
+    pub const RECIPES_NAME: Path = Path::new("Recipes.name");
+    pub const RECIPES_SOURCE: Path = Path::new("Recipes.source");
+    pub const RECIPES_REVISION: Path = Path::new("Recipes.revision");
+    pub const RECIPES_PARAMETERS: Path = Path::new("Recipes.parameters");
+    pub const RECIPES_RECIPES: Path = Path::new("Recipes.recipes");
+    pub const RECIPES_TAIL: Path = Path::new("Recipes (tail)");
+    pub const RECIPE_COUNT_RECIPE: Path = Path::new("RecipeCount.recipe");
+    pub const RECIPE_COUNT_MADE: Path = Path::new("RecipeCount.made");
+    pub const RECIPE_COUNT_TAIL: Path = Path::new("RecipeCount (tail)");
+    pub const WORK_RECORD_ROOT: Path = Path::new("WorkRecord.root");
+    pub const WORK_RECORD_PROJECT: Path = Path::new("WorkRecord.project");
+    pub const WORK_RECORD_CHARTERS: Path = Path::new("WorkRecord.charters");
+    pub const WORK_RECORD_START: Path = Path::new("WorkRecord.start");
+    pub const WORK_RECORD_RECIPES: Path = Path::new("WorkRecord.recipes");
+    pub const WORK_RECORD_TAIL: Path = Path::new("WorkRecord (tail)");
+    pub const WORK_STAMP_WORK: Path = Path::new("WorkStamp.work");
+    pub const WORK_STAMP_RECIPE: Path = Path::new("WorkStamp.recipe");
+    pub const WORK_STAMP_COUNTS: Path = Path::new("WorkStamp.counts");
+    pub const WORK_STAMP_TAIL: Path = Path::new("WorkStamp (tail)");
     pub const MEMBER_DEADLINE: Path = Path::new("Member.deadline");
     pub const MEMBER_LABEL: Path = Path::new("Member.label");
     pub const MEMBER_FLAGS: Path = Path::new("Member.flags");
@@ -927,6 +1166,11 @@ pub mod paths {
     pub const MEMBER_HOLDINGS: Path = Path::new("Member.holdings");
     pub const MEMBER_WAKE: Path = Path::new("Member.wake");
     pub const MEMBER_TRACKED: Path = Path::new("Member.tracked");
+    pub const MEMBER_CHARTER_SCOPE: Path = Path::new("Member.charter_scope");
+    pub const MEMBER_RECIPE: Path = Path::new("Member.recipe");
+    pub const MEMBER_RECIPES: Path = Path::new("Member.recipes");
+    pub const MEMBER_SYMBOLS: Path = Path::new("Member.symbols");
+    pub const MEMBER_CHARTER: Path = Path::new("Member.charter");
     pub const MEMBER_TAIL: Path = Path::new("Member (tail)");
     pub const RECURRING_TEMPLATE_KEY: Path = Path::new("RecurringTemplate.key");
     pub const RECURRING_TEMPLATE_BATCH: Path = Path::new("RecurringTemplate.batch");
@@ -1224,6 +1468,19 @@ pub mod paths {
     pub const SUSPENSION_SINCE: Path = Path::new("Suspension.since");
     pub const SUSPENSION_UNTIL: Path = Path::new("Suspension.until");
     pub const SUSPENSION_TAIL: Path = Path::new("Suspension (tail)");
+    pub const GUIDE_WORKSPACE: Path = Path::new("Guide.workspace");
+    pub const GUIDE_COMMIT: Path = Path::new("Guide.commit");
+    pub const GUIDE_PATH: Path = Path::new("Guide.path");
+    pub const GUIDE_DIGEST: Path = Path::new("Guide.digest");
+    pub const GUIDE_BYTES: Path = Path::new("Guide.bytes");
+    pub const GUIDE_WHOLE: Path = Path::new("Guide.whole");
+    pub const GUIDE_TAIL: Path = Path::new("Guide (tail)");
+    pub const RUN_SOURCES_BUILD: Path = Path::new("RunSources.build");
+    pub const RUN_SOURCES_SETTINGS: Path = Path::new("RunSources.settings");
+    pub const RUN_SOURCES_CHARTERS: Path = Path::new("RunSources.charters");
+    pub const RUN_SOURCES_SOURCE: Path = Path::new("RunSources.source");
+    pub const RUN_SOURCES_GUIDES: Path = Path::new("RunSources.guides");
+    pub const RUN_SOURCES_TAIL: Path = Path::new("RunSources (tail)");
     pub const ATTEMPT_ROW_TASK: Path = Path::new("AttemptRow.task");
     pub const ATTEMPT_ROW_ATTEMPT: Path = Path::new("AttemptRow.attempt");
     pub const ATTEMPT_ROW_CLAIMED: Path = Path::new("AttemptRow.claimed");
@@ -1231,12 +1488,15 @@ pub mod paths {
     pub const ATTEMPT_ROW_ENDED: Path = Path::new("AttemptRow.ended");
     pub const ATTEMPT_ROW_END: Path = Path::new("AttemptRow.end");
     pub const ATTEMPT_ROW_PHASES: Path = Path::new("AttemptRow.phases");
+    pub const ATTEMPT_ROW_SOURCES: Path = Path::new("AttemptRow.sources");
     pub const ATTEMPT_ROW_TAIL: Path = Path::new("AttemptRow (tail)");
     pub const OPEN_ATTEMPT_ATTEMPT: Path = Path::new("OpenAttempt.attempt");
     pub const OPEN_ATTEMPT_CLAIMED: Path = Path::new("OpenAttempt.claimed");
     pub const OPEN_ATTEMPT_STARTED: Path = Path::new("OpenAttempt.started");
     pub const OPEN_ATTEMPT_FROM: Path = Path::new("OpenAttempt.from");
     pub const OPEN_ATTEMPT_END: Path = Path::new("OpenAttempt.end");
+    pub const OPEN_ATTEMPT_SOURCES: Path = Path::new("OpenAttempt.sources");
+    pub const OPEN_ATTEMPT_GUIDE_LIMIT: Path = Path::new("OpenAttempt.guide_limit");
     pub const OPEN_ATTEMPT_TAIL: Path = Path::new("OpenAttempt (tail)");
     pub const ACTIVITY_WORDS_MESSAGE: Path = Path::new("ActivityWords.message");
     pub const ACTIVITY_WORDS_BY: Path = Path::new("ActivityWords.by");
@@ -1441,6 +1701,8 @@ pub mod paths {
     pub const TASK_HISTORY_REFUSED: Path = Path::new("TaskHistory.refused");
     pub const TASK_HISTORY_GRACE: Path = Path::new("TaskHistory.grace");
     pub const TASK_HISTORY_SETTINGS: Path = Path::new("TaskHistory.settings");
+    pub const TASK_HISTORY_CHARTERS: Path = Path::new("TaskHistory.charters");
+    pub const TASK_HISTORY_SCOPE: Path = Path::new("TaskHistory.scope");
     pub const TASK_HISTORY_REVISIONS: Path = Path::new("TaskHistory.revisions");
     pub const TASK_HISTORY_CREATED_AT: Path = Path::new("TaskHistory.created_at");
     pub const TASK_HISTORY_CHANGED: Path = Path::new("TaskHistory.changed");
@@ -1449,6 +1711,7 @@ pub mod paths {
     pub const TASK_HISTORY_RETRY_NOTICE: Path = Path::new("TaskHistory.retry_notice");
     pub const TASK_HISTORY_ENDED_AT: Path = Path::new("TaskHistory.ended_at");
     pub const TASK_HISTORY_REVISION: Path = Path::new("TaskHistory.revision");
+    pub const TASK_HISTORY_COMPOSED_SCOPE: Path = Path::new("TaskHistory.composed_scope");
     pub const TASK_HISTORY_TAIL: Path = Path::new("TaskHistory (tail)");
     pub const TASK_RUN_MILESTONE: Path = Path::new("TaskRun.milestone");
     pub const TASK_RUN_ACTIVITY: Path = Path::new("TaskRun.activity");
@@ -1557,6 +1820,7 @@ pub mod paths {
     pub const TASK_RECORD_RECORD: Path = Path::new("TaskRecord.record");
     pub const TASK_RECORD_TALK: Path = Path::new("TaskRecord.talk");
     pub const TASK_RECORD_CONCLUDED: Path = Path::new("TaskRecord.concluded");
+    pub const TASK_RECORD_WORK: Path = Path::new("TaskRecord.work");
     pub const TASK_RECORD_TAIL: Path = Path::new("TaskRecord (tail)");
     pub const HOT_HISTORY_LAST_ACTIVITY: Path = Path::new("HotHistory.last_activity");
     pub const HOT_HISTORY_ENDED_BELOW: Path = Path::new("HotHistory.ended_below");
@@ -1568,6 +1832,8 @@ pub mod paths {
     pub const HOT_HISTORY_REFUSED: Path = Path::new("HotHistory.refused");
     pub const HOT_HISTORY_GRACE: Path = Path::new("HotHistory.grace");
     pub const HOT_HISTORY_SETTINGS: Path = Path::new("HotHistory.settings");
+    pub const HOT_HISTORY_CHARTERS: Path = Path::new("HotHistory.charters");
+    pub const HOT_HISTORY_SCOPE: Path = Path::new("HotHistory.scope");
     pub const HOT_HISTORY_REVISIONS: Path = Path::new("HotHistory.revisions");
     pub const HOT_HISTORY_CREATED_AT: Path = Path::new("HotHistory.created_at");
     pub const HOT_HISTORY_CHANGED: Path = Path::new("HotHistory.changed");
@@ -1576,6 +1842,7 @@ pub mod paths {
     pub const HOT_HISTORY_RETRY_NOTICE: Path = Path::new("HotHistory.retry_notice");
     pub const HOT_HISTORY_ENDED_AT: Path = Path::new("HotHistory.ended_at");
     pub const HOT_HISTORY_REVISION: Path = Path::new("HotHistory.revision");
+    pub const HOT_HISTORY_COMPOSED_SCOPE: Path = Path::new("HotHistory.composed_scope");
     pub const HOT_HISTORY_TAIL: Path = Path::new("HotHistory (tail)");
     pub const HOT_DEFINITION_LABEL: Path = Path::new("HotDefinition.label");
     pub const HOT_DEFINITION_FLAGS: Path = Path::new("HotDefinition.flags");
@@ -1610,6 +1877,7 @@ pub mod paths {
     pub const LIVE_HOT_WORDS_WOKEN: Path = Path::new("LiveHot.words_woken");
     pub const LIVE_HOT_HELD_SINCE: Path = Path::new("LiveHot.held_since");
     pub const LIVE_HOT_PARKED_RESULT: Path = Path::new("LiveHot.parked_result");
+    pub const LIVE_HOT_WORK: Path = Path::new("LiveHot.work");
     pub const LIVE_HOT_TAIL: Path = Path::new("LiveHot (tail)");
     pub const LIVE_COLD_SPEC: Path = Path::new("LiveCold.spec");
     pub const LIVE_COLD_CONTRACT: Path = Path::new("LiveCold.contract");
@@ -1798,6 +2066,7 @@ pub mod paths {
     pub const TASK_PROBLEM_WHY: Path = Path::new("TaskProblem.why");
     pub const TASK_PROBLEM_BLOCKED_BY: Path = Path::new("TaskProblem.blocked_by");
     pub const TASK_PROBLEM_CAPACITY: Path = Path::new("TaskProblem.capacity");
+    pub const TASK_PROBLEM_RECIPE: Path = Path::new("TaskProblem.recipe");
     pub const TASK_PROBLEM_VERSION: Path = Path::new("TaskProblem (version)");
     pub const TASK_PROBLEM_TAIL: Path = Path::new("TaskProblem (tail)");
     pub const RESULT_FOLLOWUPS_DELEGATES_VALUE: Path = Path::new("ResultFollowupsDelegates.value");
@@ -6538,6 +6807,1244 @@ impl Record for Deadline {
     }
 }
 
+// Type: CharterScope.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CharterScope {
+    Project,
+    Deployment,
+}
+
+// Record: CharterScope.
+impl CharterScope {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for CharterScope {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_SCOPE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterScope")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterScope")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Project => field::put(out, &[0], paths::CHARTER_SCOPE_TAG),
+            Self::Deployment => field::put(out, &[1], paths::CHARTER_SCOPE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CHARTER_SCOPE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Project),
+            1 => Ok(Self::Deployment),
+            2..=u8::MAX => Err(Problem { path: paths::CHARTER_SCOPE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: CharterProject.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CharterProject {
+    pub value: Box<[u8]>,
+}
+
+// Record: CharterProject.
+impl CharterProject {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_project_value) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for CharterProject {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_PROJECT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterProject")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterProject")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.charter_project_value.min(CEILINGS.charter_project_value) }, &self.value, limits, out, paths::CHARTER_PROJECT_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::Bytes { limit: limits.charter_project_value.min(CEILINGS.charter_project_value) }, limits, reader, paths::CHARTER_PROJECT_VALUE)?,
+        })
+    }
+}
+
+// Type: CharterComposed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CharterComposed {
+    pub way: Box<[u8]>,
+    pub recipe: Box<[u8]>,
+}
+
+// Record: CharterComposed.
+impl CharterComposed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_composed_way) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_composed_recipe) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CharterComposed {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_COMPOSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterComposed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterComposed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.charter_composed_way.min(CEILINGS.charter_composed_way) }, &self.way, limits, out, paths::CHARTER_COMPOSED_WAY)?;
+        field::write(field::Bytes { limit: limits.charter_composed_recipe.min(CEILINGS.charter_composed_recipe) }, &self.recipe, limits, out, paths::CHARTER_COMPOSED_RECIPE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Bytes { limit: limits.charter_composed_way.min(CEILINGS.charter_composed_way) }, limits, reader, paths::CHARTER_COMPOSED_WAY)?,
+            recipe: field::read(field::Bytes { limit: limits.charter_composed_recipe.min(CEILINGS.charter_composed_recipe) }, limits, reader, paths::CHARTER_COMPOSED_RECIPE)?,
+        })
+    }
+}
+
+// Type: CharterRef.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CharterRef {
+    Project(CharterProject),
+    Composed(CharterComposed),
+}
+
+// Record: CharterRef.
+impl CharterRef {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("CharterProject"),
+        skein_codec::bounds::Node::Named("CharterComposed"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for CharterRef {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_REF_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterRef")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterRef")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Project(value) => { field::put(out, &[0], paths::CHARTER_REF_TAG)?; value.write(limits, out) },
+            Self::Composed(value) => { field::put(out, &[1], paths::CHARTER_REF_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CHARTER_REF_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Project(CharterProject::read(limits, reader)?)),
+            1 => Ok(Self::Composed(CharterComposed::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::CHARTER_REF_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: RecipeDeployment.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeDeployment {
+    pub value: u32,
+}
+
+// Record: RecipeDeployment.
+impl RecipeDeployment {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RecipeDeployment {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_DEPLOYMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeDeployment")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeDeployment")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.value, limits, out, paths::RECIPE_DEPLOYMENT_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::U32, limits, reader, paths::RECIPE_DEPLOYMENT_VALUE)?,
+        })
+    }
+}
+
+// Type: RecipeProject.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeProject {
+    pub value: Box<[u8]>,
+}
+
+// Record: RecipeProject.
+impl RecipeProject {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipe_project_value) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RecipeProject {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_PROJECT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeProject")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeProject")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.recipe_project_value.min(CEILINGS.recipe_project_value) }, &self.value, limits, out, paths::RECIPE_PROJECT_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::Bytes { limit: limits.recipe_project_value.min(CEILINGS.recipe_project_value) }, limits, reader, paths::RECIPE_PROJECT_VALUE)?,
+        })
+    }
+}
+
+// Type: RecipeCharter.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RecipeCharter {
+    Deployment(RecipeDeployment),
+    Project(RecipeProject),
+    Composed,
+}
+
+// Record: RecipeCharter.
+impl RecipeCharter {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RecipeDeployment"),
+        skein_codec::bounds::Node::Named("RecipeProject"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for RecipeCharter {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_CHARTER_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeCharter")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeCharter")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Deployment(value) => { field::put(out, &[0], paths::RECIPE_CHARTER_TAG)?; value.write(limits, out) },
+            Self::Project(value) => { field::put(out, &[1], paths::RECIPE_CHARTER_TAG)?; value.write(limits, out) },
+            Self::Composed => field::put(out, &[2], paths::RECIPE_CHARTER_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::RECIPE_CHARTER_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Deployment(RecipeDeployment::read(limits, reader)?)),
+            1 => Ok(Self::Project(RecipeProject::read(limits, reader)?)),
+            2 => Ok(Self::Composed),
+            3..=u8::MAX => Err(Problem { path: paths::RECIPE_CHARTER_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: RecipeAgent.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeAgent {
+    pub value: RecipeCharter,
+}
+
+// Record: RecipeAgent.
+impl RecipeAgent {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RecipeCharter"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for RecipeAgent {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_AGENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeAgent")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeAgent")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.value, limits, out, paths::RECIPE_AGENT_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::Nested, limits, reader, paths::RECIPE_AGENT_VALUE)?,
+        })
+    }
+}
+
+// Type: RecipeExecutor.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RecipeExecutor {
+    Agent(RecipeAgent),
+    Procedure(Procedure),
+    Person(PersonExecutor),
+}
+
+// Record: RecipeExecutor.
+impl RecipeExecutor {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RecipeAgent"),
+        skein_codec::bounds::Node::Named("Procedure"),
+        skein_codec::bounds::Node::Named("PersonExecutor"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for RecipeExecutor {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_EXECUTOR_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeExecutor")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeExecutor")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Agent(value) => { field::put(out, &[0], paths::RECIPE_EXECUTOR_TAG)?; value.write(limits, out) },
+            Self::Procedure(value) => { field::put(out, &[1], paths::RECIPE_EXECUTOR_TAG)?; value.write(limits, out) },
+            Self::Person(value) => { field::put(out, &[2], paths::RECIPE_EXECUTOR_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::RECIPE_EXECUTOR_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Agent(RecipeAgent::read(limits, reader)?)),
+            1 => Ok(Self::Procedure(Procedure::read(limits, reader)?)),
+            2 => Ok(Self::Person(PersonExecutor::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::RECIPE_EXECUTOR_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: RecipeAmount.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeAmount {
+    pub value: u64,
+}
+
+// Record: RecipeAmount.
+impl RecipeAmount {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RecipeAmount {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_AMOUNT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeAmount")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeAmount")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.value, limits, out, paths::RECIPE_AMOUNT_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::U64, limits, reader, paths::RECIPE_AMOUNT_VALUE)?,
+        })
+    }
+}
+
+// Type: RecipeAllowance.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeAllowance {
+    pub cap: Option<u64>,
+}
+
+// Record: RecipeAllowance.
+impl RecipeAllowance {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for RecipeAllowance {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_ALLOWANCE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeAllowance")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeAllowance")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::U64 }, &self.cap, limits, out, paths::RECIPE_ALLOWANCE_CAP)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            cap: field::read(field::Optional { item: field::U64 }, limits, reader, paths::RECIPE_ALLOWANCE_CAP)?,
+        })
+    }
+}
+
+// Type: RecipeBudget.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RecipeBudget {
+    Amount(RecipeAmount),
+    AsAllowed(RecipeAllowance),
+    Given,
+}
+
+// Record: RecipeBudget.
+impl RecipeBudget {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RecipeAmount"),
+        skein_codec::bounds::Node::Named("RecipeAllowance"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for RecipeBudget {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_BUDGET_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeBudget")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeBudget")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Amount(value) => { field::put(out, &[0], paths::RECIPE_BUDGET_TAG)?; value.write(limits, out) },
+            Self::AsAllowed(value) => { field::put(out, &[1], paths::RECIPE_BUDGET_TAG)?; value.write(limits, out) },
+            Self::Given => field::put(out, &[2], paths::RECIPE_BUDGET_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::RECIPE_BUDGET_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Amount(RecipeAmount::read(limits, reader)?)),
+            1 => Ok(Self::AsAllowed(RecipeAllowance::read(limits, reader)?)),
+            2 => Ok(Self::Given),
+            3..=u8::MAX => Err(Problem { path: paths::RECIPE_BUDGET_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: RecipeDeadline.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RecipeDeadline {
+    None,
+    Span(DeadlineSpan),
+    Given,
+}
+
+// Record: RecipeDeadline.
+impl RecipeDeadline {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("DeadlineSpan"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for RecipeDeadline {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_DEADLINE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeDeadline")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeDeadline")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::None => field::put(out, &[0], paths::RECIPE_DEADLINE_TAG),
+            Self::Span(value) => { field::put(out, &[1], paths::RECIPE_DEADLINE_TAG)?; value.write(limits, out) },
+            Self::Given => field::put(out, &[2], paths::RECIPE_DEADLINE_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::RECIPE_DEADLINE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::None),
+            1 => Ok(Self::Span(DeadlineSpan::read(limits, reader)?)),
+            2 => Ok(Self::Given),
+            3..=u8::MAX => Err(Problem { path: paths::RECIPE_DEADLINE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: RecipeSymbol.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeSymbol {
+    pub connector: u16,
+    pub symbol: u16,
+}
+
+// Record: RecipeSymbol.
+impl RecipeSymbol {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RecipeSymbol {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_SYMBOL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeSymbol")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeSymbol")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.connector, limits, out, paths::RECIPE_SYMBOL_CONNECTOR)?;
+        field::write(field::U16, &self.symbol, limits, out, paths::RECIPE_SYMBOL_SYMBOL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            connector: field::read(field::U16, limits, reader, paths::RECIPE_SYMBOL_CONNECTOR)?,
+            symbol: field::read(field::U16, limits, reader, paths::RECIPE_SYMBOL_SYMBOL)?,
+        })
+    }
+}
+
+// Type: RecipeTemplate.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeTemplate {
+    pub executor: RecipeExecutor,
+    pub contract: Contract,
+    pub shallower: u32,
+    pub budget: RecipeBudget,
+    pub deadline: RecipeDeadline,
+    pub tracked: Option<u32>,
+    pub flags: Flags,
+    pub label: u32,
+    pub grace: Option<skein_lib::Duration>,
+    pub llm: Option<LlmChoice>,
+    pub resources: List<RecipeSymbol>,
+    pub wake: Option<WakePolicy>,
+}
+
+// Record: RecipeTemplate.
+impl RecipeTemplate {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RecipeExecutor"),
+        skein_codec::bounds::Node::Named("Contract"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("RecipeBudget"),
+        skein_codec::bounds::Node::Named("RecipeDeadline"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Named("Flags"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Named("RecipeSymbol"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recipe_template_resources), item: 13, size: size_of::<RecipeSymbol>() },
+        skein_codec::bounds::Node::Named("WakePolicy"),
+        skein_codec::bounds::Node::Option { item: 15 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 8, 10, 12, 14, 16] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 157;
+}
+
+impl Record for RecipeTemplate {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_TEMPLATE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeTemplate")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeTemplate")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.executor, limits, out, paths::RECIPE_TEMPLATE_EXECUTOR)?;
+        field::write(field::Nested, &self.contract, limits, out, paths::RECIPE_TEMPLATE_CONTRACT)?;
+        field::write(field::U32, &self.shallower, limits, out, paths::RECIPE_TEMPLATE_SHALLOWER)?;
+        field::write(field::Nested, &self.budget, limits, out, paths::RECIPE_TEMPLATE_BUDGET)?;
+        field::write(field::Nested, &self.deadline, limits, out, paths::RECIPE_TEMPLATE_DEADLINE)?;
+        field::write(field::Optional { item: field::U32 }, &self.tracked, limits, out, paths::RECIPE_TEMPLATE_TRACKED)?;
+        field::write(field::Nested, &self.flags, limits, out, paths::RECIPE_TEMPLATE_FLAGS)?;
+        field::write(field::U32, &self.label, limits, out, paths::RECIPE_TEMPLATE_LABEL)?;
+        field::write(field::Optional { item: field::Span }, &self.grace, limits, out, paths::RECIPE_TEMPLATE_GRACE)?;
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::RECIPE_TEMPLATE_LLM)?;
+        field::write(field::Sequence { limit: limits.recipe_template_resources.min(CEILINGS.recipe_template_resources), minimum: 4, item: field::Nested }, &self.resources, limits, out, paths::RECIPE_TEMPLATE_RESOURCES)?;
+        field::write(field::Optional { item: field::Nested }, &self.wake, limits, out, paths::RECIPE_TEMPLATE_WAKE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            executor: field::read(field::Nested, limits, reader, paths::RECIPE_TEMPLATE_EXECUTOR)?,
+            contract: field::read(field::Nested, limits, reader, paths::RECIPE_TEMPLATE_CONTRACT)?,
+            shallower: field::read(field::U32, limits, reader, paths::RECIPE_TEMPLATE_SHALLOWER)?,
+            budget: field::read(field::Nested, limits, reader, paths::RECIPE_TEMPLATE_BUDGET)?,
+            deadline: field::read(field::Nested, limits, reader, paths::RECIPE_TEMPLATE_DEADLINE)?,
+            tracked: field::read(field::Optional { item: field::U32 }, limits, reader, paths::RECIPE_TEMPLATE_TRACKED)?,
+            flags: field::read(field::Nested, limits, reader, paths::RECIPE_TEMPLATE_FLAGS)?,
+            label: field::read(field::U32, limits, reader, paths::RECIPE_TEMPLATE_LABEL)?,
+            grace: field::read(field::Optional { item: field::Span }, limits, reader, paths::RECIPE_TEMPLATE_GRACE)?,
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RECIPE_TEMPLATE_LLM)?,
+            resources: field::read(field::Sequence { limit: limits.recipe_template_resources.min(CEILINGS.recipe_template_resources), minimum: 4, item: field::Nested }, limits, reader, paths::RECIPE_TEMPLATE_RESOURCES)?,
+            wake: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RECIPE_TEMPLATE_WAKE)?,
+        })
+    }
+}
+
+// Type: RecipeEdge.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeEdge {
+    pub recipe: Box<[u8]>,
+    pub at_most: Option<u32>,
+}
+
+// Record: RecipeEdge.
+impl RecipeEdge {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipe_edge_recipe) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for RecipeEdge {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_EDGE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeEdge")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeEdge")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.recipe_edge_recipe.min(CEILINGS.recipe_edge_recipe) }, &self.recipe, limits, out, paths::RECIPE_EDGE_RECIPE)?;
+        field::write(field::Optional { item: field::U32 }, &self.at_most, limits, out, paths::RECIPE_EDGE_AT_MOST)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            recipe: field::read(field::Bytes { limit: limits.recipe_edge_recipe.min(CEILINGS.recipe_edge_recipe) }, limits, reader, paths::RECIPE_EDGE_RECIPE)?,
+            at_most: field::read(field::Optional { item: field::U32 }, limits, reader, paths::RECIPE_EDGE_AT_MOST)?,
+        })
+    }
+}
+
+// Type: Recipe.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Recipe {
+    pub name: Box<[u8]>,
+    pub template: RecipeTemplate,
+    pub delegates: List<RecipeEdge>,
+    pub gathers: Option<Box<[u8]>>,
+    pub parameters: List<Parameter>,
+}
+
+// Record: Recipe.
+impl Recipe {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipe_name) },
+        skein_codec::bounds::Node::Named("RecipeTemplate"),
+        skein_codec::bounds::Node::Named("RecipeEdge"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recipe_delegates), item: 2, size: size_of::<RecipeEdge>() },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipe_gathers_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("Parameter"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recipe_parameters), item: 6, size: size_of::<Parameter>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 174;
+}
+
+impl Record for Recipe {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Recipe")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Recipe")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.recipe_name.min(CEILINGS.recipe_name) }, &self.name, limits, out, paths::RECIPE_NAME)?;
+        field::write(field::Nested, &self.template, limits, out, paths::RECIPE_TEMPLATE)?;
+        field::write(field::Sequence { limit: limits.recipe_delegates.min(CEILINGS.recipe_delegates), minimum: 5, item: field::Nested }, &self.delegates, limits, out, paths::RECIPE_DELEGATES)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.recipe_gathers_some.min(CEILINGS.recipe_gathers_some) } }, &self.gathers, limits, out, paths::RECIPE_GATHERS)?;
+        field::write(field::Sequence { limit: limits.recipe_parameters.min(CEILINGS.recipe_parameters), minimum: 9, item: field::Nested }, &self.parameters, limits, out, paths::RECIPE_PARAMETERS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.recipe_name.min(CEILINGS.recipe_name) }, limits, reader, paths::RECIPE_NAME)?,
+            template: field::read(field::Nested, limits, reader, paths::RECIPE_TEMPLATE)?,
+            delegates: field::read(field::Sequence { limit: limits.recipe_delegates.min(CEILINGS.recipe_delegates), minimum: 5, item: field::Nested }, limits, reader, paths::RECIPE_DELEGATES)?,
+            gathers: field::read(field::Optional { item: field::Bytes { limit: limits.recipe_gathers_some.min(CEILINGS.recipe_gathers_some) } }, limits, reader, paths::RECIPE_GATHERS)?,
+            parameters: field::read(field::Sequence { limit: limits.recipe_parameters.min(CEILINGS.recipe_parameters), minimum: 9, item: field::Nested }, limits, reader, paths::RECIPE_PARAMETERS)?,
+        })
+    }
+}
+
+// Type: Recipes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Recipes {
+    pub name: Box<[u8]>,
+    pub source: Box<[u8]>,
+    pub revision: u64,
+    pub parameters: List<Parameter>,
+    pub recipes: List<Recipe>,
+}
+
+// Record: Recipes.
+impl Recipes {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipes_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipes_source) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Parameter"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recipes_parameters), item: 3, size: size_of::<Parameter>() },
+        skein_codec::bounds::Node::Named("Recipe"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recipes_recipes), item: 5, size: size_of::<Recipe>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 24;
+}
+
+impl Record for Recipes {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Recipes")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Recipes")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.recipes_name.min(CEILINGS.recipes_name) }, &self.name, limits, out, paths::RECIPES_NAME)?;
+        field::write(field::Bytes { limit: limits.recipes_source.min(CEILINGS.recipes_source) }, &self.source, limits, out, paths::RECIPES_SOURCE)?;
+        field::write(field::U64, &self.revision, limits, out, paths::RECIPES_REVISION)?;
+        field::write(field::Sequence { limit: limits.recipes_parameters.min(CEILINGS.recipes_parameters), minimum: 9, item: field::Nested }, &self.parameters, limits, out, paths::RECIPES_PARAMETERS)?;
+        field::write(field::Sequence { limit: limits.recipes_recipes.min(CEILINGS.recipes_recipes), minimum: 42, item: field::Nested }, &self.recipes, limits, out, paths::RECIPES_RECIPES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.recipes_name.min(CEILINGS.recipes_name) }, limits, reader, paths::RECIPES_NAME)?,
+            source: field::read(field::Bytes { limit: limits.recipes_source.min(CEILINGS.recipes_source) }, limits, reader, paths::RECIPES_SOURCE)?,
+            revision: field::read(field::U64, limits, reader, paths::RECIPES_REVISION)?,
+            parameters: field::read(field::Sequence { limit: limits.recipes_parameters.min(CEILINGS.recipes_parameters), minimum: 9, item: field::Nested }, limits, reader, paths::RECIPES_PARAMETERS)?,
+            recipes: field::read(field::Sequence { limit: limits.recipes_recipes.min(CEILINGS.recipes_recipes), minimum: 42, item: field::Nested }, limits, reader, paths::RECIPES_RECIPES)?,
+        })
+    }
+}
+
+// Type: RecipeCount.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeCount {
+    pub recipe: Box<[u8]>,
+    pub made: u32,
+}
+
+// Record: RecipeCount.
+impl RecipeCount {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipe_count_recipe) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RecipeCount {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_COUNT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeCount")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeCount")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.recipe_count_recipe.min(CEILINGS.recipe_count_recipe) }, &self.recipe, limits, out, paths::RECIPE_COUNT_RECIPE)?;
+        field::write(field::U32, &self.made, limits, out, paths::RECIPE_COUNT_MADE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            recipe: field::read(field::Bytes { limit: limits.recipe_count_recipe.min(CEILINGS.recipe_count_recipe) }, limits, reader, paths::RECIPE_COUNT_RECIPE)?,
+            made: field::read(field::U32, limits, reader, paths::RECIPE_COUNT_MADE)?,
+        })
+    }
+}
+
+// Type: WorkRecord.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkRecord {
+    pub root: u64,
+    pub project: u32,
+    pub charters: u64,
+    pub start: Box<[u8]>,
+    pub recipes: Recipes,
+}
+
+// Record: WorkRecord.
+impl WorkRecord {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_record_start) },
+        skein_codec::bounds::Node::Named("Recipes"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 48;
+}
+
+impl Record for WorkRecord {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_RECORD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkRecord")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkRecord")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.root, limits, out, paths::WORK_RECORD_ROOT)?;
+        field::write(field::U32, &self.project, limits, out, paths::WORK_RECORD_PROJECT)?;
+        field::write(field::U64, &self.charters, limits, out, paths::WORK_RECORD_CHARTERS)?;
+        field::write(field::Bytes { limit: limits.work_record_start.min(CEILINGS.work_record_start) }, &self.start, limits, out, paths::WORK_RECORD_START)?;
+        field::write(field::Nested, &self.recipes, limits, out, paths::WORK_RECORD_RECIPES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            root: field::read(field::U64, limits, reader, paths::WORK_RECORD_ROOT)?,
+            project: field::read(field::U32, limits, reader, paths::WORK_RECORD_PROJECT)?,
+            charters: field::read(field::U64, limits, reader, paths::WORK_RECORD_CHARTERS)?,
+            start: field::read(field::Bytes { limit: limits.work_record_start.min(CEILINGS.work_record_start) }, limits, reader, paths::WORK_RECORD_START)?,
+            recipes: field::read(field::Nested, limits, reader, paths::WORK_RECORD_RECIPES)?,
+        })
+    }
+}
+
+// Type: WorkStamp.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkStamp {
+    pub work: u64,
+    pub recipe: Option<Box<[u8]>>,
+    pub counts: List<RecipeCount>,
+}
+
+// Record: WorkStamp.
+impl WorkStamp {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_stamp_recipe_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Named("RecipeCount"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, work_stamp_counts), item: 3, size: size_of::<RecipeCount>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 17;
+}
+
+impl Record for WorkStamp {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_STAMP_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkStamp")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkStamp")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.work, limits, out, paths::WORK_STAMP_WORK)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.work_stamp_recipe_some.min(CEILINGS.work_stamp_recipe_some) } }, &self.recipe, limits, out, paths::WORK_STAMP_RECIPE)?;
+        field::write(field::Sequence { limit: limits.work_stamp_counts.min(CEILINGS.work_stamp_counts), minimum: 8, item: field::Nested }, &self.counts, limits, out, paths::WORK_STAMP_COUNTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            work: field::read(field::U64, limits, reader, paths::WORK_STAMP_WORK)?,
+            recipe: field::read(field::Optional { item: field::Bytes { limit: limits.work_stamp_recipe_some.min(CEILINGS.work_stamp_recipe_some) } }, limits, reader, paths::WORK_STAMP_RECIPE)?,
+            counts: field::read(field::Sequence { limit: limits.work_stamp_counts.min(CEILINGS.work_stamp_counts), minimum: 8, item: field::Nested }, limits, reader, paths::WORK_STAMP_COUNTS)?,
+        })
+    }
+}
+
 // Type: Member.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Member {
@@ -6557,6 +8064,11 @@ pub struct Member {
     pub holdings: List<Holding>,
     pub wake: WakePolicy,
     pub tracked: Option<u32>,
+    pub charter_scope: CharterScope,
+    pub recipe: Option<Box<[u8]>>,
+    pub recipes: Option<Recipes>,
+    pub symbols: List<RecipeSymbol>,
+    pub charter: Option<CharterRef>,
 }
 
 // Record: Member.
@@ -6582,11 +8094,20 @@ impl Member {
         skein_codec::bounds::Node::Named("WakePolicy"),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Option { item: 18 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 16, 17, 19] },
+        skein_codec::bounds::Node::Named("CharterScope"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, member_recipe_some) },
+        skein_codec::bounds::Node::Option { item: 21 },
+        skein_codec::bounds::Node::Named("Recipes"),
+        skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Named("RecipeSymbol"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, member_symbols), item: 25, size: size_of::<RecipeSymbol>() },
+        skein_codec::bounds::Node::Named("CharterRef"),
+        skein_codec::bounds::Node::Option { item: 27 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 16, 17, 19, 20, 22, 24, 26, 28] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 283;
+    pub const ENCODED_AT_ZERO: u64 = 328;
 }
 
 impl Record for Member {
@@ -6627,6 +8148,11 @@ impl Record for Member {
         field::write(field::Sequence { limit: limits.member_holdings.min(CEILINGS.member_holdings), minimum: 9, item: field::Nested }, &self.holdings, limits, out, paths::MEMBER_HOLDINGS)?;
         field::write(field::Nested, &self.wake, limits, out, paths::MEMBER_WAKE)?;
         field::write(field::Optional { item: field::U32 }, &self.tracked, limits, out, paths::MEMBER_TRACKED)?;
+        field::write(field::Nested, &self.charter_scope, limits, out, paths::MEMBER_CHARTER_SCOPE)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.member_recipe_some.min(CEILINGS.member_recipe_some) } }, &self.recipe, limits, out, paths::MEMBER_RECIPE)?;
+        field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::MEMBER_RECIPES)?;
+        field::write(field::Sequence { limit: limits.member_symbols.min(CEILINGS.member_symbols), minimum: 4, item: field::Nested }, &self.symbols, limits, out, paths::MEMBER_SYMBOLS)?;
+        field::write(field::Optional { item: field::Nested }, &self.charter, limits, out, paths::MEMBER_CHARTER)?;
         Ok(())
     }
 
@@ -6648,6 +8174,11 @@ impl Record for Member {
             holdings: field::read(field::Sequence { limit: limits.member_holdings.min(CEILINGS.member_holdings), minimum: 9, item: field::Nested }, limits, reader, paths::MEMBER_HOLDINGS)?,
             wake: field::read(field::Nested, limits, reader, paths::MEMBER_WAKE)?,
             tracked: field::read(field::Optional { item: field::U32 }, limits, reader, paths::MEMBER_TRACKED)?,
+            charter_scope: field::read(field::Nested, limits, reader, paths::MEMBER_CHARTER_SCOPE)?,
+            recipe: field::read(field::Optional { item: field::Bytes { limit: limits.member_recipe_some.min(CEILINGS.member_recipe_some) } }, limits, reader, paths::MEMBER_RECIPE)?,
+            recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_RECIPES)?,
+            symbols: field::read(field::Sequence { limit: limits.member_symbols.min(CEILINGS.member_symbols), minimum: 4, item: field::Nested }, limits, reader, paths::MEMBER_SYMBOLS)?,
+            charter: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_CHARTER)?,
         })
     }
 }
@@ -6727,7 +8258,7 @@ impl Creation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 293;
+    pub const ENCODED_AT_ZERO: u64 = 338;
 }
 
 impl Record for Creation {
@@ -12966,6 +14497,144 @@ impl Record for Suspension {
     }
 }
 
+// Type: Guide.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Guide {
+    pub workspace: Box<[u8]>,
+    pub commit: Box<[u8]>,
+    pub path: Box<[u8]>,
+    pub digest: [u8; 32],
+    pub bytes: u32,
+    pub whole: bool,
+}
+
+// Record: Guide.
+impl Guide {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, guide_workspace) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, guide_commit) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, guide_path) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 49;
+}
+
+impl Record for Guide {
+    type Limits = Limits;
+    const TAIL: Path = paths::GUIDE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Guide")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Guide")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.guide_workspace.min(CEILINGS.guide_workspace) }, &self.workspace, limits, out, paths::GUIDE_WORKSPACE)?;
+        field::write(field::Text { limit: limits.guide_commit.min(CEILINGS.guide_commit) }, &self.commit, limits, out, paths::GUIDE_COMMIT)?;
+        field::write(field::Text { limit: limits.guide_path.min(CEILINGS.guide_path) }, &self.path, limits, out, paths::GUIDE_PATH)?;
+        field::write(field::Fixed::<32>, &self.digest, limits, out, paths::GUIDE_DIGEST)?;
+        field::write(field::U32, &self.bytes, limits, out, paths::GUIDE_BYTES)?;
+        field::write(field::Boolean, &self.whole, limits, out, paths::GUIDE_WHOLE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            workspace: field::read(field::Text { limit: limits.guide_workspace.min(CEILINGS.guide_workspace) }, limits, reader, paths::GUIDE_WORKSPACE)?,
+            commit: field::read(field::Text { limit: limits.guide_commit.min(CEILINGS.guide_commit) }, limits, reader, paths::GUIDE_COMMIT)?,
+            path: field::read(field::Text { limit: limits.guide_path.min(CEILINGS.guide_path) }, limits, reader, paths::GUIDE_PATH)?,
+            digest: field::read(field::Fixed::<32>, limits, reader, paths::GUIDE_DIGEST)?,
+            bytes: field::read(field::U32, limits, reader, paths::GUIDE_BYTES)?,
+            whole: field::read(field::Boolean, limits, reader, paths::GUIDE_WHOLE)?,
+        })
+    }
+}
+
+// Type: RunSources.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunSources {
+    pub build: Box<[u8]>,
+    pub settings: u32,
+    pub charters: u64,
+    pub source: Box<[u8]>,
+    pub guides: Option<List<Guide>>,
+}
+
+// Record: RunSources.
+impl RunSources {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, run_sources_build) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, run_sources_source) },
+        skein_codec::bounds::Node::Named("Guide"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, run_sources_guides_some), item: 4, size: size_of::<Guide>() },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for RunSources {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_SOURCES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunSources")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunSources")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.run_sources_build.min(CEILINGS.run_sources_build) }, &self.build, limits, out, paths::RUN_SOURCES_BUILD)?;
+        field::write(field::U32, &self.settings, limits, out, paths::RUN_SOURCES_SETTINGS)?;
+        field::write(field::U64, &self.charters, limits, out, paths::RUN_SOURCES_CHARTERS)?;
+        field::write(field::Bytes { limit: limits.run_sources_source.min(CEILINGS.run_sources_source) }, &self.source, limits, out, paths::RUN_SOURCES_SOURCE)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.run_sources_guides_some.min(CEILINGS.run_sources_guides_some), minimum: 49, item: field::Nested } }, &self.guides, limits, out, paths::RUN_SOURCES_GUIDES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            build: field::read(field::Text { limit: limits.run_sources_build.min(CEILINGS.run_sources_build) }, limits, reader, paths::RUN_SOURCES_BUILD)?,
+            settings: field::read(field::U32, limits, reader, paths::RUN_SOURCES_SETTINGS)?,
+            charters: field::read(field::U64, limits, reader, paths::RUN_SOURCES_CHARTERS)?,
+            source: field::read(field::Bytes { limit: limits.run_sources_source.min(CEILINGS.run_sources_source) }, limits, reader, paths::RUN_SOURCES_SOURCE)?,
+            guides: field::read(field::Optional { item: field::Sequence { limit: limits.run_sources_guides_some.min(CEILINGS.run_sources_guides_some), minimum: 49, item: field::Nested } }, limits, reader, paths::RUN_SOURCES_GUIDES)?,
+        })
+    }
+}
+
 // Type: AttemptRow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct AttemptRow {
@@ -12976,6 +14645,7 @@ pub struct AttemptRow {
     pub ended: Option<u64>,
     pub end: Option<EndKind>,
     pub phases: Option<u32>,
+    pub sources: Option<RunSources>,
 }
 
 // Record: AttemptRow.
@@ -12993,11 +14663,13 @@ impl AttemptRow {
         skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9, 11] },
+        skein_codec::bounds::Node::Named("RunSources"),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 55;
+    pub const ENCODED_AT_ZERO: u64 = 81;
 }
 
 impl Record for AttemptRow {
@@ -13029,6 +14701,7 @@ impl Record for AttemptRow {
         field::write(field::Optional { item: field::U64 }, &self.ended, limits, out, paths::ATTEMPT_ROW_ENDED)?;
         field::write(field::Optional { item: field::Nested }, &self.end, limits, out, paths::ATTEMPT_ROW_END)?;
         field::write(field::Optional { item: field::U32 }, &self.phases, limits, out, paths::ATTEMPT_ROW_PHASES)?;
+        field::write(field::Optional { item: field::Nested }, &self.sources, limits, out, paths::ATTEMPT_ROW_SOURCES)?;
         Ok(())
     }
 
@@ -13041,6 +14714,7 @@ impl Record for AttemptRow {
             ended: field::read(field::Optional { item: field::U64 }, limits, reader, paths::ATTEMPT_ROW_ENDED)?,
             end: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ATTEMPT_ROW_END)?,
             phases: field::read(field::Optional { item: field::U32 }, limits, reader, paths::ATTEMPT_ROW_PHASES)?,
+            sources: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ATTEMPT_ROW_SOURCES)?,
         })
     }
 }
@@ -13053,6 +14727,8 @@ pub struct OpenAttempt {
     pub started: Option<u64>,
     pub from: u64,
     pub end: Option<EndKind>,
+    pub sources: Option<RunSources>,
+    pub guide_limit: u32,
 }
 
 // Record: OpenAttempt.
@@ -13066,11 +14742,14 @@ impl OpenAttempt {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("EndKind"),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 7] },
+        skein_codec::bounds::Node::Named("RunSources"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 41;
+    pub const ENCODED_AT_ZERO: u64 = 71;
 }
 
 impl Record for OpenAttempt {
@@ -13100,6 +14779,8 @@ impl Record for OpenAttempt {
         field::write(field::Optional { item: field::U64 }, &self.started, limits, out, paths::OPEN_ATTEMPT_STARTED)?;
         field::write(field::U64, &self.from, limits, out, paths::OPEN_ATTEMPT_FROM)?;
         field::write(field::Optional { item: field::Nested }, &self.end, limits, out, paths::OPEN_ATTEMPT_END)?;
+        field::write(field::Optional { item: field::Nested }, &self.sources, limits, out, paths::OPEN_ATTEMPT_SOURCES)?;
+        field::write(field::U32, &self.guide_limit, limits, out, paths::OPEN_ATTEMPT_GUIDE_LIMIT)?;
         Ok(())
     }
 
@@ -13110,6 +14791,8 @@ impl Record for OpenAttempt {
             started: field::read(field::Optional { item: field::U64 }, limits, reader, paths::OPEN_ATTEMPT_STARTED)?,
             from: field::read(field::U64, limits, reader, paths::OPEN_ATTEMPT_FROM)?,
             end: field::read(field::Optional { item: field::Nested }, limits, reader, paths::OPEN_ATTEMPT_END)?,
+            sources: field::read(field::Optional { item: field::Nested }, limits, reader, paths::OPEN_ATTEMPT_SOURCES)?,
+            guide_limit: field::read(field::U32, limits, reader, paths::OPEN_ATTEMPT_GUIDE_LIMIT)?,
         })
     }
 }
@@ -16692,6 +18375,8 @@ pub struct TaskHistory {
     pub refused: List<Number>,
     pub grace: Option<Grace>,
     pub settings: SettingsRevision,
+    pub charters: u64,
+    pub scope: Option<Box<[u8]>>,
     pub revisions: Revisions,
     pub created_at: u64,
     pub changed: u64,
@@ -16700,6 +18385,7 @@ pub struct TaskHistory {
     pub retry_notice: Option<RetryNotice>,
     pub ended_at: Option<u64>,
     pub revision: u64,
+    pub composed_scope: Option<CharterComposed>,
 }
 
 // Record: TaskHistory.
@@ -16722,22 +18408,27 @@ impl TaskHistory {
         skein_codec::bounds::Node::Named("Grace"),
         skein_codec::bounds::Node::Option { item: 14 },
         skein_codec::bounds::Node::Named("SettingsRevision"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, task_history_scope_some) },
+        skein_codec::bounds::Node::Option { item: 18 },
         skein_codec::bounds::Node::Named("Revisions"),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 21 },
+        skein_codec::bounds::Node::Option { item: 24 },
         skein_codec::bounds::Node::Named("RetryNotice"),
-        skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Option { item: 26 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 25 },
+        skein_codec::bounds::Node::Option { item: 28 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 22, 24, 26, 27] },
+        skein_codec::bounds::Node::Named("CharterComposed"),
+        skein_codec::bounds::Node::Option { item: 31 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 15, 16, 17, 19, 20, 21, 22, 23, 25, 27, 29, 30, 32] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 195;
+    pub const ENCODED_AT_ZERO: u64 = 217;
 }
 
 impl Record for TaskHistory {
@@ -16773,6 +18464,8 @@ impl Record for TaskHistory {
         field::write(field::Sequence { limit: limits.task_history_refused.min(CEILINGS.task_history_refused), minimum: 8, item: field::Nested }, &self.refused, limits, out, paths::TASK_HISTORY_REFUSED)?;
         field::write(field::Optional { item: field::Nested }, &self.grace, limits, out, paths::TASK_HISTORY_GRACE)?;
         field::write(field::Nested, &self.settings, limits, out, paths::TASK_HISTORY_SETTINGS)?;
+        field::write(field::U64, &self.charters, limits, out, paths::TASK_HISTORY_CHARTERS)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.task_history_scope_some.min(CEILINGS.task_history_scope_some) } }, &self.scope, limits, out, paths::TASK_HISTORY_SCOPE)?;
         field::write(field::Nested, &self.revisions, limits, out, paths::TASK_HISTORY_REVISIONS)?;
         field::write(field::U64, &self.created_at, limits, out, paths::TASK_HISTORY_CREATED_AT)?;
         field::write(field::U64, &self.changed, limits, out, paths::TASK_HISTORY_CHANGED)?;
@@ -16781,6 +18474,7 @@ impl Record for TaskHistory {
         field::write(field::Optional { item: field::Nested }, &self.retry_notice, limits, out, paths::TASK_HISTORY_RETRY_NOTICE)?;
         field::write(field::Optional { item: field::U64 }, &self.ended_at, limits, out, paths::TASK_HISTORY_ENDED_AT)?;
         field::write(field::U64, &self.revision, limits, out, paths::TASK_HISTORY_REVISION)?;
+        field::write(field::Optional { item: field::Nested }, &self.composed_scope, limits, out, paths::TASK_HISTORY_COMPOSED_SCOPE)?;
         Ok(())
     }
 
@@ -16797,6 +18491,8 @@ impl Record for TaskHistory {
             refused: field::read(field::Sequence { limit: limits.task_history_refused.min(CEILINGS.task_history_refused), minimum: 8, item: field::Nested }, limits, reader, paths::TASK_HISTORY_REFUSED)?,
             grace: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_HISTORY_GRACE)?,
             settings: field::read(field::Nested, limits, reader, paths::TASK_HISTORY_SETTINGS)?,
+            charters: field::read(field::U64, limits, reader, paths::TASK_HISTORY_CHARTERS)?,
+            scope: field::read(field::Optional { item: field::Bytes { limit: limits.task_history_scope_some.min(CEILINGS.task_history_scope_some) } }, limits, reader, paths::TASK_HISTORY_SCOPE)?,
             revisions: field::read(field::Nested, limits, reader, paths::TASK_HISTORY_REVISIONS)?,
             created_at: field::read(field::U64, limits, reader, paths::TASK_HISTORY_CREATED_AT)?,
             changed: field::read(field::U64, limits, reader, paths::TASK_HISTORY_CHANGED)?,
@@ -16805,6 +18501,7 @@ impl Record for TaskHistory {
             retry_notice: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_HISTORY_RETRY_NOTICE)?,
             ended_at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_HISTORY_ENDED_AT)?,
             revision: field::read(field::U64, limits, reader, paths::TASK_HISTORY_REVISION)?,
+            composed_scope: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_HISTORY_COMPOSED_SCOPE)?,
         })
     }
 }
@@ -16870,7 +18567,7 @@ impl TaskRun {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 485;
+    pub const ENCODED_AT_ZERO: u64 = 515;
 }
 
 impl Record for TaskRun {
@@ -17717,7 +19414,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1356;
+    pub const ENCODED_AT_ZERO: u64 = 1408;
 }
 
 impl Record for BeforeTalk {
@@ -17835,6 +19532,7 @@ pub struct TaskRecord {
     pub record: BeforeTalk,
     pub talk: Option<Talk>,
     pub concluded: Option<Concluded>,
+    pub work: Option<WorkStamp>,
 }
 
 // Record: TaskRecord.
@@ -17845,11 +19543,13 @@ impl TaskRecord {
         skein_codec::bounds::Node::Option { item: 1 },
         skein_codec::bounds::Node::Named("Concluded"),
         skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+        skein_codec::bounds::Node::Named("WorkStamp"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1398;
+    pub const ENCODED_AT_ZERO: u64 = 1468;
 }
 
 impl Record for TaskRecord {
@@ -17877,6 +19577,7 @@ impl Record for TaskRecord {
         field::write(field::Nested, &self.record, limits, out, paths::TASK_RECORD_RECORD)?;
         field::write(field::Optional { item: field::Nested }, &self.talk, limits, out, paths::TASK_RECORD_TALK)?;
         field::write(field::Optional { item: field::Nested }, &self.concluded, limits, out, paths::TASK_RECORD_CONCLUDED)?;
+        field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::TASK_RECORD_WORK)?;
         Ok(())
     }
 
@@ -17885,6 +19586,7 @@ impl Record for TaskRecord {
             record: field::read(field::Nested, limits, reader, paths::TASK_RECORD_RECORD)?,
             talk: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_TALK)?,
             concluded: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_CONCLUDED)?,
+            work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_WORK)?,
         })
     }
 }
@@ -17902,6 +19604,8 @@ pub struct HotHistory {
     pub refused: List<Number>,
     pub grace: Option<Grace>,
     pub settings: SettingsRevision,
+    pub charters: u64,
+    pub scope: Option<Box<[u8]>>,
     pub revisions: Revisions,
     pub created_at: u64,
     pub changed: u64,
@@ -17910,6 +19614,7 @@ pub struct HotHistory {
     pub retry_notice: Option<RetryNotice>,
     pub ended_at: Option<u64>,
     pub revision: u64,
+    pub composed_scope: Option<CharterComposed>,
 }
 
 // Record: HotHistory.
@@ -17930,22 +19635,27 @@ impl HotHistory {
         skein_codec::bounds::Node::Named("Grace"),
         skein_codec::bounds::Node::Option { item: 12 },
         skein_codec::bounds::Node::Named("SettingsRevision"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, hot_history_scope_some) },
+        skein_codec::bounds::Node::Option { item: 16 },
         skein_codec::bounds::Node::Named("Revisions"),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Option { item: 22 },
         skein_codec::bounds::Node::Named("RetryNotice"),
-        skein_codec::bounds::Node::Option { item: 21 },
+        skein_codec::bounds::Node::Option { item: 24 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Option { item: 26 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 14, 15, 16, 17, 18, 20, 22, 24, 25] },
+        skein_codec::bounds::Node::Named("CharterComposed"),
+        skein_codec::bounds::Node::Option { item: 29 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 14, 15, 17, 18, 19, 20, 21, 23, 25, 27, 28, 30] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 190;
+    pub const ENCODED_AT_ZERO: u64 = 212;
 }
 
 impl Record for HotHistory {
@@ -17980,6 +19690,8 @@ impl Record for HotHistory {
         field::write(field::Sequence { limit: limits.hot_history_refused.min(CEILINGS.hot_history_refused), minimum: 8, item: field::Nested }, &self.refused, limits, out, paths::HOT_HISTORY_REFUSED)?;
         field::write(field::Optional { item: field::Nested }, &self.grace, limits, out, paths::HOT_HISTORY_GRACE)?;
         field::write(field::Nested, &self.settings, limits, out, paths::HOT_HISTORY_SETTINGS)?;
+        field::write(field::U64, &self.charters, limits, out, paths::HOT_HISTORY_CHARTERS)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.hot_history_scope_some.min(CEILINGS.hot_history_scope_some) } }, &self.scope, limits, out, paths::HOT_HISTORY_SCOPE)?;
         field::write(field::Nested, &self.revisions, limits, out, paths::HOT_HISTORY_REVISIONS)?;
         field::write(field::U64, &self.created_at, limits, out, paths::HOT_HISTORY_CREATED_AT)?;
         field::write(field::U64, &self.changed, limits, out, paths::HOT_HISTORY_CHANGED)?;
@@ -17988,6 +19700,7 @@ impl Record for HotHistory {
         field::write(field::Optional { item: field::Nested }, &self.retry_notice, limits, out, paths::HOT_HISTORY_RETRY_NOTICE)?;
         field::write(field::Optional { item: field::U64 }, &self.ended_at, limits, out, paths::HOT_HISTORY_ENDED_AT)?;
         field::write(field::U64, &self.revision, limits, out, paths::HOT_HISTORY_REVISION)?;
+        field::write(field::Optional { item: field::Nested }, &self.composed_scope, limits, out, paths::HOT_HISTORY_COMPOSED_SCOPE)?;
         Ok(())
     }
 
@@ -18003,6 +19716,8 @@ impl Record for HotHistory {
             refused: field::read(field::Sequence { limit: limits.hot_history_refused.min(CEILINGS.hot_history_refused), minimum: 8, item: field::Nested }, limits, reader, paths::HOT_HISTORY_REFUSED)?,
             grace: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOT_HISTORY_GRACE)?,
             settings: field::read(field::Nested, limits, reader, paths::HOT_HISTORY_SETTINGS)?,
+            charters: field::read(field::U64, limits, reader, paths::HOT_HISTORY_CHARTERS)?,
+            scope: field::read(field::Optional { item: field::Bytes { limit: limits.hot_history_scope_some.min(CEILINGS.hot_history_scope_some) } }, limits, reader, paths::HOT_HISTORY_SCOPE)?,
             revisions: field::read(field::Nested, limits, reader, paths::HOT_HISTORY_REVISIONS)?,
             created_at: field::read(field::U64, limits, reader, paths::HOT_HISTORY_CREATED_AT)?,
             changed: field::read(field::U64, limits, reader, paths::HOT_HISTORY_CHANGED)?,
@@ -18011,6 +19726,7 @@ impl Record for HotHistory {
             retry_notice: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOT_HISTORY_RETRY_NOTICE)?,
             ended_at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOT_HISTORY_ENDED_AT)?,
             revision: field::read(field::U64, limits, reader, paths::HOT_HISTORY_REVISION)?,
+            composed_scope: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOT_HISTORY_COMPOSED_SCOPE)?,
         })
     }
 }
@@ -18157,6 +19873,7 @@ pub struct LiveHot {
     pub words_woken: u64,
     pub held_since: Option<u64>,
     pub parked_result: Option<TaskResult>,
+    pub work: Option<WorkStamp>,
 }
 
 // Record: LiveHot.
@@ -18184,11 +19901,13 @@ impl LiveHot {
         skein_codec::bounds::Node::Option { item: 18 },
         skein_codec::bounds::Node::Named("TaskResult"),
         skein_codec::bounds::Node::Option { item: 20 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21] },
+        skein_codec::bounds::Node::Named("WorkStamp"),
+        skein_codec::bounds::Node::Option { item: 22 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1317;
+    pub const ENCODED_AT_ZERO: u64 = 1387;
 }
 
 impl Record for LiveHot {
@@ -18228,6 +19947,7 @@ impl Record for LiveHot {
         field::write(field::U64, &self.words_woken, limits, out, paths::LIVE_HOT_WORDS_WOKEN)?;
         field::write(field::Optional { item: field::U64 }, &self.held_since, limits, out, paths::LIVE_HOT_HELD_SINCE)?;
         field::write(field::Optional { item: field::Nested }, &self.parked_result, limits, out, paths::LIVE_HOT_PARKED_RESULT)?;
+        field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::LIVE_HOT_WORK)?;
         Ok(())
     }
 
@@ -18248,6 +19968,7 @@ impl Record for LiveHot {
             words_woken: field::read(field::U64, limits, reader, paths::LIVE_HOT_WORDS_WOKEN)?,
             held_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LIVE_HOT_HELD_SINCE)?,
             parked_result: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_PARKED_RESULT)?,
+            work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_WORK)?,
         })
     }
 }
@@ -19462,6 +21183,7 @@ pub enum Value {
     LiveCold(LiveCold),
     Summary(Box<TaskSummary>),
     Retention(RetentionRow),
+    Work(Box<WorkRecord>),
 }
 
 // Record: Value.
@@ -19493,11 +21215,13 @@ impl Value {
         skein_codec::bounds::Node::Named("TaskSummary"),
         skein_codec::bounds::Node::Boxed { item: 23, size: size_of::<TaskSummary>() },
         skein_codec::bounds::Node::Named("RetentionRow"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25] },
+        skein_codec::bounds::Node::Named("WorkRecord"),
+        skein_codec::bounds::Node::Boxed { item: 26, size: size_of::<WorkRecord>() },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 27] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1399;
+    pub const ENCODED_AT_ZERO: u64 = 1469;
 }
 
 impl Record for Value {
@@ -19547,6 +21271,7 @@ impl Record for Value {
             Self::LiveCold(value) => { field::put(out, &[21], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Summary(value) => { field::put(out, &[22], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Retention(value) => { field::put(out, &[23], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::Work(value) => { field::put(out, &[24], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -19577,7 +21302,8 @@ impl Record for Value {
             21 => Ok(Self::LiveCold(LiveCold::read(limits, reader)?)),
             22 => Ok(Self::Summary(Box::new(TaskSummary::read(limits, reader)?))),
             23 => Ok(Self::Retention(RetentionRow::read(limits, reader)?)),
-            24..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            24 => Ok(Self::Work(Box::new(WorkRecord::read(limits, reader)?))),
+            25..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -19649,7 +21375,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1405;
+    pub const ENCODED_AT_ZERO: u64 = 1475;
 }
 
 impl Record for Row {
@@ -22351,6 +24077,7 @@ pub struct TaskProblem {
     pub why: Refusal,
     pub blocked_by: Option<List<Number>>,
     pub capacity: Option<Capacity>,
+    pub recipe: Option<Box<[u8]>>,
 }
 
 // Record: TaskProblem.
@@ -22364,11 +24091,13 @@ impl TaskProblem {
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("Capacity"),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 5, 7] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, task_problem_recipe_some) },
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 88;
+    pub const ENCODED_AT_ZERO: u64 = 93;
 }
 
 impl Record for TaskProblem {
@@ -22398,6 +24127,7 @@ impl Record for TaskProblem {
         field::write(field::Nested, &self.why, limits, out, paths::TASK_PROBLEM_WHY)?;
         field::write(field::Optional { item: field::Sequence { limit: limits.task_problem_blocked_by_some.min(CEILINGS.task_problem_blocked_by_some), minimum: 8, item: field::Nested } }, &self.blocked_by, limits, out, paths::TASK_PROBLEM_BLOCKED_BY)?;
         field::write(field::Optional { item: field::Nested }, &self.capacity, limits, out, paths::TASK_PROBLEM_CAPACITY)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.task_problem_recipe_some.min(CEILINGS.task_problem_recipe_some) } }, &self.recipe, limits, out, paths::TASK_PROBLEM_RECIPE)?;
         Ok(())
     }
 
@@ -22408,6 +24138,7 @@ impl Record for TaskProblem {
             why: field::read(field::Nested, limits, reader, paths::TASK_PROBLEM_WHY)?,
             blocked_by: field::read(field::Optional { item: field::Sequence { limit: limits.task_problem_blocked_by_some.min(CEILINGS.task_problem_blocked_by_some), minimum: 8, item: field::Nested } }, limits, reader, paths::TASK_PROBLEM_BLOCKED_BY)?,
             capacity: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_PROBLEM_CAPACITY)?,
+            recipe: field::read(field::Optional { item: field::Bytes { limit: limits.task_problem_recipe_some.min(CEILINGS.task_problem_recipe_some) } }, limits, reader, paths::TASK_PROBLEM_RECIPE)?,
         })
     }
 }
@@ -23203,6 +24934,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeRecord", nodes: ChangeRecord::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeResult", nodes: ChangeResult::SHAPE },
     skein_codec::bounds::Declaration { name: "Charter", nodes: Charter::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterComposed", nodes: CharterComposed::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterProject", nodes: CharterProject::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterRef", nodes: CharterRef::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterScope", nodes: CharterScope::SHAPE },
     skein_codec::bounds::Declaration { name: "Choices", nodes: Choices::SHAPE },
     skein_codec::bounds::Declaration { name: "Circle", nodes: Circle::SHAPE },
     skein_codec::bounds::Declaration { name: "Class", nodes: Class::SHAPE },
@@ -23257,6 +24992,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FundingRecord", nodes: FundingRecord::SHAPE },
     skein_codec::bounds::Declaration { name: "Grace", nodes: Grace::SHAPE },
     skein_codec::bounds::Declaration { name: "Grant", nodes: Grant::SHAPE },
+    skein_codec::bounds::Declaration { name: "Guide", nodes: Guide::SHAPE },
     skein_codec::bounds::Declaration { name: "HeardMessage", nodes: HeardMessage::SHAPE },
     skein_codec::bounds::Declaration { name: "Held", nodes: Held::SHAPE },
     skein_codec::bounds::Declaration { name: "History", nodes: History::SHAPE },
@@ -23359,6 +25095,21 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "QuestionOffer", nodes: QuestionOffer::SHAPE },
     skein_codec::bounds::Declaration { name: "QuestionRelay", nodes: QuestionRelay::SHAPE },
     skein_codec::bounds::Declaration { name: "QuestionResolution", nodes: QuestionResolution::SHAPE },
+    skein_codec::bounds::Declaration { name: "Recipe", nodes: Recipe::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeAgent", nodes: RecipeAgent::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeAllowance", nodes: RecipeAllowance::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeAmount", nodes: RecipeAmount::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeBudget", nodes: RecipeBudget::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeCharter", nodes: RecipeCharter::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeCount", nodes: RecipeCount::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeDeadline", nodes: RecipeDeadline::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeDeployment", nodes: RecipeDeployment::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeEdge", nodes: RecipeEdge::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeExecutor", nodes: RecipeExecutor::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeProject", nodes: RecipeProject::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeSymbol", nodes: RecipeSymbol::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeTemplate", nodes: RecipeTemplate::SHAPE },
+    skein_codec::bounds::Declaration { name: "Recipes", nodes: Recipes::SHAPE },
     skein_codec::bounds::Declaration { name: "Recurring", nodes: Recurring::SHAPE },
     skein_codec::bounds::Declaration { name: "RecurringOverlap", nodes: RecurringOverlap::SHAPE },
     skein_codec::bounds::Declaration { name: "RecurringState", nodes: RecurringState::SHAPE },
@@ -23404,6 +25155,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RoutingEscalation", nodes: RoutingEscalation::SHAPE },
     skein_codec::bounds::Declaration { name: "Row", nodes: Row::SHAPE },
     skein_codec::bounds::Declaration { name: "Run", nodes: Run::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunSources", nodes: RunSources::SHAPE },
     skein_codec::bounds::Declaration { name: "SavedResource", nodes: SavedResource::SHAPE },
     skein_codec::bounds::Declaration { name: "Scopes", nodes: Scopes::SHAPE },
     skein_codec::bounds::Declaration { name: "Segment", nodes: Segment::SHAPE },
@@ -23482,6 +25234,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Why", nodes: Why::SHAPE },
     skein_codec::bounds::Declaration { name: "WithdrawnPersonProposal", nodes: WithdrawnPersonProposal::SHAPE },
     skein_codec::bounds::Declaration { name: "Word", nodes: Word::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkRecord", nodes: WorkRecord::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkStamp", nodes: WorkStamp::SHAPE },
     skein_codec::bounds::Declaration { name: "WriteHolding", nodes: WriteHolding::SHAPE },
     skein_codec::bounds::Declaration { name: "Writer", nodes: Writer::SHAPE },
     skein_codec::bounds::Declaration { name: "WriterSlot", nodes: WriterSlot::SHAPE },
@@ -23511,8 +25265,28 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.authority_note_resources,
     CEILINGS.segment_bytes,
     CEILINGS.name_path,
+    CEILINGS.charter_project_value,
+    CEILINGS.charter_composed_way,
+    CEILINGS.charter_composed_recipe,
+    CEILINGS.recipe_project_value,
+    CEILINGS.recipe_template_resources,
+    CEILINGS.recipe_edge_recipe,
+    CEILINGS.recipe_name,
+    CEILINGS.recipe_delegates,
+    CEILINGS.recipe_gathers_some,
+    CEILINGS.recipe_parameters,
+    CEILINGS.recipes_name,
+    CEILINGS.recipes_source,
+    CEILINGS.recipes_parameters,
+    CEILINGS.recipes_recipes,
+    CEILINGS.recipe_count_recipe,
+    CEILINGS.work_record_start,
+    CEILINGS.work_stamp_recipe_some,
+    CEILINGS.work_stamp_counts,
     CEILINGS.member_dependencies,
     CEILINGS.member_holdings,
+    CEILINGS.member_recipe_some,
+    CEILINGS.member_symbols,
     CEILINGS.recurring_template_batch,
     CEILINGS.result_field_name,
     CEILINGS.result_field_value,
@@ -23548,6 +25322,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.approval_message_state,
     CEILINGS.verdict_message_fields,
     CEILINGS.word_words,
+    CEILINGS.guide_workspace,
+    CEILINGS.guide_commit,
+    CEILINGS.guide_path,
+    CEILINGS.run_sources_build,
+    CEILINGS.run_sources_source,
+    CEILINGS.run_sources_guides_some,
     CEILINGS.activity_words_words,
     CEILINGS.kept_line_pending,
     CEILINGS.now_written_line_line,
@@ -23561,6 +25341,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_history_proposal_rows,
     CEILINGS.task_history_instructions_some,
     CEILINGS.task_history_refused,
+    CEILINGS.task_history_scope_some,
     CEILINGS.task_run_replies,
     CEILINGS.task_definition_dependencies,
     CEILINGS.task_definition_waiting_on,
@@ -23577,6 +25358,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.hot_history_question_lines,
     CEILINGS.hot_history_proposal_rows,
     CEILINGS.hot_history_refused,
+    CEILINGS.hot_history_scope_some,
     CEILINGS.hot_definition_dependencies,
     CEILINGS.hot_definition_waiting_on,
     CEILINGS.hot_definition_added,
@@ -23590,6 +25372,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.model_name_value,
     CEILINGS.row_models,
     CEILINGS.task_problem_blocked_by_some,
+    CEILINGS.task_problem_recipe_some,
     CEILINGS.result_followups_delegates_value,
     CEILINGS.end_failed_with_reason_reason,
     CEILINGS.end_refused_with_reason_reason,

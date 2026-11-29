@@ -330,6 +330,7 @@ pub(super) fn decode_limit_kind(value: w::LimitKind) -> p::LimitKind {
 )]
 pub(super) fn encode_refusal(value: &p::Refusal, l: &w::Limits) -> Result<w::Refusal, w::Problem> {
     Ok(match value {
+        p::Refusal::Recipe { words } => w::Refusal::Recipe(w::RefusalRecipe { words: words.clone() }),
         p::Refusal::QuestionAnswered { question, by } => w::Refusal::QuestionAnswered(w::RefusalQuestionAnswered {
             question: *question,
             by: match *by {
@@ -463,6 +464,7 @@ pub(super) fn decode_refusal(value: w::Refusal) -> p::Refusal {
     match value {
         // Forge application records cannot contain a settings decision's stale revision.
         w::Refusal::QuestionAnswered(v) => decode_question_refusal(v),
+        w::Refusal::Recipe(v) => p::Refusal::Recipe { words: v.words },
         w::Refusal::Unlinked(v) => p::Refusal::Unlinked { worker: v.worker },
         w::Refusal::Concluded(v) => p::Refusal::Concluded { at: Wall::from_nanos(v.at) },
         w::Refusal::Stale(_) => unreachable!("forge applications cannot store a stale settings refusal"),

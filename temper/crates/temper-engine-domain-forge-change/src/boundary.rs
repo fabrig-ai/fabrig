@@ -127,6 +127,8 @@ pub enum Repair {
     Landing { gate: u16 },
     /// A person's request for changes on the forge, at the head they reviewed (domain/forge/change/gates.md, 1).
     Review { head: Commit },
+    /// Temper’s own check found faults in `.temper/` at this head.
+    TemperDir { head: Commit },
     /// The failed prefix pins its receipt; a blamed unit also keeps the green context (domain/landing-search.md, 7).
     LandingAt { gate: u16, candidate: Commit, below: Option<Below> },
 }
@@ -137,7 +139,11 @@ impl Repair {
     pub fn ci(self) -> bool {
         match self {
             Self::Ci | Self::Semantic => true,
-            Self::Gate(_) | Self::Review { .. } | Self::Landing { .. } | Self::LandingAt { .. } => false,
+            Self::Gate(_)
+            | Self::Review { .. }
+            | Self::TemperDir { .. }
+            | Self::Landing { .. }
+            | Self::LandingAt { .. } => false,
         }
     }
 }
@@ -334,6 +340,15 @@ pub struct Judgement {
     pub branch: Box<[u8]>,
     pub base: Box<[u8]>,
     pub prefix: Commit,
+    /// The round's whole base-to-candidate comparison, if known. The prefix
+    /// being judged can have fewer paths than the candidate being landed.
+    pub rule_paths: Option<JudgedPaths>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct JudgedPaths {
+    pub floor: u8,
+    pub way: u8,
 }
 
 /// How the change's project lands (domain/landing.md, 1; domain/forge/change/README.md, 2).
@@ -395,7 +410,7 @@ pub struct Change {
     pub task: u64,
     pub way: Way,
     pub state: State,
-    /// Its hold as it became `Ended` (temper/docs/design/domain/forge/branches.md, 2).
+    /// Its hold as it became `Ended` (temper/docs/design/domain/forge/branches-closer.md, 1).
     pub ended_held: Option<Cause>,
     pub gates: Box<[Gate]>,
     pub clean: Box<[Commit]>,
@@ -501,6 +516,18 @@ pub enum Recheck {
     Taken,
 }
 
+/// Temper’s check and, when enabled, its owner sign-off at the observed head and base.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TemperDir {
+    Uncovered,
+    Pending,
+    Update,
+    Passed,
+    Fault { head: Commit },
+    AwaitingOwner { until: Wall },
+    OwnerRequested { head: Commit },
+}
+
 /// Fresh forge and queue facts gathered by the top.
 #[expect(clippy::struct_excessive_bools, reason = "independent root-supplied facts")]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -548,6 +575,7 @@ pub struct Facts {
     pub contains_base: Status,
     /// Whether the landing branch's tip contains the change's head (temper/docs/design/domain/forge/change/README.md, 2).
     pub contains_head: Status,
+    pub temper_dir: TemperDir,
     /// Whether the declared merge kind is within the change's delegation authority.
     pub merge_job: bool,
     /// The change's current delegate, as the forge's row keeps it (`ChangeRow::delegate`);

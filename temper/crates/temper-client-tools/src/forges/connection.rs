@@ -358,6 +358,8 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::TriageFinding(_)
                 | w::Request::SetDraft(_)
                 | w::Request::Checkpoint
+                | w::Request::StartWork(_)
+                | w::Request::MoveWork(_)
                 | w::Request::TryAccount(_)
                 | w::Request::Dismiss(_)
                 | w::Request::OpenChange(_)
@@ -485,6 +487,10 @@ fn answer(value: &Answered, limits: &Limits) -> Option<Answer> {
         | w::Outcome::Dismissed
         | w::Outcome::Checkpointed(_)
         | w::Outcome::CheckpointRefused(_)
+        | w::Outcome::Started(_)
+        | w::Outcome::WorkRefused(_)
+        | w::Outcome::Unread
+        | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_) => None,
     }
 }

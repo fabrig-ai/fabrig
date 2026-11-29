@@ -540,6 +540,10 @@ pub enum QuestionAnswerer {
 /// A final reason a keyed request was refused.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Refusal {
+    /// A work's recipe refused this creation, naming the edge and the fault.
+    Recipe {
+        words: Box<[u8]>,
+    },
     QuestionAnswered {
         question: u64,
         by: QuestionAnswerer,

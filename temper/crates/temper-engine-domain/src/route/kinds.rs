@@ -319,20 +319,54 @@ fn approval_for_projects(domain: &Domain, asked: &settings::Asked, projects: &[u
             if !covers_repository(rule, repository) || !seen.insert(forge).expect("one entry per covered forge") {
                 continue;
             }
-            if let Some(configured) = domain.forge.configured(forge)
-                && configured.mode == temper_engine_domain_forge::Mode::Fake
-            {
+            if fake_forge(domain, forge) {
                 return Some(fake_approval_words(project));
             }
             for approval in &rule.approvals {
                 let count = eligible_people(domain, project, forge, approval.role);
                 if count < approval.people {
-                    return Some(approval_words(project, &repository.host, approval, count));
+                    return Some(approval_words(project, &repository.host, approval.role, approval.people, count));
                 }
             }
         }
     }
     None
+}
+
+/// Ways can land in any writable repository, so every such forge must have signers.
+pub(super) fn work_signers(
+    domain: &Domain,
+    project: u32,
+    approvals: &[temper_protocol_temper_dir::Approval],
+) -> Option<Box<[u8]>> {
+    if approvals.is_empty() {
+        return None;
+    }
+    let repositories = domain.forge.writable_repositories(project);
+    let mut seen = skein_lib::Set::with_capacity(u32::try_from(repositories.len()).expect("bounded repositories"));
+    for repository in repositories {
+        let forge = repository.provider.forge;
+        if !seen.insert(forge).expect("one entry per forge") {
+            continue;
+        }
+        if fake_forge(domain, forge) {
+            return Some(fake_approval_words(project));
+        }
+        for approval in approvals {
+            let count = eligible_people(domain, project, forge, approval.role);
+            if count < approval.people {
+                return Some(approval_words(project, &repository.host, approval.role, approval.people, count));
+            }
+        }
+    }
+    None
+}
+
+fn fake_forge(domain: &Domain, forge: u16) -> bool {
+    match domain.forge.configured(forge) {
+        Some(configured) => configured.mode == temper_engine_domain_forge::Mode::Fake,
+        None => false,
+    }
 }
 
 pub(super) fn covers_repository(
@@ -383,10 +417,10 @@ pub(super) fn eligible_members(domain: &Domain, project: u32, forge: u16, role: 
     people
 }
 
-fn approval_words(project: u32, host: &[u8], approval: &settings::RuleApproval, count: u32) -> Box<[u8]> {
+fn approval_words(project: u32, host: &[u8], role: u32, required: u32, count: u32) -> Box<[u8]> {
     let project = Decimal::of(u64::from(project));
-    let role = Decimal::of(u64::from(approval.role));
-    let required = Decimal::of(u64::from(approval.people));
+    let role = Decimal::of(u64::from(role));
+    let required = Decimal::of(u64::from(required));
     let count = Decimal::of(u64::from(count));
     let mut words = List::uncapped();
     for part in [
@@ -513,6 +547,7 @@ pub(super) fn read(
             | crate::ForgeRead::RevisionSetting { .. }
             | crate::ForgeRead::ProposalItems { .. }
             | crate::ForgeRead::Finding { .. }
+            | crate::ForgeRead::Ways { .. }
             | crate::ForgeRead::Milestone { .. }
             | crate::ForgeRead::ProgramEnvironment => {}
         }
@@ -523,6 +558,9 @@ pub(super) fn read(
             let answer = match query {
                 crate::ForgeRead::History(_) => unreachable!("history reads have their own answer"),
                 crate::ForgeRead::View { .. } => unreachable!("view reads have their own answer"),
+                crate::ForgeRead::Ways { project } => {
+                    crate::ForgeReadAnswer::Ways(Box::new(super::work::ways(domain, project)))
+                }
                 crate::ForgeRead::Milestone { project, task } => {
                     crate::ForgeReadAnswer::Milestone(super::milestones::read(domain, project, task))
                 }
@@ -589,6 +627,7 @@ fn read_refusal(
                     }
                     crate::ForgeRead::View { project, .. }
                     | crate::ForgeRead::Finding { project, .. }
+                    | crate::ForgeRead::Ways { project }
                     | crate::ForgeRead::Milestone { project, .. } => {
                         domain.engine.core().people.role(party, *project).is_some()
                     }
@@ -610,6 +649,7 @@ fn read_refusal(
                         crate::ForgeRead::History(query) => query.project == project,
                         crate::ForgeRead::View { project: requested, .. }
                         | crate::ForgeRead::Finding { project: requested, .. }
+                        | crate::ForgeRead::Ways { project: requested }
                         | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,
                         crate::ForgeRead::Setting { kind, scope, .. }
                         | crate::ForgeRead::RevisionSetting { kind, scope, .. } => {

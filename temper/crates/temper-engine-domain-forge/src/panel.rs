@@ -132,7 +132,7 @@ impl Domain {
                 None => None,
             },
             ci: self.observed_ci(row),
-            ci_required: repository.ci && self.requires(repository, &row.base, self.touched_at(row)).ci,
+            ci_required: repository.ci && self.change_requires(row, repository, self.touched_at(row)).ci,
             gates: panel_gates(row, head),
             approvals: self.panel_approvals(row),
             unmapped_reviews: self.panel_unmapped(row),
@@ -170,6 +170,7 @@ impl Domain {
             change::State::First { .. } => PanelStep::First,
             change::State::Updating { .. } => PanelStep::Updating,
             change::State::Resolving { .. } => PanelStep::Resolving,
+            change::State::Repairing { why: change::Repair::TemperDir { .. }, .. } => PanelStep::Gating,
             change::State::Repairing { why, .. } => PanelStep::Repairing(*why),
             change::State::Landing { .. } => PanelStep::Landing,
             change::State::Landed { merge, .. } => match self.verifications.get(&(row.repository, *merge)) {

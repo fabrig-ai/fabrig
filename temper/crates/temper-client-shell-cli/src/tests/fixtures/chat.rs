@@ -10,14 +10,9 @@ impl Frame {
         self.chat = Some(Read { activity, run });
     }
 
-    pub(super) fn read_chat_activity(&mut self, fd: Fd) {
+    pub(super) fn read_chat_activity(&mut self, fd: Fd, record: &[u8]) {
         let chat = self.chat.as_ref().expect("scripted chat");
-        let request = &self.sockets.get(&fd).expect("activity socket").request;
-        let end = skein_lib::bytes::find(request, b"\r\n\r\n").expect("HTTP head");
-        let body = request.get(end..).expect("HTTP head end").strip_prefix(b"\r\n\r\n").expect("HTTP separator");
-        let owned = w::Owned::decode(&w::CEILINGS, &mut skein_lib::Reader::new(body)).expect("owned read");
-        assert_eq!(owned.owner, w::Owner::Jig);
-        let read = w::Read::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&owned.record)).expect("activity read");
+        let read = w::Read::decode(&w::CEILINGS, &mut skein_lib::Reader::new(record)).expect("activity read");
         assert_eq!(read, w::Read::Activity(w::ReadActivity { task: chat.run.task, before: None }));
         let value = w::ReadValue::Activity(chat.activity.clone());
         let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: encode!(value) };

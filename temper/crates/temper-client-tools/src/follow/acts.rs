@@ -228,6 +228,8 @@ fn restored(request: &Ask) -> bool {
         | w::Request::TierAct(_)
         | w::Request::TriageFinding(_)
         | w::Request::Checkpoint
+        | w::Request::StartWork(_)
+        | w::Request::MoveWork(_)
         | w::Request::TryAccount(_) => false,
     }
 }

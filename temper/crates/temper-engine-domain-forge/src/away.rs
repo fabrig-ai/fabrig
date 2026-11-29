@@ -3,7 +3,7 @@ use crate::{Answered, Domain, Key, Limits, NamedCall, Request, Stored};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
 pub use temper_engine_domain_forge_vocabulary::away::*;
-use temper_protocol_reaches::{Ask, judge};
+use temper_protocol_reaches::{Ask, Classes, Reach, Subject, judge};
 
 #[expect(clippy::too_many_arguments, reason = "the admitted switch request and decision environment")]
 pub(crate) fn set_away(
@@ -61,6 +61,7 @@ pub(crate) fn decided(
     project: u32,
     task: u64,
     always: bool,
+    work_classes: Option<Classes>,
     call: DecidedCall,
     out: &mut Queue<Request>,
 ) {
@@ -72,10 +73,12 @@ pub(crate) fn decided(
         Some(row) => row.on_at(env.wall),
         None => false,
     };
-    let reach = judge(
-        &d.project_classes(project),
-        &Ask { kind: call.kind, paths: &call.paths, under: call.under, away, always },
-    );
+    let project_classes = d.project_classes(project);
+    let ask = Ask { kind: call.kind, paths: &call.paths, under: call.under, away, always };
+    let reach = match work_classes {
+        Some(classes) => judge_work(classes, project_classes, ask),
+        None => judge(&project_classes, &ask),
+    };
     let took = if reach.decided() { Some(words.clone()) } else { None };
     let mut erases = List::with_capacity(env.limits.decided_per_project);
     let mut count = 0_u32;
@@ -132,6 +135,40 @@ pub(crate) fn decided(
     out.push(Request::Save { record: Stored::Decided(row), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
     out.push(Request::Decided { to, key, took, reach: Some(reach) });
+}
+
+/// Use the work's kinds and the project's sets (temper/docs/design/domain/ways/README.md, 8).
+fn judge_work(mut work: Classes, project: Classes, mut ask: Ask<'_>) -> Reach {
+    if project.sets.is_empty() {
+        return judge(&work, &ask);
+    }
+    let named = usize::from(ask.under).checked_sub(1);
+    let mut items = List::from_boxed(work.items);
+    let capacity = items.len().saturating_add(u32::try_from(project.items.len()).expect("bounded project classes"));
+    items.raise(capacity);
+    let mut set_under = None;
+    for (index, item) in project.items.into_iter().enumerate() {
+        if let Subject::Set(_) = item.subject {
+            if item.words.is_empty() {
+                items.push(item).expect("project items fit");
+            } else if named == Some(index) {
+                // A project set's worded item owns this number, even if its paths do not match.
+                items.push(item).expect("project items fit");
+                set_under = Some(u8::try_from(items.len()).expect("bounded work and project classes"));
+            }
+        }
+    }
+    work.items = items.into_boxed();
+    work.sets = project.sets;
+    let under = ask.under;
+    if let Some(number) = set_under {
+        ask.under = number;
+    }
+    let mut reach = judge(&work, &ask);
+    if reach.under != 0 {
+        reach.under = under;
+    }
+    reach
 }
 
 pub(crate) fn overturn(

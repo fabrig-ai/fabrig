@@ -279,6 +279,16 @@ configuration/limits.md).
   variant `writes`, value type 52 over its byte, named `temper.writes`
   for the census. Written in the decisions that admit, send and settle
   its entries, and erased as `../domain/forge/writes.md`, 6 says.
+- **The project's repository revision** (`../domain/forge/temper-dir.md`,
+  3): 53 `DotTemperRevision`, keyed `DotTemperRevision { project }`. One row
+  for the last good home, commit, number, method and method files, the
+  latest observation and any refusal (its commit, observation and words).
+  `DotTemperFile` holds each file and `DotTemperRefusal` holds the refusal.
+  Its `Value` variant is `dot_temper_revision`, named
+  `temper.dot-temper-revision` for the census. Written whole when a read's
+  final answer is taken; erased with the project, not with its home.
+  Bounded by `judge_projects`, 64 files of
+  at most 524,288 bytes in all per row, and 1,024 bytes of refusal words.
 - **The landing history** (`../domain/landing-history.md`, 4.1): 127
   `HistoryProject`, keyed by the project, its next event's number, the
   events kept, `whole_since`, its hours' marks, the change being swept
@@ -367,14 +377,6 @@ configuration/limits.md).
   record's key encodes to the row's key, and a row where they differ is
   one that does not decode, which stops the engine (jig's
   `protocol/store/loads.md`, 1).
-
-## 4. Records and the store version
-
-Moved to [`store-versions.md`](store-versions.md), section 1.
-
-## 5. The restart
-
-Moved to [`store-restart.md`](store-restart.md), section 1.
 
 ## 6. Testing
 

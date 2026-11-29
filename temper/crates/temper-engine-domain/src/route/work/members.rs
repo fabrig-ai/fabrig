@@ -1,0 +1,216 @@
+//! Make a creation from a work's held recipe (temper/docs/design/domain/ways/README.md, 3 and 6).
+use super::{Command, Domain, Refusal, Requester, Start, core, forge, people, tasks, words};
+use alloc::boxed::Box;
+use tasks::{Recipe, RecipeCharter, RecipeExecutor, Recipes};
+use temper_engine_domain_ways::Unresolved;
+use temper_engine_domain_ways::work::{
+    self, MemberValues, budget, change_parameters, delegated, models, recipe_refusal,
+};
+pub(crate) use work::Member;
+
+/// Fill a child from the caller's held edge, never from the project's newest files.
+/// Jig still checks the edge, its lifetime count, and the creation's authority.
+pub(crate) struct Making<'a> {
+    pub call: &'a Start,
+    pub requester: Requester,
+}
+
+pub(crate) fn make(domain: &Domain, task: u64, recipe: Option<&[u8]>, values: Making<'_>) -> Result<Member, Refusal> {
+    let Making { call, requester } = values;
+    let engine = domain.engine.core();
+    let row = domain.tasks().task(task).ok_or(Refusal::Core(people::Refusal::Unknown))?;
+    if row.project != call.project {
+        return Err(Refusal::Core(people::Refusal::Unknown));
+    }
+    let Some(recipes) = engine.work(task) else {
+        return Err(words(b"the task has no way; start from a template instead"));
+    };
+    let Some(from) = row.recipe.as_deref() else {
+        return Err(recipe_refusal(&recipes.name, &[]));
+    };
+    let from = recipes.named(from).expect("a live task's recipe is kept");
+    let recipe = if call.milestone == Some(task) {
+        let Some(gathers) = &from.gathers else { return Err(words(b"the milestone's recipe gathers no goals")) };
+        if recipe.is_some() && recipe != Some(gathers) {
+            return Err(words(b"the milestone's gathers recipe decides the goal"));
+        }
+        recipes.named(gathers).expect("the recipe's gathered task is kept")
+    } else {
+        delegated(
+            domain.config.forge_connector,
+            super::super::forge_route::CHANGE_CODE,
+            recipes,
+            from,
+            recipe,
+            call.command,
+        )?
+    };
+    fill(domain, requester, Some(task), recipes, recipe, call)
+}
+
+pub(super) fn fill(
+    domain: &Domain,
+    requester: Requester,
+    parent: Option<u64>,
+    recipes: &Recipes,
+    recipe: &Recipe,
+    call: &Start,
+) -> Result<Member, Refusal> {
+    let charter = recipe.charter_ref(&recipes.name);
+    let charter_revision = match parent {
+        Some(task) => domain.tasks().work_charters(task).unwrap_or(recipes.revision),
+        None => recipes.revision,
+    };
+    let executor = executor(domain, call.project, charter_revision, recipe, charter.as_ref())?;
+    let from = match requester {
+        Requester::Person(_) => parent,
+        Requester::Task(task) => Some(task),
+    };
+    let (authority, budget) = authority(domain, requester, from, recipe, call)?;
+    let engine = domain.engine.core();
+    let charter_settings =
+        if let tasks::Executor::Agent { charter } = executor { engine.charter(charter) } else { None };
+    let (llm, ignored) = models::choice(
+        charter_settings,
+        &engine.settings.models,
+        executor,
+        call.llm.as_ref(),
+        call.values.llm.as_ref(),
+    );
+    let parameters = parameters(domain, recipe, call)?;
+    Ok(work::fill(
+        recipe,
+        MemberValues { call, charter, executor, authority, budget, llm, ignored, parameters, first: parent.is_none() },
+    ))
+}
+
+fn executor(
+    domain: &Domain,
+    project: u32,
+    revision: u64,
+    recipe: &Recipe,
+    charter: Option<&tasks::CharterRef>,
+) -> Result<tasks::Executor, Refusal> {
+    let engine = domain.engine.core();
+    let executor = match &recipe.template.executor {
+        RecipeExecutor::Procedure { connector, code } => {
+            tasks::Executor::Procedure { connector: *connector, code: *code }
+        }
+        RecipeExecutor::Person(person) => tasks::Executor::Person(*person),
+        RecipeExecutor::Agent(RecipeCharter::Deployment(charter)) => tasks::Executor::Agent { charter: *charter },
+        RecipeExecutor::Agent(RecipeCharter::Project(_) | RecipeCharter::Composed) => {
+            let reference = charter.expect("a project's recipe names its charter binding");
+            let Some(settings) = settings(engine, project, revision, reference) else {
+                return Err(Refusal::Unresolved(Unresolved::NoCharter(recipe.name.clone())));
+            };
+            let Some(charter) = engine.charter_named(settings) else {
+                return Err(Refusal::Unresolved(Unresolved::NoCharter(settings.into())));
+            };
+            tasks::Executor::Agent { charter }
+        }
+    };
+    Ok(executor)
+}
+
+pub(super) fn settings<'a>(
+    engine: &'a core::Core,
+    project: u32,
+    revision: u64,
+    reference: &tasks::CharterRef,
+) -> Option<&'a [u8]> {
+    let set = engine.project_charter_set(project, revision)?;
+    match reference {
+        tasks::CharterRef::Composed { way, recipe } => Some(&set.composed_named(way, recipe)?.settings),
+        tasks::CharterRef::Project(name) => {
+            for charter in &set.charters {
+                if charter.name == *name {
+                    return Some(&charter.settings);
+                }
+            }
+            None
+        }
+    }
+}
+
+fn authority(
+    domain: &Domain,
+    requester: Requester,
+    parent: Option<u64>,
+    recipe: &Recipe,
+    call: &Start,
+) -> Result<(tasks::Authority, people::Budget), Refusal> {
+    let engine = domain.engine.core();
+    let mut authority = match requester {
+        Requester::Person(person) => {
+            match engine.creating_offer(call.project, person, domain.limits.tasks.tree_tasks) {
+                Ok(offer) => core::task_authority(&offer),
+                Err(why) => return Err(Refusal::Core(why)),
+            }
+        }
+        Requester::Task(_) => parent_authority(domain.tasks(), parent.expect("task requester"))?,
+    };
+    if let (Requester::Person(_), Some(parent)) = (requester, parent) {
+        let parent = parent_authority(domain.tasks(), parent)?;
+        authority.delegation.depth = authority.delegation.depth.min(parent.delegation.depth);
+        authority.delegation.tasks = authority.delegation.tasks.min(parent.delegation.tasks);
+    }
+    let budget = budget(&mut authority, recipe, call.values.budget);
+    Ok((authority, budget))
+}
+
+fn parent_authority(tasks: &tasks::Domain, task: u64) -> Result<tasks::Authority, Refusal> {
+    let Some(context) = tasks.delegation(task) else { return Err(Refusal::Core(people::Refusal::Unknown)) };
+    let mut authority = context.authority;
+    authority.delegation.tasks = authority.delegation.tasks.min(context.tasks_left);
+    Ok(authority)
+}
+
+fn parameters(domain: &Domain, recipe: &Recipe, call: &Start) -> Result<Box<[tasks::Parameter]>, Refusal> {
+    if call.command == Command::Change {
+        let repository = change_repository(domain, call)?;
+        let [repository, base] = forge::routing::change_parameters(
+            domain.config.forge_connector,
+            repository.provider,
+            repository.landing.clone(),
+        );
+        return Ok(change_parameters([repository, base], &call.words, recipe));
+    }
+    if let Some(named) = &call.repository {
+        for repository in &domain.forge.readable_repositories(call.project) {
+            if repository.owner == named.owner && repository.name == named.name {
+                return Ok(Box::new([repository_parameter(domain, repository.provider)]));
+            }
+        }
+        return Err(words(b"the repository isn't readable in this project"));
+    }
+    if call.command == Command::Chat {
+        let Some(home) = domain.forge.home(call.project) else { return Err(words(b"name a repository for the chat")) };
+        return Ok(Box::new([repository_parameter(domain, home.provider)]));
+    }
+    Ok(Box::new([]))
+}
+
+fn repository_parameter(domain: &Domain, provider: skein_forge::api::Repository) -> tasks::Parameter {
+    tasks::Parameter::Resource {
+        name: 1,
+        connector: domain.config.forge_connector,
+        resource: forge::tag(provider.forge, provider.repository),
+    }
+}
+
+fn change_repository<'a>(domain: &'a Domain, call: &Start) -> Result<&'a forge::Repository, Refusal> {
+    let repositories = domain.forge.writable_repositories(call.project);
+    let mut found = None;
+    for repository in repositories {
+        if let Some(named) = &call.repository
+            && (repository.owner != named.owner || repository.name != named.name)
+        {
+            continue;
+        }
+        if found.is_some() {
+            return Err(words(b"more than one writable repository matches; name the change's repository"));
+        }
+        found = Some(repository);
+    }
+    found.ok_or(words(b"no writable repository for the change in this project"))
+}

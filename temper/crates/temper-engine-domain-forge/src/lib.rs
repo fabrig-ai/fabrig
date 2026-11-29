@@ -30,6 +30,7 @@ pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 use temper_engine_domain_forge_vocabulary::address;
 pub use temper_engine_domain_forge_vocabulary::*;
 mod adoption;
+pub use adoption::WorkDescription;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod approvals;
 mod change_history;
@@ -58,6 +59,7 @@ use temper_engine_domain_forge_vocabulary::brief_words;
 mod capabilities;
 pub mod jobs;
 pub use jobs::CLOSE_HOOK;
+mod temper_revision;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod workflows;
 pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
@@ -177,6 +179,7 @@ pub use reconcile::{MissingLink, Need, RecordKind};
 pub mod resources;
 pub use settings::ForgeCharters;
 pub use temper_engine_domain_forge_vocabulary::settings;
+pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters};
 #[cfg(test)]
 mod fuzzy;
 #[cfg(test)]
@@ -197,7 +200,8 @@ pub use brief::{HOME_SECTION_BYTES, hex, home_access_reason};
 pub use commit::commit_text;
 pub use domain::full::Reservation as RoomReservation;
 pub use domain::{
-    DEFAULT_CHANGE_TITLE, Domain, RestoreFit, RestoreSet, StartLink, TaskHold, fire, resume, step, tag, untag, writer,
+    DEFAULT_CHANGE_TITLE, Domain, RestoreFit, RestoreRow, RestoreSet, StartLink, TaskHold, adoption_up, fire, resume,
+    step, tag, untag, writer,
 };
 pub use gates::{GateCandidate, GateLast, GatePattern, Requires, Touched, covers, covers_branch, touched};
 pub use judge::{Criterion, Freshness as JudgeFreshness, Reviewer, Verdict as JudgeVerdict};

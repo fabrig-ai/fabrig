@@ -17,6 +17,8 @@ mod catching_up_releases;
 mod catching_up_repositories;
 mod catching_up_state;
 mod change;
+#[path = "tests/temper_dir.rs"]
+mod check_temper_dir;
 #[path = "tests/brief.rs"]
 mod ci_brief;
 mod close_delegate;
@@ -63,8 +65,9 @@ mod runs;
 mod saved_close;
 mod seen_closed;
 mod settings;
-mod standing;
+pub(crate) mod standing;
 mod stopping;
+pub(crate) mod temper_revision;
 pub(crate) mod tiers;
 mod unpushed;
 mod views;
@@ -610,7 +613,7 @@ fn an_outbox_entry_waits_for_its_commit() {
     assert_eq!(
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }).as_ref(),
         &[
-            Request::RestartDone { stage: RestartStage::Restored },
+            Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done { stage: RestartStage::Restored })),
             Request::MarkedForges,
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ],
@@ -668,6 +671,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Marked { .. }
         | Request::Adopted { .. }
         | Request::Save { .. }
+        | Request::SaveTemperRevision { .. }
         | Request::Erase { .. }
         | Request::Taken { .. }
         | Request::Refused { .. }
@@ -741,8 +745,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::MakingAct { .. }
         | Request::Decided { .. }
         | Request::LoadHistory { .. }
-        | Request::HistoryPage { .. }
-        | Request::RestartDone { .. } => panic!("permission call"),
+        | Request::HistoryPage { .. } => panic!("permission call"),
     };
     assert_eq!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Permission { user: 7 }));
     let result = outputs(
@@ -780,6 +783,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Resource { .. }
         | Request::Adopted { .. }
         | Request::Save { .. }
+        | Request::SaveTemperRevision { .. }
         | Request::Erase { .. }
         | Request::Taken { .. }
         | Request::Refused { .. }
@@ -853,8 +857,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::MakingAct { .. }
         | Request::Decided { .. }
         | Request::LoadHistory { .. }
-        | Request::HistoryPage { .. }
-        | Request::RestartDone { .. } => panic!("branches call"),
+        | Request::HistoryPage { .. } => panic!("branches call"),
     };
     assert!(
         outputs(
@@ -885,6 +888,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Resource { .. }
         | Request::Adopted { .. }
         | Request::Save { .. }
+        | Request::SaveTemperRevision { .. }
         | Request::Erase { .. }
         | Request::Taken { .. }
         | Request::Refused { .. }
@@ -958,8 +962,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::MakingAct { .. }
         | Request::Decided { .. }
         | Request::LoadHistory { .. }
-        | Request::HistoryPage { .. }
-        | Request::RestartDone { .. } => panic!("settings follows collision read"),
+        | Request::HistoryPage { .. } => panic!("settings follows collision read"),
     }
 }
 
@@ -989,7 +992,8 @@ fn adoption_without_ci_refuses_an_empty_check_policy() {
 #[test]
 fn restored_ci_subscriptions_are_read_in_the_fresh_step_and_delay_its_completion() {
     let mut d = domain();
-    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    let repository = Repository { home: false, ..adopted() };
+    outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
     outputs(
         &mut d,
         Event::Restore {
@@ -1006,7 +1010,7 @@ fn restored_ci_subscriptions_are_read_in_the_fresh_step_and_delay_its_completion
     assert_eq!(
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }).as_ref(),
         &[
-            Request::RestartDone { stage: RestartStage::Restored },
+            Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done { stage: RestartStage::Restored })),
             Request::MarkedForges,
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ]
@@ -1460,7 +1464,7 @@ fn a_held_effect_survives_a_restart_out_of_the_clients_outbox() {
     assert_eq!(
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }).as_ref(),
         &[
-            Request::RestartDone { stage: RestartStage::Restored },
+            Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done { stage: RestartStage::Restored })),
             Request::MarkedForges,
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ]

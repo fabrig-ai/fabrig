@@ -337,6 +337,10 @@ impl Continuation {
                             to: ReplyTo::new(Token::new(8000 + u64::from(completion))),
                             key: core::CallKey { task, attempt, completion, position: 0 },
                             batch: Box::new([core::Delegate {
+                                recipe: None,
+                                recipes: None,
+                                charter: None,
+                                charter_scope: tasks::CharterScope::Project,
                                 deadline: jig_domain_tasks::Deadline::Named,
                                 label: 0,
                                 flags: jig_domain_tasks::Flags::PLAIN,
@@ -483,6 +487,11 @@ impl Continuation {
                             key: 1,
                             overlap: tasks::RecurringOverlap::Skip,
                             batch: Box::new([tasks::New {
+                                recipe: None,
+                                recipes: None,
+                                symbols: Box::new([]),
+                                charter: None,
+                                charter_scope: tasks::CharterScope::Project,
                                 deadline: jig_domain_tasks::Deadline::Named,
                                 label: 0,
                                 flags: jig_domain_tasks::Flags::PLAIN,

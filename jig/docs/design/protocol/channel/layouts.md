@@ -5,7 +5,7 @@ when their layouts of a worker wire differ: the engine converts what it
 receives from the worker's layout to its own and what it sends from its
 own to the worker's, by plans derived from both sides' schema texts
 (skein's `data/codec/layouts.md`), and the worker speaks its own layouts
-alone. It carries temper's `draft/layouts-both-ways.md`, sections 5, 6
+alone. It carries temper's `draft/archive/layouts-both-ways.md`, sections 5, 6
 and 7.3, for jig's channel. The opening that gives the engine the
 worker's texts, and checks them, is `wires.md`'s; what an application
 puts through the channel is its own (temper's `protocol/wires.md`).
@@ -52,7 +52,7 @@ in each direction it crosses, and no other:
 | `smith-charter` | `Charter` | — | `Assignment.charter` |
 | `smith-charter` | `RunResult` | an ended run's outcome, `Ended.outcome` in an `Answer` | — |
 | `smith-transcript` | `Turn` | `Turn.body`, `Part.body` | each turn of `Assignment.transcript`, each body of `Assignment.parts` |
-| the application's | each root's declaration (7) | `Left` (`Work.left`), `Saved` (`Work.saved`), `Preparation` (`Resource.resource`), `JobResult` (`JobFinished.result`), `Ask` (`Ask.bytes`) | `Items` (`Workspace.items`, in an assignment or a job), `JobSpec` (`Job.spec`), `Grant` (`ApplicationValue.secret`, at an assignment, a job, a `ReadList` and each renewal), `Answer` (`Asked.answer`'s bytes) |
+| the application's | each root's declaration (7) | `Left` (`Work.left`), `Saved` (`Work.saved`), `Preparation` (`Resource.resource`), `Guides` (`Guides.bytes`), `JobResult` (`JobFinished.result`), `Ask` (`Ask.bytes`) | `Items` (`Workspace.items`, in an assignment or a job), `JobSpec` (`Job.spec`), `Grant` (`ApplicationValue.secret`, at an assignment, a job, a `ReadList` and each renewal), `Answer` (`Asked.answer`'s bytes) |
 
 - **A frame is its kind's enumeration's value:** its tag, one byte, then
   its body, the encoding of that value (skein's `data/codec/README.md`,
@@ -86,7 +86,7 @@ in each direction it crosses, and no other:
   and the worker's lacks is dropped only at the default the way back
   writes (from the engine's field or the worker's tombstone), or where
   the engine's text marks it `droppable`; anything else refuses the value (5).
-- **The modes are temper's draft's** (`draft/layouts-both-ways.md`,
+- **The modes are temper's draft's** (`temper/docs/design/draft/archive/layouts-both-ways.md`,
   4.4): the engine receives through Read plans and sends through Keep
   plans, whichever of the two builds is newer.
 
@@ -176,7 +176,8 @@ at another layout whose value types' plans all keep (skein's
 - **A kind the engine's layout lacks** is not among the engine's terms
   (`wires.md`, 5), so the worker does not send it: a kind the worker
   sends only where the engine takes it (`pause.md`'s `paused`,
-  `records.md`, 5's `part`, the usage notices) is sent where the
+  `records.md`, 5's `part`, the usage notices, `records.md`, 1's
+  `guides`) is sent where the
   engine's terms list it, and a worker whose other kinds the engine's
   terms lack refuses the opening as a terms gap.
 
@@ -224,7 +225,7 @@ for what it receives. Its kind is skein's `Refused`: `variant`, `field`,
   mismatched, so the fleet places nothing more there while what it
   hosts goes on (`wires.md`, 6).
 - **A redeploy's order costs refusals, never correctness**
-  (`draft/layouts-both-ways.md`, 6.1): no gate holds these kinds total
+  (`temper/docs/design/draft/archive/layouts-both-ways.md`, 6.1): no gate holds these kinds total
   across layouts. A change that a running attempt's messages cannot
   carry to the previous build's workers is met by draining them
   (temper's `draft/archive/redeploys.md`, 6.1).
@@ -282,7 +283,7 @@ for what it receives. Its kind is skein's `Refused`: `variant`, `field`,
   written job calls for a stored value of that type (`../store/jobs.md`,
   4). It runs where the value type's plan would, either way, and one way
   may refuse. It goes once dev.fabrig.ai and every part it runs are past
-  the layout that needed it (temper's `draft/layouts-both-ways.md`,
+  the layout that needed it (temper's `draft/archive/layouts-both-ways.md`,
   7.4). The common changes need none: a field added with a default, a
   field dropped with its tombstone (`dropped name: type = default`), a
   variant added, a bound widened (skein's `data/codec/layouts.md`, 2).
@@ -338,7 +339,7 @@ pub struct Spoken {
     pub layout: [u8; 32],     // its text's family fingerprint (skein's data/codec/fingerprints.md, 1)
     pub text: &'static str,   // its current schema text, as its crate embeds it
 }
-pub enum Carried { Items, Left, Saved, Preparation, JobSpec, JobResult, Grant, Ask, Answer }
+pub enum Carried { Items, Left, Saved, Preparation, Guides, JobSpec, JobResult, Grant, Ask, Answer }
 pub struct Root { pub carried: Carried, pub wire: &'static str, pub declaration: &'static str }
 pub struct Written {          // a written entry (6)
     pub wire: &'static str,   // its wire's family, as its `Spoken` names it
@@ -449,12 +450,12 @@ Focused and fuzzy alone; a story through temper's parts is temper's
 
 ## 9. Open questions
 
-- **A plan's cost on a hot path** (`draft/layouts-both-ways.md`, 10): a
+- **A plan's cost on a hot path** (`temper/docs/design/draft/archive/layouts-both-ways.md`, 10): a
   pass is one walk over the bytes with no allocation (skein's
   `data/codec/layouts.md`, 3), and the same layout costs nothing; it is
   not yet measured on dev.fabrig.ai.
 - **`smith-pieces` converted** once the store keeps the layout of the
   pieces it holds.
-- **Clients converted the same way** (`draft/layouts-both-ways.md`, 10).
+- **Clients converted the same way** (`temper/docs/design/draft/archive/layouts-both-ways.md`, 10).
 - **Names at the opening:** should it compare names as well as layouts,
   so a swap of names between kinds of one shape is visible (2.3)?

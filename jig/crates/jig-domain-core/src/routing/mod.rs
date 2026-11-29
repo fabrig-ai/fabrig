@@ -108,8 +108,19 @@ pub(crate) struct PersonEscalation {
 
 #[derive(Hash, Debug)]
 pub(crate) enum CreationKind {
-    Batch { beneath: Option<u64>, person: u64, given: Option<people::Given>, stubs: Box<[tasks::Stub]> },
-    Propose { person: u64, reason: Box<[u8]>, to: u32, stubs: Box<[tasks::Stub]> },
+    Batch {
+        beneath: Option<u64>,
+        person: u64,
+        given: Option<people::Given>,
+        stubs: Box<[tasks::Stub]>,
+        executors: Box<[tasks::Executor]>,
+    },
+    Propose {
+        person: u64,
+        reason: Box<[u8]>,
+        to: u32,
+        stubs: Box<[tasks::Stub]>,
+    },
 }
 
 /// A party's batch waiting for the task child's make result.
@@ -119,6 +130,7 @@ pub(crate) struct Made {
     pub given: Option<people::Given>,
     pub stubs: Box<[tasks::Stub]>,
     pub dependencies: Option<party::batch_reads::Admission>,
+    pub executors: Box<[tasks::Executor]>,
 }
 
 /// One person task pending all numbered connector holdings in this decision.
@@ -149,7 +161,7 @@ pub(crate) struct DelegateCreation {
 
 #[derive(Hash, Debug)]
 enum BatchKind {
-    Delegation { stubs: Box<[tasks::Stub]>, given: Option<people::Given> },
+    Delegation { stubs: Box<[tasks::Stub]>, given: Option<people::Given>, checked: Box<[tasks::Executor]> },
     Proposal { reason: Box<[u8]>, as_holder: bool },
 }
 
@@ -157,6 +169,7 @@ enum BatchKind {
 pub(crate) struct ProcedureCreation {
     decision: tasks::ProcedureDecision,
     members: Box<[tasks::New]>,
+    checked: Box<[tasks::Executor]>,
     remaining: u32,
     answered: List<u16>,
     failed: bool,
@@ -345,9 +358,38 @@ pub fn step(core: &mut Core, env: &Env<Limits>, event: Event) -> Queue<Request> 
 
 /// Store completions take the same decision entrance, including during stopping.
 pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engine::store::In) -> Queue<Request> {
-    let crate::engine::store::In::Loaded { load, .. } = &input;
-    if !crate::loads::awaited(core, *load) {
-        return Queue::uncapped();
+    use crate::engine::store::In;
+    match &input {
+        In::Loaded { load, .. } => {
+            if !crate::loads::awaited(core, *load) {
+                return Queue::uncapped();
+            }
+        }
+        In::Fill { .. } | In::Census(..) => {
+            use crate::start::Phase;
+            if let Some(
+                Phase::LoadCore
+                | Phase::LoadInbox
+                | Phase::RestoreConnector { .. }
+                | Phase::Link
+                | Phase::Sweep
+                | Phase::Switch
+                | Phase::Wires,
+            ) = core.start_phase()
+            {
+                if !core.stopping && core.start_failure().is_none() {
+                    match input {
+                        In::Fill { bytes } => core.start.fill = Some(bytes),
+                        In::Census(value) => core.start.census = Some(value),
+                        In::Loaded { .. } | In::Opened { .. } | In::Switched => {
+                            unreachable!("only reports wait for adoption")
+                        }
+                    }
+                }
+                return Queue::uncapped();
+            }
+        }
+        In::Opened { .. } | In::Switched => return Queue::uncapped(),
     }
     core.start_input();
     if core.start_failure().is_some() {
@@ -363,7 +405,11 @@ pub(crate) fn step_connector(
     up: jig_domain_contract::Up,
 ) -> Queue<Request> {
     if let jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Done { stage }) = up {
-        core.catch_up_done(connector, stage);
+        use jig_domain_contract::lifecycle::RestartStage;
+        match stage {
+            RestartStage::Restored => {}
+            RestartStage::ReadAfresh | RestartStage::Settled => core.catch_up_done(connector, stage),
+        }
         return Queue::uncapped();
     }
     core.start_input();
@@ -523,7 +569,21 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
         Work::Event(event) => step_one(core, env, event, work),
         Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),
-        Work::Store(event) => crate::loads::loaded(core, env, work, event),
+        Work::Store(event) => match event {
+            crate::engine::store::In::Loaded { load, result } => crate::loads::loaded(core, env, work, load, result),
+            crate::engine::store::In::Fill { bytes } => {
+                core.fill = bytes;
+                stopping::empty()
+            }
+            crate::engine::store::In::Census(value) => {
+                core.census = Some(value);
+                core.touch_deployment();
+                stopping::empty()
+            }
+            crate::engine::store::In::Opened { .. } | crate::engine::store::In::Switched => {
+                unreachable!("start handshakes do not enter runtime routing")
+            }
+        },
         Work::Resources(batch) => {
             let mut out = task::resume_resources(core, env, work, batch);
             crate::admission::deletion::advance(core, env, &mut out);
@@ -568,16 +628,15 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             digest,
             *change,
         ),
+        Event::MoveRecipes { root, recipes } => {
+            let mut child = Queue::uncapped();
+            let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
+            let mut out = tag_task_outputs(core, env, child);
+            out.push(Request::Now(Box::new(crate::Now::RecipesMoved { root, result })));
+            out
+        }
+        Event::ProjectCharters(set) => core.take_project_charters(&env.limits, set),
         Event::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
-        Event::Fill { bytes } => {
-            core.fill = bytes;
-            stopping::empty()
-        }
-        Event::Census(value) => {
-            core.census = Some(value);
-            core.touch_deployment();
-            stopping::empty()
-        }
         Event::Settling => {
             core.settling = true;
             stopping::empty()
@@ -660,6 +719,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             let written =
                 view::routes::Written { run, turn: views::TurnName { attempt: attempt.raw(), turn, retry }, offset };
             view::routes::run_text(core, env, written, text, call)
+        }
+        Event::RunGuides { task, attempt, guides } => {
+            route_tasks(core, env, work, tasks::Event::RunGuides { task, attempt, guides })
         }
         Event::Tasks(event) => {
             let mut out = route_tasks(core, env, work, event);

@@ -159,6 +159,9 @@ pub(in crate::codec) fn wire_proposed_task(
 
 pub(in crate::codec) fn wire_task(value: &c::Task, limits: &w::Limits) -> Result<w::Task, w::Problem> {
     Ok(w::Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         tasks_left: value.tasks_left,
         concluded: value.concluded.map(|v| w::Concluded { by: v.by, at: v.at.as_nanos() }),
         talk: value.talk.map(|talk| w::Talk {

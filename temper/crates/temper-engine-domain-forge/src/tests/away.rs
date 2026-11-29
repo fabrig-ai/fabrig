@@ -81,19 +81,19 @@ fn set_saved(d: &mut Domain, on: bool, until: Option<Wall>, expected: Away) {
     assert_eq!(d.application_answer(ANSWER), Some(Answered::SetAway(SetAwayAnswer::Away)));
 }
 fn decide(d: &mut Domain, wall: Wall, call: DecidedCall) -> Box<[Request]> {
-    run(
-        d,
-        wall,
-        Event::Decided {
-            to: ReplyTo::new(REQUEST),
-            key: KEY,
-            party: PARTY,
-            project: PROJECT,
-            task: KEY.task,
-            always: false,
-            call,
-        },
-    )
+    run(d, wall, decide_event(call, None))
+}
+fn decide_event(call: DecidedCall, work_classes: Option<Classes>) -> Event {
+    Event::Decided {
+        to: ReplyTo::new(REQUEST),
+        key: KEY,
+        party: PARTY,
+        project: PROJECT,
+        task: KEY.task,
+        always: false,
+        work_classes,
+        call,
+    }
 }
 fn reply(took: Option<&[u8]>, reach: Option<Reach>) -> Request {
     let took = match took {
@@ -281,6 +281,82 @@ fn classes_judge_every_call_and_keep_its_reach() {
         assert_eq!(d.decisions.get(&(PROJECT, 1)), Some(&row));
     }
 }
+fn classes_for_work_decisions(d: &mut Domain, set_class: Class) -> Classes {
+    // Seed the held classes directly: the settings validator does not admit Wait items.
+    let project = Classes {
+        items: Box::new([
+            Item { subject: Subject::Set(1), words: Box::new([]), class: set_class },
+            Item { subject: Subject::Set(1), words: b"read-only fixtures".as_slice().into(), class: Class::Decide },
+        ]),
+        sets: Box::new([PathSet {
+            number: 1,
+            name: b"Core".as_slice().into(),
+            patterns: Box::new([b"src/**".as_slice().into()]),
+        }]),
+    };
+    d.setting_rows
+        .insert(
+            crate::settings::SettingKey {
+                kind: 8,
+                scope: PROJECT,
+                number: 1,
+                slot: crate::settings::SettingSlot::Change,
+            },
+            crate::settings::Edit::Set(crate::settings::SizedValue {
+                value: crate::settings::Value::Classes(project),
+                size: 0,
+            }),
+        )
+        .expect("room for the project's classes");
+    let subject = Subject::Kind(Kind::Tests);
+    Classes {
+        items: Box::new([
+            Item { subject, words: Box::new([]), class: Class::Ask },
+            Item { subject, words: b"snapshots".as_slice().into(), class: Class::Decide },
+            Item { subject, words: b"test names".as_slice().into(), class: Class::Decide },
+        ]),
+        sets: Box::new([]),
+    }
+}
+
+fn assert_work_decision(d: &mut Domain, set_class: Class, kind: Kind, paths_match: bool, under: u8, expected: Reach) {
+    let work = classes_for_work_decisions(d, set_class);
+    let mut call = call(kind);
+    call.under = under;
+    if paths_match {
+        call.paths = Box::new([b"src/lib.rs".as_slice().into()]);
+    }
+    let row = Decided { reach: expected, ..decision(1) };
+    let (row, took) = if expected.decided() { (row, Some(b"second".as_slice())) } else { (asked(row), None) };
+    assert_eq!(
+        run(d, NOW, decide_event(call, Some(work))).as_ref(),
+        [saved(Stored::Decided(row)), mark(decided_subject(PROJECT)), reply(took, Some(expected))]
+    );
+}
+
+#[test]
+fn a_work_cannot_bypass_project_path_or_fixed_waits() {
+    let set = Reach { sets: 1, matched: 1, ..reach(Kind::Tests, Class::Wait, true, Reason::Set(1)) };
+    for (kind, paths_match, expected) in
+        [(Kind::Tests, true, set), (Kind::Money, false, reach(Kind::Money, Class::Wait, true, Reason::Kind))]
+    {
+        let mut d = with(&[Stored::Away(away())]);
+        assert_work_decision(&mut d, Class::Wait, kind, paths_match, 0, expected);
+    }
+}
+
+#[test]
+fn a_project_set_narrow_owns_its_number_when_it_collides_with_a_work_kind_narrow() {
+    let ask = reach(Kind::Tests, Class::Ask, false, Reason::Kind);
+    for (under, paths_match, expected) in [
+        (2, true, Reach { under: 2, sets: 1, ..ask }),
+        (2, false, ask),
+        (3, false, Reach { under: 3, class: Class::Decide, ..ask }),
+    ] {
+        assert_work_decision(&mut domain(), Class::AskAway, Kind::Tests, paths_match, under, expected);
+    }
+}
+
 #[test]
 fn an_option_past_the_list_answers_ask() {
     let mut d = with(&[Stored::Away(away())]);
@@ -304,18 +380,7 @@ fn the_bound_keeps_a_day_sweeps_seven_days_and_numbers_rise() {
         }
         outputs(&mut d, Event::Restore { record: Stored::Decided(Decided { project: 2, ..decision(1) }) });
         let mut out = Queue::uncapped();
-        crate::away::decided(
-            &mut d,
-            &env,
-            ReplyTo::new(REQUEST),
-            KEY,
-            PARTY,
-            PROJECT,
-            KEY.task,
-            false,
-            call(Kind::Retry),
-            &mut out,
-        );
+        step(&mut d, &env, decide_event(call(Kind::Retry), None), &mut out);
         if age == DECIDED_DAY_NS {
             assert_eq!(out.pop(), Some(reply(None, Some(reach))));
             assert!(d.decisions.contains_key(&(PROJECT, 1)), "inside its day is never erased");
@@ -333,18 +398,7 @@ fn the_bound_keeps_a_day_sweeps_seven_days_and_numbers_rise() {
         assert!(d.decisions.contains_key(&(2, 1)));
         // A later write sweeps every expired row, but still advances past the highest number.
         env.wall = Wall::from_nanos(env.wall.as_nanos() + DECIDED_KEPT_NS + 1);
-        crate::away::decided(
-            &mut d,
-            &env,
-            ReplyTo::new(REQUEST),
-            KEY,
-            PARTY,
-            PROJECT,
-            KEY.task,
-            false,
-            call(Kind::Retry),
-            &mut out,
-        );
+        step(&mut d, &env, decide_event(call(Kind::Retry), None), &mut out);
         assert!(d.decisions.contains_key(&(PROJECT, if age == DECIDED_DAY_NS { 5 } else { 6 })));
         assert_eq!(d.decisions.len(), 2);
         assert!(d.decisions.contains_key(&(2, 1)));
@@ -363,18 +417,7 @@ fn decide_at_a_full_day(with_expired: bool) -> (Domain, Queue<Request>) {
         d.decisions.insert((PROJECT, 1), Decided { at: Wall::EPOCH, ..decision(1) }).unwrap();
     }
     let mut out = Queue::uncapped();
-    crate::away::decided(
-        &mut d,
-        &env,
-        ReplyTo::new(REQUEST),
-        KEY,
-        PARTY,
-        PROJECT,
-        KEY.task,
-        false,
-        call(Kind::Retry),
-        &mut out,
-    );
+    step(&mut d, &env, decide_event(call(Kind::Retry), None), &mut out);
     (d, out)
 }
 #[test]

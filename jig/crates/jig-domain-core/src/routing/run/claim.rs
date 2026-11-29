@@ -13,6 +13,7 @@ pub(crate) struct Pending {
     offered: tasks::Reasons,
     session_end: Option<tasks::SessionEnd>,
     fresh: Option<tasks::Fresh>,
+    sources: Option<tasks::ClaimSources>,
     run: ClaimedRun,
     remaining: List<parts::PartRef>,
     refused: bool,
@@ -26,7 +27,21 @@ impl Pending {
         fresh: Option<tasks::Fresh>,
         run: ClaimedRun,
     ) -> Self {
-        Self { attempt, offered, session_end, fresh, run, remaining: List::with_capacity(0), refused: false }
+        Self {
+            attempt,
+            offered,
+            session_end,
+            fresh,
+            sources: None,
+            run,
+            remaining: List::with_capacity(0),
+            refused: false,
+        }
+    }
+
+    pub(super) fn with_sources(mut self, sources: tasks::ClaimSources) -> Self {
+        self.sources = Some(sources);
+        self
     }
 }
 
@@ -155,6 +170,7 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) 
         fresh: claim.fresh,
         budget,
         writes,
+        sources: claim.sources.clone(),
     })));
     Queue::uncapped()
 }

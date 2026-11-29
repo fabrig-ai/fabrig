@@ -110,6 +110,10 @@ description. The root decides a chat's `goal` without
 change, and the change lands, at a goal's run more than the chat's own
 `change` would take.
 
+In a way's work, `goal` takes `recipe`, the agent recipe its caller's
+recipe `delegates`, and makes the task from it; an advisor is no way's
+and is made as here (`../ways/README.md`, 6).
+
 ## 2. Open questions
 
 None.

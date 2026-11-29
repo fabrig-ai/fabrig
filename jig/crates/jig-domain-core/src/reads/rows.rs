@@ -471,6 +471,7 @@ fn person_row_project(row: &Row, project: u32) -> bool {
             | tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Stub(_)
             | tasks::Stored::Writer(_)
@@ -806,6 +807,7 @@ fn object(
                 | tasks::Stored::PlacedHold(_)
                 | tasks::Stored::Summary(_)
                 | tasks::Stored::Retention(_)
+                | tasks::Stored::Work(_)
                 | tasks::Stored::LiveCold { .. }
                 | tasks::Stored::Stub(_)
                 | tasks::Stored::Ledger(_)
@@ -1055,6 +1057,7 @@ fn page_row(core: &Core, limits: &Limits, range: &Range, row: Row) -> Result<Opt
                     | tasks::Stored::PlacedHold(_)
                     | tasks::Stored::Summary(_)
                     | tasks::Stored::Retention(_)
+                    | tasks::Stored::Work(_)
                     | tasks::Stored::LiveCold { .. }
                     | tasks::Stored::Stub(_)
                     | tasks::Stored::Ledger(_)
@@ -1206,6 +1209,7 @@ fn inbox_selection_row(limits: &Limits, row: &Row) -> Result<Option<documents::I
             | tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Stub(_)
             | tasks::Stored::Ledger(_)
@@ -1261,6 +1265,7 @@ fn inbox_row(
             | tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Stub(_)
             | tasks::Stored::Ledger(_)
@@ -1565,6 +1570,7 @@ fn hold_record(record: &Record) -> Option<&tasks::HoldRow> {
             | tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Stub(_)
             | tasks::Stored::Ledger(_)
@@ -1599,6 +1605,7 @@ fn activity_record(record: &Record) -> Option<&tasks::ActivityLine> {
             | tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Stub(_)
             | tasks::Stored::Ledger(_)
@@ -1687,6 +1694,7 @@ fn ledger(record: &Record) -> Option<&tasks::FundingRecord> {
             | tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Stub(_)
             | tasks::Stored::Writer(_)
@@ -1862,6 +1870,7 @@ fn key_kind(key: &Key) -> KeyKind {
             | tasks::Key::PlacedHold(_)
             | tasks::Key::Summary(_)
             | tasks::Key::Retention { .. }
+            | tasks::Key::Work(_)
             | tasks::Key::LiveCold(_)
             | tasks::Key::Stub(_)
             | tasks::Key::Writer(_)

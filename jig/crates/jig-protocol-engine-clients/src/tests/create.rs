@@ -6,7 +6,13 @@ use jig_domain_people as p;
 #[test]
 fn a_create_reaches_the_people_child_with_each_task_s_fields() {
     let (wire, expected) = f::create_ask();
-    assert_eq!(asks::ask(wire, &f::models(), &f::wire()), Ok(expected));
+    let decoded = asks::ask(wire, &f::models(), &f::wire()).expect("valid wire create");
+    assert_eq!(decoded, expected);
+    let p::Ask::Create { batch, .. } = decoded else { panic!("decoded create") };
+    for member in &batch {
+        assert!(member.recipe.is_none());
+        assert!(member.recipes.is_none());
+    }
 }
 #[test]
 fn an_as_allowed_answer_names_what_was_given() {

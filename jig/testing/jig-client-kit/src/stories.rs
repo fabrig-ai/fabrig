@@ -175,6 +175,9 @@ fn batch_task(number: u64, spec: SpecificationDocument, executor: Executor, budg
 #[must_use]
 pub fn task() -> Task {
     Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         tasks_left: 0,
         concluded: None,
         talk: None,

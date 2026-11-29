@@ -286,11 +286,14 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
     let decided = declaration_named(&control, b"decided").expect("control declaration");
     assert_eq!(
         decided.description.as_ref(),
-        b"Ask whether you may decide for your person. Carry on only if decided; otherwise the answer says how to ask."
+        b"May you decide for your person? Act only if decided; else see how to ask."
     );
     let schema = crate::json::parse(&decided.schema).expect("schema");
     let under = schema.required(b"properties").unwrap().required(b"under").unwrap().required(b"description").unwrap();
-    assert_eq!(under.text(b"description").unwrap().as_ref(), b"Covering item in the project's classes.");
+    assert_eq!(
+        under.text(b"description").unwrap().as_ref(),
+        b"Project item for paths, work item for kind (project if no way); a matching path item wins."
+    );
     let read = read.expect("task read declared");
     assert_eq!(
         read.description.as_ref(),
@@ -1709,8 +1712,13 @@ fn an_amendment_keeps_its_llm_preference() {
 }
 
 fn refusal_words(why: tasks::Refusal, blocked: Option<Box<[u64]>>, expected: &[u8]) {
-    let value =
-        engine::CallAnswer::ControlRefused(tasks::Problem { task: Some(99), capacity: None, why, blocked_by: blocked });
+    let value = engine::CallAnswer::ControlRefused(tasks::Problem {
+        task: Some(99),
+        capacity: None,
+        why,
+        blocked_by: blocked,
+        recipe: None,
+    });
     let rendered = answer(&value);
     assert_eq!(rendered.text(), expected);
     assert!(rendered.error());
@@ -1903,6 +1911,7 @@ fn a_refused_effect_names_its_pending_dependencies() {
         task: Some(99),
         capacity: None,
         why: tasks::Refusal::Kept,
+        recipe: None,
         blocked_by: Some(Box::new([4, 6])),
     });
     let rendered = answer(&value);
@@ -1966,6 +1975,7 @@ fn change_decodes_a_plan_member_each() {
             changes.as_ref(),
             &[engine::ChangeCall {
                 words: b"a".as_slice().into(),
+                recipe: None,
                 repository: None,
                 name: Some(b"x".as_slice().into()),
                 landing: Some(expected),
@@ -1974,6 +1984,7 @@ fn change_decodes_a_plan_member_each() {
                 after: Box::new([engine::ChangeAfter::Task(4), engine::ChangeAfter::Name(b"w".as_slice().into())]),
                 producer: None,
                 llm: engine::ChangeLlm::default(),
+                llm_present: false,
                 questions: None,
                 repairs: None,
             }]
@@ -2165,6 +2176,7 @@ fn change_decodes_several_changes_in_order() {
         changes.as_ref(),
         &[engine::ChangeCall {
             words: b"a".as_slice().into(),
+            recipe: None,
             repository: Some(b"work/hello".as_slice().into()),
             name: None,
             landing: Some(engine::ChangeLanding::Branch(b"main".as_slice().into())),
@@ -2173,6 +2185,7 @@ fn change_decodes_several_changes_in_order() {
             after: Box::new([engine::ChangeAfter::Task(1)]),
             producer: None,
             llm: engine::ChangeLlm::default(),
+            llm_present: false,
             questions: None,
             repairs: None,
         }]
@@ -2184,6 +2197,7 @@ fn change_decodes_a_producer_and_llm_by_role() {
     let input = r#"{"words":"a","producer":6,"llm":{"producer":{"main":{"model":"sol","effort":"high","speed":"ultrafast"},"sub_agents":[{"model":"haiku"}]},"review":{"main":{"model":"sol","effort":"medium"}}}}"#;
     let expected = engine::ChangeCall {
         producer: Some(6),
+        llm_present: true,
         llm: engine::ChangeLlm {
             producer: Some(tasks::LlmChoice {
                 later: None,
@@ -2220,6 +2234,7 @@ fn change_decodes_a_producer_and_llm_by_role() {
             expected,
             engine::ChangeCall {
                 producer: Some(1),
+                llm_present: true,
                 llm: engine::ChangeLlm {
                     producer: None,
                     review: Some(tasks::LlmChoice {
@@ -2231,8 +2246,13 @@ fn change_decodes_a_producer_and_llm_by_role() {
                 },
                 ..engine::ChangeCall::words(b"b".as_slice().into(), None)
             },
-            engine::ChangeCall { producer: Some(u32::MAX), ..engine::ChangeCall::words(b"c".as_slice().into(), None) },
             engine::ChangeCall {
+                producer: Some(u32::MAX),
+                llm_present: true,
+                ..engine::ChangeCall::words(b"c".as_slice().into(), None)
+            },
+            engine::ChangeCall {
+                llm_present: true,
                 llm: engine::ChangeLlm {
                     producer: Some(tasks::LlmChoice {
                         later: None,
@@ -2716,12 +2736,50 @@ fn goal_decodes_words_and_optional_advisor_and_agree() {
         (br#"{"words":"plan","advisor":true,"agree":true}"#, true, true),
     ] {
         let call = decided(b"goal", input).expect("goal declared and decoded");
-        assert_eq!(call.tool, engine::Tool::Goal { words: Box::from(b"plan".as_slice()), advisor, agree });
+        assert_eq!(
+            call.tool,
+            engine::Tool::Goal { recipe: None, words: Box::from(b"plan".as_slice()), advisor, agree }
+        );
     }
     assert_eq!(decided(b"goal", b"{}"), Err(Problem::Missing(b"words")));
     assert_eq!(decided(b"goal", br#"{"words":""}"#), Err(Problem::Range(b"words")));
     assert_eq!(decided(b"goal", br#"{"words":"plan","advisor":1}"#), Err(Problem::Type(b"advisor")));
     assert_eq!(decided(b"goal", br#"{"words":"plan","agree":1}"#), Err(Problem::Type(b"agree")));
+}
+
+#[test]
+fn goal_and_change_decode_recipe_names() {
+    let goal = decided(b"goal", br#"{"words":"plan","recipe":"survey-2"}"#).unwrap();
+    assert_eq!(
+        goal.tool,
+        engine::Tool::Goal {
+            words: b"plan".as_slice().into(),
+            recipe: Some(b"survey-2".as_slice().into()),
+            advisor: false,
+            agree: false
+        }
+    );
+    for input in
+        [br#"{"words":"edit","recipe":"fix-2"}"#.as_slice(), br#"{"changes":[{"words":"edit","recipe":"fix-2"}]}"#]
+    {
+        let tool = decided(b"change", input).unwrap().tool;
+        let engine::Tool::Change { changes } = tool else { panic!("{tool:?}") };
+        assert_eq!(changes[0].recipe.as_deref(), Some(b"fix-2".as_slice()));
+    }
+    for name in [b"goal".as_slice(), b"change"] {
+        for input in [
+            br#"{"words":"work","recipe":""}"#.as_slice(),
+            br#"{"words":"work","recipe":"Not a name"}"#,
+            br#"{"words":"work","recipe":"abcdefghijklmnopqrstuvwxyz-012345"}"#,
+        ] {
+            assert_eq!(decided(name, input), Err(Problem::Range(b"recipe")));
+        }
+        assert_eq!(decided(name, br#"{"words":"work","recipe":1}"#), Err(Problem::Type(b"recipe")));
+    }
+    assert_eq!(
+        decided(b"change", br#"{"recipe":"fix","changes":[{"words":"edit"}]}"#),
+        Err(Problem::Beside(b"recipe"))
+    );
 }
 
 #[path = "tests/document.rs"]
@@ -2793,13 +2851,14 @@ fn directory_answers_render_entries_and_the_root_header() {
                 entries: Box::new([
                     Entry { name: b"main.rs".as_slice().into(), kind: EntryKind::File },
                     Entry { name: b"lib".as_slice().into(), kind: EntryKind::Directory },
+                    Entry { name: b"linked.rs".as_slice().into(), kind: EntryKind::Link },
                     Entry { name: b"vendor".as_slice().into(), kind: EntryKind::Submodule },
                 ]),
                 truncated,
             };
             let rendered = answer(&engine::CallAnswer::ForgeRead(Box::new(Ok(value))));
             let body =
-                b" at abcdef0123456789abcdef0123456789abcdef01 (a directory):\nmain.rs\nlib/\nvendor (submodule)";
+                b" at abcdef0123456789abcdef0123456789abcdef01 (a directory):\nmain.rs\nlib/\nlinked.rs\nvendor (submodule)";
             let length = header
                 .len()
                 .checked_add(body.len())
@@ -3323,7 +3382,7 @@ fn declarations_say_when_to_call_goal_and_what_prefix_to_give() {
     let mut count = 0_usize;
     for tool in crate::calls::SPECS {
         match tool.name {
-            b"goal" => assert_eq!(tool.description, b"Have one goal tracked, only for work your person wants agreed first (set agree) or a survey that changes nothing. For a change to a repository, call change."),
+            b"goal" => assert_eq!(tool.description, b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change."),
             b"delegate" => assert!(tool.description.ends_with(b"Repository changes: call change.")),
             b"read_forge" => {
                 let schema = crate::json::parse(tool.whole()).expect("whole JSON schema");

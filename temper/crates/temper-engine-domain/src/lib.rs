@@ -1,5 +1,5 @@
 //! Temper's engine root composes jig's core and the forge connector.
-//! Routing, translation, assembly and the core-selected restart adapters follow
+//! Routing, translation, assembly and the store adapters follow
 //! jig's domain/root.md; skein-lib's journal is the only output path.
 
 #![cfg_attr(not(test), no_std)]
@@ -10,20 +10,20 @@ mod admission;
 mod archive;
 mod assemble;
 mod boundary;
-mod budget;
+use temper_engine_domain_boundary::budget;
 mod changes_from;
 mod deadline;
-mod decision;
+use temper_engine_domain_boundary::decision;
+mod deployment_charters;
 mod domain;
 mod engine;
-mod journal_stop;
-pub use journal_stop::JournalStop;
+
 mod limits;
 mod link;
 pub use temper_engine_domain_store::loads;
 mod push;
-mod restart;
 mod start_wait;
+mod store_route;
 pub use temper_engine_domain_forge::{Push, PushAnswer};
 pub mod room;
 mod route;
@@ -39,8 +39,8 @@ mod tests;
 mod translate;
 pub mod wire;
 pub use decision::{
-    Counters, Decision, Delivery, Journal, JournalOutput, Limits as JournalLimits, accept_routed, commit, committed,
-    fresh, resume, uncommitted, valid as journal_valid,
+    Counters, Decision, Delivery, Journal, JournalOutput, Limits as JournalLimits, StartResume, accept_routed, commit,
+    committed, fresh, resume, uncommitted, valid as journal_valid,
 };
 pub use store::{
     CallAnswer, CallKey, CallRecord, Changed, CoreRange, Deployment, DocumentOutcome, DocumentRefusal, Documented,
@@ -65,7 +65,7 @@ pub use temper_engine_domain_see::{
     ForgePerson, OfferedModel, PersonForge, ProjectPerson, RepositoryIdentity, SeeAnswer, SeeLanding, SeeName,
     SeeNames, SeeNotRead, SeePerson, SeeProposal, SeeRead, SeeRepository, SeeSettings, SeeWords,
 };
-pub use translate::{Config, LANDING_ATTEMPTS, LandingRules, landing_stock};
+pub use translate::{Config, LANDING_ATTEMPTS, LandingRules, forge_declaration, landing_stock};
 
 /// Startup's secret-free decision (protocol/credentials.md, 2.2).
 /// Runs are volatile; every surviving carried row is no longer in use.

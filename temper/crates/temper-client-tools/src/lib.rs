@@ -13,6 +13,7 @@ mod generated {
 pub mod adopt;
 mod amend;
 mod change;
+mod charter;
 mod checkpoint;
 mod demo;
 mod drafts;
@@ -34,6 +35,7 @@ pub mod table;
 #[cfg(test)]
 mod tests;
 mod tier;
+mod way;
 
 pub mod help;
 

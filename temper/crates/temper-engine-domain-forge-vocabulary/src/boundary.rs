@@ -309,6 +309,7 @@ pub enum Answered {
     Follow(Option<Box<[u8]>>),
     Make(MakeAnswer),
     Adopt(ApplicationOutcome),
+    Work(WorkOutcome),
     SetUp(SetUpAnswer),
     RemoveForge(RemoveAnswer),
     StartPlayground(StartAnswer),
@@ -761,6 +762,16 @@ pub enum ApplicationOutcome {
     MakeRefused(crate::MakeRefusal),
     Opened { task: u64 },
     OpenRefused(OpenRefusal),
+    Work(WorkOutcome),
+}
+
+/// A way request's retained answer. Replaying the key does not reread the way.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum WorkOutcome {
+    Started { task: u64, way: Box<[u8]>, source: Box<[u8]>, ignored: Box<[Box<[u8]>]> },
+    Refused { words: Box<[u8]> },
+    Unread,
+    Moved { revision: u64 },
 }
 
 /// Opening a person's own change (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
@@ -1042,7 +1053,7 @@ pub struct EffectAccount {
     pub entry: u64,
     pub words: Box<[u8]>,
 }
-/// A change's terminal account (temper/docs/design/domain/forge/branches.md, 2).
+/// A change's terminal account (temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ending {
     Landed,
@@ -1091,7 +1102,7 @@ pub struct PreviousLink {
     pub ask: Option<change::Ask>,
 }
 
-/// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches.md, 2).
+/// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
@@ -1100,6 +1111,7 @@ pub struct ChangeRow {
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
     pub source: Option<ChangeSource>,
+    pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub kept: Option<skein_forge::api::Commit>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
@@ -1171,6 +1183,7 @@ pub struct ChangeRow {
     pub effect_account: Option<EffectAccount>,
     /// Words of the hold its delegate's end made, within the hold account bound (domain/forge/change/repairs.md).
     pub producer_failure: Option<Box<[u8]>>,
+    pub temper_dir_fault: Option<Box<[u8]>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     /// Its producing task's last successful result words (domain/forge/change/README.md, 2 step 7)
@@ -1220,6 +1233,7 @@ pub struct CiRecheck {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
     pub source: Option<ChangeSource>,
+    pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub task: u64,
     pub repository: skein_forge::api::Repository,
     pub branch: Box<[u8]>,
@@ -1289,6 +1303,7 @@ pub struct ChangeHot {
     pub queue_repairs: u32,
     pub effect_account: Option<EffectAccount>,
     pub producer_failure: Option<Box<[u8]>>,
+    pub temper_dir_fault: Option<Box<[u8]>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub questions: change::Questions,
@@ -1306,6 +1321,7 @@ impl ChangeRow {
             behind_wait,
             room,
             source,
+            way_policy,
             kept,
             regate,
             ci_recheck,
@@ -1356,6 +1372,7 @@ impl ChangeRow {
             review_llm,
             effect_account,
             producer_failure,
+            temper_dir_fault,
             runner_ci,
             close_at,
             report,
@@ -1371,6 +1388,7 @@ impl ChangeRow {
         (
             ChangeCold {
                 source,
+                way_policy,
                 task,
                 repository,
                 branch,
@@ -1432,6 +1450,7 @@ impl ChangeRow {
                 queue_repairs,
                 effect_account,
                 producer_failure,
+                temper_dir_fault,
                 runner_ci,
                 close_at,
                 questions,
@@ -1447,6 +1466,7 @@ impl ChangeRow {
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
             source,
+            way_policy,
             task: cold_task,
             repository,
             branch,
@@ -1508,6 +1528,7 @@ impl ChangeRow {
             queue_repairs,
             effect_account,
             producer_failure,
+            temper_dir_fault,
             runner_ci,
             close_at,
             questions,
@@ -1521,6 +1542,7 @@ impl ChangeRow {
             behind_wait,
             room,
             source,
+            way_policy,
             kept,
             regate,
             ci_recheck,
@@ -1571,6 +1593,7 @@ impl ChangeRow {
             review_llm,
             effect_account,
             producer_failure,
+            temper_dir_fault,
             runner_ci,
             close_at,
             report,
@@ -1858,12 +1881,19 @@ pub enum ReceiptReport {
     Unset,
     Unread,
     Many { bound: u32 },
-    Tests(Box<[ReceiptTest]>),
+    Tests(ReceiptTests),
+}
+/// A failed report's tests and the labels in use when it was read.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReceiptTests {
+    pub tests: Box<[ReceiptTest]>,
+    pub matched: Option<Box<[u8]>>,
+    pub rest: Option<Box<[u8]>>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ReceiptTest {
     pub key: Box<[u8]>,
-    pub fuzzy: bool,
+    pub matched: bool,
 }
 
 /// A failed gate job, retained for `read_job` (domain/landing-proof.md, 1.2).
@@ -1933,6 +1963,14 @@ pub struct BehindWait {
     pub evidence: ReadBehind,
 }
 
+/// The `.temper/` check's evidence for a change at the observed head and base.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TemperDirEvidence {
+    Uncovered,
+    Pending,
+    Passed { tree: skein_forge::api::Commit },
+}
+
 /// Coherent provider facts used by the root to check a change effect before
 /// releasing its durable outbox entry.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1941,6 +1979,7 @@ pub struct ChangeEvidence {
     pub readback_owed: bool,
     pub nearest_write: Option<u64>,
     pub touched: crate::Touched,
+    pub temper_dir: TemperDirEvidence,
     /// State to restore if the root does not authorize this effect.
     pub prior: change::Change,
     pub head: Option<skein_forge::api::Commit>,
@@ -1983,6 +2022,33 @@ pub enum CallPayload {
     Refused(skein_forge::api::Error),
     Read(Box<Result<skein_forge::api::Answer, skein_forge::api::Error>>),
     Red(Box<crate::RedReply>),
+}
+
+/// A project's last good repository revision and latest observation
+/// (temper/docs/design/domain/forge/temper-dir.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DotTemperRevision {
+    pub project: u32,
+    pub number: u64,
+    pub home: skein_forge::api::Repository,
+    pub commit: Option<skein_forge::api::Commit>,
+    pub method: bool,
+    pub files: Box<[DotTemperFile]>,
+    pub observed: u64,
+    pub refused: Option<DotTemperRefusal>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DotTemperFile {
+    pub path: Box<[u8]>,
+    pub bytes: Box<[u8]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DotTemperRefusal {
+    pub commit: Option<skein_forge::api::Commit>,
+    pub observed: u64,
+    pub words: Box<[u8]>,
 }
 
 /// The connector's durable records, wrapped by the root store.
@@ -2082,6 +2148,7 @@ pub enum Stored {
         what: crate::PersonFact,
     },
     ProjectFacts(crate::ProjectFacts),
+    DotTemperRevision(DotTemperRevision),
     PersonBrief(crate::PersonBrief),
     Looked(crate::Looked),
     Away(crate::Away),
@@ -2194,6 +2261,8 @@ pub enum Key {
     Milestone(u64),
     PersonBrief { party: u64, project: u32 },
     Writes(Name),
+    // Store family 53 follows Writes in the startup walk.
+    DotTemperRevision { project: u32 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -2348,6 +2417,7 @@ pub enum Event {
         project: u32,
         task: u64,
         always: bool,
+        work_classes: Option<temper_protocol_reaches::Classes>,
         call: crate::DecidedCall,
     },
     MakingStarted {
@@ -2650,6 +2720,11 @@ pub enum Event {
     },
     /// Read current permissions, settings, protection and collaborators.
     Adopt {
+        request: Token,
+    },
+    /// The root has committed the adoption and its role seed.
+    TakeAdoption {
+        repository: skein_forge::api::Repository,
         request: Token,
     },
     /// Withdraw a just-adopted repository when its parent cannot commit the role seed.
@@ -3342,6 +3417,11 @@ pub enum Request {
         release: Option<u64>,
         read_afresh: Option<Name>,
     },
+    /// Save the whole repository revision. Only a moved number changes what readers take.
+    SaveTemperRevision {
+        row: DotTemperRevision,
+        moved: bool,
+    },
     /// Erase one record atomically with the current decision.
     Erase {
         key: Key,
@@ -3430,6 +3510,8 @@ pub enum Request {
     Reviewed {
         task: u64,
         evidence: ChangeEvidence,
+        /// The pending step, when it needs the root’s mapped owner reviews.
+        temper_dir: Option<Token>,
     },
     /// A change policy step and its checked effect entry, when any.
     ChangeDecision {
@@ -3475,10 +3557,6 @@ pub enum Request {
     Read {
         owner: Token,
         result: Result<skein_forge::api::Answer, skein_forge::api::Error>,
-    },
-    /// The requested restart phase finished; the root may request the next.
-    RestartDone {
-        stage: RestartStage,
     },
     /// Run a Replace: Check on a connected Forgejo, Paste with the kept App id on GitHub
     /// (protocol/forge/engine.md, 2).

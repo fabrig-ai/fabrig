@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x73, 0x96, 0x13, 0x2e, 0xc4, 0x3f, 0x40, 0x8c, 0x57, 0xd9, 0x44, 0x4a, 0x9a, 0x71, 0x32, 0x42, 0xee, 0x77, 0x65,
-    0x5e, 0xa1, 0xd2, 0xf3, 0x17, 0xf4, 0x13, 0xa6, 0xed, 0x18, 0xdb, 0x2c, 0x87,
+    0xe8, 0xfa, 0x33, 0xcc, 0x0d, 0xa3, 0x14, 0x37, 0x35, 0x2d, 0x5a, 0x0c, 0xfa, 0x18, 0xae, 0x57, 0xdc, 0x93, 0xba,
+    0xff, 0x31, 0x64, 0xfa, 0x5e, 0x41, 0xd8, 0xd8, 0x58, 0xf9, 0xa9, 0x13, 0x8c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -169,6 +169,12 @@ pub struct Limits {
     pub retained_action_settings_projects: u32,
     pub retained_action_settings_items: u32,
     pub amendment_state_dependencies: u32,
+    pub guide_workspace: u32,
+    pub guide_commit: u32,
+    pub guide_path: u32,
+    pub run_sources_build: u32,
+    pub run_sources_source: u32,
+    pub run_sources_guides_some: u32,
     pub history_page_rows: u32,
     pub runtime_running_tool_some: u32,
     pub runtime_backing_off_reason: u32,
@@ -213,6 +219,8 @@ pub struct Limits {
     pub task_context_writer_slots: u32,
     pub subscriptions_entries: u32,
     pub unread_words_head: u32,
+    pub work_recipes_name: u32,
+    pub work_recipes_source: u32,
     pub task_waits: u32,
     pub task_lineage_chips: u32,
     pub task_inputs: u32,
@@ -225,6 +233,7 @@ pub struct Limits {
     pub task_delegates: u32,
     pub task_dependency_facts: u32,
     pub task_unread: u32,
+    pub task_recipe_some: u32,
     pub tasks_rows: u32,
     pub ended_rows_rows: u32,
     pub task_page_live: u32,
@@ -412,10 +421,16 @@ pub struct Limits {
     pub settings_document_settings: u32,
     pub settings_document_held: u32,
     pub settings_document_pending: u32,
+    pub project_charter_document_name: u32,
+    pub project_charter_document_source: u32,
+    pub project_charter_document_settings: u32,
+    pub project_charter_document_instructions: u32,
+    pub project_charter_document_parts: u32,
     pub revision_document_items: u32,
     pub revision_row_items: u32,
     pub revisions_page_rows: u32,
     pub outcome_restored_left_out: u32,
+    pub refusal_recipe_words: u32,
     pub refusal_judged_why: u32,
     pub task_text_words: u32,
     pub me_project_templates: u32,
@@ -577,6 +592,12 @@ pub const CEILINGS: Limits = Limits {
     retained_action_settings_projects: 32,
     retained_action_settings_items: 128,
     amendment_state_dependencies: 32,
+    guide_workspace: 256,
+    guide_commit: 256,
+    guide_path: 256,
+    run_sources_build: 64,
+    run_sources_source: 256,
+    run_sources_guides_some: 64,
     history_page_rows: 16_777_216,
     runtime_running_tool_some: 65_536,
     runtime_backing_off_reason: 65_536,
@@ -621,6 +642,8 @@ pub const CEILINGS: Limits = Limits {
     task_context_writer_slots: 16_777_216,
     subscriptions_entries: 32,
     unread_words_head: 256,
+    work_recipes_name: 32,
+    work_recipes_source: 256,
     task_waits: 32,
     task_lineage_chips: 16_777_216,
     task_inputs: 16_777_216,
@@ -633,6 +656,7 @@ pub const CEILINGS: Limits = Limits {
     task_delegates: 16_777_216,
     task_dependency_facts: 32,
     task_unread: 128,
+    task_recipe_some: 32,
     tasks_rows: 16_777_216,
     ended_rows_rows: 16_777_216,
     task_page_live: 16_777_216,
@@ -820,10 +844,16 @@ pub const CEILINGS: Limits = Limits {
     settings_document_settings: 512,
     settings_document_held: 32,
     settings_document_pending: 32,
+    project_charter_document_name: 32,
+    project_charter_document_source: 256,
+    project_charter_document_settings: 32,
+    project_charter_document_instructions: 1_114_240,
+    project_charter_document_parts: 8,
     revision_document_items: 16_777_216,
     revision_row_items: 32,
     revisions_page_rows: 32,
     outcome_restored_left_out: 256,
+    refusal_recipe_words: 256,
     refusal_judged_why: 65_536,
     task_text_words: 65_536,
     me_project_templates: 16_777_216,
@@ -985,6 +1015,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "retained_action_settings_projects",
     "retained_action_settings_items",
     "amendment_state_dependencies",
+    "guide_workspace",
+    "guide_commit",
+    "guide_path",
+    "run_sources_build",
+    "run_sources_source",
+    "run_sources_guides_some",
     "history_page_rows",
     "runtime_running_tool_some",
     "runtime_backing_off_reason",
@@ -1029,6 +1065,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_context_writer_slots",
     "subscriptions_entries",
     "unread_words_head",
+    "work_recipes_name",
+    "work_recipes_source",
     "task_waits",
     "task_lineage_chips",
     "task_inputs",
@@ -1041,6 +1079,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_delegates",
     "task_dependency_facts",
     "task_unread",
+    "task_recipe_some",
     "tasks_rows",
     "ended_rows_rows",
     "task_page_live",
@@ -1228,10 +1267,16 @@ pub const LIMIT_NAMES: &[&str] = &[
     "settings_document_settings",
     "settings_document_held",
     "settings_document_pending",
+    "project_charter_document_name",
+    "project_charter_document_source",
+    "project_charter_document_settings",
+    "project_charter_document_instructions",
+    "project_charter_document_parts",
     "revision_document_items",
     "revision_row_items",
     "revisions_page_rows",
     "outcome_restored_left_out",
+    "refusal_recipe_words",
     "refusal_judged_why",
     "task_text_words",
     "me_project_templates",
@@ -1397,6 +1442,12 @@ impl Limits {
             self.retained_action_settings_projects,
             self.retained_action_settings_items,
             self.amendment_state_dependencies,
+            self.guide_workspace,
+            self.guide_commit,
+            self.guide_path,
+            self.run_sources_build,
+            self.run_sources_source,
+            self.run_sources_guides_some,
             self.history_page_rows,
             self.runtime_running_tool_some,
             self.runtime_backing_off_reason,
@@ -1441,6 +1492,8 @@ impl Limits {
             self.task_context_writer_slots,
             self.subscriptions_entries,
             self.unread_words_head,
+            self.work_recipes_name,
+            self.work_recipes_source,
             self.task_waits,
             self.task_lineage_chips,
             self.task_inputs,
@@ -1453,6 +1506,7 @@ impl Limits {
             self.task_delegates,
             self.task_dependency_facts,
             self.task_unread,
+            self.task_recipe_some,
             self.tasks_rows,
             self.ended_rows_rows,
             self.task_page_live,
@@ -1640,10 +1694,16 @@ impl Limits {
             self.settings_document_settings,
             self.settings_document_held,
             self.settings_document_pending,
+            self.project_charter_document_name,
+            self.project_charter_document_source,
+            self.project_charter_document_settings,
+            self.project_charter_document_instructions,
+            self.project_charter_document_parts,
             self.revision_document_items,
             self.revision_row_items,
             self.revisions_page_rows,
             self.outcome_restored_left_out,
+            self.refusal_recipe_words,
             self.refusal_judged_why,
             self.task_text_words,
             self.me_project_templates,
@@ -1810,6 +1870,12 @@ impl Limits {
             retained_action_settings_projects: self.retained_action_settings_projects.min(most),
             retained_action_settings_items: self.retained_action_settings_items.min(most),
             amendment_state_dependencies: self.amendment_state_dependencies.min(most),
+            guide_workspace: self.guide_workspace.min(most),
+            guide_commit: self.guide_commit.min(most),
+            guide_path: self.guide_path.min(most),
+            run_sources_build: self.run_sources_build.min(most),
+            run_sources_source: self.run_sources_source.min(most),
+            run_sources_guides_some: self.run_sources_guides_some.min(most),
             history_page_rows: self.history_page_rows.min(most),
             runtime_running_tool_some: self.runtime_running_tool_some.min(most),
             runtime_backing_off_reason: self.runtime_backing_off_reason.min(most),
@@ -1854,6 +1920,8 @@ impl Limits {
             task_context_writer_slots: self.task_context_writer_slots.min(most),
             subscriptions_entries: self.subscriptions_entries.min(most),
             unread_words_head: self.unread_words_head.min(most),
+            work_recipes_name: self.work_recipes_name.min(most),
+            work_recipes_source: self.work_recipes_source.min(most),
             task_waits: self.task_waits.min(most),
             task_lineage_chips: self.task_lineage_chips.min(most),
             task_inputs: self.task_inputs.min(most),
@@ -1866,6 +1934,7 @@ impl Limits {
             task_delegates: self.task_delegates.min(most),
             task_dependency_facts: self.task_dependency_facts.min(most),
             task_unread: self.task_unread.min(most),
+            task_recipe_some: self.task_recipe_some.min(most),
             tasks_rows: self.tasks_rows.min(most),
             ended_rows_rows: self.ended_rows_rows.min(most),
             task_page_live: self.task_page_live.min(most),
@@ -2053,10 +2122,16 @@ impl Limits {
             settings_document_settings: self.settings_document_settings.min(most),
             settings_document_held: self.settings_document_held.min(most),
             settings_document_pending: self.settings_document_pending.min(most),
+            project_charter_document_name: self.project_charter_document_name.min(most),
+            project_charter_document_source: self.project_charter_document_source.min(most),
+            project_charter_document_settings: self.project_charter_document_settings.min(most),
+            project_charter_document_instructions: self.project_charter_document_instructions.min(most),
+            project_charter_document_parts: self.project_charter_document_parts.min(most),
             revision_document_items: self.revision_document_items.min(most),
             revision_row_items: self.revision_row_items.min(most),
             revisions_page_rows: self.revisions_page_rows.min(most),
             outcome_restored_left_out: self.outcome_restored_left_out.min(most),
+            refusal_recipe_words: self.refusal_recipe_words.min(most),
             refusal_judged_why: self.refusal_judged_why.min(most),
             task_text_words: self.task_text_words.min(most),
             me_project_templates: self.me_project_templates.min(most),
@@ -2220,6 +2295,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RETAINED_ACTION_SETTINGS_PROJECTS,
     paths::RETAINED_ACTION_SETTINGS_ITEMS,
     paths::AMENDMENT_STATE_DEPENDENCIES,
+    paths::GUIDE_WORKSPACE,
+    paths::GUIDE_COMMIT,
+    paths::GUIDE_PATH,
+    paths::RUN_SOURCES_BUILD,
+    paths::RUN_SOURCES_SOURCE,
+    paths::RUN_SOURCES_GUIDES,
     paths::HISTORY_PAGE_ROWS,
     paths::RUNTIME_RUNNING_TOOL,
     paths::RUNTIME_BACKING_OFF_REASON,
@@ -2264,6 +2345,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_CONTEXT_WRITER_SLOTS,
     paths::SUBSCRIPTIONS_ENTRIES,
     paths::UNREAD_WORDS_HEAD,
+    paths::WORK_RECIPES_NAME,
+    paths::WORK_RECIPES_SOURCE,
     paths::TASK_WAITS,
     paths::TASK_LINEAGE_CHIPS,
     paths::TASK_INPUTS,
@@ -2276,6 +2359,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_DELEGATES,
     paths::TASK_DEPENDENCY_FACTS,
     paths::TASK_UNREAD,
+    paths::TASK_RECIPE,
     paths::TASKS_ROWS,
     paths::ENDED_ROWS_ROWS,
     paths::TASK_PAGE_LIVE,
@@ -2463,10 +2547,16 @@ const LIMIT_PATHS: &[Path] = &[
     paths::SETTINGS_DOCUMENT_SETTINGS,
     paths::SETTINGS_DOCUMENT_HELD,
     paths::SETTINGS_DOCUMENT_PENDING,
+    paths::PROJECT_CHARTER_DOCUMENT_NAME,
+    paths::PROJECT_CHARTER_DOCUMENT_SOURCE,
+    paths::PROJECT_CHARTER_DOCUMENT_SETTINGS,
+    paths::PROJECT_CHARTER_DOCUMENT_INSTRUCTIONS,
+    paths::PROJECT_CHARTER_DOCUMENT_PARTS,
     paths::REVISION_DOCUMENT_ITEMS,
     paths::REVISION_ROW_ITEMS,
     paths::REVISIONS_PAGE_ROWS,
     paths::OUTCOME_RESTORED_LEFT_OUT,
+    paths::REFUSAL_RECIPE_WORDS,
     paths::REFUSAL_JUDGED_WHY,
     paths::TASK_TEXT_WORDS,
     paths::ME_PROJECT_TEMPLATES,
@@ -4159,6 +4249,19 @@ pub mod paths {
     pub const HISTORY_LINE_AMENDMENT: Path = Path::new("HistoryLine.amendment");
     pub const HISTORY_LINE_AT: Path = Path::new("HistoryLine.at");
     pub const HISTORY_LINE_TAIL: Path = Path::new("HistoryLine (tail)");
+    pub const GUIDE_WORKSPACE: Path = Path::new("Guide.workspace");
+    pub const GUIDE_COMMIT: Path = Path::new("Guide.commit");
+    pub const GUIDE_PATH: Path = Path::new("Guide.path");
+    pub const GUIDE_DIGEST: Path = Path::new("Guide.digest");
+    pub const GUIDE_BYTES: Path = Path::new("Guide.bytes");
+    pub const GUIDE_WHOLE: Path = Path::new("Guide.whole");
+    pub const GUIDE_TAIL: Path = Path::new("Guide (tail)");
+    pub const RUN_SOURCES_BUILD: Path = Path::new("RunSources.build");
+    pub const RUN_SOURCES_SETTINGS: Path = Path::new("RunSources.settings");
+    pub const RUN_SOURCES_CHARTERS: Path = Path::new("RunSources.charters");
+    pub const RUN_SOURCES_SOURCE: Path = Path::new("RunSources.source");
+    pub const RUN_SOURCES_GUIDES: Path = Path::new("RunSources.guides");
+    pub const RUN_SOURCES_TAIL: Path = Path::new("RunSources (tail)");
     pub const ATTEMPT_LINE_TASK: Path = Path::new("AttemptLine.task");
     pub const ATTEMPT_LINE_ATTEMPT: Path = Path::new("AttemptLine.attempt");
     pub const ATTEMPT_LINE_CLAIMED: Path = Path::new("AttemptLine.claimed");
@@ -4166,6 +4269,7 @@ pub mod paths {
     pub const ATTEMPT_LINE_ENDED: Path = Path::new("AttemptLine.ended");
     pub const ATTEMPT_LINE_END: Path = Path::new("AttemptLine.end");
     pub const ATTEMPT_LINE_PHASES: Path = Path::new("AttemptLine.phases");
+    pub const ATTEMPT_LINE_SOURCES: Path = Path::new("AttemptLine.sources");
     pub const ATTEMPT_LINE_TAIL: Path = Path::new("AttemptLine (tail)");
     pub const HOLD_LINE_TASK: Path = Path::new("HoldLine.task");
     pub const HOLD_LINE_POSITION: Path = Path::new("HoldLine.position");
@@ -4618,6 +4722,10 @@ pub mod paths {
     pub const UNREAD_WORDS_HEAD: Path = Path::new("UnreadWords.head");
     pub const UNREAD_WORDS_BYTES: Path = Path::new("UnreadWords.bytes");
     pub const UNREAD_WORDS_TAIL: Path = Path::new("UnreadWords (tail)");
+    pub const WORK_RECIPES_NAME: Path = Path::new("WorkRecipes.name");
+    pub const WORK_RECIPES_SOURCE: Path = Path::new("WorkRecipes.source");
+    pub const WORK_RECIPES_REVISION: Path = Path::new("WorkRecipes.revision");
+    pub const WORK_RECIPES_TAIL: Path = Path::new("WorkRecipes (tail)");
     pub const TASK_CONCLUDED: Path = Path::new("Task.concluded");
     pub const TASK_TALK: Path = Path::new("Task.talk");
     pub const TASK_SESSION: Path = Path::new("Task.session");
@@ -4667,6 +4775,9 @@ pub mod paths {
     pub const TASK_RUN_WAIT: Path = Path::new("Task.run_wait");
     pub const TASK_DEPENDENCY_FACTS: Path = Path::new("Task.dependency_facts");
     pub const TASK_UNREAD: Path = Path::new("Task.unread");
+    pub const TASK_WORK: Path = Path::new("Task.work");
+    pub const TASK_RECIPE: Path = Path::new("Task.recipe");
+    pub const TASK_RECIPES: Path = Path::new("Task.recipes");
     pub const TASK_TAIL: Path = Path::new("Task (tail)");
     pub const READ_POSITION_TASK: Path = Path::new("ReadPosition.task");
     pub const READ_POSITION_THROUGH: Path = Path::new("ReadPosition.through");
@@ -5820,6 +5931,7 @@ pub mod paths {
     pub const READ_SETTING_SETTING: Path = Path::new("ReadSetting.setting");
     pub const READ_SETTING_REVISION: Path = Path::new("ReadSetting.revision");
     pub const READ_SETTING_PROPOSAL: Path = Path::new("ReadSetting.proposal");
+    pub const READ_SETTING_PROJECT: Path = Path::new("ReadSetting.project");
     pub const READ_SETTING_TAIL: Path = Path::new("ReadSetting (tail)");
     pub const READ_REVISION_NUMBER: Path = Path::new("ReadRevision.number");
     pub const READ_REVISION_TAIL: Path = Path::new("ReadRevision (tail)");
@@ -5866,12 +5978,20 @@ pub mod paths {
     pub const APPLICATION_SIZE_SIZE: Path = Path::new("ApplicationSize.size");
     pub const APPLICATION_SIZE_TAIL: Path = Path::new("ApplicationSize (tail)");
     pub const SIZED_EDIT_TAG: Path = Path::new("SizedEdit (tag)");
+    pub const PROJECT_CHARTER_DOCUMENT_NAME: Path = Path::new("ProjectCharterDocument.name");
+    pub const PROJECT_CHARTER_DOCUMENT_REVISION: Path = Path::new("ProjectCharterDocument.revision");
+    pub const PROJECT_CHARTER_DOCUMENT_SOURCE: Path = Path::new("ProjectCharterDocument.source");
+    pub const PROJECT_CHARTER_DOCUMENT_SETTINGS: Path = Path::new("ProjectCharterDocument.settings");
+    pub const PROJECT_CHARTER_DOCUMENT_INSTRUCTIONS: Path = Path::new("ProjectCharterDocument.instructions");
+    pub const PROJECT_CHARTER_DOCUMENT_PARTS: Path = Path::new("ProjectCharterDocument.parts");
+    pub const PROJECT_CHARTER_DOCUMENT_TAIL: Path = Path::new("ProjectCharterDocument (tail)");
     pub const SETTING_DOCUMENT_SETTING: Path = Path::new("SettingDocument.setting");
     pub const SETTING_DOCUMENT_REVISION: Path = Path::new("SettingDocument.revision");
     pub const SETTING_DOCUMENT_VALUE: Path = Path::new("SettingDocument.value");
     pub const SETTING_DOCUMENT_APPLICATION: Path = Path::new("SettingDocument.application");
     pub const SETTING_DOCUMENT_PROPOSED: Path = Path::new("SettingDocument.proposed");
     pub const SETTING_DOCUMENT_OVERLAY: Path = Path::new("SettingDocument.overlay");
+    pub const SETTING_DOCUMENT_PROJECT: Path = Path::new("SettingDocument.project");
     pub const SETTING_DOCUMENT_TAIL: Path = Path::new("SettingDocument (tail)");
     pub const SIZE_BYTES: Path = Path::new("Size.bytes");
     pub const SIZE_TAIL: Path = Path::new("Size (tail)");
@@ -5914,6 +6034,8 @@ pub mod paths {
     pub const OUTCOME_ACCOUNT_TAIL: Path = Path::new("OutcomeAccount (tail)");
     pub const OUTCOME_TAG: Path = Path::new("Outcome (tag)");
     pub const MALFORMED_TAG: Path = Path::new("Malformed (tag)");
+    pub const REFUSAL_RECIPE_WORDS: Path = Path::new("RefusalRecipe.words");
+    pub const REFUSAL_RECIPE_TAIL: Path = Path::new("RefusalRecipe (tail)");
     pub const REFUSAL_JUDGED_AT: Path = Path::new("RefusalJudged.at");
     pub const REFUSAL_JUDGED_SETTING: Path = Path::new("RefusalJudged.setting");
     pub const REFUSAL_JUDGED_WHY: Path = Path::new("RefusalJudged.why");
@@ -41453,6 +41575,144 @@ impl Record for HistoryLine {
     }
 }
 
+// Type: Guide.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Guide {
+    pub workspace: Box<[u8]>,
+    pub commit: Box<[u8]>,
+    pub path: Box<[u8]>,
+    pub digest: [u8; 32],
+    pub bytes: u32,
+    pub whole: bool,
+}
+
+// Record: Guide.
+impl Guide {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, guide_workspace) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, guide_commit) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, guide_path) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 49;
+}
+
+impl Record for Guide {
+    type Limits = Limits;
+    const TAIL: Path = paths::GUIDE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Guide")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Guide")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.guide_workspace.min(CEILINGS.guide_workspace) }, &self.workspace, limits, out, paths::GUIDE_WORKSPACE)?;
+        field::write(field::Text { limit: limits.guide_commit.min(CEILINGS.guide_commit) }, &self.commit, limits, out, paths::GUIDE_COMMIT)?;
+        field::write(field::Text { limit: limits.guide_path.min(CEILINGS.guide_path) }, &self.path, limits, out, paths::GUIDE_PATH)?;
+        field::write(field::Fixed::<32>, &self.digest, limits, out, paths::GUIDE_DIGEST)?;
+        field::write(field::U32, &self.bytes, limits, out, paths::GUIDE_BYTES)?;
+        field::write(field::Boolean, &self.whole, limits, out, paths::GUIDE_WHOLE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            workspace: field::read(field::Text { limit: limits.guide_workspace.min(CEILINGS.guide_workspace) }, limits, reader, paths::GUIDE_WORKSPACE)?,
+            commit: field::read(field::Text { limit: limits.guide_commit.min(CEILINGS.guide_commit) }, limits, reader, paths::GUIDE_COMMIT)?,
+            path: field::read(field::Text { limit: limits.guide_path.min(CEILINGS.guide_path) }, limits, reader, paths::GUIDE_PATH)?,
+            digest: field::read(field::Fixed::<32>, limits, reader, paths::GUIDE_DIGEST)?,
+            bytes: field::read(field::U32, limits, reader, paths::GUIDE_BYTES)?,
+            whole: field::read(field::Boolean, limits, reader, paths::GUIDE_WHOLE)?,
+        })
+    }
+}
+
+// Type: RunSources.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunSources {
+    pub build: Box<[u8]>,
+    pub settings: u32,
+    pub charters: u64,
+    pub source: Box<[u8]>,
+    pub guides: Option<List<Guide>>,
+}
+
+// Record: RunSources.
+impl RunSources {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, run_sources_build) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, run_sources_source) },
+        skein_codec::bounds::Node::Named("Guide"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, run_sources_guides_some), item: 4, size: size_of::<Guide>() },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for RunSources {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_SOURCES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunSources")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunSources")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.run_sources_build.min(CEILINGS.run_sources_build) }, &self.build, limits, out, paths::RUN_SOURCES_BUILD)?;
+        field::write(field::U32, &self.settings, limits, out, paths::RUN_SOURCES_SETTINGS)?;
+        field::write(field::U64, &self.charters, limits, out, paths::RUN_SOURCES_CHARTERS)?;
+        field::write(field::Bytes { limit: limits.run_sources_source.min(CEILINGS.run_sources_source) }, &self.source, limits, out, paths::RUN_SOURCES_SOURCE)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.run_sources_guides_some.min(CEILINGS.run_sources_guides_some), minimum: 49, item: field::Nested } }, &self.guides, limits, out, paths::RUN_SOURCES_GUIDES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            build: field::read(field::Text { limit: limits.run_sources_build.min(CEILINGS.run_sources_build) }, limits, reader, paths::RUN_SOURCES_BUILD)?,
+            settings: field::read(field::U32, limits, reader, paths::RUN_SOURCES_SETTINGS)?,
+            charters: field::read(field::U64, limits, reader, paths::RUN_SOURCES_CHARTERS)?,
+            source: field::read(field::Bytes { limit: limits.run_sources_source.min(CEILINGS.run_sources_source) }, limits, reader, paths::RUN_SOURCES_SOURCE)?,
+            guides: field::read(field::Optional { item: field::Sequence { limit: limits.run_sources_guides_some.min(CEILINGS.run_sources_guides_some), minimum: 49, item: field::Nested } }, limits, reader, paths::RUN_SOURCES_GUIDES)?,
+        })
+    }
+}
+
 // Type: AttemptLine.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct AttemptLine {
@@ -41463,6 +41723,7 @@ pub struct AttemptLine {
     pub ended: Option<u64>,
     pub end: Option<RunEnd>,
     pub phases: Option<u32>,
+    pub sources: Option<RunSources>,
 }
 
 // Record: AttemptLine.
@@ -41480,11 +41741,13 @@ impl AttemptLine {
         skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9, 11] },
+        skein_codec::bounds::Node::Named("RunSources"),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 55;
+    pub const ENCODED_AT_ZERO: u64 = 81;
 }
 
 impl Record for AttemptLine {
@@ -41516,6 +41779,7 @@ impl Record for AttemptLine {
         field::write(field::Optional { item: field::U64 }, &self.ended, limits, out, paths::ATTEMPT_LINE_ENDED)?;
         field::write(field::Optional { item: field::Nested }, &self.end, limits, out, paths::ATTEMPT_LINE_END)?;
         field::write(field::Optional { item: field::U32 }, &self.phases, limits, out, paths::ATTEMPT_LINE_PHASES)?;
+        field::write(field::Optional { item: field::Nested }, &self.sources, limits, out, paths::ATTEMPT_LINE_SOURCES)?;
         Ok(())
     }
 
@@ -41528,6 +41792,7 @@ impl Record for AttemptLine {
             ended: field::read(field::Optional { item: field::U64 }, limits, reader, paths::ATTEMPT_LINE_ENDED)?,
             end: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ATTEMPT_LINE_END)?,
             phases: field::read(field::Optional { item: field::U32 }, limits, reader, paths::ATTEMPT_LINE_PHASES)?,
+            sources: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ATTEMPT_LINE_SOURCES)?,
         })
     }
 }
@@ -41672,7 +41937,7 @@ impl HistoryRowAttempt {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 55;
+    pub const ENCODED_AT_ZERO: u64 = 81;
 }
 
 impl Record for HistoryRowAttempt {
@@ -49566,6 +49831,64 @@ impl Record for UnreadWords {
     }
 }
 
+// Type: WorkRecipes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkRecipes {
+    pub name: Box<[u8]>,
+    pub source: Box<[u8]>,
+    pub revision: u64,
+}
+
+// Record: WorkRecipes.
+impl WorkRecipes {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_recipes_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_recipes_source) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for WorkRecipes {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_RECIPES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkRecipes")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkRecipes")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.work_recipes_name.min(CEILINGS.work_recipes_name) }, &self.name, limits, out, paths::WORK_RECIPES_NAME)?;
+        field::write(field::Bytes { limit: limits.work_recipes_source.min(CEILINGS.work_recipes_source) }, &self.source, limits, out, paths::WORK_RECIPES_SOURCE)?;
+        field::write(field::U64, &self.revision, limits, out, paths::WORK_RECIPES_REVISION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Text { limit: limits.work_recipes_name.min(CEILINGS.work_recipes_name) }, limits, reader, paths::WORK_RECIPES_NAME)?,
+            source: field::read(field::Bytes { limit: limits.work_recipes_source.min(CEILINGS.work_recipes_source) }, limits, reader, paths::WORK_RECIPES_SOURCE)?,
+            revision: field::read(field::U64, limits, reader, paths::WORK_RECIPES_REVISION)?,
+        })
+    }
+}
+
 // Type: Task.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Task {
@@ -49618,6 +49941,9 @@ pub struct Task {
     pub run_wait: Option<TaskRunWait>,
     pub dependency_facts: List<Dependency>,
     pub unread: List<UnreadWords>,
+    pub work: u64,
+    pub recipe: Option<Box<[u8]>>,
+    pub recipes: Option<WorkRecipes>,
 }
 
 // Record: Task.
@@ -49694,11 +50020,16 @@ impl Task {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_dependency_facts), item: 67, size: size_of::<Dependency>() },
         skein_codec::bounds::Node::Named("UnreadWords"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_unread), item: 69, size: size_of::<UnreadWords>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, task_recipe_some) },
+        skein_codec::bounds::Node::Option { item: 72 },
+        skein_codec::bounds::Node::Named("WorkRecipes"),
+        skein_codec::bounds::Node::Option { item: 74 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70, 71, 73, 75] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1091;
+    pub const ENCODED_AT_ZERO: u64 = 1121;
 }
 
 impl Record for Task {
@@ -49772,6 +50103,9 @@ impl Record for Task {
         field::write(field::Optional { item: field::Nested }, &self.run_wait, limits, out, paths::TASK_RUN_WAIT)?;
         field::write(field::Sequence { limit: limits.task_dependency_facts.min(CEILINGS.task_dependency_facts), minimum: 12, item: field::Nested }, &self.dependency_facts, limits, out, paths::TASK_DEPENDENCY_FACTS)?;
         field::write(field::Sequence { limit: limits.task_unread.min(CEILINGS.task_unread), minimum: 30, item: field::Nested }, &self.unread, limits, out, paths::TASK_UNREAD)?;
+        field::write(field::U64, &self.work, limits, out, paths::TASK_WORK)?;
+        field::write(field::Optional { item: field::Text { limit: limits.task_recipe_some.min(CEILINGS.task_recipe_some) } }, &self.recipe, limits, out, paths::TASK_RECIPE)?;
+        field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::TASK_RECIPES)?;
         Ok(())
     }
 
@@ -49826,6 +50160,9 @@ impl Record for Task {
             run_wait: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RUN_WAIT)?,
             dependency_facts: field::read(field::Sequence { limit: limits.task_dependency_facts.min(CEILINGS.task_dependency_facts), minimum: 12, item: field::Nested }, limits, reader, paths::TASK_DEPENDENCY_FACTS)?,
             unread: field::read(field::Sequence { limit: limits.task_unread.min(CEILINGS.task_unread), minimum: 30, item: field::Nested }, limits, reader, paths::TASK_UNREAD)?,
+            work: field::read(field::U64, limits, reader, paths::TASK_WORK)?,
+            recipe: field::read(field::Optional { item: field::Text { limit: limits.task_recipe_some.min(CEILINGS.task_recipe_some) } }, limits, reader, paths::TASK_RECIPE)?,
+            recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECIPES)?,
         })
     }
 }
@@ -51609,7 +51946,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1095;
+    pub const ENCODED_AT_ZERO: u64 = 1125;
 }
 
 impl Record for Escalation {
@@ -52738,7 +53075,7 @@ impl EndedValueTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1191;
+    pub const ENCODED_AT_ZERO: u64 = 1221;
 }
 
 impl Record for EndedValueTask {
@@ -53778,7 +54115,7 @@ impl EndedValueEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1203;
+    pub const ENCODED_AT_ZERO: u64 = 1233;
 }
 
 impl Record for EndedValueEscalation {
@@ -53956,7 +54293,7 @@ impl EndedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1204;
+    pub const ENCODED_AT_ZERO: u64 = 1234;
 }
 
 impl Record for EndedValue {
@@ -54027,7 +54364,7 @@ impl Ended {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1241;
+    pub const ENCODED_AT_ZERO: u64 = 1271;
 }
 
 impl Record for Ended {
@@ -69356,6 +69693,7 @@ pub struct ReadSetting {
     pub setting: Setting,
     pub revision: u32,
     pub proposal: Option<ProposalKey>,
+    pub project: Option<u32>,
 }
 
 // Record: ReadSetting.
@@ -69365,11 +69703,13 @@ impl ReadSetting {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("ProposalKey"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 35;
+    pub const ENCODED_AT_ZERO: u64 = 40;
 }
 
 impl Record for ReadSetting {
@@ -69397,6 +69737,7 @@ impl Record for ReadSetting {
         field::write(field::Nested, &self.setting, limits, out, paths::READ_SETTING_SETTING)?;
         field::write(field::U32, &self.revision, limits, out, paths::READ_SETTING_REVISION)?;
         field::write(field::Optional { item: field::Nested }, &self.proposal, limits, out, paths::READ_SETTING_PROPOSAL)?;
+        field::write(field::Optional { item: field::U32 }, &self.project, limits, out, paths::READ_SETTING_PROJECT)?;
         Ok(())
     }
 
@@ -69405,6 +69746,7 @@ impl Record for ReadSetting {
             setting: field::read(field::Nested, limits, reader, paths::READ_SETTING_SETTING)?,
             revision: field::read(field::U32, limits, reader, paths::READ_SETTING_REVISION)?,
             proposal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::READ_SETTING_PROPOSAL)?,
+            project: field::read(field::Optional { item: field::U32 }, limits, reader, paths::READ_SETTING_PROJECT)?,
         })
     }
 }
@@ -70335,6 +70677,77 @@ impl Record for SizedEdit {
     }
 }
 
+// Type: ProjectCharterDocument.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProjectCharterDocument {
+    pub name: Box<[u8]>,
+    pub revision: u64,
+    pub source: Box<[u8]>,
+    pub settings: Box<[u8]>,
+    pub instructions: Box<[u8]>,
+    pub parts: List<CharterPart>,
+}
+
+// Record: ProjectCharterDocument.
+impl ProjectCharterDocument {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_charter_document_name) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_charter_document_source) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_charter_document_settings) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_charter_document_instructions) },
+        skein_codec::bounds::Node::Named("CharterPart"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_charter_document_parts), item: 5, size: size_of::<CharterPart>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 28;
+}
+
+impl Record for ProjectCharterDocument {
+    type Limits = Limits;
+    const TAIL: Path = paths::PROJECT_CHARTER_DOCUMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProjectCharterDocument")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProjectCharterDocument")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.project_charter_document_name.min(CEILINGS.project_charter_document_name) }, &self.name, limits, out, paths::PROJECT_CHARTER_DOCUMENT_NAME)?;
+        field::write(field::U64, &self.revision, limits, out, paths::PROJECT_CHARTER_DOCUMENT_REVISION)?;
+        field::write(field::Bytes { limit: limits.project_charter_document_source.min(CEILINGS.project_charter_document_source) }, &self.source, limits, out, paths::PROJECT_CHARTER_DOCUMENT_SOURCE)?;
+        field::write(field::Text { limit: limits.project_charter_document_settings.min(CEILINGS.project_charter_document_settings) }, &self.settings, limits, out, paths::PROJECT_CHARTER_DOCUMENT_SETTINGS)?;
+        field::write(field::Text { limit: limits.project_charter_document_instructions.min(CEILINGS.project_charter_document_instructions) }, &self.instructions, limits, out, paths::PROJECT_CHARTER_DOCUMENT_INSTRUCTIONS)?;
+        field::write(field::Sequence { limit: limits.project_charter_document_parts.min(CEILINGS.project_charter_document_parts), minimum: 8, item: field::Nested }, &self.parts, limits, out, paths::PROJECT_CHARTER_DOCUMENT_PARTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Text { limit: limits.project_charter_document_name.min(CEILINGS.project_charter_document_name) }, limits, reader, paths::PROJECT_CHARTER_DOCUMENT_NAME)?,
+            revision: field::read(field::U64, limits, reader, paths::PROJECT_CHARTER_DOCUMENT_REVISION)?,
+            source: field::read(field::Bytes { limit: limits.project_charter_document_source.min(CEILINGS.project_charter_document_source) }, limits, reader, paths::PROJECT_CHARTER_DOCUMENT_SOURCE)?,
+            settings: field::read(field::Text { limit: limits.project_charter_document_settings.min(CEILINGS.project_charter_document_settings) }, limits, reader, paths::PROJECT_CHARTER_DOCUMENT_SETTINGS)?,
+            instructions: field::read(field::Text { limit: limits.project_charter_document_instructions.min(CEILINGS.project_charter_document_instructions) }, limits, reader, paths::PROJECT_CHARTER_DOCUMENT_INSTRUCTIONS)?,
+            parts: field::read(field::Sequence { limit: limits.project_charter_document_parts.min(CEILINGS.project_charter_document_parts), minimum: 8, item: field::Nested }, limits, reader, paths::PROJECT_CHARTER_DOCUMENT_PARTS)?,
+        })
+    }
+}
+
 // Type: SettingDocument.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SettingDocument {
@@ -70344,6 +70757,7 @@ pub struct SettingDocument {
     pub application: Option<ApplicationState>,
     pub proposed: Option<SizedEdit>,
     pub overlay: Option<Overlay>,
+    pub project: Option<ProjectCharterDocument>,
 }
 
 // Record: SettingDocument.
@@ -70359,11 +70773,13 @@ impl SettingDocument {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Named("Overlay"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Named("ProjectCharterDocument"),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 436;
+    pub const ENCODED_AT_ZERO: u64 = 465;
 }
 
 impl Record for SettingDocument {
@@ -70394,6 +70810,7 @@ impl Record for SettingDocument {
         field::write(field::Optional { item: field::Nested }, &self.application, limits, out, paths::SETTING_DOCUMENT_APPLICATION)?;
         field::write(field::Optional { item: field::Nested }, &self.proposed, limits, out, paths::SETTING_DOCUMENT_PROPOSED)?;
         field::write(field::Optional { item: field::Nested }, &self.overlay, limits, out, paths::SETTING_DOCUMENT_OVERLAY)?;
+        field::write(field::Optional { item: field::Nested }, &self.project, limits, out, paths::SETTING_DOCUMENT_PROJECT)?;
         Ok(())
     }
 
@@ -70405,6 +70822,7 @@ impl Record for SettingDocument {
             application: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_DOCUMENT_APPLICATION)?,
             proposed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_DOCUMENT_PROPOSED)?,
             overlay: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_DOCUMENT_OVERLAY)?,
+            project: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_DOCUMENT_PROJECT)?,
         })
     }
 }
@@ -71479,6 +71897,56 @@ impl Record for Malformed {
     }
 }
 
+// Type: RefusalRecipe.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusalRecipe {
+    pub words: Box<[u8]>,
+}
+
+// Record: RefusalRecipe.
+impl RefusalRecipe {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, refusal_recipe_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RefusalRecipe {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSAL_RECIPE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalRecipe")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalRecipe")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.refusal_recipe_words.min(CEILINGS.refusal_recipe_words) }, &self.words, limits, out, paths::REFUSAL_RECIPE_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Text { limit: limits.refusal_recipe_words.min(CEILINGS.refusal_recipe_words) }, limits, reader, paths::REFUSAL_RECIPE_WORDS)?,
+        })
+    }
+}
+
 // Type: RefusalJudged.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RefusalJudged {
@@ -71839,6 +72307,7 @@ pub enum Refusal {
     Concluded(RefusalConcluded),
     Unlinked(RefusalUnlinked),
     QuestionAnswered(RefusalQuestionAnswered),
+    Recipe(RefusalRecipe),
 }
 
 // Record: Refusal.
@@ -71878,7 +72347,8 @@ impl Refusal {
         skein_codec::bounds::Node::Named("RefusalConcluded"),
         skein_codec::bounds::Node::Named("RefusalUnlinked"),
         skein_codec::bounds::Node::Named("RefusalQuestionAnswered"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] },
+        skein_codec::bounds::Node::Named("RefusalRecipe"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -71942,6 +72412,7 @@ impl Record for Refusal {
             Self::Concluded(value) => { field::put(out, &[31], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::Unlinked(value) => { field::put(out, &[32], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::QuestionAnswered(value) => { field::put(out, &[33], paths::REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Recipe(value) => { field::put(out, &[34], paths::REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -71982,7 +72453,8 @@ impl Record for Refusal {
             31 => Ok(Self::Concluded(RefusalConcluded::read(limits, reader)?)),
             32 => Ok(Self::Unlinked(RefusalUnlinked::read(limits, reader)?)),
             33 => Ok(Self::QuestionAnswered(RefusalQuestionAnswered::read(limits, reader)?)),
-            34..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            34 => Ok(Self::Recipe(RefusalRecipe::read(limits, reader)?)),
+            35..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -73622,7 +74094,7 @@ impl ReadValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1242;
+    pub const ENCODED_AT_ZERO: u64 = 1272;
 }
 
 impl Record for ReadValue {
@@ -73746,7 +74218,7 @@ impl DeliveryValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1092;
+    pub const ENCODED_AT_ZERO: u64 = 1122;
 }
 
 impl Record for DeliveryValue {
@@ -74437,6 +74909,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "GoalHoldingWrite", nodes: GoalHoldingWrite::SHAPE },
     skein_codec::bounds::Declaration { name: "Gone", nodes: Gone::SHAPE },
     skein_codec::bounds::Declaration { name: "Grant", nodes: Grant::SHAPE },
+    skein_codec::bounds::Declaration { name: "Guide", nodes: Guide::SHAPE },
     skein_codec::bounds::Declaration { name: "HandBack", nodes: HandBack::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldRevision", nodes: HeldRevision::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldRole", nodes: HeldRole::SHAPE },
@@ -74799,6 +75272,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ProgramState", nodes: ProgramState::SHAPE },
     skein_codec::bounds::Declaration { name: "Project", nodes: Project::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectCapacity", nodes: ProjectCapacity::SHAPE },
+    skein_codec::bounds::Declaration { name: "ProjectCharterDocument", nodes: ProjectCharterDocument::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectMember", nodes: ProjectMember::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectPolicy", nodes: ProjectPolicy::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectPolicyRole", nodes: ProjectPolicyRole::SHAPE },
@@ -74909,6 +75383,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RefusalMalformed", nodes: RefusalMalformed::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalMoved", nodes: RefusalMoved::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalQuestionAnswered", nodes: RefusalQuestionAnswered::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusalRecipe", nodes: RefusalRecipe::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalRole", nodes: RefusalRole::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalSignInRedirect", nodes: RefusalSignInRedirect::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalStale", nodes: RefusalStale::SHAPE },
@@ -74987,6 +75462,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RunLocationAdrift", nodes: RunLocationAdrift::SHAPE },
     skein_codec::bounds::Declaration { name: "RunLocationConnected", nodes: RunLocationConnected::SHAPE },
     skein_codec::bounds::Declaration { name: "RunObservation", nodes: RunObservation::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunSources", nodes: RunSources::SHAPE },
     skein_codec::bounds::Declaration { name: "RunStage", nodes: RunStage::SHAPE },
     skein_codec::bounds::Declaration { name: "RunStageBackingOff", nodes: RunStageBackingOff::SHAPE },
     skein_codec::bounds::Declaration { name: "RunStageClaimed", nodes: RunStageClaimed::SHAPE },
@@ -75226,6 +75702,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WordResultApproved", nodes: WordResultApproved::SHAPE },
     skein_codec::bounds::Declaration { name: "WordResultChange", nodes: WordResultChange::SHAPE },
     skein_codec::bounds::Declaration { name: "WordResultVerdict", nodes: WordResultVerdict::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkRecipes", nodes: WorkRecipes::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkerPause", nodes: WorkerPause::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkerPauseMode", nodes: WorkerPauseMode::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkerSetting", nodes: WorkerSetting::SHAPE },
@@ -75386,6 +75863,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.retained_action_settings_projects,
     CEILINGS.retained_action_settings_items,
     CEILINGS.amendment_state_dependencies,
+    CEILINGS.guide_workspace,
+    CEILINGS.guide_commit,
+    CEILINGS.guide_path,
+    CEILINGS.run_sources_build,
+    CEILINGS.run_sources_source,
+    CEILINGS.run_sources_guides_some,
     CEILINGS.history_page_rows,
     CEILINGS.runtime_running_tool_some,
     CEILINGS.runtime_backing_off_reason,
@@ -75430,6 +75913,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_context_writer_slots,
     CEILINGS.subscriptions_entries,
     CEILINGS.unread_words_head,
+    CEILINGS.work_recipes_name,
+    CEILINGS.work_recipes_source,
     CEILINGS.task_waits,
     CEILINGS.task_lineage_chips,
     CEILINGS.task_inputs,
@@ -75442,6 +75927,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_delegates,
     CEILINGS.task_dependency_facts,
     CEILINGS.task_unread,
+    CEILINGS.task_recipe_some,
     CEILINGS.tasks_rows,
     CEILINGS.ended_rows_rows,
     CEILINGS.task_page_live,
@@ -75629,10 +76115,16 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.settings_document_settings,
     CEILINGS.settings_document_held,
     CEILINGS.settings_document_pending,
+    CEILINGS.project_charter_document_name,
+    CEILINGS.project_charter_document_source,
+    CEILINGS.project_charter_document_settings,
+    CEILINGS.project_charter_document_instructions,
+    CEILINGS.project_charter_document_parts,
     CEILINGS.revision_document_items,
     CEILINGS.revision_row_items,
     CEILINGS.revisions_page_rows,
     CEILINGS.outcome_restored_left_out,
+    CEILINGS.refusal_recipe_words,
     CEILINGS.refusal_judged_why,
     CEILINGS.task_text_words,
     CEILINGS.me_project_templates,

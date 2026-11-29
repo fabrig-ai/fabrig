@@ -62,6 +62,7 @@ fn engine_for(jig: jig_protocol_config::Engine) -> settings::Engine {
     let root = limits::engine(&jig.limits, &own).unwrap();
     let connector = *jig.connectors.first().unwrap();
     settings::Engine {
+        build: "",
         store_limits: None,
         kinds: crate::stock::kinds(&root, connector),
         period_span: crate::stock::PERIOD_SPAN,
@@ -242,6 +243,9 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
     use jig_domain_tasks as tasks;
     use skein_lib::Wall;
     tasks::TaskRecord {
+        work: 0,
+        recipe: None,
+        recipe_counts: Box::new([]),
         concluded: None,
         session: None,
         talk: None,
@@ -258,6 +262,8 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         suspended: 0,
         restarted: false,
         settings: tasks::SettingsRevision { task: 1, run: None },
+        charters: 0,
+        scope: None,
         added: Box::new([]),
         hold_bound_since: None,
         label: 0,
@@ -1349,6 +1355,9 @@ pub use forge::{ForgeFace, hook};
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        charter: None,
+        recipe: None,
+        recipes: None,
         symbols: Box::new([]),
         executor: people::TaskExecutor::Agent { charter: 1 },
         words: words.into(),

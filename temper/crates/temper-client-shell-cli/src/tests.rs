@@ -1,9 +1,11 @@
 use jig_client_protocol_wire::Record as _;
+mod charter;
 mod chat;
 mod deadline;
 pub(crate) mod fixtures;
 mod link;
 mod service;
+mod way_copy;
 use crate::{directory, limits};
 use skein_io::kernel::{Error, Exit, ServiceSignal};
 const SIGN_IN_FIRST: skein_lib::Duration = skein_lib::Duration::from_millis(100);
@@ -993,7 +995,28 @@ fn help_json_prints_every_record() {
     assert_eq!(chat[2]["name"], "chat close");
     let arguments = chat[1]["forms"][0].as_array().expect("chat start arguments");
     let names = arguments.iter().map(|arg| arg["name"].as_str().expect("argument name")).collect::<Vec<_>>();
-    assert_eq!(names, ["project", "template", "text", "model", "effort", "sub_agent", "speed", "sub_agent_speed"]);
+    assert_eq!(
+        names,
+        [
+            "project",
+            "template",
+            "text",
+            "model",
+            "effort",
+            "sub_agent",
+            "speed",
+            "sub_agent_speed",
+            "way",
+            "budget",
+            "as_allowed",
+            "deadline",
+            "no_deadline",
+            "priority",
+            "ci",
+            "up_to_date",
+            "approval",
+        ]
+    );
     assert_eq!(chat[1]["keyed"], "required");
 
     let settings = records(&["help", "settings", "show", "--json"]);

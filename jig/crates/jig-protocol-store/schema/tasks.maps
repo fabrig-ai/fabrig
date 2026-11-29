@@ -5,8 +5,13 @@ use s = skein_codec::convert
 use h = crate::codec::tasks
 by hand crate::codec::tasks
 context crate::codec::tasks::Context
+refuses s::text_to_domain
 refuses crate::codec::convert::speed_name_to_domain
 refuses h::authority_to_domain
+refuses h::contract_to_record
+refuses h::contract_to_domain
+with context h::contract_to_record
+with context h::contract_to_domain
 refuses h::authority_to_record
 refuses h::name_to_domain
 refuses h::name_to_record
@@ -130,6 +135,27 @@ enum EndedBy = d::EndedBy { closer tuple }
 record Flags = d::Flags
 record DeadlineSpan stands for value
 enum Deadline = d::Deadline { span tuple }
+enum CharterScope = d::CharterScope
+record CharterProject stands for value
+record CharterComposed
+enum CharterRef = d::CharterRef { project tuple }
+record RecipeDeployment stands for value
+record RecipeProject stands for value
+enum RecipeCharter = d::RecipeCharter { deployment tuple, project tuple }
+record RecipeAgent stands for value
+enum RecipeExecutor = d::RecipeExecutor { agent tuple, person tuple }
+record RecipeAmount stands for value
+record RecipeAllowance
+enum RecipeBudget = d::TemplateBudget { amount tuple }
+enum RecipeDeadline = d::TemplateDeadline { span tuple }
+record RecipeSymbol = d::Symbol
+record RecipeTemplate = d::RecipeTemplate { resources slice }
+record RecipeEdge = d::recipes::Edge
+record Recipe = d::Recipe { delegates slice, parameters slice }
+record Recipes = d::Recipes { parameters slice, recipes slice }
+record RecipeCount = d::RecipeCount
+record WorkRecord = d::WorkRecord { recipes boxed }
+record WorkStamp by hand
 record Member by hand # one creation without its optional recurring template
 record RecurringTemplate by hand # framed members must not recur
 record Creation by hand # joins a member and its optional recurring template
@@ -244,6 +270,8 @@ enum SuspendWhy = d::SuspendWhy
 record SuspendedEnd
 enum EndKind = d::EndKind
 record Suspension = d::Suspension { since via s::wall, until via s::wall }
+record Guide = d::Guide { workspace via s::text, commit via s::text, path via s::text }
+record RunSources = d::RunSources { build via s::text, guides slice }
 record AttemptRow = d::AttemptRow { claimed via s::wall, started via s::wall, ended via s::wall }
 record OpenAttempt = d::OpenAttempt { claimed via s::wall, started via s::wall }
 record ActivityWords

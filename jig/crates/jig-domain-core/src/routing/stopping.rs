@@ -80,6 +80,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
         out.push(Request::Held(Box::new(Held::Restarting { wait })));
     }
     core.stopping = true;
+    crate::start::port::stop(core);
     crate::loads::discard_waiting_points(core);
     core.loads.cancel_notes_retry();
     core.draining = Some(true);
@@ -159,6 +160,19 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             }
             Err(out)
         }
+        Event::MoveRecipes { root, .. } => {
+            let mut out = Queue::uncapped();
+            out.push(Request::Now(Box::new(Now::RecipesMoved {
+                root,
+                result: Err(jig_domain_tasks::MoveRefusal::Unknown),
+            })));
+            Err(out)
+        }
+        Event::ProjectCharters(set) => Err(crate::settings::project_sets::refused(
+            set.project,
+            set.revision,
+            crate::ProjectChartersFault::Stopping,
+        )),
         Event::People(event) => people_gate(event),
         Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
         Event::NamedAnswer { to, key, .. } | Event::Delegate { to, key, .. } => Err(continued_call(core, to, key)),
@@ -171,8 +185,6 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             Err(empty())
         }
         event @ (Event::Settling
-        | Event::Fill { .. }
-        | Event::Census(..)
         | Event::Waits { .. }
         | Event::Marked { .. }
         | Event::Read { .. }
@@ -189,6 +201,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         | Event::RunCall { .. }
         | Event::RunInput { .. }
         | Event::RunText { .. }
+        | Event::RunGuides { .. }
         | Event::Tasks(_)
         | Event::ConnectorRepair { .. }
         | Event::PersonTask { .. }

@@ -813,7 +813,8 @@ fn a_kept_deletion_advances_after_fleet_inputs_and_timers() {
     for timer in [false, true] {
         let (mut core, limits) = core();
         let _started = begin(&mut core, &limits, 1, None);
-        let metered = step(&mut core, &environment(&limits), Event::Fill { bytes: 1 });
+        let metered =
+            crate::routing::step_store(&mut core, &environment(&limits), crate::engine::store::In::Fill { bytes: 1 });
         only_decided(metered);
         let requests = if timer {
             fire(&mut core, &environment(&limits), Timer::Tasks)
@@ -835,4 +836,17 @@ fn a_kept_deletion_advances_after_fleet_inputs_and_timers() {
         }
         assert_eq!(loads, 1, "a kept deletion resumes its ended-task walk, timer={timer}");
     }
+}
+
+#[test]
+fn project_erasure_erases_its_newest_charter_set() {
+    use crate::tests::project_charters::{erased, set};
+    let (mut core, limits) = core();
+    let env = environment(&limits);
+    drop(step(&mut core, &env, Event::ProjectCharters(set(1))));
+    assert_eq!(core.project_charters(1), 1);
+    let (_answer, mut out) = begin(&mut core, &limits, 1, None);
+    deletion::tasks_erased(&mut core, &env, &mut out, 1);
+    assert!(erased(&out, 1));
+    assert_eq!(core.project_charters(1), 0);
 }

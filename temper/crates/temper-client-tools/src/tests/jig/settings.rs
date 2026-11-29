@@ -171,6 +171,7 @@ fn a_settings_file_charter_names_documents() {
     let wire_value = jig_client_protocol_link::translate::settings::wire_setting_value(&value, &bounds.settings)
         .expect("wire value");
     let wire = jig_client_protocol_wire::SettingDocument {
+        project: None,
         overlay: None,
         setting: jig_client_protocol_wire::Setting::Charter(jig_client_protocol_wire::SettingNumber { number: 3 }),
         revision: 5,
@@ -236,6 +237,7 @@ fn settings_show_charter_renders_its_documents() {
             let answer = read(
                 &argv,
                 c::ReadValue::Setting(Box::new(c::SettingDocument {
+                    project: None,
                     overlay: None,
                     setting,
                     revision: 5,
@@ -586,6 +588,7 @@ fn read(argv: &[&str], value: c::ReadValue) -> jig::Printed {
         root.serve(
             call,
             c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {
+                project: None,
                 overlay: None,
                 setting: request.setting,
                 revision: 6,
@@ -657,6 +660,7 @@ fn newest_for_setting(root: &mut fixtures::Harness, call: u32) {
 }
 fn setting_read(setting: c::Setting, value: c::SettingValue) -> c::ReadValue {
     c::ReadValue::Setting(Box::new(c::SettingDocument {
+        project: None,
         overlay: None,
         setting,
         revision: 5,
@@ -714,6 +718,7 @@ fn settings_calls_parse_and_write_back_with_existing_numbers_unchanged() {
     for argv in [
         vec!["settings", "show"],
         vec!["settings", "show", "charter", "3", "--revision", "5"],
+        vec!["settings", "show", "charter", "3", "--project", "1"],
         vec!["settings", "show", "template", "4"],
         vec!["settings", "show", "policy", "5"],
         vec!["settings", "show", "rules"],
@@ -728,7 +733,7 @@ fn settings_calls_parse_and_write_back_with_existing_numbers_unchanged() {
     assert_eq!((rows::EXPORT_AT, rows::IMPORT_AT, rows::SETTINGS_AT, rows::CHANGE_SETTINGS_AT), (41, 42, 43, 47));
     for argv in [
         vec!["settings", "show", "rules", "--project", "1"],
-        vec!["settings", "show", "charter", "3", "--project", "1"],
+        vec!["settings", "show", "charter", "3", "--project", "1", "--revision", "5"],
         vec!["revision", "show", "4294967296"],
         vec!["settings", "show", "--watch"],
         vec!["settings", "apply", "FILE", "--against", "5"],
@@ -758,6 +763,7 @@ fn each_whole_setting_json_is_exactly_the_set_value_and_sends_under_its_name() {
     for (setting, value) in cases {
         let bounds = crate::limits::form();
         let wire = jig_client_protocol_wire::SettingDocument {
+            project: None,
             overlay: None,
             setting: jig_client_protocol_link::translate::settings::wire_setting(&setting),
             revision: 5,
@@ -1084,6 +1090,7 @@ fn settings_reads_request_the_exact_contract_and_do_not_watch_settings() {
         (
             vec!["settings", "show", "charter", "3", "--revision", "5"],
             c::Read::Setting(c::ReadSetting {
+                project: None,
                 setting: c::Setting::Charter(c::SettingNumber { number: 3 }),
                 revision: 5,
                 proposal: None,
@@ -1113,7 +1120,7 @@ fn an_unqualified_setting_reads_the_inventoried_revision_before_its_value() {
         assert!(root.answer(call).is_none());
         assert_eq!(
             root.reads.get(&call).expect("value read").1,
-            c::Read::Setting(c::ReadSetting { setting, revision: 5, proposal: None })
+            c::Read::Setting(c::ReadSetting { project: None, setting, revision: 5, proposal: None })
         );
         root.serve(call, c::ReadResult::None(c::ReadNone::Unknown));
         assert_eq!(root.answer(call).expect("value refusal").status, 2);
@@ -1130,7 +1137,7 @@ fn stock_setting_names_send_the_inventoried_numbers() {
             root.serve(call, stock_name_inventory());
             assert_eq!(
                 root.reads.get(&call).expect("value read").1,
-                c::Read::Setting(c::ReadSetting { setting, revision: 5, proposal: None })
+                c::Read::Setting(c::ReadSetting { project: None, setting, revision: 5, proposal: None })
             );
         }
     }
@@ -1206,6 +1213,7 @@ fn setting_text_and_revisions_include_whole_set_values_and_last_page_facts() {
         let answer = read(
             &argv,
             c::ReadValue::Setting(Box::new(c::SettingDocument {
+                project: None,
                 overlay: None,
                 setting,
                 revision: 5,
@@ -2002,12 +2010,13 @@ fn proposal_review_reads_both_large_values_whole_and_keeps_refusals_in_place() {
             serve_review(&mut root, call, large_charter_review(setting));
             assert_eq!(
                 root.reads.get(&call).expect("now read").1,
-                c::Read::Setting(c::ReadSetting { setting, revision: 6, proposal: None })
+                c::Read::Setting(c::ReadSetting { project: None, setting, revision: 6, proposal: None })
             );
             assert!(root.answer(call).is_none());
             root.serve(
                 call,
                 c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {
+                    project: None,
                     overlay: None,
                     setting,
                     revision: 6,
@@ -2019,6 +2028,7 @@ fn proposal_review_reads_both_large_values_whole_and_keeps_refusals_in_place() {
             assert_eq!(
                 root.reads.get(&call).expect("proposed read").1,
                 c::Read::Setting(c::ReadSetting {
+                    project: None,
                     setting,
                     revision: 0,
                     proposal: Some(c::ProposalKey { proposer: c::Proposer::Party(73), number: 7 }),
@@ -2030,6 +2040,7 @@ fn proposal_review_reads_both_large_values_whole_and_keeps_refusals_in_place() {
                 root.serve(
                     call,
                     c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {
+                        project: None,
                         overlay: None,
                         setting,
                         revision: 6,
@@ -2082,6 +2093,7 @@ fn restore_review_compares_resolved_rules_values() {
                     assert_eq!(
                         root.reads.get(&call).expect("rules read").1,
                         c::Read::Setting(c::ReadSetting {
+                            project: None,
                             setting: c::Setting::Rules,
                             revision: if index == 0 { 4 } else { 0 },
                             proposal: (index == 1)
@@ -2294,9 +2306,9 @@ fn unknown_settings_decisions_explain_that_the_proposal_is_not_waiting() {
 
 fn forge_value(kind: u32) -> Box<[u8]> {
     let json = if kind == 4 {
-        br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4}}]}"#.as_slice()
+        br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4,"temper_dir_sign_off":true}}]}"#.as_slice()
     } else if kind == 5 {
-        br#"{"items":[{"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"fuzzy_"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}}]}"#.as_slice()
+        br#"{"items":[{"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}}]}"#.as_slice()
     } else if kind == 8 {
         br#"{"items":[{"setting":{"kind":"project-classes","project":7},"set":{"items":[{"kind":"wording","class":"decide"},{"kind":"implementation","words":"keep the format","class":"ask"},{"set":2,"class":"ask-away"}],"sets":[{"number":2,"name":"protocol","patterns":["src/protocol.*","docs/protocol/**"]}]}}]}"#.as_slice()
     } else if kind == 7 {
@@ -2468,6 +2480,9 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             let answer = root.answer(call).expect("joined setting");
             assert_eq!(answer.status, 0);
             let text = core::str::from_utf8(&answer.stdout).unwrap();
+            if kind == 4 {
+                assert!(text.contains("\"temper_dir_sign_off\":true"), "{text}");
+            }
             if json {
                 let expected = match kind {
                     3 => "\"value\":6",
@@ -3068,7 +3083,7 @@ fn propose_policy_file(root: &mut fixtures::Harness, values: &[(c::Setting, c::S
     newest_for_setting(root, call);
     assert_eq!(
         root.reads.get(&call).expect("policy 1 read").1,
-        c::Read::Setting(c::ReadSetting { setting, revision: 5, proposal: None })
+        c::Read::Setting(c::ReadSetting { project: None, setting, revision: 5, proposal: None })
     );
     serve_policy_value(root, call, setting, &default);
     let shown = root.answer(call).expect("policy 1");
@@ -3105,6 +3120,7 @@ fn serve_policy_value(root: &mut fixtures::Harness, call: u32, setting: c::Setti
     root.serve(
         call,
         c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {
+            project: None,
             overlay: None,
             setting,
             revision: 5,
@@ -3128,6 +3144,7 @@ fn proposal_show_resolves_current_project_policy_whole() {
                     assert_eq!(
                         root.reads.get(&call).expect("whole setting fallback").1,
                         c::Read::Setting(c::ReadSetting {
+                            project: None,
                             setting: *setting,
                             revision: if is_proposed { 0 } else { 5 },
                             proposal: is_proposed
@@ -3367,6 +3384,7 @@ fn settings_show_template_resources_apply_again_unchanged() {
     let wire = jig_client_protocol_link::translate::settings::wire_setting_value(&value, &bounds.settings)
         .expect("wire template");
     let wire = jig_client_protocol_wire::SettingDocument {
+        project: None,
         overlay: None,
         setting: jig_client_protocol_wire::Setting::Template(jig_client_protocol_wire::SettingNumber { number: 4 }),
         revision: 5,
@@ -3415,6 +3433,7 @@ fn settings_show_template_resources_are_readable_when_present() {
         let printed = read(
             &["settings", "show", "template", "4"],
             c::ReadValue::Setting(Box::new(c::SettingDocument {
+                project: None,
                 overlay: None,
                 setting,
                 revision: 5,
@@ -3455,6 +3474,7 @@ fn reference_goal_template_resources_survive_apply_and_show() {
         root.serve(
             call,
             c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {
+                project: None,
                 overlay: None,
                 setting,
                 revision: 5,
@@ -3494,6 +3514,7 @@ fn goal_template_wire_round_trip(file: &[u8], change: &c::ChangeSettings, templa
     let wire_value = jig_client_protocol_link::translate::settings::wire_setting_value(&value, &bounds.settings)
         .expect("client wire");
     let wire = w::SettingDocument {
+        project: None,
         overlay: None,
         setting: w::Setting::Template(w::SettingNumber { number: 4 }),
         revision: 5,
@@ -3782,6 +3803,43 @@ fn revision_show_hydrates_replaced_values_for_every_edit() {
             let replaced = text.split_once(if json { "\"replaced\":" } else { "was: " }).expect("previous state").1;
             assert!(replaced.contains("\"ci\":false"), "{text}");
         }
+    }
+}
+
+#[test]
+fn revision_show_distinguishes_application_and_jig_removals_in_json() {
+    let document = c::ReadValue::Revision(Box::new(c::RevisionAnswer::Revision(c::RevisionDocument {
+        head: head(c::RevisionDecider::Release),
+        items: list([
+            c::RevisionItem {
+                setting: c::Setting::Application { kind: 21, scope: 0, number: 1 },
+                edit: c::RevisionEdit::Application(c::SizedEdit::Remove),
+                replaced: c::RevisionReplaced::Default,
+            },
+            c::RevisionItem {
+                setting: c::Setting::Charter(c::SettingNumber { number: 9 }),
+                edit: c::RevisionEdit::Removed,
+                replaced: c::RevisionReplaced::Default,
+            },
+        ]),
+    })));
+
+    let json = read(&["revision", "show", "5", "--json"], document.clone());
+    assert_eq!(json.status, 0);
+    let value: serde_json::Value = serde_json::from_slice(&json.stdout).expect("revision JSON");
+    assert_eq!(
+        value["items"],
+        serde_json::json!([
+            {"setting": {"kind": "agents"}, "application": "removed", "replaced": "default"},
+            {"setting": {"kind": "charter", "number": 9_u32}, "edit": "removed", "replaced": "default"},
+        ])
+    );
+
+    let text = read(&["revision", "show", "5"], document);
+    assert_eq!(text.status, 0);
+    let words = core::str::from_utf8(&text.stdout).expect("revision text");
+    for line in ["  agents: removed", "  charter 9: removed"] {
+        assert!(words.lines().any(|words| words == line), "missing revision line: {line}\n{words}");
     }
 }
 
@@ -4112,7 +4170,7 @@ fn ctl_reads_lists_and_writes_a_model_as_a_settings_file() {
     let (mut root, call) = fixtures::read_call(&["settings", "show", "model", "4", "--revision", "5"]);
     assert_eq!(
         root.reads.get(&call).unwrap().1,
-        c::Read::Setting(c::ReadSetting { setting, revision: 5, proposal: None })
+        c::Read::Setting(c::ReadSetting { project: None, setting, revision: 5, proposal: None })
     );
     root.serve(call, c::ReadResult::Value(setting_read(setting, value.clone())));
     let answer = root.answer(call).unwrap();
@@ -4183,11 +4241,12 @@ fn ctl_shows_applies_and_proposes_a_models_speeds() {
     newest_for_setting(&mut root, call);
     assert_eq!(
         root.reads.get(&call).unwrap().1,
-        c::Read::Setting(c::ReadSetting { setting, revision: 5, proposal: None })
+        c::Read::Setting(c::ReadSetting { project: None, setting, revision: 5, proposal: None })
     );
     root.serve(
         call,
         c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {
+            project: None,
             overlay: None,
             setting,
             revision: 5,
@@ -4244,11 +4303,12 @@ fn ctl_applies_proposes_and_shows_a_worker_setting() {
     let (mut root, call) = fixtures::read_call(&["settings", "show", "worker", "2", "--revision", "5"]);
     assert_eq!(
         root.reads.get(&call).unwrap().1,
-        c::Read::Setting(c::ReadSetting { setting, revision: 5, proposal: None })
+        c::Read::Setting(c::ReadSetting { project: None, setting, revision: 5, proposal: None })
     );
     root.serve(
         call,
         c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {
+            project: None,
             overlay: None,
             setting,
             revision: 5,

@@ -58,9 +58,11 @@ fn append(words: &mut List<u8>, part: &[u8]) {
 pub(super) fn landing(reason: change::Repair) -> bool {
     match reason {
         change::Repair::Landing { .. } | change::Repair::LandingAt { .. } => true,
-        change::Repair::Ci | change::Repair::Semantic | change::Repair::Gate(_) | change::Repair::Review { .. } => {
-            false
-        }
+        change::Repair::Ci
+        | change::Repair::Semantic
+        | change::Repair::Gate(_)
+        | change::Repair::Review { .. }
+        | change::Repair::TemperDir { .. } => false,
     }
 }
 
@@ -110,8 +112,8 @@ pub(super) fn hold_words(row: &ChangeRow, measured: Option<&Receipt>) -> Option<
     };
     let mut keys = List::uncapped();
     match &receipt.report {
-        ReceiptReport::Tests(tests) if !tests.is_empty() => {
-            for test in tests {
+        ReceiptReport::Tests(tests) if !tests.tests.is_empty() => {
+            for test in &tests.tests {
                 keys.push(test.key.clone()).expect("receipt's bounded tests");
             }
         }

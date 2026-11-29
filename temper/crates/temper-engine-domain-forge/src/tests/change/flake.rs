@@ -15,6 +15,8 @@ fn repairing_flake() -> (Domain, ReceiptKey, api::Run) {
         artifact: b"report".as_slice().into(),
         format: temper_engine_domain_forge_tiers::Format::Lines,
         fuzzy: None,
+        matched: None,
+        rest: None,
     });
     let waiting =
         delegate_waiting(change::State::Repairing { requested: true, why: why() }, change::Delegate::Repair(why()));
@@ -25,8 +27,11 @@ fn repairing_flake() -> (Domain, ReceiptKey, api::Run) {
     row.change.way = change::Way::Turn;
     row.repair_tasks = Box::new([52]);
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
-    d.landing.receipts.get_mut(&key).unwrap().report =
-        ReceiptReport::Tests(Box::new([ReceiptTest { key: b"test a::t x".as_slice().into(), fuzzy: false }]));
+    d.landing.receipts.get_mut(&key).unwrap().report = ReceiptReport::Tests(ReceiptTests {
+        tests: Box::new([ReceiptTest { key: b"test a::t x".as_slice().into(), matched: false }]),
+        matched: None,
+        rest: None,
+    });
     (d, key, run)
 }
 
@@ -52,7 +57,9 @@ pub(super) fn change_step_at(d: &mut Domain, head: api::Commit) -> change::Decis
             }
             Op::Read(_) | Op::Write(_) => panic!("unexpected change read {op:?}"),
         };
-        requests = fixtures::answer(d, call, Ok(answer));
+        let clock = env();
+        let out = fixtures::answer_at(d, &clock, call, Ok(answer));
+        requests = collected(fixtures::ordinary_method_probes(d, &clock, out));
     }
     panic!("change decides")
 }
@@ -75,6 +82,7 @@ pub(super) fn restart(d: &Domain, key: &ReceiptKey) -> Domain {
     fixtures::connect(&mut restored);
     outputs(&mut restored, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut restored, Event::CatchUp);
+    fixtures::settle_home_reads(&mut restored, &env(), fixtures::BASE);
 
     restored.landing.main_keys.insert((REPO, b"gate".as_slice().into()), (fixtures::BASE, key.key)).unwrap();
     restored

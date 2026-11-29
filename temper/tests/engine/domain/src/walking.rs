@@ -332,6 +332,7 @@ pub fn config(seed: u64) -> engine::Config {
             deployment: [31; 16],
             seed,
             // The worlds' workers run apart from the engine (domain/root.md, 2).
+            build: "test-build".into(),
             workers_in_process: false,
             jobs: Box::new([]),
             kept_starts: Box::new([]),
@@ -943,6 +944,12 @@ impl World {
                     let result = self.store.read(range);
                     self.queue(engine::Event::Store(engine::StoreInput::PartLoaded { waiter, result }), 0);
                 }
+                engine::Request::Store(engine::StoreRequest::Engine(
+                    engine_store::Out::Switch
+                    | engine_store::Out::Load { range: engine_store::Range::Start { .. }, .. },
+                )) => {
+                    unreachable!("start requests use the bounded page and switch adapter");
+                }
                 engine::Request::Store(engine::StoreRequest::Engine(engine_store::Out::Load {
                     load,
                     range:
@@ -1152,13 +1159,14 @@ impl World {
             | Delivery::Refuse { .. } => {
                 panic!("unexpected walking delivery {delivery:?}")
             }
-            Delivery::Start(_)
+            Delivery::Resume(_)
             | Delivery::Fleet(_)
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::MoveStanding { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }
+            | Delivery::TakeForgeAdoption { .. }
             | Delivery::Relay { .. }
             | Delivery::Load { .. } => {
                 panic!("internal handoff leaked to world")

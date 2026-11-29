@@ -172,6 +172,7 @@ fn a_step_with_one_refused_part_changes_nothing() {
             task: Some(CHILD),
             why: tasks::Refusal::Read,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         })
     );
@@ -201,6 +202,7 @@ fn a_step_counts_its_batch_before_admitting_a_tracking_amendment() {
             task: Some(CHILD),
             why: tasks::Refusal::Goals,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         })
     );

@@ -77,6 +77,7 @@ bounds are `bounds.md`, section 1, and what they take of jig `README.md`, sectio
   - `tools-waiting.md`: watched reads, conditions and completion.
   - `areas.md`: the areas' overview, parties, plumbing, drafts and milestones.
   - `areas-goals.md`: goals, proposals and task amendments.
+  - `ways.md`: starts in a way, `way list`, `way copy` and `way update`.
   - `areas-accounts.md`: accounts, model choices and moving an account.
   - `areas-forges.md`: forge setup, connects, changes and repository reads.
 
@@ -181,14 +182,6 @@ temper                       the binary: `temper ctl` runs the host
   things alike. The view's overrides for its mockups stay the view's.
 - **Step code under the subset:** the runner, the rendering, the table,
   the tools' root. **Ordinary Rust:** the host.
-
-## 5. Requests: once, and named
-
-Moved to [`requests.md`](requests.md), section 1.
-
-## 6. The command line: `temper ctl`
-
-Moved to [`command-line.md`](command-line.md), section 1.
 
 ## 7. Who the agent is
 
@@ -318,10 +311,6 @@ account and adopting its repository itself (`../../protocol/setup/playground.md`
 first link, then `playground start` (`areas.md`, area 6), which answers once
 the playground is ready, and `playground end`, which answers once it
 is reset, the store empty again.
-
-## 9. The bounds
-
-Moved to [`bounds.md`](bounds.md), section 1.
 
 ## 10. What it takes of jig
 

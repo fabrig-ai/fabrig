@@ -1136,6 +1136,11 @@ impl World {
                 let result = self.store.read(range);
                 self.root_events.push_back(engine::Event::Store(engine::StoreInput::PartLoaded { waiter, result }));
             }
+            engine::StoreRequest::Engine(
+                engine_store::Out::Switch | engine_store::Out::Load { range: engine_store::Range::Start { .. }, .. },
+            ) => {
+                unreachable!("start requests use the bounded page and switch adapter");
+            }
             engine::StoreRequest::Engine(engine_store::Out::Load {
                 load,
                 range:
@@ -1427,11 +1432,18 @@ impl World {
     fn forge(&mut self, call: Token, repository: skein_forge::api::Repository, op: &skein_forge::api::Op) {
         use skein_forge::api::{Op, Read};
         if (self.merge_job.is_some() || self.close_job.is_some())
-            && let Op::Read(Read::File { path, .. }) = op
+            && let Op::Read(Read::File { head, path, .. }) = op
+            && (path.as_ref() == b".temper/hooks" || path.starts_with(b".temper/hooks/"))
         {
             assert!(
-                path.as_ref() != b".temper/hooks" && !path.starts_with(b".temper/hooks/"),
-                "the worker finds hooks in its checkout, not through the forge"
+                self.close_hook_revision_read(*head, path),
+                "the worker finds hook executables in its checkout, not through the forge: {op:?}"
+            );
+        }
+        if self.is_close_hook_story() {
+            assert!(
+                !matches!(op, Op::Read(Read::Compare { .. })),
+                "the hooks-only repository needs no landing comparison (temper/docs/design/domain/forge/temper-dir.md, 4)"
             );
         }
         if self.hold_workload_close(call, repository, op) {
@@ -1664,6 +1676,7 @@ impl World {
             | Delivery::MoveStanding { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }
+            | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }
             | Delivery::Relay { .. }
@@ -1676,7 +1689,7 @@ impl World {
             | Delivery::Restarting { .. }
             | Delivery::LimitSettingsCommitted { .. }
             | Delivery::Drained
-            | Delivery::Start(_)
+            | Delivery::Resume(_)
             | Delivery::Load { .. }
             | Delivery::CarriedUnused { .. }) => panic!("unscripted released delivery: {other:?}"),
         }
@@ -1911,6 +1924,10 @@ impl World {
                 let bytes = temper_worker_service::translate::ask(ask);
                 self.lanes[at].worker_events.push_back(worker::Event::AdmitAsk { client, cookie, bytes });
             }
+            worker::Request::EncodeGuides { owner, guides } => {
+                let bytes = temper_worker_service::translate::guides(guides);
+                self.lanes[at].worker_events.push_back(worker::Event::EncodedGuides { owner, bytes });
+            }
             worker::Request::AdmitAnswer { client, cookie, bytes } => {
                 let own = temper_service_core::limits::stock();
                 let limits = temper_worker_service::worker_settings::payload_limits(
@@ -1970,6 +1987,7 @@ impl World {
                     | host::LinkUp::Part { .. }
                     | host::LinkUp::JobAnswer { .. }
                     | host::LinkUp::Ask { .. }
+                    | host::LinkUp::Guides { .. }
                     | host::LinkUp::Answer { .. } => {}
                 }
                 self.up_at(at, engine::Link::Up { up, parts: engine::Parts::none() });
@@ -2066,8 +2084,22 @@ impl World {
                 self.absence.outbound.push_back(link);
                 return;
             }
-            self.root_events
-                .push_back(engine::Event::Worker(engine::WorkerInput::Link { channel: self.lanes[at].channel, link }));
+            let channel = self.lanes[at].channel;
+            if let engine::Link::Up { up: host::LinkUp::Guides { run, attempt, bytes }, .. } = link {
+                let guides = temper_engine_service_vocabulary::translate::guides(
+                    &bytes,
+                    &temper_protocol_worker_wire::v1::CEILINGS,
+                )
+                .expect("the mock link receives a whole guide report");
+                self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Guides {
+                    channel,
+                    run,
+                    attempt,
+                    guides,
+                }));
+            } else {
+                self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Link { channel, link }));
+            }
         }
     }
 }

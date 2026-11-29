@@ -67,7 +67,13 @@ pub(crate) fn escalation_refused(
         &mut out,
         to,
         key,
-        CallPart::EscalationRefused(tasks::Problem { task: Some(task), why, blocked_by: None, capacity: None }),
+        CallPart::EscalationRefused(tasks::Problem {
+            task: Some(task),
+            why,
+            blocked_by: None,
+            recipe: None,
+            capacity: None,
+        }),
     );
     out
 }
@@ -79,7 +85,13 @@ pub(crate) fn proposal_refused(core: &mut Core, to: ReplyTo, key: CallKey, why: 
         &mut out,
         to,
         key,
-        CallPart::ProposalRefused(tasks::Problem { task: Some(key.task), why, blocked_by: None, capacity: None }),
+        CallPart::ProposalRefused(tasks::Problem {
+            task: Some(key.task),
+            why,
+            blocked_by: None,
+            recipe: None,
+            capacity: None,
+        }),
     );
     out
 }
@@ -97,6 +109,11 @@ pub(crate) fn named_proposal_accept(
     let to = ReplyTo::new(token);
     if crate::routing::party::proposal_revisions::call(core, work, token, key, &proposal) {
         return Queue::uncapped();
+    }
+    if let Err(problem) = core.check_proposal_recipes(&env.limits, proposal.proposer, &proposal.action) {
+        let mut out = Queue::uncapped();
+        call_decision(core, &mut out, to, key, CallPart::ProposalRefused(problem));
+        return out;
     }
     let result_followups = core.tasks.result_proposal(proposal.proposer, proposal.number);
     if let Err(why) = core.proposal_accept_allowed(
@@ -567,6 +584,7 @@ pub(crate) fn named_action(
                         task: Some(key.task),
                         why: tasks::Refusal::Unknown,
                         blocked_by: None,
+                        recipe: None,
                         capacity: None,
                     }),
                 );
@@ -583,6 +601,7 @@ pub(crate) fn named_action(
                         task: Some(target),
                         why: tasks::Refusal::Busy,
                         blocked_by: None,
+                        recipe: None,
                         capacity: None,
                     }),
                 );
@@ -626,6 +645,7 @@ pub(crate) fn named_action(
                         task: Some(key.task),
                         why: tasks::Refusal::Busy,
                         blocked_by: None,
+                        recipe: None,
                         capacity: None,
                     }),
                 );
@@ -680,10 +700,12 @@ pub(crate) fn named_action(
                                     tasks::Refusal::Busy
                                 },
                                 blocked_by: None,
+                                recipe: None,
                                 capacity: None,
                             })
                         }
                         jig_domain_people::Refusal::Forgotten { .. }
+                        | jig_domain_people::Refusal::Recipe { .. }
                         | jig_domain_people::Refusal::Judged { .. }
                         | jig_domain_people::Refusal::Stale { .. }
                         | jig_domain_people::Refusal::Full { .. }
@@ -861,7 +883,13 @@ fn measure_refusal(core: &Core, limits: &tasks::Limits, by: u64, task: u64, revi
             }
         },
     };
-    Some(CallPart::ControlRefused(tasks::Problem { task: Some(task), why, blocked_by: None, capacity: None }))
+    Some(CallPart::ControlRefused(tasks::Problem {
+        task: Some(task),
+        why,
+        blocked_by: None,
+        recipe: None,
+        capacity: None,
+    }))
 }
 
 fn malformed_recording(action: &NamedAction, limit: u32) -> bool {
@@ -1052,7 +1080,13 @@ pub(crate) fn named_amend(
                 &mut out,
                 ReplyTo::new(token),
                 key,
-                CallPart::ControlRefused(tasks::Problem { task: Some(task), why, blocked_by: None, capacity: None }),
+                CallPart::ControlRefused(tasks::Problem {
+                    task: Some(task),
+                    why,
+                    blocked_by: None,
+                    recipe: None,
+                    capacity: None,
+                }),
             );
             return out;
         }
@@ -1080,6 +1114,7 @@ pub(crate) fn named_amend(
                 task: Some(target),
                 why: tasks::Refusal::Busy,
                 blocked_by: None,
+                recipe: None,
                 capacity: None,
             }),
         );

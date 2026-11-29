@@ -50,6 +50,10 @@ fn cancel_task(world: &mut World, task: u64) {
 #[path = "forge_routes/approval_identity.rs"]
 pub(super) mod approval_identity;
 mod rules_by_path;
+mod temper_dir;
+mod ways;
+#[path = "forge_routes/work.rs"]
+mod work;
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;
@@ -77,7 +81,7 @@ mod rulings;
 #[path = "forge_routes/goal_closer.rs"]
 pub(crate) mod goal_closer;
 #[path = "forge_routes/goal_closes.rs"]
-mod goal_closes;
+pub(super) mod goal_closes;
 #[path = "forge_routes/status.rs"]
 pub(crate) mod status;
 
@@ -116,7 +120,7 @@ mod contained_landing;
 mod held_change;
 #[path = "forge_routes/landing.rs"]
 pub(crate) mod landing;
-mod milestones;
+pub(super) mod milestones;
 #[path = "forge_routes/producer_failure.rs"]
 mod producer_failure;
 mod question_target;

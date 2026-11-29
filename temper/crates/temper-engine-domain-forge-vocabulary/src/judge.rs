@@ -29,6 +29,8 @@ pub enum Criterion {
     UpToDate,
     /// One blocking check or agent gate.
     Gate { number: u32, freshness: Freshness },
+    /// A way review, exact at the head and spec revision of its verdict.
+    WayGate { number: u64 },
     /// Distinct approvals by authenticated people in a project role.
     Approval { role: u32, people: u32, freshness: Freshness },
 }
@@ -78,17 +80,18 @@ fn valid(
 }
 
 fn gate(
-    number: u32,
+    number: u64,
     freshness: Freshness,
     head: skein_forge::api::Commit,
     clean: &[skein_forge::api::Commit],
     evidence: &ChangeEvidence,
     reviews: (&[change::Gate], u64),
+    agent: bool,
 ) -> Verdict {
     let mut met = false;
     let mut waiting = false;
     for report in &evidence.gates {
-        let mut current = true;
+        let mut current = !agent || report.at_revision(change::GateKind::Agent, reviews.1);
         for gate in reviews.0 {
             if gate.number == report.number && !report.at_revision(gate.kind, reviews.1) {
                 current = false;
@@ -97,7 +100,7 @@ fn gate(
         if !current {
             continue;
         }
-        if report.number != u64::from(number) || !valid(report.head, head, clean, freshness) {
+        if report.number != number || !valid(report.head, head, clean, freshness) {
             continue;
         }
         match status(report.status) {
@@ -109,7 +112,9 @@ fn gate(
     if waiting || !met { Verdict::Wait } else { Verdict::Met }
 }
 
-fn approval(
+/// Judge one role’s approval over the exact or clean heads in its evidence.
+#[must_use]
+pub fn approval(
     role: u32,
     people: u32,
     freshness: Freshness,
@@ -239,7 +244,7 @@ pub fn judge(
             } else {
                 let mut result = Verdict::Met;
                 for number in &repository.checks {
-                    match gate(*number, Freshness::Exact, head, clean, evidence, reviews) {
+                    match gate(u64::from(*number), Freshness::Exact, head, clean, evidence, reviews, false) {
                         Verdict::Refuse => return Verdict::Refuse,
                         Verdict::Wait => result = Verdict::Wait,
                         Verdict::Met => {}
@@ -249,7 +254,10 @@ pub fn judge(
             }
         }
         Criterion::UpToDate => status(evidence.contains_base),
-        Criterion::Gate { number, freshness } => gate(number, freshness, head, clean, evidence, reviews),
+        Criterion::Gate { number, freshness } => {
+            gate(u64::from(number), freshness, head, clean, evidence, reviews, false)
+        }
+        Criterion::WayGate { number } => gate(number, Freshness::Exact, head, clean, evidence, reviews, true),
         Criterion::Approval { role, people, freshness } => {
             approval(role, people, freshness, head, clean, reviewers, evidence.reviews_complete)
         }

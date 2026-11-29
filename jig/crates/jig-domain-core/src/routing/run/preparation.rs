@@ -40,6 +40,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         return hold(core, work, task, tasks::Hold::Effects);
     }
     let writes = workspace.writes.clone();
+    let guide_limit = workspace.guide_limit;
     let attempt = *core.preparation_attempts.get(&task).expect("workspace owns a preparation attempt");
     drop(core.workspace_credentials.remove(&task));
     let Some(current) = super::parts::preparation_facts(core, &context) else {
@@ -103,6 +104,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         && core.charter_of(task).policy.resume
         && transcript.bytes <= u64::from(core.settings.resume_bytes);
     let charter = core.charter_of(task);
+    let project_words = super::parts::project_words(core, task);
     let row = core.tasks.task(task).expect("live task");
     let standing = row.flags.ended_by == tasks::EndedBy::Standing;
     let own = row.instructions.as_deref();
@@ -121,7 +123,13 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
                         bytes: transcript.bytes,
                         bound: tasks::context_bound(model.window),
                         kinds: context.session_kinds,
-                        offered: super::parts::offered_kinds(charter, own.is_some(), session.reasons, true),
+                        offered: super::parts::offered_kinds(
+                            charter,
+                            project_words,
+                            own.is_some(),
+                            session.reasons,
+                            true,
+                        ),
                         resumable: resume && transcript.last.is_some(),
                     },
                 );
@@ -154,8 +162,8 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         Some(tasks::Fresh::Session)
     };
     let conversation = if resume && transcript.last.is_some() { transcript.from } else { attempt };
-    let instructions = super::parts::run_instructions(charter, own, reasons, standing);
-    let offered = super::parts::offered_kinds(charter, own.is_some(), reasons, standing);
+    let instructions = super::parts::run_instructions(charter, project_words, own, reasons, standing);
+    let offered = super::parts::offered_kinds(charter, project_words, own.is_some(), reasons, standing);
     let messages = start_messages(context.inbox, env.limits.tasks.run_inbox, offered);
     let mut proof = start_proof(core, task, attempt, conversation, &messages);
     proof.host = allowance.choice.placement.kind;
@@ -222,6 +230,12 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         authority: context.authority,
         budget: allowance.spend,
     };
+    let row = core.tasks.task(task).expect("prepared task");
+    let source = match core.project_charter_set(row.project, row.charters) {
+        Some(set) => set.source.clone(),
+        None => Box::new([]),
+    };
+    let claim_sources = tasks::ClaimSources { build: core.build.clone(), settings: run.revision, source, guide_limit };
     let assignment = Box::new(Assignment {
         live: crate::LiveAsk {
             text: core.tasks.task(task).expect("live task").flags.conversation,
@@ -246,7 +260,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         jig_domain_fleet::HostKind::Worker => jig_domain_fleet::Kinds::Workers,
     };
     let run = ClaimedRun::Agent { assignment, saved: context.saved, unrendered: Box::new([]), kinds, version };
-    let pending = super::claim::Pending::new(attempt, offered, session_end, fresh, run);
+    let pending = super::claim::Pending::new(attempt, offered, session_end, fresh, run).with_sources(claim_sources);
     super::claim::begin(core, env, work, task, pending)
 }
 
@@ -707,7 +721,7 @@ pub(crate) fn transcript_loaded(
 ) -> Queue<Request> {
     match answer {
         store::Answer::Failed(store::Failure::Unread) => return transcript_unread(core, work, task),
-        store::Answer::Rows(store::Rows::Records { .. } | store::Rows::Read { .. })
+        store::Answer::Rows(store::Rows::Records { .. } | store::Rows::Read { .. } | store::Rows::Start { .. })
         | store::Answer::Failed(
             store::Failure::Busy
             | store::Failure::Gone

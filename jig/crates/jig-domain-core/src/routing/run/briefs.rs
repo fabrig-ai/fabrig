@@ -39,6 +39,7 @@ pub(crate) struct Workspace {
     pub writes: Box<[effects::Write]>,
     pub holds: Box<[resources::Name]>,
     pub credentials: Box<[u32]>,
+    pub guide_limit: u32,
     pub unprepared: bool,
 }
 
@@ -183,6 +184,7 @@ fn joined(
     let mut holds = List::with_capacity(env.limits.tasks.holdings);
     let mut credentials = List::with_capacity(env.limits.accounts.credentials);
     let mut bytes = 0_u64;
+    let mut guide_limit = 0_u32;
     let mut hold_count = 0_u64;
     let mut credential_count = 0_u64;
     let mut unprepared = false;
@@ -197,6 +199,7 @@ fn joined(
                     .push(parts::PartRef { connector, part: items.token, size: items.size })
                     .expect("one part per plan");
                 bytes = bytes.saturating_add(u64::from(items.size));
+                guide_limit = guide_limit.saturating_add(items.guide_limit);
                 for write in items.writes {
                     unprepared |= writes.push(write).is_err();
                 }
@@ -228,6 +231,7 @@ fn joined(
         writes: writes.into_boxed(),
         holds: holds.into_boxed(),
         credentials: credentials.into_boxed(),
+        guide_limit,
         unprepared,
     };
     assert!(

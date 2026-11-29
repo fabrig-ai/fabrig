@@ -236,6 +236,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                     holds: Box::new([]),
                     credentials: Box::new([]),
                     writes: Box::new([]),
+                    guide_limit: 0,
                     unprepared: false,
                 },
             )
@@ -259,6 +260,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 resumed: false,
                 fresh: None,
                 writes: Box::new([]),
+                sources: None,
             }),
         );
         assert_eq!(core.tasks.task(DUE).expect("prepared task").tries, tasks::Tries::NONE);

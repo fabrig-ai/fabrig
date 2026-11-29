@@ -775,7 +775,12 @@ fn commit_project_question(front: &mut Joint, project: u32, words: &[u8], agree:
             completion: QUESTION_COMPLETION,
             position: QUESTION_POSITION,
             tool: if agree {
-                engine::Tool::Goal { words: b"Ask the person".as_slice().into(), advisor: false, agree: true }
+                engine::Tool::Goal {
+                    recipe: None,
+                    words: b"Ask the person".as_slice().into(),
+                    advisor: false,
+                    agree: true,
+                }
             } else {
                 engine::Tool::Delegate {
                     batch: Box::new([temper_engine_domain_world::fixtures::report_delegate(

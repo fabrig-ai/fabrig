@@ -258,6 +258,8 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         | core::Now::DropAssignment { .. }
         | core::Now::BriefFailed { .. }
         | core::Now::PartBusy { .. }
+        | core::Now::RecipesMoved { .. }
+        | core::Now::ProjectChartersRefused { .. }
         | core::Now::RestoreRefused => return None,
     })
 }

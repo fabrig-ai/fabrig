@@ -187,7 +187,14 @@ const FIRST_WORKSPACE: Token = Token::new(7);
 const SECOND_WORKSPACE: Token = Token::new(9);
 
 fn items(part: Token, size: u32, holds: Box<[tasks::Name]>, credentials: Box<[u32]>) -> parts::Workspace {
-    parts::Workspace::Items(parts::Items { token: part, size, writes: Box::new([]), holds, credentials })
+    parts::Workspace::Items(parts::Items {
+        guide_limit: 0,
+        token: part,
+        size,
+        writes: Box::new([]),
+        holds,
+        credentials,
+    })
 }
 
 #[test]

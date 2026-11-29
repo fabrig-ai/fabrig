@@ -444,6 +444,10 @@ pub(super) fn connector_ask(
                 super::kinds::ask(domain, env, decision, ask);
             }
         }
+        Ask::Lifecycle(lifecycle::Ask::Restore) => {
+            assert_eq!(connector, domain.config.forge_connector, "the configured restore connector");
+            crate::store_route::load_forge(domain, env, decision, None);
+        }
         Ask::Parts(
             parts::Ask::Plan(_)
             | parts::Ask::Abandon { .. }
@@ -453,7 +457,14 @@ pub(super) fn connector_ask(
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
         ) => {}
-        ask @ (Ask::Lifecycle(lifecycle::Ask::CatchUp | lifecycle::Ask::ReleaseProject { .. })
+        Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
+            if connector == domain.config.forge_connector {
+                // The start has restored and switched settings before the forge reads the homes.
+                domain.give_deployment_charters();
+                forward(domain, Ask::Lifecycle(lifecycle::Ask::CatchUp));
+            }
+        }
+        ask @ (Ask::Lifecycle(lifecycle::Ask::ReleaseProject { .. })
         | Ask::Resources(resources::Ask::Hold { .. } | resources::Ask::Unname { .. })
         | Ask::Effects(effects::Ask::Resolve { .. } | effects::Ask::DropProposal { .. })
         | Ask::Topics(topics::Ask::Ended { .. })
@@ -487,6 +498,14 @@ fn batch_holdings(
     }
     let mut collected = List::with_capacity(u32::try_from(members.len()).expect("bounded delegate batch"));
     for member in members {
+        if !member.tracked
+            && member.symbols.is_empty()
+            && let tasks::Executor::Agent { .. } = member.executor
+            && super::goal::leaf_holdings(domain, parent, &member.spec.words)
+        {
+            collected.push(Box::from([])).expect("one per member");
+            continue;
+        }
         match forge_route::task_holdings(
             domain,
             env,

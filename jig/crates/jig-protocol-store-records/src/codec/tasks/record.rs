@@ -314,7 +314,32 @@ fn before_talk(
     })
 }
 
+fn write_scope(scope: Option<&domain::CharterRef>) -> (Option<Box<[u8]>>, Option<wire::CharterComposed>) {
+    match scope {
+        Some(domain::CharterRef::Project(name)) => (Some(name.clone()), None),
+        Some(domain::CharterRef::Composed { way, recipe }) => {
+            (None, Some(wire::CharterComposed { way: way.clone(), recipe: recipe.clone() }))
+        }
+        None => (None, None),
+    }
+}
+
+fn read_scope(
+    scope: Option<Box<[u8]>>,
+    composed: Option<wire::CharterComposed>,
+) -> Result<Option<domain::CharterRef>, wire::Problem> {
+    match (scope, composed) {
+        (Some(name), None) => Ok(Some(domain::CharterRef::Project(name))),
+        (None, Some(wire::CharterComposed { way, recipe })) => Ok(Some(domain::CharterRef::Composed { way, recipe })),
+        (None, None) => Ok(None),
+        (Some(_), Some(_)) => {
+            Err(wire::Problem { path: wire::paths::TASK_HISTORY_SCOPE, reason: skein_codec::Reason::Malformed })
+        }
+    }
+}
+
 fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wire::TaskHistory, wire::Problem> {
+    let (scope, composed_scope) = write_scope(source.scope.as_ref());
     Ok(wire::TaskHistory {
         last_activity: source.last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(&source.ended_below),
@@ -327,6 +352,9 @@ fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wi
         refused: refused(&source.refused, limits)?,
         grace: optional_grace(source.grace.as_ref()),
         settings: mapped::settings_revision_to_record(&source.settings),
+        charters: source.charters,
+        scope,
+        composed_scope,
         revisions: mapped::revisions_to_record(&source.revisions),
         created_at: source.created_at.as_nanos(),
         changed: source.changed.as_nanos(),
@@ -362,7 +390,7 @@ fn task_run(
         requester: mapped::party_to_record(&source.requester),
         run_spent: source.run_spent,
         run_reserved: source.run_reserved,
-        open_attempt: super::lifecycle::open(source.open_attempt.as_ref()),
+        open_attempt: super::lifecycle::open(source.open_attempt.as_ref())?,
         suspension: super::lifecycle::suspension(source.suspension),
         suspended: source.suspended,
         restarted: source.restarted,
@@ -482,6 +510,9 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
 
     let Inbox { words: inbox, unrecorded, credits: questions } = read_inbox(interests.inbox, limits)?;
     Ok(domain::TaskRecord {
+        work: 0,
+        recipe: None,
+        recipe_counts: Box::new([]),
         concluded: None,
         talk: None,
         activation_open,
@@ -509,6 +540,8 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         refused: phase::read_references(history.refused),
         grace: read_optional_grace(history.grace),
         settings: mapped::settings_revision_to_domain(history.settings),
+        charters: history.charters,
+        scope: read_scope(history.scope, history.composed_scope)?,
         revisions: mapped::revisions_to_domain(history.revisions),
         created_at: Wall::from_nanos(history.created_at),
         changed: Wall::from_nanos(history.changed),
@@ -519,7 +552,7 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         ended_at: value::read_wall(history.ended_at),
         revision: history.revision,
         milestone: run.milestone,
-        open_attempt: super::lifecycle::read_open(run.open_attempt),
+        open_attempt: super::lifecycle::read_open(run.open_attempt)?,
         suspension: super::lifecycle::read_suspension(run.suspension),
         suspended: run.suspended,
         restarted: run.restarted,
@@ -653,11 +686,17 @@ pub fn task_record(
         Some(talk) => Some(mapped::talk_to_record(&talk)),
         None => None,
     };
-    Ok(wire::TaskRecord { record: before_talk(source, limits, moved)?, talk, concluded: concluded(source.concluded) })
+    Ok(wire::TaskRecord {
+        record: before_talk(source, limits, moved)?,
+        talk,
+        concluded: concluded(source.concluded),
+        work: work_stamp(source, limits)?,
+    })
 }
 
 pub fn read_task_record(source: wire::TaskRecord, limits: &wire::Limits) -> Result<domain::TaskRecord, wire::Problem> {
     let mut record = read_before_talk(source.record, limits)?;
+    restore_work(&mut record, source.work);
     record.concluded = read_concluded(source.concluded);
     record.talk = match source.talk {
         Some(talk) => Some(mapped::talk_to_domain(talk)),
@@ -691,6 +730,9 @@ pub fn live_hot(
 ) -> Result<wire::LiveHot, wire::Problem> {
     let context = &Context::new(limits, None);
     let domain::TaskRecord {
+        work: _,
+        recipe: _,
+        recipe_counts: _,
         concluded: concluding,
         talk,
         session,
@@ -701,6 +743,8 @@ pub fn live_hot(
         offered,
         placed,
         settings,
+        charters,
+        scope,
         label,
         flags,
         last_activity,
@@ -788,6 +832,7 @@ pub fn live_hot(
         asked_requester,
         words_woken,
     } = source;
+    let (scope, composed_scope) = write_scope(scope.as_ref());
     let history = wire::HotHistory {
         last_activity: last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(ended_below),
@@ -799,6 +844,9 @@ pub fn live_hot(
         refused: phase::references(refused, limits.hot_history_refused, wire::paths::HOT_HISTORY_REFUSED)?,
         grace: optional_grace(grace.as_ref()),
         settings: mapped::settings_revision_to_record(settings),
+        charters: *charters,
+        scope,
+        composed_scope,
         revisions: mapped::revisions_to_record(revisions),
         created_at: created_at.as_nanos(),
         changed: changed.as_nanos(),
@@ -811,7 +859,7 @@ pub fn live_hot(
     let run = wire::TaskRun {
         milestone: *milestone,
         activity: *activity,
-        open_attempt: super::lifecycle::open(open_attempt.as_ref()),
+        open_attempt: super::lifecycle::open(open_attempt.as_ref())?,
         suspension: super::lifecycle::suspension(*suspension),
         suspended: *suspended,
         restarted: *restarted,
@@ -887,6 +935,7 @@ pub fn live_hot(
         room_wait: self::room_wait(*room_wait),
     };
     Ok(wire::LiveHot {
+        work: work_stamp(source, limits)?,
         concluded: concluded(*concluding),
         talk: match *talk {
             Some(talk) => Some(mapped::talk_to_record(&talk)),
@@ -963,6 +1012,7 @@ pub fn read_live(
     limits: &wire::Limits,
 ) -> Result<domain::TaskRecord, wire::Problem> {
     let wire::LiveHot {
+        work,
         concluded,
         activation_open,
         session,
@@ -991,6 +1041,9 @@ pub fn read_live(
         refused,
         grace,
         settings,
+        charters,
+        scope,
+        composed_scope,
         revisions,
         created_at,
         changed,
@@ -1012,6 +1065,9 @@ pub fn read_live(
         refused,
         grace,
         settings,
+        charters,
+        scope,
+        composed_scope,
         revisions,
         created_at,
         changed,
@@ -1076,7 +1132,7 @@ pub fn read_live(
         words_woken,
         held_since,
     };
-    let mut row = read_task_record(wire::TaskRecord { record, talk, concluded }, limits)?;
+    let mut row = read_task_record(wire::TaskRecord { record, talk, concluded, work }, limits)?;
     row.parked_result = match parked_result {
         Some(result) => Some(super::task_result_to_domain(result, &Context::new(limits, None))?),
         None => None,
@@ -1094,5 +1150,50 @@ fn read_concluded(source: Option<wire::Concluded>) -> Option<domain::Concluded> 
     match source {
         Some(value) => Some(mapped::concluded_to_domain(value)),
         None => None,
+    }
+}
+
+fn work_stamp(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<Option<wire::WorkStamp>, wire::Problem> {
+    if source.work == 0 {
+        return Ok(None);
+    }
+    let mut counts = List::with_capacity(limits.work_stamp_counts);
+    for count in &source.recipe_counts {
+        if counts.push(mapped::recipe_count_to_record(count)).is_err() {
+            return Err(wire::Problem { path: wire::paths::WORK_STAMP_COUNTS, reason: skein_codec::Reason::Bound });
+        }
+    }
+    Ok(Some(wire::WorkStamp { work: source.work, recipe: source.recipe.clone(), counts }))
+}
+
+fn restore_work(row: &mut domain::TaskRecord, stamp: Option<wire::WorkStamp>) {
+    if let Some(stamp) = stamp {
+        row.work = stamp.work;
+        row.recipe = stamp.recipe;
+        let mut counts = List::with_capacity(stamp.counts.len());
+        for count in stamp.counts.into_boxed() {
+            counts.push(mapped::recipe_count_to_domain(count)).expect("one count per stored count");
+        }
+        row.recipe_counts = counts.into_boxed();
+    }
+}
+
+pub(super) fn encode_recipes(
+    source: Option<&domain::Recipes>,
+    limits: &wire::Limits,
+) -> Result<Option<wire::Recipes>, wire::Problem> {
+    match source {
+        Some(source) => Ok(Some(mapped::recipes_to_record(source, &Context::new(limits, None))?)),
+        None => Ok(None),
+    }
+}
+
+pub(super) fn decode_recipes(
+    source: Option<wire::Recipes>,
+    limits: &wire::Limits,
+) -> Result<Option<Box<domain::Recipes>>, wire::Problem> {
+    match source {
+        Some(source) => Ok(Some(Box::new(mapped::recipes_to_domain(source, &Context::new(limits, None))?))),
+        None => Ok(None),
     }
 }

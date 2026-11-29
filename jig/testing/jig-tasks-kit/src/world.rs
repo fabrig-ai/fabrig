@@ -118,6 +118,11 @@ pub fn domain(limits: &Limits, seed: u64) -> Domain {
 #[must_use]
 pub fn task(number: u64, dependencies: &[u64]) -> New {
     New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,
         flags: jig_domain_tasks::Flags::PLAIN,
@@ -481,6 +486,7 @@ impl World {
         tasks::step(&mut self.domain, &self.env, Event::PersonStallNotice { task, message, offer }, &mut self.out);
     }
 
+    #[expect(clippy::too_many_lines, reason = "the task world classifies every child output")]
     fn route_hint(&mut self, request: &Request) {
         match request {
             Request::PersonStallDue { task } => self.person_stall_due(*task),
@@ -580,6 +586,7 @@ impl World {
             | Request::Erase { .. }
             | Request::MovedToNewest { .. }
             | Request::Released { .. }
+            | Request::ReleasedProjectCharters { .. }
             | Request::RestoreRefused { .. } => {}
         }
     }
@@ -664,6 +671,7 @@ impl World {
             | Event::Prepare { .. }
             | Event::Claim { .. }
             | Event::Started { .. }
+            | Event::RunGuides { .. }
             | Event::NowWritten { .. }
             | Event::RecordWords { .. }
             | Event::Refusals { .. }
@@ -785,6 +793,7 @@ impl World {
             | Event::Prepare { .. }
             | Event::Claim { .. }
             | Event::Started { .. }
+            | Event::RunGuides { .. }
             | Event::NowWritten { .. }
             | Event::RecordWords { .. }
             | Event::Refusals { .. }
@@ -917,6 +926,17 @@ impl World {
         &self.pending
     }
 
+    pub fn move_recipes(&mut self, root: u64, recipes: tasks::Recipes) -> Result<u64, tasks::MoveRefusal> {
+        assert!(self.pending.is_empty(), "commit a staged decision before moving the work");
+        let result = self.domain.move_recipes(&self.env, root, Box::new(recipes), &mut self.out);
+        while let Some(request) = self.out.pop() {
+            self.pending.push(request);
+        }
+        self.durable();
+        self.deliver();
+        result
+    }
+
     pub fn send(&mut self, event: Event) {
         self.stage(event);
         self.durable();
@@ -963,6 +983,7 @@ impl World {
                 | Request::Release { .. }
                 | Request::MovedToNewest { .. }
                 | Request::Released { .. }
+                | Request::ReleasedProjectCharters { .. }
                 | Request::RestoreRefused { .. }
                 | Request::EscalationNeeded { .. }
                 | Request::EscalationsInspected { .. }
@@ -1094,6 +1115,7 @@ impl World {
                 | Request::ResolveUncertain { .. }
                 | Request::MovedToNewest { .. }
                 | Request::Released { .. }
+                | Request::ReleasedProjectCharters { .. }
                 | Request::Release { .. } => {}
                 Request::EndTopic { task, subscription, connector } => {
                     self.ended_topics.push((task, subscription, connector));
@@ -1181,6 +1203,7 @@ impl World {
                 | Stored::Ended(_)
                 | Stored::Summary(_)
                 | Stored::Retention(_)
+                | Stored::Work(_)
                 | Stored::LiveCold { .. }
                 | Stored::Stub(_)
                 | Stored::Ledger(_)
@@ -1208,6 +1231,7 @@ impl World {
                 Stored::Ended(_)
                 | Stored::Summary(_)
                 | Stored::Retention(_)
+                | Stored::Work(_)
                 | Stored::LiveCold { .. }
                 | Stored::Stub(_)
                 | Stored::Ledger(_)
@@ -1290,6 +1314,7 @@ impl World {
             | Stored::DecidedProposal(_)
             | Stored::Summary(_)
             | Stored::Retention(_)
+            | Stored::Work(_)
             | Stored::LiveCold { .. }
             | Stored::Stub(_)
             | Stored::Ledger(_)
@@ -1337,6 +1362,7 @@ impl World {
                 | Key::Ended(_)
                 | Key::Summary(_)
                 | Key::Retention { .. }
+                | Key::Work(_)
                 | Key::LiveCold(_)
                 | Key::Stub(_)
                 | Key::Ledger(_)
@@ -1374,6 +1400,17 @@ impl World {
     }
 
     pub fn claim_budget_writing(&mut self, task: u64, attempt: u64, budget: u64, writes: Box<[tasks::Name]>) -> Reply {
+        self.claim_prepared(task, attempt, budget, writes, None)
+    }
+
+    pub fn claim_prepared(
+        &mut self,
+        task: u64,
+        attempt: u64,
+        budget: u64,
+        writes: Box<[tasks::Name]>,
+        sources: Option<tasks::ClaimSources>,
+    ) -> Reply {
         assert!(self.activations.remove(&task), "activated before preparation");
         let context = &self.contexts[&task];
         let record = self.record(task);
@@ -1385,6 +1422,7 @@ impl World {
         let reply_to = self.to();
         let call = self.call;
         self.send(Event::Claim {
+            sources,
             fresh: None,
             session_end: None,
             offered: jig_domain_tasks::Reasons::ALL,
@@ -1444,6 +1482,7 @@ impl World {
                 | Stored::DecidedProposal(_)
                 | Stored::Summary(_)
                 | Stored::Retention(_)
+                | Stored::Work(_)
                 | Stored::LiveCold { .. }
                 | Stored::Stub(_)
                 | Stored::Activity(_)
@@ -1788,6 +1827,7 @@ fn live_row(record: &Stored) -> Option<&jig_domain_tasks::TaskRecord> {
         Stored::Ended(_)
         | Stored::Summary(_)
         | Stored::Retention(_)
+        | Stored::Work(_)
         | Stored::LiveCold { .. }
         | Stored::Stub(_)
         | Stored::Ledger(_)

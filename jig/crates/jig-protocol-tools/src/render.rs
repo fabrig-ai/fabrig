@@ -322,7 +322,7 @@ fn task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
     if let Refusal::DependencyEnded { how } = problem.why {
         let tasks = problem.blocked_by.as_deref().unwrap_or(&[]);
         let Some(task) = tasks.first() else {
-            return Rendered { error: true, text: problem.why.words() };
+            return Rendered { error: true, text: problem.words() };
         };
         let task = Decimal::of(*task);
         return match how {
@@ -349,7 +349,7 @@ fn task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
             b"",
         );
     }
-    Rendered { error: true, text: problem.why.words() }
+    Rendered { error: true, text: problem.words() }
 }
 
 fn task_busy(problem: &jig_domain_tasks::Problem) -> Rendered {

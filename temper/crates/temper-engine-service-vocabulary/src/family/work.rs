@@ -1,0 +1,120 @@
+//! The wire's starts, moves and ways (temper/docs/design/domain/ways/README.md, 11).
+use alloc::boxed::Box;
+use jig_domain_tasks::TemplateBudget;
+use skein_lib::{List, Wall};
+use temper_client_protocol_wire::v1::{self as w, Record};
+use temper_engine_domain as root;
+use temper_engine_domain::ways::WorkDeadline;
+use temper_engine_domain_forge as forge;
+
+pub(super) fn start(value: w::StartWork) -> root::StartWork {
+    let budget = match value.budget {
+        Some(w::WorkBudget::Amount(value)) => Some(TemplateBudget::Amount(value.amount)),
+        Some(w::WorkBudget::AsAllowed(value)) => Some(TemplateBudget::AsAllowed { cap: value.cap }),
+        None => None,
+    };
+    let deadline = match value.deadline {
+        Some(w::WorkDeadline::Named) => Some(WorkDeadline::Named),
+        Some(w::WorkDeadline::Span(value)) => Some(WorkDeadline::Span(value.span)),
+        Some(w::WorkDeadline::At(value)) => Some(WorkDeadline::At(Wall::from_nanos(value.at))),
+        Some(w::WorkDeadline::None) => Some(WorkDeadline::None),
+        None => None,
+    };
+    let approvals = match value.approvals {
+        Some(approvals) => {
+            let mut out = List::with_capacity(approvals.len());
+            for approval in &approvals {
+                let freshness = match approval.freshness {
+                    w::WorkFreshness::Exact => root::WorkFreshness::Exact,
+                    w::WorkFreshness::Clean => root::WorkFreshness::Clean,
+                };
+                out.push(root::WorkApproval { role: approval.role, people: approval.people, freshness })
+                    .expect("one approval per admitted value");
+            }
+            Some(out.into_boxed())
+        }
+        None => None,
+    };
+    root::StartWork {
+        project: value.project,
+        command: command(value.command),
+        way: value.way,
+        words: value.words,
+        repository: match value.repository {
+            Some(repository) => Some(forge::DraftRepository { owner: repository.owner, name: repository.name }),
+            None => None,
+        },
+        milestone: value.milestone,
+        after: value.after.into_boxed(),
+        values: root::ways::WorkValues {
+            budget,
+            deadline,
+            priority: value.priority,
+            llm: None,
+            ci: value.ci,
+            up_to_date: value.up_to_date,
+            approvals,
+        },
+        llm: match value.llm {
+            Some(value) => Some(root::WorkLlm { model: value.model, effort: value.effort, speed: value.speed }),
+            None => None,
+        },
+    }
+}
+
+fn command(command: w::Command) -> root::WorkCommand {
+    match command {
+        w::Command::Chat => root::WorkCommand::Chat,
+        w::Command::Change => root::WorkCommand::Change,
+        w::Command::Goal => root::WorkCommand::Goal,
+        w::Command::Milestone => root::WorkCommand::Milestone,
+    }
+}
+
+fn record_command(command: root::WorkCommand) -> w::Command {
+    match command {
+        root::WorkCommand::Chat => w::Command::Chat,
+        root::WorkCommand::Change => w::Command::Change,
+        root::WorkCommand::Goal => w::Command::Goal,
+        root::WorkCommand::Milestone => w::Command::Milestone,
+    }
+}
+
+pub(super) fn answer(value: forge::WorkOutcome, limits: &w::Limits) -> Option<w::Outcome> {
+    Some(match value {
+        forge::WorkOutcome::Started { task, way, source, ignored } => {
+            let mut lines = List::with_capacity(limits.started_ignored);
+            for line in ignored {
+                lines.push(line).ok()?;
+            }
+            w::Outcome::Started(w::Started { task, way, source, ignored: lines })
+        }
+        forge::WorkOutcome::Refused { words } => w::Outcome::WorkRefused(w::WorkRefused { words }),
+        forge::WorkOutcome::Unread => w::Outcome::Unread,
+        forge::WorkOutcome::Moved { revision } => w::Outcome::WorkMoved(w::WorkMoved { revision }),
+    })
+}
+
+pub(super) fn ways(value: root::WorkWays, limits: &w::Limits) -> Option<Box<[u8]>> {
+    let state = match value.state {
+        root::WorkWaysState::Own { revision, source } => w::WaysState::Own(w::OwnWays { revision, source }),
+        root::WorkWaysState::Stock => w::WaysState::Stock,
+        root::WorkWaysState::Unread => w::WaysState::Unread,
+    };
+    let mut offered = List::with_capacity(limits.ways_offered);
+    for row in value.offered {
+        offered
+            .push(w::OfferedWay {
+                name: row.name,
+                command: match row.command {
+                    Some(command) => Some(record_command(command)),
+                    None => None,
+                },
+                headline: row.headline,
+                line: row.line,
+                default: row.default,
+            })
+            .ok()?;
+    }
+    w::Ways { state, refused: value.refused, offered }.encode(limits).ok()
+}

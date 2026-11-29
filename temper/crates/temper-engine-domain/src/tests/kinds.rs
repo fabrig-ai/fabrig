@@ -451,12 +451,8 @@ fn a_forget_ask_erases_only_older_replaced_rows_in_the_roots_decision() {
     assert_eq!(domain.forge.setting(2, PROJECT, RULE), Some(&rule(true)));
 }
 
-fn at_connector_restore(declared: bool) -> (Domain, Env<RootLimits>) {
-    use jig_domain_core::{
-        settings::{Kind, KindScope},
-        start::{Action, Phase},
-    };
-    let limits = resume_fixture::limits();
+pub(super) fn connector_restore_config(limits: &RootLimits, declared: bool) -> crate::Config {
+    use jig_domain_core::settings::{Kind, KindScope};
     let mut config = resume_fixture::config(7);
     config.kinds_stock = Box::new([
         settings::Stock { kind: 1, scope: 0, number: RULE, value: rule(true) },
@@ -482,23 +478,23 @@ fn at_connector_restore(declared: bool) -> (Domain, Env<RootLimits>) {
             },
         ]);
     }
+    config
+}
+
+fn at_connector_restore(declared: bool) -> (Domain, Env<RootLimits>) {
+    use jig_domain_core::start::Phase;
+    let limits = resume_fixture::limits();
+    let config = connector_restore_config(&limits, declared);
     let mut domain = Domain::new(config, &limits).unwrap();
     let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits };
-    domain.start_wall = Some(env.wall);
-    domain.core_header_loaded = true;
-    domain.forge.restore_begin(env.wall);
-    let core_env = crate::limits::environment_core(&env);
-    let mut action = domain.engine.core_mut().start_begin(false, env.wall);
-    for _ in 0_u32..20 {
-        let mut out = Queue::uncapped();
-        action = match action {
-            Action::Step(Phase::RestoreConnector { connector: 0 }) => return (domain, env),
-            Action::Step(phase) => domain.engine.core_mut().start_done(&core_env, phase, &mut out),
-            Action::Commit(continuation) => domain.engine.core_mut().start_resume(&core_env, continuation, &mut out),
-            Action::Idle | Action::Refused(_) => panic!("start stopped before the forge restore"),
-        };
-    }
-    panic!("start did not reach the forge restore");
+    crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
+    resume_fixture::StartStore::new().advance(
+        &mut domain,
+        &env,
+        resume_fixture::Until::Phase(Phase::RestoreConnector { connector: 0 }),
+    );
+    assert_eq!(domain.start_phase(), Some(Phase::RestoreConnector { connector: 0 }));
+    (domain, env)
 }
 
 #[test]
@@ -507,21 +503,21 @@ fn a_start_gives_the_forge_its_defaults() {
     let (mut domain, env) = at_connector_restore(true);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     for (kind, value) in [(1, rule(true)), (3, charter(2))] {
-        crate::restart::restore_page_row(
-            &mut domain,
-            &env,
-            Record::Forge {
-                row: Box::new(forge::Stored::Setting(settings::SettingRow {
+        forge::step(
+            &mut domain.forge,
+            &crate::translate::environment_forge(&env),
+            forge::Event::Restore {
+                record: forge::Stored::Setting(settings::SettingRow {
                     key: settings::SettingKey { kind, scope: 0, number: 1, slot: settings::SettingSlot::Default },
                     edit: settings::Edit::Set(value),
-                })),
+                }),
             },
+            &mut Queue::uncapped(),
         );
-        crate::route::route_into(&mut domain, &env, &mut decision);
     }
     assert_eq!(domain.forge.setting(3, 0, 1), Some(&charter(2)), "the stored default reached the forge");
-    crate::restart::restore_connector_done(&mut domain);
-    assert_eq!(domain.engine.core().start_phase(), Some(Phase::RestoreConnector { connector: 0 }));
+    crate::route::forge_route::restore_page(&mut domain, &env, &mut decision, Box::new([]), None);
+    assert_eq!(domain.start_phase(), Some(Phase::RestoreConnector { connector: 0 }));
     let Some(Work::Connector(
         jig_domain_contract::Connector(0),
         jig_domain_contract::Up::Settings(jig_domain_contract::settings::Up::Defaults { defaults, dropped: _ }),
@@ -550,7 +546,13 @@ fn a_start_gives_the_forge_its_defaults() {
             },
         ]
     );
-    let Some(Work::StartDone(Phase::RestoreConnector { connector: 0 })) = domain.work.pop() else {
+    let Some(Work::Connector(
+        jig_domain_contract::Connector(0),
+        jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Done {
+            stage: forge::RestartStage::Restored,
+        }),
+    )) = domain.work.pop()
+    else {
         panic!("the forge restore completes after its defaults");
     };
     assert!(domain.work.is_empty());
@@ -586,11 +588,17 @@ fn save_settings_defaults_writes_the_forges_rows() {
 
 #[test]
 fn no_kinds_declared_gives_the_forge_defaults_without_a_core_event() {
-    use jig_domain_core::start::Phase;
-    let (mut domain, _) = at_connector_restore(false);
+    let (mut domain, env) = at_connector_restore(false);
     assert!(domain.kinds_stock.is_none(), "undeclared stock goes to the forge during construction");
-    crate::restart::restore_connector_done(&mut domain);
-    let Some(Work::StartDone(Phase::RestoreConnector { connector: 0 })) = domain.work.pop() else {
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::forge_route::restore_page(&mut domain, &env, &mut decision, Box::new([]), None);
+    let Some(Work::Connector(
+        jig_domain_contract::Connector(0),
+        jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Done {
+            stage: forge::RestartStage::Restored,
+        }),
+    )) = domain.work.pop()
+    else {
         panic!("the forge restore completes after its defaults");
     };
     assert!(domain.work.is_empty(), "no SettingsDefaults precedes the restore completion");
@@ -717,6 +725,17 @@ fn reader(role: Option<jig_domain_people::Role>) -> (Domain, Env<RootLimits>) {
     reader_in(role, jig_domain_people::DEPLOYMENT)
 }
 fn reader_in(role: Option<jig_domain_people::Role>, project: u32) -> (Domain, Env<RootLimits>) {
+    reader_with_identity(
+        role,
+        project,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    )
+}
+fn reader_with_identity(
+    role: Option<jig_domain_people::Role>,
+    project: u32,
+    key: jig_domain_people::IdentityKey,
+) -> (Domain, Env<RootLimits>) {
     use jig_domain_people as people;
     let (mut domain, env) = root();
     domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
@@ -726,11 +745,7 @@ fn reader_in(role: Option<jig_domain_people::Role>, project: u32) -> (Domain, En
     for record in [
         people::Stored::Person {
             number: 1,
-            identity: people::Identity {
-                key: people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
-                login: Box::new([]),
-                name: Box::new([]),
-            },
+            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
         },
         people::Stored::SignIn { number: READ_SIGN_IN, person: 1, expires: Wall::from_nanos(100) },
         people::Stored::Roles {
@@ -1523,6 +1538,11 @@ fn make_follow_owner_task(
             reply_to: READ_REPLY,
             creator: tasks::Party::Deployment { project },
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
                 number: 52,
                 project,
                 label,
@@ -1841,12 +1861,12 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
         domain.forge.restore_begin(env.wall);
         let key = settings::SettingKey { kind, scope, number, slot: settings::SettingSlot::Replaced(2) };
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        crate::restart::restore_page_row(
-            &mut domain,
-            &env,
-            Record::Forge { row: Box::new(forge::Stored::RefusedSetting(key)) },
+        forge::step(
+            &mut domain.forge,
+            &crate::translate::environment_forge(&env),
+            forge::Event::Restore { record: forge::Stored::RefusedSetting(key) },
+            &mut Queue::uncapped(),
         );
-        crate::route::route_into(&mut domain, &env, &mut decision);
         let before = domain.forge.setting(3, 0, 1).cloned();
         let current = domain.engine.core().current.newest();
         ask(
@@ -2028,6 +2048,80 @@ fn judge_landing_value(
     answer
 }
 #[test]
+fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
+    use forge::Mode::{Connected, Fake};
+    use jig_domain_people::Role::{Maintainer, Owner};
+    for (mode, role, writable, why) in [
+        (Connected, Owner, false, None),
+        (Connected, Maintainer, false, Some(b"forge.example".as_slice())),
+        (Connected, Owner, true, Some(b"second.example".as_slice())),
+        (Fake, Owner, true, Some(b"the playground's forge has no accounts".as_slice())),
+        (Fake, Owner, false, None),
+    ] {
+        let (mut owner, _) = reader_with_identity(Some(role), PROJECT, forge::user_key(1, 7));
+        let mut config = resume_fixture::config(7);
+        let first = config.forges.first().unwrap().clone();
+        let second = forge::Configured { number: 2, mode, ..first.clone() };
+        config.forges = Box::new([first, second]);
+        let (mut domain, env) = resume_fixture::root_with_config(config);
+        ::core::mem::swap(&mut domain.engine.core_mut().people, &mut owner.engine.core_mut().people);
+        domain.forge.restore_begin(env.wall);
+        for (number, host, push) in [(1, b"forge.example".as_slice(), true), (2, b"second.example", writable)] {
+            let mut repository = owned_repository(number);
+            repository.project = PROJECT;
+            repository.host = host.into();
+            repository.kinds.push = push;
+            forge::step(
+                &mut domain.forge,
+                &env.with(env.limits.forge),
+                forge::Event::Restore { record: forge::Stored::Repository(repository) },
+                &mut Queue::uncapped(),
+            );
+        }
+        let value = settings::Value::Landing(settings::ProjectLanding {
+            temper_dir_sign_off: true,
+            ..settings::ProjectLanding::default()
+        });
+        let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, value);
+        if let Some(reason) = why {
+            let connector::Judged::Refuse { why } = judged else {
+                panic!("an unsignable forge must refuse: {mode:?}, {role:?}")
+            };
+            assert!(why.starts_with(b"temper_dir_sign_off: "));
+            assert!(skein_lib::bytes::find(&why, reason).is_some(), "{why:?}");
+        } else {
+            let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
+        }
+        let judged = judge_landing_value(
+            &mut domain,
+            &env,
+            4,
+            PROJECT,
+            settings::Value::Landing(settings::ProjectLanding::default()),
+        );
+        let connector::Judged::Accept { .. } = judged else { panic!("off is good: {judged:?}") };
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        judge(
+            &mut domain,
+            &env,
+            &mut decision,
+            None,
+            Box::new([application::Edit::Remove, application::Edit::Reset].map(|edit| application::Item {
+                kind: 4,
+                scope: PROJECT,
+                number: 1,
+                edit,
+            })),
+        );
+        for judgement in &answer(&mut domain) {
+            if let connector::Judged::Refuse { why } = judgement {
+                panic!("removal and reset are good: {why:?}");
+            }
+        }
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    }
+}
+#[test]
 fn turn_settings_need_the_prepare_jobs_configured_capacity() {
     for (spec, result, field) in [
         (16_383, 4_096, Some(b"tasks.spec_bytes".as_slice())),
@@ -2171,7 +2265,7 @@ fn repair_proposals_check_the_deployments_charter_models_efforts_and_budget() {
         }
     }
 }
-fn start_with_repairs(landing: Option<settings::ProjectLanding>, spec: u32) -> (Domain, Env<RootLimits>) {
+fn start_with_landing(landing: Option<settings::ProjectLanding>, spec: u32) -> (Domain, Env<RootLimits>) {
     let mut limits = resume_fixture::limits();
     limits.tasks.spec_bytes = spec;
     limits.journal.transcript_bytes = limits.journal.transcript_bytes.max(65_536);
@@ -2202,7 +2296,7 @@ fn start_with_repairs(landing: Option<settings::ProjectLanding>, spec: u32) -> (
     assert_eq!(domain.start_stop(), None, "incomplete repairs never stop a start");
     (domain, env)
 }
-fn keep_repairs(domain: &mut Domain, env: &Env<RootLimits>, landing: settings::ProjectLanding) {
+fn keep_landing(domain: &mut Domain, env: &Env<RootLimits>, landing: settings::ProjectLanding) {
     let value = settings::SizedValue {
         size: settings::landing_record(&landing)
             .measure(&temper_client_protocol_wire::v1::CEILINGS)
@@ -2231,7 +2325,7 @@ fn a_start_resolves_repairs_or_keeps_the_first_incomplete_field_without_stopping
         let main = &mut goal.llm.as_mut().unwrap().main;
         main.model = model.into();
         main.speed = Some(b"fast".as_slice().into());
-        let (domain, _) = start_with_repairs(Some(landing.clone()), spec);
+        let (domain, _) = start_with_landing(Some(landing.clone()), spec);
         if let Some(expected) = expected {
             assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), expected);
         } else {
@@ -2244,8 +2338,20 @@ fn a_start_resolves_repairs_or_keeps_the_first_incomplete_field_without_stopping
         }
         assert_eq!(domain.forge.landing_settings(PROJECT), Some(&landing), "taken setting is kept even when off");
     }
-    let (domain, _) = start_with_repairs(None, 8_192);
+    let (domain, _) = start_with_landing(None, 8_192);
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
+}
+#[test]
+fn temper_dir_sign_off_is_taken_only_at_start() {
+    let off = settings::ProjectLanding::default();
+    let on = settings::ProjectLanding { temper_dir_sign_off: true, ..off.clone() };
+    let (mut domain, env) = start_with_landing(Some(off.clone()), 8_192);
+    keep_landing(&mut domain, &env, on.clone());
+    assert!(!domain.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    let (mut restarted, env) = start_with_landing(Some(on), 8_192);
+    assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    keep_landing(&mut restarted, &env, off);
+    assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
 }
 #[test]
 fn accepted_repair_settings_wait_for_the_next_start() {
@@ -2257,13 +2363,13 @@ fn accepted_repair_settings_wait_for_the_next_start() {
     else {
         panic!("whole repairs accepted")
     };
-    keep_repairs(&mut domain, &env, landing.clone());
+    keep_landing(&mut domain, &env, landing.clone());
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
-    let (mut domain, env) = start_with_repairs(Some(landing), 8_192);
+    let (mut domain, env) = start_with_landing(Some(landing), 8_192);
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap().goal.priority, 42);
     // Saving an off setting does not change this start's resolved repairs either.
-    keep_repairs(&mut domain, &env, settings::ProjectLanding::default());
+    keep_landing(&mut domain, &env, settings::ProjectLanding::default());
     domain.forge.project_repairs(PROJECT).expect("this start still holds its repairs");
-    let (domain, _) = start_with_repairs(Some(settings::ProjectLanding::default()), 8_192);
+    let (domain, _) = start_with_landing(Some(settings::ProjectLanding::default()), 8_192);
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
 }

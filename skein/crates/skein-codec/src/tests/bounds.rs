@@ -100,6 +100,15 @@ fn a_cycle_of_named_children_refuses_bounds() {
 }
 
 #[test]
+fn a_child_cannot_read_its_parents_local_nodes() {
+    const SHAPES: &[Declaration] = &[
+        Declaration { name: "Child", nodes: &[Node::Option { item: 0 }] },
+        Declaration { name: "Parent", nodes: &[Node::Scalar(2), Node::Named("Child")] },
+    ];
+    assert_eq!(declaration(SHAPES, &[], &[], "Parent"), None, "a child can see only its own earlier nodes");
+}
+
+#[test]
 fn family_takes_the_two_maxima_across_its_declarations() {
     const SHAPES: &[Declaration] = &[
         Declaration { name: "Fixed", nodes: &[Node::Scalar(8)] },

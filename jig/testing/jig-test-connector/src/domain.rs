@@ -198,7 +198,8 @@ pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &m
         | Event::ReleasePlan { .. }
         | Event::Released(_)
         | Event::StageEffect { .. }
-        | Event::WriterRead { .. } => {
+        | Event::WriterRead { .. }
+        | Event::RestoredPage { .. } => {
             unreachable!("contract inputs use the connector port")
         }
         Event::SettingsDefaults => crate::settings::defaults(domain, out),

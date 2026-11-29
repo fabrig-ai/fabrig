@@ -826,7 +826,8 @@ fn live_save(request: &Request) -> Option<crate::Key> {
     match record {
         crate::Stored::Live(row) => Some(crate::Key::Live(row.number)),
         crate::Stored::LiveCold { number, .. } => Some(crate::Key::LiveCold(*number)),
-        crate::Stored::Summary(_)
+        crate::Stored::Work(_)
+        | crate::Stored::Summary(_)
         | crate::Stored::Retention(_)
         | crate::Stored::Attempt(_)
         | crate::Stored::Hold(_)

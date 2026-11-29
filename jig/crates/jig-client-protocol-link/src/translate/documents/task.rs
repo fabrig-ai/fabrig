@@ -184,6 +184,14 @@ pub(crate) fn task_from_record(value: w::Task, limits: &Limits) -> Result<c::Tas
         None => None,
     };
     Ok(c::Task {
+        work: value.work,
+        recipe: value.recipe,
+        recipes: match value.recipes {
+            Some(recipes) => {
+                Some(c::WorkRecipes { name: recipes.name, source: recipes.source, revision: recipes.revision })
+            }
+            None => None,
+        },
         tasks_left: value.tasks_left,
         concluded: match &value.concluded {
             Some(value) => Some(client::concluded_to_domain(value.clone())),

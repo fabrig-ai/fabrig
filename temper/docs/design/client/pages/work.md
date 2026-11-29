@@ -304,8 +304,8 @@
   - **A landed row:** its landing's time in the mono face, in the clock
     form; then a goal's row its goal's title, its row's `goal`'s title,
     else its change's title (a goal's
-    landing takes the goal's title as its words, `../../domain/forge/branches.md`,
-    2), a link to the goal's `Task`; a change's row its change's title, a
+    landing takes the goal's title as its words, `../../domain/forge/branches-closer.md`,
+    1), a link to the goal's `Task`; a change's row its change's title, a
     link to its change's `Task`; then " · signed by NAMES", in the
     byline's style, while the `landed_default` row the row was made from
     kept sign-offs, a goal's row its newest landing's (*Who signed*);
@@ -499,10 +499,12 @@
   its requester, is never a way (`../../domain/milestones.md`, section 10), and
   every part that picks a way, the start sheet, the forge's default way,
   the engine's start of a goal and a row's way, takes the same rule.
-  Template `goal`: "Task by task", "The same plan; each task lands on its own
-  once checked." Template `goal for a draft`: "Plan, tasks, land whole", "A plan
-  from the draft, its tasks on a goal branch, landed as one change once all are
-  checked." Any other: its own name, no line. The filter's and the page's
+  A way's words go by its template's name, never its shown words, which a
+  deployment may set (`../../protocol/configuration/stock-settings.md`, 1,
+  *The stock's names*): template `goal`: "Task by task", "The same plan; each
+  task lands on its own once checked." Template `draft-goal`: "Plan, tasks,
+  land whole", "A plan, its tasks on a goal branch, landed as one change once
+  all are checked." Any other: its shown name, no line. The filter's and the page's
   words are drawn in the terminal as a page of its own, heading, filters as
   numbered buttons, a row a numbered link with its state and headline.
 

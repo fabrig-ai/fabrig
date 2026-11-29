@@ -24,6 +24,7 @@ pub(crate) fn control(
                     task: Some(target),
                     why: tasks::Refusal::Busy,
                     blocked_by: None,
+                    recipe: None,
                     capacity: None,
                 }),
             );

@@ -11,6 +11,7 @@ use jig_domain_contract::parts;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 
+#[expect(clippy::too_many_lines, reason = "one exhaustive route for the engine’s immediate outputs")]
 pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, now: core::Now) {
     match now {
         core::Now::PartBusy { key } => {
@@ -92,8 +93,19 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         core::Now::NoteBusy { to, key: _ } => {
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
+        core::Now::RecipesMoved { root, result } => super::work::moved(domain, env, decision, root, result),
+        core::Now::ProjectChartersRefused { project, revision, fault } => {
+            super::diagnostics::emit(
+                domain,
+                crate::Fact::ProjectCharters(crate::ProjectChartersDiagnostic {
+                    project,
+                    revision,
+                    fault: crate::ProjectChartersFault::Refused(fault),
+                }),
+            );
+        }
         core::Now::RestoreRefused => {
-            domain.stop_core();
+            unreachable!("the engine port reports start refusals with their failure");
         }
         core::Now::Account(request) => {
             assert!(super::now(domain, Request::Account(request)), "admitted account output fits the door");
@@ -235,6 +247,7 @@ fn keep_workspace(
     }
     let token = domain.hub_link.fresh();
     let items = parts::Items {
+        guide_limit: u32::try_from(workspace.workspace.repositories.len()).expect("bounded workspace"),
         token,
         size: workspace.size,
         writes: ::core::mem::replace(&mut workspace.writes, Box::new([])),

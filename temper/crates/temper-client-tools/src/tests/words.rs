@@ -56,6 +56,9 @@ fn every_shown_is_in_the_vocabulary() {
                         == if argument.kind == Kind::Literal { b"TIME".as_slice() } else { b"CONDITION".as_slice() }
                 } else if let Kind::Word { set } = argument.kind {
                     argument.shown == set.join(&b'|')
+                        || (argument.name == b"reason"
+                            && argument.shown == b"REASON"
+                            && set == settings_form::view::REASON_NAMES)
                 } else {
                     PLACEHOLDERS.contains(&argument.shown) || {
                         let pair: Vec<_> = argument.shown.split(|byte| *byte == b'/').collect();
@@ -216,6 +219,10 @@ fn help_lists_groups_then_a_group_then_a_tool() {
         (&["help", "task"], "help_task"),
         (&["help", "goal"], "help_goal"),
         (&["help", "milestone"], "help_milestone"),
+        (&["help", "way", "copy"], "help_way_copy"),
+        (&["help", "way", "list"], "help_way_list"),
+        (&["help", "way", "update"], "help_way_update"),
+        (&["help", "change", "start"], "help_change_start"),
         (&["help", "worker"], "help_worker"),
         (&["help", "task", "show"], "help_task_show"),
         (&["help", "me"], "help_me"),

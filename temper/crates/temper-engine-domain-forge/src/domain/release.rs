@@ -265,7 +265,7 @@ fn outputs(
         let request = writes.pop().expect("counted retirement outputs");
         match request {
             Request::Erase { key } => erase(groups, key),
-            Request::Save { .. } => {
+            Request::Save { .. } | Request::SaveTemperRevision { .. } => {
                 if keep_saves {
                     saves = saves.checked_add(1).expect("bounded saves");
                     emit(out, request);
@@ -349,7 +349,6 @@ fn outputs(
             | Request::Drift { .. }
             | Request::Call { .. }
             | Request::Read { .. }
-            | Request::RestartDone { .. }
             | Request::Replace { .. }
             | Request::LinkDisagreed { .. }
             | Request::ConversionAskDropped { .. }
@@ -541,6 +540,7 @@ fn applications(d: &mut Domain, repository: Repository, groups: &mut Queue<Box<[
             | crate::ApplicationOutcome::Follow(_)
             | crate::ApplicationOutcome::Opened { .. }
             | crate::ApplicationOutcome::OpenRefused(_)
+            | crate::ApplicationOutcome::Work(_)
             | crate::ApplicationOutcome::MakeRefused(_) => false,
         } {
             erase(groups, Key::Application(key.raw()));
@@ -722,6 +722,7 @@ pub(super) fn retire(d: &mut Domain, repository: Repository) {
     crate::brief_document::release_repository(d, repository);
     crate::held::release_repository(d, repository);
     crate::workflows::release_repository(d, repository);
+    crate::temper_revision::retire(d, repository);
     crate::closer::release_repository(d, repository);
     crate::follows::release_repository(d, repository);
 }

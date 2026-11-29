@@ -211,6 +211,7 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
         | root::Request::Ready
         | root::Request::Record { .. }
         | root::Request::Kept { .. }
+        | root::Request::WaitingForWays { .. }
         | root::Request::Progress { .. }
         | root::Request::Printed { .. }
         | root::Request::Fact { .. } => return None,

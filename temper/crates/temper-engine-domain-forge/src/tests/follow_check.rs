@@ -409,6 +409,7 @@ fn a_follow_workflow_judges_the_train_prefix_on_its_landing_branch() {
         head: fixtures::HEAD,
         ready_since: env().wall,
         target: c::Judgement {
+            rule_paths: None,
             landing: 61,
             round: 1,
             pull: 2,

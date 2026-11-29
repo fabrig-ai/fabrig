@@ -11,7 +11,7 @@ pub(super) fn encode(token: u64, until: Wall, outcome: &d::ApplicationOutcome) -
     w::Application {
         token,
         until: until.as_nanos(),
-        outcome: crate::generated::store::application_outcome_to_record(outcome),
+        outcome: crate::generated::store::application_outcome_to_record(outcome).expect(FITS),
     }
 }
 pub(super) fn decode(value: w::Application, bounds: &Bounds) -> Result<d::Stored, Undecodable> {

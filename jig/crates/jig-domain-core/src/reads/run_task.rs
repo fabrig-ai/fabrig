@@ -245,7 +245,9 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
             }
             answer(to, key, Err(tasks::Refusal::Reference))
         }
-        engine_store::Answer::Rows(engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. })
+        engine_store::Answer::Rows(
+            engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
+        )
         | engine_store::Answer::Cut { .. }
         | engine_store::Answer::Failed(
             engine_store::Failure::Busy
@@ -968,6 +970,11 @@ mod tests {
     fn report_delegate(core: &mut Core, limits: &Limits, number: u64, requester: u64, contract: tasks::Contract) {
         let source = core.tasks.task(DELEGATE_TEMPLATE).expect("delegate template");
         let new = tasks::New {
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
+            charter: None,
+            charter_scope: tasks::CharterScope::Project,
             number,
             project: source.project,
             executor: source.executor,
@@ -1010,6 +1017,7 @@ mod tests {
         for event in [
             tasks::Event::Prepare { reply_to: to(), task },
             tasks::Event::Claim {
+                sources: None,
                 fresh: None,
                 session_end: None,
                 offered: jig_domain_tasks::Reasons::ALL,

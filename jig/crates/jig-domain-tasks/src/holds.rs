@@ -444,6 +444,7 @@ pub(crate) fn check_batch(domain: &Domain, limits: &Limits, creator: Party, batc
                         return Err(Problem {
                             task: Some(new.number),
                             why: Refusal::HoldTaken,
+                            recipe: None,
                             capacity: None,
                             blocked_by: match occupied {
                                 Some(owner) => Some(Box::new([owner])),

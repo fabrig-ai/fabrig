@@ -7,14 +7,28 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_people as people;
 use skein_forge::api;
-use skein_lib::{Duration, Env, List, Map, Queue, Token, Wall};
+use skein_lib::{Decimal, Duration, Env, List, Map, Queue, Token, Wall, bytes};
+
+/// The description retained for a way's creation before jig supplies the task number.
+#[derive(Hash, Debug)]
+pub struct WorkDescription {
+    pub way: Box<[u8]>,
+    pub source: Box<[u8]>,
+    pub ignored: Box<[Box<[u8]>]>,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) enum Opening {
+    Change,
+    Work(WorkDescription),
+}
 
 #[derive(Hash, Debug)]
 pub(crate) struct Pending {
     pub(crate) token: Token,
     pub(crate) retention: Duration,
     pub(crate) observed: Option<ApplicationOutcome>,
-    pub(crate) opening: bool,
+    pub(crate) opening: Option<Opening>,
 }
 
 #[derive(Hash, Debug)]
@@ -67,13 +81,43 @@ impl Domain {
         if !room(self, env, request, out) {
             return false;
         }
-        let pending = Pending { token, retention, observed: None, opening: true };
+        let pending = Pending { token, retention, observed: None, opening: Some(Opening::Change) };
         if let Some(outcome) = outcome {
             finish(self, env, request, pending, outcome, out);
             return false;
         }
         self.application.pending.insert(request, pending).expect("reserved opening flight");
         true
+    }
+
+    /// Reserve the retained answer before sending a way's creation part to jig.
+    pub fn work_creation(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        description: WorkDescription,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        if !self.opening(env, request, token, retention, None, out) {
+            return false;
+        }
+        self.application.pending.get_mut(&request).expect("reserved creation").opening =
+            Some(Opening::Work(description));
+        true
+    }
+
+    /// Finish a reserved move when jig has judged its replacement.
+    pub fn work_moved(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        outcome: crate::WorkOutcome,
+        out: &mut Queue<Request>,
+    ) {
+        let pending = self.application.pending.remove(&request).expect("reserved move");
+        finish(self, env, request, pending, ApplicationOutcome::Work(outcome), out);
     }
 
     /// The repository located for this core-admitted application.
@@ -108,7 +152,7 @@ pub(crate) fn start(
     if !room(d, env, request, out) {
         return;
     }
-    let pending = Pending { token, retention, observed: None, opening: false };
+    let pending = Pending { token, retention, observed: None, opening: None };
     if !d.identities.contains_key(&adoption.forge) && !d.writers.contains_key(&adoption.forge) {
         return finish(d, env, request, pending, ApplicationOutcome::ForgeRefused(AdoptionRefusal::NoSuchForge), out);
     }
@@ -236,11 +280,29 @@ pub(crate) fn answered(
     out: &mut Queue<Request>,
 ) {
     let Some(mut pending) = d.application.pending.remove(&request) else { return };
-    if pending.opening {
+    if let Some(opening) = pending.opening.take() {
         if let people::Outcome::Created { first, .. } = outcome {
-            finish(d, env, request, pending, ApplicationOutcome::Opened { task: first }, out);
+            let answer = match opening {
+                Opening::Change => ApplicationOutcome::Opened { task: first },
+                Opening::Work(WorkDescription { way, source, ignored }) => {
+                    ApplicationOutcome::Work(crate::WorkOutcome::Started { task: first, way, source, ignored })
+                }
+            };
+            finish(d, env, request, pending, answer, out);
         } else if let people::Outcome::Refused(why) = outcome {
-            finish(d, env, request, pending, ApplicationOutcome::CoreRefused(why), out);
+            let answer = if let (Opening::Work(_), people::Refusal::Dependency { dependency, how }) = (&opening, &why) {
+                // Jig's dependency refusal words (jig/docs/design/client/domain/contract/answers.md, 1).
+                let (prefix, ending): (&[u8], &[u8]) = match how {
+                    people::DependencyStatus::Done => (b"T", b" is done"),
+                    people::DependencyStatus::Failed => (b"dependency T", b" failed"),
+                    people::DependencyStatus::Cancelled => (b"dependency T", b" was cancelled"),
+                };
+                let words = bytes::concat(&[prefix, Decimal::of(*dependency).as_bytes(), ending]);
+                ApplicationOutcome::Work(crate::WorkOutcome::Refused { words })
+            } else {
+                ApplicationOutcome::CoreRefused(why)
+            };
+            finish(d, env, request, pending, answer, out);
         } else if let people::Outcome::Again(why) = outcome {
             again(request, why, out);
         } else {
@@ -665,6 +727,13 @@ fn finish_adoption(
     stored.contexts = contexts.into_boxed();
     let changed = d.repository(row.provider) != Some(&stored);
     if changed || row.role != Role::Context {
+        let was_home = match d.repository(row.provider) {
+            Some(previous) => previous.home,
+            None => false,
+        };
+        if row.home || (was_home && !stored.home) {
+            crate::temper_revision::provisional(d, row.provider, owner);
+        }
         d.repositories.insert(row.provider, Box::new(stored.clone())).expect("adoption capacity checked");
         d.tier_ops.dirty |= !crate::tiers::configured_all(d, row.provider).is_empty();
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Repository(stored) });
@@ -757,6 +826,7 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
     crate::follows::erase_project(d, project, out_project);
     crate::dismissed::erase_project(d, project, out_project);
     crate::status::erase_project(d, project, out_project);
+    crate::temper_revision::erase_project(d, project, out_project);
     crate::away::erase_project(d, project, out_project);
     crate::findings::erase_project(d, project, out_project);
     crate::drafts::erase_project(d, project, out_project);
@@ -863,6 +933,7 @@ pub(crate) fn retire_repository(d: &mut Domain, repository: api::Repository) {
             Some(
                 ApplicationOutcome::Opened { .. }
                 | ApplicationOutcome::OpenRefused(_)
+                | ApplicationOutcome::Work(_)
                 | ApplicationOutcome::CoreRefused(_)
                 | ApplicationOutcome::ForgeRefused(_)
                 | ApplicationOutcome::MakeKept

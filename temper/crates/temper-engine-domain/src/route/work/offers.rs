@@ -1,0 +1,42 @@
+//! Read the last good home revision and pass it to the way catalog.
+use super::{Command, Domain, Refusal};
+use crate::WorkWays;
+use skein_lib::Decimal;
+use temper_engine_domain_ways::work::offers::{self, Catalog};
+use temper_protocol_temper_dir::Way;
+
+pub(super) fn catalog(domain: &Domain, project: u32) -> Result<Catalog<'_>, Refusal> {
+    offers::catalog(domain.forge.home(project), domain.forge.temper_revision(project))
+}
+
+pub(super) fn select(
+    domain: &Domain,
+    project: u32,
+    catalog: &Catalog<'_>,
+    wanted: Option<&[u8]>,
+    command: Command,
+) -> Result<Way, Refusal> {
+    let digits = Decimal::of(u64::from(project));
+    let project = match domain.engine.core().project_name(project) {
+        Some(name) => name.as_bytes(),
+        None => digits.as_bytes(),
+    };
+    offers::select(project, catalog, wanted, command)
+}
+
+pub(in crate::route) fn ways(domain: &Domain, project: u32) -> WorkWays {
+    let mut refused = None;
+    if domain.forge.home(project).is_some()
+        && let Some(row) = domain.forge.temper_revision(project)
+        && let Some(last) = &row.refused
+    {
+        refused = Some(last.words.clone());
+    }
+    offers::offerings(
+        catalog(domain, project),
+        refused,
+        skein_lib::usize_of(temper_client_protocol_wire::v1::CEILINGS.ways_refused_some),
+    )
+}
+
+pub(super) use offers::{WAYS_TOML, fault_words, file};

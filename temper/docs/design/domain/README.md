@@ -112,6 +112,9 @@ all. Then temper's:
 10. **milestones.md:** a milestone, a set of goals on jig's gathering:
     its template and identity, its goals asking its maker, its totals
     and the forge's row of it, and the status agent's milestones.
+11. **ways/README.md:** a piece of work's way: its start, values in four
+    layers, its resolution to the work's recipes, the work's own rule
+    and classes, and running work keeping its way.
 
 ## 2. Structure
 

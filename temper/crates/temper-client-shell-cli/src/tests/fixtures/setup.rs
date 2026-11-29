@@ -70,6 +70,8 @@ impl Frame {
             | f::Request::AddDevice(_)
             | f::Request::RemoveDevice(_)
             | f::Request::Checkpoint
+            | f::Request::StartWork(_)
+            | f::Request::MoveWork(_)
             | f::Request::DismissMaking(_) => return false,
         };
         let answer = f::Answer { outcome };

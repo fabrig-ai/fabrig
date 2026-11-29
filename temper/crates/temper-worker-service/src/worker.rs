@@ -42,6 +42,7 @@ pub struct WorkerRuntime {
 pub(crate) const WORKER_PATH_BYTES: usize = 4096;
 /// smith-host-protocol's `Process::new` caps `channel_below` at 16 entries.
 const PROCESS_CHANNEL_REQUESTS: u32 = 16;
+const HOOK_CONFIG_READER: &[u8] = b"temper-worker";
 #[derive(Debug)]
 pub struct Worker {
     pub(super) root: root::Domain,
@@ -1070,6 +1071,10 @@ impl Worker {
             root::Request::Encode { owner, value } => {
                 let encoded = worker_route::encode(value, &self.agent);
                 root::step(&mut self.root, &self.env, root::Event::Encoded { owner, encoded }, &mut self.out);
+            }
+            root::Request::EncodeGuides { owner, guides } => {
+                let bytes = translate::guides(guides);
+                root::step(&mut self.root, &self.env, root::Event::EncodedGuides { owner, bytes }, &mut self.out);
             }
             root::Request::Fact { owner, body } => {
                 let activity = worker_route::activity(&body, &self.agent.limits);

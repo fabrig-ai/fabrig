@@ -2299,9 +2299,47 @@ pub fn history_line_to_record(value: &jig_domain_core_vocabulary::documents::His
 }
 
 #[must_use]
-pub fn attempt_line_to_record(value: &jig_domain_core_vocabulary::documents::AttemptLine) -> jig_client_protocol_wire::v44::AttemptLine {
-    let jig_domain_core_vocabulary::documents::AttemptLine { task: field_000000, attempt: field_000001, claimed: field_000002, started: field_000003, ended: field_000004, end: field_000005, phases: field_000006 } = value;
-    jig_client_protocol_wire::v44::AttemptLine {
+pub fn guide_to_record(value: &jig_domain_tasks::Guide) -> jig_client_protocol_wire::v44::Guide {
+    let jig_domain_tasks::Guide { workspace: field_000000, commit: field_000001, path: field_000002, digest: field_000003, bytes: field_000004, whole: field_000005 } = value;
+    jig_client_protocol_wire::v44::Guide {
+        workspace: skein_codec::convert::text_to_record(field_000000),
+        commit: skein_codec::convert::text_to_record(field_000001),
+        path: skein_codec::convert::text_to_record(field_000002),
+        digest: *field_000003,
+        bytes: *field_000004,
+        whole: *field_000005
+    }
+}
+
+pub fn run_sources_to_record(value: &jig_domain_tasks::RunSources) -> Result<jig_client_protocol_wire::v44::RunSources, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_tasks::RunSources { build: field_000000, settings: field_000001, charters: field_000002, source: field_000003, guides: field_000004 } = value;
+    Ok(jig_client_protocol_wire::v44::RunSources {
+        build: skein_codec::convert::text_to_record(field_000000),
+        settings: *field_000001,
+        charters: *field_000002,
+        source: field_000003.clone(),
+        guides: match field_000004 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(jig_client_protocol_wire::v44::paths::RUN_SOURCES_GUIDES.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = guide_to_record(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+pub fn attempt_line_to_record(value: &jig_domain_core_vocabulary::documents::AttemptLine) -> Result<jig_client_protocol_wire::v44::AttemptLine, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::documents::AttemptLine { task: field_000000, attempt: field_000001, claimed: field_000002, started: field_000003, ended: field_000004, end: field_000005, phases: field_000006, sources: field_000007 } = value;
+    Ok(jig_client_protocol_wire::v44::AttemptLine {
         task: *field_000000,
         attempt: *field_000001,
         claimed: match field_000002 {
@@ -2338,8 +2376,15 @@ pub fn attempt_line_to_record(value: &jig_domain_core_vocabulary::documents::Att
                 Some(converted)
             }
             None => None,
+        },
+        sources: match field_000007 {
+            Some(item) => {
+                let converted = run_sources_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
         }
-    }
+    })
 }
 
 pub fn hold_line_to_record(value: &jig_domain_core_vocabulary::documents::HoldLine, context: &(&[crate::Model] , &jig_client_protocol_wire::Limits)) -> Result<jig_client_protocol_wire::v44::HoldLine, jig_client_protocol_wire::v44::Problem> {
@@ -2585,67 +2630,6 @@ pub fn job_short_to_record(value: &jig_domain_fleet::JobShort) -> jig_client_pro
 }
 
 #[must_use]
-pub fn job_why_to_record(value: &jig_domain_core_vocabulary::documents::JobWhy) -> jig_client_protocol_wire::v44::JobWhy {
-    match value {
-        jig_domain_core_vocabulary::documents::JobWhy::Short(held) => jig_client_protocol_wire::v44::JobWhy::Short(jig_client_protocol_wire::v44::JobWhyShort { why: job_short_to_record(held) }),
-        jig_domain_core_vocabulary::documents::JobWhy::Untranslated => jig_client_protocol_wire::v44::JobWhy::Untranslated,
-    }
-}
-
-#[must_use]
-pub fn task_wait_refused_to_record(value: &jig_domain_core_vocabulary::documents::TaskWaitRefused) -> jig_client_protocol_wire::v44::TaskWaitRefused {
-    match value {
-        jig_domain_core_vocabulary::documents::TaskWaitRefused::Hello { kind: field_000000, at: field_000001, why: field_000002, figures: field_000003 } => jig_client_protocol_wire::v44::TaskWaitRefused::Hello(jig_client_protocol_wire::v44::TaskWaitHello {
-            kind: host_kind_to_record(field_000000),
-            at: skein_codec::convert::wall_to_record(field_000001),
-            why: hello_refusal_to_record(field_000002),
-            figures: match field_000003 {
-                Some(item) => {
-                    let converted = shortfall_figures_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            }
-        }),
-        jig_domain_core_vocabulary::documents::TaskWaitRefused::Bounds { kind: field_000000, why: field_000001, figures: field_000002 } => jig_client_protocol_wire::v44::TaskWaitRefused::Bounds(jig_client_protocol_wire::v44::TaskWaitBounds {
-            kind: host_kind_to_record(field_000000),
-            why: match field_000001 {
-                Some(item) => {
-                    let converted = agent_shortfall_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            },
-            figures: match field_000002 {
-                Some(item) => {
-                    let converted = shortfall_figures_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            }
-        }),
-        jig_domain_core_vocabulary::documents::TaskWaitRefused::Job { worker: field_000000, kind: field_000001, why: field_000002, figures: field_000003 } => jig_client_protocol_wire::v44::TaskWaitRefused::Job(jig_client_protocol_wire::v44::TaskWaitJob {
-            worker: match field_000000 {
-                Some(item) => {
-                    let converted = *item;
-                    Some(converted)
-                }
-                None => None,
-            },
-            kind: *field_000001,
-            why: job_why_to_record(field_000002),
-            figures: match field_000003 {
-                Some(item) => {
-                    let converted = shortfall_figures_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            }
-        }),
-    }
-}
-
-#[must_use]
 pub fn task_run_wait_to_record(value: &jig_domain_core_vocabulary::documents::TaskRunWait) -> jig_client_protocol_wire::v44::TaskRunWait {
     match value {
         jig_domain_core_vocabulary::documents::TaskRunWait::Account { account: field_000000, source: field_000001, why: field_000002 } => jig_client_protocol_wire::v44::TaskRunWait::Account(jig_client_protocol_wire::v44::TaskWaitAccount {
@@ -2667,7 +2651,7 @@ pub fn task_run_wait_to_record(value: &jig_domain_core_vocabulary::documents::Ta
         }),
         jig_domain_core_vocabulary::documents::TaskRunWait::Credential => jig_client_protocol_wire::v44::TaskRunWait::Credential,
         jig_domain_core_vocabulary::documents::TaskRunWait::Host => jig_client_protocol_wire::v44::TaskRunWait::Host,
-        jig_domain_core_vocabulary::documents::TaskRunWait::Refused(held) => jig_client_protocol_wire::v44::TaskRunWait::Refused(jig_client_protocol_wire::v44::TaskRunWaitRefused { value: task_wait_refused_to_record(held) }),
+        jig_domain_core_vocabulary::documents::TaskRunWait::Refused(held) => jig_client_protocol_wire::v44::TaskRunWait::Refused(jig_client_protocol_wire::v44::TaskRunWaitRefused { value: crate::translate::client::task_wait_refused_to_record(held) }),
         jig_domain_core_vocabulary::documents::TaskRunWait::Worker { worker: field_000000, until: field_000001 } => jig_client_protocol_wire::v44::TaskRunWait::Worker(jig_client_protocol_wire::v44::TaskWaitWorker {
             worker: *field_000000,
             until: skein_codec::convert::wall_to_record(field_000001)
@@ -5439,8 +5423,29 @@ pub fn sized_edit_to_record(value: &jig_domain_core_vocabulary::settings::applic
     }
 }
 
+pub fn project_charter_document_to_record(value: &jig_domain_core_vocabulary::reads::ProjectCharterDocument) -> Result<jig_client_protocol_wire::v44::ProjectCharterDocument, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::reads::ProjectCharterDocument { name: field_000000, revision: field_000001, source: field_000002, settings: field_000003, instructions: field_000004, parts: field_000005 } = value;
+    Ok(jig_client_protocol_wire::v44::ProjectCharterDocument {
+        name: field_000000.clone(),
+        revision: *field_000001,
+        source: field_000002.clone(),
+        settings: field_000003.clone(),
+        instructions: field_000004.clone(),
+        parts: {
+            let source = field_000005;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(jig_client_protocol_wire::v44::paths::PROJECT_CHARTER_DOCUMENT_PARTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = charter_part_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 pub fn setting_document_to_record(value: &jig_domain_core_vocabulary::reads::SettingDocument, context: &(&[crate::Model] , &jig_client_protocol_wire::Limits)) -> Result<jig_client_protocol_wire::v44::SettingDocument, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_core_vocabulary::reads::SettingDocument { setting: field_000000, revision: field_000001, value: field_000002, application: field_000003, proposed: field_000004, overlay: field_000005 } = value;
+    let jig_domain_core_vocabulary::reads::SettingDocument { setting: field_000000, revision: field_000001, value: field_000002, application: field_000003, proposed: field_000004, overlay: field_000005, project: field_000006 } = value;
     Ok(jig_client_protocol_wire::v44::SettingDocument {
         setting: setting_to_record(field_000000),
         revision: *field_000001,
@@ -5468,6 +5473,13 @@ pub fn setting_document_to_record(value: &jig_domain_core_vocabulary::reads::Set
         overlay: match field_000005 {
             Some(item) => {
                 let converted = overlay_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        project: match field_000006 {
+            Some(item) => {
+                let converted = project_charter_document_to_record(item)?;
                 Some(converted)
             }
             None => None,

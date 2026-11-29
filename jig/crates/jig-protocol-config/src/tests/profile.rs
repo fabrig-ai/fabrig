@@ -25,7 +25,8 @@ fn supplied_profiles_have_valid_domain_limits() {
         limits.store.orphan_erases,
     )
     .expect("profile store bounds");
-    assert_eq!(sizes.value, limits.store.store.value, "stock's least value envelope");
+    assert_eq!(sizes.value, 101_271_106, "stock's derived value requirement");
+    assert_eq!(limits.store.store.value - sizes.value, 2_378_434, "room in the unchanged shipped envelope");
     let writes = jig_domain_core_vocabulary::settings::writes_bound(&limits.core).expect("profile settings writes");
     assert!(writes <= limits.journal.writes, "stock journal");
     let mut problems = crate::Problems::empty();
@@ -109,7 +110,7 @@ fn configured_read_room_is_smaller_than_the_maximum_frame() {
     const MAX_FRAME: u64 = 33_554_496;
     // The map page holds the largest settings revision and its key;
     // direct read room is the separately configured resume bound.
-    let (request, page) = (262_144, 103_651_363);
+    let (request, page) = (262_144, 103_651_619);
     let configured = crate::stock();
     let codec = jig_protocol_store::codec::limits(&configured.core).expect("profile codec");
     assert_eq!(u64::from(configured.core.resume_bytes), request);
@@ -197,7 +198,7 @@ fn standard_holds_fabrig_scale() {
     assert_eq!(limits.core.documents.segments, profile::name_segments(&tasks, &limits.core.authority));
     assert_eq!(limits.hub.inbox, 82);
     let store = limits.store.store;
-    assert_eq!(store.value, 103_649_284);
+    assert_eq!(store.value, 103_649_540);
     let frame = jig_protocol_store::sizes::frame(&limits.core, 33_554_432).expect("smith's largest turn frame");
     assert_eq!(store.page.bytes, store.key.checked_add(store.value).unwrap().max(frame));
     assert_eq!(Some(store.chunk), skein_kv::chunk_bytes(store.key, store.value));

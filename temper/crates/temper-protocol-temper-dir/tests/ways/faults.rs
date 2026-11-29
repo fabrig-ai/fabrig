@@ -1,0 +1,388 @@
+use super::*;
+use core::fmt::Write as _;
+
+fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
+    let (reading, _) = tree.read(FILE_BYTES);
+    let verdict = reading.judge(Home::Here, &deployment());
+    let (path, line, why) = wanted;
+    assert_eq!(
+        verdict.faults.as_ref(),
+        [Fault { path: path.as_bytes().into(), line, why: why.as_bytes().into() }],
+        "{path}:{line}: {why}"
+    );
+    assert_eq!(verdict.more, 0);
+}
+
+#[test]
+fn way_file_faults_pin_the_member_and_its_line() {
+    // Append one faulty member to an otherwise complete agent recipe.
+    let cases = [
+        ("gathers = 'build'", "`gathers`: only a gathering gathers; `build` is an agent"),
+        ("labels = ['approve']", "`labels`: only a person's verdict names labels; `build` is an agent"),
+        ("lands = 'whole'", "`lands`: only an agent holding a branch lands; `build` is an agent"),
+        ("into = 'base'", "`into`: only a change or an agent holding a branch has this member; `build` is an agent"),
+        ("gates = []", "`gates`: only a change or an agent holding a branch has this member; `build` is an agent"),
+        ("landing = {}", "`landing`: only a change or an agent holding a branch has this member; `build` is an agent"),
+        ("producer = 'build'", "`producer`: only a change has this member; `build` is an agent"),
+        ("questions = 'up'", "`questions`: only a change has this member; `build` is an agent"),
+        ("holds = true", "`holds`: `[]` or `[\"branch\"]`"),
+        ("budget = '1.25'", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
+        ("wakes = 'words'", "`wakes`: an array of distinct wake names: results, questions, news, words or timers"),
+        ("holds = ['copy']", "`holds`: this temper-engine reads no copy holding in a way"),
+        ("holds = ['branch', 'branch']", "`holds`: `[]` or `[\"branch\"]`"),
+        ("offers = 'build'", "`offers`: this temper-engine reads no `offers` in a way"),
+        ("lens = 'diff'", "`lens`: this temper-engine reads no gate lens in a way"),
+        ("advisory = true", "`advisory`: this temper-engine reads no advisory gate in a way"),
+        ("freshness = 'clean'", "`freshness`: this temper-engine reads no gate freshness in a way"),
+        ("share = true", "`share`: this temper-engine reads no `share` in a way"),
+        ("catch_up = true", "`catch_up`: this temper-engine reads no `catch_up` in a way"),
+        ("bogus = true", "unknown key `bogus`"),
+        ("conversation = 'yes'", "`conversation`: a boolean"),
+        ("tracked = 4", "`tracked`: a boolean"),
+        ("deadline = 59", "`deadline`: whole seconds from 60 to 31,536,000"),
+        ("deadline = 31536001", "`deadline`: whole seconds from 60 to 31,536,000"),
+        ("priority = 4294967296", "`priority`: a whole number from 0 to 4,294,967,295"),
+        ("budget = -1", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
+        ("budget = 1.005", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
+        ("budget = 184467440737095517", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
+        ("wakes = ['words', 'words']", "`wakes` names `words` twice"),
+        ("wakes = ['memo']", "`wakes`: an array of distinct wake names: results, questions, news, words or timers"),
+        ("delegates = { build = { at_most = 4294967296 } }", "`at_most`: a whole number from 0 to 4,294,967,295"),
+        ("delegates = { build = { atmost = 1 } }", "unknown key `atmost`"),
+    ];
+    for (member, why) in cases {
+        let body = format!("{BASE}{member}\n");
+        only_fault(&project(body.as_bytes()), (WAY, 5, why));
+    }
+    let mut nine = BASE.to_owned();
+    for i in 0..8_u32 {
+        writeln!(&mut nine, "[tasks.a-{i}]\nexecutor = 'person'").expect("write in memory");
+    }
+    for (source, line, why) in [
+        (BASE.strip_prefix("headline = 'Fast'\n").expect("fixture headline").to_owned(), 0, "missing key `headline`"),
+        (BASE.replace("start = 'build'\n", ""), 0, "missing key `start`"),
+        ("headline = 'Fast'\nstart = 'build'\n".to_owned(), 0, "missing key `tasks`"),
+        ("headline = 'Fast'\nstart = 'build'\ntasks = true\n".to_owned(), 3, "`tasks`: a table of 1 to 8 recipes"),
+        ("headline = 'Fast'\nstart = 'build'\n[tasks.build]\n".to_owned(), 3, "missing key `executor`"),
+        (BASE.replace("[tasks.build]", "[tasks.Build]"), 3, "`Build` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"),
+        (BASE.replace("headline = 'Fast'", "headline = ''"), 1, "`headline`: 1 to 120 bytes of text with no control character"),
+        (BASE.replace("'Fast'", &format!("'{}'", "x".repeat(121))), 1, "`headline`: 1 to 120 bytes of text with no control character"),
+        (BASE.replace("'Fast'", "\"bad\\u0085\""), 1, "`headline`: 1 to 120 bytes of text with no control character"),
+        (BASE.replace("headline = 'Fast'", "headline = 9"), 1, "`headline`: 1 to 120 bytes of text with no control character"),
+        (BASE.replace("start = 'build'", "start = 'absent'"), 2, "`start` names `absent`, which is no recipe of this way"),
+        (BASE.replace("start = 'build'", "start = true"), 2, "`start`: a starting recipe name"),
+        (format!("line = '{}'\n{BASE}", "x".repeat(481)), 1, "`line`: 1 to 480 bytes of text with no control character"),
+        (format!("wrong = false\n{BASE}"), 1, "unknown key `wrong`"),
+        ("headline = 'Fast'\nstart = 'build'\n[tasks]\n".to_owned(), 3, "`tasks`: a table of 1 to 8 recipes"),
+        (nine, 3, "`tasks`: a table of 1 to 8 recipes"),
+        (BASE.replace("executor = { agent = 'implementer' }", "executor = 'robot'"), 4, "`executor`: `change`, `gathering`, `person` or an agent table"),
+        (BASE.replace("executor = { agent = 'implementer' }", "executor = {}"), 4, "missing key `agent`"),
+        (BASE.replace("executor = { agent = 'implementer' }", "executor = { agent = { instructions = [] } }"), 4, "`instructions`: an array of 1 to 8 charter file names"),
+        (BASE.replace("executor = { agent = 'implementer' }", "executor = { agent = { instructions = ['implementer'], parts = [{ on = ['frist'], file = 'implementer' }] } }"), 4, "`on`: `frist` is no reason a part is selected by"),
+        (BASE.replace("executor = { agent = 'implementer' }", "executor = { agent = { instructions = ['implementer'], parts = [{ on = ['first', 'first'], file = 'implementer' }] } }"), 4, "`on` names `first` twice"),
+        (BASE.replace("executor = { agent = 'implementer' }", "executor = { agent = { instructions = ['implementer'], parts = [{ on = ['first'], file = 'implementer', by = 'person' }] } }"), 4, "unknown key `by`"),
+        (format!("{BASE}[tasks.person]\nexecutor = 'person'\ncontract = 'change'\n"), 7, "`contract`: `report` or `verdict` for a person"),
+        (format!("{BASE}[tasks.person]\nexecutor = 'person'\nlabels = ['yes', 'yes']\n"), 7, "`labels` names `yes` twice"),
+        (format!("{BASE}[tasks.person]\nexecutor = 'person'\nwakes = ['news']\n"), 7, "`wakes`: only an agent has this member; `person` is a person"),
+        (format!("{BASE}[tasks.person]\nexecutor = 'person'\nconversation = false\n"), 7, "`conversation`: only an agent has this member; `person` is a person"),
+        (format!("{BASE}[tasks.person]\nexecutor = 'person'\ndelegates = {{ build = {{}} }}\n"), 7, "`delegates`: only an agent has this member; `person` is a person"),
+        (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\nholds = []\n"), 8, "`holds`: this temper-engine reads no holding on a gathering"),
+        (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\ntracked = true\n"), 8, "`tracked`: only an agent or a person can set tracking; `gather` is a gathering"),
+        (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\ncontract = 'report'\n"), 8, "`contract`: only an agent or a person names a contract; `gather` is a gathering"),
+        (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\n"), 5, "missing key `gathers`"),
+        (format!("{BASE}[tasks.change]\nexecutor = 'change'\n"), 5, "missing key `producer`"),
+    ] {
+        only_fault(&project(source.as_bytes()), (WAY, line, why));
+    }
+    for (key, why) in [
+        ("model", "`model`: this temper-engine reads no model in a way; the charter's settings choose"),
+        ("effort", "`effort`: this temper-engine reads no effort in a way; the charter's settings choose"),
+        ("speed", "`speed`: this temper-engine reads no speed in a way; the charter's settings choose"),
+        (
+            "sub_agents",
+            "`sub_agents`: this temper-engine reads no `sub_agents` in a way; the charter's settings choose",
+        ),
+        ("later", "`later`: this temper-engine reads no `later` in a way; the charter's settings choose"),
+    ] {
+        let body = format!(
+            "headline = 'Fast'\nstart = 'build'\n[tasks.build.executor]\nagent = 'implementer'\n{key} = true\n"
+        );
+        only_fault(&project(body.as_bytes()), (WAY, 5, why));
+    }
+}
+
+const CHANGE: &str = "headline = 'Fast'\nstart = 'land'\n[tasks.land]\nexecutor = 'change'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
+const GATE: &str = "[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\n";
+const DEEP: &str = "headline = 'Deep'\nstart = 'a'\n[tasks.a]\nexecutor = 'gathering'\ngathers = 'b'\n[tasks.b]\nexecutor = { agent = 'implementer' }\ndelegates = { c = {} }\n[tasks.c]\nexecutor = { agent = 'implementer' }\ndelegates = { d = {} }\n[tasks.d]\nexecutor = { agent = 'implementer' }\n";
+
+#[test]
+fn agreement_and_depth_faults_pin_the_related_recipe() {
+    let gate = CHANGE.replace("producer = 'build'", "producer = 'build'\ngates = ['review']");
+    for (source, line, why) in [
+        (
+            format!("{BASE}holds = ['branch']\nconversation = true\n"),
+            6,
+            "`conversation`: a conversation cannot hold a branch",
+        ),
+        (format!("{BASE}holds = ['branch']\ntracked = false\n"), 6, "`tracked`: an agent holding a branch is tracked"),
+        (format!("{BASE}contract = 'change'\n"), 5, "`contract`: a change result must be named as a change's producer"),
+        (
+            CHANGE.replace("contract = 'change'", "contract = 'verdict'"),
+            5,
+            "`producer` names `build`, not an agent with `contract = \"change\"`",
+        ),
+        (
+            format!("{gate}{}", GATE.replace("'verdict'", "'report'")),
+            6,
+            "`gates` names `review`, not an agent with `contract = \"verdict\"` and no labels",
+        ),
+        (
+            format!("{gate}{GATE}labels = ['approve']\n"),
+            13,
+            "`labels`: only a person's verdict names labels; `review` is an agent",
+        ),
+        (
+            format!("{BASE}delegates = {{ missing = {{}} }}\n"),
+            5,
+            "`delegates` names `missing`, which is no recipe of this way",
+        ),
+        (
+            format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'missing'\n"),
+            7,
+            "`gathers` names `missing`, which is no recipe of this way",
+        ),
+        (
+            format!("{CHANGE}{GATE}delegates = {{ build = {{}} }}\n"),
+            12,
+            "`delegates` names `build`, a procedure's producer or gate",
+        ),
+        (
+            format!("{gate}{GATE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'review'\n"),
+            15,
+            "`gathers` names `review`, a procedure's producer or gate",
+        ),
+        (
+            CHANGE.replace("producer = 'build'", "producer = 'build'\ninto = 'parent'"),
+            2,
+            "`start`: a change into `parent` needs a starter holding a branch",
+        ),
+        (
+            format!(
+                "{}[tasks.lead]\nexecutor = {{ agent = 'implementer' }}\ndelegates = {{ land = {{}} }}\n",
+                CHANGE
+                    .replace("start = 'land'", "start = 'lead'")
+                    .replace("producer = 'build'", "producer = 'build'\ninto = 'parent'")
+            ),
+            12,
+            "`delegates` starts `land` into `parent`, but `lead` holds no branch",
+        ),
+        (
+            CHANGE.replace("producer = 'build'", "producer = 'handed'"),
+            5,
+            "`producer`: this temper-engine reads no `handed` producer",
+        ),
+        (
+            format!("{DEEP}delegates = {{ e = {{}} }}\n[tasks.e]\nexecutor = 'person'\n"),
+            2,
+            "the task tree is deeper than 4 (a cycle is also too deep)",
+        ),
+        (
+            format!("{BASE}delegates = {{ build = {{}} }}\n"),
+            2,
+            "the task tree is deeper than 4 (a cycle is also too deep)",
+        ),
+    ] {
+        only_fault(&project(source.as_bytes()), (WAY, line, why));
+    }
+    let (reading, _) = project(DEEP.as_bytes()).read(FILE_BYTES);
+    assert!(reading.judge(Home::Here, &deployment()).faults.is_empty(), "level four is admitted");
+}
+
+#[test]
+fn way_landing_and_reaches_faults_pin_bounds_and_types() {
+    for (text, why) in [
+        ("into = 'branch'", "`into`: `parent` or `base`".to_owned()),
+        ("questions = 'down'", "`questions`: `up` or `none`".to_owned()),
+        ("landing = { ci = 1 }", "`ci`: a boolean".to_owned()),
+        (
+            "landing = { approvals = [{ role = 'lead', people = 1 }] }",
+            "`role`: `owner` or a whole role number".to_owned(),
+        ),
+        (
+            "landing = { approvals = [{ role = 'owner', people = 0 }] }",
+            "`people`: a whole number from 1 to 16".to_owned(),
+        ),
+        ("landing = { approvals = [{ role = 9, people = 17 }] }", "`people`: a whole number from 1 to 16".to_owned()),
+        (
+            "landing = { approvals = [{ role = 'owner', people = 1 }, { role = 0, people = 1 }] }",
+            "`role`: a role may be named only once".to_owned(),
+        ),
+        (
+            "landing = { approvals = [{ role = 'owner', people = 1, freshness = 'never' }] }",
+            "`freshness`: `exact` or `clean`".to_owned(),
+        ),
+        ("landing = { approvals = [{ role = 1, people = 1, extra = false }] }", "unknown key `extra`".to_owned()),
+        (
+            "landing = { approvals = [{ role = 1, people = 1 }, { role = 2, people = 1 }, { role = 3, people = 1 }, { role = 4, people = 1 }, { role = 5, people = 1 }] }",
+            "`approvals`: an array of at most 4 approval tables".to_owned(),
+        ),
+    ] {
+        let source = CHANGE.replace("producer = 'build'\n", &format!("producer = 'build'\n{text}\n"));
+        only_fault(&project(source.as_bytes()), (WAY, 6, &why));
+    }
+    for (text, line, why) in [
+        ("[reaches]\nother = 'decide'\n".to_owned(), 6, "unknown key `other`"),
+        ("[reaches]\nfindings = 'wait'\n".to_owned(), 6, "`findings`: `decide`, `ask` or `ask-away`"),
+        (
+            "[reaches]\n[[reaches.narrow]]\nkind = 'money'\nwords = 'something'\nclass = 'ask'\n".to_owned(),
+            7,
+            "`kind`: one of wording, retry, implementation, tests, dependency, departure or findings",
+        ),
+        (
+            format!(
+                "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = '{}'\nclass = 'ask-away'\n",
+                "x".repeat(121)
+            ),
+            8,
+            "`words`: 1 to 120 bytes of text with no control character",
+        ),
+        (
+            "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = 'one'\nclass = 'wait'\n".to_owned(),
+            9,
+            "`class`: `decide`, `ask` or `ask-away`",
+        ),
+        (
+            format!("[reaches]\n{}", "[[reaches.narrow]]\nkind = 'findings'\nwords = 'a'\nclass = 'ask'\n".repeat(14)),
+            6,
+            "`narrow`: an array of at most 13 narrow items",
+        ),
+    ] {
+        let source = format!("{BASE}{text}");
+        only_fault(&project(source.as_bytes()), (WAY, line, why));
+    }
+}
+
+const OFFER: &str = "offer = ['fast']\n";
+const SET: &str = "[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n";
+
+#[test]
+fn project_defaults_faults_pin_the_member_or_reference() {
+    for (text, line, why) in [
+        ("[defaults]\nfuture = true\n".to_owned(), 3, "unknown key `future`"),
+        ("[defaults]\nlanding = []\n".to_owned(), 3, "`landing`: a table of `base` and `held`"),
+        ("[defaults.landing]\nparent = {}\n".to_owned(), 3, "unknown key `parent`"),
+        ("[defaults.gates]\nbase = true\n".to_owned(), 3, "`base`: an array of at most 8 distinct gate recipe names"),
+        (
+            "[defaults.gates]\nheld = ['missing']\n".to_owned(),
+            3,
+            "`held` names `missing`, which is no gate recipe in `[tasks]`",
+        ),
+        ("[defaults]\nreaches = []\n".to_owned(), 3, "`reaches`: a classes table"),
+        ("[defaults]\nquestions = 'down'\n".to_owned(), 3, "`questions`: `up` or `none`"),
+        (format!("{SET}{SET}"), 6, "`name`: path set `docs` is defined twice"),
+        (SET.replace("docs/**", "docs/**z"), 4, "`patterns`: path patterns of 1 to 80 bytes"),
+        (
+            (0..7_u32).map(|i| SET.replace("'docs'", &format!("'docs-{i}'"))).collect(),
+            2,
+            "`sets`: an array of at most 6 path sets",
+        ),
+        ("[[defaults.rules]]\nci = true\n".to_owned(), 2, "missing key `sets`"),
+        (
+            "[[defaults.rules]]\nsets = ['docs']\nci = true\n".to_owned(),
+            3,
+            "`sets` names `docs`, which is no path set in `[[defaults.sets]]`",
+        ),
+        (
+            format!("{SET}[[defaults.rules]]\nsets = ['docs']\n"),
+            5,
+            "`rules`: a rule needs at least one of `ci`, `up_to_date`, `gates` or `approvals`",
+        ),
+        (
+            format!("{SET}[[defaults.rules]]\nsets = ['docs']\nci = true\nunless_only = ['docs']\n"),
+            8,
+            "`unless_only`: this temper-engine reads no `unless_only` in a path rule",
+        ),
+        (
+            format!("{SET}[[defaults.rules]]\nsets = ['docs']\ngates = ['missing']\n"),
+            7,
+            "`gates` names `missing`, which is no gate recipe in `[tasks]`",
+        ),
+        (
+            format!("{SET}{}", "[[defaults.rules]]\nsets = ['docs']\nci = true\n".repeat(9)),
+            5,
+            "`rules`: an array of at most 8 path rules",
+        ),
+        (
+            "[tasks.review]\nexecutor = 'person'\ncontract = 'verdict'\n".to_owned(),
+            3,
+            "`review`: a default gate must be an agent with `contract = \"verdict\"`",
+        ),
+        (
+            "[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nbudget = 2\n".to_owned(),
+            5,
+            "`budget`: a default gate recipe holds only `executor` and `contract`",
+        ),
+        (
+            "[tasks.review]\nexecutor = { agent = { instructions = ['reviewer'] } }\ncontract = 'verdict'\n".to_owned(),
+            3,
+            "`tasks.review.executor.agent`: a default's gate names a charter; compose in a way's file",
+        ),
+    ] {
+        let mut tree = project(BASE.as_bytes());
+        tree.file(OFFERS, format!("{OFFER}{text}").as_bytes());
+        only_fault(&tree, (OFFERS, line, why));
+    }
+}
+
+#[test]
+fn project_way_charters_and_defaults_check_the_tree_not_stock_words() {
+    for (body, why) in [
+        (
+            BASE.replace("'implementer'", "'careful-implementer'"),
+            "`careful-implementer` has no file: .temper/charters/careful-implementer.md",
+        ),
+        (
+            BASE.replace(
+                "agent = 'implementer'",
+                "agent = { instructions = ['implementer'], parts = [{ on = ['first'], file = 'missing' }] }",
+            ),
+            "`missing` has no file: .temper/charters/missing.md",
+        ),
+        (
+            BASE.replace("agent = 'implementer'", "agent = 'implementer', settings = 'missing'"),
+            "`settings` names `missing`, which this deployment's settings don't offer",
+        ),
+    ] {
+        only_fault(&project(body.as_bytes()), (WAY, 4, why));
+    }
+    // Even the existence of a deployment `implementer` cannot supply project instructions.
+    let tree = tree(&[At::Listing(WAYS), At::File(WAY, BASE.as_bytes())]);
+    only_fault(&tree, (WAY, 4, "`implementer` has no file: .temper/charters/implementer.md"));
+    let mut tree = project(CHANGE.as_bytes());
+    tree.file(OFFERS, b"offer = ['fast']\n\n[default]\ngoal = 'fast'\n");
+    only_fault(&tree, (OFFERS, 4, "`default.goal` names `fast`, which starts with a change"));
+}
+
+#[test]
+fn file_order_precedes_way_agreement_depth_and_charter_checks() {
+    let source = BASE.replace("'implementer'", "'missing'");
+    let source = format!(
+        "{source}holds = ['branch']\ntracked = false\ndelegates = {{ build = {{}} }}\n[reaches]\nother = 'ask'\n"
+    );
+    let mut tree = project(source.as_bytes());
+    tree.file(".temper/charters/bad.md", b"+++\nformat = 2\n+++\n");
+    tree.file(OFFERS, b"offer = ['fast']\n[default]\nchange = 'fast'\n[defaults]\nquestions = false\n");
+    let (reading, _) = tree.read(FILE_BYTES);
+    assert_eq!(
+        reading.judge(Home::Here, &deployment()).faults.iter().map(shown).collect::<Vec<_>>(),
+        [
+            ".temper/charters/bad.md:2: format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1",
+            ".temper/ways.toml:5: `questions`: `up` or `none`",
+            ".temper/ways.toml:3: `default.change` names `fast`, which starts with an agent in no conversation",
+            ".temper/ways/fast.toml:9: unknown key `other`",
+            ".temper/ways/fast.toml:6: `tracked`: an agent holding a branch is tracked",
+            ".temper/ways/fast.toml:2: the task tree is deeper than 4 (a cycle is also too deep)",
+            ".temper/ways/fast.toml:4: `missing` has no file: .temper/charters/missing.md",
+        ]
+    );
+}

@@ -182,6 +182,8 @@ pub struct Items {
     pub writes: Box<[effects::Write]>,
     pub holds: Box<[resources::Name]>,
     pub credentials: Box<[u32]>,
+    /// Number of workspace directories eligible to supply a guide.
+    pub guide_limit: u32,
 }
 
 /// A workspace kept at its connector.

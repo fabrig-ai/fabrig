@@ -59,6 +59,7 @@ code is from this design and how to roll up the status files.
 | server-sent events | `skein-http` | reader and writer machines over body streams | [net/http/sse.md](net/http/sse.md) |
 | testing HTTP | `skein-http` | step tests and worlds for HTTP and server-sent events | [net/http/testing.md](net/http/testing.md) |
 | JSON | `skein-json` | a bounded tokenizer, a sized writer | [data/json.md](data/json.md) |
+| TOML | `skein-toml` | one whole TOML 1.0 document read within bounds, each key and value with its line | [data/toml.md](data/toml.md) |
 | DEFLATE | `skein-deflate` | raw DEFLATE: a whole input compressed within a bound, at the fast or the best level, and one stream inflated within its caller's room | [data/deflate.md](data/deflate.md) |
 | gzip | `skein-deflate` | one gzip member around a DEFLATE stream: written at either level within a bound, and read back whole, its CRC-32 and length checked | [data/gzip.md](data/gzip.md) |
 | framed channels | `skein-channel` | a framed channel between two peers over a stream: an opening that agrees a version, bounds, flow control | [net/channel.md](net/channel.md) |
@@ -82,7 +83,7 @@ code is from this design and how to roll up the status files.
 | the fake forge | `skein-fake-forge-domain`, `skein-fake-forge-http`, `skein-fake-forge-forgejo`, `skein-fake-forge-github`, `skein-fake-peers` | for tests: a forge's state and git, its CI and Actions, Forgejo's API over it, GitHub's API and blob layer, and a forge peer on loopback beside the LLM's and OAuth's | [testing/fakes/forge.md](testing/fakes/forge.md), [testing/fakes/forgejo.md](testing/fakes/forgejo.md) |
 | the throwaway Forgejo | `skein-throwaway-forgejo` | for tests: the pinned Forgejo run in a scratch, and the conformance that holds the dialect to it | [testing/fakes/throwaway.md](testing/fakes/throwaway.md) |
 | the fake GitHub | `skein-fake-forge-github`, `skein-fake-forge-http`, `skein-fake-peers` | GitHub's API and browser faces, signed job-log blobs and hosted peer scenarios | [testing/fakes/github.md](testing/fakes/github.md) |
-| the browser kit | `skein-browser` | for tests: a headless Chromium driven over the DevTools protocol on a pipe, by role and name, from the loop | [testing/browser.md](testing/browser.md) |
+| the browser kit | `skein-browser` | for tests: a headless Chromium driven over the DevTools protocol on a pipe, by role and name, from the loop | [testing/browser.md](testing/browser.md), [testing/browser-vocabulary.md](testing/browser-vocabulary.md), [testing/browser-operations.md](testing/browser-operations.md) |
 | the UI kit | `skein-ui` | a semantic tree of an application's state, by accessibility roles, built, diffed into patches, its acts bound to their owners; words, Markdown, scenes | [ui/README.md](ui/README.md), [ui/tree.md](ui/tree.md) |
 | the text shell | `skein-ui-text` | the tree printed as lines, a typed line read as an act, for a terminal or a pipe | [ui/text.md](ui/text.md) |
 | the full-screen shell | `skein-ui-screen`, `skein-ui-screen-terminal` | the tree laid out on a terminal's grid of cells in an application's theme, keys read as acts | [ui/screen.md](ui/screen.md) |
@@ -106,6 +107,7 @@ skein-fail-stop nothing
 skein-io       lib
 skein-http     lib
 skein-json     lib
+skein-toml     lib
 skein-channel  lib
 skein-codec    lib
 skein-codegen  codec, fail-stop (a generator, in consumers' tests)
