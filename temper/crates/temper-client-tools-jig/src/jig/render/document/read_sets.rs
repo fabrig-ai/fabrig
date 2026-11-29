@@ -134,6 +134,9 @@ pub(super) fn text(
             _ => unreachable!("selected watch"),
         }
     }
+    if let Some(details) = &reading.task_details {
+        vocabulary.task_details_text(details, out);
+    }
 }
 fn ended_text(
     value: &c::Ended,

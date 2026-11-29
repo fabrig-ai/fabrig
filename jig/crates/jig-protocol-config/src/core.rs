@@ -61,6 +61,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
     domain::Config {
         parts: Box::new([]),
         jobs: Box::new([]),
+        charter_capabilities: None,
         kept_starts: Box::new([]),
         deployment,
         seed: engine.deployment.seed.unwrap_or(seed),

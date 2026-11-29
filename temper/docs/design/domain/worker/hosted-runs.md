@@ -80,6 +80,13 @@ temper's workspace items beside it:
   that ended with its change landed saves nothing, and one holding a merge
   in progress saves it as a merge commit only once its conflicts are resolved
   (step 7).
+- **A copy's repository** (`../copies/README.md`, 3), marked so: its
+  saved-work destination is the copy it pushes to; its prepare reuses
+  the workspace, keeping ignored files; a checked delivery is pushed to
+  its offer destination after the copy, with the delivery's words; a
+  replay start replays the copy onto an exact commit and pushes it under
+  its lease before the run starts, a conflict starting the run from the
+  copy as it was and named in the answer (`../copies/offers.md`, 6).
 - **Charter.** smith's, as the engine wrote it (../agent/charter.md),
   carried as bytes. The worker gives it to the agent with the workspace
   it prepared: where the repositories sit, which may be written, and for

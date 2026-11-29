@@ -66,13 +66,16 @@ impl Assignments {
         assignment.run.authority.tools =
             jig_domain_tasks::Tools(self.defaults.rules.ceiling.tools.0 & assignment.run.policy.tools.0);
         assert_eq!(self.defaults.rules.ceiling.tools.0, 1 | 2 | 4 | 32 | 128 | 256 | 512 | 1024 | 2048);
-        assignment.run.ended_by = if number >= 13 {
+        assignment.run.ended_by = if (13..=16).contains(&number) {
             jig_domain_tasks::EndedBy::Standing
         } else if open {
             jig_domain_tasks::EndedBy::Requester
         } else {
             jig_domain_tasks::EndedBy::Result
         };
+        if number == 17 {
+            assignment.run.conversation = true;
+        }
         assignment.run.contract = if open {
             jig_domain_tasks::Contract::Report { words: 32 }
         } else if number == 5 || number >= 13 {
@@ -105,6 +108,15 @@ impl Assignments {
 
 fn assignment(number: u32, open: bool, body: usize) -> temper_engine_domain::Assignment {
     Assignments::new().assignment(number, open, body)
+}
+
+fn brief_charter(assignment: &temper_engine_domain::Assignment) -> run::Charter {
+    let charter = temper_engine_smith::charter(assignment);
+    if assignment.charter == 17 {
+        assert_eq!(charter.mode, run::Mode::Finite);
+        assert!(charter.conversation);
+    }
+    charter
 }
 
 fn workspace(writable: bool) -> run::Workspace {
@@ -197,16 +209,13 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
         (14, false),
         (15, false),
         (16, false),
+        (17, false),
     ] {
         let assignment = assignment(number, open, 14_592);
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = brief_charter(&assignment);
         assert_eq!(charter.brief.sections.len(), 64);
         assert_eq!(charter.brief.sections.iter().map(|section| section.text.len()).sum::<usize>(), 14_592);
-        let workspace = if number == 9 || number == 10 || number == 11 || number == 12 || number >= 13 {
-            None
-        } else {
-            Some(workspace(number != 4 && !open))
-        };
+        let workspace = if (9..=16).contains(&number) { None } else { Some(workspace(number != 4 && !open)) };
         let room = run::brief_room(&charter, workspace.as_ref(), &limits).expect("stock declarations fit");
         eprintln!(
             "host-part row: ({number}, {open}, {}, {room}),",
@@ -312,22 +321,19 @@ fn the_stock_brief_with_a_whole_spec_fits_both_receiving_bounds() {
         (14, false),
         (15, false),
         (16, false),
+        (17, false),
     ] {
         let mut assignment = assignments.assignment(number, open, 0);
         // Fixed declarations do not depend on the brief's text.
         let whole = temper_engine_smith::charter(&assignment);
         assignment.sections = sections.clone();
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = brief_charter(&assignment);
         assert_eq!(charter.brief.sections.len(), 64);
         assert_eq!(
             charter.brief.sections.iter().map(|section| section.text.len()).sum::<usize>(),
             usize::try_from(brief.brief_bytes).unwrap()
         );
-        let mounted = if number == 9 || number == 10 || number == 11 || number == 12 || number >= 13 {
-            None
-        } else {
-            Some(workspace(number != 4 && !open))
-        };
+        let mounted = if (9..=16).contains(&number) { None } else { Some(workspace(number != 4 && !open)) };
         let remaining = run::brief_room(&charter, mounted.as_ref(), &limits).unwrap();
         if number == 2 || number == 5 {
             eprintln!(

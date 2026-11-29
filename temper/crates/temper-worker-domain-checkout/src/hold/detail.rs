@@ -36,6 +36,8 @@ pub(super) fn preparation_detail(
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged => return Box::new([]),
@@ -76,6 +78,7 @@ pub(super) fn preparation_detail(
         PrepareStep::ReadCreate { repository, .. } | PrepareStep::Refetch { repository } => {
             (b"refetch base", Some(repository))
         }
+        PrepareStep::Replay { repository, .. } => (b"replay copy", Some(repository)),
         PrepareStep::AdmitCreate { .. } => unreachable!("an admission is not IO"),
         PrepareStep::CheckOut { repository, .. } => (b"check out", Some(repository)),
         PrepareStep::FetchPush { repository, .. } => (b"fetch push", Some(repository)),
@@ -139,6 +142,7 @@ pub(super) fn preparation_detail(
             Start::Merged { branch, .. } => branch,
             Start::Base { .. }
             | Start::Branch { .. }
+            | Start::Replay { .. }
             | Start::Commit { .. }
             | Start::Saved { .. }
             | Start::Merge { .. }

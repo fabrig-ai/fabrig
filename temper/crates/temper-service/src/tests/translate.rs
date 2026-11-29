@@ -119,6 +119,7 @@ fn each_workspace_access_reaches_its_items() {
         (
             Some(Box::from(b"out".as_slice())),
             wire::Access::Writable(wire::Writable {
+                offer: None,
                 push: b"out".as_slice().into(),
                 expected: None,
                 landing: None,
@@ -179,7 +180,7 @@ fn the_heads_a_run_landed_reach_the_roots_pushed_heads() {
     {
         landed.push(wire::Landed { tag, commit, checked: true }).unwrap();
     }
-    let left = wire::Left { landed };
+    let left = wire::Left { replayed: List::with_capacity(0), landed };
     assert_eq!(
         translate::parts(Some(left), None, None).pushed.as_ref(),
         &[

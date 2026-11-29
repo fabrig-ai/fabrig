@@ -263,11 +263,34 @@ fn temper_kinds_round_trip_from_file_to_shown_json() {
             proposed: None,
             project: None,
         }));
-        assert_eq!(shown(&document), joined(&[br#"{"setting":"#, setting, br#","revision":1,"value":"#, json, b"}"]));
+        let expected = if expected == (c::Setting::Application { kind: 4, scope: 1, number: 1 }) {
+            landing_shown(json, 259_200, 16)
+        } else {
+            json.into()
+        };
+        assert_eq!(shown(&document), joined(&[br#"{"setting":"#, setting, br#","revision":1,"value":"#, &expected, b"}"]));
     }
 }
 const LANDING_SETTING: &[u8] = br#"{"kind":"project-landing","project":7}"#;
+fn landing_shown(json: &[u8], seconds: u32, copies: u16) -> Box<[u8]> {
+    let prior = json.strip_suffix(b"}").expect("landing object");
+    let comma = if prior == b"{" { b"".as_slice() } else { b",".as_slice() };
+    let seconds = skein_lib::Decimal::of(u64::from(seconds));
+    let copies = skein_lib::Decimal::of(u64::from(copies));
+    joined(&[
+        prior,
+        comma,
+        b"\"copy_idle_ask_seconds\":",
+        seconds.as_bytes(),
+        b",\"live_copies_per_person\":",
+        copies.as_bytes(),
+        b"}",
+    ])
+}
 fn landing_round_trip(json: &[u8]) -> temper_client_protocol_wire::v1::ProjectLanding {
+    check_landing_show(json, &landing_shown(json, 259_200, 16))
+}
+fn check_landing_show(json: &[u8], shown: &[u8]) -> temper_client_protocol_wire::v1::ProjectLanding {
     use temper_client_protocol_wire::v1 as w;
     let items = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).expect("landing setting file");
     let item = items.get(0).unwrap();
@@ -279,8 +302,36 @@ fn landing_round_trip(json: &[u8]) -> temper_client_protocol_wire::v1::ProjectLa
     let bounds = JsonLimits { depth: 32, length: 8192 };
     let mut out = Encoder::write(measure.measured().unwrap(), &bounds);
     assert!(crate::kinds::render(4, bytes, &mut out));
-    assert_eq!(out.finish().as_ref(), json);
+    assert_eq!(out.finish().as_ref(), shown);
     landing
+}
+#[test]
+fn landing_copy_bounds_show_defaults_and_apply_both_endpoints() {
+    let default = landing_round_trip(b"{}");
+    assert_eq!((default.copy_idle_ask_seconds, default.live_copies_per_person), (259_200, 16));
+    for (seconds, copies) in [(3_600, 1), (31_536_000, 1_024)] {
+        let json = landing_shown(b"{}", seconds, copies);
+        let value = check_landing_show(&json, &json);
+        assert_eq!((value.copy_idle_ask_seconds, value.live_copies_per_person), (seconds, copies));
+    }
+}
+#[test]
+fn landing_copy_bounds_refuse_outside_values_by_field_and_bounds() {
+    for (json, why) in [
+        (
+            br#"{"copy_idle_ask_seconds":3599}"#.as_slice(),
+            b"copy_idle_ask_seconds: must be whole seconds from 3600 to 31536000".as_slice(),
+        ),
+        (
+            br#"{"copy_idle_ask_seconds":31536001}"#,
+            b"copy_idle_ask_seconds: must be whole seconds from 3600 to 31536000",
+        ),
+        (br#"{"live_copies_per_person":0}"#, b"live_copies_per_person: must be a whole number from 1 to 1024"),
+        (br#"{"live_copies_per_person":1025}"#, b"live_copies_per_person: must be a whole number from 1 to 1024"),
+    ] {
+        let error = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).unwrap_err();
+        assert_eq!(error.as_ref(), joined(&[b"settings file item 1: ", why]).as_ref());
+    }
 }
 #[test]
 fn landing_hook_ceiling_round_trips_and_defaults() {

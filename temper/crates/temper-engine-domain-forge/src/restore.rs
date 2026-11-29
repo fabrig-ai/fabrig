@@ -467,6 +467,9 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
                 d.repositories.contains_key(&row.provider),
             )
         }
+        Stored::Copy(row) => {
+            room(K::Copy, Rows(K::Copy), d.copies.len(), d.copies.capacity(), d.copies.contains_key(&row.task))
+        }
         Stored::Hold(row) => {
             room(K::Hold, Rows(K::Hold), d.holds.len(), d.holds.capacity(), d.holds.contains_key(&row.name))
         }

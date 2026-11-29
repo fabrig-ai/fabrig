@@ -220,6 +220,7 @@ pub struct State {
     pub(crate) moved: bool,
     pub(crate) repository: Box<[u8]>,
     pub(crate) hooked: bool,
+    pub(crate) transport: temper_fake_git_hosted::Typed,
 }
 impl State {
     #[must_use]
@@ -291,7 +292,7 @@ impl State {
         }
         (fixture.prepare)(&mut domain, &Env { now: now.now, wall: now.wall, limits: config.clone() });
         let handle = Rc::new(RefCell::new(Forge::new(domain, config)));
-        crate::git::share(Some(temper_fake_git_hosted::Typed::new(handle.clone(), &table)));
+        let transport = temper_fake_git_hosted::Typed::new(handle.clone(), &table);
         let peer = Peer::new(
             ([127, 0, 0, 1], 0).into(),
             peer_limits(),
@@ -305,7 +306,7 @@ impl State {
         // the first is a connection's opening or a delivery, so heads and calls,
         // a pair for each of the clients' polls, are never kept.
         .keeping(Kept { connections: true, deliveries: true, ..Kept::NONE });
-        (Self { handle, moved: false, hooked: false, repository }, peer)
+        (Self { handle, moved: false, hooked: false, repository, transport }, peer)
     }
     pub(crate) fn hand_hooks(&mut self, address: SocketAddr) {
         self.handle.borrow_mut().hooks = Some(skein_fake_forge_forgejo::delivery::Endpoint {

@@ -55,6 +55,7 @@ pub(crate) fn landed_for_run(domain: &Domain, task: u64, attempt: u64, head: &[u
             | State::Updating { .. }
             | State::WaitingProducer { .. }
             | State::Resolving { .. }
+            | State::WaitingCopy { .. }
             | State::Repairing { .. }
             | State::Landing { .. }
             | State::NoChange { .. }

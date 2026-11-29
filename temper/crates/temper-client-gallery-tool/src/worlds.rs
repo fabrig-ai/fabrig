@@ -1100,7 +1100,8 @@ fn world_in_layout(
                         | v1::Read::Milestone(_)
                         | v1::Read::RevisionSetting(_)
                         | v1::Read::ProposalItems(_)
-                        | v1::Read::Ways(_) => {}
+                        | v1::Read::Ways(_)
+                        | v1::Read::Copy(_) => {}
                     }
                 }
                 jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } }

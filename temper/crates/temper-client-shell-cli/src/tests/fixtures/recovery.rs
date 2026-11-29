@@ -4,6 +4,7 @@ use skein_lib::{List, Reader, RequestRecord};
 pub const KEPT_KEY: [u8; 16] = [9; 16];
 const PARTY: u64 = 7;
 const PROJECT: u32 = 3;
+const TASK_RECORD_NUMBER: u64 = 7; // The chip in jig_client_test_records::task_record().
 const BUDGET: u64 = 7; // Fits the shared authority's spend, exposing an admitted chat.
 const ONE: u32 = 1; // One template and one membership are sufficient to offer chat.
 /// The engine's membership offer for recovery and project-setup stories.
@@ -343,7 +344,7 @@ impl Frame {
         self.document_reply(fd, value);
         true
     }
-    pub(super) fn read_stock_ways(&mut self, fd: Fd, read: w::Owned) {
+    pub(super) fn read_forge(&mut self, fd: Fd, read: w::Owned) {
         use f::Record as _;
         use temper_client_protocol_wire::{self as wire, v1 as f};
 
@@ -353,8 +354,13 @@ impl Frame {
         assert_eq!(family.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
         assert_eq!(family.window, w::Window { rows: 1, after: None });
         let reading = wire::decode_reading(&family.record, &f::CEILINGS).expect("temper read");
+        if let f::Read::Copy(copy) = reading.read {
+            assert_eq!(copy.task, TASK_RECORD_NUMBER);
+            // The ordinary fixture task holds no copy.
+            self.reply(fd, &encode!(w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown })));
+            return;
+        }
         assert_eq!(reading.read, f::Read::Ways(f::WaysRead { project: PROJECT }));
-
         // The project has no ways.toml; a default chat start still uses Jig.
         let ways = f::Ways {
             state: f::WaysState::Stock,

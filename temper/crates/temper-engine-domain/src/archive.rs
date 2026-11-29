@@ -12,6 +12,7 @@ use skein_lib::{Id, List, Queue, ReplyTo, Token};
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Waiting {
     ChangeDelegate,
+    LandHolder,
     History,
     ChangeFrom,
     GoalWords,
@@ -25,6 +26,7 @@ pub(crate) enum Waiting {
 pub(crate) fn waiting(domain: &Domain, waiter: Token) -> Option<Waiting> {
     match domain.archive_reads.get(Id::from_token(waiter))? {
         Some(Read::ChangeDelegate { .. }) => Some(Waiting::ChangeDelegate),
+        Some(Read::LandHolder(_)) => Some(Waiting::LandHolder),
         Some(Read::History { .. }) => Some(Waiting::History),
         Some(Read::ChangeFrom { .. }) => Some(Waiting::ChangeFrom),
         Some(Read::GoalWords(_)) => Some(Waiting::GoalWords),

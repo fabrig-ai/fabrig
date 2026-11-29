@@ -484,3 +484,31 @@ fn remove_uses_the_owners_words_and_requires_modify() {
         llm::Decoded::Invalid { problem: llm::Problem::UnknownTool }
     );
 }
+
+#[test]
+fn inspect_only_sub_agent_schemas_and_calls_do_not_borrow_main_write_families() {
+    let mut prompt = prompt();
+    let limits = limits();
+    for (descriptor, tools_enum) in [
+        (llm::Served::InspectAgent, br#""enum":["inspect"]"#.as_slice()),
+        (llm::Served::SubAgent, br#""enum":["inspect","modify","shell"]"#.as_slice()),
+    ] {
+        let inspect_only = descriptor == llm::Served::InspectAgent;
+        prompt.served = Box::new([descriptor]);
+        let schemas = codec::schemas(&prompt, &limits.stated);
+        let schema = schemas.iter().find(|schema| schema.kind == ToolKind::SubAgent).expect("sub_agent");
+        assert!(skein_lib::bytes::find(&schema.schema, tools_enum).is_some());
+        for (input, wider) in [
+            (br#"{"brief":"Read","tools":["inspect"]}"#.as_slice(), false),
+            (br#"{"brief":"Edit","tools":["modify"]}"#.as_slice(), true),
+            (br#"{"brief":"Run","tools":["shell"]}"#.as_slice(), true),
+        ] {
+            let decoded = codec::decode(b"sub_agent", input, grants(), &prompt.served, llm::Asker::Main, &limits);
+            if wider && inspect_only {
+                assert!(matches!(decoded, llm::Decoded::Invalid { .. }), "widening is invalid: {decoded:?}");
+            } else {
+                assert!(matches!(decoded, llm::Decoded::Served { ask: run::Ask::SubAgent { .. } }));
+            }
+        }
+    }
+}

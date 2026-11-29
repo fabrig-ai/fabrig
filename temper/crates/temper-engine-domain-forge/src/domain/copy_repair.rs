@@ -1,0 +1,274 @@
+//! A copy keeps a handed change's repair until it closes (temper/docs/design/domain/copies/offers.md, 5).
+use super::{ChangeRow, Domain, Env, Limits, PendingStep, Request, change, emit};
+use crate::{Class, CopyDue, CopyUpdate, FinishHook, HandedOffer, LandRefusal, News, Topic};
+use alloc::boxed::Box;
+use skein_forge::api::Commit;
+use skein_lib::{Decimal, Queue, bytes};
+
+pub(super) fn live_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
+    let holder = super::handed_holder(d, row)?;
+    if d.releases.contains_key(&holder) {
+        return None;
+    }
+    let linked = d.copy(holder)?.change?;
+    if linked.task != row.task || linked.landed { None } else { Some(holder) }
+}
+
+pub(super) fn news(d: &Domain, holder: u64, class: Class, words: &[u8], out: &mut Queue<Request>) {
+    if d.releases.contains_key(&holder) {
+        return;
+    }
+    super::publish(d, Topic::Copy { holder }, News::Copy { words: crate::text::fit(words, 512, b"..."), class }, out);
+}
+
+pub(super) fn held(d: &mut Domain, row: &ChangeRow, out: &mut Queue<Request>) {
+    let change::State::Held { was, hold } = &row.change.state else { return };
+    let change::State::WaitingCopy { holder, head } = **was else { return };
+    if hold.cause != (change::Cause::Copy { holder }) {
+        return;
+    }
+    if let Some(copy) = d.copies.get_mut(&holder) {
+        copy.due = Some(CopyDue::Repair { change: row.task, head });
+        super::copy_branch::save(copy, out);
+    }
+    news(
+        d,
+        holder,
+        Class::Kept,
+        &bytes::concat(&[b"Change ", Decimal::of(row.task).as_bytes(), b": ", &hold.words]),
+        out,
+    );
+}
+
+pub(super) fn yes(d: &Domain, row: &ChangeRow, out: &mut Queue<Request>) {
+    let change::State::Held { was, hold } = &row.change.state else { return };
+    let change::State::WaitingCopy { holder, head } = **was else { return };
+    if live_holder(d, row) != Some(holder) || row.copy_update.is_some() {
+        return;
+    }
+    let Some(person) = row.person else { return };
+    news(
+        d,
+        holder,
+        Class::Wakes,
+        &bytes::concat(&[
+            b"Person ",
+            Decimal::of(person).as_bytes(),
+            b" asks you to repair change ",
+            Decimal::of(row.task).as_bytes(),
+            b" at ",
+            &crate::commit_text(&head),
+            b": ",
+            &hold.words,
+        ]),
+        out,
+    );
+}
+
+pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<CopyUpdate, LandRefusal> {
+    let repair = offer.offer.repairs.ok_or(LandRefusal::Busy { change: task })?;
+    let row = d.change(task).ok_or(LandRefusal::Busy { change: task })?;
+    let mut state = &row.change.state;
+    if let change::State::Held { was, hold } = state
+        && hold.cause == (change::Cause::Copy { holder: offer.holder })
+    {
+        state = was;
+    }
+    let change::State::WaitingCopy { holder, head } = *state else {
+        return Err(LandRefusal::HeadMoved { change: task });
+    };
+    if holder != offer.holder || repair.change != task || repair.head != head || live_holder(d, row) != Some(holder) {
+        return Err(LandRefusal::HeadMoved { change: task });
+    }
+    if row.copy_update.is_some() || row.frozen() {
+        return Err(LandRefusal::Busy { change: task });
+    }
+    Ok(CopyUpdate {
+        holder,
+        number: offer.offer.number,
+        head,
+        commit: offer.offer.commit,
+        base: offer.offer.base,
+        hook: offer.offer.finish == FinishHook::Other,
+        readback: false,
+    })
+}
+
+pub(crate) fn accept(d: &mut Domain, env: &Env<Limits>, task: u64, update: CopyUpdate, out: &mut Queue<Request>) {
+    let mut row = d.change(task).expect("validated copy repair").clone();
+    let held = super::matches_held(&row.change.state);
+    row.copy_update = Some(Box::new(update));
+    super::fence_release(d, env, &mut row, out);
+    super::save_queue_change(d, env, None, row, out);
+    if held {
+        decision(task, change::Decision::EndHold, out);
+    } else {
+        emit(out, Request::WakeProcedure { task });
+    }
+}
+
+fn decision(task: u64, decision: change::Decision, out: &mut Queue<Request>) {
+    emit(
+        out,
+        Request::ChangeDecision { task, decision, entry: None, evidence: None, close_at: None, close_refusal: None },
+    );
+}
+
+/// A finish job borrows the change's writer only after its previous writers and turn have settled.
+pub(super) fn drive(d: &mut Domain, task: u64, heard: &change::Heard, out: &mut Queue<Request>) -> bool {
+    let Some(row) = d.change(task) else { return false };
+    let Some(update) = &row.copy_update else { return false };
+    if update.readback || row.frozen() {
+        return false;
+    }
+    if super::matches_held(&row.change.state) {
+        decision(task, change::Decision::EndHold, out);
+        return true;
+    }
+    let writer = if let Some((_, taken)) = super::change_branch_hold(d, row) { taken } else { false };
+    let waiting = row.pending.is_some()
+        || super::held_branch_merge(d, row)
+        || d.landing_of(task).is_some()
+        || heard.delegate_live
+        || writer;
+    decision(
+        task,
+        if waiting {
+            change::Decision::Wait { until: None }
+        } else {
+            change::Decision::Delegate(change::Delegate::Finish)
+        },
+        out,
+    );
+    true
+}
+
+pub(super) fn result(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    child: u64,
+    status: change::Status,
+    words: &[u8],
+    out: &mut Queue<Request>,
+) -> bool {
+    let Some(mut row) = d.change(task).cloned() else { return false };
+    let Some(update) = row.copy_update.take() else { return false };
+    if row.delegate != Some((child, change::Delegate::Finish)) {
+        return false;
+    }
+    if row.frozen() || status == change::Status::Unknown || status == change::Status::Pending {
+        return true;
+    }
+    row.delegate = None;
+    row.delegate_status = change::Status::Unknown;
+    row.job = None;
+    let answer = if status == change::Status::Passed {
+        crate::jobs::finished(words)
+    } else {
+        crate::jobs::Finish::Refused(if words.is_empty() {
+            Box::from(b"Finish job failed".as_slice())
+        } else {
+            Box::from(words)
+        })
+    };
+    match answer {
+        crate::jobs::Finish::Passed(Some(commit)) if commit == update.commit => {
+            row.change = change::take_pushed_head(row.change, commit, env.wall).change;
+            row.change.last_checked = None;
+            row.change.last_checked_by = None;
+            row.ci = None;
+            row.verdicts = Box::new([]);
+            row.gate_remarks = Box::new([]);
+            row.ci_recheck = None;
+            row.regate = None;
+            row.effect = change::EffectResult::None;
+            row.drift = None;
+            d.review_requests.remove(&task);
+            super::record_change_head(d, env, &row, commit, out);
+            super::copy_branch::repaired(d, task, &update, out);
+        }
+        crate::jobs::Finish::Stale => {
+            row.copy_update = Some(Box::new(CopyUpdate { readback: true, ..*update }));
+        }
+        crate::jobs::Finish::Refused(line) => {
+            refuse(d, env, &mut row, &update, update.head, &line, out);
+        }
+        crate::jobs::Finish::Passed(_) | crate::jobs::Finish::Invalid => {
+            refuse(d, env, &mut row, &update, update.head, b"Finish job returned no matching push receipt", out);
+        }
+    }
+    super::fence_release(d, env, &mut row, out);
+    let reheld = super::matches_held(&row.change.state);
+    super::save_queue_change(d, env, None, row, out);
+    if reheld {
+        decision(task, change::Decision::Hold(change::Cause::Copy { holder: update.holder }), out);
+    } else {
+        emit(out, Request::WakeProcedure { task });
+    }
+    true
+}
+
+fn refuse(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    row: &mut ChangeRow,
+    update: &CopyUpdate,
+    head: Commit,
+    words: &[u8],
+    out: &mut Queue<Request>,
+) {
+    if live_holder(d, row) == Some(update.holder) {
+        row.change = change::hold_copy(row.change.clone(), update.holder, head, words, env.wall).change;
+        held(d, row, out);
+    } else {
+        row.change = change::take_pushed_head(row.change.clone(), head, env.wall).change;
+    }
+}
+
+pub(super) fn readback(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out: &mut Queue<Request>) -> bool {
+    let Some(mut row) = d.change(pending.task).cloned() else { return false };
+    let Some(update) = row.copy_update.take() else { return false };
+    if !update.readback || pending.heard.cancelled {
+        return false;
+    }
+    let head = pending.branch.unwrap_or(update.head);
+    refuse(d, env, &mut row, &update, head, b"Change moved", out);
+    let reheld = super::matches_held(&row.change.state);
+    super::save_queue_change(d, env, None, row, out);
+    if reheld {
+        decision(pending.task, change::Decision::Hold(change::Cause::Copy { holder: update.holder }), out);
+    } else {
+        emit(out, Request::WakeProcedure { task: pending.task });
+    }
+    true
+}
+
+pub(super) fn surrender(d: &mut Domain, env: &Env<Limits>, task: u64, holder: u64, out: &mut Queue<Request>) {
+    let Some(row) = d.change(task) else { return };
+    let cause = change::Cause::Copy { holder };
+    let held = if let change::State::Held { hold, .. } = &row.change.state { hold.cause == cause } else { false };
+    if held {
+        super::release_change(d, env, task, out);
+        decision(task, change::Decision::EndHold, out);
+    }
+    let mut row = d.change(task).expect("surrender keeps the change").clone();
+    if let change::State::WaitingCopy { holder: owner, .. } = row.change.state
+        && owner == holder
+    {
+        if let Some(update) = &row.copy_update
+            && (update.readback || !finish_enrolled(row.delegate))
+        {
+            row.copy_update = None;
+            super::save_queue_change(d, env, None, row, out);
+        }
+        emit(out, Request::WakeProcedure { task });
+    }
+}
+
+fn finish_enrolled(delegate: Option<(u64, change::Delegate)>) -> bool {
+    if let Some((_, change::Delegate::Finish)) = delegate {
+        return true;
+    }
+    false
+}

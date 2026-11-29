@@ -128,6 +128,13 @@ fn writable_in(
         return Err(people::Refusal::Role { held });
     }
     standing::role(core, row.project, held, Act::Message)?;
+    if !question && row.flags.result_conversation() {
+        match row.requester {
+            tasks::Party::Person(person) if person == party => {}
+            tasks::Party::Person(person) => return Err(people::Refusal::NotRequester { person }),
+            tasks::Party::Task(_) | tasks::Party::Deployment { .. } => return Err(people::Refusal::NotOffered),
+        }
+    }
     let any = match held {
         Some(people::Role::Owner | people::Role::Maintainer) => true,
         Some(people::Role::Policy { role: number }) => match core.authority.role(row.project, number) {

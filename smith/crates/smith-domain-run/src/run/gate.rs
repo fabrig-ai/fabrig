@@ -151,7 +151,7 @@ pub(super) fn begin_wind_down(run: &mut Run, ready: &mut crate::wind_down::Ready
         Some(_) => false,
         None => {
             run.wind_down = Some(crate::wind_down::WindDown::new(run.children.len(), cause));
-            match run.charter.mode {
+            match run.charter.reply_mode() {
                 Mode::Open => ready.keep(id),
                 Mode::Finite => {
                     if !run.children.is_empty() {
@@ -296,13 +296,14 @@ fn working_permit(run: &mut Run, child: bool, now: Time) -> CompletionPermit {
             } else {
                 *noted = true;
                 Some(prompt::wind_down_note(
-                    run.charter.mode,
+                    run.charter.reply_mode(),
                     *cause,
                     charter::Reserve {
                         time: run.charter.reserve.time.min(run.deadline.saturating_since(now)),
                         ..run.charter.reserve
                     },
                     &run.charter.grants.host_tools,
+                    run.charter.conversation,
                 ))
             };
             CompletionPermit::Final { note }

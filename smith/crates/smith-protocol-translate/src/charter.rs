@@ -59,6 +59,7 @@ pub fn encode_charter(
     let record = wire::Charter {
         check_timeout: source.check_timeout,
         mode: mapped::mode_to_record(&source.mode),
+        conversation: source.conversation,
         instructions: source.instructions.clone(),
         brief,
         tools,
@@ -212,6 +213,19 @@ mod tests {
         });
         charter.models = Box::new([child]);
         let encoded = encode_charter(&charter, &wire::CEILINGS, &endpoints).expect("bounded charter");
+        assert_eq!(crate::decode_charter(&encoded, &wire::CEILINGS, &endpoints), Ok(charter));
+    }
+
+    #[test]
+    fn finite_conversation_round_trips() {
+        let mut entries = List::with_capacity(1);
+        entries.push(crate::Endpoint { name: Box::default(), number: 17, dialect: 23 }).expect("one endpoint");
+        let endpoints = Endpoints::new(entries);
+        let mut charter =
+            crate::decode_charter(&charter_fixture(), &wire::CEILINGS, &endpoints).expect("ordinary Finite charter");
+        assert!(!charter.conversation);
+        charter.conversation = true;
+        let encoded = encode_charter(&charter, &wire::CEILINGS, &endpoints).expect("charter encodes");
         assert_eq!(crate::decode_charter(&encoded, &wire::CEILINGS, &endpoints), Ok(charter));
     }
 

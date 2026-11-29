@@ -158,6 +158,38 @@ fn work_wire_round_trips_without_moving_existing_tags() {
 }
 
 #[test]
+fn the_copy_read_and_its_complete_answer_round_trip() {
+    let limits = &w::CEILINGS;
+    let read = w::Reading { read: w::Read::Copy(w::CopyRead { task: 7 }) };
+    assert_eq!(crate::decode_reading(&read.encode(limits).unwrap(), limits), Some(read));
+    let answer = w::CopyAnswer {
+        branch: b"temper/7/p7".as_slice().into(),
+        head: [3; 32],
+        base: [2; 32],
+        saved: Some(w::CopySaved { at: 937, outcome: w::CopySaveOutcome::Refused }),
+        conflicts: List::from_boxed(Box::new([b"filename".as_slice().into()])),
+        offer: Some(w::StandingOffer {
+            number: 2,
+            commit: [4; 32],
+            title: "État".as_bytes().into(),
+            saves_after: 1,
+            waits: Some(b"lands at once".as_slice().into()),
+        }),
+        change: Some(w::CopyChange { task: 31, state: b"landing".as_slice().into() }),
+        asks: List::from_boxed(Box::new([w::CopyAsk {
+            task: 31,
+            revision: 3,
+            words: b"Release it".as_slice().into(),
+        }])),
+        state: w::CopyState::AsksYou,
+    };
+    let bytes = answer.encode(limits).unwrap();
+    assert_eq!(crate::decode_copy_answer(&bytes, limits), Some(answer));
+    let trailing = skein_lib::bytes::concat(&[&bytes, b"\0"]);
+    assert_eq!(crate::decode_copy_answer(&trailing, limits), None);
+}
+
+#[test]
 fn ways_ignored_fields_drop_and_default_across_layouts() {
     let prior = CLIENT_SCHEMA.replace(" ignored: list 8 text 480 = []", "");
     let old = schema::parse(prior.as_bytes()).expect("layout without the two fields");

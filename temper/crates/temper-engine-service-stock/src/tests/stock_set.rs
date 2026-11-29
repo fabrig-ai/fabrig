@@ -7,15 +7,25 @@
 use super::{engine, generated};
 use jig_domain_tasks::Reasons;
 use temper_charter_set::File;
+const PAIR_FILE: &str = "pair.md";
+
 #[test]
-fn the_stock_set_holds_exactly_six_files_and_assembles_both_charters() {
+fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/charters/stock");
     let mut names = alloc::collections::BTreeSet::new();
     for entry in std::fs::read_dir(&directory).unwrap() {
         let entry = entry.unwrap();
         assert!(entry.file_type().unwrap().is_file());
         let name = entry.file_name().into_string().unwrap();
-        assert!(temper_charter_set::file(&name).unwrap().is_some(), "{name}");
+        if name == PAIR_FILE {
+            // Pair is embedded directly, not part of the six-file overlay assembly.
+            assert_eq!(
+                temper_charter_set::file(&name),
+                Err(temper_charter_set::Refusal::UnknownFile { name: PAIR_FILE.into() })
+            );
+        } else {
+            assert!(temper_charter_set::file(&name).unwrap().is_some(), "{name}");
+        }
         let text = std::fs::read_to_string(entry.path()).unwrap();
         assert!(text.ends_with('\n') && !text.ends_with("\n\n"));
         assert!(!text.contains("claude-") && !text.contains("gpt-"), "{name}");
@@ -26,7 +36,9 @@ fn the_stock_set_holds_exactly_six_files_and_assembles_both_charters() {
         names,
         [File::Common, File::Goal, File::Design, File::Designer, File::Coordinator, File::Implementer]
             .into_iter()
-            .map(|file| file.name().to_owned())
+            .map(File::name)
+            .chain([PAIR_FILE])
+            .map(str::to_owned)
             .collect()
     );
     let common = std::fs::read_to_string(directory.join("common.md")).unwrap();
@@ -72,6 +84,9 @@ fn the_stock_set_holds_exactly_six_files_and_assembles_both_charters() {
         format!("{}\n\n{}", common.trim_matches('\n'), implementer.trim_matches('\n')).as_bytes()
     );
     assert!(coder.parts.is_empty());
+    let pair = engine.charters.iter().find(|charter| charter.number == 17).unwrap();
+    assert_eq!(pair.policy.instructions.as_ref(), std::fs::read(directory.join(PAIR_FILE)).unwrap());
+    assert!(pair.parts.is_empty());
 }
 
 fn assert_no_repository_path(name: &str, text: &str) {

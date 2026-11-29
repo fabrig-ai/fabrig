@@ -1142,7 +1142,7 @@ fn check_release_with_authority(
     let next = match &task.phase {
         Phase::Held { was: Was::Waiting, .. } => Phase::Waiting,
         Phase::Held { was: Was::Active(Active::Idle), why: crate::Hold::Waited, source: Some(source) }
-            if let crate::HoldSource::Wait { .. } = source.as_ref() =>
+            if let crate::HoldSource::Wait { .. } | crate::HoldSource::Account { .. } = source.as_ref() =>
         {
             Phase::Active(Active::Idle)
         }

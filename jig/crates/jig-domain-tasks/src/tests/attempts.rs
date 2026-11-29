@@ -57,6 +57,52 @@ fn puts(out: &[Request]) -> usize {
 }
 
 #[test]
+fn a_result_ended_conversation_parks_until_its_requester_speaks() {
+    const TASK: u64 = 1;
+    const REQUESTER: u64 = 9;
+    const MESSAGE: u64 = 1;
+    let mut h = Harness::new();
+    h.make([super::recipes::result_conversation()].into());
+    claim(&mut h, 1, 10);
+    start(&mut h, 1, 11);
+    let tries = h.domain.task(TASK).unwrap().tries;
+    let out = end(&mut h, 1, 12, End::Parked);
+    for request in out {
+        if let Request::NothingAwaitedDue { .. } = request {
+            panic!("park asked for a NothingAwaited notice");
+        }
+    }
+    // Even a stale notice decision must not number a word or spend a try.
+    h.send(Event::NothingAwaitedNotice { task: TASK, message: MESSAGE });
+    let row = h.domain.task(TASK).unwrap();
+    assert_eq!(row.phase, Phase::Active(Active::Idle));
+    assert_eq!(row.last_message, 0);
+    assert!(row.inbox.is_empty());
+    assert_eq!(row.tries, tries);
+
+    h.send(Event::Message {
+        reply_to: to(),
+        project: 1,
+        operation: crate::Message {
+            task: TASK,
+            word: crate::Word {
+                number: MESSAGE,
+                from: crate::Party::Person(REQUESTER),
+                kind: crate::MessageKind::Words,
+                words: b"Please continue".as_slice().into(),
+                at: h.env.wall,
+                hits: 1,
+                eligible: false,
+            },
+        },
+    });
+    let row = h.domain.task(TASK).unwrap();
+    assert_eq!(row.phase, Phase::Active(Active::Due));
+    assert_eq!(row.last_message, MESSAGE);
+    assert_eq!(row.tries, tries);
+}
+
+#[test]
 fn a_change_verdict_ends_done_without_a_resource() {
     use crate::{Contract, Ending, TaskResult, Verdict};
     let mut h = Harness::new();

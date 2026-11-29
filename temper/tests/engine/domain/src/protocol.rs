@@ -133,7 +133,7 @@ pub fn failed_preparation(channel: Token, task: u64, attempt: u64, preparation: 
         model: None,
     };
     let answer = host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 1, ending };
-    let parts = engine::Parts { saved: None, pushed: Box::new([]), preparation: Some(preparation) };
+    let parts = engine::Parts { copy: None, saved: None, pushed: Box::new([]), preparation: Some(preparation) };
     up(channel, host::LinkUp::Answer { run: Token::new(task), attempt: Token::new(attempt), answer }, parts)
 }
 

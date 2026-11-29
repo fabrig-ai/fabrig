@@ -1476,8 +1476,8 @@ pub fn limits(v: &crate::jig::Limits) -> settings_form::Limits {
         result_bytes: v.result_bytes,
         text: v.words,
         rows: 32,
-        // The stock's delegation and one deployment charter fit whole.
-        authority: 22,
+        // 23 stock executors plus one deployment charter fit whole.
+        authority: 24,
         fields: 16,
     }
 }

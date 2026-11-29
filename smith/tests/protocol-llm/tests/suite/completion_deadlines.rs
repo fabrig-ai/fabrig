@@ -1,5 +1,5 @@
 //! Model progress and session expiry through the observed Smith adapter and shared HTTP/SSE.
-//! Contract: domain/session.md, sections 4, 6 and 10; protocol/llm.md, section 6.
+//! Contract: domain/session.md, sections 4 and 6 and domain/session-world.md; protocol/llm.md, section 6.
 
 use skein_lib::Token;
 use skein_lib::{Duration, Time};

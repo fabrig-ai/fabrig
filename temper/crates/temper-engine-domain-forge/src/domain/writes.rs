@@ -1,6 +1,7 @@
 //! The connector's own writes, independent of the forge client's kept view
 //! (temper/docs/design/domain/forge/writes.md, sections 1–7).
-use super::{Domain, Limits, Name, Queue, Request, Stored, What, emit, from_client};
+use super::{Domain, Limits, Name, Queue, Request, Stored, What, copy_branch, emit, from_client};
+use crate::{CopyPush, CopyWrite};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_forge_client::{Resource, What as ClientWhat};
@@ -131,9 +132,24 @@ const fn after(op: &Operation) -> Tip {
     }
 }
 
-fn evict(row: &Writes) -> Option<u64> {
+fn evict(row: &Writes, copy: bool) -> Option<u64> {
+    let mut newest = None;
+    if copy {
+        for entry in row.entries.iter().rev() {
+            if entry.state == WriteState::Confirmed && after(&entry.operation) == Tip::Known(row.head) {
+                newest = Some(entry.order);
+                break;
+            }
+        }
+    }
     for entry in &row.entries {
-        if entry.state == WriteState::Confirmed && after(&entry.operation) != Tip::Known(row.head) {
+        if entry.state == WriteState::Confirmed
+            && (after(&entry.operation) != Tip::Known(row.head)
+                || match newest {
+                    Some(kept) => entry.order < kept,
+                    None => false,
+                })
+        {
             return Some(entry.order);
         }
     }
@@ -142,7 +158,7 @@ fn evict(row: &Writes) -> Option<u64> {
 
 pub(crate) fn full(d: &Domain, name: &Name) -> bool {
     if let Some(row) = d.writes.get(name) {
-        row.next == u64::MAX || (row.entries.len() >= WRITES && evict(row).is_none())
+        row.next == u64::MAX || (row.entries.len() >= WRITES && evict(row, copy_branch::is_copy(d, name)).is_none())
     } else {
         false
     }
@@ -267,7 +283,27 @@ impl Domain {
         sender: Sender,
         out: &mut Queue<Request>,
     ) -> Result<(), Box<[u8]>> {
-        let admitted = self.admit(name, Operation::Push { before: expected, after: commit }, sender, out);
+        self.admit_worker_push(env, name, expected, commit, sender, CopyPush::default(), out)
+    }
+
+    /// Admit the worker's push with its optional copy-only facts.
+    #[expect(clippy::too_many_arguments, reason = "a worker's write carries its lease and copy facts")]
+    pub fn admit_worker_push(
+        &mut self,
+        env: &skein_lib::Env<Limits>,
+        name: &Name,
+        expected: Option<Commit>,
+        commit: Commit,
+        sender: Sender,
+        push: CopyPush,
+        out: &mut Queue<Request>,
+    ) -> Result<(), Box<[u8]>> {
+        let copy = match copy_branch::admission(self, name, expected, commit, sender, push) {
+            Ok(copy) => copy,
+            Err(words) => return Err(Box::from(words)),
+        };
+        let operation = Operation::Push { before: expected, after: commit };
+        let admitted = self.admit_with_head(name, operation, sender, None, copy, out);
         if !self.write_heads.is_empty() {
             super::drain(self, env, out);
         }
@@ -285,7 +321,7 @@ impl Domain {
         sender: Sender,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
-        self.admit_with_head(name, operation, sender, None, out)
+        self.admit_with_head(name, operation, sender, None, None, out)
     }
 
     fn admit_with_head(
@@ -294,6 +330,7 @@ impl Domain {
         operation: Operation,
         sender: Sender,
         initial: Option<Commit>,
+        copy: Option<Box<CopyWrite>>,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
         let What::Branch(_) = &name.what else { unreachable!("a write record is keyed by a branch") };
@@ -302,6 +339,7 @@ impl Domain {
             None => None,
         };
         let head = known_head(self, name).or(initial);
+        let copy_ref = copy_branch::is_copy(self, name);
         if !self.writes.contains_key(name) {
             self.writes
                 .insert(name.clone(), Writes { name: name.clone(), head, next: 1, entries: Box::new([]) })
@@ -314,7 +352,8 @@ impl Domain {
         };
         // Another worker admission vouches for the head it read, including
         // when the record has no settled link to that worker's first lease.
-        let mut leased = None;
+        let mut leased = false;
+        let mut facts = List::uncapped();
         if let (Sender::Attempt { .. }, Operation::Push { before: Some(expected), .. }) = (sender, &operation) {
             for prior in &mut row.entries {
                 if prior.state.unsettled()
@@ -322,22 +361,27 @@ impl Domain {
                     && after == *expected
                 {
                     prior.state = WriteState::Confirmed;
-                    leased = Some(prior.order);
+                    leased = true;
+                    if let Some(fact) = prior.copy.take() {
+                        facts.push((after, *fact)).expect("one fact per settled write");
+                    }
                 }
             }
-            if leased.is_some() {
+            if leased {
                 advance(row);
             }
         }
         let erase = if row.entries.len() < WRITES {
             None
-        } else if let Some(evict) = evict(row) {
+        } else if let Some(evict) = evict(row, copy_ref) {
             Some(evict)
         } else {
-            if leased.is_some() {
+            let full = Full { name: name.clone(), senders: senders(row) };
+            if leased {
                 save_changed(row, previous, &mut self.write_heads, out);
+                copy_branch::settled(self, name, facts.into_boxed(), out);
             }
-            return Err(Full { name: name.clone(), senders: senders(row) });
+            return Err(full);
         };
         let count = u32::try_from(row.entries.len()).expect("bounded write list");
         let count = if erase.is_some() { count } else { count.checked_add(1).expect("room checked") };
@@ -347,12 +391,15 @@ impl Domain {
                 entries.push(entry).expect("counted kept writes");
             }
         }
-        entries.push(Written { order, sender, state: WriteState::Admitted, operation }).expect("room checked");
+        entries.push(Written { order, sender, state: WriteState::Admitted, operation, copy }).expect("room checked");
         row.entries = entries.into_boxed();
         row.next = next;
         save_changed(row, previous, &mut self.write_heads, out);
         if let Some(erase) = erase {
             readback::forget(self, name, erase);
+        }
+        if leased && copy_ref {
+            copy_branch::settled(self, name, facts.into_boxed(), out);
         }
         Ok(order)
     }
@@ -505,10 +552,16 @@ impl Domain {
             Judgement::Explained { order, path } => {
                 let row = self.writes.get_mut(name).expect("judged record");
                 let mut finished = List::with_capacity(write_limit());
+                let mut facts = List::uncapped();
                 for (entry, proved) in row.entries.iter_mut().zip(path) {
                     if proved {
                         entry.state = WriteState::Confirmed;
                         finished.push(entry.order).expect("one order per entry");
+                        if let Some(fact) = entry.copy.take()
+                            && let Operation::Push { after, .. } = entry.operation
+                        {
+                            facts.push((after, *fact)).expect("one fact per settled write");
+                        }
                     }
                 }
                 let previous = row.head;
@@ -517,6 +570,7 @@ impl Domain {
                 for order in finished.into_boxed() {
                     readback::forget(self, name, order);
                 }
+                copy_branch::settled(self, name, facts.into_boxed(), out);
                 Seen::Explained { order }
             }
             Judgement::Order { order, head, observed } => {

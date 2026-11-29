@@ -19,6 +19,7 @@ fn payload(checkout: &limits::Checkout) -> payload::Limits {
     payload::Limits {
         saved_repositories: checkout.repositories,
         left_landed: checkout.repositories,
+        left_replayed: checkout.repositories,
         files_files: checkout.conflicts,
         files_files_item: checkout.path_bytes,
         ..payload::CEILINGS
@@ -32,7 +33,7 @@ fn answer(jig: &config::Limits, payload: &payload::Limits) -> Option<u64> {
     let saved = payload::Saved::encoded_bound(payload)?;
     let ceiling = u64::from(CEILINGS.work_saved_some);
     let limits = v22::Limits {
-        work_left_some: u32::try_from(payload::Left::encoded_bound(payload)?).ok()?,
+        work_left_some: temper_protocol_worker_wire::left_bound(payload)?,
         work_saved_some: u32::try_from(saved.min(ceiling)).ok()?,
         answer_refused: jig.core.tasks.run_inbox,
         ended_outcome: u32::try_from(jig.hub.outcome_bytes).ok()?,

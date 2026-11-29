@@ -107,7 +107,19 @@ pub(crate) fn route_jig(
     for _ in 0..child.len() {
         let request = child.pop().expect("counted jig output");
         match request {
-            jig_client_view::Request::Client { asked } => client(root, env, asked, out),
+            jig_client_view::Request::Client { mut asked } => {
+                if root.plain_result_tasks
+                    && let jig_client::Event::Send { request: jig_client::Ask::Jig(ask), .. } = &mut asked
+                    && let jig_client::contract::Ask::Create { tasks, .. } = ask.as_mut()
+                {
+                    for task in tasks.iter_mut() {
+                        if task.flags.ended_by == jig_client::contract::EndedBy::Result {
+                            task.flags.conversation = false;
+                        }
+                    }
+                }
+                client(root, env, asked, out);
+            }
             jig_client_view::Request::Show { place, how } => match place {
                 jig_client_view::address::Place::Jig(address) => out.push(Request::Show {
                     address: Address::Jig(address),

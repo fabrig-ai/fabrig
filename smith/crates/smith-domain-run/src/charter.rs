@@ -41,6 +41,8 @@ pub enum Mode {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Charter {
     pub mode: Mode,
+    /// Finite main may reply in text and park without a result.
+    pub conversation: bool,
 
     /// Select supplied concrete history at the root entrance; false starts fresh.
     pub resume: bool,
@@ -84,6 +86,11 @@ pub struct Charter {
 }
 
 impl Charter {
+    /// Select the reply policy independently of the tools the mode grants.
+    pub(crate) fn reply_mode(&self) -> Mode {
+        if self.conversation { Mode::Open } else { self.mode }
+    }
+
     /// Resolve a completion's model index: zero is `llm`, and k + 1 is `models[k]`.
     #[must_use]
     pub fn model(&self, index: u32) -> Option<&Llm> {
@@ -242,13 +249,13 @@ pub struct Endpoint(
     pub u32,
 );
 
-fn valid_mode(mode: Mode, grants: &Grants) -> bool {
+fn valid_mode(mode: Mode, conversation: bool, grants: &Grants) -> bool {
     if grants.save && grants.deliver.is_none() {
         return false;
     }
     match mode {
         Mode::Finite => true,
-        Mode::Open => grants.wait && grants.deliver.is_none(),
+        Mode::Open => !conversation && grants.wait && grants.deliver.is_none(),
     }
 }
 
@@ -257,6 +264,7 @@ fn valid_mode(mode: Mode, grants: &Grants) -> bool {
 pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, limits: &Limits) -> Result<u32, Invalid> {
     let Charter {
         mode,
+        conversation,
         instructions: _,
         brief,
         grants,
@@ -275,7 +283,7 @@ pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, lim
     {
         return Err(Invalid::MalformedCharter);
     }
-    if !valid_mode(*mode, grants) {
+    if !valid_mode(*mode, *conversation, grants) {
         return Err(Invalid::MalformedCharter);
     }
     // Exact conversion: an overflowing count must refuse even at a u32::MAX cap.

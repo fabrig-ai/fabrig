@@ -134,6 +134,7 @@ pub fn one_repository() -> wire::Workspace {
         rerun: None,
         hook_timeout_max_seconds: 3600,
         repositories: Box::new([wire::Repository {
+            copy: false,
             qualified: None,
             admit: false,
             save: None,
@@ -143,6 +144,7 @@ pub fn one_repository() -> wire::Workspace {
             remote: b"https://forge.example/acme/app.git".as_slice().into(),
             start: wire::Start::Base { branch: b"main".as_slice().into() },
             access: wire::Access::Writable {
+                offer: None,
                 push: b"temper/task-7".as_slice().into(),
                 expected: None,
                 landing: None,

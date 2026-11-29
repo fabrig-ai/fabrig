@@ -129,6 +129,13 @@ pub(crate) fn load_outputs(
                     return;
                 }
                 match waiting(domain, waiter) {
+                    Some(Waiting::LandHolder) => crate::route::land_offer::loaded(
+                        domain,
+                        env,
+                        decision.as_mut().expect("admitted copy holder read"),
+                        waiter,
+                        if cut.is_none() && next.is_none() { Some(rows) } else { None },
+                    ),
                     Some(Waiting::ChangeDelegate) => crate::route::forge_route::delegate_record::loaded(
                         domain,
                         env,
@@ -172,6 +179,13 @@ pub(crate) fn load_outputs(
                     return;
                 }
                 match waiting(domain, waiter) {
+                    Some(Waiting::LandHolder) => crate::route::land_offer::loaded(
+                        domain,
+                        env,
+                        decision.as_mut().expect("admitted copy holder read"),
+                        waiter,
+                        None,
+                    ),
                     Some(Waiting::ChangeDelegate) => crate::route::forge_route::delegate_record::loaded(
                         domain,
                         env,

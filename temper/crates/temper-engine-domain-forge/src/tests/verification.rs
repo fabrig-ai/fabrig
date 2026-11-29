@@ -223,6 +223,7 @@ fn opening_row() -> ChangeRow {
         room: None,
         source: None,
         kept: None,
+        copy_update: None,
         regate: None,
         ci_recheck: None,
         task_release: None,

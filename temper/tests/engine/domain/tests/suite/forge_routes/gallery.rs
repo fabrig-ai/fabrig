@@ -386,12 +386,15 @@ fn every_built_gallery_entry_reads_good() {
         let ways = work::ways(&mut world);
         let names: Vec<_> = ways.offered.iter().map(|way| way.name.as_ref()).collect();
         assert!(ways.refused.is_none(), "{ways:?}");
+        let own_defaults = entry.files.iter().any(|file| file.path == WAYS);
         if copied.is_some() {
             assert_eq!(names, [entry.name]);
-        } else {
+        } else if own_defaults {
             assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone"]);
+        } else {
+            assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone", b"pair"]);
         }
-        if copied.is_some() || entry.files.iter().any(|file| file.path == WAYS) {
+        if copied.is_some() || own_defaults {
             assert!(matches!(ways.state, engine::WorkWaysState::Own { revision: read, .. } if read == revision));
         } else {
             assert_eq!(ways.state, engine::WorkWaysState::Stock);

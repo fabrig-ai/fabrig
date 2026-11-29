@@ -475,3 +475,101 @@ fn an_explicit_hook_time_above_the_ceiling_reports_the_cut() {
     assert_eq!(event(worker), Event::TimeCut { owner: JOB, line: CUT_WORDS.into() });
     assert!(worker.events.is_empty());
 }
+
+fn finish(worker: &mut Worker, deadline: Time, ceiling: u32) {
+    let program = b"workspaces/7/repo/.temper/hooks/finish".as_slice();
+    let dir = b"workspaces/7/repo".as_slice();
+    worker.job_request(
+        JOB,
+        Request::Spawn {
+            owner: JOB,
+            program: program.into(),
+            args: Box::new([program.into()]),
+            env: Box::new([
+                (b"HOME".as_slice().into(), dir.into()),
+                (b"PATH".as_slice().into(), b"/usr/bin:/bin".as_slice().into()),
+                (b"LANG".as_slice().into(), b"C.UTF-8".as_slice().into()),
+            ]),
+            dir: dir.into(),
+            deadline,
+            hooks: Hooks::new(None, ceiling),
+        },
+    );
+}
+
+#[test]
+fn finish_uses_its_check_time_and_the_job_deadline() {
+    let default = Time::ZERO.saturating_add(fixtures::agent().run_limits.check_timeout);
+    let config = b"[close]\ntimeout_seconds = 19\n[finish]\ntimeout_seconds = 11\n".as_slice();
+    for (file, ceiling, deadline, expires, exit, cut) in [
+        (None, 3600, JOB_TIME, default, Exit::Time, false),
+        (Some(config), 3600, JOB_TIME, at(11), Exit::Time, false),
+        (Some(config), 9, JOB_TIME, at(9), Exit::Time, true),
+        (Some(config), 3600, DEADLINE, DEADLINE, Exit::Deadline, false),
+        (Some(config), 3600, at(11), at(11), Exit::Deadline, false),
+    ] {
+        let mut stand = fixtures::started_worker();
+        let worker = &mut stand.worker;
+        finish(worker, deadline, ceiling);
+        steps(worker, [directory(), open_file(b"finish", Ok(Done::Fd(FILE))), stat(Kind::File, 0o755), close(FILE)]);
+        config_file(worker, file, Time::ZERO);
+        if cut {
+            let Event::TimeCut { line, .. } = event(worker) else { panic!("ceiling cut explains itself") };
+            assert!(line.starts_with(b"hook `.temper/hooks/finish`: asks 11 s"));
+        }
+        let (owner, spawn) = take_spawn(worker);
+        assert_eq!(spawn.program.as_ref(), b"/worker/workspaces/7/repo/.temper/hooks/finish");
+        assert_eq!(spawn.dir.as_ref(), b"workspaces/7/repo");
+        assert!(spawn.args.is_empty());
+        assert_eq!(
+            spawn.env.as_ref(),
+            [
+                Box::from(&b"HOME=/worker/workspaces/7/repo"[..]),
+                Box::from(&b"PATH=/usr/bin:/bin"[..]),
+                Box::from(&b"LANG=C.UTF-8"[..])
+            ]
+        );
+        assert_eq!(jobs_deadline(worker), Some(expires));
+        spawned(worker, owner);
+        let output = b"last line\n".as_slice();
+        worker.up(Time::ZERO, io::Event::Stream { owner: super::STDOUT, up: stream::Up::Bytes(output.into()) });
+        assert_eq!(worker.io().pop(), Some(demand(super::STDOUT)));
+        worker.jobs_fire(expires, false);
+        assert_eq!(
+            worker.io().pop(),
+            Some(io::Request::Signal {
+                child: CHILD,
+                signal: kernel::Signal::Kill,
+                to: kernel::Target::Group,
+                reason: kernel::Reason::Deadline,
+            })
+        );
+        worker.up(expires, io::Event::Exited { owner, exit: kernel::Exit::Signal(9) });
+        eof(worker);
+        let Event::CheckExited { exit: ended, tail, .. } = event(worker) else { panic!("check exit") };
+        assert_eq!(ended, exit);
+        assert!(tail.ends_with(output), "both pipes contribute to check feedback");
+        released(worker, owner);
+    }
+}
+
+#[test]
+fn a_missing_or_broken_finish_hook_is_not_run() {
+    for (inspection, why) in [
+        (Box::<[Step]>::from([open_file(b"finish", Err(Error::NotFound))]), b"missing".as_slice()),
+        (
+            Box::<[Step]>::from([open_file(b"finish", Ok(Done::Fd(FILE))), stat(Kind::File, 0o644), close(FILE)]),
+            b"not executable".as_slice(),
+        ),
+    ] {
+        let mut stand = fixtures::started_worker();
+        let worker = &mut stand.worker;
+        finish(worker, DEADLINE, 3600);
+        steps(worker, [directory()].into_iter().chain(inspection).chain([close(HOOKS)]));
+        refused(
+            worker,
+            Exit::NotRun,
+            &temper_worker_domain::tooling::hook_failure(temper_worker_domain::tooling::FINISH_HOOK, why),
+        );
+    }
+}

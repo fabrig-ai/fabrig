@@ -11,6 +11,7 @@ pub(in crate::codec) fn wire_refusal(value: &c::Refusal, limits: &w::Limits) -> 
         c::Refusal::SignInRedirect { why } => {
             w::Refusal::SignInRedirect(w::RefusalSignInRedirect { why: wire_sign_in_redirect_why(why) })
         }
+        c::Refusal::NotRequester { person } => w::Refusal::NotRequester(w::RefusalNotRequester { person: *person }),
         c::Refusal::Recipe { words } => w::Refusal::Recipe(w::RefusalRecipe { words: words.clone() }),
         c::Refusal::Judged { at, setting, why } => w::Refusal::Judged(w::RefusalJudged {
             at: *at,

@@ -218,6 +218,7 @@ fn filled(why: Refusal) -> bool {
         | Refusal::NotOffered
         | Refusal::Judged { .. }
         | Refusal::Recipe { .. }
+        | Refusal::NotRequester { .. }
         | Refusal::NotWellFormed { .. }
         | Refusal::NoEscalationHolder
         | Refusal::Llm { .. }

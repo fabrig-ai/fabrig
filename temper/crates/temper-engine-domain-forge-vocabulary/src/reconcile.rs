@@ -10,6 +10,7 @@ pub enum RecordKind {
     ProposedEffect,
     Repository,
     Hold,
+    Copy,
     Names,
     Subscription,
     BranchHead,
@@ -72,6 +73,7 @@ impl RecordKind {
             | RecordKind::Call
             | RecordKind::ProposedEffect
             | RecordKind::Repository
+            | RecordKind::Copy
             | RecordKind::Hold
             | RecordKind::Names
             | RecordKind::Subscription
@@ -124,6 +126,7 @@ pub fn capacity(l: &Limits) -> Option<u32> {
         .checked_add(l.named_calls)? // Call: task.
         .checked_add(l.tasks.checked_mul(2)?)? // ProposedEffect: repository and task.
         .checked_add(l.repositories)? // Repository: forge.
+        .checked_add(l.tasks.checked_mul(2)?)? // Copy: repository and task.
         .checked_add(l.holds.checked_mul(3)?)? // Hold: name, task, writer task.
         .checked_add(l.tasks.checked_add(l.repositories)?.checked_mul(l.resources_per_task)?)? // Names.
         .checked_add(l.subscriptions.checked_mul(2)?)? // Subscription: repository and owner.

@@ -41,6 +41,7 @@ pub fn assignment(run: core::RunCharter, brief: Box<[Section]>, tools: Box<[Tool
             tasks::EndedBy::Result | tasks::EndedBy::Closer(_) => Mode::Finite,
             tasks::EndedBy::Requester | tasks::EndedBy::Standing => Mode::Open,
         },
+        conversation: run.ended_by == tasks::EndedBy::Result && run.conversation,
         instructions: policy.instructions,
         brief,
         tools,

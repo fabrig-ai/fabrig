@@ -154,7 +154,10 @@ jig's promises (jig's `domain/model.md`, section 11) hold for temper,
 checked by jig's referee in temper's worlds with temper's wiring. On the
 forge, temper adds:
 
-- **Nothing is forced.** temper never forces a push, never writes to an
+- **Nothing is forced.** temper never forces a push but one: an agent's
+  copy replayed onto its landed base, under its lease, on a ref only its
+  holder writes and no one builds on (`domain/copies/offers.md`, 6). It
+  never writes to an
   object it does not own but as a participant, and never overwrites a
   change it did not make (`domain/forge/change/drift.md`, 1, and `domain/forge/change/gates.md`, 2).
 - **A merge lands what was checked:** exactly the head its decision saw,

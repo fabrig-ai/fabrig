@@ -110,6 +110,7 @@ pub fn verification_words(
         | forge_change::State::WaitingProducer { .. }
         | forge_change::State::Resolving { .. }
         | forge_change::State::Repairing { .. }
+        | forge_change::State::WaitingCopy { .. }
         | forge_change::State::Landing { .. }
         | forge_change::State::Landed { .. }
         | forge_change::State::Red { .. }
@@ -194,6 +195,7 @@ pub fn news_words(news: &forge::News, limit: u32) -> Box<[u8]> {
             append_hex(&mut out, &number.to_be_bytes());
             append(&mut out, b" changed");
         }
+        forge::News::Copy { words, .. } => append(&mut out, words),
         forge::News::Red(red) => return forge::red_news_words(red, limit),
     }
     out.into_boxed()
@@ -584,7 +586,7 @@ pub fn delegate_words(
         Delegate::Gate { number, head } => review_words(row, number, &head, parameters, required_bound, touched)?,
         Delegate::Repair(why) => repair_words(row, without_changes_below(why), failure, parameters, required_bound)?,
         Delegate::Resolve { .. } => resolution_words(None, parameters, required_bound)?,
-        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close => return None,
+        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close | Delegate::Finish => return None,
     };
     let room = usize::try_from(parameter_word_room(parameters, bound)).ok()?.checked_sub(required.len())?;
     let block = change_context(row.task, revision, request, questions, false, room)?;
@@ -593,7 +595,9 @@ pub fn delegate_words(
         Delegate::Gate { .. } => required,
         Delegate::Repair(why) => repair_words(row, why, failure, parameters, optional_bound)?,
         Delegate::Resolve { .. } => resolution_words(row.merge_result.as_deref(), parameters, optional_bound)?,
-        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close => unreachable!("agent context"),
+        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close | Delegate::Finish => {
+            unreachable!("agent context")
+        }
     };
     Some(skein_lib::bytes::concat(&[&words, &block]))
 }

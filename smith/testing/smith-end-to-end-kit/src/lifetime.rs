@@ -199,7 +199,7 @@ pub fn abort_agent(scratch: &Scratch) {
         leftovers: None,
         cleaning: false,
     });
-    world.spawn_with_fds(binary.descriptors(), || binary);
+    world.spawn_binary(binary, std::convert::identity);
     let outcome = world.run(&clock, Duration::from_secs(25));
     let product = outcome.procs.first().expect("product");
     assert_eq!(product.exit_status(), Some(Exit::Code(1)), "{}", String::from_utf8_lossy(product.stderr()));

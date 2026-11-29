@@ -830,7 +830,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert!(available.offered.iter().all(|way| way.ignored.is_empty()));
     assert_eq!(
         available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
-        [b"hand-it-over".as_slice(), b"milestone"]
+        [b"hand-it-over".as_slice(), b"milestone", b"pair"]
     );
     let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine "));
@@ -1022,3 +1022,6 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
 
 #[path = "work/use_tools.rs"]
 mod use_tools;
+
+#[path = "work/copies.rs"]
+mod copies;

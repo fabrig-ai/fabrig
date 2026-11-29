@@ -38,6 +38,7 @@ enum LifeState {
     reason = "restart, completion, bootstrap and signal ownership are independent"
 )]
 pub struct ServiceHost {
+    pub(crate) adopted: Vec<Fd>,
     pub(crate) pending_streak: crate::patience::PendingStreak,
     restartable: bool,
     wait_check: bool,
@@ -208,6 +209,7 @@ impl ServiceHost {
             tries: std::collections::BTreeMap::new(),
             tries_revision: None,
             cancel_history: crate::cancel_kills::History::default(),
+            adopted: Vec::new(),
             started_at: None,
             service: None,
             fetch: None,
@@ -397,7 +399,7 @@ impl ServiceHost {
             && ((self.fixture.is_none() && !self.github) || self.forge_address.is_some())
             && (!self.github || self.blob_address.is_some())
     }
-    fn prepare_service(&self) -> Driven {
+    fn prepare_service(&mut self) -> Driven {
         use std::{
             os::fd::{AsRawFd, IntoRawFd},
             os::unix::ffi::OsStrExt,
@@ -432,40 +434,40 @@ impl ServiceHost {
                     figures.clone(),
                     &files,
                     &directories,
-                    &mut Vec::new(),
+                    &mut self.adopted,
                     &fixtures::environment(&self.path),
                 )
                 .expect("worker built from figures"),
             )
         } else if matches!(self.cluster, Some(crate::cluster::Shape::Engine { .. })) {
             let (given, projects) = fixtures::given_and_projects(&self.path, &self.configuration);
-            Driven::engine(
-                temper_engine_shell::serve::prepare_in_with_inputs_and_limits(
-                    "temper-engine",
-                    &fixtures::environment(&self.path),
-                    b"/",
-                    &Self::directories(&self.path, true),
-                    &given,
-                    &projects,
-                    Some((&self.configuration.jig, &self.configuration.limits)),
-                )
-                .expect("engine preparation"),
+            let (service, descriptors) = temper_engine_shell::serve::prepare_owned_in_with_inputs_and_limits(
+                "temper-engine",
+                &fixtures::environment(&self.path),
+                b"/",
+                &Self::directories(&self.path, true),
+                &given,
+                &projects,
+                Some((&self.configuration.jig, &self.configuration.limits)),
             )
+            .expect("engine preparation");
+            self.adopted = descriptors;
+            Driven::engine(service)
         } else {
             let (given, projects) = fixtures::given_and_projects(&self.path, &self.configuration);
-            Driven::new(
-                temper_box_shell::prepare_in_with_inputs_and_limits(
-                    "temper",
-                    &fixtures::environment(&self.path),
-                    b"/",
-                    &Self::directories(&self.path, self.cluster.is_some()),
-                    &given,
-                    Some(&self.path.join("temper-agent")),
-                    &projects,
-                    Some((&self.configuration.jig, &self.configuration.limits)),
-                )
-                .expect("standalone preparation"),
+            let (service, descriptors) = temper_box_shell::prepare_owned_in_with_inputs_and_limits(
+                "temper",
+                &fixtures::environment(&self.path),
+                b"/",
+                &Self::directories(&self.path, self.cluster.is_some()),
+                &given,
+                Some(&self.path.join("temper-agent")),
+                &projects,
+                Some((&self.configuration.jig, &self.configuration.limits)),
             )
+            .expect("standalone preparation");
+            self.adopted = descriptors;
+            Driven::new(service)
         };
         let mut service = prepared;
         if let Some(blob) = self.blob_address
@@ -480,7 +482,7 @@ impl ServiceHost {
             service
                 .adopt_listener(Fd::new(listener.as_raw_fd()), listener.local_addr().expect("clients address"))
                 .expect("held clients listener");
-            let _ = listener.into_raw_fd();
+            self.adopted.push(Fd::new(listener.into_raw_fd()));
         }
         service
     }

@@ -5015,6 +5015,7 @@ fn moving_a_proposer_rechecks_its_decision_holder() {
 fn saved_work_reaches_the_next_attempt() {
     let (mut driver, first) = Driver::chat();
     let parts = engine::Parts {
+        copy: None,
         saved: Some(Box::new([temper_engine_domain_forge::tag(1, 3)])),
         pushed: Box::new([]),
         preparation: None,

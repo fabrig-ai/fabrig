@@ -21,6 +21,7 @@ fn source() -> Charter {
     };
     Charter {
         mode: smith_domain_run::Mode::Finite,
+        conversation: false,
         instructions: Box::from(&b"help"[..]),
         brief: Box::new([]),
         tools: Box::new([Tool {
@@ -322,6 +323,7 @@ fn assignment_fixture(
     core::RunCharter {
         revision: 1,
         ended_by: tasks::EndedBy::Result,
+        conversation: false,
         sources: Box::new([Some(1)]),
         accounts: Box::new([]),
         placement: jig_domain_fleet::PlacementConstraint {
@@ -380,6 +382,7 @@ fn assignment_fixture(
 fn report_fixture_charter(instructions: &[u8], words: u32, spend: u64, turns: u32) -> Charter {
     Charter {
         mode: smith_domain_run::Mode::Finite,
+        conversation: false,
         instructions: instructions.into(),
         brief: Box::new([]),
         tools: Box::new([]),
@@ -905,6 +908,28 @@ fn assignment_keeps_brief_order_tools_mode_and_resume_policy() {
                 assert_eq!(translated.grants.host_tools[0].name.as_ref(), b"read");
             }
         }
+    }
+}
+
+#[test]
+fn assignment_encodes_only_result_ended_conversations_as_finite_in_conversation() {
+    use jig_domain_tasks::{Closer, EndedBy};
+    let endings = [
+        (EndedBy::Result, true, wire::Mode::Finite, true),
+        (EndedBy::Requester, true, wire::Mode::Open, false),
+        (EndedBy::Result, false, wire::Mode::Finite, false),
+        (EndedBy::Closer(Closer { connector: 1, code: 1 }), false, wire::Mode::Finite, false),
+        (EndedBy::Standing, false, wire::Mode::Open, false),
+    ];
+    let names = [EndpointName { number: 1, dialect: 3, name: b"primary".as_slice().into() }];
+    for (ended_by, conversation, mode, expected) in endings {
+        let mut run = assignment_fixture(b"Reply or deliver a result", 64, 20, 4);
+        run.ended_by = ended_by;
+        run.conversation = conversation;
+        let assembled = crate::assignment(run, Box::new([]), Box::new([]), false).expect("report assignment");
+        let bytes = encode(charter(assembled).expect("bounded charter"), &names, &crate::limits()).expect("encode");
+        let decoded = wire::Charter::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("decode");
+        assert_eq!((decoded.mode, decoded.conversation), (mode, expected), "{ended_by:?}, {conversation}");
     }
 }
 

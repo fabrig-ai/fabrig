@@ -68,6 +68,7 @@ pub(crate) fn push(
                     branch: branch.into(),
                     expected: Some(translate::commit(expected)),
                     commit: translate::commit(commit),
+                    copy: forge::CopyPush::default(),
                 })),
             }),
         );
@@ -176,7 +177,7 @@ pub(crate) fn worker_event(peers: &mut Peers, up: workers::Up) -> engine::Event 
                     checked: true,
                 }]);
             }
-            let parts = engine::Parts { saved: None, pushed, preparation: None };
+            let parts = engine::Parts { pushed, ..engine::Parts::none() };
             peers.protocol.answer(Token::new(channel), task, attempt, spent, end, parts)
         }
         workers::Up::Call { .. } => panic!("scenarios send typed calls"),

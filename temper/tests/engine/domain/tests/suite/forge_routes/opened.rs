@@ -93,7 +93,7 @@ fn trouble_world(red: bool) -> World {
 
 fn bounded_delegate(world: &World, task: u64, run: &engine::Assignment, head: u64) {
     let row = change_row(world, task);
-    assert_eq!(row.source, Some(forge_top::ChangeSource { branch: SOURCE.into(), at: None }));
+    assert_eq!(row.source, Some(forge_top::ChangeSource { branch: SOURCE.into(), at: None, finish: None }));
     assert_eq!(row.kept, Some(translate::commit(head)));
     assert_eq!((row.producing_charter, row.review_charter), (2, 4));
     assert_eq!(run.charter, row.producing_charter);

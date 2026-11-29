@@ -393,6 +393,7 @@ fn pending_children_cannot_reserve_the_same_last_ordinary_turn() {
         crate::wind_down::Cause::Budget(Exhausted::Turns),
         crate::charter::Reserve { turns: 1, time: Duration::ZERO },
         &[],
+        false,
     );
     assert_eq!(
         crate::completion_permit(&mut harness.domain, main, harness.env.now, crate::Most::Bounded(0)),
@@ -437,6 +438,7 @@ fn ordinary_time_closes_a_child_then_main_receives_its_final_permit() {
         crate::wind_down::Cause::Budget(Exhausted::Turns),
         crate::charter::Reserve { turns: 2, time: Duration::from_secs(60) },
         &[],
+        false,
     );
     assert_eq!(
         crate::completion_permit(&mut harness.domain, main, harness.env.now, crate::Most::Bounded(0)),
@@ -747,4 +749,27 @@ fn saving_is_offered_to_main_and_never_inherited_by_a_child() {
     let (_, child) = harness.child(main, 7, families(true, false, false), 101);
     assert!(!child.save);
     assert!(skein_lib::bytes::find(&child.system, b"You may call `save`").is_none());
+}
+
+#[test]
+fn a_finite_conversation_refuses_wider_children_and_opens_an_inspector() {
+    let mut harness = Harness::new(LIMITS);
+    let mut selected = Charter { conversation: true, ..agents() };
+    selected.grants.tools = Tools { inspect: true, modify: true, shell: true };
+    let (_, main) = harness.running_on(1, 100, selected);
+    for (call, tools) in [
+        (10, Tools { inspect: true, modify: true, shell: false }),
+        (11, Tools { inspect: true, modify: false, shell: true }),
+    ] {
+        let wanted = crate::charter::Families { tools, agents: false };
+        assert_eq!(
+            harness.step(ask(main, call, wanted, None, None)).as_ref(),
+            &[returned(call, refused(AskRefusal::NotGranted))]
+        );
+        assert_eq!(harness.domain.conversations(), 1);
+    }
+    let emitted = harness.step(ask(main, 12, families(true, false, false), None, None));
+    let [Request::Open { opening, .. }] = emitted.as_ref() else { panic!("inspection opens: {emitted:?}") };
+    assert_eq!(opening.tools, Tools { inspect: true, modify: false, shell: false });
+    assert_eq!(harness.domain.conversations(), 2);
 }
