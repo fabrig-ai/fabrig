@@ -738,6 +738,43 @@ fn run_root() -> (Domain, Env<Limits>, u64) {
     (root, env, task)
 }
 
+fn run_proposal(
+    root: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    items: Box<[Item]>,
+    reason: &[u8],
+) -> (crate::CallKey, crate::Decision) {
+    use crate::route::host_route::{Flight, FlightRender};
+    let key = crate::CallKey { task, attempt: 1, completion: 1, position: 0 };
+    root.call_renders
+        .insert(
+            REPLY,
+            Flight::new(key, b"proposal".as_slice().into(), b"propose_settings".as_slice().into(), FlightRender::Plain),
+        )
+        .unwrap();
+    let mut decision = crate::Decision::decide(&mut root.journal, &env.limits.journal);
+    crate::route::relay_payload(
+        root,
+        env,
+        &mut decision,
+        ReplyTo::new(REPLY),
+        key,
+        crate::Call {
+            completion: 1,
+            position: 0,
+            tool: crate::Tool::ProposeSettings {
+                more: false,
+                against: 1,
+                items,
+                reason: reason.into(),
+                kinds: Box::new([]),
+            },
+        },
+    );
+    (key, decision)
+}
+
 #[test]
 fn a_runs_proposal_judges_overlays_over_the_default() {
     let default_bytes = u32::try_from(resume_fixture::charter().policy.instructions.len()).unwrap();
@@ -749,44 +786,8 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
         (overlay(0, Some(added - 1)), false),
         (overlay(0, None), false),
     ] {
-        use crate::route::host_route::{Flight, FlightRender};
         let (mut root, env, task) = run_root();
-        let key = crate::CallKey { task, attempt: 1, completion: 1, position: 0 };
-        root.call_renders
-            .insert(
-                REPLY,
-                Flight {
-                    task,
-                    attempt: 1,
-                    key: Some(key),
-                    note_decoding: false,
-                    job: None,
-                    page: None,
-                    render: FlightRender::Plain,
-                    name: b"proposal".as_slice().into(),
-                    tool: b"propose_settings".as_slice().into(),
-                },
-            )
-            .unwrap();
-        let mut decision = crate::Decision::decide(&mut root.journal, &env.limits.journal);
-        crate::route::relay_payload(
-            &mut root,
-            &env,
-            &mut decision,
-            ReplyTo::new(REPLY),
-            key,
-            crate::Call {
-                completion: 1,
-                position: 0,
-                tool: crate::Tool::ProposeSettings {
-                    more: false,
-                    against: 1,
-                    items: overlay_items(overlay),
-                    reason: b"an overlay".as_slice().into(),
-                    kinds: Box::new([]),
-                },
-            },
-        );
+        run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
         if short {
             let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
                 to,
@@ -822,45 +823,9 @@ fn a_runs_unfit_proposal_is_answered_and_its_next_call_is_decided() {
 }
 
 fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
-    use crate::route::host_route::{Flight, FlightRender};
     let (mut root, env, task) = run_root();
     root.host_part = *host;
-    let key = crate::CallKey { task, attempt: 1, completion: 1, position: 0 };
-    root.call_renders
-        .insert(
-            REPLY,
-            Flight {
-                task,
-                attempt: 1,
-                key: Some(key),
-                note_decoding: false,
-                job: None,
-                page: None,
-                render: FlightRender::Plain,
-                name: b"proposal".as_slice().into(),
-                tool: b"propose_settings".as_slice().into(),
-            },
-        )
-        .unwrap();
-    let mut decision = crate::Decision::decide(&mut root.journal, &env.limits.journal);
-    crate::route::relay_payload(
-        &mut root,
-        &env,
-        &mut decision,
-        ReplyTo::new(REPLY),
-        key,
-        crate::Call {
-            completion: 1,
-            position: 0,
-            tool: crate::Tool::ProposeSettings {
-                more: false,
-                against: 1,
-                items: items(),
-                reason: b"a charter".as_slice().into(),
-                kinds: Box::new([]),
-            },
-        },
-    );
+    let (key, mut decision) = run_proposal(&mut root, &env, task, items(), b"a charter");
     let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
         to,
         answer: Some(call),

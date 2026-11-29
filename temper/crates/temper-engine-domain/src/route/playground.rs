@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{
     Connector,
     ops::{Act, Actor, Op},
+    requests::ApplicationScope,
 };
 use skein_lib::{ReplyTo, Token};
 
@@ -68,8 +69,6 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
     let Some(context) = domain.playground_contexts.get_mut(&request) else { return };
     let carried = context.carried.take();
-    let sign_in = context.sign_in;
-    let original = context.key;
     let account = held_account(domain);
     domain.playground_start = Some(Start { request, forge, account, project: None });
     if account.is_some() {
@@ -78,23 +77,21 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
         }
         project(domain, env, decision);
     } else if let Some(carried) = carried {
-        let reply_to = reply_to(domain, Reply::Account);
-        domain.work.push(Work::Core(core::Event::Act {
-            act: Box::new(Act::one(
-                Actor::Party { reply: reply_to, sign_in, key: key(original, b"account") },
-                jig_domain_contract::requests::ApplicationScope::Own,
-                Op::AccountChange {
-                    holder: people::AccountHolder::Deployment,
-                    change: people::AccountChange::AddKey {
-                        provider: domain.playground_provider.expect("configured playground"),
-                        join: None,
-                        digest: carried.digest,
-                    },
+        act(
+            domain,
+            Reply::Account,
+            b"account",
+            ApplicationScope::Own,
+            Op::AccountChange {
+                holder: people::AccountHolder::Deployment,
+                change: people::AccountChange::AddKey {
+                    provider: domain.playground_provider.expect("configured playground"),
+                    join: None,
+                    digest: carried.digest,
                 },
-            )),
-            carrying: Some(core::Carrying::Key(carried)),
-            models: Box::new([]),
-        }));
+            },
+            Some(core::Carrying::Key(carried)),
+        );
     } else {
         fail(domain, forge::StartFailure::Account);
     }
@@ -109,8 +106,9 @@ fn act(
     domain: &mut Domain,
     phase: Reply,
     purpose: &[u8],
-    scope: jig_domain_contract::requests::ApplicationScope,
+    scope: ApplicationScope,
     op: Op,
+    carrying: Option<core::Carrying>,
 ) {
     let start = domain.playground_start.as_ref().expect("active start");
     let context = domain.playground_contexts.get(&start.request).expect("start envelope");
@@ -119,7 +117,7 @@ fn act(
     let reply_to = reply_to(domain, phase);
     domain.work.push(Work::Core(core::Event::Act {
         act: Box::new(Act::one(Actor::Party { reply: reply_to, sign_in, key }, scope, op)),
-        carrying: None,
+        carrying,
         models: Box::new([]),
     }));
 }
@@ -133,8 +131,9 @@ fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
         domain,
         Reply::Project,
         b"project",
-        jig_domain_contract::requests::ApplicationScope::Deployment,
+        ApplicationScope::Deployment,
         Op::MakeProject { name: "Demo".into(), policy, maker: None },
+        None,
     );
 }
 fn fail(domain: &mut Domain, why: forge::StartFailure) {
@@ -153,19 +152,18 @@ pub(crate) fn reply(
     if request != Some(start.request) {
         return;
     }
+    let outcome = match reply {
+        people::Reply::Outcome(outcome) => Some(outcome),
+        people::Reply::SignedIn { .. }
+        | people::Reply::SignedOut
+        | people::Reply::Again(_)
+        | people::Reply::Full { .. }
+        | people::Reply::Refused(_)
+        | people::Reply::Signer(_) => None,
+    };
     match phase {
         Reply::Account => {
-            let kept = match reply {
-                people::Reply::Outcome(people::Outcome::AccountKeyKept { .. }) => true,
-                people::Reply::Outcome(_)
-                | people::Reply::SignedIn { .. }
-                | people::Reply::SignedOut
-                | people::Reply::Again(_)
-                | people::Reply::Full { .. }
-                | people::Reply::Refused(_)
-                | people::Reply::Signer(_) => false,
-            };
-            if kept {
+            if let Some(people::Outcome::AccountKeyKept { .. }) = outcome {
                 let account = held_account(domain);
                 domain.playground_start.as_mut().expect("start").account = account;
                 project(domain, env, decision);
@@ -174,17 +172,7 @@ pub(crate) fn reply(
             }
         }
         Reply::Project => {
-            let project = match reply {
-                people::Reply::Outcome(people::Outcome::ProjectMade { project }) => Some(project),
-                people::Reply::Outcome(_)
-                | people::Reply::SignedIn { .. }
-                | people::Reply::SignedOut
-                | people::Reply::Again(_)
-                | people::Reply::Full { .. }
-                | people::Reply::Refused(_)
-                | people::Reply::Signer(_) => None,
-            };
-            if let Some(project) = project {
+            if let Some(people::Outcome::ProjectMade { project }) = outcome {
                 let start = domain.playground_start.as_mut().expect("start");
                 start.project = Some(project);
                 let account = start.account.expect("scripted account");
@@ -193,7 +181,7 @@ pub(crate) fn reply(
                     domain,
                     Reply::Uses,
                     b"uses",
-                    jig_domain_contract::requests::ApplicationScope::Own,
+                    ApplicationScope::Own,
                     Op::AccountChange {
                         holder: people::AccountHolder::Deployment,
                         change: people::AccountChange::SetUses {
@@ -201,23 +189,14 @@ pub(crate) fn reply(
                             uses: Some(Box::new([people::Use::Project(project)])),
                         },
                     },
+                    None,
                 );
             } else {
                 fail(domain, forge::StartFailure::Adoption);
             }
         }
         Reply::Uses => {
-            let changed = match reply {
-                people::Reply::Outcome(people::Outcome::AccountChanged) => true,
-                people::Reply::Outcome(_)
-                | people::Reply::SignedIn { .. }
-                | people::Reply::SignedOut
-                | people::Reply::Again(_)
-                | people::Reply::Full { .. }
-                | people::Reply::Refused(_)
-                | people::Reply::Signer(_) => false,
-            };
-            if changed {
+            if let Some(people::Outcome::AccountChanged) = outcome {
                 adopt(domain);
             } else {
                 fail(domain, forge::StartFailure::Account);
@@ -242,7 +221,7 @@ fn adopt(domain: &mut Domain) {
             sign_in,
             key,
             digest: skein_lib::sha256::digest(b"temper playground adoption"),
-            scope: people::ApplicationScope::Project(project),
+            scope: ApplicationScope::Project(project),
             carried: None,
         },
         crate::Application::Forge(forge::Ask::Adopt(forge::Adoption {
@@ -332,7 +311,6 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
     }
 }
 pub(crate) fn reset(domain: &mut Domain, key: [u8; 16], act: forge::ResetAct) {
-    use jig_domain_contract::requests::ApplicationScope;
     let reply_to = reply_to(domain, Reply::Reset { key, act });
     let (scope, op) = match act {
         forge::ResetAct::RemoveProject { project } => (

@@ -90,7 +90,7 @@ pub(crate) fn relay_payload(
                         super::CallAnswer::from_core(&part).expect("core tool authorization answer"),
                     );
                 } else {
-                    domain.work.push(Work::Core(core::Event::NamedAnswer { to: reply_to, key, part }));
+                    named_answer(domain, reply_to, key, part);
                 }
                 return;
             }
@@ -154,7 +154,7 @@ pub(crate) fn relay_payload(
                         crate::Call { completion: body.completion, position: body.position, tool },
                     );
                 }
-                tool @ Tool::ProposeSettings { .. } => propose_settings(domain, reply_to, key, tool),
+                tool @ Tool::ProposeSettings { .. } => super::settings_parts::call(domain, reply_to, key, tool),
                 Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } => {
                     unreachable!("named reads resolved before deciding")
                 }
@@ -165,38 +165,30 @@ pub(crate) fn relay_payload(
                     let goal = GoalTool { words, recipe, work, advisor, agree };
                     work_tool(domain, env, decision, reply_to, key, WorkTool::Goal(goal));
                 }
-                Tool::Unavailable => {
-                    domain.work.push(Work::Core(core::Event::NamedAnswer {
-                        to: reply_to,
+                Tool::Unavailable => named_answer(domain, reply_to, key, core::CallPart::Unavailable),
+                Tool::RejectedNote(why) => named_answer(domain, reply_to, key, core::CallPart::NoteRefused(why)),
+                Tool::Rejected(why) => {
+                    named_answer(
+                        domain,
+                        reply_to,
                         key,
-                        part: core::CallPart::Unavailable,
-                    }));
+                        core::CallPart::DelegationRefused(tasks::Problem::new(None, why)),
+                    );
                 }
-                Tool::RejectedNote(why) => domain.work.push(Work::Core(core::Event::NamedAnswer {
-                    to: reply_to,
-                    key,
-                    part: core::CallPart::NoteRefused(why),
-                })),
-                Tool::Rejected(why) => domain.work.push(Work::Core(core::Event::NamedAnswer {
-                    to: reply_to,
-                    key,
-                    part: core::CallPart::DelegationRefused(tasks::Problem::new(None, why)),
-                })),
-                Tool::RejectedMessage(why) => domain.work.push(Work::Core(core::Event::NamedAnswer {
-                    to: reply_to,
-                    key,
-                    part: core::CallPart::MessageRefused(tasks::Problem::new(None, why)),
-                })),
-                Tool::RejectedControl(why) => domain.work.push(Work::Core(core::Event::NamedAnswer {
-                    to: reply_to,
-                    key,
-                    part: core::CallPart::ControlRefused(tasks::Problem::new(None, why)),
-                })),
-                Tool::RejectedProposal(why) => domain.work.push(Work::Core(core::Event::NamedAnswer {
-                    to: reply_to,
-                    key,
-                    part: core::CallPart::ProposalRefused(tasks::Problem::new(None, why)),
-                })),
+                Tool::RejectedMessage(why) => {
+                    named_answer(domain, reply_to, key, core::CallPart::MessageRefused(tasks::Problem::new(None, why)));
+                }
+                Tool::RejectedControl(why) => {
+                    named_answer(domain, reply_to, key, core::CallPart::ControlRefused(tasks::Problem::new(None, why)));
+                }
+                Tool::RejectedProposal(why) => {
+                    named_answer(
+                        domain,
+                        reply_to,
+                        key,
+                        core::CallPart::ProposalRefused(tasks::Problem::new(None, why)),
+                    );
+                }
                 Tool::Delegate { batch } => {
                     if let Some(words) = role_control::batch(domain, key.task, &batch) {
                         refuse_role_call(domain, reply_to, words.into());
@@ -308,6 +300,10 @@ pub(crate) fn relay_payload(
     }
 }
 
+fn named_answer(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, part: core::CallPart) {
+    domain.work.push(Work::Core(core::Event::NamedAnswer { to, key, part }));
+}
+
 /// The core's successful newest-revision read supplies the document and family check;
 /// the connector supplies only its own value (jig's domain/engine/settings-application.md, 1).
 pub(super) fn settings_value(
@@ -412,11 +408,7 @@ fn work_tool(
         super::checked_call(crate::Call { completion: key.completion, position: key.position, tool }, &env.limits);
     let Tool::Delegate { batch } = expanded.tool else {
         let Tool::Rejected(why) = expanded.tool else { unreachable!("expanded delegation shape") };
-        domain.work.push(Work::Core(core::Event::NamedAnswer {
-            to,
-            key,
-            part: core::CallPart::DelegationRefused(tasks::Problem::new(None, why)),
-        }));
+        named_answer(domain, to, key, core::CallPart::DelegationRefused(tasks::Problem::new(None, why)));
         return;
     };
     delegate_call(domain, env, to, key, batch);
@@ -459,10 +451,6 @@ fn goal_grant(
         return Err(forge_route::ChangeRefused::Words(words.into()));
     }
     Ok(grant)
-}
-
-fn propose_settings(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, tool: Tool) {
-    super::settings_parts::call(domain, to, key, tool);
 }
 
 fn refuse_role_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {

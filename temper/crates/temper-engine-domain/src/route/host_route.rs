@@ -26,6 +26,22 @@ pub(crate) struct Flight {
     pub page: Option<(u32, u32)>,
 }
 
+impl Flight {
+    pub(crate) fn new(key: CallKey, name: Box<[u8]>, tool: Box<[u8]>, render: FlightRender) -> Self {
+        Self {
+            task: key.task,
+            attempt: key.attempt,
+            key: Some(key),
+            note_decoding: false,
+            render,
+            name,
+            tool,
+            job: None,
+            page: None,
+        }
+    }
+}
+
 /// Only one tool's rendering context is kept per flight. Boxing the change
 /// keeps the slot the same size as the existing amendment context.
 #[derive(Hash, Debug)]
@@ -295,17 +311,7 @@ pub(super) fn bind_jig(domain: &mut Domain, to: ReplyTo, key: CallKey) -> ReplyT
         kept.pending = kept.pending.checked_sub(1).expect("a pending reply is bound once");
         JigCall { name: kept.name.clone(), tool: kept.tool.clone(), render: kept.render, pending: 1 }
     };
-    let flight = Flight {
-        task: key.task,
-        attempt: key.attempt,
-        key: Some(key),
-        note_decoding: false,
-        render: context.render.flight(),
-        name: context.name,
-        tool: context.tool,
-        job: None,
-        page: None,
-    };
+    let flight = Flight::new(key, context.name, context.tool, context.render.flight());
     domain.call_renders.insert(right, flight).expect("render flights fit the fleet");
     ReplyTo::new(right)
 }
@@ -374,17 +380,7 @@ pub(super) fn take_up(
     }
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let flight = Flight {
-        task: key.task,
-        attempt: key.attempt,
-        key: Some(key),
-        note_decoding: false,
-        render: FlightRender::Plain,
-        name,
-        tool,
-        job: None,
-        page: None,
-    };
+    let flight = Flight::new(key, name, tool, FlightRender::Plain);
     assert!(domain.call_renders.insert(right, flight).is_ok(), "typed flights fit fleet calls");
     let body = super::checked_call(body, &env.limits);
     let Some(to) = admit(domain, to, key, &body.tool) else { return };
@@ -423,7 +419,6 @@ pub(super) fn take_up(
     flight.render = render;
     flight.job = job;
     flight.page = page;
-    flight.key = Some(key);
     relay_payload(domain, env, decision, to, key, body);
 }
 
