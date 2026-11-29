@@ -692,19 +692,48 @@ fn projection_and_its_due_wait_for_fresh_reads() {
     }
 }
 
-#[test]
-fn a_release_waiting_for_fresh_observations_fails_at_its_step_figure() {
+fn waiting_for_fresh_cleanup() -> Domain {
     let mut d = restored(G, Box::new([Stored::Hold(hold(G, GOAL)), Stored::Release(release_row(GOAL))]));
     begin(&mut d);
     outputs(&mut d, Event::ContinueRelease { task: GOAL, entry: ENTRY });
-    let clock = env();
-    let bound = advanced_wall(Wall::EPOCH, clock.limits.waits.step);
-    let before = fire_at(&mut d, &clock, Wall::from_nanos(bound.as_nanos().saturating_sub(1)));
+    d
+}
+
+fn assert_fresh_cleanup_fails(d: &mut Domain, clock: &Env<Limits>, at: Wall) {
+    let before = fire_at(d, clock, Wall::from_nanos(at.as_nanos().saturating_sub(1)));
     no_release_decision(&before);
-    let failed = fire_at(&mut d, &clock, bound);
+    let failed = fire_at(d, clock, at);
     let expected = Request::ReleaseFailed { task: GOAL, entry: None, words: b"no progress at release for 30 minutes: waiting for fresh observations from the forge; the last answer: no answer".as_slice().into() };
     assert!(failed.contains(&expected), "{failed:?}");
     assert!(d.releases.get(&GOAL).expect("held release").failed);
+}
+
+#[test]
+fn a_release_waiting_for_fresh_observations_fails_at_its_step_figure() {
+    let mut d = waiting_for_fresh_cleanup();
+    let clock = env();
+    assert_fresh_cleanup_fails(&mut d, &clock, advanced_wall(Wall::EPOCH, clock.limits.waits.step));
+}
+
+#[test]
+fn a_release_waiting_for_fresh_observations_rides_the_outage() {
+    let mut d = waiting_for_fresh_cleanup();
+    let mut away = env();
+    away.limits.client.read_attempts = 1;
+    let (other, _) = fixtures::next_at(&mut d, &away);
+    let (branch, op) = fixtures::next_at(&mut d, &away);
+    assert_eq!(op, Op::Read(Read::Branch { branch: G.into() }));
+    fixtures::answer_at(&mut d, &away, branch, Err(Error::Unavailable));
+    let original = advanced_wall(Wall::EPOCH, away.limits.waits.step);
+    no_release_decision(&fire_at(&mut d, &away, original));
+
+    let gap = away.limits.waits.step.saturating_add(Duration::from_secs(1));
+    let back = outbox_room::later(&away, gap);
+    fixtures::answer_at(&mut d, &back, other, Err(Error::Missing));
+    assert!(!d.repository_fresh(REPO));
+    let at = advanced_wall(original, gap);
+    assert_eq!(d.next_wall_deadline(), Some(at));
+    assert_fresh_cleanup_fails(&mut d, &back, at);
 }
 
 #[test]

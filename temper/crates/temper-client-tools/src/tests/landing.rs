@@ -972,7 +972,8 @@ fn landing_list_shows_unknown_last_event_and_engine_relative_ages() {
 }
 
 #[test]
-fn landing_show_prints_a_since_and_two_kinds_of_bound() {
+fn landing_show_prints_timing_for_its_wait() {
+    const TURN_HOLDER: u64 = 8458;
     let mut parts = panel(w::LandingPhase::Proving);
     let mut waiting = wait(w::LandingWaitFor::Run);
     waiting.change = Some(8414);
@@ -991,21 +992,30 @@ fn landing_show_prints_a_since_and_two_kinds_of_bound() {
         r#""waits":{"for":"run","change":8414,"gate":"checks","run":412,"landing":null,"since":60000000000,"bound":{"at":120000000000,"then":"hold"}}"#
     ));
 
-    let mut waiting = wait(w::LandingWaitFor::Turn);
-    waiting.landing = Some(8458);
-    waiting.since = Some(60_000_000_000);
-    waiting.bound = Some(w::LandingWaitBound::None(w::LandingWaitNone {
-        reason: w::LandingWaitUnbounded::Behind(w::LandingWaitBehind { task: 8458 }),
-    }));
-    parts.waits = Some(waiting);
-    assert!(contains(
-        &read_panel(&parts, false).stdout,
-        "\nwaits for: the turn, held by landing 8458 · since 1970-01-01 00:01 UTC · no bound: behind task 8458\n"
-    ));
-    assert!(contains(
-        &read_panel(&parts, true).stdout,
-        r#""waits":{"for":"turn","change":null,"gate":null,"run":null,"landing":8458,"since":60000000000,"bound":{"none":{"behind":8458}}}"#
-    ));
+    for (kind, landing, reason, line, json) in [
+        (
+            w::LandingWaitFor::Turn,
+            Some(TURN_HOLDER),
+            w::LandingWaitUnbounded::Behind(w::LandingWaitBehind { task: TURN_HOLDER }),
+            "\nwaits for: the turn, held by landing 8458 · since 1970-01-01 00:01 UTC · no bound: behind task 8458\n",
+            r#""waits":{"for":"turn","change":null,"gate":null,"run":null,"landing":8458,"since":60000000000,"bound":{"none":{"behind":8458}}}"#,
+        ),
+        (
+            w::LandingWaitFor::Merge,
+            None,
+            w::LandingWaitUnbounded::Outage,
+            "\nwaits for: the turn's merge · since 1970-01-01 00:01 UTC · no bound: behind an outage\n",
+            r#""waits":{"for":"merge","change":null,"gate":null,"run":null,"landing":null,"since":60000000000,"bound":{"none":"outage"}}"#,
+        ),
+    ] {
+        let mut waiting = wait(kind);
+        waiting.landing = landing;
+        waiting.since = Some(60_000_000_000);
+        waiting.bound = Some(w::LandingWaitBound::None(w::LandingWaitNone { reason }));
+        parts.waits = Some(waiting);
+        assert!(contains(&read_panel(&parts, false).stdout, line));
+        assert!(contains(&read_panel(&parts, true).stdout, json));
+    }
 
     parts.waits = Some(wait(w::LandingWaitFor::Prepare));
     assert!(contains(&read_panel(&parts, false).stdout, "\nwaits for: the round's prepare job\n"));

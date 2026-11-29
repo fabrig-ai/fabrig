@@ -221,13 +221,19 @@ fn an_erroring_source_stalls_with_its_account_and_release_reads_again() {
     let (mut world, head) = setup();
     world.script_branch_error(SOURCE, Some(Error::Unavailable));
     ask(&mut world, 1);
-    world.run_for(8);
+    // The first attempts retry inside the client. The terminal answer is
+    // invalid, not an outage, so taking's stall clock keeps counting.
+    world.run_for(2);
+    let attempted = source_reads(&world.take_calls());
+    assert_eq!(attempted, 2, "the client retried its read before its last attempt");
+    world.script_branch_error(SOURCE, Some(Error::InvalidAnswer));
+    world.run_for(6);
     assert!(world.seen().iter().any(|event| matches!(
         event,
         top::Request::ChangeDecision { task: TASK, decision: change::Decision::Wait { until: Some(_) }, .. }
     )));
-    let reads = source_reads(&world.take_calls());
-    assert!(reads >= 3, "the client retried its read");
+    let reads = attempted + source_reads(&world.take_calls());
+    assert!(reads >= 3, "the client finished its attempts");
     world.run_for(23);
     assert!(matches!(
         world.change(TASK).change.state,
@@ -235,7 +241,7 @@ fn an_erroring_source_stalls_with_its_account_and_release_reads_again() {
     ));
     assert_eq!(
         world.change(TASK).effect_account.as_ref().expect("taking read account").words.as_ref(),
-        b"taking docs/x: forge unavailable"
+        b"taking docs/x: invalid forge answer"
     );
     assert_eq!(world.change(TASK).kept, None);
     world.script_branch_error(SOURCE, None);

@@ -120,6 +120,7 @@ fn bounds(index: u32) -> (w::WaitBound, Bound) {
         3 | 8 => none(w::Unbounded::Standing, c::Unbounded::Standing),
         5 => none(w::Unbounded::Behind(w::UnboundedBehind { task: 17 }), c::Unbounded::Behind(17)),
         6 => none(w::Unbounded::OperatorHold, c::Unbounded::OperatorHold),
+        9 => none(w::Unbounded::Outage, c::Unbounded::Outage),
         _ => none(w::Unbounded::NoDeadline, c::Unbounded::NoDeadline),
     }
 }

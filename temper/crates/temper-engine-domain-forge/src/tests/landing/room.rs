@@ -893,12 +893,51 @@ fn cancelling_a_landing_releases_unsent_room_before_sent_room() {
     assert_eq!(room::free(&d, &LIMITS), free + 2);
 }
 
+fn room_landing_step(d: &mut Domain, clock: &Env<Limits>, entry: u64) -> Box<[Request]> {
+    let mut out = Queue::uncapped();
+    step(d, clock, Event::StepLanding { task: TASK, entry, heard: preparing_heard(None) }, &mut out);
+    collected(out)
+}
+
+fn landing_behind_writer() -> (Domain, Box<[Request]>) {
+    let mut d = full("open");
+    let waiting = drive(&mut d, TASK, 91);
+    (d, waiting)
+}
+
+#[test]
+fn a_room_wait_holds_the_landing_after_the_outage_gap() {
+    use outbox_room::later;
+    let (mut d, _) = landing_behind_writer();
+    let away = env();
+    let before_end = Duration::from_secs(1);
+    fixtures::connection_at(&mut d, &away, Connection::NotConnected);
+    let ended = later(&away, before_end);
+    let writer = refusals::entry(1).task;
+    step(&mut d, &ended, Event::ChangeEnding { task: writer, ending: Ending::Cancelled }, &mut Queue::uncapped());
+    let original = later(&ended, ended.limits.waits.room);
+    assert!(!asks(&fire_at(&mut d, &original, original.wall)).contains(&TASK));
+    let during = room_landing_step(&mut d, &original, 92);
+    assert!(!matches!(d.landing(TASK).unwrap().landing.phase, policy::Phase::Held { .. }), "{during:?}");
+    assert_eq!(d.inspection_room_wait(TASK), None);
+
+    let gap_after_end = ended.limits.waits.room.saturating_add(before_end);
+    let back = later(&ended, gap_after_end);
+    fixtures::connection_at(&mut d, &back, fixtures::connected());
+    let due = later(&original, gap_after_end);
+    assert_eq!(d.inspection_room_wait(TASK), Some((due.wall, true)));
+    let before = Wall::from_nanos(due.wall.as_nanos().saturating_sub(1));
+    assert!(!asks(&fire_at(&mut d, &back, before)).contains(&TASK));
+    assert!(asks(&fire_at(&mut d, &due, due.wall)).contains(&TASK));
+    room_landing_step(&mut d, &due, 92);
+    assert!(matches!(d.landing(TASK).unwrap().landing.phase, policy::Phase::Held { why: policy::Hold::Read, .. }));
+}
+
 #[test]
 fn a_room_wait_holds_the_landing_at_the_ended_writers_bound() {
     use outbox_room::later;
-    let mut d = full("open");
+    let (mut d, waiting) = landing_behind_writer();
     let joined = env();
-    let waiting = drive(&mut d, TASK, 91);
     let writer = refusals::entry(1).task;
     assert_room_report(&waiting, TASK, LANDING_ROOM, joined.wall, ReportedBound::None(Unbounded::Behind(writer)));
     let ended = later(&joined, Duration::from_secs(1));
@@ -915,9 +954,7 @@ fn a_room_wait_holds_the_landing_at_the_ended_writers_bound() {
     let due = later(&ended, ended.limits.waits.room);
     assert!(asks(&fire_at(&mut d, &due, due.wall)).contains(&TASK));
 
-    let mut out = Queue::uncapped();
-    step(&mut d, &due, Event::StepLanding { task: TASK, entry: 92, heard: preparing_heard(None) }, &mut out);
-    let held = collected(out);
+    let held = room_landing_step(&mut d, &due, 92);
     let mut read_hold = false;
     for request in &held {
         read_hold |= matches!(

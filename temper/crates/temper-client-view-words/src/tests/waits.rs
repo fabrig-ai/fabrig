@@ -18,6 +18,7 @@ const WORKER: u32 = 9;
 const OUTBOX_ENTRY: u64 = 51;
 const PULL: u64 = 33;
 const RULE: u64 = 2;
+const FORGE_NUMBER: u64 = 1;
 const UNKNOWN_CODE: u32 = 999;
 const SUBSCRIPTIONS: [u64; 2] = [5, 6];
 const MINUTE: u64 = 60_000_000_000;
@@ -96,6 +97,18 @@ fn a_wait_names_what_each_kind_waits_for() {
                 }])),
             },
             "room: entry 51 of task 812",
+        ),
+        (
+            Kind::Step,
+            Object::Procedure {
+                step: waits::CHANGE_CHECKING,
+                things: List::from_boxed(Box::new([c::Thing {
+                    what: waits::THING_FRESH_READS,
+                    number: FORGE_NUMBER,
+                    owner: None,
+                }])),
+            },
+            "checking: forge 1's fresh reads",
         ),
         (Kind::Turn, Object::Task(ANSWERER), "task 812"),
         (
@@ -178,6 +191,7 @@ fn a_wait_says_its_age_and_own_bound() {
         (Bound::None(Unbounded::Standing), "standing", NEXT_MINUTE),
         (Bound::None(Unbounded::Behind(ANSWERER)), "behind task 812", NEXT_MINUTE),
         (Bound::None(Unbounded::OperatorHold), "an operator's hold", NEXT_MINUTE),
+        (Bound::None(Unbounded::Outage), "behind an outage", NEXT_MINUTE),
     ] {
         let wait = wait(Kind::Dependency, Object::Task(ANSWERER), bound, None);
         let mut times = Times::new(NOW);

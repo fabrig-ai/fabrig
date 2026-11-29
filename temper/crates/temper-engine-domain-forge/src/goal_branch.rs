@@ -650,7 +650,7 @@ fn read_bound(d: &Domain, pending: &Making) -> Option<Wall> {
             return None;
         }
     }
-    Some(crate::waits::step_bound(pending.since, d.landing.limits.waits.step))
+    super::outage::wall_bound(d, pending.name.forge, pending.since, d.landing.limits.waits.step)
 }
 
 pub(super) fn deadline(d: &Domain) -> Option<Time> {

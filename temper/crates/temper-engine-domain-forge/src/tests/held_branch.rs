@@ -1331,7 +1331,8 @@ fn a_change_checks_deliveries_beside_its_requesters_run_or_design_writer() {
     let mut goal = held_goal();
     design_claim(&mut goal);
     outputs(&mut goal, Event::Change { row: landing_row() });
-    for (mut d, name, slot) in [(held_run(GOAL, Some(writer)), run_name(), Some(writer)), (goal, name(), None)] {
+    let mut run = held_run(GOAL, Some(writer));
+    for (d, name, slot) in [(&mut run, run_name(), Some(writer)), (&mut goal, name(), None)] {
         let before = d.branch_head(&name);
         d.admit_push(
             &env(),
@@ -1342,7 +1343,7 @@ fn a_change_checks_deliveries_beside_its_requesters_run_or_design_writer() {
             &mut Queue::uncapped(),
         )
         .unwrap();
-        let requests = step_at_head(&mut d, fixtures::BASE);
+        let requests = step_at_head(d, fixtures::BASE);
         let row = d.change(fixtures::CHANGE).unwrap();
         assert_eq!(row.change.state, change::State::Checking { head: fixtures::BASE }, "{requests:?}");
         assert_eq!(row.change.last_head, Some(fixtures::BASE));

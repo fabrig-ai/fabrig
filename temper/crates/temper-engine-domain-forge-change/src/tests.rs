@@ -88,6 +88,7 @@ pub(super) fn facts() -> Facts {
         pull: Pull::Open { head: HEAD, base: BASE },
         ci: Ci { head: HEAD, status: Status::Passed },
         execution: None,
+        execution_outage: Duration::ZERO,
         base_ci: Ci { head: BASE, status: Status::Passed },
         base_tip: BASE,
         base_read: BASE,

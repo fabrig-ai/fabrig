@@ -260,7 +260,7 @@ impl Domain {
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_access_wait(&self, task: u64) -> Option<&Wall> {
-        self.change_connections.as_ref()?.get(&task)
+        Some(&self.change_connections.as_ref()?.get(&task)?.since)
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).

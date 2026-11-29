@@ -152,31 +152,66 @@ fn expect_step(requests: &[Request], code: u32, since: Wall, bound: ReportedBoun
     assert_eq!((step, wait.since, wait.bound), (code, since, bound));
 }
 
+fn checking_containment(d: &mut Domain, clock: &Env<Limits>) -> Token {
+    let out = outputs(d, check(STEP));
+    expect_step(&out, CLOSER_LANDING, clock.wall, ReportedBound::Figure(AtBound::Hold));
+    answer_tips(d);
+    fixtures::next_call(d).0
+}
+
+fn assert_containment_hold(d: &mut Domain, clock: &Env<Limits>, at: Wall, why: &str) {
+    fire_at(d, clock, Wall::from_nanos(at.as_nanos().saturating_sub(1)));
+    assert_eq!(d.closer_stall_words(CLOSER), None);
+    let out = fire_at(d, clock, at);
+    assert!(out.contains(&Request::CloserChecked { task: CLOSER }));
+    let words = format!(
+        "no progress at landing for 30 minutes: waiting for whether main at 040404040404 holds the goal's tip 030303030303; the last answer: {why}"
+    );
+    assert_eq!(d.closer_stall_words(CLOSER), Some(words.as_bytes()));
+}
+
 #[test]
 fn unknown_containment_holds_at_the_original_step_figure() {
-    use skein_forge::api::{Answer, Error};
+    use skein_forge::api::Answer;
+    let mut d = checking_domain();
     let clock = env();
-    let bound = advanced_wall(clock.wall, clock.limits.waits.step);
-    for (result, why) in [
-        (Ok(Answer::Commits { commits: Box::new([]), more: true }), "not there yet"),
-        (Err(Error::Unavailable), "forge unavailable"),
-    ] {
-        let mut d = checking_domain();
-        let out = outputs(&mut d, check(STEP));
-        expect_step(&out, CLOSER_LANDING, clock.wall, ReportedBound::Figure(AtBound::Hold));
-        answer_tips(&mut d);
-        let (call, _) = fixtures::next_call(&mut d);
-        let retry = fixtures::answer_once(&mut d, call, result);
-        assert_eq!(wait_report(&retry, CLOSER), None, "a retry must not replace the wait");
-        fire_at(&mut d, &clock, Wall::from_nanos(bound.as_nanos().saturating_sub(1)));
-        assert_eq!(d.closer_stall_words(CLOSER), None);
-        let out = fire_at(&mut d, &clock, bound);
-        assert!(out.contains(&Request::CloserChecked { task: CLOSER }));
-        let words = format!(
-            "no progress at landing for 30 minutes: waiting for whether main at 040404040404 holds the goal's tip 030303030303; the last answer: {why}"
-        );
-        assert_eq!(d.closer_stall_words(CLOSER), Some(words.as_bytes()));
-    }
+    let call = checking_containment(&mut d, &clock);
+    let retry = fixtures::answer_once(&mut d, call, Ok(Answer::Commits { commits: Box::new([]), more: true }));
+    assert_eq!(wait_report(&retry, CLOSER), None, "a retry must not replace the wait");
+    assert_containment_hold(&mut d, &clock, advanced_wall(clock.wall, clock.limits.waits.step), "not there yet");
+}
+
+#[test]
+fn a_containment_outage_moves_the_closers_step_bound() {
+    use jig_domain_core_vocabulary::waits::Unbounded;
+    use skein_forge::api::Error;
+    use temper_client_protocol_wire::waits::THING_FORGE;
+    let mut d = checking_domain();
+    let start = env();
+    let call = checking_containment(&mut d, &start);
+    let probe = fixtures::outage_probe(&mut d, &start);
+    let before_outage = Duration::from_secs(1);
+    let mut away = outbox_room::later(&start, before_outage);
+    away.limits.client.read_attempts = 1;
+    let retry = collected(fixtures::answer_at(&mut d, &away, call, Err(Error::Unavailable)));
+    let expected = step_wait(
+        CLOSER_LANDING,
+        away.wall,
+        ReportedBound::None(Unbounded::Outage),
+        &[wait_thing(THING_FORGE, u64::from(REPO.forge))],
+    );
+    assert_eq!(wait_report(&retry, CLOSER), Some([expected].as_slice()));
+    let original = advanced_wall(start.wall, start.limits.waits.step);
+    fire_at(&mut d, &away, original);
+    assert_eq!(d.closer_stall_words(CLOSER), None);
+
+    let gap = start.limits.waits.step.saturating_add(before_outage);
+    let back = outbox_room::later(&away, gap);
+    let resumed = collected(fixtures::answer_at(&mut d, &back, probe, Err(Error::Missing)));
+    let at = advanced_wall(original, gap);
+    expect_step(&resumed, CLOSER_LANDING, start.wall, ReportedBound::At { at, then: AtBound::Hold });
+    assert_eq!(d.next_wall_deadline(), Some(at));
+    assert_containment_hold(&mut d, &back, at, "forge unavailable");
 }
 
 #[test]

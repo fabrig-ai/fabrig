@@ -9,6 +9,16 @@ fn codec_families_match_their_schemas() {
 }
 
 #[test]
+fn the_outage_reason_round_trips_as_the_fifth_tag() {
+    use jig_client_protocol_wire::{CEILINGS, Unbounded};
+    use skein_lib::Reader;
+
+    let bytes = Unbounded::Outage.encode(&CEILINGS).expect("unit reason fits");
+    assert_eq!(bytes.as_ref(), &[4]);
+    assert_eq!(Unbounded::decode(&CEILINGS, &mut Reader::new(&bytes)), Ok(Unbounded::Outage));
+}
+
+#[test]
 fn the_previous_inbox_entry_layout_defaults_the_bound_to_none() {
     use jig_client_protocol_wire as w;
     use skein_lib::{Buffer, Reader};

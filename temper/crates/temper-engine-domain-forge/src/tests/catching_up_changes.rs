@@ -142,6 +142,108 @@ fn verified_changes_wait_for_fresh_reads_and_use_the_fresh_head() {
     );
 }
 
+fn verified_fresh_wait(clock: &Env<Limits>) -> (Domain, Token, Box<[Request]>) {
+    let mut d = domain_with_limits(&clock.limits);
+    d.restore_begin(clock.wall);
+    fixtures::connect(&mut d);
+    restore(&mut d, Stored::Repository(adopted()));
+    let mut row = fixtures::opening_row();
+    row.pending = None;
+    row.effect = c::EffectResult::None;
+    row.change.state = c::State::Landed { merge: BASE, since: clock.wall };
+    restore(&mut d, Stored::Change(Box::new(row)));
+    restore(
+        &mut d,
+        Stored::Verification(Verification {
+            repository: REPO,
+            commit: BASE,
+            changes: Box::new([CHANGE]),
+            tiers: Box::new([TierVerification { tier: b"browser".as_slice().into(), verdict: None, repaired: None }]),
+        }),
+    );
+    watched(&mut d, MARKER, HEAD);
+    begin(&mut d, clock);
+    let call = held_branch(&mut d, clock, MARKER);
+    let mut out = Queue::uncapped();
+    step(&mut d, clock, fixtures::change_step(), &mut out);
+    (d, call, requests(out))
+}
+
+fn fresh_clock() -> Env<Limits> {
+    let mut clock = fixtures::gather_clock();
+    clock.limits.waits.step = Duration::from_secs(60);
+    clock
+}
+
+fn fresh_wait(since: Wall, at: Wall) -> WaitReport {
+    use jig_domain_core_vocabulary::waits::AtBound;
+    use temper_client_protocol_wire::waits::{CHANGE_LANDED, THING_FRESH_READS};
+    step_wait(CHANGE_LANDED, since, ReportedBound::At { at, then: AtBound::Hold }, &[wait_thing(THING_FRESH_READS, 1)])
+}
+
+fn stalled_on_fresh_reads(d: &Domain, out: Queue<Request>) {
+    assert_eq!(decisions(&requests(out)), [c::Decision::Hold(c::Cause::Stalled)]);
+    let c::State::Held { hold, .. } = &d.change(CHANGE).unwrap().change.state else { panic!("held change") };
+    assert_eq!(
+        hold.words.as_ref(),
+        b"no progress at landed for 1 minutes: waiting for forge 1's fresh reads since the start"
+    );
+}
+
+#[test]
+fn a_verified_change_is_held_at_its_fresh_reads_bound() {
+    let mut clock = fresh_clock();
+    let start = clock.wall;
+    let (mut d, _, parked) = verified_fresh_wait(&clock);
+    let at = fixtures::wall_after(&clock, clock.limits.waits.step);
+    assert_eq!(wait_report(&parked, CHANGE), Some([fresh_wait(start, at)].as_slice()));
+    let almost = Duration::from_nanos(clock.limits.waits.step.as_nanos() - 1);
+    assert_eq!(decisions(&requests(fixtures::advance(&mut d, &mut clock, almost))), []);
+    let due = fixtures::advance(&mut d, &mut clock, Duration::from_nanos(1));
+    stalled_on_fresh_reads(&d, due);
+}
+
+#[test]
+fn an_outage_moves_a_verified_changes_fresh_reads_bound() {
+    use jig_domain_core_vocabulary::waits::Unbounded;
+    use temper_client_protocol_wire::waits::{CHANGE_LANDED, THING_FORGE};
+    let mut clock = fresh_clock();
+    let start = clock.wall;
+    let (mut d, call, _) = verified_fresh_wait(&clock);
+    let lost = requests(fixtures::answer_at(&mut d, &clock, call, Err(api::Error::Unavailable)));
+    assert_eq!(
+        wait_report(&lost, CHANGE),
+        Some(
+            [step_wait(CHANGE_LANDED, start, ReportedBound::None(Unbounded::Outage), &[wait_thing(THING_FORGE, 1)])]
+                .as_slice()
+        )
+    );
+    let gap = Duration::from_secs(90);
+    assert_eq!(decisions(&requests(fixtures::advance(&mut d, &mut clock, gap))), []);
+    let probe = fixtures::outage_probe(&mut d, &clock);
+    let found = answered(&mut d, &clock, probe, BASE);
+    let at = fixtures::wall_after(&clock, clock.limits.waits.step);
+    assert_eq!(wait_report(&found, CHANGE), Some([fresh_wait(start, at)].as_slice()));
+    let almost = Duration::from_nanos(clock.limits.waits.step.as_nanos() - 1);
+    assert_eq!(decisions(&requests(fixtures::advance(&mut d, &mut clock, almost))), []);
+    let due = fixtures::advance(&mut d, &mut clock, Duration::from_nanos(1));
+    stalled_on_fresh_reads(&d, due);
+}
+
+#[test]
+fn a_verified_changes_own_wait_follows_its_fresh_reads() {
+    use jig_domain_core_vocabulary::waits::AtBound;
+    let clock = fresh_clock();
+    let (mut d, call, parked) = verified_fresh_wait(&clock);
+    let at = fixtures::wall_after(&clock, clock.limits.waits.step);
+    assert_eq!(wait_report(&parked, CHANGE), Some([fresh_wait(clock.wall, at)].as_slice()));
+    let fresh = answered(&mut d, &clock, call, HEAD);
+    let decisions = decisions(&fresh);
+    let [c::Decision::Wait { until: Some(until) }] = decisions.as_slice() else { panic!("{fresh:?}") };
+    let Some([report]) = wait_report(&fresh, CHANGE) else { panic!("{fresh:?}") };
+    assert_eq!(report.bound, ReportedBound::At { at: *until, then: AtBound::GiveUp });
+}
+
 #[test]
 fn taking_read_stalls_count_from_the_fresh_reads_not_the_restored_since() {
     for started_before in [true, false] {
@@ -149,6 +251,7 @@ fn taking_read_stalls_count_from_the_fresh_reads_not_the_restored_since() {
         e.wall = Wall::from_nanos(Duration::from_secs(3600).as_nanos());
         e.limits.change_policy.stall = Duration::from_secs(600);
         let mut d = domain_with_limits(&e.limits);
+        d.restore_begin(e.wall);
         fixtures::connect(&mut d);
         restore(&mut d, Stored::Repository(adopted()));
         let mut row = fixtures::opening_row();

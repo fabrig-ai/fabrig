@@ -76,8 +76,8 @@ clock moves:
 - **Its bound,** to come: "passes up in 20 min", "holds in 4 h", "is
   overdue in 2 h", "gives up in 5 min"; past: "overdue for 2 h" for an
   *overdue* bound, the others "due now", since their outcome is taken
-  at once. With none: "no deadline", "standing", "behind task N" or "an
-  operator's hold".
+  at once. With none: "no deadline", "standing", "behind task N", "an
+  operator's hold" or "behind an outage".
 - **Who hears,** on this page alone: "then HOLDER hears", the holder in
   the words of *What for*, where one would.
 

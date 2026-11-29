@@ -126,6 +126,7 @@ pub(super) fn wake(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
     for repository in repositories.into_boxed() {
         d.fresh_repositories.insert(repository).expect("adopted repositories");
+        super::read_session::fresh(d, env, repository);
         crate::tiers::fresh(d, env, repository, out);
         crate::follows::fresh(d, repository, out);
     }
@@ -154,6 +155,9 @@ pub(super) fn wake(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
     for task in waiting.into_boxed() {
         d.fresh_waits.remove(&task);
+        if d.changes.contains_key(&task) || d.landing.rows.contains_key(&task) {
+            crate::waits::changed(d, task);
+        }
         wake_once(out, task);
     }
 

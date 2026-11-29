@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x10, 0x4b, 0xc3, 0x63, 0xfe, 0x7d, 0x4f, 0x0c, 0xb1, 0xf2, 0x98, 0x75, 0x62, 0x6b, 0x4a, 0x69, 0x89, 0x25, 0x3c,
-    0x72, 0xad, 0xc3, 0xe8, 0xcf, 0x5c, 0x46, 0x92, 0x80, 0xf6, 0xc7, 0xff, 0xc4,
+    0x5d, 0x32, 0x0f, 0x7d, 0xd7, 0x71, 0xde, 0xc6, 0xcf, 0xd7, 0x65, 0x23, 0x4d, 0xf4, 0x6f, 0x60, 0x1f, 0x5f, 0x28,
+    0x47, 0x85, 0x17, 0xf4, 0x6b, 0xbe, 0x0a, 0x7b, 0xdf, 0x54, 0x40, 0x1f, 0x47,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -28433,6 +28433,7 @@ pub enum LandingWaitUnbounded {
     Standing,
     Behind(LandingWaitBehind),
     OperatorHold,
+    Outage,
 }
 
 // Record: LandingWaitUnbounded.
@@ -28442,7 +28443,8 @@ impl LandingWaitUnbounded {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("LandingWaitBehind"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -28476,6 +28478,7 @@ impl Record for LandingWaitUnbounded {
             Self::Standing => field::put(out, &[1], paths::LANDING_WAIT_UNBOUNDED_TAG),
             Self::Behind(value) => { field::put(out, &[2], paths::LANDING_WAIT_UNBOUNDED_TAG)?; value.write(limits, out) },
             Self::OperatorHold => field::put(out, &[3], paths::LANDING_WAIT_UNBOUNDED_TAG),
+            Self::Outage => field::put(out, &[4], paths::LANDING_WAIT_UNBOUNDED_TAG),
         }
     }
 
@@ -28486,7 +28489,8 @@ impl Record for LandingWaitUnbounded {
             1 => Ok(Self::Standing),
             2 => Ok(Self::Behind(LandingWaitBehind::read(limits, reader)?)),
             3 => Ok(Self::OperatorHold),
-            4..=u8::MAX => Err(Problem { path: paths::LANDING_WAIT_UNBOUNDED_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Outage),
+            5..=u8::MAX => Err(Problem { path: paths::LANDING_WAIT_UNBOUNDED_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
