@@ -159,7 +159,7 @@ The first row that holds, in this order:
 | While the change | Kind | Object: step and things | Since | Bound |
 |---|---|---|---|---|
 | has a live agent, its agent's question open, its gate's task live, or is held | none | | | |
-| has its forge in an outage, at a row below whose bound is a clock or a figure (`room` past its holders' ends, the fresh reads, any other step) | `step` (2, *Behind an outage*) | its step; the forge | the later of the outage's start and that row's *since* | none: behind an outage |
+| has its forge in an outage, at one of these rows below: the fresh reads, `room` past its holders' ends, or any other step | `step` (2, *Behind an outage*) | its step; the forge | the later of the outage's start and that row's *since* | none: behind an outage |
 | waits on its repositories' fresh reads after a start (`catching-up.md`, 4: `step_verified`, `change_facts`, `goal_branch::base_wait`, a read session exempt until they are in) | `step` (2, *Waiting on the fresh reads*) | its step; the forge's fresh reads | the start | the step figure, moved by its forge's outages; *hold* |
 | holds a place in the outbox's line | `room` (7) | | | |
 | is at producing with a pending dependency | `step` | producing; each pending dependency, a task | the stall's origin | none: behind the first pending dependency |
