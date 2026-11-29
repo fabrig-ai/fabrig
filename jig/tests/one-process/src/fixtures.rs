@@ -1,6 +1,8 @@
 //! Named chat deployments and provider replies shared by this world's stories.
 use crate::{Script, world::Settings};
 use jig_channel_kit::fixtures as channel;
+use jig_client_protocol_kit::native::NativeClient;
+use skein_io::kernel::Fd;
 
 pub(crate) mod drawn;
 pub(crate) mod park;
@@ -26,6 +28,17 @@ pub fn calm(seed: u64) -> Settings {
 pub fn one_person_chat(words: &[u8]) -> Box<[Script]> {
     Box::new([Script::answered_chat(words, ANSWER)])
 }
+pub(crate) fn client(chat: Chat, root: Fd, seed: u64, script: Script) -> NativeClient {
+    let mut client = NativeClient::new(client_settings(), root, 1000, seed, script);
+    // The person's form still needs a conversation template. These scripts
+    // exercise ordinary Finite nudges or draw against the ordinary Finite prompt.
+    if matches!(chat, Chat::Finite | Chat::FiniteText | Chat::Drawn) {
+        client.create_plain_result_tasks();
+    }
+    client.hold_for_account_sign_in();
+    client
+}
+
 pub(crate) fn document(chat: Chat) -> Vec<u8> {
     let engine = engine_document();
     let engine = match chat {
@@ -121,7 +134,7 @@ pub(crate) fn provider(chat: Chat, seed: u64) -> skein_fake_peers::llm::Peer {
         skein_fake_llm_protocol::documents::Provider::OpenAi,
     )
 }
-pub(crate) fn client_settings() -> jig_client_shell_native::Settings {
+fn client_settings() -> jig_client_shell_native::Settings {
     jig_client_shell_native::Settings {
         mapping: jig_client_protocol_http::Mapping::new(b"/jig").expect("default mapping"),
         engine: jig_client_shell_native::Engine::Plain(skein_io::Addr::Ip(

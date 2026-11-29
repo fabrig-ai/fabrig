@@ -30,6 +30,7 @@ pub struct Outcome {
     pub drained: bool,
     pub restarts: u32,
     pub claims_settled_at_restart: u32,
+    pub first_turn_survived_cut: bool,
     pub claims_interrupted_at_stop: u32,
     pub lost_tries: u32,
     pub mark_gate_checked: bool,
@@ -283,15 +284,16 @@ pub fn drain_mid_run(settings: Settings, restart: bool) -> Outcome {
 }
 #[must_use]
 pub fn crash(settings: Settings, cut: skein_world::Cut, before: u32) -> Outcome {
-    run_phase(
+    let (mut outcome, _, store, _) = run_phase(
         settings,
         Box::new([]),
         machine(),
         Store::new(),
         crate::referee::conformance(settings.chat),
         Scenario::Fault { cut, before },
-    )
-    .0
+    );
+    outcome.first_turn_survived_cut = crate::referee::has_first_turn(&store);
+    outcome
 }
 /// Restore a real saved source with the service's mark acknowledgement held.
 #[must_use]
@@ -309,9 +311,7 @@ pub fn accounts_mark_gate(settings: Settings) -> Outcome {
 
 fn client(inherited: &Inherited) -> Proc {
     let root = inherited.roots.first().expect("client root").1;
-    let mut client =
-        NativeClient::new(fixtures::client_settings(), root, 1000, fixtures::SEED, Script::start_chat(b"Hello"));
-    client.hold_for_account_sign_in();
+    let client = fixtures::client(fixtures::Chat::Finite, root, fixtures::SEED, Script::start_chat(b"Hello"));
     Proc::Client(Box::new(SignalHost::new(client, Some(inherited.signal))))
 }
 fn peer(inherited: &Inherited) -> Proc {
@@ -373,8 +373,7 @@ fn run_phase(
     } else {
         for script in people {
             world.spawn_root(skein_sim::Handle::new(client_root.raw()), |root| {
-                let mut client = NativeClient::new(fixtures::client_settings(), root, 1000, settings.seed, script);
-                client.hold_for_account_sign_in();
+                let client = fixtures::client(settings.chat, root, settings.seed, script);
                 Proc::Client(Box::new(SignalHost::new(client, None)))
             });
         }
@@ -414,6 +413,7 @@ fn run_phase(
                 Proc::Service(service) => service.store.borrow().pending.is_empty(),
                 Proc::Client(_) | Proc::Agent { .. } | Proc::Peer(_) => true,
             }),
+        first_turn_survived_cut: false,
         claims_settled_at_restart: outcome
             .procs
             .iter()

@@ -416,6 +416,11 @@ fn claims_have_terminals(store: &Store) -> bool {
         }
     })
 }
+// A Lost terminal alone does not tell us whether its attempt committed a turn.
+pub(super) fn has_first_turn(store: &Store) -> bool {
+    store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::Turn { task: 1, attempt: 1, turn: 1 })))
+}
+
 pub(super) fn settled(store: &Store) -> u32 {
     store
         .rows
