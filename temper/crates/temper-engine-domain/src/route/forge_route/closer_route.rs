@@ -62,6 +62,7 @@ pub(crate) fn start_closer_step(
         super::holds::hold(domain, task, b"the goal closer requires the project's adopted home");
         return;
     };
+    domain.forge.bind_closer_project(task, context.project);
     let mut row = domain.forge.closer(task).cloned().unwrap_or(forge::CloserRow {
         task,
         goal,

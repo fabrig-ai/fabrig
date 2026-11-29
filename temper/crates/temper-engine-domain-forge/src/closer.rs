@@ -9,6 +9,7 @@ pub use temper_engine_domain_forge_vocabulary::closer::*;
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, CloserRow>,
+    pub(crate) projects: Map<u64, u32>,
     pub(crate) reads: Map<Token, Reading>,
     pub(crate) selection_reads: Map<Token, (u64, Repository)>,
     pub(crate) branch_waits: Map<u64, Name>,
@@ -63,6 +64,7 @@ enum Stage {
 impl State {
     pub(crate) fn raise(&mut self, tasks: u32) {
         self.rows.raise(tasks);
+        self.projects.raise(tasks);
         self.reads.raise(tasks);
         self.selection_reads.raise(tasks);
         self.branch_waits.raise(tasks);
@@ -73,6 +75,7 @@ impl State {
     pub(crate) fn new(tasks: u32) -> Self {
         Self {
             rows: Map::with_capacity(tasks),
+            projects: Map::with_capacity(tasks),
             reads: Map::with_capacity(tasks),
             selection_reads: Map::with_capacity(tasks),
             branch_waits: Map::with_capacity(tasks),
@@ -83,6 +86,11 @@ impl State {
     }
 }
 impl Domain {
+    /// The root supplies the closer's project, so an outage edge can find its adopted home.
+    pub fn bind_closer_project(&mut self, task: u64, project: u32) {
+        self.closing.projects.insert(task, project).expect("one project per live closer task");
+    }
+
     #[must_use]
     pub fn closer(&self, task: u64) -> Option<&CloserRow> {
         self.closing.rows.get(&task)
@@ -155,6 +163,7 @@ pub(crate) fn restored(d: &mut Domain, since: Wall, row: &CloserRow) {
 }
 
 pub(crate) fn ended(d: &mut Domain, task: u64) {
+    d.closing.projects.remove(&task);
     if d.closing.progress.remove(&task).is_some() {
         idle(d, task);
     }

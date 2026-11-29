@@ -1,12 +1,173 @@
 //! Connector-owned fresh reads and never-sent writes ride a forge away
-//! (temper/docs/design/domain/forge/keeping-up.md, 5). All waits and reachability
-//! marks are volatile; a restart asks afresh (section 16).
+//! (temper/docs/design/domain/forge/keeping-up.md, 5). The forge-wide outage
+//! history and the owners' retry state are both volatile.
 use super::read_line::{self, Waiter};
 use super::{Domain, Env, Handoff, Limits, Request, Topic, erase_flight, save_entry_progress};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::waits::{Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_forge::api::{Answer, Error, Op, Read, Repository};
 use skein_forge_client::{Event, Outcome};
-use skein_lib::{Duration, Map, Queue, Set, Time, Token, Wall};
+use skein_lib::{Duration, List, Map, Queue, Set, Time, Token, Wall};
+use temper_client_protocol_wire::waits::THING_FORGE;
+
+const OUTAGES: u32 = 32;
+
+#[derive(Clone, Copy, Hash, Debug)]
+struct Stamp {
+    now: Time,
+    wall: Wall,
+}
+
+impl Stamp {
+    fn at(env: &Env<Limits>) -> Self {
+        Self { now: env.now, wall: env.wall }
+    }
+}
+
+#[derive(Clone, Copy, Hash, Debug)]
+struct Span {
+    start: Stamp,
+    end: Stamp,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Cause {
+    Away,
+    Disconnected,
+}
+
+/// A forge-wide history independent of the owners riding its outage.
+#[derive(Hash, Debug)]
+pub(super) struct Record {
+    current: Option<(Stamp, Cause)>,
+    ended: List<Span>,
+}
+
+impl Record {
+    fn new() -> Self {
+        Self { current: None, ended: List::with_capacity(OUTAGES) }
+    }
+
+    fn start(&mut self, at: Stamp, cause: Cause) -> bool {
+        if let Some((_, held)) = &mut self.current {
+            // An in-flight answer cannot restore access after a connection loss.
+            if cause == Cause::Disconnected {
+                *held = cause;
+            }
+            return false;
+        }
+        if self.ended.room() == 0 {
+            let first = *self.ended.get(0).expect("full outage history");
+            let second = self.ended.get_mut(1).expect("second oldest outage");
+            second.start.now = first.start.now;
+            second.start.wall = first.start.wall.min(second.start.wall);
+            second.end.wall = first.end.wall.max(second.end.wall);
+            for index in 1..OUTAGES {
+                let span = *self.ended.get(index).expect("full outage history");
+                *self.ended.get_mut(index.saturating_sub(1)).expect("previous slot") = span;
+            }
+            self.ended.truncate(OUTAGES.saturating_sub(1));
+        }
+        self.current = Some((at, cause));
+        true
+    }
+}
+
+/// The start of this forge's current outage, monotonic and wall.
+pub(crate) fn since(d: &Domain, forge: u16) -> Option<(Time, Wall)> {
+    let (start, _) = d.outages.get(&forge)?.current?;
+    Some((start.now, start.wall))
+}
+
+/// The overlap with `from..to` on the monotonic clock, including any current outage.
+#[cfg_attr(not(test), expect(dead_code, reason = "later changes use this to move procedure bounds"))]
+pub(crate) fn within(d: &Domain, forge: u16, from: Time, to: Time) -> Duration {
+    overlap(d, forge, from.as_nanos(), to.as_nanos(), false)
+}
+
+/// The overlap with `from..to` on the wall clock, including any current outage.
+#[cfg_attr(not(test), expect(dead_code, reason = "later changes use this with stored wait starts"))]
+pub(crate) fn within_wall(d: &Domain, forge: u16, from: Wall, to: Wall) -> Duration {
+    overlap(d, forge, from.as_nanos(), to.as_nanos(), true)
+}
+
+fn overlap(d: &Domain, forge: u16, from: u64, to: u64, wall: bool) -> Duration {
+    let Some(record) = d.outages.get(&forge) else { return Duration::ZERO };
+    let mut nanos = 0_u64;
+    for span in &record.ended {
+        let (start, end) = if wall {
+            (span.start.wall.as_nanos(), span.end.wall.as_nanos())
+        } else {
+            (span.start.now.as_nanos(), span.end.now.as_nanos())
+        };
+        nanos = nanos.saturating_add(end.min(to).saturating_sub(start.max(from)));
+    }
+    if let Some((start, _)) = record.current {
+        let start = if wall { start.wall.as_nanos() } else { start.now.as_nanos() };
+        nanos = nanos.saturating_add(to.saturating_sub(start.max(from)));
+    }
+    Duration::from_nanos(nanos)
+}
+
+/// A procedure's wait behind the forge's current outage (temper/docs/design/domain/forge/waits.md, 2).
+#[cfg_attr(not(test), expect(dead_code, reason = "later changes use this for their outage wait reports"))]
+pub(crate) fn behind(d: &Domain, forge: u16, step: u32, own: Wall) -> Option<Reported> {
+    let (_, start) = since(d, forge)?;
+    let mut things = List::with_capacity(1);
+    things.push(Thing { what: THING_FORGE, number: u64::from(forge), owner: None }).expect("one forge");
+    Some(Reported {
+        kind: WaitKind::Step,
+        object: WaitObject::Procedure { step, things },
+        since: start.max(own),
+        bound: ReportedBound::None(Unbounded::Outage),
+    })
+}
+
+fn start(d: &mut Domain, env: &Env<Limits>, forge: u16, cause: Cause) {
+    if d.forge_ended(forge) {
+        return;
+    }
+    if !d.outages.contains_key(&forge) {
+        d.outages.insert(forge, Record::new()).expect("one record per kept forge");
+    }
+    let record = d.outages.get_mut(&forge).expect("outage record for this forge");
+    if record.start(Stamp::at(env), cause) {
+        crate::waits::outage_edge(d, forge);
+    }
+}
+
+fn end(d: &mut Domain, env: &Env<Limits>, forge: u16, cause: Option<Cause>) {
+    let Some(record) = d.outages.get_mut(&forge) else { return };
+    let Some((start, held)) = record.current else { return };
+    if cause.is_some() && cause != Some(held) {
+        return;
+    }
+    record.current = None;
+    record.ended.push(Span { start, end: Stamp::at(env) }).expect("the current outage's slot");
+    crate::waits::outage_edge(d, forge);
+}
+
+pub(super) fn away(d: &mut Domain, env: &Env<Limits>, forge: u16) {
+    if d.connection(forge) != crate::Connection::Connecting {
+        start(d, env, forge, Cause::Away);
+    }
+}
+
+pub(super) fn connection(d: &mut Domain, env: &Env<Limits>, forge: u16, next: &crate::Connection, was_available: bool) {
+    match next {
+        crate::Connection::Connecting => end(d, env, forge, None),
+        crate::Connection::Connected { .. } => end(d, env, forge, Some(Cause::Disconnected)),
+        crate::Connection::NotConnected
+        | crate::Connection::NotSetUp
+        | crate::Connection::SettingUp { .. }
+        | crate::Connection::SetUpFailed { .. }
+        | crate::Connection::Stopped { .. } => {
+            if was_available {
+                start(d, env, forge, Cause::Disconnected);
+            }
+        }
+    }
+}
 
 /// One re-ask's growing wait, reset by retiring it on an answer.
 #[derive(Hash, Debug)]
@@ -99,11 +260,19 @@ impl State {
 }
 
 impl Domain {
+    /// The current outage's wall start, for the worlds' inspection adapter
+    /// (temper/docs/design/domain/forge/contracts.md, 2).
+    #[must_use]
+    pub fn inspection_outage(&self, forge: u16) -> Option<Wall> {
+        let (_, wall) = since(self, forge)?;
+        Some(wall)
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_retry_readers(&self) -> Box<[Token]> {
         let Some(state) = &self.outage else { return Box::new([]) };
-        let mut readers = skein_lib::List::with_capacity(state.reads.len());
+        let mut readers = List::with_capacity(state.reads.len());
         for (owner, _) in &state.reads {
             readers.push(*owner).expect("counted read retries");
         }
@@ -117,8 +286,8 @@ impl Domain {
     }
 }
 
-// No outage bookkeeping is allocated for a passive restored owner. Keeping
-// this subtree boxed also leaves the connector's inline restore frame small.
+// A passive restored owner allocates no retry bookkeeping. The forge-wide
+// record lives beside it on Domain, and grows only as outages are observed.
 fn activate(d: &mut Domain, limits: &Limits) {
     if d.outage.is_none() {
         d.outage = Some(Box::new(State::new(limits)));
@@ -215,9 +384,20 @@ pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event) {
             if write && *result == Err(Error::Timeout) {
                 // A sent write's Timeout is an uncertain ending, not a blind retry.
                 observed(d, env, repository.forge, true);
+                away(d, env, repository.forge);
             }
             match result {
-                Err(Error::Unavailable | Error::Timeout | Error::NotConnected | Error::NotInstalled | Error::Busy) => {}
+                Err(Error::NotConnected) => {
+                    if d.connection(repository.forge) != crate::Connection::Connecting {
+                        start(d, env, repository.forge, Cause::Disconnected);
+                    }
+                }
+                Err(Error::Unavailable | Error::Timeout) => {
+                    if d.client.keeping_call(*call) {
+                        away(d, env, repository.forge);
+                    }
+                }
+                Err(Error::NotInstalled | Error::Busy) => {}
                 Ok(_)
                 | Err(
                     Error::RateLimited { .. }
@@ -236,7 +416,10 @@ pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event) {
                     | Error::Protected
                     | Error::Refused
                     | Error::InvalidAnswer,
-                ) => observed(d, env, repository.forge, false),
+                ) => {
+                    observed(d, env, repository.forge, false);
+                    end(d, env, repository.forge, Some(Cause::Away));
+                }
             }
         }
         Event::Settle
@@ -290,6 +473,7 @@ pub(super) fn read_ended(
     };
     if outage {
         observed(d, env, reading.repository.forge, true);
+        away(d, env, reading.repository.forge);
     }
     if *result == Err(Error::Busy) && reading.outage && line_waiter(d, owner).is_some() && !d.stopping {
         // The read is still at the head. Preserve its outage backoff, but
@@ -347,7 +531,7 @@ pub(super) fn outcome(
     }
     let Some(active) = &mut d.outage else { return false };
     // Owners may veto or cancel an unsent entry without a client outcome.
-    let mut retired = skein_lib::List::with_capacity(active.writes.len());
+    let mut retired = List::with_capacity(active.writes.len());
     for (entry, _) in &active.writes {
         if !d.entries.contains_key(entry) {
             retired.push(*entry).expect("one wait per entry");
@@ -502,8 +686,9 @@ pub(super) fn refresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
 }
 
 pub(super) fn retire(d: &mut Domain, forge: u16) {
+    d.outages.remove(&forge);
     let Some(active) = &mut d.outage else { return };
-    let mut reads = skein_lib::List::with_capacity(active.reads.len());
+    let mut reads = List::with_capacity(active.reads.len());
     for (owner, reading) in &active.reads {
         if reading.repository.forge == forge {
             reads.push(*owner).expect("retained read count");
@@ -518,7 +703,7 @@ pub(super) fn retire(d: &mut Domain, forge: u16) {
 
 pub(super) fn release_repository(d: &mut Domain, repository: Repository) {
     let Some(active) = &mut d.outage else { return };
-    let mut keys = skein_lib::List::with_capacity(active.reads.len());
+    let mut keys = List::with_capacity(active.reads.len());
     for (key, row) in &active.reads {
         if row.repository == repository {
             keys.push(*key).expect("bounded reads");
@@ -527,7 +712,7 @@ pub(super) fn release_repository(d: &mut Domain, repository: Repository) {
     for key in keys.into_boxed() {
         let _row = active.reads.remove(&key).expect("collected reads");
     }
-    let mut calls = skein_lib::List::with_capacity(active.calls.len());
+    let mut calls = List::with_capacity(active.calls.len());
     for (call, (owner, _)) in &active.calls {
         if *owner == repository {
             calls.push(*call).expect("bounded outage calls");

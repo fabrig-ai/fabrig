@@ -161,6 +161,34 @@ pub(crate) fn change_forge(d: &mut Domain, forge: u16) {
     }
 }
 
+/// Recompute the affected procedures' reports at the usual end-of-step flush.
+pub(crate) fn outage_edge(d: &mut Domain, forge: u16) {
+    for (task, row) in &d.changes {
+        if row.repository.forge == forge && standalone_live(d, *task) {
+            d.wait_reports.changed(*task);
+        }
+    }
+    for (task, row) in &d.landing.rows {
+        if !standalone_live(d, *task) {
+            continue;
+        }
+        for member in &row.landing.members {
+            if member.repository.forge == forge {
+                d.wait_reports.changed(*task);
+                break;
+            }
+        }
+    }
+    for (task, project) in &d.closing.projects {
+        if standalone_live(d, *task)
+            && let Some(home) = d.home(*project)
+            && home.provider.forge == forge
+        {
+            d.wait_reports.changed(*task);
+        }
+    }
+}
+
 pub(crate) fn forget(d: &mut Domain, task: u64) {
     d.wait_reports.last.remove(&task);
     d.wait_reports.forming_waiters.remove(&task);

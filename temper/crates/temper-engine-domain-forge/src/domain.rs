@@ -433,6 +433,7 @@ pub struct Domain {
     pub(crate) restore_started: Option<skein_lib::Wall>,
     restore_fit: Option<Box<RestoreFit>>,
     outage: Option<Box<outage::State>>,
+    outages: Map<u16, outage::Record>,
     pub(crate) client: skein_forge_client::Domain,
     client_out: Queue<skein_forge_client::Request>,
     // A refused brief read waits for the next client reclamation.
@@ -1129,6 +1130,7 @@ impl Domain {
         }
         Ok(Domain {
             outage: None,
+            outages: Map::with_capacity(l.forges),
             machine: None,
             retire_pending: false,
             releasing: release::State::new(l),
@@ -2258,6 +2260,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 | crate::Connection::Connected { .. }
                 | crate::Connection::Stopped { .. } => None,
             };
+            outage::connection(d, env, forge, &state, was_connected);
             d.connections.insert(forge, (state, failed)).expect("configured forge connections");
             if was_connected != connected {
                 read_session::connection(d, env, forge, connected, out);
@@ -3119,6 +3122,12 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     continue;
                 };
                 kept.check_owner(entry, task);
+                if let skein_forge_client::Outcome::Failed(
+                    skein_forge::api::Error::Unavailable | skein_forge::api::Error::Timeout,
+                ) = outcome
+                {
+                    outage::away(d, env, kept.entry.repository.forge);
+                }
                 let looked = outcome != skein_forge_client::Outcome::Queued && d.entry_looks.remove(&entry);
                 // The landing owns merge readback and round cleanup; neither creates a root effect hold.
                 let mut landing_merge = false;
