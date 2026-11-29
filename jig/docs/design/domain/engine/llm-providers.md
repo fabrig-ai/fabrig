@@ -132,7 +132,9 @@ The provider kind joins `settings.md`, 1's one check:
   alone has, a trust file's existence and a redirect port's place among
   the listeners, stays the start's (`../../protocol/configuration.md`,
   section 7).
-- ***count:*** a number past `PROVIDERS`, or endpoints past `ENDPOINTS`.
+- ***count:*** a provider number past `PROVIDERS` (16), or a provider
+  that takes the total across providers past `ENDPOINTS` (64), refuses
+  the change whole, naming the provider setting.
 - ***reference:*** a model, not withdrawn, naming a provider that the
   current and fixed providers don't hold, or an endpoint none of them
   holds; a model naming an endpoint of another dialect or program stays

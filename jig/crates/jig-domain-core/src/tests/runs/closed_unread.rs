@@ -16,6 +16,7 @@ fn unread_window(transient: u32, closed: bool) -> (Core, Limits) {
     core.proofs.insert(1, proof).unwrap();
     core.begin_transcript(1, 1, Some((1, 1)));
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     core.transcripts.get_mut(&1).unwrap().append_text(Some(b"partial text".as_slice().into()), 128);
     (core, limits)
 }

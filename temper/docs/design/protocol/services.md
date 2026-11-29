@@ -351,7 +351,9 @@ and their tests.
   `startup::worker_alone`, `NamedWorker`, `WorkerPart`), its `iterate`
   and `iterate_stage`, the kernel's queues, its deadlines, its signals,
   `shutdown`, `notes`, `end`, `is_empty` and `operations`. Its start
-  refuses any other shape as `binaries.md`, 5 says.
+  refuses any other shape as `binaries.md`, 5 says. Each of its kernel
+  queues holds 10,198 entries; submissions and completions that cannot
+  fit stay with their source until the queue is drained.
 - **Its vocabulary:** its own `End`, `Stop` and `Note` (`WorkerJob`,
   `Linked`, `Lost`, `Refused`, `Cancelling`), its loss and refusal
   reasons, and a job's ending of its own, in jig's host's words, where it
@@ -396,14 +398,19 @@ says. Nothing crosses between them but bytes.
   engine stops the worker, a second signal aborts it, and a worker's
   start refused ends the service as the worker's failure without
   replacing the engine's end; the worker's notes join the engine's in
-  one drain, its order and bound kept.
+  one drain, its order and bound kept; the separate three-place queue
+  for listening notices leaves any notices it cannot take in order for
+  the shell's next drain.
 - **Its start:** the standalone document's and the dispatch of every
   shape with its full checks (`startup`, `startup_with`, `check`,
   `with_setup`, `with_setup_given`, `shape`): the paired checks
   (credentials and grants, the repository and the channel, the agent and
   the endpoints, turns and the checkout, the sockets, and the process's
   io, its policy as today), the worker built and handed to the engine's
-  start.
+  start. The process has 256 socket and entity places: a listener that
+  cannot be adopted gives its descriptor back, and with fewer than two
+  places free the box's pipe adoption returns `Sockets { limit }`,
+  leaving both descriptors with the caller.
 - **Its vocabulary:** `Service`, `iterate`, `iterate_stage`, and `End`,
   `Stop` and `Note`, each joining the two halves' (`Stop`'s and
   `Note`'s variants an engine's or a worker's, wrapped), and the

@@ -279,14 +279,17 @@ impl Own {
                 tasks::SubscriptionKind::Task { .. } | tasks::SubscriptionKind::Topic { .. } => {}
             }
         }
-        let bound = if tasks::deadline(row, core.run_wall).is_none()
-            && (row.flags.conversation || row.flags.ended_by == tasks::EndedBy::Standing)
-        {
-            Bound::None(Unbounded::Standing)
-        } else {
-            clock(since, limits.waits.news, tasks::deadline(row, core.run_wall), AtBound::Hold)
-        };
+        let bound = news_bound(row, since, limits.waits.news, core.run_wall);
         self.push(row.number, WaitKind::News, WaitObject::News { subscriptions, timer }, since, bound);
+    }
+}
+
+pub(super) fn news_bound(row: &TaskRecord, since: Wall, figure: Duration, wall: Wall) -> Bound {
+    let deadline = tasks::deadline(row, wall);
+    if deadline.is_none() && (row.flags.conversation || row.flags.ended_by == tasks::EndedBy::Standing) {
+        Bound::None(Unbounded::Standing)
+    } else {
+        clock(since, figure, deadline, AtBound::Hold)
     }
 }
 

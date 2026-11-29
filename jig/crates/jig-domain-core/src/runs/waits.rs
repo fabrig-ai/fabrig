@@ -227,7 +227,13 @@ fn activity(core: &Core, row: &tasks::TaskRecord) -> (bool, Option<Wall>) {
                 (true, None)
             }
         }
-        tasks::Phase::Active(tasks::Active::Idle) => (false, Some(row.phase_since)),
+        tasks::Phase::Active(tasks::Active::Idle) => {
+            let since = match row.news_wait {
+                Some(wait) => wait.since,
+                None => row.phase_since,
+            };
+            (false, Some(since))
+        }
         tasks::Phase::Active(tasks::Active::Due | tasks::Active::Preparing | tasks::Active::BackingOff { .. })
         | tasks::Phase::Waiting
         | tasks::Phase::Held { .. }

@@ -111,6 +111,7 @@ fn assert_fresh_brief_tail(cut: bool) {
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     let context = core.tasks.run_context(1).unwrap();
     core.contexts.insert(1, context).unwrap();
+    crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 1, None);
     window(&mut core).window = Some((1, 1));
     let (load, expected) = if cut {
@@ -154,21 +155,13 @@ fn assert_fresh_brief_tail(cut: bool) {
     }
     let tail_claim = tail_claim.expect("planned tail claim");
     assert_eq!((tail_claim.size, tail_claim.limit), (u32::try_from(expected.len()).unwrap(), 90));
-    let out = watch_connector_outputs(
+    core.settling = true; // Inspect the brief before it advances to the run.
+    watch_connector_outputs(
         &mut core,
         &limits,
         1,
-        contract::Up::Parts(parts::Up::Planned { task: 1, sections: Box::new([]) }),
+        contract::Up::Parts(parts::Up::Planned { task: 1, sections: Box::new([]), workspace: parts::Workspace::None }),
     );
-    let mut workspace = false;
-    for request in out {
-        if let Request::Now(now) = request
-            && let Now::WorkspaceRequest { task: 1, .. } = now.as_ref()
-        {
-            workspace = true;
-        }
-    }
-    assert!(workspace, "completed brief asks for the workspace");
     let Some(crate::routing::run::briefs::Sections::Complete(sections)) = core.brief_sections.get(&1) else {
         panic!("completed brief")
     };
@@ -270,40 +263,33 @@ fn assert_prepares(
     );
     send_task(&mut core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     let turn = match core.transcripts.get(&1).unwrap().last {
         Some((_, turn)) => turn.checked_add(1).expect("fixture turn"),
         None => 1,
     };
     append(&mut core, turn, body);
     assert_eq!(tail(&core, tail_bytes).as_ref(), expected_tail);
-    let _out = super::briefs::plan_fixture(&mut core, limits, 1);
-    let attempt = core.workspace_flight(1).unwrap().1;
-    let out = watch_outputs(
-        &mut core,
-        limits,
-        Event::WorkspacePrepared {
-            guide_limit: 0,
-            task: 1,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: None,
-        },
-    );
+    let out = super::briefs::plan_fixture(&mut core, limits, 1);
     let mut prepared = false;
-    for request in out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, transcript, conversation, .. } = *now
+    let mut began = false;
+    for request in &out {
+        if let Some(Assignment { run, transcript, conversation, attempt, .. }) =
+            super::briefs::agent_assignment(request)
         {
             assert_eq!(run.policy.resume, resume);
             assert_eq!(!transcript.is_empty(), resume);
-            assert_eq!(conversation, if resume { 1 } else { attempt });
+            assert_eq!(*conversation, if resume { 1 } else { *attempt });
             prepared = true;
         }
+        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Activity(row)))) = request
+            && let tasks::Line::RunBegan { fresh: why, .. } = &row.line
+        {
+            assert_eq!(*why, fresh, "the claim keeps why before the proof is replaced");
+            began = true;
+        }
     }
-    assert!(prepared, "window prepares a run");
-    assert_eq!(core.claiming.get(&1).unwrap().fresh, fresh, "preparation keeps why before the proof is replaced");
+    assert!(prepared && began, "window prepares and claims a run");
     assert_eq!(core.proofs.get(&1).unwrap().window.is_some(), resume);
     assert_eq!(core.proofs.get(&1).unwrap().endpoint, Some(1));
     assert_eq!(core.tasks.task(1).unwrap().tries, tries);

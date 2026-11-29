@@ -70,30 +70,41 @@ pub enum Ask {
     Catalogue {
         models: Box<[crate::settings::CatalogueModel]>,
     },
+}
 
-    /// Complete a prepared claim through the connector that owns its writes.
-    ClaimDone {
-        task: u64,
-        attempt: u64,
+/// A run claimed with all its workspace parts, before the root takes them
+/// (`domain/engine/preparation.md`, 5).
+#[derive(Hash, Debug)]
+pub struct Claimed {
+    pub task: u64,
+    pub attempt: u64,
+    pub workspace: Box<[jig_domain_contract::parts::PartRef]>,
+    pub run: ClaimedRun,
+}
+
+#[derive(Hash, Debug)]
+pub enum ClaimedRun {
+    Agent {
+        assignment: Box<Assignment>,
+        saved: Box<[tasks::SavedResource]>,
+        /// Prior call decisions whose host answers have not been rendered and kept.
+        unrendered: Box<[(CallKey, CallPart)]>,
         kinds: fleet::Kinds,
         version: fleet::Version,
     },
-    /// Start a claimed job after its decision is durable (jig/docs/design/domain/engine/executors.md, 5).
-    JobClaimed {
-        task: u64,
-        attempt: u64,
+    Job {
         kind: jig_domain_link::JobKind,
         spec: Box<[u8]>,
         deadline: skein_lib::Duration,
         result: u32,
         grants: Box<[jig_domain_link::Grant]>,
-        workspace: Option<Box<[u8]>>,
     },
 }
 
 /// Core output that must follow the decision's commit.
 #[derive(Hash, Debug)]
 pub enum Held {
+    Claimed(Box<Claimed>),
     /// A contract release held until this decision is durable.
     Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
     /// Terminal deployment act answer, released once its decision is durable.
@@ -555,40 +566,10 @@ pub enum Now {
     DropAssignment {
         task: u64,
     },
-    /// Ask the root for its current readiness before a due activation route.
-    Activate {
-        context: Box<tasks::RunContext>,
-    },
-    /// The root assembles a numbered connector workspace for this core-selected attempt.
-    WorkspaceRequest {
-        task: u64,
-        attempt: u64,
-        context: Box<tasks::RunContext>,
-    },
-    /// Core admission and claim preparation failed; discard root-owned assembly parts.
-    RunPreparationFailed {
-        task: u64,
-    },
     /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
     BriefFailed {
         task: u64,
         failure: brief::GatherFailure,
-    },
-    /// Core-owned run parts are ready for root assembly with the connector workspace.
-    RunPrepared {
-        live: crate::LiveAsk,
-        task: u64,
-        attempt: u64,
-        conversation: u64,
-        charter: u32,
-        run: Box<RunCharter>,
-        messages: Box<[tasks::Word]>,
-        saved: Box<[tasks::SavedResource]>,
-        transcript: Box<[Box<[u8]>]>,
-        parts: Box<[jig_domain_link::KeptPart]>,
-        answered: Box<[CallKey]>,
-        grants: Box<[jig_domain_link::Grant]>,
-        brief: Box<[brief::GatherPlaced]>,
     },
     /// The first child admitted from a connector procedure's batch, if any.
     /// A restored task row was refused; the root must fail startup.
@@ -884,31 +865,6 @@ pub enum Event {
         authority: tasks::Authority,
         template: tasks::RecurringTemplate,
     },
-    /// The root translated the selected connector's workspace writes.
-    WorkspacePrepared {
-        task: u64,
-        attempt: u64,
-        writes: Option<Box<[authority::Write]>>,
-        /// A job's held names, translated by its connectors from workspace writes
-        /// (jig/docs/design/domain/engine/executors.md, 1, step 3); empty for an agent.
-        holds: Box<[tasks::Name]>,
-        credentials: Box<[u32]>,
-        /// The prepared workspace's number of directories eligible to supply a guide.
-        guide_limit: u32,
-        /// A job's application-encoded workspace items, within `Limits::run_bytes`.
-        workspace: Option<Box<[u8]>>,
-    },
-    /// The root returned translated workspace names after assembling the run assignment.
-    ClaimPrepared {
-        task: u64,
-        attempt: u64,
-        budget: u64,
-        writes: Box<[tasks::Name]>,
-    },
-    /// A connector refused the held names of a pending task claim.
-    ClaimRefused {
-        task: u64,
-    },
     /// The root translated the holdings for a core-authorized connector repair.
     ConnectorRepair {
         seed: Box<crate::effects::connector::RepairSeed>,
@@ -983,11 +939,6 @@ pub enum Event {
         request: Token,
         problem: tasks::Problem,
         payload: Option<PayloadRefusal>,
-    },
-    /// An activation with the root's readiness.
-    Activate {
-        context: Box<tasks::RunContext>,
-        ready: bool,
     },
     /// One root-translated named-call answer that needs a durable core decision.
     NamedAnswer {
@@ -1211,6 +1162,8 @@ pub enum EscalationChoice {
 /// One due child timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {
+    /// Begin preparation for the next eligible due task.
+    Activate,
     /// Sign-in and retained keyed-answer expiration.
     People,
     /// Bounds of a task's own waits.
@@ -1277,9 +1230,6 @@ impl Event {
             | Self::RunInput { .. }
             | Self::RunText { .. }
             | Self::RunGuides { .. }
-            | Self::WorkspacePrepared { .. }
-            | Self::ClaimPrepared { .. }
-            | Self::ClaimRefused { .. }
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
             | Self::PartPayload { .. }
@@ -1287,7 +1237,6 @@ impl Event {
             | Self::AnswerPayload { .. }
             | Self::AcceptedTurn { .. }
             | Self::RefusedPayload { .. }
-            | Self::Activate { .. }
             | Self::NamedAnswer { .. }
             | Self::Delegate { .. }
             | Self::ProcedureStep { .. } => false,
@@ -1543,7 +1492,7 @@ impl Timer {
     #[must_use]
     pub const fn new_work(self) -> bool {
         match self {
-            Self::Tasks | Self::WaitBounds => true,
+            Self::Activate | Self::Tasks | Self::WaitBounds => true,
             Self::People | Self::Fleet | Self::Brief | Self::Account | Self::Retention | Self::Resources => false,
         }
     }
@@ -1559,7 +1508,13 @@ impl Timer {
 
 pub fn waits(timer: Timer) -> bool {
     match timer {
-        Timer::People | Timer::WaitBounds | Timer::Tasks | Timer::Fleet | Timer::Brief | Timer::Retention => true,
+        Timer::Activate
+        | Timer::People
+        | Timer::WaitBounds
+        | Timer::Tasks
+        | Timer::Fleet
+        | Timer::Brief
+        | Timer::Retention => true,
         Timer::Account | Timer::Resources => false,
     }
 }

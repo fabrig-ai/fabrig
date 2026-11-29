@@ -104,7 +104,10 @@
   digest of the record it replaces, and answers `kept` once it is
   durable; the driver lends the record's token only then. A crash
   between leaves at worst a record its driver never lent, which the
-  next start lends from.
+  next start lends from. If the private map's pending writes fill
+  `secrets.queued` or a write would exceed `secrets.budget`, the store
+  stops, names the bound and answers the refused write and every pending
+  write failed.
 - **A carried value kept before the core sees it.** The clients'
   component takes the value out of the request carrying it as it
   decodes it, and keeps it here before the core gets the request, which
@@ -129,8 +132,9 @@
   close; a crash or a restart loses it with the sign-in it was for,
   which never survives one. Held values are bounded by the clients'
   component's carried values at once, each by the driver's redirect
-  bound, in the worst case; past them the store holds nothing and the
-  request is answered busy.
+  bound, in the worst case. When `Limits::held` is full, the store
+  answers `Stale` without holding the address; the clients' component
+  answers the request busy.
 - **An LLM key adopted before granted.** The accounts component checks
   the carried value against its byte bound, then asks the store to
   adopt it into the source's row, naming the digest it replaces, or

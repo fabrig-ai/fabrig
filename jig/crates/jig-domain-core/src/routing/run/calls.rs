@@ -661,7 +661,7 @@ pub(crate) fn named_action(
             })));
         }
         NamedAction::Unsubscribe { subscription } => {
-            let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None };
+            let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None, timer: false };
             if let Some(task) = core.tasks.task(key.task) {
                 for interest in &task.subscriptions {
                     if interest.number == subscription {
@@ -669,6 +669,10 @@ pub(crate) fn named_action(
                             key,
                             subscription: interest.number,
                             topic: connector_topic(interest.kind),
+                            timer: match interest.kind {
+                                tasks::SubscriptionKind::Timer { .. } => true,
+                                tasks::SubscriptionKind::Task { .. } | tasks::SubscriptionKind::Topic { .. } => false,
+                            },
                         };
                         break;
                     }

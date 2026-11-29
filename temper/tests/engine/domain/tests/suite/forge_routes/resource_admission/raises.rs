@@ -162,7 +162,9 @@ fn held_work(member: &[u8], figure: u32) {
     };
     raise(&mut world, member, figure);
     for _ in 0..STEPS {
-        if row(&world, task).room.is_none() && !world.root.forge_limit_holds().iter().any(|hold| hold.task == waiting) {
+        if world.store.change(task).is_some_and(|row| row.room.is_none())
+            && !world.root.forge_limit_holds().iter().any(|hold| hold.task == waiting)
+        {
             break;
         }
         world.tick();

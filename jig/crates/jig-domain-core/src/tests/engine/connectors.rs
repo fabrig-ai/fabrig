@@ -37,7 +37,7 @@ fn declarations() -> [Declaration; 2] {
                 waits_for_dependencies: false,
             }]),
             projects_goals: true,
-            sections: false,
+            plans: false,
         },
     ]
 }
@@ -167,9 +167,9 @@ fn a_procedure_start_names_only_a_direct_person_conversation() {
         let mut procedure = crate::tests::new_row(core, TASK, funder, None);
         procedure.executor = tasks::Executor::Procedure { connector: DECLARER.0, code: CODE };
         fixtures::make_batch(core, &env.limits, creator, Box::new([procedure]));
-        let context = core.tasks.run_context(TASK).expect("procedure ready to activate");
+        crate::routing::children::remember_due(core, TASK, false);
         let mut out = Queue::uncapped();
-        engine::step(&mut engine, &env, In::Core(Event::Activate { context, ready: true }), &mut out);
+        engine::fire(&mut engine, &env, Timer::Activate, &mut out);
         let mut start = None;
         while let Some(output) = out.pop() {
             if let Out::Ask(DECLARER, contract::Ask::Procedures(ask @ procedures::Ask::Start { .. })) = output {
@@ -343,25 +343,9 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
 
 #[test]
 fn uncased_asks_keep_their_core_request_mark() {
-    use jig_domain_fleet::{Kinds, Version};
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let mut requests = Queue::uncapped();
-    for ask in [
-        Ask::Workers(Box::new([])),
-        Ask::Providers(Box::new([])),
-        Ask::Catalogue { models: Box::new([]) },
-        Ask::ClaimDone { task: TASK, attempt: 1, kinds: Kinds::Both, version: Version { charter: 1, revision: 2 } },
-        Ask::JobClaimed {
-            task: TASK,
-            attempt: 1,
-            kind: jig_domain_link::JobKind(1),
-            spec: Box::new([]),
-            deadline: skein_lib::Duration::ZERO,
-            result: 0,
-            grants: Box::new([]),
-            workspace: None,
-        },
-    ] {
+    for ask in [Ask::Workers(Box::new([])), Ask::Providers(Box::new([])), Ask::Catalogue { models: Box::new([]) }] {
         requests.push(Request::Ask { connector: EMPTY.0, ask });
     }
     let mut expected = Queue::uncapped();
@@ -381,6 +365,16 @@ fn uncased_asks_keep_their_core_request_mark() {
             task: TASK,
             project: PROJECT,
             requester: tasks::Party::Person(PERSON),
+            attempt: 1,
+            executor: tasks::Executor::Agent { charter: 1 },
+            spec: tasks::Spec {
+                job: None,
+                words: Box::new([]),
+                parameters: Box::new([]),
+                inputs: Box::new([]),
+                asks: false,
+            },
+            saved: Box::new([]),
             root: TASK,
             documents: Box::new([]),
             core: Box::new([]),
@@ -389,7 +383,7 @@ fn uncased_asks_keep_their_core_request_mark() {
         })),
         parts::Ask::Gather { task: TASK, section: OWNER, budget: 3, deadline: Time::from_nanos(10) },
         parts::Ask::Cut { task: TASK, section: OWNER, size: 2 },
-        parts::Ask::Drop { task: TASK, section: OWNER },
+        parts::Ask::Drop { task: TASK, part: OWNER },
         parts::Ask::Abandon { task: TASK },
     ] {
         let ask = contract::Ask::Parts(ask);
@@ -649,7 +643,12 @@ fn a_topic_notifies_only_its_connector() {
         let core = engine.core_mut();
         assert!(core.reserve_call(CALL, crate::CallHolder::Routed));
         let route = if remove {
-            crate::RoutedCall::Unsubscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
+            crate::RoutedCall::Unsubscribe {
+                key: CALL,
+                subscription: SUBSCRIPTION,
+                topic: Some((EMPTY.0, TOPIC)),
+                timer: false,
+            }
         } else {
             crate::RoutedCall::Subscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
         };

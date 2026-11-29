@@ -67,15 +67,16 @@ impl Host for ServiceHost {
         }
         for complete in self.service.completions().iter() {
             self.capture.complete(complete);
+        }
+        let mut store = self.store.borrow_mut();
+        let commits =
+            store.observe(&mut self.capture.events, &self.codec, crate::fixtures::store_names(), &self.connector);
+        self.wire.committed(&store, commits.iter().flat_map(|commit| &commit.writes));
+        drop(store);
+        self.commits.extend(commits);
+        for complete in self.service.completions().iter() {
             self.wire.complete(complete);
         }
-        let commits = self.store.borrow_mut().observe(
-            &mut self.capture.events,
-            &self.codec,
-            crate::fixtures::store_names(),
-            &self.connector,
-        );
-        self.commits.extend(commits);
         jig_test_service::iterate(&mut self.service, now, wall);
         for submit in self.service.submissions().iter() {
             self.capture.pending(&submit.kind);

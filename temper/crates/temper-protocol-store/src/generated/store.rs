@@ -9758,28 +9758,46 @@ pub fn way_requirements_to_domain(record: crate::v25::WayRequirements) -> temper
 
 #[must_use]
 pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayGate) -> crate::v25::WayGate {
-    let temper_engine_domain_forge_vocabulary::change_way::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003, blocking: field_000004, freshness: field_000005, lens: field_000006 } = value;
     crate::v25::WayGate {
         name: field_000000.clone(),
         defaults: *field_000001,
         charter: way_charter_to_record(field_000002),
-        path_only: *field_000003
+        path_only: *field_000003,
+        blocking: *field_000004,
+        freshness: freshness_to_record(field_000005),
+        lens: match field_000006 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn way_gate_to_domain(record: crate::v25::WayGate) -> temper_engine_domain_forge_vocabulary::change_way::WayGate {
-    let crate::v25::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003 } = record;
+    let crate::v25::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003, blocking: field_000004, freshness: field_000005, lens: field_000006 } = record;
     temper_engine_domain_forge_vocabulary::change_way::WayGate {
         name: field_000000,
         defaults: field_000001,
         charter: way_charter_to_domain(field_000002),
-        path_only: field_000003
+        path_only: field_000003,
+        blocking: field_000004,
+        freshness: freshness_to_domain(field_000005),
+        lens: match field_000006 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 pub fn way_path_rule_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayPathRule) -> Result<crate::v25::WayPathRule, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::change_way::WayPathRule { patterns: field_000000, landing: field_000001, gates: field_000002 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::WayPathRule { patterns: field_000000, landing: field_000001, gates: field_000002, unless_only: field_000003 } = value;
     Ok(crate::v25::WayPathRule {
         patterns: {
             let source = field_000000;
@@ -9801,13 +9819,14 @@ pub fn way_path_rule_to_record(value: &temper_engine_domain_forge_vocabulary::ch
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        unless_only: *field_000003
     })
 }
 
 #[must_use]
 pub fn way_path_rule_to_domain(record: crate::v25::WayPathRule) -> temper_engine_domain_forge_vocabulary::change_way::WayPathRule {
-    let crate::v25::WayPathRule { patterns: field_000000, landing: field_000001, gates: field_000002 } = record;
+    let crate::v25::WayPathRule { patterns: field_000000, landing: field_000001, gates: field_000002, unless_only: field_000003 } = record;
     temper_engine_domain_forge_vocabulary::change_way::WayPathRule {
         patterns: {
             let source = field_000000;
@@ -9829,7 +9848,8 @@ pub fn way_path_rule_to_domain(record: crate::v25::WayPathRule) -> temper_engine
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
-        }
+        },
+        unless_only: field_000003
     }
 }
 

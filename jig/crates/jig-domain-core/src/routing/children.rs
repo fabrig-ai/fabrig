@@ -343,15 +343,16 @@ pub(crate) fn tag_fleet(
                 }))
             }
             fleet::Request::Inbound { channel, run, attempt, message } => {
-                let deliver = match core.relaying.remove(&run.raw()) {
+                let (deliver, brings_news) = match core.relaying.remove(&run.raw()) {
                     Some(relay) => {
                         assert!(message.name.raw() == relay.message, "relay name identifies word");
-                        match core.proofs.get(&run.raw()) {
+                        let deliver = match core.proofs.get(&run.raw()) {
                             Some(proof) => proof.attempt == attempt.raw() && proof.offered == relay.previous,
                             None => false,
-                        }
+                        };
+                        (deliver, relay.brings_news)
                     }
-                    None => true,
+                    None => (true, true),
                 };
                 if !deliver {
                     out.push(Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload: message.words }))));
@@ -361,6 +362,9 @@ pub(crate) fn tag_fleet(
                     && let Some(proof) = core.proofs.get_mut(&run.raw())
                     && proof.attempt == attempt.raw()
                 {
+                    if brings_news {
+                        core.tasks.break_quiet_wake(run.raw(), attempt.raw());
+                    }
                     let mut outstanding = skein_lib::List::with_capacity(env.limits.tasks.run_inbox);
                     for &number in &proof.outstanding {
                         outstanding.push(number).expect("bounded outstanding offers");
@@ -624,13 +628,15 @@ pub(crate) fn tag_account(
     out
 }
 
-pub(crate) fn remember_due(core: &mut Core, context: Box<tasks::RunContext>) {
-    for task in &core.due {
-        if task.task == context.task {
-            return;
-        }
+pub(crate) fn remember_due(core: &mut Core, task: u64, needs_load: bool) {
+    if let Some(row) = core.tasks.task(task)
+        && row.phase == tasks::Phase::Active(tasks::Active::Due)
+        && core.tasks.recurring_template(task).is_none()
+        && row.executor != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING })
+    {
+        let needs_load = needs_load || core.due.get(&task) == Some(&true);
+        assert!(core.due.insert(task, needs_load).is_ok(), "one due entry per live task");
     }
-    core.due.push(context);
 }
 
 /// Determine the concerned party before the step removes an ended sign-in.
@@ -1086,15 +1092,7 @@ mod tests {
         core.start.phase = Some(crate::start::Phase::AdoptRuns);
         let mut out = Queue::uncapped();
         append_tasks(&mut core, &env, tasks::Event::Restored, &mut out);
-        let mut activated = false;
-        while let Some(request) = out.pop() {
-            if let Request::Now(now) = request
-                && let Now::Activate { context } = *now
-            {
-                assert_eq!(context.task, 1);
-                activated = true;
-            }
-        }
-        assert!(activated, "activation after durable Wires survives while the start is adopting runs");
+        assert!(core.due.contains_key(&1), "durable Wires leaves the task due while adopting runs");
+        assert_ne!(core.due(env.now, env.wall), Some(crate::Timer::Activate));
     }
 }

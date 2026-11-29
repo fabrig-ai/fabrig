@@ -117,6 +117,7 @@ fn connector_class(event: &connector::Event) -> Class {
         | connector::Event::Resolve { .. }
         | connector::Event::Withdraw { .. }
         | connector::Event::ReleaseProject { .. }
+        | connector::Event::ReleasePlan { .. }
         | connector::Event::RestoredPage { .. }
         | connector::Event::Restore { .. } => Class::Admitted,
     }

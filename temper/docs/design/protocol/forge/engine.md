@@ -611,9 +611,10 @@ service's io.
   kind, its setup entry and its port (../setup/box.md, 1); the box knows
   kinds, not forges. The link writes `start FORGE`, tells the
   root the forge setting up, with no step yet, and answers the ask by
-  the request's token the root gave it: setting up. The domain asks once at a time, so a second ask while
-  one runs is a fault of the domain's: the link answers it "busy",
-  named in the log. The answer goes back to the root, whose forge
+  the request's token the root gave it: setting up. The link can hold
+  one start for another forge until the active ask ends. With that place
+  taken, or with a start already active for the same forge, the link
+  answers "busy" and names it in the log. The answer goes back to the root, whose forge
   connector keeps it as the `SetUp` request's outcome, in memory alone,
   and the asking client reads it (`../../client/engine.md`).
 - **The box's lines,** for the forge asked:

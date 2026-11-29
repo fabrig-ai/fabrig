@@ -101,8 +101,13 @@
   of the waits it was in, made by the core at the bound, naming each
   wait's kind, its object, its *since* and its figure or deadline:
   "Waited 24 h for news since 2026-11-24T06:07Z: subscriptions 3 and 5,
-  a timer at 2026-11-25T06:00Z." The deadline is the one suspension
-  moves (below), and the record's bound is that same instant.
+  a timer at 2026-11-25T06:00Z." A `news` wait kept across quiet wakes
+  (`../engine/waits.md`, 3) says what it last saw, their count, after
+  its *since*: "Waited 24 h for news since 2026-11-24T06:07Z, through 4
+  timer wakes with no news: subscriptions 3, a timer at
+  2026-11-25T07:07Z.", and `1 timer wake` for one. The deadline is the
+  one suspension moves (below), and the record's bound is that same
+  instant.
   - *The core's bound alarm:* the core keeps one alarm for each live
     task, at the earliest bound among those of its waits whose outcome
     it takes at the alarm (these, and a question's pass up,

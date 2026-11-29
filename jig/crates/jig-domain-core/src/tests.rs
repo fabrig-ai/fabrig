@@ -1227,7 +1227,7 @@ fn tree_core_with_declarations(
     assert_eq!(declaration.connector, jig_domain_contract::Connector(2));
     declaration.resources = resources;
     for declaration in &mut connectors {
-        declaration.sections = sections.contains(&declaration.connector.0);
+        declaration.plans = sections.contains(&declaration.connector.0);
     }
     let mut core = seeded_core_with_declarations(config, &connectors, &limits).expect("fixture core configuration");
     core.counters.deployment.projects = 1;
@@ -1303,8 +1303,13 @@ pub(crate) fn make_tree() -> (Core, Limits) {
     (make_tree_in(core, &limits), limits)
 }
 
-fn make_tree_in(mut core: Core, limits: &Limits) -> Core {
-    let root = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, Some(4));
+fn make_tree_in(core: Core, limits: &Limits) -> Core {
+    make_tree_with_holds(core, limits, Box::new([]))
+}
+
+fn make_tree_with_holds(mut core: Core, limits: &Limits, holdings: Box<[tasks::Holding]>) -> Core {
+    let mut root = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, Some(4));
+    root.holdings = holdings;
     send_task(
         &mut core,
         limits,
@@ -2726,6 +2731,12 @@ pub(crate) fn connector_step(core: &mut Core, env: &Env<Limits>, connector: u16,
 
 fn watch_connector_outputs(core: &mut Core, limits: &Limits, connector: u16, up: contract::Up) -> Box<[Request]> {
     watch_decision(connector_step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, connector, up))
+}
+
+// Some step fixtures place tasks directly in the child, bypassing its activation request.
+fn fire_activation(core: &mut Core, limits: &Limits, task: u64) -> Box<[Request]> {
+    crate::routing::children::remember_due(core, task, false);
+    watch_decision(fire(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, Timer::Activate))
 }
 
 fn watch_outputs(core: &mut Core, limits: &Limits, event: Event) -> Box<[Request]> {

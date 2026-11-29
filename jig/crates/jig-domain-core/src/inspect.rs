@@ -60,7 +60,6 @@ impl Core {
                 | Flight::CreatingInputs { .. }
                 | Flight::Creating { .. }
                 | Flight::CreatingDelegates { .. }
-                | Flight::Workspace { .. }
                 | Flight::ProcedureCreation { .. }
                 | Flight::EffectStaging
                 | Flight::Effect { .. }

@@ -262,7 +262,10 @@ alone (../setup/README.md, section 9).
   `forge/README.md`, section 6).
 - **The listener,** its connections, the verification as a body streams,
   the answer first, each refusal and the bounds are skein's (skein's
-  `forge/connection-webhooks.md`, section 1).
+  `forge/connection-webhooks.md`, section 1). At `forge_component.hooks`,
+  one accepted socket waits unbound until a connection closes, or is
+  rejected if the listener stops. The wait has no separate timer; once
+  bound, the first delivery's `hook_deadline` counts from accept.
 - **The webhooks' listener's address,** `application.webhooks`,
   `{"listener": address}` (../configuration/engine.md): a socket
   address on loopback (in `127.0.0.0/8`, or `::1`), apart from the

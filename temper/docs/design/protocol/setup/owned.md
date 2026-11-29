@@ -570,9 +570,10 @@ its own for any other host.
     never overwritten. The digest is checked when the build is fetched,
     byte for byte; a wrong one removes the part file, refuses, and
     leaves nothing under the binary's name.
-  - **At most once at a time:** the launcher waits on an exclusive lock,
-    `<cache>/claude-code/VERSION/claude.lock`, then looks again, so of
-    two commands at once one fetches and the other finds it. A command
+  - **At most once at a time:** the launcher waits for the holder of
+    `<cache>/claude-code/VERSION/claude.lock` to release the lock or exit,
+    then takes the lock and checks the cache again. If the holder
+    fetched the build, the waiter finds it. A command
     killed at its own deadline, a status's or a run's, fails as that
     command, and leaves its part file to the next, which writes it again
     from its start; `temper-box program-login`, which has no deadline,

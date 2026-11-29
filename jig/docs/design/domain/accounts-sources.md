@@ -74,14 +74,14 @@
   check (`accounts.md`, section 5). While the old source's sign-out is still under way,
   the declaration is refused as a check is while another is out. A
   name a live source holds, or another holder's reservation, is refused
-  *name taken* (`accounts.md`, section 5). Both shipped profiles admit 12 lifetime
-  names. Restoring an existing live source reserves
+  *name taken* (`accounts.md`, section 5). Restoring an existing live source reserves
   its name before admitting changes; a conflicting reservation is a
   writer's bug, a link that cannot be made, and refuses the start,
   naming the record and what it links to (engine/restart.md).
-  Exhaustion refuses a declaration before
-  reserving its numbers or writing any row. It, not the account's
-  number, names the configuration directory, so that a directory a
+  A new name past `accounts.program_names` is refused as `Limit` on
+  `Sources` at declaration or terminal login, before reserving numbers
+  or writing any row. The name, not the account's number, names the
+  configuration directory, so that a directory a
   person signed in on a host keeps meaning that source, and a
   developer's own fixed directory serves each fresh deployment a live
   layer's test makes.
@@ -105,9 +105,12 @@
   names: one already offline is not signed out (not in contact), and a channel
   lost during the operation is lost. A worker removed from configuration is
   not reportable and cannot reconnect or run work; its operator clears its
-  machine's logins. When removing an account with several program sources,
-  its one row per worker keeps the most severe result, independent of arrival
-  order: not in contact, then failed, then lost. Lost means the admitted
+  machine's logins. If its program sign-outs would not fit the pending
+  table (`accounts.program_names`), the request is refused as `Limit`
+  on `Sources`, before detaching anything. When removing an account with
+  several program sources, its one row per worker keeps the most severe
+  result, independent of arrival order: not in contact, then failed,
+  then lost. Lost means the admitted
   operation ended without a worker terminal.
   The issued-name record keeps desired sign-out, independently of observed
   login state. A reconnect or engine restart checks all issued names, including

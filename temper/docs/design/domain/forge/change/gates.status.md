@@ -49,8 +49,10 @@
   -  the per-change bounds and gates gap remains `README.status.md`, 1.
   -  the empty issue-title gap remains `../issues.status.md` (Not yet).
   -  the goal-issue link remains `README.status.md`, 2.
-  - 1: a person's approval as a gate; a review's lens; gates run at once
-    when the change asks; a verdict posted as a commit status.
+  - 1: a person's approval as a gate; a review's lens on a gate a
+    change or its coordinator adds, a way's gate alone having one; gates
+    run at once when the change asks; a verdict posted as a commit
+    status.
   -  the held no-change words remain `repairs.status.md` (Not yet, the whole document).
   -  the stalled-hold result story remains `repairs.status.md` (Not yet, the whole document).
   -  the parallel replay proof remains `repairs.status.md` (Not yet, the whole document).

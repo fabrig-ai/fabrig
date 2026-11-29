@@ -139,6 +139,7 @@ Which is which, by what `executors.md`, 1 prepares:
 | no brief slot: the brief child's table is full, or this brief is still gathering | capacity | `brief: no brief slot is free` |
 | a connector says it has no room, or that its system admits nothing yet | capacity | the connector's |
 | the core's result reads, its notes or its proofs have no room | capacity | `results: no read flight is free`, `notes: no room for the index`, `run: no room for its proof` |
+| the core's preferences or Now gather table is full (2.2) | capacity | `preferences: no room for the index` or `now: no room for the index` |
 | a claim refused (a host's or a writer's room; ../tasks/lifecycle-holds.md, 1) | capacity | `claim: refused` |
 | a required section with nothing gathered by the brief's deadline | infrastructure | `SECTION: not gathered by its deadline` |
 | a required section whose cut is unanswered at the brief's deadline | infrastructure | `SECTION: not cut by its deadline` |
@@ -288,6 +289,7 @@ pub struct Preparation {
     pub core: Box<[Claim]>,           // the core's own sections, in the brief's order
     pub slots: u32,                   // sections left beside the core's and the documents'
     pub budget: u32,                  // the brief's bytes
+    /* and what a workspace stands on: preparation.md, 3 */
 }
 pub struct Claim { pub size: u32, pub limit: u32, pub priority: u16, pub required: bool }
 pub struct Document { pub connector: u16, pub name: effects::Name,      // settings.md, 9
@@ -311,10 +313,10 @@ pub enum Ask {
     Abandon { task: u64 },                                              // · forget a plan still being made
     Gather { task: u64, section: Token, budget: u32, deadline: Time },  // ▷ Up::Sized or Up::Failed
     Cut { task: u64, section: Token, size: u32 },                       // ▷ Up::Sized or Up::Failed
-    Drop { task: u64, section: Token },                                 // · release it, planned or held
+    Drop { task: u64, part: Token },                                    // · release it, planned or held
 }
 pub enum Up {
-    Planned { task: u64, sections: Box<[Section]> },
+    Planned { task: u64, sections: Box<[Section]>, workspace: Workspace },   // preparation.md, 3
     Sized { task: u64, section: Token, size: u32 },     // gathered or cut, and held
     Failed { task: u64, section: Token, failure: Failure },
 }
@@ -323,8 +325,10 @@ pub enum Up {
 `Document`, `Failure` and `Fate` move down from the core's vocabulary and the brief
 child, each still named along its old path, and `DOCUMENT_PRIORITY` with them.
 
-- **Asked of each connector that serves sections.** A connector says it
-  serves them in its declaration (`sections`, ../connectors.md, section 2). Once the
+- **Asked of each connector that plans.** A connector says it plans a
+  run's parts, its brief's sections or its workspace, in its declaration
+  (`plans`, ../connectors.md, section 2), and answers both in one plan
+  (`preparation.md`, 3). Once the
   core's own sections are planned and its notes index read (1), the
   engine asks each such connector, in its number's order, `Plan` with
   the run's preparation context. A brief is named by its task's number,
@@ -377,11 +381,12 @@ child, each still named along its old path, and `DOCUMENT_PRIORITY` with them.
   its connector and its token together: two connectors' tokens may be
   equal. *Within the deadline* (1) and 1.1 hold as they are.
 - **Kept until the run is prepared.** A brief complete goes on to the
-  run's workspace in the same decision, and the engine keeps its placed
+  check of the run's workspace in the same decision (`preparation.md`, 3),
+  and the engine keeps its placed
   sections, each connector's still held by it, until the run is
-  prepared: they go to the root with it (`Now::RunPrepared`), and the
-  root takes each from its connector as it puts the assignment together
-  (../root.md, section 7). A section its connector no longer holds then goes in
+  claimed: they go to the root with the claimed run (`Held::Claimed`,
+  `preparation.md`, 5), and the root takes each from its connector as it
+  puts the assignment together (../root.md, section 7). A section its connector no longer holds then goes in
   as missing, its why `Failed`.
 - **Abandoned** when the preparation ends before its run is prepared:
   stale, failed, its claim refused or its task ended. The engine asks
@@ -478,8 +483,8 @@ prefers. The notes child domain knows scopes, entries and indexes:
   scope, a line per entry, saying how many more there are when they do
   not all fit; a run asks for the entries it wants with `recall`, by name
   or by a search of their descriptions, answered a page at a time.
-  Indexes are kept per scope in use, and evicted least recently used;
-  entries per scope are bounded.
+  With `notes.scopes` indexes kept, loading another evicts the least
+  recently used one not needed by the read; entries per scope are bounded.
 - **A body's bound,** `notes.body_bytes`, is 65,536 bytes in `standard` and
   32,768 in `small`, room for a document a person reads, and what carries a body
   holds one whole: a tool call's input and a host's event, twice the bound and
@@ -525,7 +530,8 @@ Ask temper is the first, its `temper/docs/design/draft/ask-temper.md`, section 7
   run's own `note` and `recall` tools name no party's scope; a requester two
   tasks up, which a delegate works for, is later (`README.md`, section 10).
 - **Read by those runs, whole in their brief:** the core section
-  `preferences` (section 1), present where the run's task's requester is a
+  `preferences` (section 1), gathered within its own room (2.2), present
+  where the run's task's requester is a
   person and the asking family is one its run's charter names and its
   authority holds, as a host family is offered (`executors.md`, 1), so that
   a run whose charter names no asking family reads no person's preferences,
@@ -570,9 +576,11 @@ Ask temper is the first, its `temper/docs/design/draft/ask-temper.md`, section 7
 The notes child serves one operation at a time: a write, a read or a
 project's deletion. A cold index holds it busy while it loads each
 scope it lacks, page by page, until every scope is cached or a load
-fails. A preparation whose brief needs an index (its notes, section 1,
-or its person's preferences, 2.1) while notes is busy waits for it, and
-does not fail:
+fails. The core's preferences and Now gathers each keep up to `brief.briefs`
+texts; a new gather finding its table full pauses for capacity before
+asking notes, and retries after a backoff (1.1). A preparation whose brief
+needs an index while notes is busy is refused busy by notes, but the core
+waits for notes instead of failing the preparation:
 
 - **The wait table.** The core keeps one entry per waiting task, keyed
   by the task: either it waits for notes with its preparation kept, or,
@@ -585,7 +593,7 @@ does not fail:
 - **Its bound is the live tasks' (`tasks.tasks`),** the bound of the
   preparation contexts, and not the briefs gathering (`brief.briefs`):
   every entry is one live task's, and every preparing task may wait at
-  once. A preparation is bounded only by live tasks, and the brief
+  once. The wait table is bounded only by live tasks, and the brief
   child's table counts briefs gathering, a later step whose briefs are
   the costly part. After a restart every due task activates together,
   and the first cold index holds notes busy while the rest arrive: an
@@ -602,13 +610,9 @@ does not fail:
 
 ## 3. Later
 
-- **The rest of the preparation context** the draft gives
-  (`temper/docs/design/draft/jig-domain-api.md`, 6.6): the run's attempt,
-  its spec, its saved resources and what it may modify, with a run's
-  workspace items planned in the same plan, with the milestone of a
-  run's workspace and claim
-  (`temper/docs/design/draft/jig-domain-api.execution.md`). Until then a
-  connector reads what it needs of them as it does today.
+- **What a run may modify,** the last of the preparation context the
+  draft gives (`temper/docs/design/draft/jig-domain-api.md`, 6.6):
+  `preparation.md`, 6.
 - **A plan's own deadline.** A connector that never answers `Plan`
   keeps its task preparing until the task moves or ends.
 - **Section kinds declared** (`temper/docs/design/draft/jig-domain-api.md`, 6.2), each

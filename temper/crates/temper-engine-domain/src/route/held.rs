@@ -83,6 +83,18 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         core::Held::Result { person, task, words } => {
             emit(decision, &env.limits, Delivery::Result { person, task, words });
         }
+        core::Held::Claimed(claimed) => {
+            let event = crate::assemble::assemble(domain, *claimed);
+            let mut out = skein_lib::Queue::uncapped();
+            jig_domain_hub_link::step(&mut domain.hub_link, env.now, event, &mut out);
+            for _ in 0..out.len() {
+                let jig_domain_hub_link::Request::Core(core::Event::Fleet(event)) = out.pop().expect("link start")
+                else {
+                    unreachable!("an assignment starts on the fleet")
+                };
+                emit(decision, &env.limits, Delivery::Fleet(event));
+            }
+        }
         core::Held::Assign { channel, run, attempt, .. } => {
             let delivery = crate::link::delivery(domain, jig_domain_hub_link::Event::Assign { channel, run, attempt });
             emit(decision, &env.limits, delivery);

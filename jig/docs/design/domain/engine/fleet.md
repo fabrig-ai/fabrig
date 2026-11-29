@@ -12,7 +12,10 @@ The fleet child domain knows the hosts and the runs they host:
   run it. A run goes to a host with a free slot of a kind its charter
   allows, whose endpoint bounds hold its models, where its sources are
   usable and that the host rule allows (below), preferring a worker that holds its
-  workstream. A refusal as busy is no failure.
+  workstream. Past `fleet.workstreams` the worker's least recently used
+  affinity is evicted. When every eligible host is full, the task stays due
+  until one can take it, a `host` wait bounded by `waits.host_ms` or the
+  task's earlier deadline (`waits.md`, 5). A refusal as busy is no failure.
 - **A host's reply bound, by its runs.** A host's hello may name its
   agent's reply bound (../hosts/README.md, section 2). The fleet keeps it with the
   host's bounds and names it for a run's live claim: the bound of the
@@ -22,20 +25,30 @@ The fleet child domain knows the hosts and the runs they host:
   it answers that attempt's calls by it, with its own default where none
   is named. It is no admission reason (below).
 - **Endpoints at the hello, program logins after it.** A host's hello
-  states its agent's endpoint bounds (../hosts/README.md, section 2). A worker's
-  logins follow its hello: the engine sends it, by name, every program
-  source it may be given, and places no run on it until the first
+  states its agent's endpoint bounds (../hosts/README.md, section 2).
+  More than `CATALOGUE_MODELS` (64) model-bound rows or `PROGRAM_ENDPOINTS`
+  (64) program endpoint numbers refuses the hello and closes the channel,
+  without an agent shortfall. A worker's logins follow its hello: the engine
+  sends it, by name, every program source it may be given, and places no
+  run on it until the first
   `logins` that answers them (`../../protocol/channel/README.md`, 4.3). Its host's
   half checks each login when told of a new source, on its holder's
   check (../accounts.md, section 5) and at a configured interval
   (`../../protocol/configuration.md`, section 4), and reports what changed.
   The fleet waits for the inventory matching its desired source list,
   including an empty list, and resets that readiness on each channel.
+  A worker reporting more than `fleet.program_sources` logins is refused
+  and its channel closed.
   Hello listings and adoption recovery still run while new placement waits.
   A run is placed only on a host that declares its task's models and,
   for a program source, where that source's login is usable
   (../accounts-sources.md, 1). The engine's own slots never take a program
   source: `smith-inline-agent` has no program backend.
+  Provider list reads (`settings-catalogue.md`, 2) and usage reads have
+  separate tables, each holding up to `fleet.reads` queued or in flight;
+  a read past its room is refused busy. Usage reads fit when sized from
+  `accounts.accounts`: only one is out per account, and removal cancels
+  it before a replacement account can ask.
 - **The host rule:** a host that keeps a person's program logins takes
   only runs that person's accounts pay for, until a run's process tree is
   contained from them (../accounts-sources.md, 1; ../hosts/README.md, 5.1). One person's
@@ -235,7 +248,8 @@ The fleet child domain knows the hosts and the runs they host:
 - **Relaying:** messages and cancels down, tool calls up and their
   answers back, each call answered once; a call the fleet cannot pass up
   is answered at once, unserved, or busy while the engine stops
-  (`restart.md`, 5), never left without an answer. An application's
+  (`restart.md`, 5). With `fleet.calls` relays held, the fleet answers
+  another busy at the call's own address. An application's
   asks go up and their answers back the same way, fenced as calls, an
   ask from an attempt that is not live answered refused, and nothing
   committed for either (`../hosts/hub.md`, 10).
@@ -405,9 +419,12 @@ The fleet child domain knows the hosts and the runs they host:
   at a worker's hello, or adopts, is sent its current grants, so no run
   outlives its token for want of a resend. A grant never overtakes its
   attempt's assignment (`decisions.md`, 1.2), so a generation renewed while the
-  assignment waits for its commit reaches the attempt after it.
+  assignment waits for its commit reaches the attempt after it. Start
+  checks that `fleet.grants` covers the maximum number of account and
+  application credential names an attempt can hold; renewal adds none.
 - **Every start and adoption ends once:** answered, lost, withdrawn (the
-  core cancelled it), or refused (busy, a duplicate, or invalid).
+  core cancelled it), or refused (busy, a duplicate, or invalid). A new
+  claim past `fleet.attempts` is refused busy.
 - **A refused start keeps nothing.** A host's answer that refuses its
   start, at its entrance or as a start its agent refuses (../hosts/hub.md, 2
   and 3), ends a run the host never hosted. The fleet closes the
@@ -423,7 +440,9 @@ The fleet child domain knows the hosts and the runs they host:
 
 - **Restarting** (`restart.md`): the fleet adopts the claims the store
   names, then hears that the loading is done; a run a worker lists that
-  no claim adopts is cancelled once a grace has passed.
+  no claim adopts is cancelled once a grace has passed. Every hosted
+  entry listed past `fleet.slots` is cancelled at the hello, live or
+  answered, without tracking it.
 - **Its history is diagnostic:** the deployment's recent lost workers,
   refused hellos and capacity refusals are kept in memory, within their
   limits, for the deployment's document, and start empty after a
@@ -435,11 +454,15 @@ that channel authenticated as: a worker setting's number less one
 at the start's restore and replaced in each decision that changes one. A
 hello at a position with no worker, a withdrawn one, or one held by a live
 channel is refused as `Position`, naming that position separately from
-capacity refusals, and an admitted worker's slots are the smaller of its
-setting's places and its hello's. Program login answers and deployment
-facts name the worker its setting names, never a worker message. A
+capacity refusals. With `fleet.workers` workers in contact, another is
+refused as `Workers { limit }` and its channel closed. An admitted worker's
+slots are the least of its setting's places, its hello's and `fleet.slots`.
+Program login answers and deployment facts name the worker its setting
+names, never a worker message. A
 sign-out targets every worker not withdrawn; one not in contact is
-unconfirmed at once. The fleet keeps, per worker, whether an admitted
+unconfirmed at once. A sign-out needing a new pending command on a
+worker whose `fleet.program_sources` command places are full is answered
+failed for that worker. The fleet keeps, per worker, whether an admitted
 channel holds it and since when, for the deployment document
 (`workers.md`, 6). An old channel's result cannot change a new
 channel's inventory or complete a later operation. Cleanup of issued names

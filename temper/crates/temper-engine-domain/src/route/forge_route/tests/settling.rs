@@ -21,6 +21,15 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
     limits.forge.landing_members = 3;
     limits.tasks.holdings = limits.forge.landing_members;
     let (mut domain, env) = super::procedure_root_with_limits(limits);
+    forge::step(
+        &mut domain.forge,
+        &crate::translate::environment_forge(&env),
+        forge::Event::Connection {
+            forge: 1,
+            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
+        },
+        &mut Queue::uncapped(),
+    );
     super::fresh_procedure_forge(&mut domain, &env);
     let (fixture, _, task) = crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: 2 });
     let template = fixture.engine.core().tasks.task(task).unwrap();
@@ -67,19 +76,17 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
             })
             .unwrap();
     }
-    let mut made = Queue::uncapped();
-    tasks::step(
-        &mut domain.engine.core_mut().tasks,
-        &env.with(env.limits.tasks),
-        tasks::Event::Make {
+    let made = crate::engine::step(
+        &mut domain.engine,
+        &env,
+        jig_domain_core::engine::In::Core(jig_domain_core::Event::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
             reply_to: super::super::super::internal(u64::MAX),
             creator: tasks::Party::Deployment { project: 1 },
             batch: batch.into_boxed(),
-        },
-        &mut made,
+        })),
     );
     assert!(domain.engine.core().tasks.task(LATCH).is_some(), "{made:?}");
     for task in changes {
@@ -122,11 +129,34 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
         })),
     }));
     super::judge_trains(&mut domain, &env);
+    let timer = jig_domain_core::Timer::Activate;
+    let mut offered = List::with_capacity(env.limits.tasks.tasks);
+    for _ in 0..env.limits.tasks.tasks {
+        if domain.engine.core().due(env.now, env.wall) != Some(timer) {
+            break;
+        }
+        let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+        let outputs = crate::engine::fire(&mut domain.engine, &env, timer);
+        for output in &outputs {
+            if let jig_domain_core::engine::Out::Ask(
+                _,
+                jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::Start { context, .. }),
+            ) = output
+            {
+                offered.push(context.task).expect("bounded readiness hand-offs");
+            }
+        }
+        crate::route::route_engine_requests(&mut domain, &env, &mut decision, outputs);
+        crate::route::route_into(&mut domain, &env, &mut decision);
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    }
+    assert_ne!(domain.engine.core().due(env.now, env.wall), Some(timer));
     for task in changes {
+        assert!(offered.as_slice().contains(task), "its readiness step has been handed off: {offered:?}");
         let row = domain.engine.core().tasks.task(*task).unwrap();
         assert!(row.waiting_on.is_empty(), "the shared non-change dependency ended");
-        assert!(domain.engine.core().tasks.procedure_due(*task).is_some(), "its readiness reevaluation is due");
-        assert!(domain.forge.change(*task).unwrap().settling, "the dependency release marked each change");
+        assert!(domain.engine.core().tasks.procedure_due(*task).is_some(), "its readiness reevaluation is due: {task}");
+        assert!(domain.forge.change(*task).unwrap().settling, "the dependency release marked each change: {task}");
     }
     (domain, env)
 }

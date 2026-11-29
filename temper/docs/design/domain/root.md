@@ -89,6 +89,9 @@ temper-engine-domain                       the root: the journal, routing, trans
   for the core, host calls being decoded and rendered, and the forge's
   reads, effects, subscriptions and adoptions in flight; the calendar's
   record per project and its one deadline (`routing.md`, 7). None of it is stored.
+  History reads past `fleet.calls`, revision and ways-proposal reads past
+  their respective `root.loads.loads` rooms, and adoptions past the
+  `forge.adoptions` rollback room are answered busy.
 - **Siblings share no types.** The core never names the forge's types,
   nor the forge the core's; the forge's top names jig's people child's
   outcomes alone, for its keyed adoptions (forge/adoption.md).
@@ -314,7 +317,8 @@ release(root):   (the service's iterate)
 ### 4.1 The byte budget
 
 The engine meters the transcripts and turns it holds in memory against
-one budget, `engine.memory_bytes` (skein's programming-model.md, 6.1),
+one budget, `transcript_memory` in `temper-limits`
+(`../protocol/configuration/limit-settings.md`, 2.3),
 counted at the root, which sees them all.
 
 - **What counts,** each byte once, while it is in memory:
@@ -339,28 +343,32 @@ counted at the root, which sees them all.
   which no budget counts.
 - **What waits:** a run's preparation, the one entrance that brings the
   most. While the held bytes are at or past the budget, every activation
-  waits, the task staying due in jig: `Resume`'s second choice (it goes
-  on to the fleet's progress), an activation that comes ready of itself,
-  and one queued as the root's work. A restart's restored activations (a
-  task due or preparing when the engine stopped) are no longer drained
-  all at once when decisions open: `Resume` takes them within the
-  budget, as bytes drain. Since a
-  preparation counts its whole allowance from its start, the held bytes
-  pass the budget by at most one preparation. A worker's turn of a run
-  already admitted is never refused for bytes: the fleet's limits and
-  the wire's turn size bound it.
+  waits, the task staying due in jig: an activation is the engine's
+  timer (jig's `domain/engine/preparation.md`, 2), and the root passes
+  `Admit::Finishing` to the engine's `due` and `next_deadline` while its
+  budget is full, as at its watermark, so the engine's other timers that
+  start new work (a task's deadline, a wait's bound) wait with it. A
+  restart's restored activations (a task due or preparing when the
+  engine stopped) are no longer drained all at once when decisions open:
+  the timer takes them within the budget, as bytes drain. Each activation
+  held for bytes has a bounded room wait record; bytes draining below the
+  budget wake it. Since a preparation counts its whole allowance from its
+  start, the held bytes pass the budget by at most one preparation. A
+  worker's turn of a run already admitted is never refused for bytes: the
+  fleet's limits and the wire's turn size bound it.
 - **What does not wait:** a person's reads and calls that start no run,
-  the fleet's progress, the store's answers, completions. The budget
+  the fleet's progress, the store's answers, completions. A person's
+  release of a held change is one: the forge's release record (the
+  change's `released`, its reads fenced and restarted) is saved in the
+  same commit as the task's release, as the forge's change stepping
+  reads it, and only the release's activation waits for the timer. The budget
   limits pacing in bytes as the watermark does in entries (section 9),
   and the held bytes drain without a new preparation: assignments are
   delivered, preparations fail or finish, turns are committed. With no
   worker to take assignments, preparations stop, and nothing else does.
-- **Its value** is the document's `engine.memory_bytes`: 1 GiB in
-  `temper-box init`'s template and the owned example, a budget for the
-  transcripts and turns the engine holds, never a cap on the process's
-  memory (the help pages say so). No start checks it against a sum
-  (skein's programming-model.md, 6.3); a deployment that declared a
-  far larger figure before keeps it, and the budget then rarely binds.
+- **Its value** is 1 GiB at stock, a budget for the transcripts and
+  turns the engine holds, never a cap on the process's memory. No start
+  checks it against a sum (skein's programming-model.md, 6.3).
   It is positive: a budget of zero would hold every preparation for
   ever, so the engine's limits refuse it at start, as they refuse a
   zero watermark.
@@ -401,7 +409,10 @@ counted at the root, which sees them all.
   them and answers none for room. The service serves each by its range,
   as the store's routing does (jig's `protocol/store/README.md`, 3): a
   record by its key, a proposal through its task's live record, a page
-  of notes, a read, a window page by page.
+  of notes, a read, a window page by page. It keeps one translation per
+  issued page or point load, and at most one notes page in flight. A
+  joined read past the service's `root.loads.loads` translation room is
+  answered busy to its reader.
 - **A window's pages.** The service reads a window a page of
   `root.loads.rows` turns at a time, each page the load's next answer in
   the order read, and goes on to the next page in the same load, so a
@@ -457,7 +468,10 @@ Startup also checks the seed policy after enforced landing requirements are join
     and a charter's bytes,
     which size the store's records (edges); the journal itself, its
     decisions and its held outputs are uncapped;
-  - loads: in flight, rows per page, the bytes kept and a page's bytes;
+  - loads: in flight, rows per page, the bytes kept and a page's bytes.
+    Past `root.loads.loads`, a page read is answered busy, unloaded or
+    failed, according to its reader; startup and result loads have room
+    reserved;
   - briefs: gathers, sections per gather, parts per section, a section's
     read bytes, a budget per kind of section (the task, dependencies, CI,
     reviews, the pull request, attempts, the plan, notes), a brief's
