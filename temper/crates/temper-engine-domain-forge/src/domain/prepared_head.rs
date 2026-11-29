@@ -28,7 +28,7 @@ pub(super) fn begin(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Pe
         }
         match row.delegate_status {
             change::Status::Failed => {
-                let words = failure(&row, b"its head job (kind 5) failed");
+                let words = failure(&row, b"its head job (kind 6) failed");
                 hold(d, env, row, change::Cause::Failed, words, out);
             }
             change::Status::Pending | change::Status::Unknown => wait(d, pending.task, out),

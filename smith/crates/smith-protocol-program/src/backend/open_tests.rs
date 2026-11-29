@@ -230,3 +230,102 @@ fn a_yield_during_startup_waits_for_the_running_boundary() {
     assert!(interrupt_sent(&below));
     assert!(up.is_empty());
 }
+
+fn conversation_request(backend: &Backend, messages: Box<[llm::Message]>) -> FromDomain {
+    use smith_domain::run::outcome::{ChangeSpec, TextSpec};
+    let mut complete = request(backend);
+    let FromDomain::Complete { prompt, outcome, deliver, .. } = &mut complete else { panic!("complete") };
+    prompt.served = Box::new([
+        llm::Served::Finish,
+        llm::Served::Deliver,
+        llm::Served::Save,
+        llm::Served::Wait,
+        llm::Served::InspectAgent,
+    ]);
+    prompt.messages = messages;
+    outcome.report = Some(TextSpec { max: 128, fields: Box::new([]) });
+    *deliver = Some(ChangeSpec { fields: Box::new([]), checks_must_pass: true });
+    complete
+}
+
+#[test]
+fn a_conversing_finite_program_keeps_its_contract_across_text_turns() {
+    use smith_domain::run::outcome::{Declared, Report};
+    let mut launch = fixtures::resumable();
+    fixtures::fresh_window(&mut launch);
+    fixtures::retain_request(conversation_request(&launch, Box::default()), &mut launch);
+    let spawn = launch.launch_spec().expect("Finite launch");
+    assert!(spawn.args.iter().any(|argument| argument.as_ref() == b"--json-schema"));
+    let served = launch.tools();
+    for name in [b"deliver".as_slice(), b"save", b"wait"] {
+        assert!(served.iter().any(|tool| tool.name.as_ref() == name), "missing {name:?}");
+    }
+    let child = served.iter().find(|tool| tool.name.as_ref() == b"sub_agent").expect("child tool");
+    assert!(skein_lib::bytes::find(&child.input_schema, br#""enum":["inspect"]"#).is_some());
+
+    for finishes in [false, true] {
+        let (mut backend, mut up, mut below) = running_with_queues();
+        fixtures::retain_request(conversation_request(&backend, Box::default()), &mut backend);
+        reply(&mut backend, &mut up, &mut below);
+        assert!(!up.is_empty(), "first completion");
+        assert_eq!(completed(&up).stop, llm::Stop::EndTurn);
+        while up.pop().is_some() {}
+        while backend.pop_measure().is_some() {}
+        let next = conversation_request(&backend, Box::new([user(b"a second message")]));
+        backend.resume(&env(1), Complete::from_request(next), &mut up, &mut below);
+        let line: serde_json::Value =
+            serde_json::from_slice(backend.outgoing.as_ref().expect("second turn's input")).expect("user line");
+        assert_eq!(line["message"]["content"], "a second message\n");
+        settle_input(1, &mut backend, &mut up, &mut below);
+        backend.line(&env(1), br#"{"type":"assistant","message":{"id":"second","content":[{"type":"text","text":"Another reply."}],"usage":{"input_tokens":16,"output_tokens":5}}}"#, &mut up, &mut below);
+        result(&mut backend, &mut up, &mut below);
+        assert!(!up.is_empty(), "second completion");
+        let [llm::Said::Text { text, .. }] = completed(&up).content.as_ref() else { panic!("second text reply") };
+        assert_eq!(text.as_ref(), b"Another reply.");
+        assert_eq!(backend.process.child(), Some(Token::new(30)));
+        assert_eq!(backend.process.pipes().input, Some(Token::new(31)));
+        assert!(!interrupt_sent(&below));
+        if !finishes {
+            // The run's waiting interval has passed; close the idle program's input without interrupting.
+            backend.close(&env(31), &mut up, &mut below);
+            assert!(below.iter().any(|effect| {
+                if let Below::Io(io::Request::Close { entity }) = effect { *entity == Token::new(31) } else { false }
+            }));
+            assert!(!interrupt_sent(&below));
+            continue;
+        }
+        while up.pop().is_some() {}
+        while backend.pop_measure().is_some() {}
+        let next = conversation_request(&backend, Box::new([user(b"please finish")]));
+        backend.resume(&env(2), Complete::from_request(next), &mut up, &mut below);
+        settle_input(2, &mut backend, &mut up, &mut below);
+        backend.line(&env(2), br#"{"type":"assistant","message":{"id":"final","content":[{"type":"tool_use","id":"s","name":"StructuredOutput","input":{"outcome":{"form":"report","text":"done","fields":{}}}}],"usage":{"input_tokens":18,"output_tokens":5}}}"#, &mut up, &mut below);
+        backend.line(&env(2), br#"{"type":"result","subtype":"success","is_error":false,"structured_output":{"outcome":{"form":"report","text":"done","fields":{}}}}"#, &mut up, &mut below);
+        assert!(!up.is_empty(), "structured completion");
+        let [llm::Said::ToolCall { name, call, .. }] = completed(&up).content.as_ref() else { panic!("finish call") };
+        assert_eq!(name.as_ref(), b"finish");
+        assert_eq!(
+            *call,
+            llm::Decoded::Served {
+                ask: smith_domain::run::Ask::Finish {
+                    outcome: Declared::Report(Report { text: b"done".as_slice().into(), fields: Box::new([]) })
+                }
+            }
+        );
+    }
+}
+
+fn settle_input(seconds: u64, backend: &mut Backend, up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
+    backend.from_io(
+        &env(seconds),
+        BelowEvent::Io(io::Event::Output {
+            owner: Token::new(31),
+            up: skein_lib::stream::OutputUp::Settled {
+                right: Token::new(1),
+                outcome: skein_lib::stream::OutputOutcome::Granted,
+            },
+        }),
+        up,
+        below,
+    );
+}

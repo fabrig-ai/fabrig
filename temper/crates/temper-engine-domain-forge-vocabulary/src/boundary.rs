@@ -763,6 +763,8 @@ pub enum ApplicationOutcome {
     Opened { task: u64 },
     OpenRefused(OpenRefusal),
     Work(WorkOutcome),
+    OfferLanding { task: u64 },
+    LandRefused { task: u64, offer: u32, reason: LandRefusal },
 }
 
 /// A way request's retained answer. Replaying the key does not reread the way.
@@ -798,7 +800,30 @@ pub enum OpenRefusal {
     NotARepository,
     UnderPrefix { owner: Box<[u8]>, name: Box<[u8]>, prefix: Box<[u8]> },
     NamePast { bound: u32 },
+    CopyRef { branch: Box<[u8]> },
 }
+/// Land this (temper/docs/design/domain/copies/offers.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct LandOffer {
+    pub project: u32,
+    pub task: u64,
+    pub offer: u32,
+    pub budget: OpenBudget,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LandRefusal {
+    NoCopy,
+    Ended,
+    NotRequester { person: u64 },
+    NoOffer,
+    Superseded { newest: u32 },
+    Retired,
+    Landed,
+    Busy { change: u64 },
+    HeadMoved { change: u64 },
+}
+
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AdoptedRepository {
@@ -976,6 +1001,10 @@ pub enum Topic {
     Findings {
         project: u32,
     },
+    /// News for one copy’s holder, with no forge resource to watch.
+    Copy {
+        holder: u64,
+    },
 }
 /// A subscriber's classification of observed news.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -1006,6 +1035,10 @@ pub enum News {
         number: u64,
     },
     Red(crate::RedNews),
+    Copy {
+        words: Box<[u8]>,
+        class: Class,
+    },
 }
 /// A live subscription and its known paths for landing overlap.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1103,6 +1136,7 @@ pub struct TaskRelease {
 pub struct ChangeSource {
     pub branch: Box<[u8]>,
     pub at: Option<skein_forge::api::Commit>,
+    pub finish: Option<skein_forge::api::Commit>,
 }
 
 /// A change's previous-build landing link and handed-over ask, kept for conversion.
@@ -1127,6 +1161,7 @@ pub struct ChangeRow {
     pub goal_base_released: bool,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub kept: Option<skein_forge::api::Commit>,
+    pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1283,6 +1318,7 @@ pub struct ChangeHot {
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
     pub kept: Option<skein_forge::api::Commit>,
+    pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1353,6 +1389,7 @@ impl ChangeRow {
             goal_base_released,
             way_policy,
             kept,
+            copy_update,
             regate,
             ci_recheck,
             task_release,
@@ -1450,6 +1487,7 @@ impl ChangeRow {
                 behind_wait,
                 room,
                 kept,
+                copy_update,
                 regate,
                 ci_recheck,
                 task_release,
@@ -1532,6 +1570,7 @@ impl ChangeRow {
             behind_wait,
             room,
             kept,
+            copy_update,
             regate,
             ci_recheck,
             task_release,
@@ -1586,6 +1625,7 @@ impl ChangeRow {
             goal_base_released,
             way_policy,
             kept,
+            copy_update,
             regate,
             ci_recheck,
             task_release,
@@ -1693,6 +1733,7 @@ impl ChangeRow {
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
             | change::State::Repairing { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Landing { .. }
             | change::State::Held { .. } => false,
         }
@@ -2151,6 +2192,7 @@ pub enum Stored {
     Repository(Repository),
     /// A task held on a configured limit (protocol/configuration/limit-settings.md, 6).
     LimitHold(LimitHold),
+    Copy(Box<crate::CopyRecord>),
     /// One held resource.
     Hold(Hold),
     /// A live task's resources, or a kept task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
@@ -2347,6 +2389,8 @@ pub enum Key {
     Writes(Name),
     // Store family 53 follows Writes in the startup walk.
     DotTemperRevision { project: u32 },
+    // Store family 54 follows DotTemperRevision in the startup walk.
+    Copy(u64),
     GoalPlan { goal: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
@@ -2845,6 +2889,17 @@ pub enum Event {
         writes: Box<[Name]>,
         designs: Box<[Name]>,
         holders: Box<[u64]>,
+    },
+    /// Keep the due start already selected for this assignment.
+    CopyAssigned {
+        task: u64,
+        turn: crate::CopyTurn,
+    },
+    /// A fenced answer from a copy's turn.
+    CopyAnswered {
+        task: u64,
+        attempt: u64,
+        work: Box<crate::CopyWork>,
     },
     /// Release slots and confirm each branch, head and checked-delivery flag.
     Answered {

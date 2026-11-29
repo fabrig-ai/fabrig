@@ -143,7 +143,8 @@ pub fn asking_delegate(delegate: Option<(u64, change::Delegate)>, target: u64) -
             change::Delegate::Gate { .. }
             | change::Delegate::Merge { .. }
             | change::Delegate::Close
-            | change::Delegate::Head { .. },
+            | change::Delegate::Head { .. }
+            | change::Delegate::Finish,
         ))
         | None => false,
     }
@@ -169,6 +170,7 @@ pub fn questions_held(state: &change::State) -> bool {
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
         | change::State::Repairing { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
         | change::State::Red { .. }

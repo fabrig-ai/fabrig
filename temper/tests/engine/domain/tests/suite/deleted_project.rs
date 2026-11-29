@@ -138,6 +138,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         prepared_base: None,
         goal_base_released: false,
         kept: None,
+        copy_update: None,
         regate: None,
         ci_recheck: None,
         task: CHANGE,
@@ -359,7 +360,7 @@ fn topic_is(topic: &forge::Topic, repository: Repository) -> bool {
         | forge::Topic::Ci { repository: r, .. }
         | forge::Topic::Pull { repository: r, .. }
         | forge::Topic::Participation { repository: r, .. } => *r == repository,
-        forge::Topic::Findings { .. } => false,
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => false,
     }
 }
 
@@ -392,6 +393,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::LimitHold(_)
         | forge::Key::Landed(_)
         | forge::Key::Entry(_)
+        | forge::Key::Copy(_)
         | forge::Key::Change(_)
         | forge::Key::Milestone(_)
         | forge::Key::Issue(_)
@@ -478,6 +480,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         forge::Stored::PullState(row) => name_is(&row.name, repository),
         forge::Stored::Ci(row) => row.repository == repository,
         forge::Stored::Entry { entry, .. } => entry.repository == repository,
+        forge::Stored::Copy(row) => forge::untag(row.repository) == Some((repository.forge, repository.repository)),
         forge::Stored::Client(row) => match row {
             client::Stored::Live(row) => row.watch.resource.repository == repository,
             client::Stored::Repository(row) => row.repository == repository,
@@ -497,6 +500,8 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::MakeKept
             | forge::ApplicationOutcome::Opened { .. }
             | forge::ApplicationOutcome::OpenRefused(_)
+            | forge::ApplicationOutcome::OfferLanding { .. }
+            | forge::ApplicationOutcome::LandRefused { .. }
             | forge::ApplicationOutcome::MakeRefused(_)
             | forge::ApplicationOutcome::Work(_) => false,
         },

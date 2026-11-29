@@ -1080,22 +1080,23 @@ fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
     let mut jig = jig_protocol_config_fixtures::small();
     let bound = limits::close_bound();
     assert_eq!(bound.result, 512, "placement still accepts older workers");
-    let result = 8_192;
+    let result = limits::CLOSE_RESULT_BYTES;
     let prepare = limits::prepare_bound();
     let merge = limits::merge_bound();
+    let finish = limits::finish_bound();
     let head = limits::head_bound();
     jig.core.tasks.spec_bytes = bound.spec;
     jig.core.tasks.result_bytes = result;
-    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head]);
     jig.core.tasks.spec_bytes = bound.spec - 1;
-    assert_eq!(limits::jobs(&jig).as_ref(), [merge, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [merge, finish, head]);
     jig.core.tasks.spec_bytes = bound.spec;
     jig.core.tasks.result_bytes = result - 1;
     assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, head]);
     jig.core.tasks.result_bytes = bound.result;
     assert_eq!(limits::jobs(&jig).as_ref(), [merge, head]);
     jig.core.tasks.result_bytes = result;
-    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head]);
 }
 
 /// temper/docs/design/domain/worker/jobs.md.

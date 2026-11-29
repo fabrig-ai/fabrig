@@ -90,6 +90,7 @@ impl Domain {
         let mut merge = None;
         let mut tiers = 0;
         let step = match state {
+            c::State::WaitingCopy { .. } => w::PublicStep::Repairing,
             c::State::NoChange { .. } | c::State::Ended => w::PublicStep::Ended,
             c::State::Taking { .. } | c::State::Producing { .. } | c::State::WaitingProducer { .. } => {
                 w::PublicStep::Producing
@@ -168,9 +169,12 @@ fn hold_kind(why: c::Cause) -> w::PublicHold {
         c::Cause::BranchMissing => w::PublicHold::Missing,
         c::Cause::PullClosed => w::PublicHold::Closed,
         c::Cause::Retargeted => w::PublicHold::Retargeted,
-        c::Cause::Failed | c::Cause::Runner | c::Cause::RedStands | c::Cause::CloseRefused | c::Cause::GoalBase => {
-            w::PublicHold::Failed
-        }
+        c::Cause::Copy { .. }
+        | c::Cause::Failed
+        | c::Cause::Runner
+        | c::Cause::RedStands
+        | c::Cause::CloseRefused
+        | c::Cause::GoalBase => w::PublicHold::Failed,
         c::Cause::Rejected => w::PublicHold::Rejected,
         c::Cause::Authority(_) => w::PublicHold::Authority,
         c::Cause::Questions => w::PublicHold::Questions,

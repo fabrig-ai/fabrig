@@ -140,6 +140,17 @@ pub fn to_root(
                         request: root::Application::OpenChange(maps::open_change_to_domain(value)),
                     }));
                 }
+                w::Request::LandOffer(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::LandOffer(maps::land_offer_to_domain(value)),
+                    }));
+                }
                 w::Request::SetDraft(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -261,6 +272,7 @@ pub fn to_root(
                         | w::Request::Reachable(_)
                         | w::Request::FollowAct(_)
                         | w::Request::OpenChange(_)
+                        | w::Request::LandOffer(_)
                         | w::Request::StartWork(_)
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
@@ -596,7 +608,8 @@ pub fn to_root(
                             None
                         }
                     }
-                    read @ (w::Read::Limits(_)
+                    read @ (w::Read::Copy(_)
+                    | w::Read::Limits(_)
                     | w::Read::LimitHolds(_)
                     | w::Read::Setting(_)
                     | w::Read::RevisionSetting(_)
@@ -872,7 +885,8 @@ fn panel_hold(value: Option<change::Cause>) -> Option<w::Hold> {
         change::Cause::BranchMissing => w::Hold::Missing,
         change::Cause::PullClosed => w::Hold::Closed,
         change::Cause::Retargeted => w::Hold::Retargeted,
-        change::Cause::Failed
+        change::Cause::Copy { .. }
+        | change::Cause::Failed
         | change::Cause::Runner
         | change::Cause::RedStands
         | change::Cause::CloseRefused
@@ -984,6 +998,12 @@ pub fn answer(
             | root::ApplicationAnswer::Looked(forge::LookedAnswer::TooLarge)
             | root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::TooLarge),
         ) => w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::TooLarge }),
+        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferLanding { task })) => {
+            w::Outcome::OfferLanding(w::OfferLanding { task })
+        }
+        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::LandRefused { task, offer, reason })) => {
+            w::Outcome::LandRefused(w::LandRefused { task, offer, reason: maps::land_refusal_to_record(&reason) })
+        }
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Opened { task })) => {
             w::Outcome::Opened(w::Opened { task })
         }
@@ -1623,6 +1643,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::LimitHoldsAnswer { rows: encoded, next };
             record.encode(limits).ok()
         }
+        root::ForgeReadAnswer::Copy(value) => maps::copy_answer_to_record(value?.as_ref()).ok()?.encode(limits).ok(),
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
         root::ForgeReadAnswer::Milestone(value) => milestones::answer(value, limits),
@@ -1660,6 +1681,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
 
 fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
     match read {
+        w::Read::Copy(value) => Some(root::ForgeRead::Copy { task: value.task }),
         w::Read::Limits(value) => Some(root::ForgeRead::Limits { after: value.after }),
         w::Read::LimitHolds(value) => Some(root::ForgeRead::LimitHolds { after: value.after }),
         w::Read::Ways(value) => Some(root::ForgeRead::Ways { project: value.project }),

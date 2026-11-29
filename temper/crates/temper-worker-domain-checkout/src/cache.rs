@@ -466,7 +466,14 @@ impl Cache {
             let id = self.workspaces.insert(workspace).expect("checked for room above");
             let made = self.keys.insert(key, id).expect("a key for each workspace");
             assert!(made.is_none(), "a workstream has one workspace");
-            return Ok((id, if self.reuse && !starts_saved(repositories) { Cached::Looking } else { Cached::New }));
+            return Ok((
+                id,
+                if self.reuse && !has_copy(repositories) && !starts_saved(repositories) {
+                    Cached::Looking
+                } else {
+                    Cached::New
+                },
+            ));
         }
         let Some((since, evicted)) = self.idle.first() else {
             return Err(Refusal::Full);
@@ -479,6 +486,7 @@ impl Cache {
         assert!(gone == Some(id), "a workspace is keyed by its workstream");
         let kept = workspace.kept.is_none()
             && self.reuse
+            && !has_copy(repositories)
             && !starts_saved(repositories)
             && holds_exactly(&workspace.disk, repositories);
         let disk = if kept { mem::replace(&mut workspace.disk, Disk::Unknown) } else { Disk::Unknown };
@@ -535,7 +543,10 @@ impl Cache {
                 let entry = self.stores.get_mut(store_id(stores, *store)).expect("a hold borrows its store");
                 entry.fetches = entry.fetches.saturating_add(1);
             }
-            Op::CheckOut { at, .. } | Op::Merge { at, .. } | Op::Commit { at, snapshot: Some(_), .. } => {
+            Op::CheckOut { at, .. }
+            | Op::Replay { at, .. }
+            | Op::Merge { at, .. }
+            | Op::Commit { at, snapshot: Some(_), .. } => {
                 if let Some(clone) = self.repository_mut(workspace, &at.repository) {
                     clone.pack_operations = clone.pack_operations.saturating_add(1);
                 }
@@ -559,12 +570,15 @@ impl Cache {
             | Op::Point { .. }
             | Op::Create { .. }
             | Op::IsAncestor { .. }
+            | Op::FinishHook { .. }
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
             | Op::ProjectHead { .. }
+            | Op::Tracked { .. }
             | Op::Commit { snapshot: None, .. }
-            | Op::Push { .. } => {}
+            | Op::Push { .. }
+            | Op::PushLeased { .. } => {}
         }
     }
 
@@ -638,7 +652,19 @@ pub(crate) fn unqueue(queue: &mut Queue<Id<Hold>>, hold: Id<Hold>) {
 }
 
 /// Whether any repository restores saved work into an empty directory.
+pub(crate) fn has_copy(repositories: &[Repository]) -> bool {
+    for repository in repositories {
+        if repository.copy {
+            return true;
+        }
+    }
+    false
+}
+
 fn starts_saved(repositories: &[Repository]) -> bool {
+    if has_copy(repositories) {
+        return false;
+    }
     for repository in repositories {
         if repository.start.is_saved() {
             return true;

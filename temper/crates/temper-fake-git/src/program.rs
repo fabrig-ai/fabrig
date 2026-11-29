@@ -78,6 +78,10 @@ pub struct Git<T: Transport> {
 }
 impl<T: Transport> Git<T> {
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the fake dispatches the git invocations accepted by both delivery paths"
+    )]
     pub fn new(spawn: &k::Spawn, start: Start, transport: T) -> Self {
         let mut broken = None;
         let checked = match check(spawn) {
@@ -105,6 +109,8 @@ impl<T: Transport> Git<T> {
                 jobs.push_back(Job::Input(*pipes.get(&0).expect("git stdin")));
             }
             match &checked.command {
+                Command::Copy(..) => unreachable!("copy sequences use real git fixtures"),
+                Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
                 Command::Version
                 | Command::CountObjects { .. }
@@ -191,6 +197,7 @@ impl<T: Transport> Git<T> {
             return true;
         }
         match &checked.command {
+            Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
             Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
             Command::Clean | Command::Add | Command::SnapshotReset { .. } => {
@@ -212,6 +219,7 @@ impl<T: Transport> Git<T> {
             | Command::SnapshotHead
             | Command::MergeHistory { .. }
             | Command::SnapshotMerge { .. }
+            | Command::Copy(..)
             | Command::IsAncestor { .. } => false,
             Command::UpdateRef { .. }
             | Command::Fetch { .. }

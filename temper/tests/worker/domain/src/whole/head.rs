@@ -68,6 +68,7 @@ fn assign(request: &str, expected: u64) -> Event {
                 name: b"work".as_slice().into(),
                 remote: REMOTE.into(),
                 save: None,
+                copy: false,
                 git: None,
                 start: wire::Start::Commit { commit: expected },
                 access: wire::Access::Writable {
@@ -76,6 +77,7 @@ fn assign(request: &str, expected: u64) -> Event {
                     landing: None,
                     delivered: None,
                     pin: None,
+                    offer: None,
                 },
                 identity: 7,
                 account: None,
@@ -88,6 +90,7 @@ fn assign(request: &str, expected: u64) -> Event {
             result: 512,
             outdated: false,
             fallback: None,
+            finish: None,
         }),
     }
 }

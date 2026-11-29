@@ -174,7 +174,7 @@ pub(crate) fn owns(name: &crate::Name, repository: Repository) -> bool {
 }
 pub(crate) fn topic(topic: &Topic, repository: Repository) -> bool {
     match topic {
-        Topic::Findings { .. } => false,
+        Topic::Findings { .. } | Topic::Copy { .. } => false,
         Topic::Ci { repository: owner, .. }
         | Topic::Landings { repository: owner, .. }
         | Topic::Pull { repository: owner, .. }
@@ -541,6 +541,8 @@ fn applications(d: &mut Domain, repository: Repository, groups: &mut Queue<Box<[
             | crate::ApplicationOutcome::Follow(_)
             | crate::ApplicationOutcome::Opened { .. }
             | crate::ApplicationOutcome::OpenRefused(_)
+            | crate::ApplicationOutcome::OfferLanding { .. }
+            | crate::ApplicationOutcome::LandRefused { .. }
             | crate::ApplicationOutcome::Work(_)
             | crate::ApplicationOutcome::MakeRefused(_) => false,
         } {

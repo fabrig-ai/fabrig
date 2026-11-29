@@ -333,6 +333,22 @@ pub fn close_bound() -> jig_domain_link::JobBound {
         deadline: limits::hook_job_deadline_limit(),
     }
 }
+/// Maximum encoded finish answer; changed names are a prefix of whole paths.
+pub use temper_protocol_worker_wire::FINISH_RESULT_BYTES;
+/// Maximum encoded kind-5 spec, including the repository-relative hook path.
+pub use temper_protocol_worker_wire::FINISH_SPEC_BYTES;
+
+/// The finish entry (domain/worker/jobs.md, 1).
+#[must_use]
+pub fn finish_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::FINISH_KIND,
+        spec: FINISH_SPEC_BYTES,
+        result: FINISH_RESULT_BYTES,
+        deadline: limits::hook_job_deadline_limit(),
+    }
+}
+
 /// The worker's head kind (temper/docs/design/domain/worker/jobs.md, 2).
 #[must_use]
 pub fn head_bound() -> jig_domain_link::JobBound {
@@ -359,6 +375,11 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             delivers: true,
         },
         temper_worker_domain::tooling::Kind { bound: close_bound(), verb: b"close".as_slice().into(), delivers: true },
+        temper_worker_domain::tooling::Kind {
+            bound: finish_bound(),
+            verb: b"finish".as_slice().into(),
+            delivers: false,
+        },
         temper_worker_domain::tooling::Kind { bound: head_bound(), verb: b"head".as_slice().into(), delivers: true },
     ])
 }

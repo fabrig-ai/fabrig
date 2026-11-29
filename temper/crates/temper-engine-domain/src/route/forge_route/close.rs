@@ -55,7 +55,9 @@ pub(super) fn authority(context: &tasks::DelegationContext) -> tasks::Authority 
 // The change, not the failed job, owns the hold.
 fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     let row = domain.forge.change(task)?;
-    let Some((child, forge_change::Delegate::Close)) = row.delegate else { return None };
+    let Some((child, kind @ (forge_change::Delegate::Close | forge_change::Delegate::Finish))) = row.delegate else {
+        return None;
+    };
     let forge_change::State::Held {
         was,
         hold: forge_change::Hold { cause: forge_change::Cause::Failed | forge_change::Cause::CloseRefused, .. },
@@ -63,13 +65,12 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     else {
         return None;
     };
-    if **was == (forge_change::State::Producing { requested: true })
-        && row.delegate_status == forge_change::Status::Failed
-    {
-        Some(child)
+    let step = if kind == forge_change::Delegate::Finish {
+        forge_change::State::Taking { requested: false }
     } else {
-        None
-    }
+        forge_change::State::Producing { requested: true }
+    };
+    if **was == step && row.delegate_status == forge_change::Status::Failed { Some(child) } else { None }
 }
 
 pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<jig_domain_core::StepCancel> {

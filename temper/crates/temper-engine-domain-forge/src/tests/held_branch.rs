@@ -982,6 +982,7 @@ fn a_landing_changes_repair_writes_the_goal_branch_under_its_goals_hold() {
                 change::Delegate::Produce
                 | change::Delegate::Close
                 | change::Delegate::Head { .. }
+                | change::Delegate::Finish
                 | change::Delegate::Gate { .. } => {
                     unreachable!("repair or resolution")
                 }
@@ -1326,6 +1327,7 @@ fn held_run(holder: u64, writer: Option<Writer>) -> Domain {
 }
 
 #[test]
+#[expect(clippy::large_stack_arrays, reason = "the fixed table holds both forge domains by value")]
 fn a_change_checks_deliveries_beside_its_requesters_run_or_design_writer() {
     let writer = Writer::Run { task: GOAL, attempt: 1 };
     let mut goal = held_goal();
@@ -1352,6 +1354,7 @@ fn a_change_checks_deliveries_beside_its_requesters_run_or_design_writer() {
 }
 
 #[test]
+#[expect(clippy::large_stack_arrays, reason = "the fixed table holds both forge domains by value")]
 fn a_run_change_waits_for_every_other_writer() {
     for (holder, writer) in [
         (GOAL, Writer::Run { task: DELEGATE, attempt: 1 }),

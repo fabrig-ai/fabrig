@@ -748,6 +748,7 @@ fn unstarted(domain: &Domain, task: u64) -> bool {
         | State::Updating { .. }
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
+        | State::WaitingCopy { .. }
         | State::Repairing { .. }
         | State::Landing { .. }
         | State::Held { .. }

@@ -7,6 +7,7 @@ extern crate alloc;
 mod boundary;
 pub mod capped;
 mod component;
+mod copies;
 mod files;
 pub mod invocation;
 pub mod limits;

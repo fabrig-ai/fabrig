@@ -48,9 +48,8 @@ pub(crate) fn changed_charters(
     let models = super::catalogue::rows(&catalogue);
     let mut result = skein_lib::List::with_capacity(limits.tasks.charters);
     for &setting in &offered(current, false, items) {
-        let value = overlay_value(current, false, items, setting);
-        if let Some(value) = value
-            && let Some(charter) = current.made_charter(setting, value)
+        if let Setting::Charter(number) = setting
+            && let Some(charter) = current.made_charter(number, false, items)
         {
             result
                 .push(super::charters::one_models_rows(

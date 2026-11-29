@@ -22,13 +22,17 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::Counts { .. }
         | git::Op::Create { .. }
         | git::Op::CheckOut { .. }
+        | git::Op::Replay { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
-        | git::Op::Push { .. } => false,
+        | git::Op::Push { .. }
+        | git::Op::PushLeased { .. } => false,
     }
 }
 
@@ -120,6 +124,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::FetchCounts { .. }
         | Command::Create { .. }
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -128,6 +133,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::Add
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
+        | Command::Tracked { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::Project(_)
@@ -157,12 +163,16 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::Counts { .. }
         | git::Op::Create { .. }
         | git::Op::CheckOut { .. }
+        | git::Op::Replay { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
-        | git::Op::Push { .. } => unreachable!("snapshot sequence belongs to a delivery"),
+        | git::Op::Push { .. }
+        | git::Op::PushLeased { .. } => unreachable!("snapshot sequence belongs to a delivery"),
     }
 }

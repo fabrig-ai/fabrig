@@ -327,7 +327,8 @@ fn amend_delegate(
         change::Delegate::Gate { .. }
         | change::Delegate::Merge { .. }
         | change::Delegate::Close
-        | change::Delegate::Head { .. } => return,
+        | change::Delegate::Head { .. }
+        | change::Delegate::Finish => return,
     };
     let mut spec = record.spec.clone();
     spec.words = words;

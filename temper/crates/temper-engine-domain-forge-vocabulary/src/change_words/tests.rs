@@ -1206,6 +1206,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         prepared_base: None,
         goal_base_released: false,
         kept: None,
+        copy_update: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -1407,13 +1408,19 @@ fn word_parameters(
             parameters.push(Parameter::Bytes { name: 8, value: commit_text(&head) }).unwrap();
         }
         Delegate::Resolve { base } => parameters.push(Parameter::Bytes { name: 6, value: commit_text(&base) }).unwrap(),
-        Delegate::Produce | Delegate::Repair(_) | Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } => {}
+        Delegate::Produce
+        | Delegate::Repair(_)
+        | Delegate::Merge { .. }
+        | Delegate::Close
+        | Delegate::Head { .. }
+        | Delegate::Finish => {}
     }
     parameters.into_boxed()
 }
 
 /// repairs.md, A repair and A resolution: preservation yields to the ruling.
 #[test]
+#[expect(clippy::too_many_lines, reason = "the fixed fixture covers the wording forms and spec bounds together")]
 fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound() {
     use super::forge_change as change;
     use change::{Delegate, Freshness, Gate, GateKind, Repair, State};
@@ -1510,7 +1517,9 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                         assert!(before.ends_with(b"merge result"));
                     }
                     Delegate::Produce => {}
-                    Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } => unreachable!(),
+                    Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish => {
+                        unreachable!()
+                    }
                 }
             }
         }
@@ -1575,7 +1584,8 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
             change::Delegate::Produce
             | change::Delegate::Merge { .. }
             | change::Delegate::Close
-            | change::Delegate::Head { .. } => unreachable!(),
+            | change::Delegate::Head { .. }
+            | change::Delegate::Finish => unreachable!(),
         };
         let context =
             super::change_context(row.task, request.0, request.1, &row.questions, false, room - required.len())

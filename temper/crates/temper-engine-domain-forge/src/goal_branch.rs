@@ -1,7 +1,10 @@
 //! A held goal branch is made across restarts and releases of a failed making.
 //! Closing deletes it once a change landed it, and keeps it otherwise
 //! (temper/docs/design/domain/forge/README.md, 2, and temper/docs/design/domain/forge/branches.md, 1, and temper/docs/design/domain/forge/effects.md, 2).
+//! Copies share this taking machinery, with the base and pair ownership kept in
+//! `copy_branch` (temper/docs/design/domain/copies/README.md, 2).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+use super::copy_branch;
 use super::read_line::{self, Waiter};
 use super::{
     BranchHead, Domain, Env, Limits, LostReadState, Name, Request, Role, Stored, Writer, child, emit, keep_entry,
@@ -76,6 +79,10 @@ pub(super) fn is_goal(d: &Domain, name: &Name) -> bool {
         Some(repository) => crate::items::goal_branch(name, &repository.prefix).is_some(),
         None => false,
     }
+}
+
+fn managed(d: &Domain, name: &Name) -> bool {
+    is_goal(d, name) || copy_branch::is_copy(d, name)
 }
 
 pub(super) fn landed(d: &Domain, name: &Name) -> bool {
@@ -189,7 +196,7 @@ pub(super) fn start(d: &mut Domain, env: &Env<Limits>, name: Name, entry: Option
 }
 
 fn start_at(d: &mut Domain, env: &Env<Limits>, name: Name, entry: Option<u64>, since: Wall, out: &mut Queue<Request>) {
-    if !is_goal(d, &name)
+    if !managed(d, &name)
         || reading(d, &name)
         || (entry.is_some() && waiting(d, &name))
         || d.stopping
@@ -199,6 +206,9 @@ fn start_at(d: &mut Domain, env: &Env<Limits>, name: Name, entry: Option<u64>, s
     }
     let Some(hold) = d.holds.get(&name) else { return };
     let task = hold.task;
+    if copy_branch::is_copy(d, &name) && !copy_branch::can_start(d, &name, task) {
+        return;
+    }
     let Some(resource) = to_client(&name, &env.limits) else { return };
     let branch = match resource.what {
         skein_forge_client::What::Branch(branch) => branch,
@@ -274,7 +284,11 @@ pub(super) fn answered(
                     drop_making(d, owner);
                     return;
                 }
-                start_read(d, env, owner, MakingRead::DotGoal(commit), out);
+                if copy_branch::is_copy(d, &pending.name) {
+                    make(d, env, owner, task, commit, DotGoal::Unrecorded, out);
+                } else {
+                    start_read(d, env, owner, MakingRead::DotGoal(commit), out);
+                }
                 return;
             }
         }
@@ -322,6 +336,7 @@ fn read_result(
     }
     match result {
         Ok(Answer::Commit(commit)) => {
+            let copy = copy_branch::is_copy(d, &pending.name);
             if let Some(entry) = held_entry(d, &pending.name) {
                 let expected = match entry.effect.write {
                     Write::CreateBranch { commit, .. } => commit,
@@ -353,6 +368,17 @@ fn read_result(
                 super::drain(d, env, out);
                 return;
             }
+            if copy {
+                let confirmed = match d.copy(pending.task) {
+                    Some(row) => row.base == commit,
+                    None => false,
+                };
+                if !confirmed {
+                    failed(pending.task, pending.name, b"the copy ref already exists at an unconfirmed commit", out);
+                    released(d, pending.task, out);
+                    return;
+                }
+            }
             let head = BranchHead { name: pending.name.clone(), commit, owned: true };
             let concerning = super::heads::concerning(d, &pending.name, Some(pending.task));
             if super::heads::record(d, env, head.clone(), concerning, out) {
@@ -360,6 +386,9 @@ fn read_result(
             }
             super::writes::accept_head(d, &pending.name, commit, out);
             wake(d, &pending.name, out);
+            if copy {
+                copy_branch::advance(d, env, pending.task, out);
+            }
             released(d, pending.task, out);
         }
         Err(Error::Missing) if pending.read == MakingRead::Branch => missing(d, env, owner, pending, out),
@@ -397,6 +426,16 @@ fn missing(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Making, out
 }
 
 fn start_read(d: &mut Domain, env: &Env<Limits>, owner: Token, read: MakingRead, out: &mut Queue<Request>) {
+    if read == MakingRead::Landing {
+        let pending = d.makings.get(&owner).expect("making starting its landing read");
+        let task = pending.task;
+        if copy_branch::is_copy(d, &pending.name)
+            && let Some(row) = d.copy(task)
+        {
+            make(d, env, owner, task, row.base, DotGoal::Unrecorded, out);
+            return;
+        }
+    }
     let pending = d.makings.get_mut(&owner).expect("making starting its next read");
     pending.read = read;
     pending.since = env.wall;
@@ -451,9 +490,15 @@ fn make(
         released(d, pending.task, out);
         return;
     }
+    let name = pending.name.clone();
+    if copy_branch::is_copy(d, &name) && !copy_branch::keep_base(d, task, resource.repository, commit, out) {
+        take_making(d, owner, task);
+        failed(task, name, b"copy record capacity exhausted", out);
+        return;
+    }
     let entry = Entry {
         number,
-        task: pending.task,
+        task,
         repository: resource.repository,
         effect: Effect { write: Write::CreateBranch { branch, commit }, condition: Condition::None },
         start: None,
@@ -533,12 +578,15 @@ pub(super) fn remake_held(d: &mut Domain, env: &Env<Limits>, number: u64, out: &
     let Some(row) = d.entries.get(&number) else { return false };
     let mut name = None;
     for (resource, hold) in &d.holds {
-        if row.entry.task == hold.task && makes(&row.entry, resource) && is_goal(d, resource) {
+        if row.entry.task == hold.task && makes(&row.entry, resource) && managed(d, resource) {
             name = Some(resource.clone());
             break;
         }
     }
     let Some(name) = name else { return false };
+    if copy_branch::is_copy(d, &name) && d.releases.contains_key(&row.entry.task) {
+        return false;
+    }
     let row = d.entries.get_mut(&number).expect("goal making entry");
     row.held = true;
     emit(
@@ -591,7 +639,7 @@ pub(super) fn retry_task(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut
     crate::room::stepping(d, task);
     let mut names = List::with_capacity(env.limits.holds);
     for (name, hold) in &d.holds {
-        if hold.task == task && is_goal(d, name) {
+        if hold.task == task && managed(d, name) {
             names.push(name.clone()).expect("bounded goal holds");
         }
     }
@@ -701,7 +749,7 @@ pub(super) fn outcome(d: &mut Domain, number: u64, outcome: Outcome, out: &mut Q
             Some(row) => row.entry.task == hold.task && makes(&row.entry, resource),
             None => false,
         };
-        if making && is_goal(d, resource) {
+        if making && managed(d, resource) {
             name = Some(resource.clone());
             break;
         }
@@ -718,7 +766,9 @@ pub(super) fn outcome(d: &mut Domain, number: u64, outcome: Outcome, out: &mut Q
         Outcome::Withdrawn => Some(Box::from(b"branch making withdrawn before completion".as_slice())),
         Outcome::Uncertain | Outcome::Queued => unreachable!("unsettled returned above"),
     };
-    if let Some(reason) = reason {
+    if let Some(reason) = reason
+        && !(copy_branch::is_copy(d, &name) && d.releases.contains_key(&task))
+    {
         failed(task, name.clone(), &reason, out);
     }
     wake(d, &name, out);
@@ -762,14 +812,20 @@ fn released(d: &Domain, task: u64, out: &mut Queue<Request>) {
 
 pub(super) fn restart(d: &mut Domain, env: &Env<Limits>, since: Wall, out: &mut Queue<Request>) {
     let mut names = List::with_capacity(env.limits.holds);
-    for (name, _) in &d.holds {
+    for (name, hold) in &d.holds {
         // A made branch's fresh keep judges against its restored record.
         // Only a branch still without its first recorded head needs making.
-        let recorded = match d.writes.get(name) {
-            Some(row) => row.head.is_some(),
-            None => false,
+        let needs_making = if copy_branch::is_copy(d, name) {
+            !copy_branch::known_head(d, name, hold.task)
+        } else if is_goal(d, name) {
+            match d.writes.get(name) {
+                Some(row) => row.head.is_none(),
+                None => true,
+            }
+        } else {
+            false
         };
-        if is_goal(d, name) && !recorded {
+        if needs_making {
             names.push(name.clone()).expect("bounded holds");
         }
     }

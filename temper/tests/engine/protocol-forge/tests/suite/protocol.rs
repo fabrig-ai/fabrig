@@ -20,6 +20,7 @@ fn change_row() -> top::ChangeRow {
         prepared_base: None,
         goal_base_released: false,
         kept: None,
+        copy_update: None,
         regate: None,
         ci_recheck: None,
         task_release: None,

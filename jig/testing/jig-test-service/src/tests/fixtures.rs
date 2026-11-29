@@ -380,6 +380,7 @@ pub fn assignment(config: &jig_protocol_config::Engine) -> jig_test_domain::Assi
         run: Box::new(core::RunCharter {
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
+            conversation: false,
             sources: Box::new([Some(1)]),
             accounts: Box::new([]),
             placement: jig_domain_fleet::PlacementConstraint {

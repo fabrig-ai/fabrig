@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 5;
 pub const LAYOUT: [u8; 32] = [
-    0xf7, 0x81, 0xf2, 0xbe, 0xc2, 0xb5, 0xc7, 0x1e, 0xbb, 0x28, 0xe0, 0x23, 0x93, 0xa6, 0x6a, 0x59, 0xed, 0xff, 0x16,
-    0x84, 0x56, 0x2b, 0x9c, 0xae, 0x7c, 0xff, 0xf8, 0x3a, 0xd3, 0xf3, 0xca, 0x1f,
+    0x83, 0xe0, 0x2f, 0x47, 0xd0, 0x11, 0x90, 0x24, 0x97, 0x53, 0x84, 0x6a, 0x4f, 0x9d, 0xf0, 0xbb, 0x45, 0x4f, 0x88,
+    0xd5, 0x2b, 0x57, 0xed, 0x2e, 0xf1, 0xc4, 0x22, 0xf7, 0x95, 0xc6, 0x1c, 0x69,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -355,6 +355,7 @@ pub mod paths {
     pub const CHARTER_WAITING: Path = Path::new("Charter.waiting");
     pub const CHARTER_RESUME: Path = Path::new("Charter.resume");
     pub const CHARTER_MODE: Path = Path::new("Charter.mode");
+    pub const CHARTER_CONVERSATION: Path = Path::new("Charter.conversation");
     pub const CHARTER_CHECK_TIMEOUT: Path = Path::new("Charter.check_timeout");
     pub const CHARTER_VERSION: Path = Path::new("Charter (version)");
     pub const CHARTER_TAIL: Path = Path::new("Charter (tail)");
@@ -1500,6 +1501,7 @@ pub struct Charter {
     pub waiting: skein_lib::Duration,
     pub resume: bool,
     pub mode: Mode,
+    pub conversation: bool,
     pub check_timeout: Option<skein_lib::Duration>,
 }
 
@@ -1520,13 +1522,14 @@ impl Charter {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("Mode"),
+        skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 14 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 13, 15] },
+        skein_codec::bounds::Node::Option { item: 15 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 16] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 234;
+    pub const ENCODED_AT_ZERO: u64 = 235;
 }
 
 impl Record for Charter {
@@ -1563,6 +1566,7 @@ impl Record for Charter {
         field::write(field::Span, &self.waiting, limits, out, paths::CHARTER_WAITING)?;
         field::write(field::Boolean, &self.resume, limits, out, paths::CHARTER_RESUME)?;
         field::write(field::Nested, &self.mode, limits, out, paths::CHARTER_MODE)?;
+        field::write(field::Boolean, &self.conversation, limits, out, paths::CHARTER_CONVERSATION)?;
         field::write(field::Optional { item: field::Span }, &self.check_timeout, limits, out, paths::CHARTER_CHECK_TIMEOUT)?;
         Ok(())
     }
@@ -1581,6 +1585,7 @@ impl Record for Charter {
             waiting: field::read(field::Span, limits, reader, paths::CHARTER_WAITING)?,
             resume: field::read(field::Boolean, limits, reader, paths::CHARTER_RESUME)?,
             mode: field::read(field::Nested, limits, reader, paths::CHARTER_MODE)?,
+            conversation: field::read(field::Boolean, limits, reader, paths::CHARTER_CONVERSATION)?,
             check_timeout: field::read(field::Optional { item: field::Span }, limits, reader, paths::CHARTER_CHECK_TIMEOUT)?,
         })
     }

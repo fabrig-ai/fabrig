@@ -51,6 +51,7 @@ pub(crate) fn main(
     }
     Opening {
         tell_parts: false,
+        conversation: charter.conversation,
         final_turn: None,
         generated_schema_bytes,
         identity,

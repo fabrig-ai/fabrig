@@ -37,12 +37,25 @@ pub(crate) fn workstream(key: &[u8]) -> u64 {
 }
 
 fn repository(repository: wire::Repository) -> checkout::Repository {
-    let wire::Repository { tag: _, name, qualified: _, remote, git, start, access, identity, account, save, admit } =
-        repository;
-    let (push, expected, landing, delivered, pin, prefixes): (_, _, _, _, _, Box<[Box<[u8]>]>) = match access {
-        wire::Access::ReadOnly => (None, None, None, None, None, Box::new([])),
-        wire::Access::Prefixes { branches } => (None, None, None, None, None, branches),
-        wire::Access::Writable { push, expected, landing, delivered, pin } => {
+    let wire::Repository {
+        tag: _,
+        name,
+        qualified: _,
+        remote,
+        git,
+        start,
+        access,
+        identity,
+        account,
+        save,
+        admit,
+        copy,
+    } = repository;
+    let (push, expected, landing, delivered, pin, offer, prefixes): (_, _, _, _, _, _, Box<[Box<[u8]>]>) = match access
+    {
+        wire::Access::ReadOnly => (None, None, None, None, None, None, Box::new([])),
+        wire::Access::Prefixes { branches } => (None, None, None, None, None, None, branches),
+        wire::Access::Writable { push, expected, landing, delivered, pin, offer } => {
             let expected = match expected {
                 Some(raw) => Some(git::Commit::new(raw)),
                 None => None,
@@ -55,11 +68,23 @@ fn repository(repository: wire::Repository) -> checkout::Repository {
                 Some(raw) => Some(git::Commit::new(raw)),
                 None => None,
             };
-            (Some(push), expected, landing, delivered, pin, Box::new([]))
+            let offer = match offer {
+                Some(wire::Target { branch, expected }) => {
+                    let expected = match expected {
+                        Some(raw) => Some(git::Commit::new(raw)),
+                        None => None,
+                    };
+                    Some(checkout::OfferTarget { branch, expected })
+                }
+                None => None,
+            };
+            (Some(push), expected, landing, delivered, pin, offer, Box::new([]))
         }
     };
     checkout::Repository {
         admit,
+        copy,
+        offer,
         save,
         name,
         remote,
@@ -78,6 +103,9 @@ fn repository(repository: wire::Repository) -> checkout::Repository {
 
 fn start(start: wire::Start) -> checkout::Start {
     match start {
+        wire::Start::Replay { branch, from, onto } => {
+            checkout::Start::Replay { branch, from: git::Commit::new(from), onto: git::Commit::new(onto) }
+        }
         wire::Start::Base { branch } => checkout::Start::Base { branch },
         wire::Start::Branch { branch } => checkout::Start::Branch { branch },
         wire::Start::Commit { commit } => checkout::Start::Commit { commit: git::Commit::new(commit) },
@@ -480,6 +508,7 @@ mod tests {
             let mut item =
                 crate::tests::fixtures::items(&[b"app"]).repositories.into_iter().next().expect("repository");
             item.access = wire::Access::Writable {
+                offer: None,
                 push: b"change/7".as_slice().into(),
                 expected: Some([1; 32]),
                 landing: None,
@@ -504,6 +533,7 @@ mod tests {
             let mut item =
                 crate::tests::fixtures::items(&[b"app"]).repositories.into_iter().next().expect("repository");
             item.access = wire::Access::Writable {
+                offer: None,
                 push: b"change/7".as_slice().into(),
                 expected: Some([1; 32]),
                 landing: Some(b"main".as_slice().into()),

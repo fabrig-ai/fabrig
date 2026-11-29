@@ -57,7 +57,7 @@ fn prepared_change_uses_parameter_21_and_head_job_pins() {
     assert_eq!(super::super::initial_change_title(&delegate.spec.parameters).as_ref(), b"Land the goal");
     let offer = super::super::change_delegate(&domain, &env, task, change::Delegate::Head { before: SHA1 }, None)
         .expect("head job fits");
-    assert_eq!(offer.executor, tasks::Executor::Job { kind: 5 });
+    assert_eq!(offer.executor, tasks::Executor::Job { kind: forge::HEAD_KIND });
     assert_eq!(offer.contract, tasks::Contract::Job { bytes: 512 });
     let job = offer.spec.job.unwrap();
     assert_eq!(job.deadline, HEAD_BOUND.deadline);

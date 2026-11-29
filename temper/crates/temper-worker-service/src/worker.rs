@@ -607,7 +607,7 @@ impl Worker {
             }
             link::Request::Down { down: hub::LinkDown::AssignJob { job }, parts } => {
                 let items = worker_route::job_items(&job, &parts, &self.payload);
-                let spec = worker_route::job_spec(&job.spec, &self.payload);
+                let spec = worker_route::job_spec(job.kind, &job.spec, &self.payload);
                 self.engine.push(root::Event::AssignJob { job, items, spec });
             }
             link::Request::Down { down, .. } => self.engine.push(root::Event::Link(down)),
@@ -1024,6 +1024,10 @@ impl Worker {
             root::Request::Link(up) => self.link_down(self.env.now, link::Event::Up { up, parts: Box::default() }),
             root::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.run_answer(run, attempt, answer, &work, preparation.as_ref());
+            }
+            root::Request::EncodeFinish { owner, answer } => {
+                let result = worker_route::finish_answer(answer, &self.payload);
+                self.events.push(root::Event::FinishEncoded { owner, result });
             }
             root::Request::JobAnswer { run, attempt, answer, work, preparation } => {
                 self.job_answer(run, attempt, answer, &work, preparation.as_ref());
@@ -1781,7 +1785,7 @@ mod merge_tests {
 
     /// temper/docs/design/domain/worker/jobs.md.
     #[test]
-    fn the_production_worker_declares_close_and_head_kinds() {
+    fn the_production_worker_declares_close_finish_and_head() {
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
@@ -1795,17 +1799,25 @@ mod merge_tests {
             deadline: skein_lib::Duration::from_secs(86_400),
         };
         assert!(hello.jobs.contains(&close));
+        let finish =
+            JobBound { kind: JobKind(5), spec: 4_096, result: 8_192, deadline: skein_lib::Duration::from_secs(86_400) };
         let head =
-            JobBound { kind: JobKind(5), spec: 4_096, result: 512, deadline: skein_lib::Duration::from_secs(600) };
-        assert_eq!(hello.jobs.last(), Some(&head));
-        assert_eq!(hello.jobs.len(), 4, "the refusal ask is not a new kind");
+            JobBound { kind: JobKind(6), spec: 4_096, result: 512, deadline: skein_lib::Duration::from_secs(600) };
+        assert_eq!(hello.jobs.len(), 5, "only the supported kinds are declared");
+        assert_eq!(hello.jobs.get(2..), Some([close, finish, head].as_slice()));
         let kinds = crate::worker_settings::job_kinds();
-        let [_, _, close_kind, head_kind] = kinds.as_ref() else { panic!("four declared kinds") };
-        for (kind, bound, verb) in [(close_kind, close, b"close".as_slice()), (head_kind, head, b"head".as_slice())] {
-            assert_eq!(kind.bound, bound);
-            assert_eq!(kind.verb.as_ref(), verb);
-            assert!(kind.delivers);
-        }
+        let kind = &kinds[2];
+        assert_eq!(kind.bound, close);
+        assert_eq!(kind.verb.as_ref(), b"close");
+        assert!(kind.delivers);
+        let kind = &kinds[3];
+        assert_eq!(kind.bound, finish);
+        assert_eq!(kind.verb.as_ref(), b"finish");
+        assert!(!kind.delivers, "the finish job governs its own leased push");
+        let kind = &kinds[4];
+        assert_eq!(kind.bound, head);
+        assert_eq!(kind.verb.as_ref(), b"head");
+        assert!(kind.delivers);
     }
     #[test]
     fn prepare_is_declared_on_the_worker() {

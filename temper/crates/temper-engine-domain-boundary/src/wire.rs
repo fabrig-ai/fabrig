@@ -38,8 +38,16 @@ pub enum Verdict {
 pub enum Ask {
     Reds,
     Results(CheckResults),
-    Admit { tag: u64, branch: Box<[u8]>, expected: Option<[u8; 32]>, commit: [u8; 32] },
-    Landed { head: [u8; 32] },
+    Admit {
+        tag: u64,
+        branch: Box<[u8]>,
+        expected: Option<[u8; 32]>,
+        commit: [u8; 32],
+        copy: temper_engine_domain_forge::CopyPush,
+    },
+    Landed {
+        head: [u8; 32],
+    },
 }
 
 /// The address of an application ask and its answer.

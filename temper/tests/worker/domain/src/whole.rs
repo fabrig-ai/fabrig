@@ -303,6 +303,7 @@ impl World {
             }
             Request::ResultsIgnored { .. } | Request::AgentStopped { .. } | Request::Unprepared { .. } => {}
             Request::EncodeGuides { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. } => {
@@ -951,6 +952,7 @@ fn host_reply(reply: agent::Reply) -> Option<smith_channel::Reply> {
 
 fn assignment(first: u64, run: Token, workstream: u64, start: wire::Start) -> Event {
     let repository = wire::Repository {
+        copy: false,
         qualified: None,
         admit: false,
         save: Some(Box::from(&b"saved"[..])),
@@ -962,6 +964,7 @@ fn assignment(first: u64, run: Token, workstream: u64, start: wire::Start) -> Ev
         account: None,
         start,
         access: wire::Access::Writable {
+            offer: None,
             push: Box::from(&b"topic"[..]),
             expected: Some(translate::commit(first).raw()),
             landing: None,

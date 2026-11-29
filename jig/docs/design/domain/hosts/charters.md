@@ -136,7 +136,16 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
 
 A task's ending (../tasks/lifecycle-endings.md, 2) is smith's mode for its run: a task its
 result ends runs `Finite`, and one its requester ends runs `Open`. An
-Open run is granted the wait and never delivery.
+Open run is granted the wait and never delivery. A task its result ends
+whose flags hold `conversation`, a conversation ended by its result,
+runs `Finite` in conversation: its charter sets smith's `conversation`
+(smith's `protocol/charter.md`, 2), so that its text replies park it as
+an Open run's do while it keeps its Finite tools (temper's
+`temper/docs/design/draft/pair.md`, 3.2). A closer's or a standing task's
+run never is one. A worker whose agent's layout has no `conversation`
+is never sent such a charter: its conversion refuses it, and the run
+waits for a worker that has it, as for `speed`
+(`../../protocol/channel/layouts.md`, 5.1).
 
 An Open task's program path is admitted as a Finite task's is, since
 smith runs an Open run on a program backend, keeping the program across

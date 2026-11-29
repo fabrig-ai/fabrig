@@ -226,6 +226,8 @@ pub enum Cause {
     Authority(AuthorityHold),
     /// Another question would exceed the change's bound.
     Questions,
+    /// The copy’s live holder supplies the repair.
+    Copy { holder: u64 },
     /// The landing base gained `.goal/` after the goal began.
     GoalBase,
 }
@@ -250,7 +252,9 @@ impl Cause {
             | Self::Authority(_)
             | Self::Questions => Kind::Bound,
             Self::BranchMoved | Self::BranchMissing | Self::PullClosed | Self::Retargeted => Kind::Forge,
-            Self::RedStands | Self::Rejected | Self::CloseRefused | Self::GoalBase => Kind::Judgement,
+            Self::RedStands | Self::Rejected | Self::CloseRefused | Self::Copy { .. } | Self::GoalBase => {
+                Kind::Judgement
+            }
             Self::Failed => Kind::Failure,
         }
     }
@@ -313,6 +317,8 @@ pub enum State {
     Resolving { requested: bool, base: Commit },
     /// A repair delegate is outstanding.
     Repairing { requested: bool, why: Repair },
+    /// A released copy hold waits here without starting a delegate.
+    WaitingCopy { holder: u64, head: Commit },
     /// A merge at the named head is outstanding.
     Landing { head: Commit },
     /// Merged at this commit and verifying; `since` is when the top first saw the merge.
@@ -536,6 +542,9 @@ pub enum TemperDir {
 #[expect(clippy::struct_excessive_bools, reason = "independent root-supplied facts")]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Facts {
+    /// The live holder of the copy that handed over this change.
+    pub copy_holder: Option<u64>,
+    pub failed_checks: u32,
     /// Jig bars a forge-triggered release, including under a placed hold.
     pub release_blocked: bool,
     /// The producing delegate ended without a change while this hold stood.
@@ -708,6 +717,8 @@ pub enum Delegate {
     Gate { number: u64, head: Commit },
     /// Merge `base` into the head `from`, absent for a catch-up (temper/docs/design/domain/forge/change/repairs.md).
     Merge { base: Commit, from: Option<Commit> },
+    /// Check the accepted offer before making the change branch.
+    Finish,
     /// Prepare on the change's branch at `before`, at the row's pinned source and base.
     Head { before: Commit },
 }
@@ -957,6 +968,7 @@ impl State {
             | Self::Judging { head, .. }
             | Self::CancellingGates { head }
             | Self::Recreating { head }
+            | Self::WaitingCopy { head, .. }
             | Self::Landing { head } => Some(*head),
             Self::Updating { from, .. } | Self::Preparing { from, .. } => Some(*from),
             Self::Taking { .. }
@@ -997,6 +1009,7 @@ impl State {
             Self::WaitingProducer { .. } => b"waiting producer",
             Self::Resolving { .. } => b"resolving",
             Self::Repairing { .. } => b"repairing",
+            Self::WaitingCopy { .. } => b"waiting for copy repair",
             Self::Landing { .. } => b"landing",
             Self::Landed { .. } => b"landed",
             Self::Red { .. } => b"red",

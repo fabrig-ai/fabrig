@@ -334,7 +334,8 @@ impl World {
                 let done = self.git(op);
                 self.owed.push_back(Event::Done { owner, done });
             }
-            Request::JobAnswer { .. }
+            Request::EncodeFinish { .. }
+            | Request::JobAnswer { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. }
             | Request::EncodeGuides { .. }
@@ -442,6 +443,7 @@ impl World {
 
     fn git(&mut self, op: Op) -> Done {
         match op {
+            Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy fixture"),
             Op::Reds { .. }
             | Op::Reset { .. }
             | Op::Pack { .. }
@@ -467,6 +469,7 @@ impl World {
                 };
                 Done::Fetched { commit: Commit::new(commit) }
             }
+            Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not run finish"),
             Op::ProjectHead { .. }
             | Op::Brings { .. }
             | Op::Look { .. }
@@ -540,6 +543,7 @@ impl World {
 
     fn assign(&mut self) -> Result<(), String> {
         let repository = wire::Repository {
+            copy: false,
             qualified: None,
             admit: false,
             save: Some(Box::from(&b"saved"[..])),
@@ -555,6 +559,7 @@ impl World {
                 wire::Start::Base { branch: Box::from(&b"main"[..]) }
             },
             access: wire::Access::Writable {
+                offer: None,
                 push: Box::from(&b"topic"[..]),
                 expected: Some(HEAD),
                 landing: None,

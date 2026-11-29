@@ -243,6 +243,7 @@ pub fn fallback_reason(why: change::Cause) -> &'static [u8] {
     match why {
         change::Cause::Stalled => b"its forge wait exceeded the stall bound",
         change::Cause::Runner => b"CI's runner ran out of re-runs; the change wasn't judged",
+        change::Cause::Copy { .. } => b"its copy is responsible for the repair",
         change::Cause::Repairs => b"its repair allowance is spent; amend the allowance before releasing",
         change::Cause::Resolutions => {
             b"its conflict resolution allowance is spent; resolve the conflict or amend the allowance"
@@ -371,6 +372,7 @@ fn waiting_on_reads(words: &mut List<u8>, state: &change::State, row: &forge::Ch
         | change::State::Queued { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landed { .. }
         | change::State::Red { .. }
@@ -384,6 +386,7 @@ fn waiting_on_reads(words: &mut List<u8>, state: &change::State, row: &forge::Ch
 fn waiting(words: &mut List<u8>, state: &change::State, row: &forge::ChangeRow) {
     match state {
         change::State::Opening { .. } => append(words, b"its pull request to open"),
+        change::State::WaitingCopy { .. } => append(words, b"its copy holder to offer a repair"),
         change::State::Checking { head: at } => {
             append(words, b"CI at ");
             head(words, Some(at));

@@ -1,0 +1,524 @@
+use super::*;
+
+const HOLDER: u64 = 8;
+const COPY: &[u8] = b"temper/7/p8";
+const OFFER: &[u8] = b"temper/7/o8";
+const OFFER_TAKING: u64 = TAKING + 1;
+const OFFER_CLOSING: u64 = CLOSING + 1;
+fn record() -> CopyRecord {
+    CopyRecord::new(HOLDER, tag(REPO.forge, REPO.repository), TIP)
+}
+
+fn holders(d: &mut Domain) {
+    for (entry, branch) in [(TAKING, COPY), (OFFER_TAKING, OFFER)] {
+        outputs(d, Event::Hold { entry, task: HOLDER, resource: name(branch), from: None });
+    }
+}
+
+fn target_missing(d: &mut Domain, branch: &[u8]) -> Box<[Request]> {
+    let (call, op) = fixtures::next_call(d);
+    assert_eq!(op, Op::Read(Read::Branch { branch: branch.into() }));
+    fixtures::answer(d, call, Err(Error::Missing))
+}
+
+fn landing_tip(d: &mut Domain) -> Box<[Request]> {
+    target_missing(d, COPY);
+    let (call, op) = fixtures::next_call(d);
+    assert_eq!(op, Op::Read(Read::Branch { branch: b"main".as_slice().into() }));
+    fixtures::answer(d, call, Ok(Answer::Commit(TIP)))
+}
+
+fn committed_write(d: &mut Domain, entry: u64, write: Write) -> Token {
+    outputs(d, Event::Committed { entry });
+    fixtures::answer_next(d, Ok(Answer::Items { cut: false, items: Box::new([]), more: false, now: env().now }));
+    let (call, op) = fixtures::next_call(d);
+    assert_eq!(op, Op::Write(write));
+    call
+}
+
+fn make(d: &mut Domain, entry: u64, branch: &[u8]) -> Token {
+    committed_write(d, entry, Write::CreateBranch { branch: branch.into(), commit: TIP })
+}
+
+fn made_at(d: &mut Domain, entry: u64, branch: &[u8]) {
+    let call = make(d, entry, branch);
+    fixtures::answer(d, call, Ok(Answer::Branch(BranchCreation::Created)));
+}
+
+fn take_second(d: &mut Domain) {
+    target_missing(d, OFFER);
+    outputs(d, Event::ContinueGoalBranch { task: HOLDER, entry: OFFER_TAKING });
+}
+
+#[test]
+fn a_copy_is_taken_only_after_both_refs_use_one_landing_read() {
+    let mut d = fresh_with_home_read();
+    holders(&mut d);
+    let saved = landing_tip(&mut d);
+    let record = Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(record())) };
+    assert!(saved.contains(&record), "{saved:?}");
+    assert!(d.copy_waiting(HOLDER));
+    made_at(&mut d, TAKING, COPY);
+    assert!(d.copy_waiting(HOLDER));
+    take_second(&mut d);
+    made_at(&mut d, OFFER_TAKING, OFFER);
+    assert!(!d.copy_waiting(HOLDER));
+}
+
+#[test]
+fn a_copy_restarts_after_the_base_read_without_reading_a_new_tip() {
+    let mut before = fresh_with_home_read();
+    holders(&mut before);
+    let saved = landing_tip(&mut before);
+    let mut after = fixtures::connected_domain();
+    outputs(&mut after, Event::Restore { record: Stored::Repository(adopted()) });
+    restore_goal(&mut after, &env(), HOLDER, name(OFFER));
+    for request in saved {
+        if let Request::Save {
+            record: record @ (Stored::Copy(_) | Stored::Hold(_) | Stored::Entry { .. } | Stored::Writes(_)),
+            ..
+        } = request
+        {
+            outputs(&mut after, Event::Restore { record });
+        }
+    }
+    restore_done(&mut after);
+    target_missing(&mut after, COPY);
+    // The restored outbox is already committed. It can start at its kept tip.
+    fixtures::answer_next(
+        &mut after,
+        Ok(Answer::Items { cut: false, items: Box::new([]), more: false, now: env().now }),
+    );
+    let (call, op) = fixtures::next_call(&mut after);
+    assert_eq!(op, Op::Write(Write::CreateBranch { branch: COPY.into(), commit: TIP }));
+    fixtures::answer(&mut after, call, Ok(Answer::Branch(BranchCreation::Created)));
+    take_second(&mut after);
+    made_at(&mut after, OFFER_TAKING, OFFER);
+    assert_eq!(after.copy(HOLDER), Some(&record()));
+}
+
+#[test]
+fn finishing_a_copy_deletes_even_an_already_absent_ref() {
+    let mut d = fresh_with_home_read();
+    holders(&mut d);
+    landing_tip(&mut d);
+    made_at(&mut d, TAKING, COPY);
+    take_second(&mut d);
+    made_at(&mut d, OFFER_TAKING, OFFER);
+    outputs(
+        &mut d,
+        Event::Release { task: HOLDER, root: GOAL, ending: ReleaseEnding::Done, reason: None, entry: CLOSING },
+    );
+    let call = committed_write(&mut d, CLOSING, Write::DeleteBranch { branch: OFFER.into() });
+    fixtures::answer(&mut d, call, Err(Error::Missing));
+    outputs(&mut d, Event::ContinueRelease { task: HOLDER, entry: OFFER_CLOSING });
+    let call = committed_write(&mut d, OFFER_CLOSING, Write::DeleteBranch { branch: COPY.into() });
+    fixtures::answer(&mut d, call, Ok(Answer::Done));
+    let settled = outputs(&mut d, Event::ContinueRelease { task: HOLDER, entry: OFFER_CLOSING });
+    assert!(settled.contains(&Request::Erase { key: Key::Copy(HOLDER) }), "{settled:?}");
+    assert!(settled.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Released { task: HOLDER }))));
+}
+
+fn lost_copy_make(d: &mut Domain, clock: &mut Env<Limits>, call: Token) -> Result<Token, Box<[Request]>> {
+    // The client's find, the taking's conditional read and the remaking's find, then the retry.
+    const STEPS_PER_EXPIRED_MAKE: u32 = 4;
+    at_answer_call(d, clock, call, Err(Error::Timeout));
+    *clock = outbox_room::later(clock, CLIENT.lifetime.saturating_add(CLIENT.clock_margin));
+    fire_at(d, clock, clock.wall);
+    for _ in 0..STEPS_PER_EXPIRED_MAKE {
+        let (call, op) = at_call(d, clock);
+        if op == Op::Write(Write::CreateBranch { branch: COPY.into(), commit: TIP }) {
+            return Ok(call);
+        }
+        assert_eq!(op, Op::Read(Read::Branch { branch: COPY.into() }));
+        let requests = at_answer_call(d, clock, call, Err(Error::Missing));
+        for request in &requests {
+            if let Request::MakeFailed { .. } = request {
+                return Err(requests);
+            }
+        }
+    }
+    panic!("a missing ref retries or holds")
+}
+
+#[test]
+fn a_copy_make_retries_at_its_base_then_holds_at_the_bound() {
+    let mut d = fresh_with_home_read();
+    holders(&mut d);
+    landing_tip(&mut d);
+    let mut clock = env();
+    let mut call = make(&mut d, TAKING, COPY);
+    for _ in 1..CLIENT.write_attempts {
+        call = lost_copy_make(&mut d, &mut clock, call).expect("making retries before its bound");
+    }
+    let held = lost_copy_make(&mut d, &mut clock, call).expect_err("making held at its bound");
+    assert!(
+        held.contains(&Request::MakeFailed {
+            task: HOLDER,
+            resource: name(COPY),
+            reason: b"forge timed out".as_slice().into(),
+        }),
+        "{held:?}"
+    );
+    assert!(d.copy_waiting(HOLDER));
+}
+
+const ATTEMPT: u64 = 5;
+const AFTER: Commit = [31; 32];
+const ONTO: Commit = [32; 32];
+
+fn ready_copy(due: Option<CopyDue>) -> Domain {
+    let mut d = fresh_with_home_read();
+    holders(&mut d);
+    landing_tip(&mut d);
+    made_at(&mut d, TAKING, COPY);
+    take_second(&mut d);
+    made_at(&mut d, OFFER_TAKING, OFFER);
+    d.copies.get_mut(&HOLDER).unwrap().due = due;
+    d
+}
+
+fn copy_item(d: &Domain) -> items::Item {
+    d.workspace_item(items::Seed {
+        project: adopted().project,
+        task: HOLDER,
+        modify: true,
+        parent: None,
+        repository: REPO,
+        run_branch: b"unused/r8".as_slice().into(),
+        saved_branch: Some(b"unused/s8".as_slice().into()),
+    })
+    .expect("one copy item")
+}
+
+fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
+    outputs(
+        d,
+        Event::Claim {
+            task: HOLDER,
+            attempt,
+            writes: Box::new([name(COPY), name(OFFER)]),
+            designs: Box::new([]),
+            holders: Box::new([]),
+        },
+    );
+    outputs(d, Event::CopyAssigned { task: HOLDER, turn: CopyTurn { attempt, start } });
+}
+
+fn facts() -> OfferFacts {
+    OfferFacts {
+        title: b"A proofread copy".as_slice().into(),
+        body: b"Checked words".as_slice().into(),
+        finish: FinishHook::Other,
+    }
+}
+
+fn admit_copy(d: &mut Domain, branch: &[u8], task: u64, attempt: u64, push: CopyPush) -> Result<(), Box<[u8]>> {
+    d.admit_worker_push(
+        &env(),
+        &name(branch),
+        Some(TIP),
+        AFTER,
+        Sender::Attempt { task, attempt },
+        push,
+        &mut Queue::uncapped(),
+    )
+}
+
+#[test]
+fn the_copy_accepts_its_live_holder_and_settles_only_its_own_head() {
+    let mut d = ready_copy(None);
+    claim_copy(&mut d, ATTEMPT, None);
+    admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush::default()).unwrap();
+    assert_eq!(d.copy(HOLDER).unwrap().copy_head, TIP);
+    d.observe(&name(COPY), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    let copy = d.copy(HOLDER).unwrap();
+    assert_eq!((copy.copy_head, copy.offer_head, copy.base, copy.offer.clone()), (AFTER, TIP, TIP, None));
+}
+
+#[test]
+fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
+    let mut d = ready_copy(None);
+    claim_copy(&mut d, ATTEMPT, None);
+    let offer = CopyPush { offer: Some(facts()), rewind: false };
+    admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap();
+    assert_eq!(d.copy(HOLDER).unwrap().offer, None, "admission is not settlement");
+    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    let row = d.copy(HOLDER).unwrap();
+    let OfferFacts { title, body, finish } = facts();
+    assert_eq!(
+        row.offer,
+        Some(CopyOffer {
+            number: 1,
+            commit: AFTER,
+            base: TIP,
+            title,
+            body,
+            finish,
+            repairs: None,
+            state: CopyOfferState::Standing,
+        })
+    );
+    assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
+}
+
+fn refused_push(branch: &[u8], push: CopyPush, why: &[u8]) {
+    let mut d = ready_copy(None);
+    claim_copy(&mut d, ATTEMPT, None);
+    let words = admit_copy(&mut d, branch, HOLDER, ATTEMPT, push).unwrap_err();
+    assert!(skein_lib::bytes::find(&words, why).is_some(), "{words:?}");
+}
+
+#[test]
+fn an_offer_ref_refuses_missing_delivery_facts() {
+    refused_push(OFFER, CopyPush::default(), b"checked delivery");
+}
+
+#[test]
+fn a_copy_ref_refuses_offer_facts() {
+    refused_push(COPY, CopyPush { offer: Some(facts()), rewind: false }, b"belong to the offer");
+}
+
+#[test]
+fn an_offer_ref_refuses_rewinds() {
+    refused_push(OFFER, CopyPush { offer: Some(facts()), rewind: true }, b"only the copy ref");
+}
+
+#[test]
+fn an_attempt_without_a_replay_cannot_rewind_the_copy() {
+    refused_push(COPY, CopyPush { offer: None, rewind: true }, b"didn't start with a replay");
+}
+
+#[test]
+fn another_task_and_an_old_holder_attempt_cannot_push_either_ref() {
+    let mut d = ready_copy(None);
+    claim_copy(&mut d, ATTEMPT, None);
+    for (branch, facts) in [(COPY, None), (OFFER, Some(facts()))] {
+        for (task, attempt) in [(HOLDER + 1, ATTEMPT), (HOLDER, ATTEMPT - 1)] {
+            let words = admit_copy(&mut d, branch, task, attempt, CopyPush { offer: facts.clone(), rewind: false })
+                .unwrap_err();
+            assert!(skein_lib::bytes::find(&words, b"holder's live attempt").is_some());
+        }
+    }
+}
+
+#[test]
+fn a_replay_starts_at_due_and_only_its_settled_rewind_moves_the_base() {
+    let due = Some(CopyDue::Replay { from: TIP, onto: ONTO });
+    let mut d = ready_copy(due);
+    let item = copy_item(&d);
+    assert_eq!(item.start, items::Start::Replay { branch: COPY.into(), from: TIP, onto: ONTO });
+    claim_copy(&mut d, ATTEMPT, due);
+    admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush { rewind: true, offer: None }).unwrap();
+    assert_eq!(d.copy(HOLDER).unwrap().due, due);
+    d.observe(&name(COPY), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    let row = d.copy(HOLDER).unwrap();
+    assert_eq!((row.base, row.copy_head, row.due), (ONTO, AFTER, None));
+}
+
+#[test]
+fn only_the_homes_replay_conflict_finishes_a_replay_without_moving() {
+    let due = Some(CopyDue::Replay { from: TIP, onto: ONTO });
+    let mut d = ready_copy(due);
+    claim_copy(&mut d, ATTEMPT, due);
+    outputs(&mut d, Event::Finished { task: HOLDER, attempt: ATTEMPT, lost: true });
+    assert_eq!(d.copy(HOLDER).unwrap().due, due, "no answer leaves the replay due");
+    let tag = tag(REPO.forge, REPO.repository);
+    let conflict = b"conflicted.txt".as_slice();
+    for (reported, still_due) in [(tag + 1, due), (tag, None)] {
+        outputs(
+            &mut d,
+            Event::CopyAnswered {
+                task: HOLDER,
+                attempt: ATTEMPT,
+                work: Box::new(CopyWork {
+                    saved: Box::new([]),
+                    replayed: Box::new([CopyReplayed { tag: reported, conflicts: Box::new([conflict.into()]) }]),
+                }),
+            },
+        );
+        assert_eq!(d.copy(HOLDER).unwrap().due, still_due);
+    }
+    let row = d.copy(HOLDER).unwrap();
+    assert_eq!((row.base, row.copy_head), (TIP, TIP));
+    assert_eq!(row.conflicts, Box::<[Box<[u8]>]>::from([conflict.into()]));
+}
+
+#[test]
+fn a_repair_offer_names_the_change_and_head_assigned_to_its_turn() {
+    let repair = CopyRepair { change: 18, head: ONTO };
+    let due = Some(CopyDue::Repair { change: repair.change, head: repair.head });
+    let mut d = ready_copy(due);
+    let merge = items::Start::Merge { branch: COPY.into(), base: ONTO };
+    assert_eq!(copy_item(&d).start, merge);
+    assert_eq!(copy_item(&d).start, merge, "preparing another attempt does not consume a repair");
+    claim_copy(&mut d, ATTEMPT, due);
+    d.copies.get_mut(&HOLDER).unwrap().due = None;
+    admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, CopyPush { rewind: false, offer: Some(facts()) }).unwrap();
+    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().repairs, Some(repair));
+}
+
+#[test]
+fn a_copy_records_its_homes_unsuccessful_save_and_when_it_answered() {
+    let due = Some(CopyDue::Replay { from: TIP, onto: ONTO });
+    let mut d = ready_copy(due);
+    let topic = Topic::Copy { holder: HOLDER };
+    outputs(
+        &mut d,
+        Event::Subscribe {
+            subscription: Subscriber {
+                task: HOLDER,
+                number: 9,
+                topic: topic.clone(),
+                own_change: None,
+                goal_tasks: None,
+                paths: Box::new([]),
+            },
+        },
+    );
+    claim_copy(&mut d, ATTEMPT, due);
+    let tag = tag(REPO.forge, REPO.repository);
+    let work = CopyWork {
+        saved: Box::new([
+            CopySaved { tag: tag + 1, outcome: CopyLanding::Unchanged },
+            CopySaved { tag, outcome: CopyLanding::Moved },
+        ]),
+        replayed: Box::new([CopyReplayed { tag, conflicts: Box::new([b"conflict".as_slice().into()]) }]),
+    };
+    for count in [2, 0] {
+        let out = outputs(&mut d, Event::CopyAnswered { task: HOLDER, attempt: ATTEMPT, work: Box::new(work.clone()) });
+        let mut messages = skein_lib::List::with_capacity(2);
+        for request in &out {
+            if let Request::News {
+                task: HOLDER,
+                subscription: 9,
+                topic: which,
+                news: News::Copy { words, .. },
+                class: Class::Kept,
+            } = request
+                && *which == topic
+            {
+                messages.push(words.as_ref()).unwrap();
+            }
+        }
+        assert_eq!(messages.len(), count);
+        if count != 0 {
+            assert_eq!(
+                messages.as_slice(),
+                [b"Copy save stale: its branch moved".as_slice(), b"Copy replay conflicted"]
+            );
+        }
+    }
+    let row = d.copy(HOLDER).unwrap();
+    assert_eq!(row.saved, Some(CopySave { at: env().wall, outcome: CopyLanding::Moved }));
+    assert_eq!(row.copy_head, TIP);
+}
+
+#[test]
+fn copy_idle_sweeps_at_most_hourly_and_keeps_the_latest_four_asks() {
+    use skein_lib::Wall;
+    const HOUR_NS: u64 = 3_600_000_000_000;
+    let mut d = fresh_with_home_read();
+    assert_eq!(d.copy_idle_deadline(), None);
+    holders(&mut d);
+    landing_tip(&mut d);
+    assert_eq!(d.copy_idle_deadline(), Some(Wall::EPOCH));
+    assert_eq!(d.copy_idle_candidate(Wall::EPOCH), Some(HOLDER));
+    assert_eq!(d.copy_idle_deadline(), Some(Wall::from_nanos(HOUR_NS)));
+    assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS - 1)), None);
+    assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS)), Some(HOLDER));
+    for revision in 1..=5 {
+        assert!(d.keep_copy_ask(HOLDER, revision).is_some());
+    }
+    assert_eq!(d.keep_copy_ask(HOLDER, 5), None);
+    assert_eq!(d.copy(HOLDER).unwrap().asks.as_ref(), &[2, 3, 4, 5]);
+}
+
+#[test]
+fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_next() {
+    const NEXT: [u8; 32] = [6; 32];
+    for answer_first in [false, true] {
+        let mut d = ready_copy(None);
+        let row = d.copies.get_mut(&HOLDER).unwrap();
+        row.offer = Some(CopyOffer {
+            number: 1,
+            commit: TIP,
+            base: TIP,
+            title: "é".repeat(61).into_bytes().into_boxed_slice(),
+            body: Box::new([]),
+            finish: FinishHook::Same,
+            repairs: None,
+            state: CopyOfferState::Standing,
+        });
+        row.next_offer = 2;
+        let tag = row.repository;
+        let view =
+            |d: &Domain| d.copy_view(d.copy(HOLDER).unwrap(), adopted().project, 7, env().limits.name_bytes).unwrap();
+        let shown = view(&d);
+        assert_eq!(shown.branch.as_ref(), COPY);
+        let offer = shown.offer.unwrap();
+        assert_eq!(offer.title.as_ref(), "é".repeat(60).as_bytes());
+        assert_eq!(offer.saves_after, 0);
+        // A copy saves at the end of a turn, and its answer consumes that assignment.
+        for (attempt, before, commit, saves) in [(ATTEMPT, TIP, AFTER, 1), (ATTEMPT + 1, AFTER, NEXT, 2)] {
+            claim_copy(&mut d, attempt, None);
+            let write = |d: &mut Domain| {
+                d.observe(&name(COPY), Some(commit), Actor::Writer, &mut Queue::uncapped());
+            };
+            let saved = |d: &mut Domain| {
+                outputs(
+                    d,
+                    Event::CopyAnswered {
+                        task: HOLDER,
+                        attempt,
+                        work: Box::new(CopyWork {
+                            saved: Box::new([CopySaved { tag, outcome: CopyLanding::Landed { commit } }]),
+                            replayed: Box::new([]),
+                        }),
+                    },
+                );
+            };
+            d.admit_worker_push(
+                &env(),
+                &name(COPY),
+                Some(before),
+                commit,
+                Sender::Attempt { task: HOLDER, attempt },
+                CopyPush::default(),
+                &mut Queue::uncapped(),
+            )
+            .unwrap();
+            if answer_first {
+                saved(&mut d);
+            } else {
+                write(&mut d);
+            }
+            assert_eq!(view(&d).offer.unwrap().saves_after, saves - 1);
+            if answer_first {
+                write(&mut d);
+            } else {
+                saved(&mut d);
+            }
+            let copy = view(&d);
+            assert_eq!(copy.head, commit);
+            assert_eq!(copy.offer.unwrap().saves_after, saves);
+            outputs(&mut d, Event::Finished { task: HOLDER, attempt, lost: false });
+        }
+        let attempt = ATTEMPT + 2;
+        claim_copy(&mut d, attempt, None);
+        d.admit_worker_push(
+            &env(),
+            &name(OFFER),
+            Some(TIP),
+            NEXT,
+            Sender::Attempt { task: HOLDER, attempt },
+            CopyPush { offer: Some(facts()), rewind: false },
+            &mut Queue::uncapped(),
+        )
+        .unwrap();
+        d.observe(&name(OFFER), Some(NEXT), Actor::Writer, &mut Queue::uncapped());
+        let offer = view(&d).offer.unwrap();
+        assert_eq!((offer.number, offer.commit, offer.saves_after), (2, NEXT, 0));
+    }
+}

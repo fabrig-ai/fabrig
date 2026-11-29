@@ -57,10 +57,16 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::Pack { store, .. } => Command::CountObjects { store: *store },
         git::Op::Point { into, commit, .. } => Command::UpdateRef { into: *into, commit: *commit },
         git::Op::CheckOut { commit, .. } => Command::CheckOut { commit: *commit },
+        git::Op::Replay { .. } => Command::Copy(crate::copies::Command::Quit),
+        git::Op::FinishHook { commit, .. } => Command::Copy(crate::copies::Command::HookDirectory { commit: *commit }),
         git::Op::Brings { head, upstream, .. } => Command::MergeBases { head: *head, upstream: *upstream },
         git::Op::IsAncestor { ancestor, commit, .. } => Command::IsAncestor { expected: *ancestor, commit: *commit },
         git::Op::Message { commit, .. } => Command::ReadMessage { commit: *commit },
         git::Op::DiffPaths { before, after, .. } => Command::DiffPaths { before: *before, after: *after },
+        git::Op::Tracked { commit, .. } => Command::Tracked { commit: *commit, staged: None },
+        git::Op::PushLeased { remote, commit, branch, expected, .. } => {
+            Command::Push { remote: remote.clone(), commit: *commit, branch: branch.clone(), expected: Some(*expected) }
+        }
         git::Op::Merge { theirs, .. } => Command::Merge { theirs: *theirs },
         git::Op::ProjectHead { base, .. } => Command::Project(crate::projection::Step::Base { commit: *base }),
         git::Op::Commit { snapshot: Some(_), .. } => Command::SnapshotHead,
@@ -71,9 +77,12 @@ pub fn first(op: &git::Op) -> Next {
                 Command::Add
             }
         }
-        git::Op::Push { remote, commit, branch, expected, .. } => match expected {
-            Some(expected) => Command::IsAncestor { expected: *expected, commit: *commit },
-            None => Command::Push { remote: remote.clone(), commit: *commit, branch: branch.clone(), expected: None },
+        git::Op::Push { remote, commit, branch, expected, rewind, .. } => match (rewind, expected) {
+            (true, None) => return Next::End(git::Done::Rejected),
+            (false, Some(expected)) => Command::IsAncestor { expected: *expected, commit: *commit },
+            (true, Some(_)) | (false, None) => {
+                Command::Push { remote: remote.clone(), commit: *commit, branch: branch.clone(), expected: *expected }
+            }
         },
     })
 }
@@ -98,6 +107,9 @@ pub fn after(
         return crate::reds::after(op, check, code, stdout);
     }
     if let Some(next) = crate::snapshot::after(op, ran, code, stdout) {
+        return next;
+    }
+    if let Some(next) = crate::copies::after(op, ran, code, stdout) {
         return next;
     }
     match ran {
@@ -151,14 +163,18 @@ pub fn after(
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Replay { .. }
+            | git::Op::FinishHook { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::Tracked { .. }
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
             | git::Op::ProjectHead { .. }
-            | git::Op::Push { .. } => unreachable!("origin is a look's invocation"),
+            | git::Op::Push { .. }
+            | git::Op::PushLeased { .. } => unreachable!("origin is a look's invocation"),
         },
         Command::Format if code == 0 => {
             let format = format(stdout);
@@ -215,12 +231,15 @@ pub fn after(
             });
         }
         Command::Create { branch, .. } => {
-            if let Some(next) = pushed(stdout, branch, true, tail, cut) {
+            if let Some(next) = pushed(stdout, branch, true, false, tail, cut) {
                 return next;
             }
         }
         Command::Push { branch, .. } => {
-            if let Some(next) = pushed(stdout, branch, false, tail, cut) {
+            if let git::Op::PushLeased { expected, commit, .. } = op {
+                return leased(stdout, branch, expected == commit, code, tail, cut);
+            }
+            if let Some(next) = pushed(stdout, branch, false, is_rewind(op), tail, cut) {
                 return next;
             }
         }
@@ -230,6 +249,18 @@ pub fn after(
             1 => return Next::Run(Command::MergeHistory { theirs: *theirs }),
             _ => {}
         },
+        Command::Tracked { commit, staged } if code == 0 => {
+            let Some(paths) = output::conflict_paths(stdout, checkout) else {
+                return failed(git::Fault::Broken, b"tracked paths exceed the path bound", 0);
+            };
+            if !stdout.is_empty() && paths.is_empty() {
+                return failed(git::Fault::Broken, b"no room to name changed tracked paths", 0);
+            }
+            return match staged {
+                None => Next::Run(Command::Tracked { commit: *commit, staged: Some(paths) }),
+                Some(staged) => Next::End(git::Done::paths(tracked_paths(staged, paths, checkout.conflicts))),
+            };
+        }
         Command::DiffPaths { .. } | Command::GoalTree { .. } if code == 0 => {
             let mut stream = crate::tree_paths::Stream::for_command(ran, op, checkout.path_bytes)
                 .expect("a tree comparison invocation");
@@ -264,14 +295,18 @@ pub fn after(
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Replay { .. }
+            | git::Op::FinishHook { .. }
             | git::Op::Look { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::Tracked { .. }
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Merge { .. }
             | git::Op::ProjectHead { .. }
-            | git::Op::Push { .. } => {}
+            | git::Op::Push { .. }
+            | git::Op::PushLeased { .. } => {}
         },
         Command::DiffIndex { parent } => match code {
             0 => {
@@ -320,6 +355,7 @@ pub fn after(
             git::Op::Brings { .. }
             | git::Op::Message { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::Tracked { .. }
             | git::Op::Look { .. }
             | git::Op::Store { .. }
             | git::Op::Keep { .. }
@@ -333,9 +369,12 @@ pub fn after(
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Replay { .. }
+            | git::Op::FinishHook { .. }
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
-            | git::Op::ProjectHead { .. } => {}
+            | git::Op::ProjectHead { .. }
+            | git::Op::PushLeased { .. } => {}
         },
         Command::SnapshotHead
         | Command::SnapshotMerge { .. }
@@ -351,10 +390,12 @@ pub fn after(
         | Command::DeleteCounts
         | Command::Fetch { .. }
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::MergeHistory { .. }
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
+        | Command::Tracked { .. }
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add
@@ -373,7 +414,10 @@ fn packed(store: Option<skein_lib::Token>) -> Next {
 fn id(stdout: &[u8]) -> Option<git::Commit> {
     invocation::object(stdout.strip_suffix(b"\n")?)
 }
-fn pushed(stdout: &[u8], branch: &[u8], create: bool, tail: &[u8], cut: u64) -> Option<Next> {
+fn is_rewind(op: &git::Op) -> bool {
+    if let git::Op::Push { rewind, expected, .. } = op { *rewind && expected.is_some() } else { false }
+}
+fn pushed(stdout: &[u8], branch: &[u8], create: bool, rewind: bool, tail: &[u8], cut: u64) -> Option<Next> {
     let status = output::status(stdout, branch)?;
     let done = match status {
         Status::NewBranch => git::Done::Succeeded,
@@ -392,13 +436,57 @@ fn pushed(stdout: &[u8], branch: &[u8], create: bool, tail: &[u8], cut: u64) -> 
             }
         }
         Status::FastForward if !create => git::Done::Succeeded,
+        Status::ForcedUpdate if rewind => git::Done::Succeeded,
         Status::NonFastForward | Status::FetchFirst if !create => git::Done::Rejected,
         Status::Declined => return Some(failed(git::Fault::Refused, tail, cut)),
-        Status::FastForward | Status::NonFastForward | Status::FetchFirst | Status::Other => return None,
+        Status::FastForward | Status::NonFastForward | Status::FetchFirst | Status::ForcedUpdate | Status::Other => {
+            return None;
+        }
     };
     Some(Next::End(done))
 }
+fn leased(stdout: &[u8], branch: &[u8], same: bool, code: u8, tail: &[u8], cut: u64) -> Next {
+    match output::status(stdout, branch) {
+        Some(Status::FastForward | Status::ForcedUpdate) if code == 0 => Next::End(git::Done::Succeeded),
+        Some(Status::UpToDate) if code == 0 && same => Next::End(git::Done::Succeeded),
+        // Git skips checking the lease when the advertised head already equals the pushed commit.
+        Some(Status::UpToDate | Status::StaleInfo) => Next::End(git::Done::Rejected),
+        Some(Status::Declined) => failed(git::Fault::Refused, tail, cut),
+        Some(
+            Status::FastForward
+            | Status::ForcedUpdate
+            | Status::NewBranch
+            | Status::NonFastForward
+            | Status::FetchFirst
+            | Status::Other,
+        )
+        | None => {
+            let fault = if code == 0 { git::Fault::Broken } else { output::classify(tail, git::Kind::Push) };
+            failed(fault, tail, cut)
+        }
+    }
+}
+
+fn tracked_paths(staged: &[Box<[u8]>], work: Box<[Box<[u8]>]>, most: u32) -> Box<[Box<[u8]>]> {
+    let mut files = skein_lib::List::with_capacity(most);
+    for path in staged {
+        files.push(path.clone()).expect("bounded staged list");
+    }
+    for path in work {
+        if files.len() >= most {
+            break;
+        }
+        if !files.as_slice().contains(&path) {
+            files.push(path).expect("room for another tracked path");
+        }
+    }
+    files.into_boxed()
+}
+
 fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<Next> {
+    if let git::Op::Replay { .. } = op {
+        return Some(Next::Run(Command::Copy(crate::copies::conflict_prefix(stdout, checkout))));
+    }
     let files = output::conflict_paths(stdout, checkout)?;
     let mut kept = 0_usize;
     for file in &files {
@@ -430,13 +518,17 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::Counts { .. }
         | git::Op::Create { .. }
         | git::Op::CheckOut { .. }
+        | git::Op::Replay { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
-        | git::Op::Push { .. } => None,
+        | git::Op::Push { .. }
+        | git::Op::PushLeased { .. } => None,
     }
 }
 fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
@@ -457,41 +549,29 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::Counts { .. }
         | git::Op::Create { .. }
         | git::Op::CheckOut { .. }
+        | git::Op::Replay { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
-        | git::Op::Push { .. } => None,
+        | git::Op::Push { .. }
+        | git::Op::PushLeased { .. } => None,
     }
 }
 
 fn checked_out(op: &git::Op) -> Next {
-    match op {
-        git::Op::CheckOut { clean: false, .. } => Next::End(git::Done::Succeeded),
-        git::Op::CheckOut { clean: true, .. }
-        | git::Op::Store { .. }
-        | git::Op::Keep { .. }
-        | git::Op::Make { .. }
-        | git::Op::Clone { .. }
-        | git::Op::Reds { .. }
-        | git::Op::Reset { .. }
-        | git::Op::Pack { .. }
-        | git::Op::Point { .. }
-        | git::Op::Fetch { .. }
-        | git::Op::Counts { .. }
-        | git::Op::Create { .. }
-        | git::Op::Look { .. }
-        | git::Op::DiffPaths { .. }
-        | git::Op::Message { .. }
-        | git::Op::Brings { .. }
-        | git::Op::IsAncestor { .. }
-        | git::Op::Merge { .. }
-        | git::Op::Commit { .. }
-        | git::Op::ProjectHead { .. }
-        | git::Op::Push { .. } => Next::Run(Command::Clean),
+    let git::Op::CheckOut { clean, keep_ignored, .. } = op else { unreachable!("checkout invocation") };
+    if !*clean {
+        Next::End(git::Done::Succeeded)
+    } else if *keep_ignored {
+        Next::Run(Command::Copy(crate::copies::Command::Clean))
+    } else {
+        Next::Run(Command::Clean)
     }
 }
 
@@ -505,6 +585,7 @@ fn remote(command: &Command) -> bool {
         | Command::CheckOut { .. }
         | Command::Merge { .. }
         | Command::MergeHistory { .. } => true,
+        Command::Copy(command) => command.may_fetch(),
         Command::Reds(_)
         | Command::CountObjects { .. }
         | Command::Repack { .. }
@@ -528,6 +609,7 @@ fn remote(command: &Command) -> bool {
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
+        | Command::Tracked { .. }
         | Command::WriteTree
         | Command::Project(_)
         | Command::CommitTree { .. }
@@ -572,6 +654,8 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Counts { at, .. }
         | git::Op::Point { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Replay { at, .. }
+        | git::Op::FinishHook { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::Commit { at, .. }
         | git::Op::Reset { at, .. } => Some(at),
@@ -582,11 +666,13 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Look { .. }
         | git::Op::Create { .. }
         | git::Op::Push { .. }
+        | git::Op::PushLeased { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Reds { .. } => None,
     }
 }
@@ -601,6 +687,8 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         | git::Done::IsAncestor { .. }
         | git::Done::Message { .. }
         | git::Done::Brings { .. }
+        | git::Done::Replayed { .. }
+        | git::Done::FinishHook { .. }
         | git::Done::Merged
         | git::Done::Conflicted { .. }
         | git::Done::Succeeded
@@ -659,6 +747,7 @@ pub(crate) fn after_view(
         | Command::FetchCounts { .. }
         | Command::Create { .. }
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -668,6 +757,7 @@ pub(crate) fn after_view(
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
+        | Command::Tracked { .. }
         | Command::WriteTree
         | Command::Project(_)
         | Command::CommitTree { .. }

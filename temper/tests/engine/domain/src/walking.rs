@@ -336,6 +336,7 @@ pub fn config(seed: u64) -> engine::Config {
             workers_in_process: false,
             own_worker: None,
             jobs: Box::new([]),
+            charter_capabilities: None,
             kept_starts: Box::new([]),
 
             hub_turns: HUB_TURNS,

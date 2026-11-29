@@ -96,7 +96,7 @@ pub(super) fn outside(names: &[llm::Served]) -> Box<[u8]> {
             llm::Served::Save => b"save",
             llm::Served::Deliver => b"deliver",
             llm::Served::Wait => b"wait",
-            llm::Served::SubAgent => b"sub_agent",
+            llm::Served::SubAgent | llm::Served::InspectAgent => b"sub_agent",
             llm::Served::Host(tool) => &tool.name,
         };
         for byte in name {

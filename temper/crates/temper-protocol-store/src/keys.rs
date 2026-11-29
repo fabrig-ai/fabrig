@@ -57,6 +57,7 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (LIMIT_HOLD, "temper.limit-holds"),
         (WRITES, "temper.writes"),
         (DOT_TEMPER_REVISION, "temper.dot-temper-revision"),
+        (COPY, "temper.copies"),
         (GOAL_PLAN, "temper.goal-plan"),
         (127, "temper.history-project"),
         (128, "temper.landing-history"),
@@ -125,7 +126,8 @@ pub const LIMIT_HOLD: u8 = 51;
 pub const WRITES: u8 = 52;
 /// The project’s repository revision (temper/docs/design/protocol/store.md, 2).
 pub const DOT_TEMPER_REVISION: u8 = 53;
-pub const GOAL_PLAN: u8 = 54;
+pub const COPY: u8 = 54;
+pub const GOAL_PLAN: u8 = 55;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
 pub const HISTORY_EVENT: u8 = 128;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
@@ -314,6 +316,9 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         forge::Key::Hold(name) => {
             writer.tag(3);
             write_name(&mut writer, name);
+        }
+        forge::Key::Copy(task) => {
+            writer.tag(COPY).u64(*task);
         }
         forge::Key::LimitHold(task) => {
             writer.tag(LIMIT_HOLD).u64(*task);
@@ -510,6 +515,7 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
         }
         MILESTONE => forge::Key::Milestone(reader.u64()?),
         LIMIT_HOLD => forge::Key::LimitHold(reader.u64()?),
+        COPY => forge::Key::Copy(reader.u64()?),
         LANDING_LOG => forge::Key::LandingLog { repository: read_repository(&mut reader)? },
         VERIFICATION => {
             forge::Key::Verification { repository: read_repository(&mut reader)?, commit: read_commit(&mut reader)? }
@@ -670,6 +676,9 @@ fn read_branch(reader: &mut KeyReader<'_>, limits: &forge::Limits) -> Option<Box
 }
 fn write_topic(writer: &mut KeyWriter, topic: &forge::Topic) {
     match topic {
+        forge::Topic::Copy { holder } => {
+            writer.tag(5).u64(*holder);
+        }
         forge::Topic::Findings { project } => {
             writer.tag(4).u64(u64::from(*project));
         }
@@ -697,6 +706,9 @@ fn write_topic(writer: &mut KeyWriter, topic: &forge::Topic) {
 }
 fn read_topic(reader: &mut KeyReader<'_>, limits: &forge::Limits) -> Option<forge::Topic> {
     let tag = reader.tag()?;
+    if tag == 5 {
+        return Some(forge::Topic::Copy { holder: reader.u64()? });
+    }
     if tag == 4 {
         return Some(forge::Topic::Findings { project: u32::try_from(reader.u64()?).ok()? });
     }

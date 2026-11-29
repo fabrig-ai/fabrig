@@ -25,6 +25,7 @@ pub fn change_row() -> top::ChangeRow {
         prepared_base: None,
         goal_base_released: false,
         kept: None,
+        copy_update: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -120,7 +121,7 @@ pub fn open_change(world: &mut World, task: u64, source: &[u8], at: Option<skein
     let mut row = change_row();
     row.task = task;
     row.change.task = task;
-    row.opened_source = Some(top::ChangeSource { branch: source.into(), at });
+    row.opened_source = Some(top::ChangeSource { branch: source.into(), at, finish: None });
     row.branch = format!("temper/{task}/c{task}").into_bytes().into();
     row.change.state = change::State::Taking { requested: false };
     row.change.since = world.wall();

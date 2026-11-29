@@ -63,3 +63,29 @@ fn opening_fields_keep_their_minima_and_commit_text_is_exact() {
         assert!((parts).encode(&w::CEILINGS).is_err(), "case {case}");
     }
 }
+
+#[test]
+fn land_offer_is_appended_with_both_budgets_and_typed_answers() {
+    for budget in [w::OpenBudget::Amount(w::OpenAmount { amount: 500 }), w::OpenBudget::AsAllowed] {
+        let request = w::Requesting {
+            request: w::Request::LandOffer(w::LandOffer { project: 1, task: u64::MAX, offer: u32::MAX, budget }),
+        };
+        let bytes = crate::requesting(&request);
+        assert_eq!(request.request.encode(&w::CEILINGS).unwrap().first(), Some(&29), "LandOffer follows MoveWork");
+        assert_eq!(crate::decode_requesting(&bytes, &w::CEILINGS), Some(request));
+    }
+    for outcome in [
+        w::Outcome::OfferLanding(w::OfferLanding { task: 7 }),
+        w::Outcome::LandRefused(w::LandRefused {
+            task: 6,
+            offer: 2,
+            reason: w::LandRefusal::Busy(w::CopyBusy { change: 7 }),
+        }),
+    ] {
+        let answer = w::Answer { outcome };
+        let encoded = answer.encode(&w::CEILINGS).unwrap();
+        let mut reader = skein_lib::Reader::new(&encoded);
+        assert_eq!(w::Answer::decode(&w::CEILINGS, &mut reader), Ok(answer));
+        assert!(reader.is_empty());
+    }
+}

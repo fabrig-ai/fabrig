@@ -26,7 +26,10 @@ fn a_source_starts_taking_on_its_own_held_branch_at_either_commit_width() {
         let (accepted, domain, task) = start(&text, None);
         assert!(accepted);
         let row = domain.forge.change(task).unwrap();
-        assert_eq!(row.opened_source, Some(forge::ChangeSource { branch: b"docs/x".as_slice().into(), at }));
+        assert_eq!(
+            row.opened_source,
+            Some(forge::ChangeSource { branch: b"docs/x".as_slice().into(), at, finish: None })
+        );
         assert_eq!(row.kept, None);
         assert_eq!(row.change.state, change::State::Taking { requested: false });
         assert_eq!(row.title.as_ref(), b"The title");
@@ -84,6 +87,41 @@ fn malformed_sources_and_their_excluded_parameters_refuse_the_start() {
         assert!(!accepted);
         assert!(domain.forge.change(task).is_none());
         assert!(domain.work.is_empty());
+    }
+}
+
+#[test]
+fn copy_and_offer_sources_without_a_holder_are_malformed() {
+    for text in [b"temper/7/p7".as_slice(), b"temper/7/o7:aabbccddeeff00112233445566778899aabbccdd"] {
+        let (accepted, domain, task) = start(text, None);
+        assert!(!accepted, "{text:?}");
+        assert!(domain.forge.change(task).is_none());
+        assert!(domain.work.is_empty());
+    }
+}
+
+#[test]
+fn a_run_cannot_hand_in_a_copy_or_offer_branch() {
+    let (domain, env, context) = super::change_start_fixture();
+    let repository = domain.forge.home(context.project).unwrap();
+    for (branch, words) in [
+        (
+            b"temper/7/p7".as_slice(),
+            b"branch temper/7/p7 is a copy ref and cannot be used as a change source.".as_slice(),
+        ),
+        (
+            b"temper/7/o7".as_slice(),
+            b"branch temper/7/o7 is a copy ref and cannot be used as a change source.".as_slice(),
+        ),
+    ] {
+        let mut call = crate::ChangeCall::words(b"Hand in a branch".as_slice().into(), None);
+        call.branch = Some(crate::ChangeBranch::Named(branch.into()));
+        let Err(route::ChangeRefused::Words(refusal)) =
+            route::change_branch(&domain, &env, context.task, repository, &call, &[])
+        else {
+            panic!("named source refusal")
+        };
+        assert_eq!(refusal.as_ref(), words);
     }
 }
 

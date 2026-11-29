@@ -168,6 +168,10 @@ impl NativeClient {
             chats_made: 0,
         }
     }
+    /// Use a result-ended chat's fields for an ordinary Finite task.
+    pub fn create_plain_result_tasks(&mut self) {
+        self.root.create_plain_result_tasks();
+    }
     /// Keep the native client open while a process referee drives LLM account sign-in asks.
     pub fn hold_for_account_sign_in(&mut self) {
         self.account_sign_in_controlled = true;

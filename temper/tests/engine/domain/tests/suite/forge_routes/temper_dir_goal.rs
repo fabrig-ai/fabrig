@@ -140,7 +140,7 @@ fn head_with_plan(
     merging: Option<u64>,
     shared: &[u8],
 ) -> u64 {
-    assert_eq!(job.kind.0, 5);
+    assert_eq!(job.kind.0, temper_engine_domain_forge::HEAD_KIND);
     let files = Box::new([raw::File { path: SHARED.into(), content: shared.into() }]);
     let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, before, merging, files, b"prepared")
         .expect("prepared tree");
@@ -208,7 +208,24 @@ fn a_prepared_goal_base_hold_and_its_release_survive_restart_and_a_later_tip() {
     let main = branch_tip(&mut world, b"main");
     contents(&mut world, main, SHARED, b"current base plan");
     without_private_plan(&mut world, main);
-    contents(&mut world, tip, PRIVATE, b"private plan");
+    // The landed result can precede the plan readback. Take the world's restart cut after both settle.
+    let key = Key::Forge(forge_top::Key::GoalPlan { goal: goal.task });
+    let plan_kept = |world: &World| {
+        matches!(world.store.rows.get(&key), Some(Record::Forge { row })
+            if matches!(row.as_ref(), forge_top::Stored::GoalPlan(forge_top::GoalPlan { state: forge_top::GoalPlanState::Kept { .. }, .. })))
+    };
+    for _ in 0..STEPS {
+        if plan_kept(&world) {
+            break;
+        }
+        world.tick();
+    }
+    assert!(plan_kept(&world));
+    // Observe the source without competing with the recovering engine for a forge call slot.
+    assert_eq!(
+        world.fake.inspect(&world.fake_env.limits, b"org/repo", &raw::Read::File { commit: tip, path: PRIVATE.into() }),
+        Ok(raw::Answer::File(b"private plan".as_slice().into())),
+    );
     world.close();
 }
 

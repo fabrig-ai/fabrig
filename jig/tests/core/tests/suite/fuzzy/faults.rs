@@ -220,7 +220,7 @@ fn random_drawn_commit_cuts_preserve_whole_turns_and_atomic_effect_decisions() {
 // These crash sweeps keep their fixture seeds: they enumerate commits, not seed draws.
 #[test]
 fn every_commit_of_a_turn_effect_and_terminal_survives_both_crash_cuts() {
-    let mut reference = World::new(Setup { seed: 300, ..Setup::default() });
+    let mut reference = crate::finite_caller(300);
     let first = reference.store.applied + 1;
     crate::faults::effect_scenario(&mut reference);
     let last = reference.store.applied;
@@ -232,7 +232,7 @@ fn every_commit_of_a_turn_effect_and_terminal_survives_both_crash_cuts() {
 
 #[test]
 fn a_failed_commit_at_every_scenario_boundary_stops_before_any_later_output() {
-    let mut reference = World::new(Setup { seed: 301, ..Setup::default() });
+    let mut reference = crate::finite_caller(301);
     let first = reference.store.applied + 1;
     crate::faults::effect_scenario(&mut reference);
     crate::faults::failed_commit_sweep(&(first..=reference.store.applied).map(Cut::Failed).collect::<Vec<_>>());

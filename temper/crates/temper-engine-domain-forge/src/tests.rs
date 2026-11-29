@@ -3308,6 +3308,7 @@ fn a_writable_task_without_a_goal_branch_starts_at_the_adopted_landing() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the workspace matrix checks each start and byte size together")]
 fn workspace_landing_is_for_every_writable_producer_start() {
     use temper_engine_domain_forge_change as change;
     for kind in [
@@ -3385,7 +3386,8 @@ fn workspace_landing_is_for_every_writable_producer_start() {
                     | items::Start::Branch(b)
                     | items::Start::Saved(b)
                     | items::Start::Merged { branch: b, .. }
-                    | items::Start::Merge { branch: b, .. } => b,
+                    | items::Start::Merge { branch: b, .. }
+                    | items::Start::Replay { branch: b, .. } => b,
                 };
                 let pushed = match &item.push {
                     Some(branch) => branch.len(),
@@ -3401,7 +3403,8 @@ fn workspace_landing_is_for_every_writable_producer_start() {
                     | items::Start::Base(_)
                     | items::Start::Branch(_)
                     | items::Start::Saved(_)
-                    | items::Start::Merge { .. } => 0,
+                    | items::Start::Merge { .. }
+                    | items::Start::Replay { .. } => 0,
                 };
                 let payload: usize =
                     item.name.len() + item.host.len() + item.owner.len() + start.len() + pushed + landing + heads;

@@ -20,6 +20,10 @@ use alloc::boxed::Box;
 pub const REPAIR_FLAKE: u32 = 1;
 pub const REPAIR_NO_TEST: u32 = 2;
 
+/// Task-held forge resource symbols (temper/docs/design/domain/copies/README.md, 2).
+pub const GOAL_BRANCH_SYMBOL: u16 = 1;
+pub const COPY_SYMBOL: u16 = 2;
+
 pub mod address;
 pub mod approvals;
 pub mod away;
@@ -78,9 +82,11 @@ pub mod text;
 pub mod tier_report;
 pub mod tiers;
 pub use tiers::{TierAct, TierActRequest, TierRefusal};
+mod copies;
 pub mod verification;
 pub mod views;
 pub mod workflows;
+pub use copies::*;
 pub mod workspace;
 pub mod writes;
 pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written};
@@ -168,8 +174,11 @@ pub const KEY_KIND: u32 = 2;
 pub const MERGE_KIND: u32 = 3;
 /// The close job (temper/docs/design/domain/worker/jobs.md).
 pub const CLOSE_KIND: u32 = 4;
+/// The finish job (temper/docs/design/domain/copies/offers.md, 4).
+pub const FINISH_KIND: u32 = 5;
+
 /// The job that prepares a goal landing (temper/docs/design/domain/worker/jobs.md, 2).
-pub const HEAD_KIND: u32 = 5;
+pub const HEAD_KIND: u32 = 6;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -397,6 +406,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Repository(row) => Key::Repository(row.provider),
         Stored::Hold(row) => Key::Hold(row.name.clone()),
         Stored::LimitHold(row) => Key::LimitHold(row.task),
+        Stored::Copy(row) => Key::Copy(row.task),
         Stored::Names { task, .. } => Key::Names(*task),
         Stored::Subscription(row) => Key::Subscription { task: row.task, topic: row.topic.clone() },
         Stored::BranchHead(row) => Key::BranchHead(row.name.clone()),
@@ -496,7 +506,11 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
     fn topic(value: &Topic) -> u64 {
         match value {
             Topic::Landings { branch, .. } => bytes(branch),
-            Topic::Ci { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => 0,
+            Topic::Ci { .. }
+            | Topic::Pull { .. }
+            | Topic::Participation { .. }
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => 0,
         }
     }
     match record {
@@ -801,6 +815,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             }),
             ApplicationOutcome::OpenRefused(reason) => match reason {
                 OpenRefusal::NoRepository | OpenRefusal::NotARepository | OpenRefusal::NamePast { .. } => Some(0),
+                OpenRefusal::CopyRef { branch } => Some(bytes(branch)),
                 OpenRefusal::UnderPrefix { owner, name, prefix } => {
                     bytes(owner).checked_add(bytes(name))?.checked_add(bytes(prefix))
                 }
@@ -827,6 +842,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 WorkOutcome::Unread | WorkOutcome::Moved { .. } => Some(0),
             },
             ApplicationOutcome::Opened { .. }
+            | ApplicationOutcome::OfferLanding { .. }
+            | ApplicationOutcome::LandRefused { .. }
             | ApplicationOutcome::CoreRefused(_)
             | ApplicationOutcome::ForgeRefused(_)
             | ApplicationOutcome::MakeKept
@@ -931,7 +948,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         }
         Stored::PullState(row) => name(&row.name),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
-        Stored::HistoryChange(_)
+        Stored::Copy(_)
+        | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
         | Stored::RedNumber { .. }
@@ -1082,6 +1100,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?
             .checked_add(skein_lib::len_u64(row.repair_tasks.len()).checked_mul(8)?)?
             .checked_add(u64::try_from(size_of::<ChangeHot>()).ok()?)?
+            .checked_add(match &row.copy_update {
+                Some(_) => u64::try_from(size_of::<CopyUpdate>()).ok()?,
+                None => 0,
+            })?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
@@ -1317,6 +1339,7 @@ fn change_state_bytes(value: &temper_engine_domain_forge_change::State, depth: u
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
         | change::State::Repairing { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Landing { .. }
         | change::State::Ended
         | change::State::Landed { .. }

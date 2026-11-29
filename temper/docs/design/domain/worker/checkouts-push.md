@@ -101,6 +101,11 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   new commit advances HEAD. Its second parent is checked, and a landed
   dependency's head caught up with, as a delivery's is. Only the checked delivery runs the checks. A
   checked delivery's landing clears the record.
+- **A copy's hold is the exception** (`../copies/offers.md`, 2): its
+  saves are the copy's history, and a checked delivery of a tree
+  unchanged since the last save takes the saved commit as it stands,
+  with no new commit, and pushes it to the copy, where it already is,
+  and to the offer.
 
 ## 4. A landed dependency's catch-up
 

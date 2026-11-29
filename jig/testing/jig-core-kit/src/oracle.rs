@@ -30,6 +30,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             fixed_providers: core.fixed_providers.clone(),
             parts: core.parts.clone(),
             jobs: core.jobs.clone(),
+            charter_capabilities: core.charter_capabilities,
             kept_starts: core.kept_starts.clone(),
 
             deployment: core.deployment,

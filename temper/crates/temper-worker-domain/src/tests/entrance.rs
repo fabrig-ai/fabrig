@@ -63,6 +63,7 @@ fn workspace_items_refuse_a_pin_beside_a_landing_branch() {
         let mut h = Harness::new();
         let mut workspace = items(&[b"app"]);
         workspace.repositories.first_mut().expect("one repository").access = crate::wire::Access::Writable {
+            offer: None,
             push: b"change/7".as_slice().into(),
             expected: None,
             delivered: None,
@@ -281,6 +282,7 @@ fn landing_branch_is_bounded_and_translated_to_checkout() {
         let mut h = Harness::new();
         let mut workspace = items(&[b"app"]);
         workspace.repositories[0].access = crate::wire::Access::Writable {
+            offer: None,
             push: Box::from(&b"topic"[..]),
             expected: Some([1; 32]),
             landing: Some(skein_lib::bytes::zeroed(length)),

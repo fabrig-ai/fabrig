@@ -116,6 +116,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             row.provider.repository = number;
             Stored::Repository(row)
         }
+        RecordKind::Copy => Stored::Copy(Box::new(CopyRecord::new(n, tag(REPO.forge, REPO.repository), [4; 32]))),
         RecordKind::Hold => Stored::Hold(Hold {
             beside: None,
             dot_goal: DotGoal::Unrecorded,

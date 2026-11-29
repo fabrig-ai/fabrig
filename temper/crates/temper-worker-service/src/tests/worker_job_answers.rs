@@ -34,6 +34,7 @@ fn merge_assignment() -> root::Event {
         },
         items: Ok(items),
         spec: Ok(root::wire::JobSpec {
+            finish: None,
             command: b"app/merge".as_slice().into(),
             request: b"{}".as_slice().into(),
             refusal: false,
@@ -68,7 +69,9 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
             assert_eq!(branch.as_ref(), b"temper/task-7");
             Done::Succeeded
         }
+        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("this fixture does not run finish"),
         Op::DiffPaths { .. } => Done::paths(Box::new([])),
+        Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
         Op::Brings { .. } => Done::Brings { brings: false },
         Op::Message { .. } | Op::ProjectHead { .. } => panic!("unscripted operation in merge fixture"),
         Op::IsAncestor { .. } => Done::IsAncestor { contains: true },
@@ -519,7 +522,7 @@ fn hosted_preparation_answers_keep_the_head_at_the_wire_bound() {
                 failure: hub::Preparation::Transient,
                 detail: detail.into(),
             });
-            let work = root::wire::Work { landed: Box::new([]), saved: None };
+            let work = root::wire::Work { replayed: Box::new([]), landed: Box::new([]), saved: None };
             if job {
                 worker.route(root::Request::JobAnswer {
                     run: JOB,

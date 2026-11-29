@@ -18,6 +18,7 @@ pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
 /// A worker's answer part, inert until the fleet hands the answer on.
 #[derive(Hash, Debug)]
 pub(crate) struct AnswerPart {
+    copy: Option<Box<forge::CopyWork>>,
     pushed: Box<[forge::Pushed]>,
     preparation: Option<crate::Preparation>,
     diagnostic: Option<Diagnostic>,
@@ -82,10 +83,10 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> In {
             let (task, attempt) = (ended.run.raw(), ended.attempt.raw());
             let diagnostic = diagnostic(domain, task, attempt, &ended.answer);
             let job = job_history::answer(task, attempt, &ended.answer);
-            let Parts { pushed, preparation, .. } = parts;
+            let Parts { copy, pushed, preparation, .. } = parts;
             domain
                 .answer_parts
-                .insert(part, AnswerPart { pushed, preparation, diagnostic, job })
+                .insert(part, AnswerPart { copy, pushed, preparation, diagnostic, job })
                 .expect("one part per answer");
             ended.part = Some((Connector(domain.config.forge_connector), part));
             port::In::Ended(ended)
@@ -319,7 +320,7 @@ pub(crate) fn forget(domain: &mut Domain, part: Token) {
 }
 
 pub(crate) fn left(domain: &mut Domain, task: u64, attempt: u64, part: Token) -> Option<job_history::Answer> {
-    let AnswerPart { pushed, preparation, diagnostic, job } =
+    let AnswerPart { copy, pushed, preparation, diagnostic, job } =
         domain.answer_parts.remove(&part).expect("the fleet returns each answer part once");
     forget_job_workspace(domain, task, attempt);
     match diagnostic {
@@ -331,6 +332,11 @@ pub(crate) fn left(domain: &mut Domain, task: u64, attempt: u64, part: Token) ->
             }
         }
         None => {}
+    }
+    if domain.forge.copy(task).is_some()
+        && let Some(work) = copy
+    {
+        domain.work.push(Work::Forge(forge::Event::CopyAnswered { task, attempt, work }));
     }
     if let Some(crate::Preparation::Conflicted { tag, head }) = &preparation {
         domain.work.push(Work::Forge(temper_engine_domain_forge::Event::StartConflicted {

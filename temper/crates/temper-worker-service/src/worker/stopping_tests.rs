@@ -47,6 +47,7 @@ fn prepared() -> (fixtures::WorkerStand, AgentPeer, LinkPeer) {
     };
     items.repositories[0].start = root::wire::Start::Base { branch: b"main".as_slice().into() };
     items.repositories[0].access = root::wire::Access::Writable {
+        offer: None,
         push: b"topic".as_slice().into(),
         expected: None,
         landing: None,

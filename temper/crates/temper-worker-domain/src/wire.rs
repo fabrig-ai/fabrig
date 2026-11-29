@@ -45,11 +45,27 @@ pub enum Ask {
         branch: Box<[u8]>,
         expected: Option<[u8; 32]>,
         commit: [u8; 32],
+        offer: Option<OfferFacts>,
+        rewind: bool,
     },
     /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
     Landed {
         head: [u8; 32],
     },
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub struct OfferFacts {
+    pub title: Box<[u8]>,
+    pub body: Box<[u8]>,
+    pub finish: FinishHook,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FinishHook {
+    Same,
+    Other,
+    None,
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -85,8 +101,26 @@ pub struct JobSpec {
     /// The engine’s limit on a typed refusal result.
     pub result: u32,
     pub outdated: bool,
+    /// Decoded only for kind 5.
+    pub finish: Option<FinishRequest>,
     /// An empty fallback still asks to find the hook.
     pub fallback: Option<Box<[u8]>>,
+}
+
+/// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FinishRequest {
+    pub hook: bool,
+    pub push: bool,
+}
+
+/// The finish job's typed answer, encoded by the worker service.
+#[derive(PartialEq, Eq, Debug)]
+pub enum FinishAnswer {
+    Passed { commit: Option<[u8; 32]> },
+    Refused { output: Box<[u8]>, cut: u64 },
+    Changed { files: Box<[Box<[u8]>]> },
+    Stale,
 }
 
 /// The repositories a run works in (`domain/worker/hosted-runs.md`, 1.1). The checkout
@@ -106,6 +140,7 @@ pub struct Repository {
     /// This task's saved-work branch, under this repository's prefix.
     pub save: Option<Box<[u8]>>,
     pub admit: bool,
+    pub copy: bool,
     /// Deployment repository name, echoed in landed work.
     pub tag: u64,
     /// The directory it sits in, side by side with the workspace's others
@@ -143,6 +178,12 @@ pub enum Start {
         branch: Box<[u8]>,
         base: [u8; 32],
     },
+    /// Replay a copy's changes since `from` onto the exact commit `onto`.
+    Replay {
+        branch: Box<[u8]>,
+        from: [u8; 32],
+        onto: [u8; 32],
+    },
     /// A base branch, made from the default branch if it does not exist yet.
     Base {
         branch: Box<[u8]>,
@@ -172,12 +213,20 @@ pub enum Access {
         landing: Option<Box<[u8]>>,
         delivered: Option<[u8; 32]>,
         pin: Option<[u8; 32]>,
+        offer: Option<Target>,
     },
     ReadOnly,
     /// Ordered branches that a prepare may create, and no others.
     Prefixes {
         branches: Box<[Box<[u8]>]>,
     },
+}
+
+/// A destination and its required previous head.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Target {
+    pub branch: Box<[u8]>,
+    pub expected: Option<[u8; 32]>,
 }
 
 /// What a run is told of a push.
@@ -246,6 +295,14 @@ pub struct Guide {
 pub struct Work {
     pub landed: Box<[Landed]>,
     pub saved: Option<Box<[SavedRepository]>>,
+    pub replayed: Box<[Replayed]>,
+}
+
+/// A replay that conflicted and kept the old copy.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Replayed {
+    pub tag: u64,
+    pub conflicts: Box<[Box<[u8]>]>,
 }
 
 /// One repository's save, named by tag with how its checkout started.

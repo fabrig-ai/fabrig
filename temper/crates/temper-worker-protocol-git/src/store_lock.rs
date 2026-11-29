@@ -34,14 +34,18 @@ impl Access {
                 | git::Op::Point { .. }
                 | git::Op::Create { .. }
                 | git::Op::CheckOut { .. }
+                | git::Op::Replay { .. }
+                | git::Op::FinishHook { .. }
                 | git::Op::IsAncestor { .. }
                 | git::Op::Message { .. }
                 | git::Op::Brings { .. }
                 | git::Op::DiffPaths { .. }
+                | git::Op::Tracked { .. }
                 | git::Op::Merge { .. }
                 | git::Op::ProjectHead { .. }
                 | git::Op::Commit { .. }
-                | git::Op::Push { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
+                | git::Op::Push { .. }
+                | git::Op::PushLeased { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
             },
             Command::CountObjects { store: None }
             | Command::Repack { store: None }
@@ -62,6 +66,7 @@ impl Access {
             | Command::DeleteCounts
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(..)
             | Command::Clean
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
@@ -71,6 +76,7 @@ impl Access {
             | Command::DiffIndex { .. }
             | Command::DiffPaths { .. }
             | Command::GoalTree { .. }
+            | Command::Tracked { .. }
             | Command::WriteTree
             | Command::Project(_)
             | Command::CommitTree { .. }

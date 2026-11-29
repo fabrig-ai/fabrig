@@ -660,10 +660,7 @@ fn the_roots_facts_are_drained_and_counted_after_each_step() {
         &mut service,
         root::Event::Worker(root::WorkerInput::Link {
             channel: Token::new(7),
-            link: root::Link::Up {
-                up,
-                parts: root::Parts { saved: None, pushed: Box::new([]), preparation: Some(preparation) },
-            },
+            link: root::Link::Up { up, parts: root::Parts { preparation: Some(preparation), ..root::Parts::none() } },
         }),
     );
     fixtures::settle_root(&mut service, &mut skein_lib::Queue::uncapped());

@@ -202,6 +202,10 @@ impl QuestionAnswerer {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Refusal {
+    /// Only the requester may send party words to this result-ended conversation.
+    NotRequester {
+        person: u64,
+    },
     Recipe {
         words: Box<[u8]>,
     },

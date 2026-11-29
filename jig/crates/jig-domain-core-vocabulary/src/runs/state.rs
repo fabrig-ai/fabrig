@@ -182,6 +182,8 @@ pub struct RunCharter {
     /// The settings revision recorded as this run began preparation.
     pub revision: u32,
     pub ended_by: tasks::EndedBy,
+    /// The task's conversation flag, independent of who ends it.
+    pub conversation: bool,
     /// Selected grant for main then each retained alternative; none sources have no grant.
     pub sources: Box<[Option<u32>]>,
     pub accounts: Box<[authority::AccountBinding]>,

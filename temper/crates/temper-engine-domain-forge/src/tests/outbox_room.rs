@@ -669,23 +669,23 @@ const WAITING_EFFECT: u64 = 3;
 // One retained status and one more write reach the outbox's bound.
 const TWO_PLACES: u32 = 2;
 
-#[expect(clippy::large_stack_arrays, reason = "the fixed test table holds change-sized events by value")]
 fn two_places() -> (Domain, Env<Limits>) {
     let mut clock = env();
     clock.limits.entries = TWO_PLACES;
     let mut d = domain_with_limits(&clock.limits);
     d.restore_begin(clock.wall);
-    for event in [
-        Event::Connection {
+    let events = [
+        Box::new(Event::Connection {
             forge: REPO.forge,
             state: Connection::Connected { id: WRITER, login: b"bot".as_slice().into() },
-        },
-        Event::Restore { record: Stored::Repository(adopted()) },
-        Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        Event::CatchUp,
-        Event::Enqueue { entry: status(STATUS, WRITER) },
-    ] {
-        step_at(&mut d, &clock, event);
+        }),
+        Box::new(Event::Restore { record: Stored::Repository(adopted()) }),
+        Box::new(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }),
+        Box::new(Event::CatchUp),
+        Box::new(Event::Enqueue { entry: status(STATUS, WRITER) }),
+    ];
+    for event in events {
+        step_at(&mut d, &clock, *event);
     }
     (d, clock)
 }

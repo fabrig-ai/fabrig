@@ -26,9 +26,13 @@ pub use domain::Domain;
 pub use domain::step;
 
 /// The prepared landing's head, built by the worker (temper/docs/design/domain/worker/jobs.md, 2).
-pub const HEAD_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(5);
+pub const HEAD_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(6);
 pub use limits::{Invalid, Limits, valid};
 pub use temper_protocol_hooks as hooks;
 pub use temper_protocol_hooks::{
     CONFIG, CONFIG_BYTES, Fault, Times, cut_text, hook_failure, hook_path, tail_after_line, times,
 };
+
+/// The finish check's job kind and repository-relative path (temper/docs/design/domain/copies/offers.md, 4).
+pub const FINISH_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(5);
+pub const FINISH_HOOK: &[u8] = b".temper/hooks/finish";

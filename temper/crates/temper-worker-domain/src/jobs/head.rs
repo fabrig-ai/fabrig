@@ -60,6 +60,7 @@ pub(super) fn check(items: &wire::Workspace, request: &Request, limits: &crate::
         wire::Start::Commit { commit } => commit == expected,
         wire::Start::Branch { branch } => branch == push,
         wire::Start::Base { .. }
+        | wire::Start::Replay { .. }
         | wire::Start::Saved { .. }
         | wire::Start::Merge { .. }
         | wire::Start::Merged { .. } => false,

@@ -279,13 +279,15 @@ impl Component {
         let needs_identity = match &op {
             git::Op::Store { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Replay { .. }
             | git::Op::Merge { .. }
             | git::Op::Fetch { .. }
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::ProjectHead { .. }
             | git::Op::Commit { .. }
-            | git::Op::Push { .. } => true,
+            | git::Op::Push { .. }
+            | git::Op::PushLeased { .. } => true,
             git::Op::Reds { .. }
             | git::Op::Reset { .. }
             | git::Op::Pack { .. }
@@ -295,6 +297,8 @@ impl Component {
             | git::Op::Clone { .. }
             | git::Op::Look { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::FinishHook { .. }
+            | git::Op::Tracked { .. }
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. } => false,
@@ -617,14 +621,18 @@ impl Component {
                     | git::Op::Counts { .. }
                     | git::Op::Create { .. }
                     | git::Op::CheckOut { .. }
+                    | git::Op::Replay { .. }
+                    | git::Op::FinishHook { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
+                    | git::Op::Tracked { .. }
                     | git::Op::Message { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. }
                     | git::Op::ProjectHead { .. }
-                    | git::Op::Push { .. } => unreachable!("scan sequence"),
+                    | git::Op::Push { .. }
+                    | git::Op::PushLeased { .. } => unreachable!("scan sequence"),
                 };
                 let directory = crate::invocation::git_dir(at);
                 let place = crate::invocation::place(at);

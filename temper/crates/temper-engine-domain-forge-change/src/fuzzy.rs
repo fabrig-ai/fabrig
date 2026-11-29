@@ -227,6 +227,7 @@ impl Forge {
                     Delegate::Produce
                     | Delegate::Close
                     | Delegate::Head { .. }
+                    | Delegate::Finish
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }
                     | Delegate::Merge { .. } => self.push(self.next_commit()),

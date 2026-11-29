@@ -5,6 +5,41 @@ use skein_lib::Wall;
 use temper_engine_domain_forge as forge;
 
 #[test]
+fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
+    const HOLDER: u64 = 7;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let mut copy = forge::CopyRecord::new(HOLDER, forge::tag(5, 23), [2; 32]);
+    copy.copy_head = [3; 32];
+    copy.offer_head = [4; 32];
+    let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
+    copy.next_offer = 2;
+    copy.offer = Some(forge::CopyOffer {
+        number: 1,
+        commit: copy.offer_head,
+        base: copy.base,
+        finish: forge::FinishHook::Other,
+        title: b"Checked title".as_slice().into(),
+        body: b"Checked body".as_slice().into(),
+        repairs: Some(forge::CopyRepair { change: 42, head: [5; 32] }),
+        state: forge::CopyOfferState::Standing,
+    });
+    copy.saved = Some(forge::CopySave { at: Wall::from_nanos(64), outcome: forge::CopyLanding::Moved });
+    copy.due = Some(due);
+    copy.turn = Some(forge::CopyTurn { attempt: 3, start: Some(due) });
+    copy.change = Some(forge::CopyChange { task: 42, offer: 1, landed: false, onto: None, commit: None });
+    copy.conflicts = Box::new([b"src/first.rs".as_slice().into()]);
+    copy.asks = Box::new([12]);
+    copy.saves_after = 3;
+    let row = forge::Stored::Copy(Box::new(copy));
+    let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
+    assert_eq!(key.as_ref(), &[54, 0, 0, 0, 0, 0, 0, 0, 7]);
+    let value = records::encode(&row);
+    assert_eq!(records::row(&key, &value, &bounds), Ok(row));
+    let wrong = crate::keys::encode(&forge::Key::Copy(HOLDER + 1), u32::MAX).unwrap();
+    assert_eq!(records::row(&wrong, &value, &bounds), Err(crate::Undecodable::Malformed));
+}
+
+#[test]
 fn a_limit_hold_keeps_its_task_revision_figures_time_and_entrance() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     let row = forge::Stored::LimitHold(forge::LimitHold {
@@ -4310,7 +4345,8 @@ fn change_parts_round_trip_agree_with_keys_and_join_the_generated_rows() {
     for state in fixtures::change_states().into_boxed() {
         let mut row = fixtures::change_row(state);
         if let temper_engine_domain_forge_change::State::Taking { .. } = row.change.state {
-            row.opened_source = Some(forge::ChangeSource { branch: b"docs/x".as_slice().into(), at: Some([4; 32]) });
+            row.opened_source =
+                Some(forge::ChangeSource { branch: b"docs/x".as_slice().into(), at: Some([4; 32]), finish: None });
             row.kept = Some([4; 32]);
         }
         row.task = random.next_u64();
@@ -4802,6 +4838,7 @@ fn the_writes_family_keeps_a_branch_and_its_bounded_ordered_entries() {
     for order in 1..=limit {
         entries
             .push(Written {
+                copy: None,
                 order,
                 operation: Operation::Update { pull: 19, before: [1; 32], base: [2; 32], after: None },
                 sender: Sender::Entry { task: 4, entry: order },
@@ -4952,7 +4989,7 @@ fn goal_plan_row_is_keyed_by_goal_and_bounded() {
     };
     let row = forge::Stored::GoalPlan(plan.clone());
     let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
-    assert_eq!(key[0], 54);
+    assert_eq!(key[0], 55);
     assert_eq!(crate::keys::decode(&key, &fixtures::LIMITS), Some(forge::Key::GoalPlan { goal: u64::MAX }));
     assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
 

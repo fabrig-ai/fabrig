@@ -1,4 +1,8 @@
 //! Deployment values (temper/docs/design/playground.md, 3).
+#[path = "../../../testing/stock_counts.rs"]
+mod stock_counts;
+use temper_service::stock;
+
 pub mod configuration;
 pub use configuration::Configuration;
 mod channel;
@@ -39,9 +43,6 @@ pub const PRODUCER_SPEND: u64 = 40;
 pub const IMPLICATIONS: [u16; 2] = [1, 2];
 /// The repository agent's turn allowance.
 pub const CHARTER_TURNS: u32 = 8;
-// Stock owner authority with job kind 5: 1,195 bytes, plus the longest
-// 31-byte story cue. Both the chat and repository stories make this request.
-const STOCK_CUE_BYTES: u32 = 1226;
 
 /// Engine overrides for the composition.
 pub const ENGINE_OVERRIDES: [(&str, u32); 22] = [
@@ -201,13 +202,13 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
         value["engine"].as_object_mut().expect("engine").remove(member);
     }
     edit(&mut value);
+    let (charters, _) = stock_counts::stock_counts();
+    value.jig_over_all([("people.amendment_bytes", stock_chat_payload())]);
     let figures = [
-        ("people.amendment_bytes", STOCK_CUE_BYTES),
         ("tasks.hold_bytes", 256),
         ("tasks.funders", 4),
         ("tasks.dependencies", 2),
-        // Stock charter words run through number 16.
-        ("tasks.charters", 16),
+        ("tasks.charters", u32::try_from(charters).expect("stock charter count")),
         ("notes.entries_per_scope", 2),
         ("notes.party_entries", 2),
         ("notes.recalled", 2),
@@ -223,9 +224,32 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
     settings::strip_models(&mut value);
     value
 }
+fn stock_chat_payload() -> u64 {
+    static BYTES: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *BYTES.get_or_init(|| {
+        let llm = jig_protocol_config::Llm { endpoints: Box::new([]), models: Box::new([]), providers: Box::new([]) };
+        let defaults = stock::defaults(&llm, 128);
+        let policy = &defaults.policies.get(&1).expect("stock policy 1").policy;
+        let owner = &policy.roles.iter().find(|role| role.number == 0).expect("stock owner role").authority;
+        let authority = jig_domain_core::authority_to_people(owner).expect("stock owner authority");
+        let authority_bytes = jig_domain_people::authority_bytes(&authority).expect("stock authority fits");
+        let story: serde_json::Value = serde_json::from_slice(crate::stories::A.llm).expect("story A scripts");
+        let cue_bytes = story["asked"]
+            .as_array()
+            .expect("chat scripts")
+            .iter()
+            .map(|script| skein_lib::len_u64(script["cue"].as_str().expect("chat cue").len()))
+            .max()
+            .expect("chat cues");
+        authority_bytes.checked_add(cue_bytes).expect("stock chat payload fits")
+    })
+}
+
 /// The chat stories' policy: seed projects on the world's policy 2, delegation depth 4, and the
 /// chat limits.
 pub fn chat_policy(value: &mut Configuration) {
+    let (_, executors) = stock_counts::stock_counts();
+    let executors = u32::try_from(executors).expect("stock executor count");
     for project in value["world_settings"]["policies"].as_array_mut().expect("world policies") {
         project["policy"]["ceiling"]["delegation"]["depth"] = 4.into();
         for role in project["policy"]["roles"].as_array_mut().expect("roles") {
@@ -235,13 +259,11 @@ pub fn chat_policy(value: &mut Configuration) {
     let figures = [
         ("core.policy_bytes", 8192_u32),
         ("authority.grants", 16),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("authority.executors", 22),
+        ("authority.executors", executors),
         ("authority.segments", 8),
         ("tasks.authority_grants", 15),
         ("tasks.authority_bytes", 75),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("tasks.executor_kinds", 22),
+        ("tasks.executor_kinds", executors),
         ("tasks.result_bytes", 128),
         ("notes.scopes", 32),
     ];

@@ -72,19 +72,23 @@ fn each_floor_refuses_one_below_the_stocks_need() {
         }
     }
     assert_eq!(run, (GOAL_CHARTER_BYTES, Setting::Charter(5)));
+    let executors = u64::try_from(defaults.rules.ceiling.delegation.kinds.len()).unwrap();
+    let charters = u64::try_from(defaults.charters.len()).unwrap();
     let current = settings::Current::new(defaults, &engine.limits.core, &[]);
+    let executor_words = format!("the stock's rules need {executors} executors");
+    let charter_words = format!("the stock offers {charters} charters");
     let rows: &[(&[u8], u64, Setting, &str)] = &[
         // Each policy authority includes the standing roles' charter executors.
-        (b"core.policy_bytes", 6487, Setting::Policy(1), "the stock's policy 1 needs 6487 bytes"),
+        (b"core.policy_bytes", 6551, Setting::Policy(1), "the stock's policy 1 needs 6551 bytes"),
         (b"core.run_bytes", run.0, run.1, ""),
         (b"authority.grants", 15, Setting::Rules, "the stock's rules need 15 grants"),
         // The standing charters, procedures, jobs and roles are delegation targets.
-        (b"authority.executors", 22, Setting::Rules, "the stock's rules need 22 executors"),
+        (b"authority.executors", executors, Setting::Rules, &executor_words),
         (b"authority.segments", 1, Setting::Rules, "the stock's rules need 1 segment"),
         (b"authority.segment_bytes", 5, Setting::Rules, "the stock's rules need 5 bytes"),
         (b"authority.roles", 4, Setting::Policy(1), "the stock's policy 1 needs 4 roles"),
         (b"authority.projects", 1, Setting::Policy(1), "the stock offers 1 policy"),
-        (b"tasks.charters", 12, Setting::Charter(1), "the stock offers 12 charters"),
+        (b"tasks.charters", charters, Setting::Charter(1), &charter_words),
         (b"core.templates", 7, Setting::Template(1), "the stock offers 7 templates"),
         (b"documents.text_bytes", 17, Setting::Template(4), "the stock's template 4 needs 17 bytes"),
         (b"tasks.grace_ms", 5000, Setting::Template(1), "the stock's template 1 needs 5000 ms of grace"),
@@ -167,7 +171,7 @@ fn a_stock_policy_past_its_limit_is_refused_while_naming_files() {
     // The ceiling and standing roles include the prepare job.
     assert_eq!(
         crate::startup::lines(&found).as_ref(),
-        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6487 bytes; raise it in engine.limits.overrides\n"
+        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6551 bytes; raise it in engine.limits.overrides\n"
     );
 }
 
@@ -407,8 +411,8 @@ fn a_standard_document_admits_stock_policy_one_without_seeding_a_project() {
     let policy = defaults.policies.get(&1).unwrap();
     let snapshot = jig_domain_core::policy_snapshot(&policy.policy, &policy.permissions, &policy.templates).unwrap();
     let bytes = jig_domain_people::policy_bytes(&snapshot).unwrap();
-    assert_eq!(bytes, 6487);
-    assert_eq!(policy.policy.ceiling.delegation.kinds.len(), 22);
+    assert_eq!(bytes, 6551);
+    assert_eq!(policy.policy.ceiling.delegation.kinds, defaults.rules.ceiling.delegation.kinds);
     assert!(bytes <= engine.limits.core.policy_bytes, "snapshot {bytes}, limit {}", engine.limits.core.policy_bytes);
     assert_eq!(
         jig_domain_authority::policy_refusal(&defaults.rules, &engine.limits.core.authority, &policy.policy),

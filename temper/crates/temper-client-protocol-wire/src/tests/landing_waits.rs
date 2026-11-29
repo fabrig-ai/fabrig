@@ -5,6 +5,7 @@ use skein_codec::{
     schema::{self, Schema},
 };
 use skein_lib::{Buffer, List};
+use w::Record;
 
 #[test]
 fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {
@@ -100,6 +101,50 @@ fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {
     list.refused = List::with_capacity(0);
     list.refused_more = 0;
     assert_eq!(crate::decode_landings_panel(answer.as_slice(), &w::CEILINGS), Some(list));
+}
+
+#[test]
+fn the_previous_project_landing_wire_reads_default_copy_bounds() {
+    let mut before = Buffer::with_capacity(u32::try_from(CLIENT_SCHEMA.len()).expect("counted schema"));
+    for line in CLIENT_SCHEMA.lines() {
+        if line.starts_with("record ProjectLanding {") {
+            let (fields, _) = line.split_once(" copy_idle_ask_seconds:").expect("copy bounds are a defaulted tail");
+            before.put(fields.as_bytes()).expect("old landing fields");
+            before.put(b" }\n").expect("old record end");
+        } else {
+            before.put(line.as_bytes()).expect("same record");
+            before.put(b"\n").expect("same record end");
+        }
+    }
+    let old = schema::parse(before.as_slice()).expect("old landing wire");
+    let current = schema::parse(CLIENT_SCHEMA.as_bytes()).unwrap();
+    let mut value = w::ProjectLanding {
+        by: w::SettingsLandingWay::Turn,
+        batch: 1,
+        combine_main: w::SettingsCombine::Merge,
+        combine_other: w::SettingsCombine::Squash,
+        merge_job: None,
+        close_job: None,
+        landing_attempts: 3,
+        check_timeout_ms: None,
+        gate_retries: 2,
+        gate_timeout_ms: 3_600_000,
+        tier_retries: 2,
+        verification_bound_ms: 7_200_000,
+        wait: w::SettingsLandingWait::Cleared,
+        repairs: None,
+        flakes: None,
+        hook_timeout_max_seconds: 3_600,
+        temper_dir_sign_off: false,
+        copy_idle_ask_seconds: 3_600,
+        live_copies_per_person: 1_024,
+    };
+    let bytes = value.encode(&w::CEILINGS).unwrap();
+    let read = from_previous(b"ProjectLanding", &old, &current, &bytes);
+    value.copy_idle_ask_seconds = 259_200;
+    value.live_copies_per_person = 16;
+    let decoded = w::ProjectLanding::decode(&w::CEILINGS, &mut skein_lib::Reader::new(read.as_slice())).unwrap();
+    assert_eq!(decoded, value);
 }
 
 fn from_previous(root: &[u8], old: &Schema, current: &Schema, bytes: &[u8]) -> Buffer {

@@ -145,7 +145,7 @@ pub(super) fn ended(world: &mut World, job: &host::JobAssignment) {
 }
 
 pub(super) fn initial_head(world: &mut World, job: &host::JobAssignment, own: &[u8], tip: u64) -> u64 {
-    assert_eq!(job.kind.0, 5);
+    assert_eq!(job.kind.0, temper_engine_domain_forge::HEAD_KIND);
     let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, tip, None, Box::new([]), b"prepared")
         .expect("prepared tree");
     world.job_push(CHANNEL, job, own, head, 1);
@@ -312,7 +312,7 @@ fn a_prepared_goals_queue_update_merges_into_the_source_and_prepares_again() {
     world.job_push(CHANNEL, &update, &source, merged, 1);
     ended(&mut world, &update);
     let again = next_job(&mut world);
-    assert_eq!(again.kind.0, 5);
+    assert_eq!(again.kind.0, temper_engine_domain_forge::HEAD_KIND);
     let row = change_row(&world, task);
     assert_eq!(
         (row.change.last_head, row.source_head, row.prepared_base),

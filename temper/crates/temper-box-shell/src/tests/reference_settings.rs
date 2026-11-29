@@ -8,6 +8,7 @@ use skein_lib::{Duration, List, bytes};
 
 #[path = "../../../../testing/reference_settings.rs"]
 mod reference;
+use super::stock_counts;
 
 const COORDINATOR: u32 = 5;
 const CODER: u32 = 2;
@@ -384,9 +385,10 @@ fn check_reference_delegation(mut engine: jig_protocol_config::Engine) {
     jig_protocol_config::pass(&mut engine, stock).expect("stock settings");
     let config = jig_protocol_config::core(&engine, [0; 16], 1);
     let limits = &engine.limits.core;
-    // The stock fits twenty-two executor places; the reference replaces its delegation.
-    assert!(limits.tasks.executor_kinds >= 22);
-    assert!(limits.authority.executors >= 22);
+    // The stock leaves one executor place for a deployment charter.
+    let (_, executors) = stock_counts::stock_counts();
+    assert!(u64::from(limits.tasks.executor_kinds) > executors);
+    assert!(u64::from(limits.authority.executors) > executors);
     let current = settings::Current::new(config.defaults, limits, &[]);
     let charters = reference_charters();
     assert_eq!(charters.len(), 2);
@@ -523,7 +525,8 @@ fn the_stock_settings_document_decodes_in_every_client() {
     use jig_domain_core::{reads, settings};
     let engine = reference_engine(false);
     let stock = temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    assert_eq!(stock.rules.ceiling.delegation.kinds.len(), 22);
+    let (_, executors) = stock_counts::stock_counts();
+    assert_eq!(skein_lib::len_u64(stock.rules.ceiling.delegation.kinds.len()), executors);
     let source = reads::SettingDocument {
         project: None,
         overlay: None,
@@ -552,11 +555,11 @@ fn the_stock_settings_document_decodes_in_every_client() {
         let restored = jig_client_protocol_link::translate::settings::restore_setting_document(&decoded, &link)
             .unwrap_or_else(|why| panic!("{name} restores stock settings: {why:?}"));
         let Some(jig_client::contract::SettingValue::Rules(rules)) = restored.value else { panic!("stock rules") };
-        assert_eq!(rules.ceiling.delegation.kinds.len(), 22, "{name}");
+        assert_eq!(u64::from(rules.ceiling.delegation.kinds.len()), executors, "{name}");
         for form in [temper_client_tools::limits::form(), settings_form::Limits::standard()] {
             let restored = settings_form::wire::restore_setting_document(&decoded, &form).expect("settings form");
             let Some(SettingValue::Rules(rules)) = restored.value else { panic!("form rules") };
-            assert_eq!(rules.ceiling.delegation.kinds.len(), 22);
+            assert_eq!(u64::from(rules.ceiling.delegation.kinds.len()), executors);
         }
     }
 }

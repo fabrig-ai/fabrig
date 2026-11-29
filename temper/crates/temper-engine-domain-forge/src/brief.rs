@@ -1413,6 +1413,7 @@ fn pull_mode(state: &change::State, clean: &[[u8; 32]]) -> PullMode {
         | change::State::Ready { .. }
         | change::State::Preparing { .. }
         | change::State::Updating { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }

@@ -613,3 +613,141 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
         }
     }
 }
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "one seeded record of interleaved copy acts and their invariants")]
+fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
+    use crate::domain::copy_repair::{accept, validate};
+    use crate::{
+        CopyChange, CopyDue, CopyOffer, CopyOfferState, CopyRecord, CopyRepair, Event, FinishHook, HandedOffer,
+        LandRefusal,
+    };
+    use skein_lib::Queue;
+    use temper_engine_domain_forge_change as c;
+    use temper_protocol_worker_wire::v1::{self as wire, Record as _};
+    use tests::fixtures::{CHANGE, HEAD, adopted_domain, opening_row};
+
+    const HOLDER: u64 = 8;
+    const CHILD: u64 = 93;
+    let env = tests::env();
+    for seed in 0..32 {
+        let mut rng = Rng::new(seed);
+        let mut d = adopted_domain();
+        let mut row = opening_row();
+        row.opened_source =
+            Some(crate::ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: Some(HEAD), finish: None });
+        row.change = c::hold_copy(row.change, HOLDER, HEAD, b"Checks failed", env.wall).change;
+        let tag = crate::tag(row.repository.forge, row.repository.repository);
+        let mut copy = CopyRecord::new(HOLDER, tag, HEAD);
+        copy.change = Some(CopyChange { task: CHANGE, offer: 1, commit: Some(HEAD), landed: false, onto: None });
+        copy.due = Some(CopyDue::Repair { change: CHANGE, head: HEAD });
+        d.copies.insert(HOLDER, copy).unwrap();
+        d.changes.insert(CHANGE, row).unwrap();
+        let mut head = HEAD;
+        let mut selected = None;
+        let mut leased = None;
+        for step in 2_u32..64 {
+            let row = d.change(CHANGE).unwrap();
+            let mut out = Queue::uncapped();
+            match rng.below(6) {
+                0 | 1 if leased.is_none() => {
+                    let why: &[u8] = if rng.chance(500) { b"Checks failed" } else { b"Review requested changes" };
+                    let refusal = c::hold_copy(row.change.clone(), HOLDER, head, why, env.wall);
+                    assert_eq!(refusal.decision, c::Decision::Hold(c::Cause::Copy { holder: HOLDER }));
+                    d.changes.get_mut(&CHANGE).unwrap().change = refusal.change;
+                }
+                2 => {
+                    tests::outputs(
+                        &mut d,
+                        Event::ReleaseChange {
+                            task: CHANGE,
+                            release: Some(crate::TaskRelease {
+                                revision: u64::from(step),
+                                at: env.wall,
+                                measure: false,
+                            }),
+                        },
+                    );
+                }
+                3 => {
+                    let from = if rng.chance(750) { head } else { [0; 32] };
+                    let next = [u8::try_from(step + 64).unwrap(); 32];
+                    let offer = CopyOffer {
+                        number: step,
+                        commit: next,
+                        base: HEAD,
+                        finish: FinishHook::None,
+                        title: Box::new([]),
+                        body: Box::new([]),
+                        state: CopyOfferState::Standing,
+                        repairs: Some(CopyRepair { change: CHANGE, head: from }),
+                    };
+                    d.copies.get_mut(&HOLDER).unwrap().offer = Some(offer.clone());
+                    selected = Some((from, HandedOffer { holder: HOLDER, repository: tag, offer }));
+                }
+                4 => {
+                    if let Some((from, offer)) = &selected {
+                        let mut in_repair = false;
+                        if let c::State::WaitingCopy { .. } = &row.change.state {
+                            in_repair = true;
+                        }
+                        if let c::State::Held { hold, .. } = &row.change.state {
+                            in_repair = hold.cause == (c::Cause::Copy { holder: HOLDER });
+                        }
+                        match validate(&d, offer, CHANGE) {
+                            Ok(update) => {
+                                assert!(in_repair && leased.is_none() && *from == head, "seed {seed} step {step}");
+                                assert_eq!(update.head, head);
+                                leased = Some((update.head, update.commit));
+                                accept(&mut d, &env, CHANGE, update, &mut out);
+                                d.changes.get_mut(&CHANGE).unwrap().delegate = Some((CHILD, c::Delegate::Finish));
+                            }
+                            Err(why) => assert_eq!(
+                                why,
+                                if in_repair && *from == head && leased.is_some() {
+                                    LandRefusal::Busy { change: CHANGE }
+                                } else {
+                                    LandRefusal::HeadMoved { change: CHANGE }
+                                }
+                            ),
+                        }
+                    }
+                }
+                5 => {
+                    if let Some((from, commit)) = leased.take() {
+                        assert_eq!(from, head);
+                        let result = wire::FinishAnswer::Passed(wire::Pushed { commit: Some(commit) })
+                            .encode(&wire::CEILINGS)
+                            .unwrap();
+                        tests::outputs(
+                            &mut d,
+                            Event::DelegateResult {
+                                task: CHANGE,
+                                child: CHILD,
+                                ended_at: None,
+                                status: c::Status::Passed,
+                                no_change: false,
+                                flake: false,
+                                no_test: false,
+                                failed: false,
+                                lost: false,
+                                cancelled: false,
+                                words: result,
+                            },
+                        );
+                        head = commit;
+                    }
+                }
+                _ => {}
+            }
+            let row = d.change(CHANGE).unwrap();
+            assert_eq!(row.change.last_head, Some(head), "seed {seed} step {step}");
+            let pin = match &row.copy_update {
+                Some(update) => Some((update.head, update.commit)),
+                None => None,
+            };
+            assert_eq!(pin, leased);
+            assert_eq!(row.change.repairs, 0);
+        }
+    }
+}

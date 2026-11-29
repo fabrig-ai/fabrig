@@ -100,6 +100,8 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         | Done::Rejected
         | Done::Results { .. }
         | Done::Paths { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }

@@ -224,6 +224,8 @@ pub enum Link {
 /// (jig's `protocol/channel/owners.md`, 1.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Parts {
+    /// Outcomes for a copy's own record, rather than jig's saved-start resources.
+    pub copy: Option<Box<forge::CopyWork>>,
     /// Full set of repository tags with saved work after this terminal, when the worker made
     /// a save; absent preserves the previous set.
     pub saved: Option<Box<[u64]>>,
@@ -234,20 +236,25 @@ pub struct Parts {
 }
 
 impl Parts {
-    /// Both of the answer's variable-length application parts fit their owners' limits.
+    /// The answer's variable-length application parts fit their owners' limits.
     #[must_use]
     pub fn within(&self, saved: u32, pushed: u32) -> bool {
         let saved = match &self.saved {
             Some(tags) => tags.len() <= skein_lib::usize_of(saved),
             None => true,
         };
-        saved && self.pushed.len() <= skein_lib::usize_of(pushed)
+        let repositories = skein_lib::usize_of(pushed);
+        let copy = match &self.copy {
+            Some(work) => work.saved.len() <= repositories && work.replayed.len() <= repositories,
+            None => true,
+        };
+        saved && self.pushed.len() <= repositories && copy
     }
 
     /// A record that carries no application part.
     #[must_use]
     pub fn none() -> Parts {
-        Parts { saved: None, pushed: Box::new([]), preparation: None }
+        Parts { copy: None, saved: None, pushed: Box::new([]), preparation: None }
     }
 }
 
@@ -446,6 +453,7 @@ pub struct TrialRow {
 pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
+    LandOffer(forge::LandOffer),
     StartWork(Box<StartWork>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),
@@ -508,6 +516,9 @@ pub const TRIALS_SUBJECT: u64 = temper_engine_domain_trials::TRIALS_SUBJECT;
 /// Forge reads through party authorization (temper/docs/design/client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRead {
+    Copy {
+        task: u64,
+    },
     /// The service supplies rows after the root authorizes the read and counts held bytes.
     Limits {
         after: Option<Box<[u8]>>,
@@ -553,6 +564,7 @@ pub enum ForgeRead {
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
+    Copy(Option<Box<forge::CopyView>>),
     Limits {
         after: Option<Box<[u8]>>,
         held: u64,

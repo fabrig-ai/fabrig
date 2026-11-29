@@ -101,6 +101,7 @@ pub enum Command {
         commit: git::Commit,
     },
     Clean,
+    Copy(crate::copies::Command),
     Merge {
         theirs: git::Commit,
     },
@@ -121,6 +122,11 @@ pub enum Command {
     },
     GoalTree {
         commit: git::Commit,
+    },
+    Tracked {
+        commit: git::Commit,
+        /// None reads the run's staged paths; Some then reads the work tree against the worker's index.
+        staged: Option<Box<[Box<[u8]>]>>,
     },
     WriteTree,
     CommitTree {
@@ -165,15 +171,19 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::Counts { at, .. }
         | git::Op::Create { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Replay { at, .. }
+        | git::Op::FinishHook { at, .. }
         | git::Op::Look { at, .. }
         | git::Op::DiffPaths { at, .. }
+        | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::ProjectHead { at, .. }
         | git::Op::Commit { at, .. }
-        | git::Op::Push { at, .. } => at.git.as_deref(),
+        | git::Op::Push { at, .. }
+        | git::Op::PushLeased { at, .. } => at.git.as_deref(),
     }
 }
 
@@ -204,10 +214,14 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Replay { .. }
+            | git::Op::FinishHook { .. }
             | git::Op::Merge { .. }
             | git::Op::Message { .. }
             | git::Op::ProjectHead { .. }
-            | git::Op::Commit { .. } => unreachable!("ancestry is part of a push"),
+            | git::Op::Commit { .. }
+            | git::Op::Tracked { .. }
+            | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
         },
         Command::Reds(_)
         | Command::SnapshotHead
@@ -224,6 +238,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::DeleteCounts
         | Command::Version
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -232,6 +247,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::Add
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
+        | Command::Tracked { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::MergeBases { .. }
@@ -327,10 +343,12 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::UpdateRef { .. } | Command::UpdateCounts { .. } | Command::DeleteCounts => b"update-ref",
         Command::Create { .. } | Command::Push { .. } => b"push",
         Command::CheckOut { .. } => b"checkout",
+        Command::Copy(command) => command.subject(),
         Command::Clean => b"clean",
         Command::Merge { .. } => b"merge",
         Command::DiffPaths { .. } => b"diff-tree",
         Command::GoalTree { .. } => b"ls-tree",
+        Command::Tracked { .. } => b"diff",
         Command::Unmerged => b"diff-files",
         Command::UpdateIndex { .. } => b"update-index",
         Command::Add => b"add",
@@ -382,14 +400,18 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::Point { at, .. }
         | git::Op::Create { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Replay { at, .. }
+        | git::Op::FinishHook { at, .. }
         | git::Op::DiffPaths { at, .. }
+        | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::ProjectHead { at, .. }
         | git::Op::Commit { at, .. }
-        | git::Op::Push { at, .. } => at,
+        | git::Op::Push { at, .. }
+        | git::Op::PushLeased { at, .. } => at,
     };
     arguments_at(command, Some(&git_dir(at)), Some(&place(at)))
 }
@@ -398,6 +420,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
 #[must_use]
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
     let extra = match command {
+        Command::Copy(crate::copies::Command::Replay { .. }) => 14,
         Command::BringsList { bases, .. } => u32::try_from(bases.len()).expect("bounded merge-base stdout"),
         Command::Reds(_)
         | Command::CountObjects { .. }
@@ -420,6 +443,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::FetchCounts { .. }
         | Command::Create { .. }
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -429,6 +453,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
+        | Command::Tracked { .. }
         | Command::WriteTree
         | Command::Project(_)
         | Command::CommitTree { .. }
@@ -441,8 +466,11 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
     for setting in SETTINGS {
         words(&mut out, &[b"-c", setting]);
     }
-    if let Command::CheckOut { .. } | Command::Merge { .. } | Command::MergeHistory { .. } | Command::Repack { .. } =
-        command
+    if let Command::CheckOut { .. }
+    | Command::Copy(crate::copies::Command::Replay { .. } | crate::copies::Command::Abort { .. })
+    | Command::Merge { .. }
+    | Command::MergeHistory { .. }
+    | Command::Repack { .. } = command
     {
         words(&mut out, &[b"-c", b"remote.origin.promisor=true"]);
     }
@@ -538,6 +566,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         }
         Command::CheckOut { commit } => words(&mut out, &[b"checkout", b"--force", b"--detach", &hex(*commit)]),
         Command::Clean => words(&mut out, &[b"clean", b"-ffdxq"]),
+        Command::Copy(command) => command.arguments(&mut out),
         Command::Merge { theirs } => words(&mut out, &[b"merge", b"--no-commit", b"--no-ff", b"--", &hex(*theirs)]),
         Command::MergeHistory { theirs } => words(
             &mut out,
@@ -567,6 +596,24 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         ),
         Command::GoalTree { commit } => {
             words(&mut out, &[b"ls-tree", b"-r", b"-t", b"-l", b"-z", &hex(*commit), b"--", b".goal/"]);
+        }
+        Command::Tracked { commit, staged } => {
+            words(
+                &mut out,
+                &[
+                    b"diff",
+                    b"--name-only",
+                    b"--no-renames",
+                    b"--no-ext-diff",
+                    b"--no-textconv",
+                    b"--ignore-submodules=none",
+                    b"-z",
+                ],
+            );
+            if staged.is_none() {
+                push(&mut out, b"--cached");
+            }
+            words(&mut out, &[&hex(*commit), b"--"]);
         }
         Command::Unmerged => words(&mut out, &[b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"]),
         Command::UpdateIndex { .. } => words(&mut out, &[b"update-index", b"--add", b"--remove", b"-z", b"--stdin"]),
@@ -615,6 +662,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
 pub fn environment(home: &[u8], kind: Option<git::Kind>, identity: Option<&Identity>) -> Box<[Box<[u8]>]> {
     environment_for(home, kind, identity, true, None)
 }
+#[expect(clippy::too_many_lines, reason = "git environments are a single table of allowed credentials and variables")]
 pub(crate) fn environment_for(
     home: &[u8],
     kind: Option<git::Kind>,
@@ -631,6 +679,7 @@ pub(crate) fn environment_for(
             | git::Kind::Commit
             | git::Kind::Push
             | git::Kind::CheckOut
+            | git::Kind::Replay
             | git::Kind::Merge,
         ) => identity,
         None
@@ -641,6 +690,7 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::Look
+            | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message
             | git::Kind::Brings
@@ -687,6 +737,7 @@ pub(crate) fn environment_for(
             | git::Kind::Create
             | git::Kind::Push
             | git::Kind::CheckOut
+            | git::Kind::Replay
             | git::Kind::Merge,
         ) => {
             if let Some(identity) = identity
@@ -710,6 +761,7 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::Look
+            | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message
             | git::Kind::Brings

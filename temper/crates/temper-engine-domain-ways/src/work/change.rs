@@ -25,29 +25,43 @@ pub fn read(
     producing_llm: Option<tasks::LlmChoice>,
     reviewer: u32,
 ) -> Option<RecordedChange> {
+    read_for(core, context, context.task, text, producing_llm, reviewer)
+}
+
+/// An offer uses the holder's recorded way for its charter references, but
+/// resolves its models within the authority of the new change.
+#[must_use]
+pub fn read_for(
+    core: &Core,
+    context: &tasks::RunContext,
+    policy_task: u64,
+    text: &[u8],
+    producing_llm: Option<tasks::LlmChoice>,
+    reviewer: u32,
+) -> Option<RecordedChange> {
     let raw = dir::read_change(text).ok()?;
     let route = match raw.questions {
         dir::Questions::None => forge_change::Route::None,
         dir::Questions::Up => forge_change::Route::Up,
     };
     let producer = match raw.producer {
-        Some(producer) => Some(charter(core, context.task, producer)?),
+        Some(producer) => Some(charter(core, policy_task, producer)?),
         None => None,
     };
     let producing_llm = match producing_llm {
         Some(choice) => Some(choice),
         None => match &producer {
-            Some(charter) => choice(core, context, charter, raw.producer_llm.as_ref()),
+            Some(charter) => choice(core, context, policy_task, charter, raw.producer_llm.as_ref()),
             None => None,
         },
     };
     let mut gates = List::with_capacity(u32::try_from(raw.gates.len()).ok()?);
     let reviewer = core.charter(reviewer);
-    let set = charter_set(core, context);
+    let set = charter_set(core, context, policy_task);
     for gate in raw.gates {
         let charter =
-            gate_charter(core, context.task, reviewer, set, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
-        let llm = choice(core, context, &charter, gate.llm.as_ref());
+            gate_charter(core, policy_task, reviewer, set, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
+        let llm = choice(core, context, policy_task, &charter, gate.llm.as_ref());
         gates
             .push(WayGate {
                 name: gate.name,
@@ -87,6 +101,7 @@ pub fn read(
 fn choice(
     core: &Core,
     context: &tasks::RunContext,
+    policy_task: u64,
     charter: &WayCharter,
     named: Option<&dir::WayLlm>,
 ) -> Option<tasks::LlmChoice> {
@@ -94,15 +109,20 @@ fn choice(
     let number = match charter {
         WayCharter::Deployment(number) => *number,
         WayCharter::Project(_) | WayCharter::Composed { .. } => {
-            core.charter_named(settings(core, context, charter)?)?
+            core.charter_named(settings(core, context, policy_task, charter)?)?
         }
     };
     let charter = core.charter(number)?;
     super::models::recipe_choice(&core.tasks, &core.settings.models, charter, context.authority.models, named).0
 }
 
-fn settings<'a>(core: &'a Core, context: &tasks::RunContext, charter: &WayCharter) -> Option<&'a [u8]> {
-    let set = charter_set(core, context)?;
+fn settings<'a>(
+    core: &'a Core,
+    context: &tasks::RunContext,
+    policy_task: u64,
+    charter: &WayCharter,
+) -> Option<&'a [u8]> {
+    let set = charter_set(core, context, policy_task)?;
     match charter {
         WayCharter::Deployment(_) => None,
         WayCharter::Composed { way, recipe } => Some(&set.composed_named(way, recipe)?.settings),
@@ -110,8 +130,8 @@ fn settings<'a>(core: &'a Core, context: &tasks::RunContext, charter: &WayCharte
     }
 }
 
-fn charter_set<'a>(core: &'a Core, context: &tasks::RunContext) -> Option<&'a ProjectCharters> {
-    let revision = core.tasks.work_charters(context.task).unwrap_or(core.project_charters(context.project));
+fn charter_set<'a>(core: &'a Core, context: &tasks::RunContext, policy_task: u64) -> Option<&'a ProjectCharters> {
+    let revision = core.tasks.work_charters(policy_task).unwrap_or(core.project_charters(context.project));
     core.project_charter_set(context.project, revision)
 }
 
@@ -236,9 +256,10 @@ pub fn delegate(
                 None
             }
         }
-        forge_change::Delegate::Merge { .. } | forge_change::Delegate::Close | forge_change::Delegate::Head { .. } => {
-            None
-        }
+        forge_change::Delegate::Merge { .. }
+        | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Finish => None,
     }
 }
 

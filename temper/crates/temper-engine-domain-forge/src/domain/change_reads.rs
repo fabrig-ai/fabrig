@@ -45,6 +45,7 @@ fn recovery(state: &change::State) -> Recovery {
         | State::Updating { .. }
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
+        | State::WaitingCopy { .. }
         | State::Repairing { .. }
         | State::Landing { .. }
         | State::Landed { .. }

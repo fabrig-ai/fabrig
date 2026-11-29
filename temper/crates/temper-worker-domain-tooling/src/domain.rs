@@ -5,7 +5,9 @@ use jig_domain_link::{JobBound, JobKind};
 use skein_lib::bytes::copy_of;
 use skein_lib::{Duration, Env, List, Map, Queue, Token, Writer};
 
-use crate::{End, Event, Exit, Hooks, Invalid, Kind, Limits, Request, Spec, hook_path, valid};
+use crate::{
+    End, Event, Exit, FINISH_HOOK, FINISH_KIND, Hooks, Invalid, Kind, Limits, Request, Spec, hook_path, valid,
+};
 
 /// The capability's entries and jobs in flight, keyed by the parent's owner.
 #[derive(Debug)]
@@ -107,6 +109,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         | Event::Written { owner, .. }
         | Event::Spawned { owner }
         | Event::Exited { owner, .. }
+        | Event::CheckExited { owner, .. }
         | Event::TimeCut { owner, .. }
         | Event::Read { owner, .. }
         | Event::Gone { owner } => *owner,
@@ -120,6 +123,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         | Event::Written { .. }
         | Event::Spawned { .. }
         | Event::Exited { .. }
+        | Event::CheckExited { .. }
         | Event::TimeCut { .. }
         | Event::Read { .. }
         | Event::Gone { .. }) => {
@@ -202,6 +206,26 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         refuse(run.owner, b"command path bound", out);
         return;
     };
+    if run.kind == FINISH_KIND {
+        if run.spec.command.as_ref() != FINISH_HOOK || run.spec.hooks.fallback.is_some() {
+            refuse(run.owner, b"finish hook path", out);
+            return;
+        }
+        start_check(domain, env, run, kind.clone(), program, out);
+        return;
+    }
+    start_command(domain, env, run, kind.clone(), program, out);
+}
+
+fn start_command(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    run: Run,
+    kind: Kind,
+    program: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
+    let limits = &env.limits;
     let mut hooks = run.spec.hooks;
     if let Some(fallback) = &mut hooks.fallback
         && !fallback.program.is_empty()
@@ -220,22 +244,44 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         refuse(run.owner, b"result path bound", out);
         return;
     }
+    let refusal_result = if run.spec.refusal { Some(run.spec.result.min(kind.bound.result)) } else { None };
     let job = Job {
-        kind: kind.clone(),
+        kind,
         directory: run.directory,
-        state: State::Writing {
-            program,
-            deadline: run.deadline,
-            refusal_result: if run.spec.refusal { Some(run.spec.result.min(kind.bound.result)) } else { None },
-            outdated: run.spec.outdated,
-            hooks,
-        },
+        state: State::Writing { program, deadline: run.deadline, refusal_result, outdated: run.spec.outdated, hooks },
         tail: Box::new([]),
         process_gone: false,
     };
     let prior = domain.jobs.insert(run.owner, job).expect("admission checked the jobs bound");
     assert!(prior.is_none(), "admission checked the owner is free");
     out.push(Request::Write { owner: run.owner, path: request_path, bytes: run.spec.request });
+}
+
+fn start_check(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    run: Run,
+    kind: Kind,
+    program: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
+    let directory = run.directory;
+    let job =
+        Job { kind, directory: directory.clone(), state: State::Spawning, tail: Box::new([]), process_gone: false };
+    domain.jobs.insert(run.owner, job).expect("admitted finish check");
+    out.push(Request::Spawn {
+        owner: run.owner,
+        args: Box::new([program.clone()]),
+        program,
+        env: Box::new([
+            (copy_of(b"PATH"), env.limits.path.clone()),
+            (copy_of(b"HOME"), directory.clone()),
+            (copy_of(b"LANG"), copy_of(b"C.UTF-8")),
+        ]),
+        dir: directory,
+        deadline: env.now.saturating_add(run.deadline),
+        hooks: run.spec.hooks,
+    });
 }
 
 fn advance(job: &mut Job, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
@@ -285,11 +331,10 @@ fn advance(job: &mut Job, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             | State::Ending
             | State::Stopped => {}
         },
-        Event::Exited { owner, exit, tail } => {
-            job.tail = bounded_tail(tail, env.limits.tail_bytes);
-            match job.state {
-                State::Spawning | State::Running => exited_job(job, env, owner, exit, out),
-                State::Preparing | State::Writing { .. } | State::Reading { .. } | State::Ending | State::Stopped => {}
+        Event::Exited { owner, exit, tail } => exit_received(job, env, owner, exit, tail, 0, out),
+        Event::CheckExited { owner, exit, tail, cut } => {
+            if job.kind.bound.kind == FINISH_KIND {
+                exit_received(job, env, owner, exit, tail, cut, out);
             }
         }
         Event::Read { owner, bytes } => match job.state {
@@ -385,7 +430,29 @@ fn written_job(job: &mut Job, env: &Env<Limits>, owner: Token, written: bool, ou
     }
 }
 
-fn exited_job(job: &mut Job, env: &Env<Limits>, owner: Token, exit: Exit, out: &mut Queue<Request>) {
+fn exit_received(
+    job: &mut Job,
+    env: &Env<Limits>,
+    owner: Token,
+    exit: Exit,
+    tail: Box<[u8]>,
+    cut: u64,
+    out: &mut Queue<Request>,
+) {
+    let dropped = skein_lib::len_u64(tail.len()).saturating_sub(u64::from(env.limits.tail_bytes));
+    job.tail = bounded_tail(tail, env.limits.tail_bytes);
+    match job.state {
+        State::Spawning | State::Running => exited_job(job, env, owner, exit, cut.saturating_add(dropped), out),
+        State::Preparing | State::Writing { .. } | State::Reading { .. } | State::Ending | State::Stopped => {}
+    }
+}
+
+fn exited_job(job: &mut Job, env: &Env<Limits>, owner: Token, exit: Exit, cut: u64, out: &mut Queue<Request>) {
+    if job.kind.bound.kind == FINISH_KIND && exit != Exit::Deadline {
+        job.state = State::Ending;
+        out.push(Request::Ended { owner, end: End::Checked { exit, tail: job.tail.clone(), cut } });
+        return;
+    }
     let end = match exit {
         Exit::Code(code @ (0 | 3)) => {
             let most = env.limits.file_bytes.min(job.kind.bound.result);

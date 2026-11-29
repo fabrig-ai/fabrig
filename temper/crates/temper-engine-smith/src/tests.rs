@@ -35,6 +35,7 @@ fn assignment() -> engine::Assignment {
         run: Box::new(engine::RunCharter {
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
+            conversation: false,
             sources: Box::new([Some(1)]),
             accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
             placement: jig_domain_fleet::PlacementConstraint {
@@ -343,6 +344,8 @@ fn delivering_assignment() -> engine::Assignment {
     let mut assignment = assignment();
     assignment.run.policy.modify = true;
     assignment.workspace.repositories = Box::new([engine::ForgeRepository {
+        copy: None,
+        expected: None,
         prefixes: Box::new([]),
         delivers: true,
         save: Some(b"temper/23/s23".as_slice().into()),
@@ -2089,6 +2092,14 @@ fn change_keeps_branch_repairs_producer_and_llm_together() {
         changes[0].llm.producer.as_ref().expect("producer choice").main,
         tasks::ModelEffort { model: 0, effort: Some(1), speed: None }
     );
+}
+
+#[test]
+fn a_named_copy_ref_reaches_the_engine_for_its_refusal() {
+    const BRANCH: &[u8] = b"temper/7/p7";
+    let call = decided(b"change", br#"{"words":"a","branch":"temper/7/p7"}"#).expect("the engine judges the prefix");
+    let engine::Tool::Change { changes } = call.tool else { panic!("change") };
+    assert_eq!(changes[0].branch, Some(engine::ChangeBranch::Named(BRANCH.into())));
 }
 
 #[test]
