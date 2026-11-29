@@ -2,7 +2,7 @@
 //! (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/change/drift.md, 1, and temper/docs/design/domain/forge/change/questions.md, 1, and temper/docs/design/domain/forge/branches.md, 1;
 //! temper/docs/design/domain/agent/tools.md;
 //! temper/docs/design/protocol/configuration/reference.md).
-use super::goal_branch::{branch_tip, forge_hold, goal_request, writer};
+use super::goal_branch::{GOAL_PLAN_LINE, assert_design_home, branch_tip, forge_hold, goal_request, writer};
 use super::goal_landing::{assert_goal_holds, ended, finish_run, land_into_goal, row, status};
 use super::*;
 use temper_engine_domain_forge_change::State;
@@ -246,12 +246,7 @@ fn a_goals_design_delivery_and_a_sibling_merge_reach_g_without_a_slot() {
         designers.as_ref(),
         &[forge_top::DesignWriter { task: goal.task, attempt: goal.attempt, rereading: false }]
     );
-    let home = goal
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-        .expect("design delivery section");
-    assert_eq!(home.body, engine::BriefBody::Text(b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.".as_slice().into()));
+    assert_design_home(&goal, GOAL_PLAN_LINE);
     let base = branch_tip(&mut world, &branch);
     deliver(&mut world, &goal, base, b"design.md");
     let merged = land_into_goal(&mut world, &goal, &branch, SIBLING_CALL, b"sibling");

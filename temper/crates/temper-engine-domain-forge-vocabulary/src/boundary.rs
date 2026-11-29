@@ -45,8 +45,8 @@ pub enum BriefSource {
     Request { item: BriefItem, head: BriefCommit, reviewed: BriefCommit },
     /// A pull request against its base at a pinned head.
     Pull { item: BriefItem, head: BriefCommit },
-    /// Why a task reads its project's adopted home without pushing.
-    Home { repository: skein_forge::api::Repository, design: bool, project_dot_goal: bool },
+    /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
+    Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal },
 }
 
 /// The connector's bounded section, or a failed gather.
