@@ -1429,7 +1429,7 @@ fn the_reviewer_keeps_the_coding_run_with_read_only_workspace_families() {
     let mut expected = defaults.charters.iter().find(|charter| charter.number == 2).unwrap().clone();
     expected.number = 4;
     expected.name = Some(b"reviewer".as_slice().into());
-    expected.policy.instructions = include_bytes!("../stock/review.txt").as_slice().into();
+    expected.policy.instructions = crate::stock::REVIEW_INSTRUCTIONS.as_bytes().into();
     expected.policy.modify = false;
     expected.policy.agents = false;
     expected.policy.tools = jig_domain_tasks::Tools(512);
@@ -2299,7 +2299,7 @@ fn stock_words_hold_no_placeholder_a_run_cannot_fill() {
         include_str!("../../../../docs/charters/stock/designer.md"),
         include_str!("../../../../docs/charters/stock/coordinator.md"),
         include_str!("../../../../docs/charters/stock/implementer.md"),
-        include_str!("../stock/review.txt"),
+        crate::stock::REVIEW_INSTRUCTIONS,
         include_str!("../stock/status.txt"),
         include_str!("../stock/trial.txt"),
     ] {

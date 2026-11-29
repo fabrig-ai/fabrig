@@ -5902,6 +5902,7 @@ dependencies = [
  "temper-config-shell",
  "temper-engine-domain-forge",
  "temper-engine-service",
+ "temper-engine-service-stock",
  "temper-engine-service-vocabulary",
  "temper-engine-shell",
  "temper-fake",
