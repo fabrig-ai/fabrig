@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xe8, 0xfa, 0x33, 0xcc, 0x0d, 0xa3, 0x14, 0x37, 0x35, 0x2d, 0x5a, 0x0c, 0xfa, 0x18, 0xae, 0x57, 0xdc, 0x93, 0xba,
-    0xff, 0x31, 0x64, 0xfa, 0x5e, 0x41, 0xd8, 0xd8, 0x58, 0xf9, 0xa9, 0x13, 0x8c,
+    0x89, 0x5e, 0xbc, 0x7b, 0xaa, 0x86, 0xa2, 0x84, 0xb3, 0x0d, 0x43, 0x8c, 0x00, 0xc4, 0xa0, 0xee, 0x84, 0xf5, 0xac,
+    0x1c, 0xc2, 0xd3, 0xc4, 0xe0, 0x4e, 0x6e, 0x06, 0xba, 0xfc, 0x8d, 0x91, 0x58,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -46286,6 +46286,7 @@ pub enum Unbounded {
     Standing,
     Behind(UnboundedBehind),
     OperatorHold,
+    Outage,
 }
 
 // Record: Unbounded.
@@ -46295,7 +46296,8 @@ impl Unbounded {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("UnboundedBehind"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -46329,6 +46331,7 @@ impl Record for Unbounded {
             Self::Standing => field::put(out, &[1], paths::UNBOUNDED_TAG),
             Self::Behind(value) => { field::put(out, &[2], paths::UNBOUNDED_TAG)?; value.write(limits, out) },
             Self::OperatorHold => field::put(out, &[3], paths::UNBOUNDED_TAG),
+            Self::Outage => field::put(out, &[4], paths::UNBOUNDED_TAG),
         }
     }
 
@@ -46339,7 +46342,8 @@ impl Record for Unbounded {
             1 => Ok(Self::Standing),
             2 => Ok(Self::Behind(UnboundedBehind::read(limits, reader)?)),
             3 => Ok(Self::OperatorHold),
-            4..=u8::MAX => Err(Problem { path: paths::UNBOUNDED_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Outage),
+            5..=u8::MAX => Err(Problem { path: paths::UNBOUNDED_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

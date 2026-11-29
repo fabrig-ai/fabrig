@@ -718,7 +718,7 @@ record WaitRun { value: TaskRunWait }
 enum WaitObject { entry: WaitEntry, question: WaitQuestion, task: WaitTask, resource: WaitResource, run: WaitRun, news: WaitNews, procedure: WaitProcedure }
 enum AtBound { hold, pass_up, overdue, give_up }
 record UnboundedBehind { task: u64 }
-enum Unbounded { no_deadline, standing, behind: UnboundedBehind, operator_hold }
+enum Unbounded { no_deadline, standing, behind: UnboundedBehind, operator_hold, outage }
 record WaitAtBound { at: u64 then: AtBound }
 record WaitNoBound { reason: Unbounded }
 enum WaitBound { at: WaitAtBound, none: WaitNoBound }
