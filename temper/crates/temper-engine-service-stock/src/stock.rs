@@ -1002,6 +1002,7 @@ pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Job(3),
     authority::Executor::Job(4),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+    authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Role(0),
     authority::Executor::Role(1),
     authority::Executor::Role(2),

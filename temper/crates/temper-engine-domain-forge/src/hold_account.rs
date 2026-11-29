@@ -1,10 +1,16 @@
 //! A change's drift and stall name the heads and the wait (domain/forge/change/stalls.md, 3).
-use super::super::{Domain, Env, Limits, List, append, commit_text, forge, forge_change as change, tasks};
+use crate as forge;
+use crate::routing::{append, topic_name};
+use crate::{Domain, Limits, commit_text};
 use alloc::boxed::Box;
+use jig_domain_tasks as tasks;
+use skein_lib::List;
+use temper_engine_domain_forge_change as change;
 
 // A judgement's fresh line is never part of the account it replays
 // (temper/docs/design/domain/forge/change/repairs-releases.md, 4).
-pub(in super::super) fn replay(judgement: change::Replay, account: &[u8], prior_rejection: &[u8]) -> Box<[u8]> {
+#[must_use]
+pub fn replay(judgement: change::Replay, account: &[u8], prior_rejection: &[u8]) -> Box<[u8]> {
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, b"not measured again: ");
     let original = match judgement {
@@ -56,7 +62,8 @@ fn rejection_account(mut words: &[u8]) -> Option<&[u8]> {
     None
 }
 
-pub(in super::super) fn questions_account(questions: Option<&change::Questions>, bound: u32) -> Box<[u8]> {
+#[must_use]
+pub fn questions_account(questions: Option<&change::Questions>, bound: u32) -> Box<[u8]> {
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     let bound = skein_lib::Decimal::of(u64::from(bound));
     append(&mut words, b"its questions are spent: ");
@@ -77,14 +84,15 @@ pub(in super::super) fn questions_account(questions: Option<&change::Questions>,
 }
 
 #[expect(clippy::too_many_lines, reason = "one hold account chooses among runner, repair and forge read evidence")]
-pub(in super::super) fn account(
+#[must_use]
+pub fn account(
     domain: &Domain,
-    env: &Env<Limits>,
+    limits: &Limits,
     task: u64,
     why: change::Cause,
     evidence: Option<&forge::ChangeEvidence>,
 ) -> Option<Box<[u8]>> {
-    let row = domain.forge.change(task)?;
+    let row = domain.change(task)?;
     if why == change::Cause::Runner
         && let Some(forge::RunnerCi::Held { words }) = &row.runner_ci
     {
@@ -108,20 +116,28 @@ pub(in super::super) fn account(
         }
         let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
         append(&mut words, b"taking ");
-        append(&mut words, &row.source.as_ref()?.branch);
+        append(&mut words, &row.opened_source.as_ref()?.branch);
         append(&mut words, b": waiting for forge");
         return Some(words.into_boxed());
     }
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
-    if why == change::Cause::BranchMoved {
-        let name = super::super::topic_name(
-            &forge::Topic::Landings { repository: row.repository, branch: row.branch.clone() },
-            &env.limits.forge,
-        )?;
+    if why == change::Cause::GoalBase {
+        let read = evidence?;
+        let branch = Box::from(row.writing_branch());
+        let name = topic_name(&forge::Topic::Landings { repository: row.repository, branch }, limits)?;
+        let goal = domain.hold(&name)?.task;
+        append(&mut words, b"the base's tip at ");
+        short_commit(&mut words, &read.base_tip);
+        append(&mut words, b" holds .goal/, which goal ");
+        append(&mut words, skein_lib::Decimal::of(goal).as_bytes());
+        append(&mut words, b"'s branch did not start from: the goal's plan stays on its branch, and its landing keeps the base's .goal/. Release it to land so.");
+    } else if why == change::Cause::BranchMoved {
+        let name =
+            topic_name(&forge::Topic::Landings { repository: row.repository, branch: row.branch.clone() }, limits)?;
         let mut expected = was.pinned_head().or(row.change.last_head).or(row.kept);
         let observed = match evidence {
             Some(read) => read.head,
-            None => match domain.forge.hold(&name) {
+            None => match domain.hold(&name) {
                 Some(hold) => match &hold.drift {
                     Some(forge::Drift {
                         change: forge::DriftChange::Branch { expected: before, observed }, ..
@@ -129,9 +145,9 @@ pub(in super::super) fn account(
                         expected = Some(*before);
                         *observed
                     }
-                    Some(_) | None => domain.forge.branch_head(&name),
+                    Some(_) | None => domain.branch_head(&name),
                 },
-                None => domain.forge.branch_head(&name),
+                None => domain.branch_head(&name),
             },
         };
         append(&mut words, b"its branch moved: expected ");
@@ -143,8 +159,8 @@ pub(in super::super) fn account(
             None => None,
         };
         let nearest = match order {
-            Some(order) => domain.forge.write_entry(&name, order),
-            None => domain.forge.nearest_write(&name),
+            Some(order) => domain.write_entry(&name, order),
+            None => domain.nearest_write(&name),
         };
         if let Some(entry) = nearest {
             last_write(&mut words, entry);
@@ -166,9 +182,8 @@ pub(in super::super) fn account(
         append(&mut words, b"no progress at ");
         append(&mut words, was.step_name());
         append(&mut words, b" for ");
-        let runner = runner_stalled(was, row, env);
-        let bound =
-            if runner { env.limits.forge.change_policy.runner_wait } else { env.limits.forge.change_policy.stall };
+        let runner = runner_stalled(was, row, limits);
+        let bound = if runner { limits.change_policy.runner_wait } else { limits.change_policy.stall };
         append(&mut words, skein_lib::Decimal::of(bound.as_nanos() / 60_000_000_000).as_bytes());
         append(&mut words, b" minutes: waiting for ");
         if runner {
@@ -180,7 +195,7 @@ pub(in super::super) fn account(
             waiting(&mut words, was, row);
         }
         if let change::State::Checking { .. } = was.as_ref() {
-            return Some(domain.forge.ci_stall_words(task, words.as_slice(), tasks::HOLD_ACCOUNT_BYTES));
+            return Some(domain.ci_stall_words(task, words.as_slice(), tasks::HOLD_ACCOUNT_BYTES));
         }
     } else {
         return None;
@@ -188,29 +203,30 @@ pub(in super::super) fn account(
     Some(forge::text::fit(words.as_slice(), skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES), b"..."))
 }
 
-fn runner_stalled(state: &change::State, row: &forge::ChangeRow, env: &Env<Limits>) -> bool {
+fn runner_stalled(state: &change::State, row: &forge::ChangeRow, limits: &Limits) -> bool {
     if let change::State::Checking { .. } = state
         && let Some(clock) = row.change.clock
     {
-        return clock.waited >= env.limits.forge.change_policy.runner_wait;
+        return clock.waited >= limits.change_policy.runner_wait;
     }
     false
 }
 
 /// Every change hold has an account even when the deciding neighbour gave none.
-pub(in super::super) fn fallback(domain: &Domain, env: &Env<Limits>, task: u64, why: change::Cause) -> Box<[u8]> {
+#[must_use]
+pub fn fallback(domain: &Domain, limits: &Limits, task: u64, why: change::Cause) -> Box<[u8]> {
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, fallback_reason(why));
-    if let Some(row) = domain.forge.change(task) {
+    if let Some(row) = domain.change(task) {
         if let change::State::Held { was, .. } = &row.change.state {
             append(&mut words, b"; change was ");
             append(&mut words, was.step_name());
         }
         if why == change::Cause::Resolutions || why == change::Cause::Updates {
             let (taken, bound) = if why == change::Cause::Resolutions {
-                (row.change.resolutions, env.limits.forge.change_policy.resolutions)
+                (row.change.resolutions, limits.change_policy.resolutions)
             } else {
-                (row.change.updates, env.limits.forge.change_policy.updates)
+                (row.change.updates, limits.change_policy.updates)
             };
             append(&mut words, b"; ");
             append(&mut words, skein_lib::Decimal::of(u64::from(taken)).as_bytes());
@@ -222,7 +238,8 @@ pub(in super::super) fn fallback(domain: &Domain, env: &Env<Limits>, task: u64, 
     words.into_boxed()
 }
 
-pub(in super::super) fn fallback_reason(why: change::Cause) -> &'static [u8] {
+#[must_use]
+pub fn fallback_reason(why: change::Cause) -> &'static [u8] {
     match why {
         change::Cause::Stalled => b"its forge wait exceeded the stall bound",
         change::Cause::Runner => b"CI's runner ran out of re-runs; the change wasn't judged",
@@ -240,6 +257,7 @@ pub(in super::super) fn fallback_reason(why: change::Cause) -> &'static [u8] {
             b"the close check refused the goal's branch; it checks again once the goal's branch or main moves"
         }
         change::Cause::Failed => b"its delegate or forge effect failed without an account",
+        change::Cause::GoalBase => b"the landing base gained .goal/; release it to land keeping the base's .goal/",
         change::Cause::RedStands => {
             b"its repair changed nothing and its red stands; release to ask a fresh repair, or cancel it"
         }
@@ -275,7 +293,7 @@ fn behind_words(words: &mut List<u8>, behind: forge::ReadBehind) {
     append(words, b": the read may be stale or another's write");
 }
 
-pub(super) fn last_write(words: &mut List<u8>, entry: &forge::Written) {
+pub fn last_write(words: &mut List<u8>, entry: &forge::Written) {
     use forge::writes::{Operation, Sender, WriteState};
     use skein_lib::Decimal;
     append(words, b"; temper's last write on it: ");

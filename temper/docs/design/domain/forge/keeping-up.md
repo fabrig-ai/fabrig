@@ -378,12 +378,16 @@ goals waited hours for their branches on 2026-11-19 and 20.
   a brief section's and a brief document's read
   (`change/repairs-briefs.md`, 1), a lost writer's read, its ancestry
   comparison and a written head's included (`branches.md`, 1 and 3), and a
-  landing gather's read (`../landing-turn.md`, 2). Each joins the line's
-  tail once the client refuses it `Busy` at its admission (skein's
+  landing gather's read (`../landing-turn.md`, 2), and the close's
+  pinned reads for a goal's plan, its listings of `.goal` and its
+  comparison (`goal-plan.md`, 6). Each joins the line's tail once the
+  client refuses it `Busy` at its admission (skein's
   `forge/client.md`, 5–6), once its wait after `Unavailable` or
   `Timeout` is over (5), or once its forge connects after
-  `NotConnected`. Its place is a number from one counter all these kinds
-  share, so arrival order holds across kinds. A change step's gather
+  `NotConnected`. The close's pinned reads join only on `Busy`; other
+  failures start the check again (`goal-plan.md`, 6). Its place is a
+  number from one counter all these kinds share, so arrival order holds
+  across kinds. A change step's gather
   keeps its own wait of a second, and an agent's read the host's backoff
   (both above): neither waits in the line.
 - **A freed call goes to the line first.** Once a call ends and its
@@ -408,9 +412,11 @@ goals waited hours for their branches on 2026-11-19 and 20.
   `forge.client.slow_ms`, set back once it is admitted. A deadline wakes
   the line and never jumps it: the line is asked from its head at the
   connector's next turn with room, as when a call ends. A goal branch's
-  making, a lost writer's read and a landing gather's read are retried
-  so for as long as they wait, holding nothing and failing for nothing,
-  as a read whose forge is away (5). A brief's read still waiting at its
+  making, a lost writer's read, a landing gather's read and the close's
+  pinned reads for a goal's plan are retried so for as long as they wait,
+  holding nothing and failing for nothing, as a read whose forge is away
+  (5). The close's reads still have its step's no-progress bound
+  (`branches-closer.md`, 1). A brief's read still waiting at its
   brief's deadline leaves the line, and its brief fails `the forge
   client is busy`, the words naming what it waited for
   (`change/repairs-briefs.md`, 1).

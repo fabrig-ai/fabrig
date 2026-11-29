@@ -63,6 +63,7 @@ pub(super) fn preparation_detail(
             },
             Some(repository),
         ),
+        PrepareStep::Head { repository, step } => (step.label(), Some(repository)),
         PrepareStep::Unkeep => (b"consume kept workspace", None),
         PrepareStep::CompareKept { repository } => (b"compare saved workspace", Some(repository)),
         PrepareStep::Reds { .. } | PrepareStep::Pack { .. } | PrepareStep::Mark | PrepareStep::Marked => {
@@ -147,6 +148,7 @@ pub(super) fn preparation_detail(
             | Start::Commit { .. }
             | Start::Saved { .. }
             | Start::Merge { .. }
+            | Start::Head { .. }
             | Start::Prepare { .. } => unreachable!("only a merged start refuses a head's conflict"),
         };
         let mut hex = Writer::new(hex_length(theirs));

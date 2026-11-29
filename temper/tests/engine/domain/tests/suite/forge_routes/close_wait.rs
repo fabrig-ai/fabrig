@@ -103,11 +103,16 @@ fn a_close_job_wait_survives_a_cold_restart() {
     let before = refused_close_wait(&mut world, job);
     // The close change's projection is durable by the time the job's wait is observed.
     assert_eq!(world.issue_write_times.len(), issue_writes + 1, "only the goal's issue projection is written");
+    // The waiting job also changes the goal's plan. Settle its throttled edit before the restart cut.
+    world.jump(world.env.limits.forge.issue_policy.interval);
+    assert_eq!(refused_close_wait(&mut world, job), before);
+    assert_eq!(world.issue_write_times.len(), issue_writes + 2, "the job's plan edit is written before restart");
+    let at_cut = world.issue_write_times.len();
     let snapshot = temper_engine_domain_world::oracle::Snapshot::new(&waiting_rows(&world, job), world.env.wall);
 
     world.restart_same();
     assert_eq!(refused_close_wait(&mut world, job), before);
-    assert_eq!(world.issue_write_times.len(), issue_writes + 1, "restart does not duplicate the projection");
+    assert_eq!(world.issue_write_times.len(), at_cut, "restart does not duplicate the projection");
     snapshot.compare_rows(&waiting_rows(&world, job)).unwrap_or_else(|finding| panic!("{finding}"));
 
     finish_with_covering_worker(world, goal, change, job);

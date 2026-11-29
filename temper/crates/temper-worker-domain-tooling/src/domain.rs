@@ -179,7 +179,7 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         refuse(run.owner, b"kind not entered", out);
         return;
     };
-    let own = run.kind == JobKind(1) && run.spec.command.is_empty();
+    let own = (run.kind == JobKind(1) || run.kind == crate::HEAD_KIND) && run.spec.command.is_empty();
     let limits = &env.limits;
     let why = if !within(&run.spec.request, limits.file_bytes) || !within(&run.spec.request, kind.bound.spec) {
         Some(b"request bound".as_slice())
@@ -314,7 +314,7 @@ fn advance(job: &mut Job, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             let end = if (code == 0 || code == 3) && within(&result, job.kind.bound.result) {
                 End::Finished { result, deliver: code == 0 && job.kind.delivers }
             } else {
-                End::Failed { detail: Box::from(b"own prepare result".as_slice()) }
+                End::Failed { detail: Box::from(b"built-in job result".as_slice()) }
             };
             job.state = State::Ending;
             out.push(Request::Ended { owner, end });

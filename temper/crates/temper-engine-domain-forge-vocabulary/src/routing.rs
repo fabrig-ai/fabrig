@@ -460,7 +460,7 @@ pub fn initial_change_title(parameters: &[tasks::Parameter]) -> Box<[u8]> {
     let mut title = None;
     for parameter in parameters {
         match parameter {
-            tasks::Parameter::Bytes { name: 3 | 19 | WAY_CHANGE, .. } => handed = true,
+            tasks::Parameter::Bytes { name: 3 | 19 | WAY_CHANGE | PREPARED_SOURCE, .. } => handed = true,
             tasks::Parameter::Bytes { name: 10, value } => title = Some(value.as_ref()),
             tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => {}
         }
@@ -539,6 +539,7 @@ pub fn repair_verdict(kind: forge_change::Delegate, code: u32) -> bool {
         forge_change::Delegate::Repair(forge_change::Repair::TemperDir { .. })
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
         | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. }
         | forge_change::Delegate::Resolve { .. }
@@ -575,7 +576,10 @@ pub fn own_hold(task: &tasks::TaskRecord) -> bool {
 }
 
 /// The retained change-recipe text on a task made in a way (temper/docs/design/domain/ways/README.md, 6).
-pub const WAY_CHANGE: u32 = 21;
+pub use crate::change_way::WAY_CHANGE;
+
+/// The held goal branch projected by a prepared landing (temper/docs/design/domain/forge/goal-plan.md, 4).
+pub const PREPARED_SOURCE: u32 = 22;
 
 /// The code-2 procedure's repository and landing parameters, shared by chat
 /// changes and deployment queue repairs (domain/agent/tools-change.md, 1).

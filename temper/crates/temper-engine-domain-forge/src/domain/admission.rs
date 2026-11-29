@@ -410,6 +410,10 @@ pub(super) fn read_failed(
         | StepStage::FollowCheck(_)
         | StepStage::TemperProbe
         | StepStage::TemperDir
+        | StepStage::PreparedSource
+        | StepStage::PreparedPaths
+        | StepStage::PreparedParents(_)
+        | StepStage::PreparedContains
         | StepStage::Paths => {
             return false;
         }

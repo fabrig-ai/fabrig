@@ -742,7 +742,11 @@ impl Domain {
             }
             let row = self.changes.get(task).ok_or(LandingRefusal::Repository)?;
             let repo = self.repositories.get(&row.repository).ok_or(LandingRefusal::Repository)?;
-            if repo.project != project || self.landing_of(row.task).is_some() || !row.asks.is_empty() {
+            if repo.project != project
+                || self.landing_of(row.task).is_some()
+                || !row.asks.is_empty()
+                || !crate::domain::temper_dir::member_checked(self, row)
+            {
                 return Err(LandingRefusal::Repository);
             }
             if let Some((repository, branch)) = &train {
@@ -963,6 +967,7 @@ pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
         && if let change::State::Ready { .. } = row.change.state { true } else { false }
         && row.asks.is_empty()
+        && crate::domain::temper_dir::member_checked(d, row)
         && d.landing_of(row.task).is_none()
         && !d.turn_approval_wait(row)
 }
@@ -997,7 +1002,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
     if repository.project != project {
         return false;
     }
-    if d.landing_of(task).is_some() || !row.asks.is_empty() {
+    if d.landing_of(task).is_some() || !row.asks.is_empty() || !crate::domain::temper_dir::member_checked(d, row) {
         return false;
     }
     match row.change.state {
@@ -6632,8 +6637,11 @@ pub(crate) fn hand_landed(
     out: &mut Queue<Request>,
 ) {
     let change = row.landing.members.get(usize::from(member)).expect("member").change;
-    let signed = match d.changes.get(&change) {
-        Some(row) => row.signed.clone(),
+    let signed = match d.changes.get(&change).cloned() {
+        Some(row) => {
+            crate::goal_plan::landed(d, &row);
+            row.signed
+        }
         None => Box::new([]),
     };
     crate::landing_log::landed(d, wall, prefix, change, signed, out);
@@ -6684,6 +6692,7 @@ pub(crate) fn end_row(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
             if crate::domain::landed_commit(&prior.state).is_none()
                 && crate::domain::landed_commit(&changed.change.state).is_some()
             {
+                crate::goal_plan::landed(d, &changed);
                 crate::domain::reds::landed(d, &env.limits, &changed, out);
             }
             crate::change_history::advanced(d, env.wall, &mut changed, &prior, out);

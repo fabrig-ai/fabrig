@@ -14,6 +14,7 @@ pub mod invocation;
 pub mod limits;
 mod operation;
 pub mod output;
+mod projection;
 pub mod reds;
 pub mod ring;
 pub mod sequence;
@@ -24,6 +25,7 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 pub mod tree_merge;
+mod tree_paths;
 
 pub use boundary::{Event, Identity, Outputs, Request, Settings, Unusable, Version};
 pub use component::Component;

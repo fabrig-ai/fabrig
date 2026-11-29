@@ -23,6 +23,10 @@ fn running_goal() -> (World, engine::Assignment, Box<[u8]>) {
 }
 
 pub(super) fn running_goal_with(turn: bool) -> (World, engine::Assignment, Box<[u8]>) {
+    goal_with_plan_owner(turn, false)
+}
+
+fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assignment, Box<[u8]>) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -63,6 +67,9 @@ pub(super) fn running_goal_with(turn: bool) -> (World, engine::Assignment, Box<[
         world = world.with_forge_client(client).with_forge_holds(12);
     }
     world.adopt();
+    if project_plan {
+        super::goal_landing::project_plan(&mut world);
+    }
     world.send(if turn {
         super::landing::hello_prepare(WORKER_SLOTS)
     } else {
@@ -621,7 +628,7 @@ fn checking(world: &mut World, change: u64, head: u64) {
 
 #[test]
 fn a_delivery_under_its_open_change_is_that_changes_new_head() {
-    let (mut world, goal, branch) = running_goal();
+    let (mut world, goal, branch) = goal_with_plan_owner(false, true);
     let r = push_branch(&goal);
     let base = branch_tip(&mut world, &branch);
     let h1 = deliver(&mut world, &goal, base, b"first");
@@ -717,7 +724,7 @@ fn a_goals_close_deletes_no_unused_run_branch() {
 // temper/docs/design/domain/forge/queues.md: a queued change follows its goal's priority-only amendment.
 #[test]
 fn a_goals_priority_amendment_moves_its_queued_change() {
-    let (mut world, goal, branch) = running_goal();
+    let (mut world, goal, branch) = goal_with_plan_owner(false, true);
     let base = branch_tip(&mut world, &branch);
     let head = deliver(&mut world, &goal, base, b"priority");
     let change = make_delivery(&mut world, &goal, DELIVERY_CALL);

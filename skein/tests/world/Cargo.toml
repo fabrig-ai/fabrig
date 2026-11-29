@@ -11,6 +11,7 @@ publish.workspace = true
 skein-fail-stop.workspace = true
 skein-lib.workspace = true
 skein-io.workspace = true
+skein-process-fixture.workspace = true
 skein-sim.workspace = true
 skein-sim-world.workspace = true
 skein-heap.workspace = true
@@ -44,12 +45,9 @@ disallowed_types = "deny"
 disallowed_macros = "deny"
 disallowed_methods = "deny"
 
-# Reuse exactly the conformance suite's process fixture, rather than owning
-# another executable with the same behaviour.
 [[bin]]
 test = false
 name = "world_process_fixture"
-path = "../conformance/real/src/bin/process_fixture.rs"
 
 [[bin]]
 test = false

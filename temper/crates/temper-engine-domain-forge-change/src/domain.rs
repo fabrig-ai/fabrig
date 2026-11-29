@@ -77,9 +77,7 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
         && head_may_end(&next.state)
         && let Some(head) = facts.branch
     {
-        next.state = State::NoChange { words: contained_words(b"its head ", head) };
-        next.owns_turn = false;
-        return Stepped { took: None, change: next, decision: Decision::NoChange };
+        return no_change(next, contained_words(b"its head ", head));
     }
     if let State::WaitingCopy { holder, head } = next.state {
         if facts.copy_holder == Some(holder) {
@@ -473,6 +471,7 @@ pub fn held_on_ci(state: &State) -> bool {
         | Cause::Rejected
         | Cause::Questions
         | Cause::CloseRefused
+        | Cause::GoalBase
         | Cause::Copy { .. } => false,
     }
 }
@@ -693,6 +692,7 @@ fn forget_release(next: &mut Change, was: &State, cause: Cause) {
         | Cause::Retargeted
         | Cause::Failed
         | Cause::CloseRefused
+        | Cause::GoalBase
         | Cause::Rejected
         | Cause::Authority(_)
         | Cause::Copy { .. } => {}
@@ -937,6 +937,7 @@ fn reenter_phase(mut change: Change, was: &State, why: Cause, facts: &Facts, sta
         | Cause::Updates
         | Cause::Failed
         | Cause::CloseRefused
+        | Cause::GoalBase
         | Cause::Rejected
         | Cause::Authority(_)
         | Cause::Copy { .. } => {
@@ -1187,6 +1188,7 @@ fn producing(
                 Some(
                     Delegate::Produce
                     | Delegate::Close
+                    | Delegate::Head { .. }
                     | Delegate::Finish
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }
@@ -1621,6 +1623,12 @@ fn gate_verdict(
 fn temper_gate(change: &Change, head: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Option<Stepped> {
     let until = match facts.temper_dir {
         TemperDir::Uncovered | TemperDir::Passed | TemperDir::Update => return None,
+        TemperDir::GoalBase => return Some(hold(change.clone(), Cause::GoalBase, now)),
+        TemperDir::GoalRemake { at } => {
+            let mut change = change.clone();
+            change.since = now;
+            return Some(no_change(change, goal_remake_words(at)));
+        }
         TemperDir::Fault { head } => {
             return Some(repair_due(change.clone(), Repair::TemperDir { head }, facts, now, limits));
         }
@@ -1640,6 +1648,23 @@ fn temper_gate(change: &Change, head: [u8; 32], facts: &Facts, now: Wall, limits
         change.state = State::Gating { head, asked: Box::new([]) };
     }
     Some(Stepped { took: None, change, decision: Decision::Wait { until } })
+}
+
+fn no_change(mut change: Change, words: Box<[u8]>) -> Stepped {
+    change.state = State::NoChange { words };
+    change.owns_turn = false;
+    Stepped { took: None, change, decision: Decision::NoChange }
+}
+
+fn goal_remake_words(at: [u8; 32]) -> Box<[u8]> {
+    let mut words = List::with_capacity(160);
+    put(&mut words, b"the goal's branch at ");
+    for byte in at.iter().take(6) {
+        words.push(skein_lib::bytes::hex_digit(*byte >> 4)).expect("short commit fits");
+        words.push(skein_lib::bytes::hex_digit(*byte)).expect("short commit fits");
+    }
+    put(&mut words, b" holds .goal/, which a landing of the branch itself would land: its landing is made again, by a prepared head.");
+    words.into_boxed()
 }
 
 fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
@@ -2293,7 +2318,12 @@ fn waiting_producer(
                 resolving_due(change, facts.base_tip, facts, standing, now, limits)
             }
             Some(
-                Delegate::Produce | Delegate::Close | Delegate::Finish | Delegate::Repair(_) | Delegate::Gate { .. },
+                Delegate::Produce
+                | Delegate::Close
+                | Delegate::Head { .. }
+                | Delegate::Finish
+                | Delegate::Repair(_)
+                | Delegate::Gate { .. },
             )
             | None => conflict_due(change, base, head, facts, standing, now, limits),
         },
@@ -2311,13 +2341,14 @@ fn resolving(
 ) -> Stepped {
     if requested && standing.delegate == Status::Passed {
         match facts.delegate {
-            Some(Delegate::Merge { from, .. }) if facts.branch == from => {
+            Some(Delegate::Merge { from, .. }) if facts.source_head.or(facts.branch) == from => {
                 change.since = now;
                 return Stepped { took: None, change, decision: Decision::Delegate(Delegate::Resolve { base }) };
             }
             Some(
                 Delegate::Produce
                 | Delegate::Close
+                | Delegate::Head { .. }
                 | Delegate::Finish
                 | Delegate::Repair(_)
                 | Delegate::Resolve { .. }
@@ -2343,7 +2374,7 @@ fn delegated(
         change.state = match delegate {
             Delegate::Repair(why) => State::Repairing { requested: true, why },
             Delegate::Resolve { base } | Delegate::Merge { base, .. } => State::Resolving { requested: true, base },
-            Delegate::Produce | Delegate::Close | Delegate::Finish | Delegate::Gate { .. } => {
+            Delegate::Produce | Delegate::Close | Delegate::Head { .. } | Delegate::Finish | Delegate::Gate { .. } => {
                 unreachable!("delegated phase has one kind")
             }
         };
@@ -2364,6 +2395,16 @@ fn delegated(
         Status::Failed => hold(change, Cause::Failed, now),
         Status::Unknown | Status::Pending => waiting_on_agent(change, facts, standing, now, limits),
     }
+}
+
+/// Take a verified prepared head. Opening its first pull precedes any gate.
+#[must_use]
+pub fn prepared_head(change: Change, head: [u8; 32], now: Wall, opened: bool) -> Change {
+    let mut next = take_pushed_head(change, head, now).change;
+    if !opened {
+        next.state = State::Opening { requested: false };
+    }
+    next
 }
 
 #[must_use]
@@ -2559,6 +2600,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. }
         | Delegate::Produce
         | Delegate::Close
+        | Delegate::Head { .. }
         | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
@@ -2573,6 +2615,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. } => spend.review,
         Delegate::Produce
         | Delegate::Close
+        | Delegate::Head { .. }
         | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }

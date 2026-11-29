@@ -1,6 +1,6 @@
 use super::*;
 use jig_domain_contract as contract;
-use skein_forge::api::{Answer, BranchCreation, Error, Op, Read, Write};
+use skein_forge::api::{Answer, BranchCreation, Commit, Error, Op, Read, Write};
 
 mod copy;
 
@@ -9,7 +9,7 @@ const OTHER: u64 = 8;
 const TAKING: u64 = 21;
 const CLOSING: u64 = 22;
 const GOAL_BRANCH: &[u8] = b"temper/7/g7";
-const TIP: skein_forge::api::Commit = [4; 32];
+const TIP: Commit = [4; 32];
 
 pub(super) fn name(branch: &[u8]) -> Name {
     let mut parts = skein_lib::List::with_capacity(LIMITS.authority_segments);
@@ -85,7 +85,8 @@ fn take(d: &mut Domain) {
 fn missing(d: &mut Domain) -> Box<[Request]> {
     take(d);
     fixtures::answer_next(d, Err(Error::Missing));
-    fixtures::answer_next(d, Ok(Answer::Commit(TIP)))
+    let (call, _) = fixtures::next_call(d);
+    answer_landing(d, &env(), call, TIP)
 }
 fn making(d: &mut Domain) -> (Token, Op) {
     missing(d);
@@ -140,6 +141,7 @@ fn run_watch(restored: bool, goal: bool) {
                 task: GOAL,
                 writer: None,
                 beside: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
             }),
@@ -154,6 +156,7 @@ fn run_watch(restored: bool, goal: bool) {
                     task: GOAL,
                     writer: None,
                     beside: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     drift: None,
                 }),
@@ -241,7 +244,7 @@ fn taking_a_missing_goal_branch_makes_it_at_the_default_branchs_tip() {
     fixtures::answer(&mut d, call, Err(Error::Missing));
     let (call, op) = fixtures::next_call(&mut d);
     assert_eq!(op, Op::Read(Read::Branch { branch: b"main".as_slice().into() }));
-    let saved = fixtures::answer(&mut d, call, Ok(Answer::Commit(TIP)));
+    let saved = answer_landing(&mut d, &env(), call, TIP);
     assert_kept_making(&saved);
     assert_eq!(d.hold(&name(GOAL_BRANCH)).unwrap().writer, Some(Writer::Entry(TAKING)));
     for request in ready(&mut d) {
@@ -265,7 +268,7 @@ fn taking_a_missing_goal_branch_makes_it_at_the_adopted_landing_tip() {
     fixtures::answer(&mut d, call, Err(Error::Missing));
     let (call, op) = fixtures::next_call(&mut d);
     assert_eq!(op, Op::Read(Read::Branch { branch: b"staging".as_slice().into() }));
-    let saved = fixtures::answer(&mut d, call, Ok(Answer::Commit(TIP)));
+    let saved = answer_landing(&mut d, &env(), call, TIP);
     assert_kept_making(&saved);
     assert_eq!(d.hold(&name(GOAL_BRANCH)).unwrap().writer, Some(Writer::Entry(TAKING)));
     for request in ready(&mut d) {
@@ -279,6 +282,116 @@ fn taking_a_missing_goal_branch_makes_it_at_the_adopted_landing_tip() {
     assert_eq!(op, Op::Write(Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: TIP }));
 }
 
+fn directory_at(head: Commit) -> Answer {
+    Answer::Directory { head, path: b".goal".as_slice().into(), entries: Box::new([]), truncated: true }
+}
+
+fn file_at(head: Commit, path: &[u8]) -> Answer {
+    Answer::File { head, path: path.into(), bytes: Box::new([]), truncated: false }
+}
+
+fn pending_probe(d: &mut Domain, env: &Env<Limits>, head: Commit) -> Token {
+    let (call, op) = at_call(d, env);
+    assert_eq!(
+        op,
+        Op::Read(Read::File { head, path: b".goal".as_slice().into(), max_bytes: env.limits.client.answer_bytes })
+    );
+    call
+}
+
+fn answer_probe(d: &mut Domain, env: &Env<Limits>, head: Commit, result: Result<Answer, Error>) -> Box<[Request]> {
+    let call = pending_probe(d, env, head);
+    at_answer_call(d, env, call, result)
+}
+
+fn answer_landing(d: &mut Domain, env: &Env<Limits>, call: Token, head: Commit) -> Box<[Request]> {
+    at_answer_call(d, env, call, Ok(Answer::Commit(head)));
+    answer_probe(d, env, head, Err(Error::Missing))
+}
+
+fn assert_saved_ownership(requests: &[Request], ownership: DotGoal) {
+    for request in requests {
+        if let Request::Save { record: Stored::Hold(hold), .. } = request {
+            assert_eq!(hold.dot_goal, ownership, "the entry's decision saves the assessed hold");
+            return;
+        }
+    }
+    panic!("the decision did not save the hold: {requests:?}");
+}
+
+fn probe_sent(d: &mut Domain, env: &Env<Limits>) -> Box<[Request]> {
+    take(d);
+    at_answer(d, env, Err(Error::Missing));
+    at_answer(d, env, Ok(Answer::Commit(TIP)))
+}
+
+#[test]
+fn the_creation_decision_records_whose_dot_goal_it_is() {
+    for (answer, ownership) in [
+        (Err(Error::Missing), DotGoal::Goal),
+        (Ok(directory_at(TIP)), DotGoal::Project),
+        (Ok(file_at(TIP, b".goal")), DotGoal::Project),
+    ] {
+        let mut d = fresh_with_home_read();
+        assert_no_making(&probe_sent(&mut d, &env()));
+        let saved = answer_probe(&mut d, &env(), TIP, answer);
+        assert_kept_making(&saved);
+        assert_saved_ownership(&saved, ownership);
+        assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), ownership);
+    }
+}
+
+#[test]
+fn an_unanswered_probe_retries_at_the_same_commit() {
+    for result in [Err(Error::Forbidden), Ok(directory_at(fixtures::HEAD)), Ok(file_at(TIP, b".not-goal"))] {
+        let mut d = fresh_with_home_read();
+        let mut clock = env();
+        probe_sent(&mut d, &clock);
+        assert_no_making(&answer_probe(&mut d, &clock, TIP, result));
+        assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), DotGoal::Unrecorded);
+        clock.now = clock.now.saturating_add(CLIENT.backoff);
+        fire(&mut d, &clock, &mut Queue::uncapped());
+        let saved = answer_probe(&mut d, &clock, TIP, Ok(directory_at(TIP)));
+        assert_kept_making(&saved);
+        assert_saved_ownership(&saved, DotGoal::Project);
+    }
+}
+
+#[test]
+fn a_restart_before_the_entry_probes_the_new_tip() {
+    const NEW_TIP: Commit = [5; 32];
+    let mut before = fresh_with_home_read();
+    take(&mut before);
+    let hold = before.hold(&name(GOAL_BRANCH)).unwrap().clone();
+    at_answer(&mut before, &env(), Err(Error::Missing));
+    at_answer(&mut before, &env(), Ok(Answer::Commit(TIP)));
+    answer_probe(&mut before, &env(), TIP, Err(Error::Missing));
+
+    // Only the hold taken before the creation decision survives the cut.
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    outputs(&mut d, Event::Restore { record: Stored::Hold(hold) });
+    restore_done(&mut d);
+    at_answer(&mut d, &env(), Err(Error::Missing));
+    outputs(&mut d, Event::ContinueGoalBranch { task: GOAL, entry: CLOSING });
+    at_answer(&mut d, &env(), Ok(Answer::Commit(NEW_TIP)));
+    let saved = answer_probe(&mut d, &env(), NEW_TIP, Ok(directory_at(NEW_TIP)));
+    let mut expected = entry();
+    expected.number = CLOSING;
+    expected.effect.write = Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: NEW_TIP };
+    assert!(saved.contains(&Request::Save {
+        record: Stored::Entry { entry: expected, held: false },
+        read_afresh: None,
+        release: Some(CLOSING),
+    }));
+    assert_saved_ownership(&saved, DotGoal::Project);
+}
+
+#[test]
+fn a_branch_without_a_hold_has_unrecorded_ownership() {
+    assert_eq!(fresh().dot_goal(&name(GOAL_BRANCH)), DotGoal::Unrecorded);
+}
+
 #[test]
 fn a_room_bound_gives_up_a_making_before_its_write() {
     let mut d = fresh();
@@ -288,7 +401,7 @@ fn a_room_bound_gives_up_a_making_before_its_write() {
     for number in 1..=u64::from(LIMITS.entries) {
         outputs(&mut d, Event::Enqueue { entry: status(number, OTHER) });
     }
-    let waiting = fixtures::answer(&mut d, call, Ok(Answer::Commit(TIP)));
+    let waiting = answer_landing(&mut d, &env(), call, TIP);
     assert_no_making(&waiting);
     assert!(d.making_waits(GOAL));
     let ended = outbox_room::later(&env(), Duration::from_secs(1));
@@ -315,6 +428,7 @@ fn a_room_bound_gives_up_a_making_before_its_write() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table checks outbox admission after the making's reads")]
 fn a_goal_branch_making_waits_for_room_but_holds_for_each_unmendable_cause() {
     for (case, count, number, access, branch, reason) in [
         ("full", LIMITS.entries, 5, Some(Role::Owned), true, None),
@@ -362,12 +476,13 @@ fn a_goal_branch_making_waits_for_room_but_holds_for_each_unmendable_cause() {
                 d.repositories.remove(&REPO);
             }
         }
-        let requests = fixtures::answer(&mut d, call, Ok(Answer::Commit(TIP)));
+        let tip = fixtures::answer(&mut d, call, Ok(Answer::Commit(TIP)));
         if access.is_none() {
-            assert!(requests.is_empty(), "a released repository's answer makes no new work");
+            assert!(tip.is_empty(), "a released repository's answer makes no new work");
             assert_eq!(d.entries.len(), count);
             continue;
         }
+        let requests = answer_probe(&mut d, &env(), TIP, Err(Error::Missing));
         match reason {
             Some(reason) => assert_eq!(
                 requests.as_ref(),
@@ -458,7 +573,8 @@ fn a_goal_branch_making_is_kept_and_sent_when_an_entry_frees() {
             Event::Hold { entry: TAKING, task: GOAL, resource: name(GOAL_BRANCH), from: None },
         );
         at_answer(&mut d, &environment, Err(Error::Missing));
-        assert_no_making(&at_answer(&mut d, &environment, Ok(Answer::Commit(TIP))));
+        let (call, _) = at_call(&mut d, &environment);
+        assert_no_making(&answer_landing(&mut d, &environment, call, TIP));
         let freed = if let Some(call) = completing {
             at_step(
                 &mut d,
@@ -502,7 +618,8 @@ fn a_goal_branch_making_is_kept_and_sent_when_an_entry_frees() {
         assert_no_making(&saved);
         at_step(&mut d, &environment, Event::ContinueGoalBranch { task: GOAL, entry: CLOSING });
         let tip = [5; 32];
-        let saved = at_answer(&mut d, &environment, Ok(Answer::Commit(tip)));
+        let (call, _) = at_call(&mut d, &environment);
+        let saved = answer_landing(&mut d, &environment, call, tip);
         let mut expected = entry();
         expected.number = CLOSING;
         expected.effect.write = Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: tip };
@@ -575,18 +692,9 @@ fn goal_branch_room_waiters_ask_in_wait_order_and_keep_their_place() {
         );
         assert!(d.hold(&name(GOAL_BRANCH)).is_some(), "G1 held");
         at_answer(&mut d, &environment, Err(Error::Missing));
-        assert_no_making(&at_answer(&mut d, &environment, Ok(Answer::Commit(TIP))));
-        assert_no_making(&at_step(
-            &mut d,
-            &environment,
-            Event::Client(skein_forge_client::Event::Answered {
-                call: later,
-                cost: 1,
-                free: 0,
-                rate: None,
-                result: Ok(Answer::Commit(TIP)),
-            }),
-        ));
+        let (call, _) = at_call(&mut d, &environment);
+        assert_no_making(&answer_landing(&mut d, &environment, call, TIP));
+        assert_no_making(&answer_landing(&mut d, &environment, later, TIP));
         let asked = at_step(&mut d, &environment, Event::Withdraw { entry: 1 });
         assert_room_ask(&asked, GOAL);
         assert!(!d.is_ready(), "one freed entry asks only one waiter, even before the answer");
@@ -602,21 +710,12 @@ fn goal_branch_room_waiters_ask_in_wait_order_and_keep_their_place() {
             d.repositories.get_mut(&REPO).unwrap().landing = b"new-main".as_slice().into();
             at_step(&mut d, &environment, Event::ContinueGoalBranch { task: OTHER, entry: 31 });
             assert!(d.is_ready(), "before the younger reread");
-            at_answer(&mut d, &environment, Ok(Answer::Commit(TIP)));
+            let (younger, _) = at_call(&mut d, &environment);
+            answer_landing(&mut d, &environment, younger, TIP);
             assert_eq!(d.inspection_reservations().as_ref(), &[GOAL], "the younger making took only its own ask");
             at_step(&mut d, &environment, Event::Committed { entry: 31 });
             assert!(!d.is_ready(), "a higher fresh entry waits for the older tip read");
-            at_step(
-                &mut d,
-                &environment,
-                Event::Client(skein_forge_client::Event::Answered {
-                    call: reread,
-                    cost: 1,
-                    free: 0,
-                    rate: None,
-                    result: Ok(Answer::Commit(TIP)),
-                }),
-            );
+            answer_landing(&mut d, &environment, reread, TIP);
             let mut log = Queue::uncapped();
             let mut calls = Queue::uncapped();
             step(&mut d, &environment, Event::Committed { entry: 30 }, &mut log);
@@ -685,17 +784,7 @@ fn goal_branch_room_waiters_ask_in_wait_order_and_keep_their_place() {
             account: None,
             outcome: skein_forge_client::Outcome::Failed(Error::Busy),
         }));
-        let kept = at_step(
-            &mut d,
-            &environment,
-            Event::Client(skein_forge_client::Event::Answered {
-                call: reread,
-                cost: 1,
-                free: 0,
-                rate: None,
-                result: Ok(Answer::Commit(TIP)),
-            }),
-        );
+        let kept = answer_landing(&mut d, &environment, reread, TIP);
         let mut expected = entry();
         expected.number = 30;
         assert!(kept.contains(&Request::Save {
@@ -843,7 +932,7 @@ fn a_closing_goal_keeps_its_branch_when_no_change_landed_it() {
     }
 }
 
-fn landed_row(head: Option<skein_forge::api::Commit>) -> ChangeRow {
+fn landed_row(head: Option<Commit>) -> ChangeRow {
     let mut row = fixtures::opening_row();
     row.branch = GOAL_BRANCH.into();
     row.pending = None;
@@ -1021,6 +1110,7 @@ fn restore_goal(d: &mut Domain, env: &Env<Limits>, task: u64, name: Name) {
                 task,
                 writer: None,
                 beside: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
             }),
@@ -1082,7 +1172,8 @@ fn missing_after_read_room_frees() -> (Domain, Env<Limits>) {
 
 fn send_restarted_making(d: &mut Domain, env: &Env<Limits>) -> (Token, Op) {
     at_step(d, env, Event::ContinueGoalBranch { task: GOAL, entry: TAKING });
-    at_answer(d, env, Ok(Answer::Commit(TIP)));
+    let (call, _) = at_call(d, env);
+    answer_landing(d, env, call, TIP);
     at_step(d, env, Event::Committed { entry: TAKING });
     at_answer(d, env, Ok(Answer::Items { cut: false, items: Box::new([]), more: false, now: env.now }));
     at_call(d, env)
@@ -1304,6 +1395,7 @@ fn a_goal_branch_found_missing_after_restart_is_asked_as_its_read_ends() {
         Event::Restore {
             record: Stored::Hold(Hold {
                 beside: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name(GOAL_BRANCH),
                 task: GOAL,
@@ -1329,7 +1421,7 @@ fn a_goal_branch_found_missing_after_restart_is_asked_as_its_read_ends() {
     outputs(&mut d, Event::ContinueGoalBranch { task: GOAL, entry: TAKING });
     let (call, op) = fixtures::next_call(&mut d);
     assert_eq!(op, Op::Read(Read::Branch { branch: b"main".as_slice().into() }));
-    assert_kept_making(&fixtures::answer(&mut d, call, Ok(Answer::Commit(TIP))));
+    assert_kept_making(&answer_landing(&mut d, &env(), call, TIP));
     assert_eq!(d.hold(&name(GOAL_BRANCH)).unwrap().writer, Some(Writer::Entry(TAKING)));
     // Restart twice after the entry committed but before its first attempt.
     for _ in 0_u8..2 {
@@ -1352,6 +1444,7 @@ fn restored_making(entry: skein_forge_client::Entry, held: bool) -> Domain {
                 task: GOAL,
                 writer: Some(Writer::Entry(TAKING)),
                 beside: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
             }),
@@ -1525,13 +1618,14 @@ fn goal_branch_reads_wait_out_an_outage_with_capped_backoff_reset_by_an_answer()
         env.now = env.now.saturating_add(CLIENT.backoff);
         let mut out = Queue::uncapped();
         fire(&mut d, &env, &mut out);
-        assert_kept_making(&at_answer(&mut d, &env, Ok(Answer::Commit(TIP))));
+        let (call, _) = at_call(&mut d, &env);
+        assert_kept_making(&answer_landing(&mut d, &env, call, TIP));
     }
 }
 
 #[test]
 fn a_goal_branch_making_reads_past_a_restored_default_tip() {
-    const CURRENT: skein_forge::api::Commit = [5; 32];
+    const CURRENT: Commit = [5; 32];
     let mut d = domain();
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     outputs(
@@ -1545,7 +1639,7 @@ fn a_goal_branch_making_reads_past_a_restored_default_tip() {
     assert_no_making(&missing);
     let (call, op) = fixtures::next_call(&mut d);
     assert_eq!(op, Op::Read(Read::Branch { branch: b"main".as_slice().into() }));
-    let made = fixtures::answer(&mut d, call, Ok(Answer::Commit(CURRENT)));
+    let made = answer_landing(&mut d, &env(), call, CURRENT);
     let mut expected = entry();
     expected.effect.write = Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: CURRENT };
     assert!(
@@ -1659,10 +1753,11 @@ fn a_goal_branch_making_restored_before_sending_keeps_its_taking_entry() {
     let made = fixtures::answer(&mut d, call, Ok(Answer::Branch(BranchCreation::Created)));
     assert!(made.contains(&self::made()), "{made:?}");
     assert_eq!(d.hold(&name(GOAL_BRANCH)).unwrap().writer, None);
+    assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), DotGoal::Goal);
 }
 
 const MERGING: u64 = 23;
-const MERGED: skein_forge::api::Commit = [9; 32];
+const MERGED: Commit = [9; 32];
 const MERGE_CALLS: u32 = 8; // Inbox, pull and branch reads, merge, then its proof.
 
 fn merge_into_goal(d: &mut Domain) -> Box<[Request]> {
@@ -1807,7 +1902,7 @@ fn a_keep_read_started_before_a_merge_reads_g_again() {
     assert_goal_head(&d, MERGED);
 }
 
-fn assert_saved_goal_tip(requests: &[Request], tip: skein_forge::api::Commit) {
+fn assert_saved_goal_tip(requests: &[Request], tip: Commit) {
     let resource =
         skein_forge_client::Resource { repository: REPO, what: skein_forge_client::What::Branch(GOAL_BRANCH.into()) };
     let mut saved = false;
@@ -1822,7 +1917,7 @@ fn assert_saved_goal_tip(requests: &[Request], tip: skein_forge::api::Commit) {
     assert!(saved, "the client's advanced tip is durable: {requests:?}");
 }
 
-const DESIGN: skein_forge::api::Commit = [8; 32];
+const DESIGN: Commit = [8; 32];
 
 fn watched_design_goal() -> Domain {
     let mut d = fresh();
@@ -1900,7 +1995,7 @@ fn finish_goal_merge(d: &mut Domain, call: Token) -> Box<[Request]> {
     requests
 }
 
-fn admit_design(d: &mut Domain, before: skein_forge::api::Commit) {
+fn admit_design(d: &mut Domain, before: Commit) {
     d.admit_push(
         &env(),
         &name(GOAL_BRANCH),
@@ -1917,7 +2012,7 @@ fn finish_design(d: &mut Domain) {
     assert_no_goal_drift(&outputs(d, Event::Answered { task: GOAL, attempt: 3, pushed: Box::new([]) }));
 }
 
-fn observe_goal(d: &mut Domain, tip: skein_forge::api::Commit, actor: u64) -> Box<[Request]> {
+fn observe_goal(d: &mut Domain, tip: Commit, actor: u64) -> Box<[Request]> {
     goal_hint(d, skein_forge::api::Change::BranchMoved { branch: GOAL_BRANCH.into(), head: tip, actor });
     let (call, op) = next_goal_read(d);
     assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
@@ -1974,7 +2069,7 @@ fn a_late_merge_record_never_moves_g_back_from_its_design_push() {
 #[test]
 fn an_open_merge_readback_does_not_make_a_later_design_push_drift() {
     use crate::writes::{Operation, WriteState};
-    const TURNED: skein_forge::api::Commit = [23; 32];
+    const TURNED: Commit = [23; 32];
     let mut d = watched_design_goal();
     let goal = name(GOAL_BRANCH);
     enqueue_goal_merge(&mut d);
@@ -2041,7 +2136,7 @@ fn goal_resource() -> skein_forge_client::Resource {
     skein_forge_client::Resource { repository: REPO, what: skein_forge_client::What::Branch(GOAL_BRANCH.into()) }
 }
 
-fn assert_goal_head(d: &Domain, commit: skein_forge::api::Commit) {
+fn assert_goal_head(d: &Domain, commit: Commit) {
     let name = name(GOAL_BRANCH);
     assert_eq!(d.heads.get(&name), Some(&BranchHead { name: name.clone(), commit, owned: true }));
     assert_eq!(d.writes.get(&name).unwrap().head, Some(commit));
@@ -2247,4 +2342,19 @@ fn a_release_waiting_for_goal_making_rides_the_outage() {
     let expected = Request::ReleaseFailed { task: GOAL, entry: None, words: b"no progress at release for 30 minutes: waiting for the goal branch's making; the last answer: forge timed out".as_slice().into() };
     assert!(failed.contains(&expected), "{failed:?}");
     assert!(d.hold(&name(GOAL_BRANCH)).is_some());
+}
+
+#[test]
+fn closing_a_goal_matches_the_prepared_landings_source_tip_not_its_head() {
+    let mut row = landed_row(Some(fixtures::HEAD));
+    row.branch = b"temper/7/c51".as_slice().into();
+    row.source = Some(GOAL_BRANCH.into());
+    row.source_head = Some(TIP);
+    let mut d = held_goal_with_change(row.clone());
+    let call = deleting_goal(&mut d, ReleaseEnding::Done);
+    complete_goal_delete(&mut d, call, Ok(Answer::Done));
+
+    row.source_head = Some(fixtures::HEAD);
+    let mut d = held_goal_with_change(row);
+    assert_kept_goal(&mut d);
 }
