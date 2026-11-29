@@ -8,42 +8,42 @@ use crate::{Admission, FinishHook, Landing, Limits, Message, Request};
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue, Writer};
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(super) enum Target {
     Branch { repository: u32 },
-    Offer { repository: u32, finish: FinishHook },
+    Offer { repository: u32, finish: FinishHook, hook: Option<Box<[u8]>> },
     Prefix { repository: u32, member: u32 },
     Design { delivery: design::Delivery },
 }
 
 impl Target {
-    pub(super) const fn repository(self) -> u32 {
+    pub(super) const fn repository(&self) -> u32 {
         match self {
             Self::Branch { repository } | Self::Offer { repository, .. } | Self::Prefix { repository, .. } => {
-                repository
+                *repository
             }
             Self::Design { delivery } => delivery.repository,
         }
     }
 
-    pub(super) fn branch(self, holding: &Holding, to: &To) -> Box<[u8]> {
+    pub(super) fn branch(&self, holding: &Holding, to: &To) -> Box<[u8]> {
         match self {
             Self::Branch { repository } | Self::Design { delivery: design::Delivery { repository, .. } } => {
-                branch_of(nth(holding, repository), to)
+                branch_of(nth(holding, *repository), to)
             }
             Self::Offer { repository, .. } => {
-                nth(holding, repository).offer.as_ref().expect("offer destination").branch.clone()
+                nth(holding, *repository).offer.as_ref().expect("offer destination").branch.clone()
             }
-            Self::Prefix { repository, member } => candidate::branch(holding, repository, member),
+            Self::Prefix { repository, member } => candidate::branch(holding, *repository, *member),
         }
     }
 
-    pub(super) const fn step(self) -> PushStep {
+    pub(super) const fn step(&self) -> PushStep {
         match self {
-            Self::Branch { repository } => PushStep::Push { repository },
-            Self::Offer { repository, .. } => PushStep::Offer { repository, step: offer::Step::Push },
-            Self::Prefix { repository, member } => PushStep::Prefix { repository, member },
-            Self::Design { delivery } => PushStep::Design { delivery, step: design::Step::Push },
+            Self::Branch { repository } => PushStep::Push { repository: *repository },
+            Self::Offer { repository, .. } => PushStep::Offer { repository: *repository, step: offer::Step::Push },
+            Self::Prefix { repository, member } => PushStep::Prefix { repository: *repository, member: *member },
+            Self::Design { delivery } => PushStep::Design { delivery: *delivery, step: design::Step::Push },
         }
     }
 }
@@ -152,7 +152,7 @@ fn guarded(to: &To, holding: &Holding, repository: u32, found: Option<Commit>) -
     let expected = match to {
         To::Saved if !nth(holding, repository).copy => return false,
         To::Saved => tips(holding, repository).expected.or(nth(holding, repository).expected),
-        To::Branches | To::Unchecked => tips(holding, repository).expected,
+        To::Branches { .. } | To::Unchecked => tips(holding, repository).expected,
     };
     expected.is_some() && found != expected
 }
@@ -161,15 +161,20 @@ pub(super) fn request(
     holding: &Holding,
     id: Id<Hold>,
     push: Push,
-    target: Target,
+    mut target: Target,
     commit: Commit,
     expected: Option<Commit>,
     out: &mut Queue<Request>,
 ) -> State {
-    let admission = match target {
-        Target::Offer { finish, .. } => Admission::Offer {
+    let admission = match &mut target {
+        Target::Offer { finish, hook, .. } => Admission::Offer {
             message: Message { title: push.message.title.clone(), body: push.message.body.clone() },
-            finish,
+            finish: *finish,
+            hook: hook.take(),
+            way: match &push.to {
+                To::Branches { way } => way.clone(),
+                To::Saved | To::Unchecked => unreachable!("only checked delivery can offer"),
+            },
         },
         Target::Branch { .. } | Target::Prefix { .. } | Target::Design { .. } => Admission::Ordinary,
     };

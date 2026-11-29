@@ -512,14 +512,14 @@ struct Push {
 #[derive(Debug)]
 enum To {
     Unchecked,
-    Branches,
+    Branches { way: Option<Box<[u8]>> },
     Saved,
 }
 
 fn unchecked_head(to: &To) -> bool {
     match to {
         To::Unchecked => true,
-        To::Branches | To::Saved => false,
+        To::Branches { .. } | To::Saved => false,
     }
 }
 
@@ -715,8 +715,15 @@ fn admissions(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
 }
 
-pub(crate) fn push(domain: &mut Domain, env: &Env<Limits>, hold: Token, message: Message, out: &mut Queue<Request>) {
-    start(domain, env, hold, To::Branches, message, out);
+pub(crate) fn push(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    hold: Token,
+    message: Message,
+    way: Option<Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
+    start(domain, env, hold, To::Branches { way }, message, out);
 }
 
 pub(crate) fn unchecked(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &mut Queue<Request>) {
@@ -2922,7 +2929,7 @@ fn push_from(
             return candidate::push_from(holding, id, push, repository, 0, env, out);
         }
         let writable = match push.to {
-            To::Branches | To::Unchecked => spec.push.is_some(),
+            To::Branches { .. } | To::Unchecked => spec.push.is_some(),
             To::Saved => spec.push.is_some() && spec.save.is_some(),
         };
         if !writable {
@@ -2939,7 +2946,7 @@ fn push_from(
         let body = copy_of(&push.message.body);
         let merging = tips(holding, repository).merging;
         let snapshot = match push.to {
-            To::Branches | To::Unchecked => {
+            To::Branches { .. } | To::Unchecked => {
                 Some(crate::git::Snapshot { remote: spec.remote.clone(), account: spec.account })
             }
             To::Saved => None,
@@ -3015,7 +3022,7 @@ fn pushed(
                         let prior = landed_before(holding, &push.to, repository);
                         let current = tips_mut(holding, repository);
                         let redeliver = match push.to {
-                            To::Branches => current.redeliver && current.head == current.start,
+                            To::Branches { .. } => current.redeliver && current.head == current.start,
                             To::Unchecked | To::Saved => false,
                         };
                         if prior == Landing::Unchanged && redeliver {
@@ -3026,7 +3033,7 @@ fn pushed(
                             return push_commit(holding, id, push, repository, head, env, out);
                         }
                         let comparison = match push.to {
-                            To::Branches | To::Unchecked => tips(holding, repository).landing,
+                            To::Branches { .. } | To::Unchecked => tips(holding, repository).landing,
                             To::Saved => None,
                         };
                         if prior == Landing::Unchanged
@@ -3201,7 +3208,7 @@ fn committed(holding: &mut Holding, repository: u32, done: Done, to: &To) -> Res
 fn unpushed(holding: &Holding, to: &To, repository: u32) -> Option<Commit> {
     let tips = tips(holding, repository);
     let base = match to {
-        To::Branches | To::Unchecked => {
+        To::Branches { .. } | To::Unchecked => {
             // A saved tree is unfinished work even when a prior mid-run delivery
             // already put it on the target. Establish this hold's landing with a
             // guarded push before reporting it; subsequent finishes reuse it.
@@ -3228,7 +3235,7 @@ fn unpushed(holding: &Holding, to: &To, repository: u32) -> Option<Commit> {
 fn landed_before(holding: &Holding, to: &To, repository: u32) -> Landing {
     let tips = tips(holding, repository);
     match to {
-        To::Branches | To::Unchecked => match tips.pushed {
+        To::Branches { .. } | To::Unchecked => match tips.pushed {
             Some(commit) if commit == tips.head && tips.delivered => design::landed(&tips, to),
             Some(_) | None => Landing::Unchanged,
         },
@@ -3258,7 +3265,7 @@ fn push_commit(
     let account = spec.account;
     let expected = match push.to {
         To::Saved if spec.copy => tips(holding, repository).expected,
-        To::Branches | To::Unchecked => tips(holding, repository).expected,
+        To::Branches { .. } | To::Unchecked => tips(holding, repository).expected,
         To::Saved => None,
     };
     let op = if spec.copy {
@@ -3376,7 +3383,7 @@ fn land(holding: &mut Holding, to: &To, repository: u32) -> Landing {
     let copy = nth(holding, repository).copy;
     let tips = tips_mut(holding, repository);
     match to {
-        To::Branches | To::Unchecked => {
+        To::Branches { .. } | To::Unchecked => {
             tips.pushed = Some(tips.head);
             tips.delivered = true;
             tips.unchecked = unchecked_head(to);
@@ -3396,7 +3403,7 @@ fn land(holding: &mut Holding, to: &To, repository: u32) -> Landing {
             Some(tip) => Landing::CaughtUpSaved { commit: tips.head, tip },
             None => design::landed(tips, to),
         },
-        To::Branches | To::Saved => design::landed(tips, to),
+        To::Branches { .. } | To::Saved => design::landed(tips, to),
     }
 }
 
@@ -3440,7 +3447,7 @@ fn released(client: Token, out: &mut Queue<Request>) -> State {
 
 fn answer(client: Token, to: &To, outcome: Outcome, out: &mut Queue<Request>) {
     match to {
-        To::Branches | To::Unchecked => out.push(Request::Pushed { client, outcome }),
+        To::Branches { .. } | To::Unchecked => out.push(Request::Pushed { client, outcome }),
         To::Saved => out.push(Request::Saved { client, outcome }),
     }
 }
@@ -3727,7 +3734,7 @@ fn place(workspace: Token, repository: &Repository) -> Place {
 /// The branch a push to `to` of `repository` goes to.
 fn branch_of(repository: &Repository, to: &To) -> Box<[u8]> {
     match to {
-        To::Branches | To::Unchecked => {
+        To::Branches { .. } | To::Unchecked => {
             copy_of(repository.push.as_deref().expect("only a writable repository is pushed"))
         }
         To::Saved => copy_of(repository.save.as_deref().expect("only a repository with a save destination is saved")),

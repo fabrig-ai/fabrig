@@ -533,8 +533,8 @@ fn delivery_follows_contract_policy_and_workspace() {
     let report_delivery = ChangeSpec {
         checks_must_pass: crate::CONTRACT_CHECKS_MUST_PASS,
         fields: Box::new([
-            FieldRule { name: b"title".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
-            FieldRule { name: b"body".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
+            FieldRule { optional: false, name: b"title".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
+            FieldRule { optional: false, name: b"body".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
         ]),
     };
     let mut large_report_delivery = report_delivery.clone();
@@ -542,8 +542,8 @@ fn delivery_follows_contract_policy_and_workspace() {
     let change_delivery = ChangeSpec {
         checks_must_pass: crate::CONTRACT_CHECKS_MUST_PASS,
         fields: Box::new([
-            FieldRule { name: b"title".as_slice().into(), max: WORDS },
-            FieldRule { name: b"body".as_slice().into(), max: WORDS },
+            FieldRule { optional: false, name: b"title".as_slice().into(), max: WORDS },
+            FieldRule { optional: false, name: b"body".as_slice().into(), max: WORDS },
         ]),
     };
     for (contract, ended_by, conversation, modify, delivers, delivery, writable, save) in [

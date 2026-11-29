@@ -12380,21 +12380,49 @@ pub fn write_state_to_domain(record: crate::v25::WriteState) -> temper_engine_do
 
 #[must_use]
 pub fn offer_facts_to_record(value: &temper_engine_domain_forge_vocabulary::OfferFacts) -> crate::v25::OfferFacts {
-    let temper_engine_domain_forge_vocabulary::OfferFacts { title: field_000000, body: field_000001, finish: field_000002 } = value;
+    let temper_engine_domain_forge_vocabulary::OfferFacts { title: field_000000, body: field_000001, finish: field_000002, way: field_000003, hook: field_000004 } = value;
     crate::v25::OfferFacts {
         title: field_000000.clone(),
         body: field_000001.clone(),
-        finish: finish_hook_to_record(field_000002)
+        finish: finish_hook_to_record(field_000002),
+        way: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        hook: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn offer_facts_to_domain(record: crate::v25::OfferFacts) -> temper_engine_domain_forge_vocabulary::OfferFacts {
-    let crate::v25::OfferFacts { title: field_000000, body: field_000001, finish: field_000002 } = record;
+    let crate::v25::OfferFacts { title: field_000000, body: field_000001, finish: field_000002, way: field_000003, hook: field_000004 } = record;
     temper_engine_domain_forge_vocabulary::OfferFacts {
         title: field_000000,
         body: field_000001,
-        finish: finish_hook_to_domain(field_000002)
+        finish: finish_hook_to_domain(field_000002),
+        way: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        hook: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

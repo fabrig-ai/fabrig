@@ -411,7 +411,7 @@ pub(crate) fn deliver(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
     }
     let identity = workspace::job_run(domain, workspace);
     let title = domain.job_specs.get(&identity).expect("job metadata lives through delivery").title.clone();
-    workspace::write(domain, env, owner, workspace, Write::Push { title, body: Box::new([]) });
+    workspace::write(domain, env, owner, workspace, Write::Push { title, body: Box::new([]), way: None });
 }
 
 /// Close titles name the goal in the canonical request (temper/docs/design/protocol/tooling.md, 4.2).

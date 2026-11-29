@@ -141,7 +141,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Reds { hold, action } => hold::reds(domain, env, hold, action, out),
         Event::Prepare { client, spec } => hold::prepare(domain, env, client, spec, out),
         Event::PushUnchecked { hold } => hold::unchecked(domain, env, hold, out),
-        Event::Push { hold, message } => hold::push(domain, env, hold, message, out),
+        Event::Push { hold, message, way } => hold::push(domain, env, hold, message, way, out),
         Event::Save { hold, message } => hold::save(domain, env, hold, message, out),
         Event::Abort { hold } => hold::abort(domain, env, hold, out),
         Event::Cut { hold } => hold::cut(domain, env, hold, out),

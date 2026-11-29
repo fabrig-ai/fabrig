@@ -493,3 +493,19 @@ fn a_caught_up_save_receipt_names_its_commit_and_the_landing_tip() {
     let text = delivered.receipts()[0].text();
     assert_eq!(text, b"saved 0101010101010101010101010101010101010101010101010101010101010101 to branch topic, merging the landing tip 0202020202020202020202020202020202020202020202020202020202020202 first, unchecked: no check ran; your checkout stays detached, as expected");
 }
+
+#[test]
+fn delivery_accepts_only_one_bounded_way_beside_the_message() {
+    let way = [b'w'; 32];
+    let message = fields(&[(b"title", b"a title"), (b"way", &way), (b"body", b"a body")]);
+    let delivery = crate::smith_delivery::fields(message, 13).expect("a bounded exit does not count as message text");
+    assert_eq!(delivery.way.as_deref(), Some(way.as_slice()));
+    let message = fields(&[(b"title", b"a title"), (b"body", b"a body")]);
+    assert_eq!(crate::smith_delivery::fields(message, 13).unwrap().way, None);
+    for way in [b"".as_slice(), &[b'w'; 33]] {
+        let message = fields(&[(b"title", b"a title"), (b"body", b"a body"), (b"way", way)]);
+        assert!(crate::smith_delivery::fields(message, 13).is_none());
+    }
+    let message = fields(&[(b"title", b"a title"), (b"body", b"a body"), (b"way", b"land"), (b"way", b"other")]);
+    assert!(crate::smith_delivery::fields(message, 13).is_none());
+}

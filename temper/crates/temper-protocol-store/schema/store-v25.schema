@@ -753,7 +753,7 @@ record WriteAttempt { task: u64 attempt: u64 }
 record WriteEntry { task: u64 entry: u64 }
 enum WriteSender { attempt: WriteAttempt, entry: WriteEntry, previous }
 enum WriteState { admitted, sent, confirmed, refused, uncertain }
-record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook }
+record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none }
 record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair }
 enum CopyWrite { offer: CopyWriteOffer, rewind: CopyReplay }
 record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none }

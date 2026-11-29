@@ -219,6 +219,52 @@ fn an_older_agent_keeps_only_charters_without_a_speed() {
 }
 
 #[test]
+fn an_old_charter_reads_field_rules_as_required() {
+    let (mut peer, older, current, value) = field_rule_layouts();
+    let bytes = value.encode(&smith_charter::CEILINGS).expect("required field encodes");
+    let mut converted = Buffer::with_capacity(ROOM);
+    peer.down(Nested::Charter, &bytes, &mut converted).expect("the old agent can take required fields");
+    let mut restored = Buffer::with_capacity(ROOM);
+    Shim::new(Mode::Read, &older, &current, "Charter")
+        .convert(converted.as_slice(), &mut restored)
+        .expect("the new agent reads a field without the optional bit");
+    let restored = smith_charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(restored.as_slice()))
+        .expect("converted charter");
+    assert!(!restored.tools.deliver.unwrap().fields.get(0).unwrap().optional);
+}
+
+#[test]
+fn an_old_agent_cannot_take_a_delivery_with_an_optional_rule() {
+    let (mut peer, _, _, mut value) = field_rule_layouts();
+    value.tools.deliver.as_mut().unwrap().fields.get_mut(0).unwrap().optional = true;
+    let bytes = value.encode(&smith_charter::CEILINGS).expect("optional field encodes");
+    let mut converted = Buffer::with_capacity(ROOM);
+    let refused =
+        peer.down(Nested::Charter, &bytes, &mut converted).expect_err("the agent must understand optionality");
+    assert_eq!(refused.cause, Cause::Field);
+    assert_eq!(&*refused.kept(), b"the worker's layout cannot keep smith-charter FieldRule.optional: field");
+    assert!(converted.is_empty());
+    assert_eq!(peer.gaps().get(0).unwrap().site, Site::Charter);
+}
+
+fn field_rule_layouts() -> (Peer, Schema, Schema, smith_charter::Charter) {
+    let older = parse(&replace(smith_charter::SCHEMA, " optional: bool = false", ""));
+    let current = parse(smith_charter::SCHEMA);
+    let peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
+        .expect("engine texts")
+        .judge(&[stated(&parse(crate::SCHEMA)), stated(&older)])
+        .expect("worker layout fits");
+    let mut bytes = Buffer::with_capacity(ROOM);
+    draw(&current, current.find(b"Charter").expect("charter root"), &mut Rng::new(0x0508), &mut bytes, true);
+    let mut value =
+        smith_charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(bytes.as_slice())).expect("charter");
+    let mut rules = List::with_capacity(1);
+    rules.push(smith_charter::FieldRule { name: b"way".as_slice().into(), max: 32, optional: false }).unwrap();
+    value.tools.deliver = Some(smith_charter::ChangeRule { checks_must_pass: true, fields: rules });
+    (peer, older, current, value)
+}
+
+#[test]
 fn an_older_agent_keeps_only_charters_without_conversation() {
     use smith_charter::v5 as charter;
     const WORDS: &[u8] = b"the worker's layout cannot keep smith-charter Charter.conversation: field";

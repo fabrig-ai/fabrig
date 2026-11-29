@@ -167,6 +167,12 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         hooks: Some(bytes::copy_of(b".temper/hooks")),
     });
     let mut charter = jig_protocol_charter::charter(charter).expect("bounded charter");
+    for repository in &assignment.workspace.repositories {
+        if repository.copy.is_some() {
+            offer_way(&mut charter);
+            break;
+        }
+    }
     charter.check_timeout = assignment.check_timeout;
     charter.grants.contract = crate::wire::VERSION;
     if assignment.charter == 1 && charter.mode == run::Mode::Finite {
@@ -175,4 +181,20 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         }
     }
     charter
+}
+
+/// Add Temper's exit selector to a delivery grant without changing its result contract.
+pub(crate) fn offer_way(charter: &mut run::Charter) {
+    if let Some(deliver) = &mut charter.grants.deliver {
+        let fields = core::mem::replace(&mut deliver.fields, Box::new([]));
+        let capacity = u32::try_from(fields.len()).expect("bounded delivery fields");
+        let mut rules = List::with_capacity(capacity.checked_add(1).expect("room for the way rule"));
+        for field in fields {
+            rules.push(field).expect("bounded delivery fields");
+        }
+        rules
+            .push(run::outcome::FieldRule { name: bytes::copy_of(b"way"), max: 32, optional: true })
+            .expect("room for the way rule");
+        deliver.fields = rules.into_boxed();
+    }
 }

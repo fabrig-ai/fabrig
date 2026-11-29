@@ -515,18 +515,26 @@ impl Host {
                 change: change.then_some(ChangeSpec {
                     checks_must_pass: true,
                     fields: Box::new([
-                        smith_domain_run::outcome::FieldRule { name: b"title".as_slice().into(), max: 1024 },
-                        smith_domain_run::outcome::FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                        smith_domain_run::outcome::FieldRule {
+                            optional: false,
+                            name: b"title".as_slice().into(),
+                            max: 1024,
+                        },
+                        smith_domain_run::outcome::FieldRule {
+                            optional: false,
+                            name: b"body".as_slice().into(),
+                            max: 1024,
+                        },
                     ]),
                 }),
                 verdicts: verdicts.into(),
                 report: report.then_some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { name: b"source".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 128 }]),
                 }),
                 failure: failure.then_some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { name: b"cause".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule { optional: false, name: b"cause".as_slice().into(), max: 128 }]),
                 }),
             },
             budget,
@@ -550,8 +558,8 @@ impl Host {
         Some(ChangeSpec {
             checks_must_pass: true,
             fields: Box::new([
-                FieldRule { name: b"title".as_slice().into(), max: 1024 },
-                FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024 },
+                FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
             ]),
         })
     }
@@ -581,7 +589,11 @@ fn verdicts() -> Vec<VerdictRule> {
                         kind,
                         fields: required
                             .iter()
-                            .map(|name| smith_domain_run::outcome::FieldRule { name: name.clone(), max: 1024 })
+                            .map(|name| smith_domain_run::outcome::FieldRule {
+                                optional: false,
+                                name: name.clone(),
+                                max: 1024,
+                            })
                             .collect(),
                     })
                     .collect()

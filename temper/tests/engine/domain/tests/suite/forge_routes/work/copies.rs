@@ -137,6 +137,8 @@ fn deliver(world: &mut World, run: &engine::Assignment, commit: u64, finish: wir
     let branch = checkout.offer.as_ref();
     let expected = world.fake.branch(REPO_PATH, branch).expect("existing offer ref");
     let facts = wire::OfferFacts {
+        way: None,
+        hook: None,
         title: b"Pair's edit".as_slice().into(),
         body: b"Checked changes".as_slice().into(),
         finish,

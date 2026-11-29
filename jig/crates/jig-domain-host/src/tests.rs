@@ -561,7 +561,7 @@ mod fixtures {
         Event::Agent(crate::FromAgent::Finished { read: None, owner, turns: 0, spent: 0, finish })
     }
     pub fn deliver(title: Box<[u8]>) -> Ask {
-        Ask::Deliver { title, body: Box::new([]) }
+        Ask::Deliver { title, body: Box::new([]), context: None }
     }
 
     pub fn callback(name: &[u8]) -> Token {

@@ -312,8 +312,8 @@ fn a_charters_mode_is_its_tasks_ending() {
     let change = run::outcome::ChangeSpec {
         checks_must_pass: true,
         fields: Box::new([
-            run::outcome::FieldRule { name: b"title".as_slice().into(), max: 128 },
-            run::outcome::FieldRule { name: b"body".as_slice().into(), max: 128 },
+            run::outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 128 },
+            run::outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 128 },
         ]),
     };
     for (ended_by, mode, deliver) in
@@ -377,6 +377,39 @@ fn a_report_run_delivers_its_repository_with_checks_and_keeps_its_report_outcome
     assert_eq!(conventions.hooks.as_deref(), Some(b".temper/hooks".as_slice()));
     assert!(charter.outcome.change.is_none());
     assert!(charter.outcome.report.is_some());
+}
+
+fn copy_assignment() -> engine::Assignment {
+    let mut assignment = delivering_assignment();
+    assignment.workspace.repositories[0].copy = Some(Box::new(temper_engine_domain_forge::workspace::CopyCheckout {
+        copy_head: [1; 32],
+        offer: b"offer".as_slice().into(),
+        offer_head: [2; 32],
+        due: None,
+    }));
+    assignment.run.conversation = true;
+    assignment
+}
+
+#[test]
+fn only_a_copy_delivery_adds_an_optional_way() {
+    let copy = crate::charter(&copy_assignment());
+    let goal = crate::charter(&delivering_assignment());
+    let mut change = delivering_assignment();
+    change.run.contract = tasks::Contract::Change { connector: 1, kind: 1, words: 128, choices: Box::new([]) };
+    let change = crate::charter(&change);
+    let fields = copy.grants.deliver.unwrap().fields;
+    let title_and_body = goal.grants.deliver.unwrap().fields;
+    assert_eq!(&fields[..2], &*title_and_body);
+    assert_eq!(fields[2..], [run::outcome::FieldRule { name: b"way".as_slice().into(), max: 32, optional: true }]);
+    let change_fields = change.grants.deliver.unwrap().fields;
+    assert_eq!(change_fields.len(), 2);
+    assert_eq!(change_fields[0].name.as_ref(), b"title");
+    assert_eq!(change_fields[1].name.as_ref(), b"body");
+    for field in &change_fields {
+        assert!(!field.optional);
+    }
+    assert_eq!(copy.outcome, goal.outcome);
 }
 
 #[test]

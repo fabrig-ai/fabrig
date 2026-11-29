@@ -92,6 +92,8 @@ fn limits_take_each_bound_from_its_source_field() {
             admit_branch: 16,
             offer_facts_title: 256,
             offer_facts_body: 16384,
+            offer_facts_way_some: 32,
+            offer_facts_hook_some: 64,
             unadmitted_words: 512,
         }
     );

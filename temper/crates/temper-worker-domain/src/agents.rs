@@ -55,7 +55,7 @@ pub(crate) struct Call {
 enum Asked {
     Save,
     Relay { tool: Box<[u8]>, writes: bool, input: Box<[u8]> },
-    Deliver { title: Box<[u8]>, body: Box<[u8]> },
+    Deliver { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
 }
 
 /// One of the hub's requests to the agent capability.
@@ -306,7 +306,7 @@ fn called(
         }
         smith::Ask::Save => Asked::Save,
         smith::Ask::Deliver { fields } => match smith_delivery::fields(fields, env.limits.checkout.message_bytes) {
-            Some(smith_delivery::Fields { title, body }) => Asked::Deliver { title, body },
+            Some(smith_delivery::Fields { title, body, way }) => Asked::Deliver { title, body, way },
             None => {
                 let refusal =
                     smith::DeliveryRefusal::new(None, Box::from(&b"delivery needs bounded title and body"[..]))
@@ -510,7 +510,7 @@ fn named(
     let ask = match entry.ask.take().expect("a call goes to the hub once") {
         Asked::Relay { tool, writes, input } => host::Ask::Relay { tool, writes, input, deadline },
         Asked::Save => host::Ask::Save,
-        Asked::Deliver { title, body } => host::Ask::Deliver { title, body },
+        Asked::Deliver { title, body, way } => host::Ask::Deliver { title, body, context: way },
     };
     if withdrawn {
         route::host_step(domain, env, host::Event::Agent(host::FromAgent::Called { owner, call: name.clone(), ask }));

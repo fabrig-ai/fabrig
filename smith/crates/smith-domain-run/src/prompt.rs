@@ -853,7 +853,11 @@ fn render_fields(text: &mut Text, fields: &[FieldRule]) {
     for field in fields {
         text.put(b"- `");
         text.put(&field.name);
-        text.put(b"`: nonempty, at most ");
+        text.put(b"`: ");
+        if field.optional {
+            text.put(b"optional; if given, ");
+        }
+        text.put(b"nonempty, at most ");
         text.put_decimal(field.max);
         text.put(b" bytes\n");
     }
@@ -997,7 +1001,7 @@ mod tests {
     }
 
     fn fields(name: &[u8], max: u32) -> Box<[FieldRule]> {
-        Box::new([FieldRule { name: bytes(name), max }])
+        Box::new([FieldRule { optional: false, name: bytes(name), max }])
     }
 
     #[test]

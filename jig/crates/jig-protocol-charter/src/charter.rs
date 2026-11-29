@@ -48,7 +48,7 @@ fn model(llm: boundary::Llm) -> run::charter::Llm {
 fn fields(fields: Box<[boundary::FieldRule]>) -> Option<Box<[run::outcome::FieldRule]>> {
     let mut mapped = List::with_capacity(count(fields.len())?);
     for field in fields {
-        mapped.push(run::outcome::FieldRule { name: field.name, max: field.max }).ok()?;
+        mapped.push(run::outcome::FieldRule { optional: false, name: field.name, max: field.max }).ok()?;
     }
     Some(mapped.into_boxed())
 }
@@ -133,8 +133,13 @@ pub fn charter(charter: Charter) -> Option<run::Charter> {
                     Some(run::outcome::ChangeSpec {
                         checks_must_pass: CONTRACT_CHECKS_MUST_PASS,
                         fields: Box::new([
-                            run::outcome::FieldRule { name: Box::from(b"title".as_slice()), max: CONTRACT_TEXT_MAX },
                             run::outcome::FieldRule {
+                                optional: false,
+                                name: Box::from(b"title".as_slice()),
+                                max: CONTRACT_TEXT_MAX,
+                            },
+                            run::outcome::FieldRule {
+                                optional: false,
                                 name: Box::from(b"body".as_slice()),
                                 max: charter.words.max(CONTRACT_TEXT_MAX),
                             },

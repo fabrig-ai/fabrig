@@ -355,8 +355,8 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
         host::Request::DeliverUnchecked { owner, workspace } => {
             workspace::write(domain, env, owner, workspace, Write::Unchecked);
         }
-        host::Request::Deliver { owner, workspace, title, body } => {
-            workspace::write(domain, env, owner, workspace, Write::Push { title, body });
+        host::Request::Deliver { owner, workspace, title, body, context } => {
+            workspace::write(domain, env, owner, workspace, Write::Push { title, body, way: context });
         }
         host::Request::Save { owner, workspace } => workspace::save(domain, env, owner, workspace),
         host::Request::Release { workspace } => workspace::release(domain, env, workspace),

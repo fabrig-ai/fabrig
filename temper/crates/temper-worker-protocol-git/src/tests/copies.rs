@@ -150,10 +150,17 @@ fn finish_relation_follows_the_checked_trees_link_not_its_bytes() {
             }
         }
         let commit = tree.commit("Checked tree");
+        let hook = if deliver.is_some() {
+            let hash = tree.git(&["rev-parse", "HEAD:.temper/hooks/deliver"]);
+            Some(Box::from(hash.stdout.strip_suffix(b"\n").expect("git terminated the hash")))
+        } else {
+            None
+        };
         // A newer live worktree must not change the evidence about this commit.
+        tree.write(".temper/hooks/deliver", b"a different deliver hook\n");
         tree.write(".temper/hooks/merge", b"untracked hook\n");
         let op = git::Op::FinishHook { at: fixtures::at(), commit };
-        assert_eq!(tree.perform(&op), git::Done::FinishHook { finish: relation });
+        assert_eq!(tree.perform(&op), git::Done::FinishHook { finish: relation, hook });
     }
 }
 

@@ -888,14 +888,17 @@ impl World {
         let (event, operation) = if save {
             (Event::Save { hold, message: message() }, Operation::Save)
         } else {
-            (Event::Push { hold, message: message() }, Operation::Push)
+            (Event::Push { way: None, hold, message: message() }, Operation::Push)
         };
         client.operation = Some(operation);
         self.stage.push(event);
         if twice {
             client.refusals += 1;
-            let again =
-                if save { Event::Save { hold, message: message() } } else { Event::Push { hold, message: message() } };
+            let again = if save {
+                Event::Save { hold, message: message() }
+            } else {
+                Event::Push { way: None, hold, message: message() }
+            };
             self.stage.push(again);
             self.stats.busy_pushes += 1;
         }

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x9a, 0x4c, 0xd1, 0xeb, 0xe7, 0x51, 0xa5, 0x2d, 0x07, 0xc8, 0x49, 0x3a, 0x43, 0x2f, 0xc7, 0xee, 0xc5, 0x1d, 0xcb,
-    0xce, 0x4a, 0x07, 0x6f, 0xfc, 0x63, 0x1a, 0xae, 0xc0, 0x0e, 0x16, 0x9f, 0xe1,
+    0xd8, 0x24, 0x7a, 0xfc, 0x7c, 0xcf, 0x2e, 0xea, 0x88, 0xd2, 0x26, 0x7e, 0x88, 0x11, 0x96, 0x4e, 0x23, 0xd3, 0x62,
+    0xbb, 0x26, 0xec, 0x34, 0xad, 0x7c, 0x14, 0x8c, 0xbe, 0x2d, 0xf2, 0x86, 0xe9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -438,6 +438,8 @@ pub struct Limits {
     pub written_retarget_to: u32,
     pub offer_facts_title: u32,
     pub offer_facts_body: u32,
+    pub offer_facts_way_some: u32,
+    pub offer_facts_hook_some: u32,
     pub writes_entries: u32,
     pub dot_temper_file_path: u32,
     pub dot_temper_file_bytes: u32,
@@ -867,6 +869,8 @@ pub const CEILINGS: Limits = Limits {
     written_retarget_to: 1_048_576,
     offer_facts_title: 256,
     offer_facts_body: 16_384,
+    offer_facts_way_some: 32,
+    offer_facts_hook_some: 64,
     writes_entries: 32,
     dot_temper_file_path: 52,
     dot_temper_file_bytes: 65_536,
@@ -1296,6 +1300,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "written_retarget_to",
     "offer_facts_title",
     "offer_facts_body",
+    "offer_facts_way_some",
+    "offer_facts_hook_some",
     "writes_entries",
     "dot_temper_file_path",
     "dot_temper_file_bytes",
@@ -1729,6 +1735,8 @@ impl Limits {
             self.written_retarget_to,
             self.offer_facts_title,
             self.offer_facts_body,
+            self.offer_facts_way_some,
+            self.offer_facts_hook_some,
             self.writes_entries,
             self.dot_temper_file_path,
             self.dot_temper_file_bytes,
@@ -2163,6 +2171,8 @@ impl Limits {
             written_retarget_to: self.written_retarget_to.min(most),
             offer_facts_title: self.offer_facts_title.min(most),
             offer_facts_body: self.offer_facts_body.min(most),
+            offer_facts_way_some: self.offer_facts_way_some.min(most),
+            offer_facts_hook_some: self.offer_facts_hook_some.min(most),
             writes_entries: self.writes_entries.min(most),
             dot_temper_file_path: self.dot_temper_file_path.min(most),
             dot_temper_file_bytes: self.dot_temper_file_bytes.min(most),
@@ -2594,6 +2604,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WRITTEN_RETARGET_TO,
     paths::OFFER_FACTS_TITLE,
     paths::OFFER_FACTS_BODY,
+    paths::OFFER_FACTS_WAY,
+    paths::OFFER_FACTS_HOOK,
     paths::WRITES_ENTRIES,
     paths::DOT_TEMPER_FILE_PATH,
     paths::DOT_TEMPER_FILE_BYTES,
@@ -4960,6 +4972,8 @@ pub mod paths {
     pub const OFFER_FACTS_TITLE: Path = Path::new("OfferFacts.title");
     pub const OFFER_FACTS_BODY: Path = Path::new("OfferFacts.body");
     pub const OFFER_FACTS_FINISH: Path = Path::new("OfferFacts.finish");
+    pub const OFFER_FACTS_WAY: Path = Path::new("OfferFacts.way");
+    pub const OFFER_FACTS_HOOK: Path = Path::new("OfferFacts.hook");
     pub const OFFER_FACTS_TAIL: Path = Path::new("OfferFacts (tail)");
     pub const COPY_WRITE_OFFER_BASE: Path = Path::new("CopyWriteOffer.base");
     pub const COPY_WRITE_OFFER_FACTS: Path = Path::new("CopyWriteOffer.facts");
@@ -46188,6 +46202,8 @@ pub struct OfferFacts {
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
     pub finish: FinishHook,
+    pub way: Option<Box<[u8]>>,
+    pub hook: Option<Box<[u8]>>,
 }
 
 // Record: OfferFacts.
@@ -46196,11 +46212,15 @@ impl OfferFacts {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_title) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_body) },
         skein_codec::bounds::Node::Named("FinishHook"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_way_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_hook_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for OfferFacts {
@@ -46228,6 +46248,8 @@ impl Record for OfferFacts {
         field::write(field::Bytes { limit: limits.offer_facts_title.min(CEILINGS.offer_facts_title) }, &self.title, limits, out, paths::OFFER_FACTS_TITLE)?;
         field::write(field::Bytes { limit: limits.offer_facts_body.min(CEILINGS.offer_facts_body) }, &self.body, limits, out, paths::OFFER_FACTS_BODY)?;
         field::write(field::Nested, &self.finish, limits, out, paths::OFFER_FACTS_FINISH)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, &self.way, limits, out, paths::OFFER_FACTS_WAY)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, &self.hook, limits, out, paths::OFFER_FACTS_HOOK)?;
         Ok(())
     }
 
@@ -46236,6 +46258,8 @@ impl Record for OfferFacts {
             title: field::read(field::Bytes { limit: limits.offer_facts_title.min(CEILINGS.offer_facts_title) }, limits, reader, paths::OFFER_FACTS_TITLE)?,
             body: field::read(field::Bytes { limit: limits.offer_facts_body.min(CEILINGS.offer_facts_body) }, limits, reader, paths::OFFER_FACTS_BODY)?,
             finish: field::read(field::Nested, limits, reader, paths::OFFER_FACTS_FINISH)?,
+            way: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, limits, reader, paths::OFFER_FACTS_WAY)?,
+            hook: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, limits, reader, paths::OFFER_FACTS_HOOK)?,
         })
     }
 }
@@ -46259,7 +46283,7 @@ impl CopyWriteOffer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 82;
+    pub const ENCODED_AT_ZERO: u64 = 92;
 }
 
 impl Record for CopyWriteOffer {
@@ -46315,7 +46339,7 @@ impl CopyWrite {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 83;
+    pub const ENCODED_AT_ZERO: u64 = 93;
 }
 
 impl Record for CopyWrite {
@@ -46379,7 +46403,7 @@ impl Written {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 216;
+    pub const ENCODED_AT_ZERO: u64 = 226;
 }
 
 impl Record for Written {
@@ -48099,6 +48123,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.written_retarget_to,
     CEILINGS.offer_facts_title,
     CEILINGS.offer_facts_body,
+    CEILINGS.offer_facts_way_some,
+    CEILINGS.offer_facts_hook_some,
     CEILINGS.writes_entries,
     CEILINGS.dot_temper_file_path,
     CEILINGS.dot_temper_file_bytes,

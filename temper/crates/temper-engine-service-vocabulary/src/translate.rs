@@ -45,6 +45,8 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
                 Some(facts) => Some(forge::OfferFacts {
                     title: facts.title,
                     body: facts.body,
+                    way: facts.way,
+                    hook: facts.hook,
                     finish: match facts.finish {
                         v1::FinishHook::Same => forge::FinishHook::Same,
                         v1::FinishHook::Other => forge::FinishHook::Other,
@@ -415,6 +417,37 @@ pub fn github_identity(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offer_ask_decodes_the_delivery_way_and_hook_into_admission_facts() {
+        let way = Some(b"land".as_slice().into());
+        let hook = Some(Box::<[u8]>::from([b'd'; 40]));
+        let bytes = temper_protocol_worker_wire::ask(&v1::Ask::Admit(v1::Admit {
+            tag: 4,
+            branch: b"offer".as_slice().into(),
+            expected: Some([2; 32]),
+            commit: [3; 32],
+            offer: Some(v1::OfferFacts {
+                title: b"Offer".as_slice().into(),
+                body: b"Checked".as_slice().into(),
+                finish: v1::FinishHook::Other,
+                way: way.clone(),
+                hook: hook.clone(),
+            }),
+            rewind: false,
+        }));
+        let Some(engine::wire::Ask::Admit { copy, .. }) = ask(&bytes, &v1::CEILINGS) else { panic!("admit ask") };
+        assert_eq!(
+            copy.offer,
+            Some(forge::OfferFacts {
+                title: b"Offer".as_slice().into(),
+                body: b"Checked".as_slice().into(),
+                finish: forge::FinishHook::Other,
+                way,
+                hook,
+            })
+        );
+    }
 
     #[test]
     fn reds_check_the_first_row_that_exceeds_capacity_but_no_later_rows() {

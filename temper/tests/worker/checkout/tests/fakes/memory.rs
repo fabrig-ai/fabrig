@@ -216,7 +216,7 @@ impl Fill {
     /// verified as landed, its landings held until the last.
     fn push(&mut self, hold: Token, n: u32) {
         let limits = self.env.limits;
-        let push = Event::Push { hold, message: message(&limits) };
+        let push = Event::Push { way: None, hold, message: message(&limits) };
         assert_eq!(self.step(push)[..], [Asked::Io { op: Kind::Commit }]);
         for place in 0..limits.repositories {
             let head = commit(1000 * (n + 1) + place);
@@ -396,7 +396,7 @@ fn retired_preparations_and_live_pushes_own_maximum_conflict_sets_within_the_hea
         let [Asked::Prepared { prepared: Preparation::Ready { conflicts, .. } }] = next[..] else { panic!("prepared") };
         assert_eq!(conflicts, u64::from(limits.repositories) * u64::from(limits.conflicts));
         assert_eq!(
-            fill.step(Event::Push { hold: *hold, message: message(&limits) })[..],
+            fill.step(Event::Push { way: None, hold: *hold, message: message(&limits) })[..],
             [Asked::Io { op: Kind::Commit }]
         );
         for _ in 0..limits.repositories - 1 {

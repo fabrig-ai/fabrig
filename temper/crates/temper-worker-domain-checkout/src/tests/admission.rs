@@ -34,7 +34,7 @@ fn delivery_and_both_saves_wait_and_use_the_fresh_tip_as_their_lease() {
             let repo = Repository { admit: true, push: Some(bytes(TOPIC)), ..repository(b"a", true) };
             let hold = h.ready(CLIENT.raw(), spec(b"w", Box::new([repo])));
             let (event, branch) = match which {
-                0 => (Event::Push { hold, message: message() }, TOPIC),
+                0 => (Event::Push { way: None, hold, message: message() }, TOPIC),
                 1 => (Event::PushUnchecked { hold }, TOPIC),
                 2 => (Event::Save { hold, message: message() }, SAVED),
                 _ => unreachable!("three ways to write"),
@@ -126,7 +126,7 @@ fn aborting_a_waiting_push_withdraws_the_question_without_io() {
     let mut h = Harness::new(LIMITS);
     let repo = Repository { admit: true, push: Some(bytes(TOPIC)), ..repository(b"a", true) };
     let hold = h.ready(CLIENT.raw(), spec(b"w", Box::new([repo])));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.next(hold, Done::Committed { commit: commit(9) });
     assert_eq!(h.one(Event::Done { owner: hold, done: missing_branch() }), ask(hold, TOPIC, None, commit(9)));
     let rows = h.step(Event::Abort { hold });

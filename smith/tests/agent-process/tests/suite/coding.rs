@@ -119,7 +119,7 @@ fn report_delivery_charter() -> Box<[u8]> {
         let mut fields = List::with_capacity(FIELDS);
         for name in [b"title".as_slice(), b"body"] {
             fields
-                .push(smith_charter::FieldRule { name: name.into(), max: DELIVERY_FIELD_BYTES })
+                .push(smith_charter::FieldRule { optional: false, name: name.into(), max: DELIVERY_FIELD_BYTES })
                 .expect("two delivery fields");
         }
         let mut tools = parts.tools.clone();

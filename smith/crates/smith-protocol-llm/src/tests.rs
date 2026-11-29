@@ -594,6 +594,7 @@ fn drawn_contract_schema_costs_equal_every_rendered_byte() {
         let mut fields = || {
             (0..rng.next_u64() % 5)
                 .map(|_| FieldRule {
+                    optional: rng.next_u64() % 2 == 0,
                     name: words[usize::try_from(rng.next_u64() % 4).expect("word index")].into(),
                     max: u32::try_from(rng.next_u64() & u64::from(u32::MAX)).expect("u32 cap"),
                 })
@@ -1195,7 +1196,7 @@ fn every_direct_inventory_serves_only_object_input_schemas() {
     let empty = OutcomeSpec { change: None, verdicts: Box::default(), report: None, failure: None };
     let delivery = ChangeSpec {
         checks_must_pass: true,
-        fields: Box::new([FieldRule { name: b"title".as_slice().into(), max: 128 }]),
+        fields: Box::new([FieldRule { optional: false, name: b"title".as_slice().into(), max: 128 }]),
     };
     let contract = OutcomeSpec {
         change: Some(delivery.clone()),

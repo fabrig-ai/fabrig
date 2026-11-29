@@ -239,7 +239,7 @@ fn smith_checks_of_skein_rules_keep_skeins_cause_names() {
 
     let change = smith_domain::run::outcome::ChangeSpec {
         checks_must_pass: false,
-        fields: Box::new([smith_domain::run::outcome::FieldRule { name: Box::new([0xff]), max: 16 }]),
+        fields: Box::new([smith_domain::run::outcome::FieldRule { optional: false, name: Box::new([0xff]), max: 16 }]),
     };
     let error = crate::deliver_schema(&change, limits.client.request).expect_err("JSON cannot spell field name");
     assert_eq!(error, Error::Invalid { cause: Cause::Invalid(skein_llm::Invalid::Text) });

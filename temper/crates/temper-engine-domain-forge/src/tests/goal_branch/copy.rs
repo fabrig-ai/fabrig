@@ -217,6 +217,8 @@ fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
 
 fn facts() -> OfferFacts {
     OfferFacts {
+        way: None,
+        hook: None,
         title: b"A proofread copy".as_slice().into(),
         body: b"Checked words".as_slice().into(),
         finish: FinishHook::Other,
@@ -255,7 +257,7 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     assert_eq!(d.copy(HOLDER).unwrap().offer, None, "admission is not settlement");
     d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
     let row = d.copy(HOLDER).unwrap();
-    let OfferFacts { title, body, finish } = facts();
+    let OfferFacts { title, body, finish, .. } = facts();
     assert_eq!(
         row.offer,
         Some(CopyOffer {

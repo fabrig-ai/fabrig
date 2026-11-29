@@ -299,11 +299,25 @@ pub fn finish_hook_to_record(value: &temper_worker_domain::wire::FinishHook) -> 
 
 #[must_use]
 pub fn offer_facts_to_record(value: &temper_worker_domain::wire::OfferFacts) -> temper_protocol_worker_wire::v1::OfferFacts {
-    let temper_worker_domain::wire::OfferFacts { title: field_000000, body: field_000001, finish: field_000002 } = value;
+    let temper_worker_domain::wire::OfferFacts { title: field_000000, body: field_000001, finish: field_000002, way: field_000003, hook: field_000004 } = value;
     temper_protocol_worker_wire::v1::OfferFacts {
         title: crate::translate::offer_title_to_record(field_000000),
         body: crate::translate::offer_body_to_record(field_000001),
-        finish: finish_hook_to_record(field_000002)
+        finish: finish_hook_to_record(field_000002),
+        way: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        hook: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

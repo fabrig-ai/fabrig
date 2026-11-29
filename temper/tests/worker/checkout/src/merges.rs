@@ -256,7 +256,7 @@ impl World {
         let hold = self.hold.expect("prepared");
         let message =
             Message { title: b"Merge checked tree".as_slice().into(), body: b"Keep both parents.".as_slice().into() };
-        let event = if saved { Event::Save { hold, message } } else { Event::Push { hold, message } };
+        let event = if saved { Event::Save { hold, message } } else { Event::Push { way: None, hold, message } };
         match self.finish(event, ambiguous) {
             Request::Pushed { outcome: Outcome::Pushed { landings }, .. } if !saved => landings,
             Request::Saved { outcome: Outcome::Pushed { landings }, .. } if saved => landings,
@@ -978,7 +978,7 @@ pub fn conflicting_head() {
     assert_eq!(world.domain.holds(), 1);
     let hold = world.hold.expect("failed hold stays");
     for event in [
-        Event::Push { hold, message: Message { title: b"push".as_slice().into(), body: Box::new([]) } },
+        Event::Push { way: None, hold, message: Message { title: b"push".as_slice().into(), body: Box::new([]) } },
         Event::Save { hold, message: Message { title: b"save".as_slice().into(), body: Box::new([]) } },
     ] {
         assert!(matches!(
@@ -1375,6 +1375,7 @@ fn start_delivery(world: &mut World, unchecked: bool) -> Request {
         Event::PushUnchecked { hold }
     } else {
         Event::Push {
+            way: None,
             hold,
             message: Message { title: b"Producer work".as_slice().into(), body: b"Checked tree".as_slice().into() },
         }
@@ -1630,7 +1631,11 @@ pub fn dependency_in_progress() {
 
 fn push_question(world: &mut World, hold: Token) -> Request {
     world.finish(
-        Event::Push { hold, message: Message { title: b"Checked tree".as_slice().into(), body: Box::new([]) } },
+        Event::Push {
+            way: None,
+            hold,
+            message: Message { title: b"Checked tree".as_slice().into(), body: Box::new([]) },
+        },
         false,
     )
 }

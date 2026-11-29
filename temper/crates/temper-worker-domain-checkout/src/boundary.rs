@@ -49,7 +49,12 @@ pub enum Event {
     /// Commit what each writable repository of the workspace `hold` holds,
     /// exactly as it is, and push it to the repository's push branch.
     /// Answered by exactly one `Pushed`.
-    Push { hold: Token, message: Message },
+    Push {
+        hold: Token,
+        message: Message,
+        /// The exit named by the checked delivery, if any.
+        way: Option<Box<[u8]>>,
+    },
     /// Keep work in progress unchecked on each push branch; answered by `Pushed`.
     PushUnchecked { hold: Token },
     /// The same, to the saved-work destination of each writable
@@ -211,7 +216,7 @@ pub struct OfferTarget {
 #[derive(PartialEq, Eq, Debug)]
 pub enum Admission {
     Ordinary,
-    Offer { message: Message, finish: FinishHook },
+    Offer { message: Message, finish: FinishHook, way: Option<Box<[u8]>>, hook: Option<Box<[u8]>> },
     Rewind,
 }
 

@@ -103,7 +103,7 @@ fn a_verifying_fetch_brings_the_next_prepares_pack_sooner() {
     let mut h = Harness::new(LIMITS);
     warm(&mut h, WARM_PREPARES);
     let hold = h.ready(PUSH_CLIENT, one(b"w"));
-    assert_eq!(io(h.one(Event::Push { hold, message: message() }), hold).kind(), Kind::Commit);
+    assert_eq!(io(h.one(Event::Push { way: None, hold, message: message() }), hold).kind(), Kind::Commit);
     let pushed = commit(11);
     assert_eq!(h.next(hold, Done::Committed { commit: pushed }).kind(), Kind::Push);
     assert_eq!(h.next(hold, failed(Fault::Unreachable)).kind(), Kind::Fetch);
@@ -162,7 +162,7 @@ fn a_candidate_packs_after_the_merge_and_checkouts_reach_the_threshold() {
         let mut h = Harness::new(MERGES);
         let hold = h.ready(1, one(b"w"));
         for _ in 0..snapshots {
-            let snapshot = io(h.one(Event::Push { hold, message: message() }), hold);
+            let snapshot = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
             let Op::Commit { snapshot: Some(_), .. } = snapshot else { panic!("delivery snapshot: {snapshot:?}") };
             let end = h.one(Event::Done { owner: hold, done: Done::Committed { commit: commit(1) } });
             assert_eq!(landings(end).as_ref(), &[Landing::Unchanged]);

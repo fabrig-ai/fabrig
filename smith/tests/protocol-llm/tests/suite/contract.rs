@@ -8,7 +8,7 @@ use smith_protocol_llm_world::codec::{self as codec};
 use smith_protocol_llm_world::fixture::limits;
 
 fn field(name: &[u8], max: u32) -> run::outcome::FieldRule {
-    run::outcome::FieldRule { name: name.into(), max }
+    run::outcome::FieldRule { optional: false, name: name.into(), max }
 }
 
 fn contract() -> run::outcome::OutcomeSpec {
@@ -190,6 +190,23 @@ fn delivery_fields_decode_without_interpreting_host_names() {
     assert_eq!(change.fields.len(), 2);
     assert_eq!(change.fields[1].name.as_ref(), b"extra");
     assert_eq!(change.fields[1].value.as_ref(), b"kept");
+}
+
+#[test]
+fn delivery_schema_advertises_an_optional_field_and_decodes_its_absence() {
+    let limits = limits();
+    let optional = run::outcome::FieldRule { optional: true, ..field(b"way", 32) };
+    let rule = run::outcome::ChangeSpec { checks_must_pass: true, fields: Box::new([field(b"ticket", 12), optional]) };
+    let schema = codec::deliver_schema(&rule, u32::MAX).expect("schema");
+    let schema = core::str::from_utf8(&schema).expect("JSON text");
+    assert!(schema.contains(r#""way":{"type":"string","minLength":1,"maxLength":32}"#));
+    assert!(schema.contains(r#""required":["ticket"]"#));
+    let ask = served(codec::decode_deliver(br#"{"fields":{"ticket":"abc"}}"#, &rule, &limits));
+    let run::Ask::Deliver { change } = ask else { panic!("delivery ask") };
+    assert_eq!(
+        change.fields.as_ref(),
+        &[run::outcome::Field { name: b"ticket".as_slice().into(), value: b"abc".as_slice().into() }]
+    );
 }
 
 #[test]

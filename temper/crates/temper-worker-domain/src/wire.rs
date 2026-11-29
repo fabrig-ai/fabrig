@@ -59,6 +59,10 @@ pub struct OfferFacts {
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
     pub finish: FinishHook,
+    /// The exit named by the agent, if any.
+    pub way: Option<Box<[u8]>>,
+    /// The checked tree's deliver object id, in lowercase hexadecimal.
+    pub hook: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

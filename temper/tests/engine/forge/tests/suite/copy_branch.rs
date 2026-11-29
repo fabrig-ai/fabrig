@@ -123,6 +123,8 @@ pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64) -> raw::
     let facts = top::CopyPush {
         rewind: false,
         offer: Some(top::OfferFacts {
+            way: None,
+            hook: None,
             title: b"Offer".as_slice().into(),
             body: b"Checked tree".as_slice().into(),
             finish: top::FinishHook::None,

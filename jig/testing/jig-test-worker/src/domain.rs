@@ -383,7 +383,7 @@ fn down(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out: &mu
         host::Request::DeliverUnchecked { owner, workspace } => {
             delivered(domain, env, owner, workspace, Box::new([]), Box::new([]));
         }
-        host::Request::Deliver { owner, workspace, title, body } => {
+        host::Request::Deliver { owner, workspace, title, body, .. } => {
             delivered(domain, env, owner, workspace, title, body);
         }
         host::Request::Save { owner, workspace: _ } => hub(domain, env, HubEvent::Saved { owner, at: None }),
@@ -598,7 +598,7 @@ fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encode
                             _ => {}
                         }
                     }
-                    host::Ask::Deliver { title, body }
+                    host::Ask::Deliver { title, body, context: None }
                 }
             };
             hub(domain, env, HubEvent::Agent(FromAgent::Called { owner, call: name.clone(), ask }));

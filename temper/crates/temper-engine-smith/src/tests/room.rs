@@ -1,7 +1,7 @@
 //! The domain's table and smith's independent run measure
 //! (temper/docs/design/domain/agent/room.md, 4.4).
 
-use super::{assignment, engine, run, tasks};
+use super::{assignment, copy_assignment, engine, run, tasks};
 use crate::{charter, room::host_part as measure_host_part};
 
 fn endpoints() -> smith_protocol_translate::Endpoints {
@@ -45,6 +45,8 @@ fn measured_limits() -> run::Limits {
             field_first: 157,
             text_field_first: 163,
             field_next: 167,
+            required_name: 0,
+            required_join: 0,
             escaped: [1; 256],
         },
         ..smith_agent_world::LIMITS.run
@@ -66,7 +68,8 @@ fn configured(policy: &engine::RunPolicy) -> engine::Charter {
 }
 
 fn largest() -> engine::Assignment {
-    let mut assignment = assignment();
+    let mut assignment = copy_assignment();
+    assignment.run.conversation = false;
     assignment.run.authority.tools = engine::RunPolicy::EVERY_FAMILY;
     assignment.run.contract = tasks::Contract::Change { connector: 1, kind: 1, words: u32::MAX, choices: Box::new([]) };
     assignment

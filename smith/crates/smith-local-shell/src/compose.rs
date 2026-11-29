@@ -338,8 +338,8 @@ fn deliver_contract(local: &mut smith_local_domain::Config, deliver: bool) {
         local.contract = smith_local_domain::Contract::Change(smith_domain::run::outcome::ChangeSpec {
             checks_must_pass: true,
             fields: Box::new([
-                smith_domain::run::outcome::FieldRule { name: b"title".as_slice().into(), max: 256 },
-                smith_domain::run::outcome::FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                smith_domain::run::outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 256 },
+                smith_domain::run::outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
             ]),
         });
     }
