@@ -4030,7 +4030,9 @@ name = "skein-oauth-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -4068,7 +4070,6 @@ dependencies = [
  "skein-llm",
  "skein-llm-kit",
  "skein-oauth",
- "skein-scratch",
  "skein-world",
 ]
 

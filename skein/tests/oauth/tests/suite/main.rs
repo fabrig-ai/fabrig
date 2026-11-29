@@ -1,7 +1,6 @@
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;
 
-mod drift;
 mod issuer_tokens;
 mod memory;
 mod openid;
