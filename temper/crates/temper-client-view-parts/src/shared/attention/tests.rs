@@ -1,0 +1,131 @@
+use super::{Times, Words, reason, w};
+use crate::words::Shell;
+use jig_client_protocol_wire::{self as jig, Record as _};
+use skein_lib::{Wall, bytes};
+
+const MINUTE: u64 = 60_000_000_000;
+const NOW: Wall = Wall::from_nanos(13 * 60 * MINUTE); // 13:00 UTC.
+const BROWSER_ZONE: i32 = 120; // 15:00 at the wall above.
+const FAILED_AT: u64 = (12 * 60 + 20) * MINUTE; // 14:20 in the browser's zone.
+const THREE_HOURS_AGO: u64 = 10 * 60 * MINUTE;
+const FORTY_MINUTES_AGO: u64 = (12 * 60 + 20) * MINUTE;
+const HELD_TASK: u64 = 36;
+const DEPENDENCY: u64 = 41;
+const BLOCKING_GATE: u64 = 7;
+const TEXT: u32 = 256; // Ordinary text input bound of this fixture's phrasebook.
+const AUTHORITY_BYTES: usize = 512; // Wire ceiling for AuthorityHold.reason.
+
+fn english(shell: Shell) -> Words {
+    let mut words = Words::english(temper_client_protocol_wire::FORGE, TEXT, shell).expect("English");
+    if shell == Shell::Browser {
+        words.set_zone_minutes(BROWSER_ZONE);
+    }
+    words
+}
+
+struct Line {
+    attention: w::Attention,
+    browser: &'static [u8],
+    terminal: &'static [u8],
+}
+
+fn both(attention: w::Attention, expected: &'static [u8]) -> Line {
+    Line { attention, browser: expected, terminal: expected }
+}
+
+fn check(lines: &[Line]) {
+    for shell in [Shell::Browser, Shell::Terminal] {
+        let words = english(shell);
+        for line in lines {
+            let expected = match shell {
+                Shell::Browser => line.browser,
+                Shell::Terminal => line.terminal,
+            };
+            let said = reason(&line.attention, &words, &mut Times::new(NOW)).expect("worded attention");
+            assert_eq!(said.as_ref(), expected, "{shell:?}");
+        }
+    }
+}
+
+fn held(category: jig::HoldCategory) -> w::Attention {
+    w::Attention::Held(w::AttentionHeld {
+        task: HELD_TASK,
+        since: THREE_HOURS_AGO,
+        hold: category.encode(&jig::CEILINGS).expect("jig hold category"),
+    })
+}
+
+fn forge_held(hold: w::Hold) -> w::Attention {
+    w::Attention::ForgeHeld(w::AttentionForgeHeld { since: FORTY_MINUTES_AGO, hold })
+}
+
+#[test]
+fn holds_word_the_short_span_and_the_existing_cause() {
+    check(&[
+        both(held(jig::HoldCategory::EffectFailed), b"Held 3 h: An effect failed permanently."),
+        both(
+            held(jig::HoldCategory::Dependency(jig::HoldCategoryDependency { task: DEPENDENCY })),
+            b"Held 3 h: Dependency task 41.",
+        ),
+        both(forge_held(w::Hold::Repairs), b"Held 40 min: its repairs are spent."),
+    ]);
+}
+
+#[test]
+fn a_forge_hold_keeps_the_full_authority_reason() {
+    let authority = [b'x'; AUTHORITY_BYTES];
+    let fact = forge_held(w::Hold::Authority(w::AuthorityHold { reason: authority.as_slice().into() }));
+    let expected = bytes::concat(&[b"Held 40 min: ", &authority, b"."]);
+    assert_eq!(reason(&fact, &english(Shell::Browser), &mut Times::new(NOW)), Some(expected));
+}
+
+#[test]
+fn a_malformed_hold_category_has_no_attention_line() {
+    let words = english(Shell::Browser);
+    let good = jig::HoldCategory::EffectFailed.encode(&jig::CEILINGS).expect("jig hold category");
+    for hold in [Box::<[u8]>::default(), bytes::concat(&[&good, &[0]])] {
+        let fact = w::Attention::Held(w::AttentionHeld { task: HELD_TASK, since: THREE_HOURS_AGO, hold });
+        assert_eq!(reason(&fact, &words, &mut Times::new(NOW)), None);
+    }
+}
+
+#[test]
+fn goal_failure_uses_the_shells_clock_only_when_known() {
+    check(&[
+        Line {
+            attention: w::Attention::Failed(w::AttentionFailed { at: Some(FAILED_AT) }),
+            browser: b"A goal failed at 14:20.",
+            terminal: b"A goal failed at 12:20.",
+        },
+        both(w::Attention::Failed(w::AttentionFailed { at: None }), b"A goal failed."),
+    ]);
+}
+
+#[test]
+fn repairs_word_ci_and_name_the_gate() {
+    check(&[
+        both(
+            w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }),
+            b"Repairing: CI failed at its updated head.",
+        ),
+        both(
+            w::Attention::Repairing(w::AttentionRepairing {
+                why: w::Reason::Gate(w::GateReason { gate: BLOCKING_GATE }),
+            }),
+            b"Repairing: gate 7 asked for changes.",
+        ),
+    ]);
+}
+
+#[test]
+fn red_counts_use_words_below_ten_and_then_digits() {
+    // Singular, the word range's ends, its first decimal, and the example above it (parts.md, 5).
+    let counts: [(u32, &[u8]); 5] = [
+        (1, b"One red after landing owed."),
+        (2, b"Two reds after landing owed."),
+        (9, b"Nine reds after landing owed."),
+        (10, b"10 reds after landing owed."),
+        (12, b"12 reds after landing owed."),
+    ];
+    check(&counts.map(|(owed, expected)| both(w::Attention::Reds(w::AttentionReds { owed }), expected)));
+}
