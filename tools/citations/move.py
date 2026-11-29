@@ -78,7 +78,7 @@ def address(text):
     if path.startswith("/") or any(p in ("", ".", "..") for p in path.rstrip("/").split("/")):
         raise ValueError("want a repository-relative path without . or ..")
     if not path.startswith(c.DOC_ROOTS):
-        raise ValueError(f"path must be under one of the five trees' docs/ or under {c.TEMPER_DOCS}")
+        raise ValueError(f"path must be under one of the five trees' docs/ or under {c.DOCS_CRATE}")
     return path, parts[1] if len(parts) == 2 else None
 
 

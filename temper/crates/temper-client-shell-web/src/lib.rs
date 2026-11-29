@@ -31,7 +31,7 @@ pub mod records;
 mod reload;
 
 /// Path to the browser bundle's first stylesheet.
-pub const TEMPER_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/temper.css");
+pub const MAIN_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/temper.css");
 /// Path to the browser bundle's second stylesheet.
 pub const TASK_PAGES_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/task-pages.css");
 /// Path to the browser bundle's files directory.

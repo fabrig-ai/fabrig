@@ -595,7 +595,7 @@ fn the_person_menu_sample_opens_above_its_row() {
     assert!(person.contains("role=\"menuitem\">Telling you</div>"));
     assert!(person.contains("role=\"menuitem\">Sign out</div>"));
     assert_eq!(person.matches("role=\"menuitem\"").count(), 4);
-    let css = fs::read_to_string(TEMPER_CSS).unwrap();
+    let css = fs::read_to_string(MAIN_CSS).unwrap();
     let panel = css
         .lines()
         .find(|line| line.starts_with("#app > .temper-rail > .temper-rail-foot > .temper-rail-person > [role=menu] {"))
@@ -606,7 +606,7 @@ fn the_person_menu_sample_opens_above_its_row() {
 
 #[test]
 fn the_accounts_tabs_sign_out_hides_over_a_phones_width_alone() {
-    let css = fs::read_to_string(TEMPER_CSS).unwrap();
+    let css = fs::read_to_string(MAIN_CSS).unwrap();
     let mut selectors = Vec::new();
     let mut start = 0;
     let mut hiding_rules = 0;
@@ -637,7 +637,7 @@ fn the_accounts_tabs_sign_out_hides_over_a_phones_width_alone() {
 
 #[test]
 fn the_rails_link_state_is_one_word_out_of_the_foot_over_a_phones_width_alone() {
-    let css = fs::read_to_string(TEMPER_CSS).unwrap();
+    let css = fs::read_to_string(MAIN_CSS).unwrap();
     let foot = "#app > .temper-rail > .temper-rail-foot";
     // :is() takes its most specific argument: the word's [role=status].temper-behind
     // makes (1, 4, 0), outweighing the item's (1, 3, 0) regardless of source order.
@@ -1089,7 +1089,7 @@ fn role_talk_shows_provers_open_talk_sent_words_reply_and_leave() {
     reason = "the overlay table holds the shared head's declarations and each page's scope"
 )]
 fn asking_ways_head_keeps_the_requested_overlay_rules() {
-    let css = fs::read_to_string(TEMPER_CSS).unwrap();
+    let css = fs::read_to_string(MAIN_CSS).unwrap();
     let scope = "#app > .temper-session ";
     let rules = [
         (".temper-starter > .temper-way", "margin-top:18px;", None),

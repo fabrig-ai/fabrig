@@ -2,21 +2,53 @@
 
 use skein_lib::List;
 
-fn check_dependencies(manifest: &toml::Table) {
-    if let Some(dependencies) = manifest.get("dependencies")
-        && let Some(dependencies) = dependencies.as_table()
-    {
-        for (key, dependency) in dependencies {
-            let name = if let Some(package) = dependency.get("package") {
-                package.as_str().expect("the dependency's package name is a string")
-            } else {
-                key
-            };
-            if name.starts_with("temper-") {
-                assert_eq!(name, "temper-forge-setup", "no other temper crate");
+fn quoted_value(value: &str) -> Option<&str> {
+    let value = value.trim_start();
+    let quote = value.chars().next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let (name, _) = value.strip_prefix(quote)?.split_once(quote)?;
+    Some(name)
+}
+
+fn dependency_name<'a>(key: &'a str, value: &'a str) -> &'a str {
+    if let Some(fields) = value.trim().strip_prefix('{') {
+        for field in fields.split(',') {
+            if let Some((key, value)) = field.split_once('=')
+                && key.trim().trim_matches(['"', '\'']) == "package"
+            {
+                return quoted_value(value).expect("the dependency's package name is quoted");
             }
         }
     }
+    // Workspace dependencies use `name.workspace = true`.
+    key.split('.').next().expect("dependency key").trim().trim_matches(['"', '\''])
+}
+
+// Scan the package name and the single-line dependency entries used in crate manifests.
+fn scan_manifest(source: &str) -> (Option<&str>, List<&str>) {
+    let mut section = "";
+    let mut name = None;
+    // Each line can name at most one dependency.
+    let mut dependencies = List::with_capacity(u32::try_from(source.lines().count()).expect("manifest line count"));
+    for line in source.lines() {
+        let line = line.split('#').next().expect("manifest line").trim();
+        if let Some(table) = line.strip_prefix('[')
+            && let Some(table) = table.strip_suffix(']')
+        {
+            section = table.trim();
+        } else if let Some((key, value)) = line.split_once('=') {
+            if section == "package" && key.trim() == "name" {
+                name = quoted_value(value);
+            } else if section == "dependencies"
+                || (section.starts_with("target.") && section.ends_with(".dependencies"))
+            {
+                dependencies.push(dependency_name(key, value)).expect("one dependency per line");
+            }
+        }
+    }
+    (name, dependencies)
 }
 
 #[test]
@@ -24,21 +56,37 @@ fn check_dependencies(manifest: &toml::Table) {
 fn the_box_depends_on_no_temper_crate_but_the_setup() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
     let source = std::fs::read_to_string(path).expect("read the box's manifest");
-    let manifest: toml::Table = toml::from_str(&source).expect("parse the box's manifest");
-    let package = manifest.get("package").expect("the box's manifest has a package table");
-    let name = package.get("name").expect("the box's manifest has a package name");
-    assert_eq!(name.as_str(), Some("temper-box-machine"), "the box's package name");
-
-    check_dependencies(&manifest);
-    if let Some(targets) = manifest.get("target")
-        && let Some(targets) = targets.as_table()
-    {
-        for target in targets.values() {
-            if let Some(target) = target.as_table() {
-                check_dependencies(target);
-            }
+    let (name, dependencies) = scan_manifest(&source);
+    assert_eq!(name, Some("temper-box-machine"), "the box's package name");
+    for &name in dependencies.as_slice() {
+        if name.starts_with("temper-") {
+            assert_eq!(name, "temper-forge-setup", "no other temper crate");
         }
     }
+}
+
+#[test]
+fn manifest_scan_names_only_normal_and_target_dependencies() {
+    let source = r#"
+[package]
+name = "box-example"
+
+[dependencies]
+renamed = { version = "1", package = "temper-renamed" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+temper-target.workspace = true
+
+[dev-dependencies]
+temper-test.workspace = true
+"#;
+    let (name, dependencies) = scan_manifest(source);
+    let expected: &[&str] = &["temper-renamed", "temper-target"];
+    assert_eq!(
+        (name, dependencies.as_slice()),
+        (Some("box-example"), expected),
+        "package and normal and target dependencies"
+    );
 }
 
 fn allowed(path: &str) -> bool {

@@ -19,7 +19,6 @@ skein-world.workspace = true
 skein-scratch.workspace = true
 skein-sim = { path = "../../../skein/crates/skein-sim" }
 skein-fake-machine = { path = "../../../skein/crates/skein-fake-machine" }
-toml.workspace = true
 
 [lints]
 workspace = true

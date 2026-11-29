@@ -7,7 +7,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use temper_client_shell_web::{FILES_DIR, TASK_PAGES_CSS, TEMPER_CSS};
+use temper_client_shell_web::{FILES_DIR, MAIN_CSS, TASK_PAGES_CSS};
 
 mod cli;
 pub use cli::{TABLE, main};
@@ -22,7 +22,7 @@ pub use samples::Sample;
 // The box at 420 pixels, with a phone's 16 pixels each side (client/pages/README.md).
 const NARROW: u16 = 388;
 
-pub const STYLESHEETS: [&str; 2] = [TEMPER_CSS, TASK_PAGES_CSS];
+pub const STYLESHEETS: [&str; 2] = [MAIN_CSS, TASK_PAGES_CSS];
 #[derive(Debug)]
 pub enum Refusal {
     NotGallery { out: PathBuf },

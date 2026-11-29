@@ -33,8 +33,8 @@ import sys
 import tempfile
 
 TREES = ("temper", "smith", "skein", "jig", "hearth")
-TEMPER_DOCS = "temper/crates/temper-docs/"
-DOC_ROOTS = tuple(f"{tree}/docs/" for tree in TREES) + (TEMPER_DOCS,)
+DOCS_CRATE = "temper/crates/temper-docs/"
+DOC_ROOTS = tuple(f"{tree}/docs/" for tree in TREES) + (DOCS_CRATE,)
 CODE_EXT = (".rs", ".py", ".sh", ".toml", ".js")
 SLASH_COMMENTS = (".rs", ".js")
 ALLOW = "tools/citations/allow.txt"
