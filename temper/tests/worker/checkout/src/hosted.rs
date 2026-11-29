@@ -45,7 +45,8 @@ pub fn spawn_of(command: &Command) -> Spawn {
         | Command::WriteTree
         | Command::CommitTree { .. } => Some(git::Kind::Commit),
         Command::CheckOut { .. } => Some(git::Kind::CheckOut),
-        Command::Merge { .. } | Command::MergeHistory { .. } => Some(git::Kind::Merge),
+        Command::Merge { .. } | Command::MergeHistory { .. } | Command::TreeMerge(_) => Some(git::Kind::Merge),
+        Command::Contents(_) => Some(git::Kind::Contents),
         Command::DiffPaths { .. } | Command::Tracked { .. } => Some(git::Kind::DiffPaths),
         Command::Copy(..)
         | Command::Version

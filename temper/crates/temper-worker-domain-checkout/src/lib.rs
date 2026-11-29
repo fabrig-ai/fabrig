@@ -44,7 +44,8 @@ mod tests;
 
 pub use boundary::{
     Admission, Candidate, CandidateMember, CandidateSpec, Combination, Conflicts, Event, Failure, FinishHook, Landing,
-    Message, OfferTarget, Outcome, Prepared, Refusal, Repository, Request, SAVED, Spec, Start,
+    Message, OfferTarget, Outcome, PreMerge, PreMergeAnswer, PreMergeNote, Prepared, Refusal, Repository, Request,
+    SAVED, Spec, Start,
 };
 pub use cache::{Store, Workspace};
 pub use domain::{Domain, step};

@@ -294,6 +294,8 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::Fetch { .. }
             | Command::FetchCounts { .. } => &[b"--git-dir=stores/9"],
             Command::Reds(_)
+            | Command::Contents(_)
+            | Command::TreeMerge(_)
             | Command::CountObjects { store: None }
             | Command::Repack { store: None }
             | Command::SnapshotHead
@@ -351,7 +353,7 @@ fn operation(command: &Command) -> git::Op {
     if let Command::Format = command {
         git::Op::Clone { at, store: Token::new(9), remote: Box::from(fixtures::REMOTE) }
     } else if let Command::Merge { theirs } | Command::MergeHistory { theirs } = command {
-        git::Op::Merge { at, theirs: *theirs, identity: 1, account: None }
+        git::Op::Merge { at, theirs: *theirs, trees: None, identity: 1, account: None }
     } else if let Command::ReadMessage { commit } = command {
         git::Op::Message { at, commit: *commit }
     } else if let Command::FetchCounts { .. } | Command::UpdateCounts { .. } | Command::DeleteCounts = command {

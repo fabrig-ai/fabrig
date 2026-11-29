@@ -1909,6 +1909,17 @@ impl World {
             | worker::Request::SourceFault => {
                 panic!("this fixture declares no program sources")
             }
+            worker::Request::PreMerge { job, op } => match op {
+                worker::checkout::PreMerge::Check { .. } => {
+                    self.lanes[at].worker_events.push_back(worker::Event::PreMerge {
+                        hold: job.hold,
+                        answer: worker::checkout::PreMergeAnswer::Absent,
+                    });
+                }
+                worker::checkout::PreMerge::Run { .. } | worker::checkout::PreMerge::Stop => {
+                    panic!("system fixtures have no pre-merge hook")
+                }
+            },
             worker::Request::Job { owner, op } => self.job_operation(owner, op),
             worker::Request::Hello(hello) => {
                 if self.absence.enabled {
@@ -2029,6 +2040,7 @@ impl World {
             | worker::Request::AgentSignalled { .. }
             | worker::Request::AgentStopped { .. }
             | worker::Request::Unprepared { .. }
+            | worker::Request::PreMergeNote { .. }
             | worker::Request::ResultsIgnored { .. } => {}
         }
     }
@@ -2354,6 +2366,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
+        | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::Commit { snapshot: None, .. } => return op,
     };

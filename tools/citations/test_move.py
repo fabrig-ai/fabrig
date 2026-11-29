@@ -1,4 +1,5 @@
 """Regression checks for document moves, on small repositories built per test."""
+from datetime import datetime, timezone
 from pathlib import Path
 import os
 import subprocess
@@ -469,6 +470,39 @@ sys.exit(state['main'](['move.map', *sys.argv[3:]]))
         self.assertEqual(self.read(B), "# b\n\n`sub/new.md`; `sub/new.md`, 1; `sub/new.md`, 1.1.\n")
         self.assertTrue(self.read(f"{DESIGN}/sub/new.status.md").endswith("\n\nNo gap.\n"))
         self.clean_check()
+
+    def test_explicit_date_sets_status_header_and_composes_with_dry_run(self):
+        new = f"{DESIGN}/new.md"
+        mapping = f"{A} 2 -> {new}\ntitle {new}: New\n"
+        date = "2026-01-02"
+        before = self.snapshot()
+        dry = self.move(mapping, "--dry-run", "--date", date)
+        self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        applied = self.move(mapping, "--date", date)
+        self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+        self.assertEqual(dry.stdout, applied.stdout)
+        self.assertIn(f"\n{date}. Where the tree", self.read(f"{DESIGN}/new.status.md"))
+
+    def test_default_status_date_is_today_in_utc(self):
+        new = f"{DESIGN}/new.md"
+        before = datetime.now(timezone.utc).date().isoformat()
+        self.apply(f"{A} 2 -> {new}\ntitle {new}: New\n")
+        after = datetime.now(timezone.utc).date().isoformat()
+        self.assertIn(self.read(f"{DESIGN}/new.status.md").splitlines()[2][:10], (before, after))
+
+    def test_malformed_date_is_a_usage_error_without_changes(self):
+        new = f"{DESIGN}/new.md"
+        mapping = f"{A} 2 -> {new}\ntitle {new}: New\n"
+        before = self.snapshot()
+        for date in ("2026-1-02", "2026-02-29"):
+            with self.subTest(date=date):
+                result = self.move(mapping, "--date", date)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("YYYY-MM-DD", result.stderr)
+                self.assertEqual(self.snapshot(), before)
+                self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
 
     def test_bare_dotted_numbers_and_exclusions(self):
         self.write(A, "# a\n\n## 1. One\n\nEligible (2.1), as 2.1's rule says.\n"

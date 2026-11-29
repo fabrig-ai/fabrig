@@ -162,6 +162,7 @@ impl Harness {
                 | Op::Clone { .. }
                 | Op::Create { .. }
                 | Op::CheckOut { .. }
+                | Op::Contents { .. }
                 | Op::Replay { .. }
                 | Op::FinishHook { .. }
                 | Op::Push { .. } => Done::Succeeded,
@@ -192,6 +193,8 @@ impl Harness {
                 | Request::Pushed { .. }
                 | Request::Saved { .. }
                 | Request::Released { .. }
+                | Request::PreMerge { .. }
+                | Request::PreMergeNote { .. }
                 | Request::Cancel { .. }) => panic!("the prepare goes on: {other:?}"),
             }
         }
@@ -365,6 +368,8 @@ fn landings(request: Request) -> Box<[Landing]> {
         | Request::Saved { .. }
         | Request::Released { .. }
         | Request::Io { .. }
+        | Request::PreMerge { .. }
+        | Request::PreMergeNote { .. }
         | Request::Cancel { .. }) => panic!("the push ends: {other:?}"),
     }
 }
@@ -385,6 +390,8 @@ fn refused(request: Request) -> Refusal {
         | Request::Saved { .. }
         | Request::Released { .. }
         | Request::Io { .. }
+        | Request::PreMerge { .. }
+        | Request::PreMergeNote { .. }
         | Request::Cancel { .. }) => panic!("refused: {other:?}"),
     }
 }
@@ -411,6 +418,7 @@ fn workspace_of(op: &Op) -> Token {
         | Op::Message { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
+        | Op::Contents { at, .. }
         | Op::Merge { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. } => at.workspace,
@@ -1311,6 +1319,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Op::Clone { .. }
             | Op::CheckOut { .. }
             | Op::Create { .. }
+            | Op::Contents { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }
             | Op::Push { .. } => Done::Succeeded,
@@ -1329,6 +1338,8 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Request::Pushed { .. }
             | Request::Saved { .. }
             | Request::Released { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Cancel { .. }) => panic!("preparation progresses: {other:?}"),
         }
     }
@@ -1458,6 +1469,7 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::Message { .. }
                 | Op::Brings { .. }
                 | Op::DiffPaths { .. }
+                | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
                 | Op::Replay { .. }
@@ -1505,6 +1517,7 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::Message { .. }
                 | Op::Brings { .. }
                 | Op::DiffPaths { .. }
+                | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
                 | Op::Replay { .. }
@@ -1670,6 +1683,7 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::DiffPaths { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
             | Op::Replay { .. }
@@ -1790,6 +1804,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     | Op::Clone { .. }
                     | Op::Fetch { .. }
                     | Op::Create { .. }
+                    | Op::Contents { .. }
                     | Op::Merge { .. }
                     | Op::Commit { .. }
                     | Op::Replay { .. }
@@ -2365,6 +2380,67 @@ fn merge_preparation_transfers_conflict_paths_and_facts_keep_only_counts() {
 }
 
 #[test]
+fn ordinary_merge_starts_do_not_probe_pre_merge() {
+    // Even if a repository holds a hook, these prepares never ask the layer
+    // that can see its files to inspect or run it.
+    let mut h = Harness::new(MERGES);
+    let (hold, _) = h.prepare(1, merge_spec());
+    h.next(hold, Done::Succeeded);
+    h.next(hold, Done::Succeeded);
+    h.replaced(hold, commit(1));
+    h.next(hold, Done::Fetched { commit: commit(7) });
+    let Op::Merge { trees: None, .. } = h.next(hold, Done::Succeeded) else { panic!("ordinary resolution merge") };
+
+    let (mut h, hold) = comparing_producer_base(false);
+    landing_fetch(h.next(hold, Done::IsAncestor { contains: false }));
+    let Op::Merge { trees: None, .. } = h.after_counts(hold, Done::Fetched { commit: commit(7) }) else {
+        panic!("ordinary producer merge")
+    };
+}
+
+fn probing_pre_merge() -> (Harness, Token) {
+    let mut h = Harness::new(MERGES);
+    let client = Token::new(1);
+    let requests = h.step(Event::PrepareMergeJob { client, spec: merge_spec() });
+    let [Request::Held { hold, .. }, Request::Io { op: Op::Store { .. }, .. }] = requests.as_slice() else {
+        panic!("prepare a merge job: {requests:?}");
+    };
+    let hold = *hold;
+    h.next(hold, Done::Succeeded);
+    h.next(hold, Done::Succeeded);
+    h.next(hold, Done::Succeeded);
+    h.replaced(hold, commit(1));
+    h.next(hold, Done::Fetched { commit: commit(7) });
+    let request = h.one(Event::Done { owner: hold, done: Done::Succeeded });
+    let Request::PreMerge { op: crate::PreMerge::Check { .. }, .. } = request else { panic!("probe at the head") };
+    (h, hold)
+}
+
+#[test]
+fn a_contents_fetch_failure_fails_preparation_before_running_pre_merge() {
+    let (mut h, hold) = probing_pre_merge();
+    let request = h.one(Event::PreMerge { hold, answer: crate::PreMergeAnswer::Found { seconds: None } });
+    let Op::Contents { theirs, .. } = io(request, hold) else { panic!("the hook needs contents") };
+    assert_eq!(theirs, commit(7));
+    let result = prepared(h.one(Event::Done { owner: hold, done: failed(Fault::Refused) }));
+    let Prepared::Failed { failure: Failure::Refused { repository: 0 }, .. } = result else {
+        panic!("the contents fetch refused: {result:?}")
+    };
+}
+
+#[test]
+fn releasing_a_probed_merge_job_waits_for_pre_merge_to_drain() {
+    let (mut h, hold) = probing_pre_merge();
+    let client = Token::new(1);
+    assert_eq!(h.one(Event::Release { hold }), Request::PreMerge { client, hold, op: crate::PreMerge::Stop });
+    let requests = h.step(Event::PreMerge { hold, answer: crate::PreMergeAnswer::Absent });
+    assert_eq!(
+        requests.as_slice(),
+        &[Request::Prepared { client, prepared: Prepared::Aborted }, Request::Released { client }]
+    );
+}
+
+#[test]
 fn merge_marker_refusal_preserves_second_parent_until_commit_and_verification_advances_expected_head() {
     let mut h = Harness::new(MERGES);
     let hold = h.ready(1, merge_spec());
@@ -2543,6 +2619,7 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::CheckOut { .. }
+        | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::Commit { .. } => {
             panic!("an operation that authenticates")
@@ -3454,6 +3531,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::Create { .. }
                 | Op::IsAncestor { .. }
                 | Op::DiffPaths { .. }
+                | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
                 | Op::Message { .. }
@@ -3479,6 +3557,8 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Request::Pushed { .. }
                 | Request::Saved { .. }
                 | Request::Released { .. }
+                | Request::PreMerge { .. }
+                | Request::PreMergeNote { .. }
                 | Request::Cancel { .. }) => {
                     panic!("both become ready: {other:?}");
                 }

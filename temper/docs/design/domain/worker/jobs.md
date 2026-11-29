@@ -88,7 +88,10 @@ smith's agent processes, and declares in its hello the kinds it runs:
   (`../../protocol/tooling.md`, 4.1). Its checkout holds one repository,
   the change's, under its own name, writable, prepared as a resolution's is:
   the head checked out and the base merged in, not committed, the
-  conflicts marked (`checkouts.md`); its command is found in that
+  conflicts marked (`checkouts.md`), but that where the head holds
+  `.temper/hooks/pre-merge`, the worker fetches the contents it reads,
+  runs it between the head's check out and the merge, and merges the
+  trees it gives (`../../protocol/tooling.md`, 4.3); its command is found in that
   checkout, the repository's `.temper/hooks/merge`, or, in a repository
   without `.temper/hooks/`, the project's `merge_job`
   (`../../protocol/hooks.md`, 4.2, 4.3 and 5), so the spec's command is the

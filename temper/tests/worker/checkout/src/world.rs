@@ -972,6 +972,7 @@ impl World {
             Request::Released { client } => self.released(client.raw()),
             Request::Io { owner, op, deadline } => self.start_op(owner, op, deadline),
             Request::Cancel { owner } => self.cancel_op(owner),
+            Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("a checkout story hosts no merge job"),
         }
     }
 
@@ -1303,6 +1304,7 @@ impl World {
             | Op::FinishHook { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. } => {
                 panic!("a push or a save commits, pushes and verifies, nothing else: {op:?}")
             }
@@ -1441,6 +1443,7 @@ impl World {
             | Op::FinishHook { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. } => None,
         };
         let transfer = match &op {
@@ -1603,7 +1606,8 @@ impl World {
                     | Kind::Message
                     | Kind::Brings
                     | Kind::IsAncestor
-                    | Kind::Merge => {}
+                    | Kind::Merge
+                    | Kind::Contents => {}
                 }
                 &mut told.started
             }
@@ -1718,6 +1722,8 @@ fn describe_event(event: &Event) -> String {
     match event {
         Event::DependencyLanded { hold, landed } => format!("dependency landed {} {landed}", hold.raw()),
         Event::PushAdmission { hold, answer } => format!("push admission {} {answer:?}", hold.raw()),
+        Event::PrepareMergeJob { client, spec } => format!("prepare merge job {} {:?}", client.raw(), spec.key),
+        Event::PreMerge { hold, answer } => format!("pre-merge {} {answer:?}", hold.raw()),
         Event::Prepare { client, spec } => {
             format!("prepare {} {:?}", client.raw(), String::from_utf8_lossy(&spec.key))
         }
@@ -1758,6 +1764,8 @@ fn describe_request(request: &Request) -> String {
                 deadline.as_nanos()
             )
         }
+        Request::PreMerge { hold, op, .. } => format!("pre-merge {} {op:?}", hold.raw()),
+        Request::PreMergeNote { client, note } => format!("pre-merge note {} {note:?}", client.raw()),
         Request::Cancel { owner } => format!("cancel {}", owner.raw()),
     }
 }

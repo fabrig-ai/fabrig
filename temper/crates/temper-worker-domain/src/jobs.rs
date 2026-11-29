@@ -2,6 +2,7 @@
 //! and temper's own one-member prepare (temper/docs/design/domain/worker/jobs.md).
 
 pub(crate) mod finish;
+mod pre_merge;
 mod prepare;
 
 use alloc::boxed::Box;
@@ -20,6 +21,8 @@ pub(crate) struct Spec {
     result: Option<(Box<[u8]>, u8)>,
     ceiling: u32,
     finish: Option<finish::Finish>,
+    deadline: Duration,
+    pre_merge: Option<Box<[u8]>>,
     value: Option<Result<wire::JobSpec, wire::Undecodable>>,
 }
 
@@ -108,7 +111,19 @@ pub(crate) fn assign(
     let title = commit_title(job.kind, request);
     let prior = domain
         .job_specs
-        .insert((run, attempt), Spec { title, own, result: None, ceiling, finish, value: Some(spec) })
+        .insert(
+            (run, attempt),
+            Spec {
+                title,
+                own,
+                result: None,
+                ceiling,
+                deadline: job.deadline,
+                finish,
+                pre_merge: None,
+                value: Some(spec),
+            },
+        )
         .expect("one staged spec per hosted slot and the entering assignment");
     assert!(prior.is_none(), "wire retries were dropped");
     route::host_step(domain, env, host::Event::Down(host::LinkDown::AssignJob { job }));
@@ -315,6 +330,7 @@ fn in_directory<'a>(program: &'a [u8], directory: &[u8]) -> Option<&'a [u8]> {
 }
 
 fn finished(domain: &Domain, env: &Env<Limits>, owner: Token, result: Box<[u8]>, deliver: bool) -> host::JobEnd {
+    let result = pre_merge::with_note(domain, owner, result);
     if deliver {
         match delivery(domain, owner, env.limits.host.detail_bytes) {
             Ok(delivery) => host::JobEnd::Finished { result, delivery: Some(delivery) },
@@ -586,14 +602,33 @@ fn job_reason(answer: &host::JobEnding) -> Box<[u8]> {
     Box::from(why)
 }
 
-/// The own request supplies the checkout's one-member combine, after item admission.
-pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::checkout::Spec) {
-    let Some(hosting) = domain.host.hosting(owner) else { return };
-    let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return };
+/// The own request supplies the one-member combine; only a merge job enables pre-merge.
+pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::checkout::Spec) -> bool {
+    let Some(hosting) = domain.host.hosting(owner) else { return false };
+    let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return false };
     if let Some(request) = &job.own {
         spec.repositories.first_mut().expect("own prepare has one repository").start = prepare::start(request);
     }
+    let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
+    let [repo] = spec.repositories.as_ref() else { return false };
+    kind == JobKind(3) && repo.landing.is_none() && is_merge(&repo.start)
 }
+
+fn is_merge(start: &crate::checkout::Start) -> bool {
+    use crate::checkout::Start;
+    match start {
+        Start::Merge { .. } => true,
+        Start::Base { .. }
+        | Start::Branch { .. }
+        | Start::Commit { .. }
+        | Start::Saved { .. }
+        | Start::Prepare { .. }
+        | Start::Replay { .. }
+        | Start::Merged { .. } => false,
+    }
+}
+
+pub(crate) use pre_merge::{note as pre_merge_note, request as pre_merge};
 
 pub(crate) fn candidate(domain: &mut Domain, owner: Token, outcome: &crate::checkout::Candidate) {
     let hosting = domain.host.hosting(owner).expect("a job prepared a candidate");

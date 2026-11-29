@@ -463,7 +463,7 @@ fn read_message(stdout: &[u8], code: u8) -> git::Done {
 #[test]
 fn a_merges_unmerged_stdout_alone_keeps_a_prefix_past_its_cap() {
     let mut component = fixtures::Started::new();
-    let op = git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, identity: 1, account: None };
+    let op = git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None };
     component.down(Request::Io {
         owner: fixtures::OWNER,
         op,
@@ -737,7 +737,7 @@ fn only_the_promisor_invocations_receive_lazy_fetch_credentials() {
 }
 
 fn merge() -> git::Op {
-    git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, identity: 1, account: None }
+    git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None }
 }
 
 fn start_with_identity(op: git::Op) -> fixtures::Started {

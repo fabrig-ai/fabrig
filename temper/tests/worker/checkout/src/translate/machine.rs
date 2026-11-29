@@ -45,6 +45,7 @@ pub fn writes(op: &Op) -> bool {
             | Op::Counts { .. }
             | Op::Point { .. }
             | Op::CheckOut { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
             | Op::Reset { .. }
@@ -97,7 +98,10 @@ fn locked(disk: &Checkout, op: &Op) -> bool {
 /// Tree writes retain the first ceil(n/2) regular files in path order, without deleting old files.
 pub fn cut(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     assert!(
-        matches!(op, Op::Fetch { .. } | Op::Counts { .. } | Op::CheckOut { .. } | Op::Merge { .. }),
+        matches!(
+            op,
+            Op::Fetch { .. } | Op::Counts { .. } | Op::CheckOut { .. } | Op::Merge { .. } | Op::Contents { .. }
+        ),
         "only content fetches can be cut"
     );
     if locked(disk, &op) {
@@ -118,15 +122,23 @@ pub fn cut(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout
             partial_tree(disk, &at, forge.tree(fake(commit)));
             Done::Failed { fault: Fault::TimedOut }
         }
-        Op::Merge { at, theirs, .. } => {
+        Op::Contents { .. } => Done::Failed { fault: Fault::TimedOut },
+        Op::Merge { at, theirs, trees, .. } => {
             assert_cloned(disk, &at);
             // Compute git's tree on a private disk, so no head or merge metadata leaks through the cut.
             let mut scratch = Checkout::new();
             for (name, content) in disk.files() {
                 scratch.write(name, content);
             }
-            git::merge(forge, &mut scratch, &path(&at), fake(theirs)).expect("merge parent is locally fetched");
-            partial_tree(disk, &at, scratch.tree(&path(&at)));
+            let repository = path(&at);
+            if let Some(trees) = trees {
+                if super::merge_supplied(forge, &mut scratch, &repository, fake(theirs), trees).is_none() {
+                    return Done::Failed { fault: Fault::Broken };
+                }
+            } else {
+                git::merge(forge, &mut scratch, &repository, fake(theirs)).expect("merge parent is locally fetched");
+            }
+            partial_tree(disk, &at, scratch.tree(&repository));
             Done::Failed { fault: Fault::TimedOut }
         }
         _ => unreachable!("checked above"),

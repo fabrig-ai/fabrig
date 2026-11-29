@@ -139,9 +139,13 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             identity: spec.identity,
             account: spec.account,
         },
-        Step::Merge | Step::MainMerge => {
-            Op::Merge { at, theirs: member(holding, repository).head, identity: spec.identity, account: spec.account }
-        }
+        Step::Merge | Step::MainMerge => Op::Merge {
+            at,
+            theirs: member(holding, repository).head,
+            trees: None,
+            identity: spec.identity,
+            account: spec.account,
+        },
         Step::Brings => Op::Brings {
             at,
             head: member(holding, repository).head,
