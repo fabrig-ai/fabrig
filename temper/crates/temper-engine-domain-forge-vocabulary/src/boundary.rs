@@ -2115,7 +2115,7 @@ pub enum Stored {
     Repository(Repository),
     /// A task held on a configured limit (protocol/configuration/limit-settings.md, 6).
     LimitHold(LimitHold),
-    Copy(crate::CopyRecord),
+    Copy(Box<crate::CopyRecord>),
     /// One held resource.
     Hold(Hold),
     /// A live task's resources, or a kept task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).

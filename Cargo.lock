@@ -8348,6 +8348,7 @@ dependencies = [
  "jig-domain-tasks",
  "skein-forge",
  "skein-lib",
+ "skein-scratch",
  "skein-toml",
  "temper-charter-set",
  "temper-protocol-hooks",

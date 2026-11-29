@@ -291,7 +291,7 @@ mod tests {
             forge::step(
                 &mut domain.forge,
                 &env.with(env.limits.forge),
-                forge::Event::Restore { record: forge::Stored::Copy(row) },
+                forge::Event::Restore { record: forge::Stored::Copy(Box::new(row)) },
                 &mut Queue::uncapped(),
             );
         }

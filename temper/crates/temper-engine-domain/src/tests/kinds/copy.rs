@@ -119,7 +119,7 @@ fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64
     row.conflicts = Box::new([b"src/button.rs".as_slice().into()]);
     domain.forge.restore_begin(env.wall);
     let forge_env = crate::translate::environment_forge(&env);
-    for record in [forge::Stored::Repository(repository), forge::Stored::Copy(row)] {
+    for record in [forge::Stored::Repository(repository), forge::Stored::Copy(Box::new(row))] {
         forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut Queue::uncapped());
     }
     (domain, env, holder, change)

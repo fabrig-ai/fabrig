@@ -11,7 +11,7 @@ use jig_domain_core::StepEnd;
 use jig_domain_core_vocabulary as jig_domain_core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::List;
+use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_issues as forge_issues;
 
@@ -246,19 +246,24 @@ pub fn effect_access(repository: &forge::Repository, what: &forge::What, kind: u
 }
 
 pub fn branch_parts(branch: &[u8], limit: u32) -> Option<Box<[Box<[u8]>]>> {
-    let mut parts = List::with_capacity(limit);
-    let mut start = 0;
-    for at in 0..=branch.len() {
-        if at == branch.len() || branch.get(at) == Some(&b'/') {
-            let part = branch.get(start..at)?;
-            if part.is_empty() {
-                return None;
-            }
-            parts.push(Box::from(part)).ok()?;
-            start = at.checked_add(1)?;
+    // Bound the number of components without reserving the byte limit's
+    // worth of slots for a branch with a few components.
+    let mut parts = List::uncapped();
+    let mut remaining = branch;
+    loop {
+        if parts.len() == limit || remaining.is_empty() {
+            return None;
         }
+        let Some(slash) = bytes::find(remaining, b"/") else {
+            parts.push(Box::from(remaining)).ok()?;
+            return Some(parts.into_boxed());
+        };
+        if slash == 0 {
+            return None;
+        }
+        parts.push(Box::from(remaining.get(..slash)?)).ok()?;
+        remaining = remaining.get(slash.checked_add(1)?..)?;
     }
-    Some(parts.into_boxed())
 }
 
 pub fn branch_what(branch: &[u8], limit: u32) -> Option<forge::What> {
@@ -274,43 +279,42 @@ pub fn tree_branch(
     attempt: Option<u64>,
     limit: u32,
 ) -> Option<Box<[u8]>> {
-    let root_bytes = decimal(root);
-    let task_bytes = decimal(task);
-    let attempt_bytes = match attempt {
-        Some(number) => Some(decimal(number)),
-        None => None,
-    };
-    let mut needed =
-        repository.prefix.len().checked_add(root_bytes.len())?.checked_add(2)?.checked_add(task_bytes.len())?;
-    if let Some(number) = &attempt_bytes {
-        needed = needed.checked_add(1)?.checked_add(number.len())?;
-    }
-    if needed > usize::try_from(limit).ok()? {
+    let prefix = repository.prefix.as_ref();
+    // The decimal suffixes contain no slashes. Refuse an empty component
+    // without building and discarding another copy of the branch segments.
+    if prefix.first() == Some(&b'/') || bytes::find(prefix, b"//").is_some() || marker == b'/' {
         return None;
     }
-    let mut result = List::with_capacity(limit);
-    append(&mut result, &repository.prefix);
-    append(&mut result, &root_bytes);
-    append(&mut result, b"/");
-    append(&mut result, &[marker]);
-    append(&mut result, &task_bytes);
-    if let Some(attempt) = attempt_bytes {
-        append(&mut result, b"-");
-        append(&mut result, &attempt);
+    let root = Decimal::of(root);
+    let task = Decimal::of(task);
+    let attempt = match attempt {
+        Some(number) => Some(Decimal::of(number)),
+        None => None,
+    };
+    let (dash, suffix): (&[u8], &[u8]) = match &attempt {
+        Some(number) => (b"-", number.as_bytes()),
+        None => (b"", b""),
+    };
+    let parts = [prefix, root.as_bytes(), b"/", &[marker], task.as_bytes(), dash, suffix];
+    let mut needed = 0_usize;
+    for part in &parts {
+        needed = needed.checked_add(part.len())?;
     }
-    let branch = result.into_boxed();
-    branch_what(&branch, limit)?;
-    Some(branch)
+    // Each nonempty component takes at least one byte, so this also bounds
+    // the number of components.
+    if needed > skein_lib::usize_of(limit) {
+        return None;
+    }
+    Some(bytes::concat(&parts))
 }
 
 /// An engine-owned copy or offer ref (temper/docs/design/domain/copies/README.md, 2).
 #[must_use]
 pub fn copy_ref(prefix: &[u8], branch: &[u8]) -> Option<(u64, u64)> {
     let own = branch.strip_prefix(prefix)?;
-    let slash = skein_lib::bytes::find(own, b"/")?;
-    let root = task_number(own.get(..slash)?)?;
+    let slash = bytes::find(own, b"/")?;
     let [b'p' | b'o', task @ ..] = own.get(slash.checked_add(1)?..)? else { return None };
-    Some((root, task_number(task)?))
+    Some((task_number(own.get(..slash)?)?, task_number(task)?))
 }
 
 /// A canonical task number in a branch name.
@@ -695,13 +699,13 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
 
 /// Parameter 18's decimal follow and ordered landings (domain/forge/follows.md, 4).
 pub fn change_follows(text: &[u8], limit: u32) -> Option<forge::ChangeFollows> {
-    let colon = skein_lib::bytes::find(text, b":")?;
-    let follow = u32::try_from(skein_lib::bytes::decimal(text.get(..colon)?)?).ok()?;
+    let colon = bytes::find(text, b":")?;
+    let follow = u32::try_from(bytes::decimal(text.get(..colon)?)?).ok()?;
     let mut remaining = Some(text.get(colon.checked_add(1)?..)?);
     let mut commits = List::with_capacity(limit);
     for _ in 0..limit {
         let Some(text) = remaining else { break };
-        let end = skein_lib::bytes::find(text, b",").unwrap_or(text.len());
+        let end = bytes::find(text, b",").unwrap_or(text.len());
         commits.push(catch_up_commit(text.get(..end)?)?).ok()?;
         remaining = if end == text.len() { None } else { Some(text.get(end.checked_add(1)?..)?) };
     }

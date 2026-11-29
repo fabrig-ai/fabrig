@@ -455,7 +455,7 @@ fn retired_setting_tags_refuse_with_the_setting_identity() {
                 scope,
                 number,
                 slot: stored_slot,
-                edit: w::SettingEdit::Set(w::SizedValue { value: value.clone(), size: 1 }),
+                edit: w::SettingEdit::Set(Box::new(w::SizedValue { value: value.clone(), size: 1 })),
             };
             let row = w::Row { value: w::Value::Setting(row) };
             let bytes = row.encode(&w::CEILINGS).unwrap();

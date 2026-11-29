@@ -64,7 +64,7 @@ fn cancelling_a_copy_holder_removes_its_two_refs_and_record() {
     let base = translate::commit(base);
     assert_eq!(
         world.stored().get(&top::Key::Copy(HOLDER)),
-        Some(&top::Stored::Copy(top::CopyRecord::new(HOLDER, top::tag(REPO.forge, REPO.repository), base)))
+        Some(&top::Stored::Copy(Box::new(top::CopyRecord::new(HOLDER, top::tag(REPO.forge, REPO.repository), base))))
     );
 
     world.event(top::Event::Release {
@@ -210,7 +210,7 @@ fn a_restored_copy_hold_releases_to_one_waking_message() {
     let base = translate::commit(world.branch(b"main"));
     let mut copy = top::CopyRecord::new(HOLDER, top::tag(REPO.forge, REPO.repository), base);
     copy.change = Some(top::CopyChange { task: CHANGE, offer: 1, commit: Some(head), landed: false, onto: None });
-    world.event(top::Event::Restore { record: top::Stored::Copy(copy) });
+    world.event(top::Event::Restore { record: top::Stored::Copy(Box::new(copy)) });
     let mut row = temper_engine_forge_world::changes::change_row();
     row.task = CHANGE;
     row.person = Some(1);

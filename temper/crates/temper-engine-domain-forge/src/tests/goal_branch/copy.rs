@@ -55,7 +55,7 @@ fn a_copy_is_taken_only_after_both_refs_use_one_landing_read() {
     let mut d = fresh_with_home_read();
     holders(&mut d);
     let saved = landing_tip(&mut d);
-    let record = Request::Save { release: None, read_afresh: None, record: Stored::Copy(record()) };
+    let record = Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(record())) };
     assert!(saved.contains(&record), "{saved:?}");
     assert!(d.copy_waiting(HOLDER));
     made_at(&mut d, TAKING, COPY);

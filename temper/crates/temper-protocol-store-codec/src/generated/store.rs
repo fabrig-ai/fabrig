@@ -43819,7 +43819,7 @@ impl Record for SizedValue {
 // Type: SettingEdit.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SettingEdit {
-    Set(SizedValue),
+    Set(Box<SizedValue>),
     Remove,
     Reset,
 }
@@ -43828,9 +43828,10 @@ pub enum SettingEdit {
 impl SettingEdit {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("SizedValue"),
+        skein_codec::bounds::Node::Boxed { item: 0, size: size_of::<SizedValue>() },
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Enum { variants: &[1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -43869,7 +43870,7 @@ impl Record for SettingEdit {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         let tag = reader.u8().ok_or(Problem { path: paths::SETTING_EDIT_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
-            0 => Ok(Self::Set(SizedValue::read(limits, reader)?)),
+            0 => Ok(Self::Set(Box::new(SizedValue::read(limits, reader)?))),
             1 => Ok(Self::Remove),
             2 => Ok(Self::Reset),
             3..=u8::MAX => Err(Problem { path: paths::SETTING_EDIT_TAG, reason: skein_codec::Reason::Tag }),
@@ -46736,7 +46737,7 @@ pub enum Value {
     LimitHold(LimitHold),
     Writes(Writes),
     DotTemperRevision(DotTemperRevision),
-    Copy(CopyRecord),
+    Copy(Box<CopyRecord>),
 }
 
 // Record: Value.
@@ -46802,7 +46803,8 @@ impl Value {
         skein_codec::bounds::Node::Named("Writes"),
         skein_codec::bounds::Node::Named("DotTemperRevision"),
         skein_codec::bounds::Node::Named("CopyRecord"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 59] },
+        skein_codec::bounds::Node::Boxed { item: 59, size: size_of::<CopyRecord>() },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -46945,7 +46947,7 @@ impl Record for Value {
             50 => Ok(Self::LimitHold(LimitHold::read(limits, reader)?)),
             51 => Ok(Self::Writes(Writes::read(limits, reader)?)),
             52 => Ok(Self::DotTemperRevision(DotTemperRevision::read(limits, reader)?)),
-            53 => Ok(Self::Copy(CopyRecord::read(limits, reader)?)),
+            53 => Ok(Self::Copy(Box::new(CopyRecord::read(limits, reader)?))),
             54..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }

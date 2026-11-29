@@ -30,7 +30,7 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     copy.conflicts = Box::new([b"src/first.rs".as_slice().into()]);
     copy.asks = Box::new([12]);
     copy.saves_after = 3;
-    let row = forge::Stored::Copy(copy);
+    let row = forge::Stored::Copy(Box::new(copy));
     let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
     assert_eq!(key.as_ref(), &[54, 0, 0, 0, 0, 0, 0, 0, 7]);
     let value = records::encode(&row);

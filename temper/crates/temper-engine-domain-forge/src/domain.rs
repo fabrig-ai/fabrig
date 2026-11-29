@@ -11189,7 +11189,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             d.repositories.insert(row.provider, Box::new(row)).expect("restored repository within limits");
         }
         Stored::Copy(row) => {
-            d.copies.insert(row.task, row).expect("restored copy room checked");
+            d.copies.insert(row.task, *row).expect("restored copy room checked");
         }
         Stored::Hold(row) => {
             d.holds.insert(row.name.clone(), row).expect("restored hold within limits");

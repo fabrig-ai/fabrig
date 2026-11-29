@@ -23,22 +23,20 @@ fn agent(name: &[u8]) -> Executor {
     Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None, llm: None }
 }
 
+fn frozen_root() -> std::path::PathBuf {
+    skein_scratch::paths::tree().join("docs/examples/formats/ways/1")
+}
+
 #[test]
 fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/formats/ways/1");
+    let root = frozen_root();
     let mut tree = Tree::default();
     load_fixture(&mut tree, ROOT, &root);
     let (reading, _) = tree.read(FILE_BYTES);
-    let mut deployment = deployment();
-    let mut offered = deployment.offered.into_vec();
-    offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
-    offered.push(CharterRoom { name: b"pair".as_slice().into(), bytes: Some(1024), parts: 1 });
-    deployment.offered = offered.into();
-    assert_eq!(reading.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
+    judge_ways(&reading, false);
     let fixture = std::fs::read(root.join("ways.toml")).unwrap();
     let ways = read_ways_toml(&fixture).expect("the fixture reads standalone too");
-    let names =
-        [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice()), Box::from(b"pair".as_slice())];
+    let names = [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice())];
     assert_eq!(ways.offer.as_ref(), names);
     assert_eq!(ways.default.as_ref(), [(Command::Change, names[0].clone()), (Command::Milestone, names[1].clone())]);
     assert_eq!(
@@ -62,8 +60,43 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     assert_eq!((rule.ci, rule.up_to_date, &rule.approvals), (Some(true), None, &None));
     assert_eq!(rule.gates.as_deref().unwrap(), [Box::from(b"review".as_slice())]);
     assert_eq!(ways.tasks[0].executor, agent(b"reviewer"));
-    for stock in stock_ways() {
-        let path = root.join("ways").join(format!("{}.toml", core::str::from_utf8(stock.name).unwrap()));
-        assert_eq!(std::fs::read(path).unwrap(), stock.text);
+    for name in &names {
+        check_stock(&root, name);
     }
+}
+
+#[test]
+fn format_one_ways_can_add_the_stock_pair() {
+    let pair = skein_scratch::paths::package().join("tests/ways/fixtures/pair");
+    let mut tree = Tree::default();
+    load_fixture(&mut tree, ROOT, &frozen_root());
+    let offers = std::fs::read(pair.join("ways.toml")).unwrap();
+    let names = read_ways_toml(&offers).expect("the expanded offer list reads").offer;
+    assert_eq!(
+        names.as_ref(),
+        [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice()), Box::from(b"pair".as_slice())]
+    );
+    tree.replace_file(OFFERS, &offers);
+    tree.file(PAIR, &std::fs::read(pair.join("ways/pair.toml")).unwrap());
+    tree.file(CHARTER, &std::fs::read(pair.join("charters/pair.md")).unwrap());
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading, true);
+    check_stock(&pair, b"pair");
+}
+
+fn judge_ways(reading: &Reading, pair: bool) {
+    let mut deployment = deployment();
+    let mut offered = deployment.offered.into_vec();
+    offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
+    if pair {
+        offered.push(CharterRoom { name: b"pair".as_slice().into(), bytes: Some(1024), parts: 1 });
+    }
+    deployment.offered = offered.into();
+    assert_eq!(reading.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
+}
+
+fn check_stock(root: &Path, name: &[u8]) {
+    let stock = stock_ways().iter().find(|stock| stock.name == name).expect("fixture names a stock way");
+    let path = root.join("ways").join(format!("{}.toml", core::str::from_utf8(name).unwrap()));
+    assert_eq!(std::fs::read(path).unwrap(), stock.text);
 }

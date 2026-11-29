@@ -48,6 +48,13 @@ impl Tree {
         self.nodes.insert(path.to_owned(), Node::File { bytes: bytes.into(), cut: false });
     }
 
+    pub fn replace_file(&mut self, path: &str, bytes: &[u8]) {
+        let Some(Node::File { bytes: current, .. }) = self.nodes.get_mut(path) else {
+            panic!("{path} is not a fixture file");
+        };
+        *current = bytes.into();
+    }
+
     pub fn cut(&mut self, path: &str) {
         match self.nodes.get_mut(path).expect("a tree can cut one of its answers") {
             Node::Directory { cut, .. } | Node::File { cut, .. } => *cut = true,

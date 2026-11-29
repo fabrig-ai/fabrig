@@ -103,7 +103,7 @@ impl Domain {
         }
         asks.push(revision).expect("room for the new ask");
         row.asks = asks.into_boxed();
-        Some(Stored::Copy(row.clone()))
+        Some(Stored::Copy(Box::new(row.clone())))
     }
 
     /// Neither a partly made pair nor a pair still being taken can start a run.
@@ -199,7 +199,7 @@ pub(super) fn keep_base(
     if d.copies.insert(task, row.clone()).is_err() {
         return false;
     }
-    emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(row) });
+    emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row)) });
     true
 }
 
@@ -304,7 +304,7 @@ impl Domain {
 }
 
 pub(super) fn save(row: &CopyRecord, out: &mut Queue<Request>) {
-    emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(row.clone()) });
+    emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row.clone())) });
 }
 
 pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {

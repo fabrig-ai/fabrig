@@ -11761,7 +11761,7 @@ pub fn sized_value_to_domain(record: crate::v25::SizedValue, context: &crate::re
 #[must_use]
 pub fn setting_edit_to_record(value: &temper_engine_domain_forge_vocabulary::settings::Edit) -> crate::v25::SettingEdit {
     match value {
-        temper_engine_domain_forge_vocabulary::settings::Edit::Set(held) => crate::v25::SettingEdit::Set(sized_value_to_record(held)),
+        temper_engine_domain_forge_vocabulary::settings::Edit::Set(held) => crate::v25::SettingEdit::Set(Box::new(sized_value_to_record(held))),
         temper_engine_domain_forge_vocabulary::settings::Edit::Remove => crate::v25::SettingEdit::Remove,
         temper_engine_domain_forge_vocabulary::settings::Edit::Reset => crate::v25::SettingEdit::Reset,
     }
@@ -11769,7 +11769,7 @@ pub fn setting_edit_to_record(value: &temper_engine_domain_forge_vocabulary::set
 
 pub fn setting_edit_to_domain(record: crate::v25::SettingEdit, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::settings::Edit, crate::v25::Problem> {
     Ok(match record {
-        crate::v25::SettingEdit::Set(held) => temper_engine_domain_forge_vocabulary::settings::Edit::Set(sized_value_to_domain(held, context)?),
+        crate::v25::SettingEdit::Set(held) => temper_engine_domain_forge_vocabulary::settings::Edit::Set(sized_value_to_domain(*held, context)?),
         crate::v25::SettingEdit::Remove => temper_engine_domain_forge_vocabulary::settings::Edit::Remove,
         crate::v25::SettingEdit::Reset => temper_engine_domain_forge_vocabulary::settings::Edit::Reset,
     })

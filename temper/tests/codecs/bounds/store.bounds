@@ -551,8 +551,8 @@ Segment: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
 Segments: ceilings encoded=65540 decoded=65536; at_most(3) encoded=7 decoded=3
 SetReviewers: ceilings encoded=524300 decoded=524288; at_most(3) encoded=36 decoded=24
 SetStatus: ceilings encoded=1050809 decoded=1050764; at_most(3) encoded=54 decoded=9
-SettingEdit: ceilings encoded=1114250 decoded=1114240; at_most(3) encoded=299 decoded=429
-SettingRow: ceilings encoded=1114271 decoded=1114240; at_most(3) encoded=320 decoded=429
+SettingEdit: ceilings encoded=1114250 decoded=1114544; at_most(3) encoded=299 decoded=733
+SettingRow: ceilings encoded=1114271 decoded=1114544; at_most(3) encoded=320 decoded=733
 SettingSlot: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 SettingValue: ceilings encoded=1114245 decoded=1114240; at_most(3) encoded=294 decoded=429
 Settings: ceilings encoded=1048583 decoded=1048576; at_most(3) encoded=10 decoded=3
