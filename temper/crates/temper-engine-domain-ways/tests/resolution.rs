@@ -192,6 +192,9 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
                 name: name(b"review"),
                 charter: charter(b"reviewer", CharterScope::Deployment),
                 path_only: false,
+                advisory: false,
+                freshness: Freshness::Clean,
+                lens: None,
             }]),
             rules: Box::default(),
         }

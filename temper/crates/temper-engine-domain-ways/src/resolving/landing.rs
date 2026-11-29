@@ -3,7 +3,7 @@ use super::{Resolving, Unresolved, template};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_protocol_temper_dir::{
-    Defaults, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate, WayRule,
+    Defaults, Freshness, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate, WayRule,
 };
 
 pub(super) fn resolve(
@@ -38,10 +38,7 @@ pub(super) fn resolve(
     if let Some(names) = &row.gates {
         for name in names {
             let recipe = named(&input.way.tasks, name)?;
-            let charter = template::gate_charter(input, recipe, input.stock)?;
-            gates
-                .push(WayGate { from: GateFrom::Way, name: name.clone(), charter, path_only: false })
-                .expect("the reader bounds way gates");
+            gates.push(gate(input, recipe, input.stock, GateFrom::Way, false)?).expect("the reader bounds way gates");
         }
     } else {
         let names = project_gates.as_deref().or(stock_gates.as_deref()).unwrap_or_default();
@@ -70,6 +67,7 @@ pub(super) fn resolve(
         rules
             .push(WayRule {
                 patterns: patterns.into_boxed(),
+                unless_only: rule.unless_only.unwrap_or(false),
                 ci: rule.ci.unwrap_or(false),
                 up_to_date: rule.up_to_date.unwrap_or(false),
                 approvals: rule.approvals.clone().unwrap_or_default(),
@@ -114,14 +112,32 @@ fn add_default(
         Some(ways) => find(&ways.tasks, name),
         None => None,
     };
-    let charter = match project {
-        Some(recipe) => template::gate_charter(input, recipe, false)?,
-        None => template::gate_charter(input, named(stock_tasks, name)?, true)?,
+    let (recipe, stock) = match project {
+        Some(recipe) => (recipe, false),
+        None => (named(stock_tasks, name)?, true),
     };
     gates
-        .push(WayGate { from: GateFrom::Defaults, name: bytes::copy_of(name), charter, path_only })
+        .push(gate(input, recipe, stock, GateFrom::Defaults, path_only)?)
         .expect("eight way, eight defaults, and one stock gate");
     Ok(())
+}
+
+fn gate(
+    input: &Resolving<'_>,
+    recipe: &Recipe,
+    stock: bool,
+    from: GateFrom,
+    path_only: bool,
+) -> Result<WayGate, Unresolved> {
+    Ok(WayGate {
+        from,
+        name: recipe.name.clone(),
+        charter: template::gate_charter(input, recipe, stock)?,
+        path_only,
+        advisory: recipe.advisory.unwrap_or(false),
+        freshness: recipe.freshness.unwrap_or(Freshness::Clean),
+        lens: recipe.lens.clone(),
+    })
 }
 
 fn named<'a>(tasks: &'a [Recipe], name: &[u8]) -> Result<&'a Recipe, Unresolved> {
