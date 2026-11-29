@@ -2,4 +2,11 @@
 
 2026-11-29. Where temper's code lags or departs from [way-gallery.md](way-gallery.md).
 
-- **Not yet:** the whole document: no gallery is built in.
+- **Not yet:** 2: no gallery is built in, nor its entries' files; 3: no page `way-gallery`; 5: the table's tests and that page's [in flight: change 23903].
+- **Not yet:** 3: no page `way-file`, and Ask temper's instructions name neither page [in flight: change 23918].
+- **Not yet:** 5: the fuzzy test of a way's path over seeded floors [in flight: change 23904].
+- **Not yet:** 5: the stories' check of stops, every built entry landed in a world, and Hand it over's story [in flight: change 23920].
+- **Not yet:** 5: the stories of `second-opinion` and `careful-newcomer` [in flight: change 23921].
+- **Not yet:** 5: the stories of `milestone` and `owner-approved-milestone` [in flight: change 23922].
+- **Not yet:** 5: the stories of `docs-fast-lane` and `sensitive-paths` [in flight: change 23923].
+- **Not yet:** 5: the story of `standing-triage` [in flight: change 23924].
