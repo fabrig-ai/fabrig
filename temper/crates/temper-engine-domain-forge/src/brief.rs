@@ -1299,7 +1299,7 @@ pub(crate) fn retry(domain: &mut Domain, out: &mut Queue<Request>) {
     let event = match waiter {
         Waiter::Brief(owner) => ask(domain, owner),
         Waiter::Document(owner) => crate::brief_document::ask(domain, owner),
-        Waiter::Making(_) | Waiter::Lost(_) | Waiter::Landing(_) => return,
+        Waiter::Making(_) | Waiter::Lost(_) | Waiter::Landing(_) | Waiter::Closer(_) => return,
     };
     domain.read_line.leave(waiter);
     if let Some(event) = event {

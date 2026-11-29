@@ -231,7 +231,13 @@ admits a change to a turn asks both.
   neither does, a landing on the held branch as before, so a goal that
   never wrote a plan lands as it did. A read that fails waits and is
   read again, as an unknown containment is (`branches-closer.md`, 1,
-  *Whether the base holds the goal's tip*).
+  *Whether the base holds the goal's tip*). A read the client refuses
+  `Busy` at its admission waits in the forge's read line instead
+  (`keeping-up.md`, 3, *Reads waiting for room take turns*), and an
+  answer already read at those pinned commits is kept while it waits:
+  begun again from the tips at each refusal, it lost its turn to every
+  other caller's read while the client was full, and its goal never
+  closed.
 - **Its words** are the land step's, and a prepared landing's then end
   with a blank line and a line naming the plan, never its text: `Goal G's
   plan stays on its record in temper and lands nothing: .goal/A.md,

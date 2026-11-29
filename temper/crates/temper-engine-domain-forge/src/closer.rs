@@ -1,5 +1,5 @@
 //! Durable goal closer progress and fresh containment (temper/docs/design/domain/forge/branches-closer.md, 1).
-use crate::domain::outage;
+use crate::domain::{outage, read_line};
 use crate::{Domain, DotGoal, Key, Limits, Name, Request, Stored, dot_goal};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
@@ -238,6 +238,7 @@ fn idle(d: &mut Domain, task: u64) {
     }
     for owner in &owners {
         d.closing.reads.remove(owner);
+        d.read_line.leave(read_line::Waiter::Closer(*owner));
         outage::forget_read(d, *owner);
     }
     let mut owners = List::with_capacity(d.closing.selection_reads.len());
@@ -310,6 +311,15 @@ pub(crate) fn answered(
 ) {
     let Some(mut reading) = d.closing.reads.remove(&owner) else { return };
     let refused = result.as_ref().err().copied();
+    if refused == Some(Error::Busy) && !d.stopping && plan_read(&reading.stage, env).is_some() {
+        let waiter = read_line::Waiter::Closer(owner);
+        if d.read_line.retry_at(waiter).is_none() {
+            read_result(d, &reading, refused);
+        }
+        d.closing.reads.insert(owner, reading).expect("the same pinned check waits for admission");
+        read_line::join(d, waiter, env.now, out);
+        return;
+    }
     let next = match core::mem::replace(&mut reading.stage, Stage::Branch) {
         Stage::Branch => {
             let Ok(Answer::Commit(head)) = result else {
@@ -491,6 +501,22 @@ fn list_head(reading: &mut Reading, tips: Tips, bound: u32) -> Read {
     dot_goal::read_bounded(tips.head, bound)
 }
 
+fn plan_read(stage: &Stage, env: &Env<Limits>) -> Option<Read> {
+    match stage {
+        Stage::Compare { tips, before } => Some(Read::Compare { before: *before, after: tips.head }),
+        Stage::ListHead(tips) => Some(dot_goal::read_bounded(tips.head, env.limits.client.answer_bytes)),
+        Stage::ListBase { tips, .. } => Some(dot_goal::read_bounded(tips.base, env.limits.client.answer_bytes)),
+        Stage::Branch | Stage::Base { .. } | Stage::Contains { .. } | Stage::PriorContains { .. } => None,
+    }
+}
+
+pub(crate) fn ask_plan_read(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Queue<Request>) {
+    let Some(reading) = d.closing.reads.get(&owner) else { return };
+    let Some(read) = plan_read(&reading.stage, env) else { return };
+    let repository = reading.repository;
+    crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
+}
+
 fn listing_words(head: Commit) -> Box<[u8]> {
     bytes::concat(&[b".goal at ", prefix(&crate::commit::commit_text(&head))])
 }
@@ -649,8 +675,8 @@ pub(crate) fn release_repository(d: &mut Domain, repository: Repository) {
         }
     }
     for key in keys.into_boxed() {
-        let row = d.closing.reads.remove(&key).expect("collected closing.reads");
-        idle(d, row.task);
+        let task = d.closing.reads.get(&key).expect("collected closing.reads").task;
+        idle(d, task);
     }
     let mut keys = List::with_capacity(d.closing.selection_reads.len());
     for (key, row) in &d.closing.selection_reads {
