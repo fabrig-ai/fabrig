@@ -44,6 +44,7 @@ pub const KINDS: &[&str] = &[
     "change: updating",
     "change: resolving",
     "change: repairing",
+    "change: waiting for copy repair",
     "change: cancelling gates",
     "change: held",
     "change: room",

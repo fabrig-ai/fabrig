@@ -654,3 +654,46 @@ fn exit_three_with_no_result_keeps_its_status_and_stderr() {
         }
     );
 }
+
+#[test]
+fn finish_runs_a_check_without_the_tooling_file_protocol() {
+    use crate::{FINISH_HOOK, FINISH_KIND};
+    let mut h = Harness::with_kinds(limits(), Box::new([kind(FINISH_KIND.0, false)]));
+    let dir = b"/job/repo".as_slice();
+    let command = b"/job/repo/.temper/hooks/finish".as_slice();
+    let mut spec = spec();
+    spec.command = FINISH_HOOK.into();
+    assert_eq!(
+        h.one(Event::Run { owner: OWNER, kind: FINISH_KIND, spec, deadline: DEADLINE, directory: dir.into() }),
+        Request::Spawn {
+            owner: OWNER,
+            program: command.into(),
+            args: Box::new([command.into()]),
+            env: Box::new([
+                (b"PATH".as_slice().into(), b"/usr/bin:/bin".as_slice().into()),
+                (b"HOME".as_slice().into(), dir.into()),
+                (b"LANG".as_slice().into(), b"C.UTF-8".as_slice().into()),
+            ]),
+            dir: dir.into(),
+            deadline: NOW.saturating_add(DEADLINE),
+            hooks: Hooks::new(None, 3600),
+        }
+    );
+    assert_eq!(h.one(Event::Spawned { owner: OWNER }), Request::Started { owner: OWNER });
+    assert_eq!(
+        h.one(Event::CheckExited {
+            owner: OWNER,
+            exit: Exit::Code(3),
+            tail: b"cut: refuses".as_slice().into(),
+            cut: 5
+        }),
+        Request::Ended {
+            owner: OWNER,
+            end: End::Checked { exit: Exit::Code(3), tail: b" refuses".as_slice().into(), cut: 9 },
+        }
+    );
+    assert_eq!(
+        h.one(Event::Gone { owner: OWNER }),
+        Request::Gone { owner: OWNER, detail: b" refuses".as_slice().into() }
+    );
+}

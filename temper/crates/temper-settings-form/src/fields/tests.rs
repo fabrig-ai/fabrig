@@ -277,7 +277,7 @@ fn omitted(field: &Field, edit: Edit, changed: &mut bool) -> bool {
     }
     false
 }
-#[expect(clippy::too_many_lines, reason = "one schema walk includes the document repository's OWNER/NAME fixture")]
+#[expect(clippy::too_many_lines, reason = "one schema walk writes the field-specific fixtures")]
 fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut bool, out: &mut Encoder) {
     // Each pending object contributes at most its members and two closing
     // markers. The decoder's JSON depth bound is 32.
@@ -460,6 +460,8 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                     out.string(b"0000000000000000000000000000000000000000000000000000000000000000");
                 } else if field.shape == Shape::Document && field.name == b"repository" {
                     out.string(b"owner/name");
+                } else if field.shape == Shape::ProjectLanding && field.name == b"copy_idle_ask_seconds" {
+                    out.unsigned(3_600);
                 } else {
                     stack.push(Action::Value(&field.value)).expect("schema stack bound");
                 }

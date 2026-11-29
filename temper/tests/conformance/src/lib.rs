@@ -683,7 +683,7 @@ impl Application for Temper {
                         reply_to: ReplyTo::new(Token::new(92)),
                         sign_in,
                         key: [92; 16],
-                        ask: chat(peers, store, 1, b"work"),
+                        ask: bootstrap_caller(peers, store),
                     }));
                 }
             }
@@ -843,6 +843,19 @@ fn destination(to: &mut ReplyTo) -> u64 {
     let token = std::mem::replace(to, ReplyTo::new(Token::new(0))).into_token();
     *to = ReplyTo::new(token);
     token.raw()
+}
+
+fn bootstrap_caller(peers: &Peers, store: &Store) -> people::Ask {
+    use jig_conformance::scenarios::Scenario;
+
+    let mut ask = chat(peers, store, 1, b"work");
+    // Neither the budgeted run nor the caller that sets up standing work is a conversation.
+    if matches!(peers.scenario, Some(Scenario::RunBudget | Scenario::StandingTask))
+        && let people::Ask::Create { batch, .. } = &mut ask
+    {
+        batch[0].flags.conversation = false;
+    }
+    ask
 }
 
 pub(crate) fn chat(peers: &Peers, store: &Store, project: u32, words: &[u8]) -> people::Ask {

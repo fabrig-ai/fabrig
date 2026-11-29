@@ -22,6 +22,7 @@ pub struct Reading {
     pub pages: BTreeMap<u32, Readout>,
     pub documents: BTreeMap<u32, c::Delivery>,
     pub text: Option<c::RunText>,
+    pub task_details: Option<Readout>,
     pub project: Option<u32>,
     pub specification: Option<super::specification::Specification>,
     pub thread: Option<Thread>,
@@ -46,6 +47,7 @@ impl Reading {
             pages: BTreeMap::new(),
             documents: BTreeMap::new(),
             text: None,
+            task_details: None,
             project: None,
             specification: None,
             thread: None,
@@ -70,6 +72,8 @@ mod charter_preview_tests;
 pub(super) fn handle(runner: &Runner, prefix: u32, local: u32) -> Handle {
     Handle { asker: runner.asker, number: (u64::from(prefix) << 32u32) | u64::from(local) }
 }
+const TASK_DETAILS: u32 = 5;
+
 fn read(runner: &Runner, reading: &mut Reading, local: u32, what: c::Read, out: &mut Queue<Out>) {
     // Supplemental review reads (slots 8 and up) run one at a time and share bit 7.
     reading.pending |= 1u8.checked_shl(local.min(7)).expect("fixed read slot");
@@ -402,6 +406,11 @@ pub(super) fn page(
     }
     // Joined setting reads share the last bit; inbox question details use slot 6.
     reading.pending &= !1u8.checked_shl(local.min(7)).expect("fixed read slot");
+    if reading.called.call.tool == rows::TASK_AT && local == TASK_DETAILS {
+        keep_task_details(&mut reading, page);
+        complete(runner, client, env, reading, out);
+        return;
+    }
     if reading.called.call.tool == rows::REVISION_AT && local == 8 {
         super::application::history_received(&mut reading, &page);
         complete(runner, client, env, reading, out);
@@ -447,9 +456,11 @@ fn accept_page(
         && local == 1
         && let Readout::Jig(c::ReadResult::Value(document)) = &page
         && let Some((task, _)) = render::read_task(document)
-        && task.person_revision.is_some()
     {
-        read(runner, &mut reading, 8, c::Read::PersonTask { task: task.chip.task }, out);
+        if task.person_revision.is_some() {
+            read(runner, &mut reading, 8, c::Read::PersonTask { task: task.chip.task }, out);
+        }
+        start_task_details(runner, &mut reading, task.project, task.chip.task, out);
     }
     if reading.called.call.tool == rows::SETTINGS_AT
         && super::providers::all(&reading.called.call)
@@ -517,6 +528,24 @@ fn accept_page(
     }
     complete(runner, client, env, reading, out);
 }
+fn start_task_details(runner: &Runner, reading: &mut Reading, project: u32, task: u64, out: &mut Queue<Out>) {
+    if reading.called.call.tool == rows::TASK_AT
+        && !reading.called.json
+        && let Some(what) = reading.parts.task_details_read(project, task)
+    {
+        reading.pending |= 1u8.checked_shl(TASK_DETAILS).expect("task details slot");
+        out.push(Out::Client {
+            event: Event::Read { handle: handle(runner, reading.called.call_number, TASK_DETAILS), read: what },
+        });
+    }
+}
+
+fn keep_task_details(reading: &mut Reading, page: Readout) {
+    if let Readout::Family { record: Some(_), .. } = &page {
+        reading.task_details = Some(page);
+    }
+}
+
 // An omitted setting revision means the newest authorized inventory revision.
 fn setting_page(
     runner: &Runner,

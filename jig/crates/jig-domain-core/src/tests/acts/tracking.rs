@@ -34,7 +34,7 @@ fn track(core: &mut Core, limits: &Limits) {
     );
 }
 
-fn permit_role(core: &mut Core, limits: &mut Limits, number: u32) {
+pub(super) fn permit_role(core: &mut Core, limits: &mut Limits, number: u32) {
     limits.authority.roles = 2;
     let mut policy = core.authority.policy(PRIORITY_PROJECT).expect("project policy").clone();
     let mut role = policy.roles[0].clone();

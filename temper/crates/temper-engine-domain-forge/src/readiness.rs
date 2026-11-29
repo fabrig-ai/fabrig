@@ -34,6 +34,7 @@ pub(crate) fn selected_way(d: &Domain, row: &ChangeRow) -> c::Way {
         | c::State::CancellingGates { .. }
         | c::State::WaitingProducer { .. }
         | c::State::Resolving { .. }
+        | c::State::WaitingCopy { .. }
         | c::State::Repairing { .. } => {}
         c::State::Ready { .. }
         | c::State::Preparing { .. }
@@ -110,6 +111,7 @@ fn ended(state: &c::State) -> Option<h::Ending> {
         | c::State::Updating { .. }
         | c::State::WaitingProducer { .. }
         | c::State::Resolving { .. }
+        | c::State::WaitingCopy { .. }
         | c::State::Repairing { .. }
         | c::State::Landing { .. }
         | c::State::Landed { .. }
@@ -200,6 +202,7 @@ fn line(row: &ChangeRow) -> bool {
         | c::State::CancellingGates { .. }
         | c::State::WaitingProducer { .. }
         | c::State::Resolving { .. }
+        | c::State::WaitingCopy { .. }
         | c::State::Repairing { .. }
         | c::State::Landed { .. }
         | c::State::NoChange { .. }
@@ -230,6 +233,7 @@ fn hold(state: &c::State) -> Option<c::Cause> {
         | c::State::Updating { .. }
         | c::State::WaitingProducer { .. }
         | c::State::Resolving { .. }
+        | c::State::WaitingCopy { .. }
         | c::State::Repairing { .. }
         | c::State::Landing { .. }
         | c::State::Landed { .. }
@@ -260,6 +264,7 @@ fn first(state: &c::State) -> bool {
         | c::State::Updating { .. }
         | c::State::WaitingProducer { .. }
         | c::State::Resolving { .. }
+        | c::State::WaitingCopy { .. }
         | c::State::Repairing { .. }
         | c::State::Landing { .. }
         | c::State::Landed { .. }
@@ -277,6 +282,7 @@ fn reason(why: c::Cause) -> Box<[u8]> {
         c::Cause::BranchMissing => b"branch_missing".as_slice(),
         c::Cause::PullClosed => b"pull_closed".as_slice(),
         c::Cause::Retargeted => b"retargeted".as_slice(),
+        c::Cause::Copy { .. } => b"copy repair".as_slice(),
         c::Cause::Repairs => b"repairs".as_slice(),
         c::Cause::Resolutions => b"resolutions".as_slice(),
         c::Cause::Updates => b"updates".as_slice(),
@@ -326,6 +332,7 @@ fn why(row: &ChangeRow, facts: Option<&c::Facts>, approval: bool) -> h::Unready 
         | c::State::Queued { .. }
         | c::State::First { .. }
         | c::State::Updating { .. }
+        | c::State::WaitingCopy { .. }
         | c::State::Repairing { .. }
         | c::State::Landing { .. }
         | c::State::Landed { .. }
@@ -542,6 +549,7 @@ fn queue(d: &mut Domain, env: &Env<Limits>, row: &mut ChangeRow, in_line: bool, 
             | c::State::Red { .. }
             | c::State::Cleared { .. }
             | c::State::Uncleared { .. }
+            | c::State::WaitingCopy { .. }
             | c::State::Held { .. } => h::Departure::Unready,
         };
         let mut event = step(d, row, h::What::Departed { line: h::Line::Queue, cause }, h::Operation::Of(number));

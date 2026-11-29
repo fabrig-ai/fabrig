@@ -101,6 +101,8 @@ impl<T: Transport> Git<T> {
                 jobs.push_back(Job::Input(*pipes.get(&0).expect("commit stdin")));
             }
             match &checked.command {
+                Command::Copy(..) => unreachable!("copy sequences use real git fixtures"),
+                Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
                 Command::Version
                 | Command::CountObjects { .. }
@@ -185,6 +187,7 @@ impl<T: Transport> Git<T> {
             return true;
         }
         match &checked.command {
+            Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
             Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
             Command::Clean | Command::Add | Command::SnapshotReset { .. } => {
@@ -206,6 +209,7 @@ impl<T: Transport> Git<T> {
             | Command::SnapshotHead
             | Command::MergeHistory { .. }
             | Command::SnapshotMerge { .. }
+            | Command::Copy(..)
             | Command::IsAncestor { .. } => false,
             Command::UpdateRef { .. }
             | Command::Fetch { .. }

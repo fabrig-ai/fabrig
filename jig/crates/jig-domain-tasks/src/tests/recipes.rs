@@ -57,6 +57,15 @@ fn root(set: Recipes) -> New {
     root
 }
 
+pub(super) fn result_conversation() -> New {
+    let mut set = recipes(1, 1);
+    set.recipes[0].template.flags.conversation = true;
+    let flags = set.recipes[0].template.flags;
+    let mut member = root(set);
+    member.flags = flags;
+    member
+}
+
 fn child(number: u64, name: Option<&[u8]>) -> New {
     let mut child = task(number, &[]);
     child.recipe = name.map(Box::from);

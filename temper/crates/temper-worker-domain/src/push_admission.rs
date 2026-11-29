@@ -56,6 +56,7 @@ pub(crate) fn start(
     branch: Box<[u8]>,
     expected: Option<checkout::git::Commit>,
     commit: checkout::git::Commit,
+    admission: checkout::Admission,
     out: &mut Queue<Request>,
 ) {
     if let Some((owner, tag)) = workspace::report_repository(domain, client, repository)
@@ -72,7 +73,23 @@ pub(crate) fn start(
             Some(tip) => Some(tip.raw()),
             None => None,
         };
-        let ask = wire::Ask::Admit { tag, branch, expected, commit: commit.raw() };
+        let (offer, rewind) = match admission {
+            checkout::Admission::Ordinary => (None, false),
+            checkout::Admission::Rewind => (None, true),
+            checkout::Admission::Offer { message, finish } => (
+                Some(wire::OfferFacts {
+                    title: message.title,
+                    body: message.body,
+                    finish: match finish {
+                        checkout::FinishHook::Same => wire::FinishHook::Same,
+                        checkout::FinishHook::None => wire::FinishHook::None,
+                        checkout::FinishHook::Other => wire::FinishHook::Other,
+                    },
+                }),
+                false,
+            ),
+        };
+        let ask = wire::Ask::Admit { tag, branch, expected, commit: commit.raw(), offer, rewind };
         out.push(Request::AdmitAsk { client, cookie, ask });
     } else {
         reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()));

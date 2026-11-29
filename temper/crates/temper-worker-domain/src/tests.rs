@@ -4,6 +4,7 @@
 
 mod admission;
 mod entrance;
+mod finish;
 pub(crate) mod fixtures;
 mod git_notes;
 pub(crate) mod harness;

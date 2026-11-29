@@ -63,6 +63,11 @@ use temper_worker_domain_tooling as tooling;
 #[derive(PartialEq, Eq, Debug)]
 #[expect(clippy::large_enum_variant, reason = "an assignment crosses whole, as jig's reference root takes it")]
 pub enum Event {
+    /// Terminal for `EncodeFinish`.
+    FinishEncoded {
+        owner: Token,
+        result: Option<Box<[u8]>>,
+    },
     /// Application guide report encoded by the service for the hub.
     EncodedGuides {
         owner: Token,
@@ -301,6 +306,11 @@ pub enum Request {
         answer: host::RunAnswer,
         work: wire::Work,
         preparation: Option<wire::Preparation>,
+    },
+    /// Encode the typed finish answer before giving jig its retained result.
+    EncodeFinish {
+        owner: Token,
+        answer: wire::FinishAnswer,
     },
     /// A job's answer with the workspace parts its work and permanent
     /// preparation failure name. Retained parts accompany every replay;

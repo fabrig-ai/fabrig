@@ -1,4 +1,4 @@
-//! Copy a gallery way without an engine act (temper/docs/design/client/ctl/ways.md, 3).
+//! Copy a stock or gallery way without an engine act (temper/docs/design/client/ctl/ways.md, 3).
 use super::{OneShot, Parsed, root};
 use crate::directory::copy::{Copy, Destination, Kind, Target, Written};
 use skein_io::{file, kernel::Error};
@@ -10,7 +10,7 @@ use temper_client_tools::{
     },
     table::CHARTER_COPY_AT,
 };
-use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, Name, gallery, read_way};
+use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, Name, gallery, read_way, stock_ways};
 
 mod offer;
 
@@ -51,15 +51,21 @@ pub(super) struct WayCopy {
 impl WayCopy {
     fn new(call: &Call, json: bool) -> Result<Self, Vec<u8>> {
         let Some(Value::Text(name)) = value(call, 0) else { unreachable!("way copy takes a name") };
-        let entry = gallery_way(name)?;
-        let (way, charters) = entry.files.split_first().expect("the built way's file comes first");
+        let (name, text, charters) = if let Some(stock) = stock_ways().iter().find(|stock| stock.name == name.as_ref())
+        {
+            (stock.name, stock.text, [].as_slice())
+        } else {
+            let entry = gallery_way(name)?;
+            let (way, charters) = entry.files.split_first().expect("the built way's file comes first");
+            (entry.name, way.text, charters)
+        };
         let into = if let Some(Value::Text(path)) = value(call, 1) { Some(path.as_ref()) } else { None };
         let destination = Destination::new(into).ok_or_else(|| BAD_PATH.to_vec())?;
-        let target = destination.target(Kind::Way, entry.name, json).ok_or_else(|| BAD_PATH.to_vec())?;
-        let copy = Copy { target, bytes: way.text.into(), expected: file::Expect::Absent };
+        let target = destination.target(Kind::Way, name, json).ok_or_else(|| BAD_PATH.to_vec())?;
+        let copy = Copy { target, bytes: text.into(), expected: file::Expect::Absent };
         let offers = destination.target(Kind::Offer, b"", json).ok_or_else(|| BAD_PATH.to_vec())?;
         let mut checks = vec![Check::Way(copy), Check::Offer(offers)];
-        let mut stock = charter_names(entry.name, way.text);
+        let mut stock = charter_names(name, text);
         for file in charters {
             let name = file
                 .path
@@ -77,7 +83,7 @@ impl WayCopy {
         }
         checks.reverse();
         Ok(Self {
-            name: entry.name,
+            name,
             json,
             checks,
             checking: None,

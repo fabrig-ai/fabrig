@@ -32,6 +32,7 @@ pub fn recovery(object: &Object) -> Recovery {
         Card::Refused { refusal } => match refusal {
             Refusal::Stale(_) | Refusal::Moved { .. } => recovery.look_again = true,
             Refusal::Forgotten { .. }
+            | Refusal::NotRequester { .. }
             | Refusal::Recipe { .. }
             | Refusal::Judged { .. }
             | Refusal::Full(_)

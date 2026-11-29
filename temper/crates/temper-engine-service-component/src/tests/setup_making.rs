@@ -394,22 +394,22 @@ fn a_busy_root_does_not_lose_an_end() {
     let engine = service.engine.as_mut().unwrap();
     let key = copy().key;
     for event in [
-        domain::Event::MakingStarted { key: key.clone() },
-        domain::Event::MakingCopying { key: key.clone() },
-        domain::Event::MakingMade { key: key.clone(), id: DESTINATION_ID, branch: b"main".as_slice().into() },
-        domain::Event::MakingStopped {
+        Box::new(domain::Event::MakingStarted { key: key.clone() }),
+        Box::new(domain::Event::MakingCopying { key: key.clone() }),
+        Box::new(domain::Event::MakingMade { key: key.clone(), id: DESTINATION_ID, branch: b"main".as_slice().into() }),
+        Box::new(domain::Event::MakingStopped {
             key: key.clone(),
             failed: domain::MakingFailed {
                 step: domain::MakeStep::Repository,
                 reason: domain::MakeFailure::Taken,
                 words: Box::new([]),
             },
-        },
-        domain::Event::MakingAdopt { key },
+        }),
+        Box::new(domain::Event::MakingAdopt { key }),
     ] {
         while engine.events.pop().is_some() {}
-        let expected = core::mem::discriminant(&event);
-        crate::route::request(engine, root::Request::Busy(Box::new(event)));
+        let expected = core::mem::discriminant(event.as_ref());
+        crate::route::request(engine, root::Request::Busy(event));
         let Some(root::Event::Forge(returned)) = engine.events.pop() else { panic!("busy input is retained") };
         assert_eq!(core::mem::discriminant(returned.as_ref()), expected);
         let returned_key = if let domain::Event::MakingStarted { key } = returned.as_ref() {

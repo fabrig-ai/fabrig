@@ -194,6 +194,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::way::args::START,
     &crate::way::args::LIST,
     &crate::way::args::UPDATE,
+    &crate::change::open::LAND,
 ];
 
 /// Local copy command (temper/docs/design/client/ctl/ways.md, 3).

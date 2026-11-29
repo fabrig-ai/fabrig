@@ -60,6 +60,7 @@ pub fn charter() -> Box<[u8]> {
         waiting: Duration::ZERO,
         resume: false,
         mode: Mode::Finite,
+        conversation: false,
     };
     record.encode(&CEILINGS).expect("bounded charter")
 }

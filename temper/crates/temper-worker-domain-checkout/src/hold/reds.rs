@@ -75,6 +75,8 @@ pub(super) fn done(
                     | git::Done::IsAncestor { .. }
                     | git::Done::Message { .. }
                     | git::Done::Brings { .. }
+                    | git::Done::Replayed { .. }
+                    | git::Done::FinishHook { .. }
                     | git::Done::Merged
                     | git::Done::Conflicted { .. }
                     | git::Done::Succeeded

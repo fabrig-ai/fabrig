@@ -43,6 +43,8 @@ fn limits_take_each_bound_from_its_source_field() {
         fixtures::limits(),
         v1::Limits {
             merge_branch: 16,
+            replay_branch: 16,
+            target_branch: 16,
             merged_branch: 16,
             merged_heads: 64,
             branch_branch: 16,
@@ -62,6 +64,7 @@ fn limits_take_each_bound_from_its_source_field() {
             guide_commit: 256,
             guide_path: 256,
             left_landed: 2,
+            left_replayed: 2,
             guides_guides: 2,
             files_files: 2,
             files_files_item: 8,
@@ -87,6 +90,8 @@ fn limits_take_each_bound_from_its_source_field() {
             red_key: 12,
             red_head: 32,
             admit_branch: 16,
+            offer_facts_title: 256,
+            offer_facts_body: 16384,
             unadmitted_words: 512,
         }
     );
@@ -196,10 +201,10 @@ fn largest_parts_are_the_generated_encoded_bounds() {
     // Merged adds a list length and 64 full ids in place of Merge's base id.
     // Five prefix branches fit the channel's 1 MiB Items ceiling; six do not.
     let largest = v1::Items::encoded_bound(&v1::CEILINGS).expect("ceiling bound");
-    // At ceilings: 64 * 15,434-byte repositories, a four-byte list length, the two-byte version,
+    // At ceilings: 64 * 15,435-byte repositories (including the copy flag), a four-byte list length, the two-byte version,
     // the five-byte optional rerun bound (a one-byte tag and a four-byte value), and the
     // four-byte hook_timeout_max_seconds ceiling field.
-    assert_eq!(largest, 987_791);
+    assert_eq!(largest, 987_855);
     assert!(largest <= 1_048_576);
     let one_more =
         largest + u64::from(v1::CEILINGS.items_repositories) * (4 + u64::from(v1::CEILINGS.prefixes_branches_item));
@@ -213,6 +218,10 @@ fn largest_writable_items_count_the_own_delivery_head() {
     use skein_lib::bytes::zeroed;
     let limits = v1::Limits { prefixes_branches: 0, merged_heads: 0, ..fixtures::limits() };
     let writable = v1::Writable {
+        offer: Some(v1::Target {
+            branch: zeroed(usize::try_from(limits.target_branch).unwrap()),
+            expected: Some([3; 32]),
+        }),
         push: zeroed(usize::try_from(limits.writable_push).unwrap()),
         expected: Some([1; 32]),
         landing: Some(zeroed(usize::try_from(limits.writable_landing_some).unwrap())),
@@ -224,13 +233,15 @@ fn largest_writable_items_count_the_own_delivery_head() {
         v1::Writable::encoded_bound(&limits).unwrap()
     );
     let repository = v1::Repository {
+        copy: false,
         tag: 7,
         name: zeroed(usize::try_from(limits.repository_name).unwrap()),
         remote: zeroed(usize::try_from(limits.repository_remote).unwrap()),
         git: Some(zeroed(usize::try_from(limits.repository_git_some).unwrap())),
-        start: v1::Start::Merge(v1::Merge {
-            branch: zeroed(usize::try_from(limits.merge_branch).unwrap()),
-            base: [1; 32],
+        start: v1::Start::Replay(v1::Replay {
+            branch: zeroed(usize::try_from(limits.replay_branch).unwrap()),
+            from: [1; 32],
+            onto: [2; 32],
         }),
         access: v1::Access::Writable(writable),
         identity: 1,
@@ -350,6 +361,7 @@ fn landing_branch_uses_the_name_bound_and_largest_items_count_it() {
     let limits = v1::Limits { prefixes_branches: 0, ..fixtures::limits() };
     for length in [16, 17] {
         let parts = v1::Writable {
+            offer: None,
             push: Box::from(&b"topic"[..]),
             expected: None,
             landing: Some(skein_lib::bytes::zeroed(length)),
@@ -459,5 +471,27 @@ fn prefixes_bound_the_branch_count_and_each_name_when_encoded_and_decoded() {
                 v1::paths::PREFIXES_BRANCHES
             );
         }
+    }
+}
+
+#[test]
+fn finish_records_preserve_the_request_and_each_answer() {
+    use skein_lib::Reader;
+    let limits = fixtures::limits();
+    for ask in [v1::FinishRequest { hook: true, push: false }, v1::FinishRequest { hook: false, push: true }] {
+        let bytes = ask.encode(&limits).unwrap();
+        assert_eq!(bytes.as_ref(), &[u8::from(ask.hook), u8::from(ask.push)]);
+        assert_eq!(v1::FinishRequest::decode(&limits, &mut Reader::new(&bytes)), Ok(ask));
+    }
+    for (tag, answer) in [
+        (0, v1::FinishAnswer::Passed(v1::Pushed { commit: Some([3; 32]) })),
+        (0, v1::FinishAnswer::Passed(v1::Pushed { commit: None })),
+        (1, v1::FinishAnswer::Refused(v1::Diagnostic { output: b"refuses".as_slice().into(), cut: 7 })),
+        (2, v1::FinishAnswer::Changed(v1::Files { files: List::from_boxed(Box::new([b"file".as_slice().into()])) })),
+        (3, v1::FinishAnswer::Stale),
+    ] {
+        let bytes = answer.encode(&limits).unwrap();
+        assert_eq!(bytes.first(), Some(&tag));
+        assert_eq!(v1::FinishAnswer::decode(&limits, &mut Reader::new(&bytes)), Ok(answer));
     }
 }

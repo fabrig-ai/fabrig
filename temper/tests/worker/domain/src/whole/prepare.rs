@@ -162,6 +162,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             rerun: None,
             hook_timeout_max_seconds: 3600,
             repositories: Box::new([wire::Repository {
+                copy: false,
                 qualified: None,
                 admit: false,
                 tag: 0,
@@ -171,6 +172,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
                 git: None,
                 start: wire::Start::Commit { commit: translate::commit(base).raw() },
                 access: wire::Access::Writable {
+                    offer: None,
                     push: BRANCH.into(),
                     expected: None,
                     landing: None,
@@ -182,6 +184,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             }]),
         }),
         spec: Ok(wire::JobSpec {
+            finish: None,
             command: Box::new([]),
             request: request.clone().into_bytes().into(),
             refusal: false,
@@ -402,7 +405,14 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
     }
     let access = || {
         if case == Case::MultipleWritable {
-            wire::Access::Writable { push: BRANCH.into(), expected: None, landing: None, delivered: None, pin: None }
+            wire::Access::Writable {
+                offer: None,
+                push: BRANCH.into(),
+                expected: None,
+                landing: None,
+                delivered: None,
+                pin: None,
+            }
         } else {
             wire::Access::Prefixes { branches: granted.clone().into_boxed_slice() }
         }
@@ -423,6 +433,7 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
             rerun: None,
             hook_timeout_max_seconds: 3600,
             repositories: Box::new([wire::Repository {
+                copy: false,
                 qualified: None,
                 admit: false,
                 tag: 0,
@@ -437,6 +448,7 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
             }]),
         }),
         spec: Ok(wire::JobSpec {
+            finish: None,
             command: Box::new([]),
             request: request.clone().into_bytes().into(),
             refusal: false,

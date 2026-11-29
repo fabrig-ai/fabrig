@@ -673,17 +673,18 @@ fn two_places() -> (Domain, Env<Limits>) {
     clock.limits.entries = TWO_PLACES;
     let mut d = domain_with_limits(&clock.limits);
     d.restore_begin(clock.wall);
-    for event in [
-        Event::Connection {
+    let events = [
+        Box::new(Event::Connection {
             forge: REPO.forge,
             state: Connection::Connected { id: WRITER, login: b"bot".as_slice().into() },
-        },
-        Event::Restore { record: Stored::Repository(adopted()) },
-        Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        Event::CatchUp,
-        Event::Enqueue { entry: status(STATUS, WRITER) },
-    ] {
-        step_at(&mut d, &clock, event);
+        }),
+        Box::new(Event::Restore { record: Stored::Repository(adopted()) }),
+        Box::new(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }),
+        Box::new(Event::CatchUp),
+        Box::new(Event::Enqueue { entry: status(STATUS, WRITER) }),
+    ];
+    for event in events {
+        step_at(&mut d, &clock, *event);
     }
     (d, clock)
 }

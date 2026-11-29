@@ -41,6 +41,7 @@ fn charter(settings: &Settings, instructions: &str) -> run::Charter {
     run::Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
+        conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: skein_lib::Duration::ZERO },
         instructions: instructions.as_bytes().into(),
         brief: Brief {

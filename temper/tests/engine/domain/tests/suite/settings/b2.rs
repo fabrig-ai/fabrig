@@ -390,7 +390,14 @@ fn push_checked(driver: &mut Driver, worker: &engine::Assignment, branch: &[u8],
     assert_eq!(expected.is_none(), first, "the producer creates the branch and repairs push over its tip");
     let (ask, event) = driver.protocol.admit(
         (CHANNEL, worker.task, worker.attempt),
-        Admit { tag: item.tag, branch: branch.into(), expected: expected.map(commit), commit: commit(head) },
+        Admit {
+            offer: None,
+            rewind: false,
+            tag: item.tag,
+            branch: branch.into(),
+            expected: expected.map(commit),
+            commit: commit(head),
+        },
     );
     driver.send(event);
     driver.pump();

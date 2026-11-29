@@ -120,6 +120,7 @@ pub(super) fn push(world: &mut World, producer: &engine::Assignment, base: u64, 
 
 fn pushed_parts(producer: &engine::Assignment, commit: skein_forge::api::Commit) -> engine::Parts {
     engine::Parts {
+        copy: None,
         pushed: Box::new([forge_top::Pushed { tag: producer.workspace.repositories[0].tag, commit, checked: true }]),
         ..engine::Parts::none()
     }
@@ -678,6 +679,7 @@ fn a_failed_early_producer_waits_and_the_next_merges_the_landing_tip() {
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {
                 tag: producer.workspace.repositories[0].tag,

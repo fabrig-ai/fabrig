@@ -306,6 +306,8 @@ pub fn wire_limits() -> temper_protocol_worker_wire::v1::Limits {
 #[must_use]
 pub fn repository(repository: u32, owner: &[u8], name: &[u8]) -> temper_engine_domain::ForgeRepository {
     temper_engine_domain::ForgeRepository {
+        copy: None,
+        expected: None,
         prefixes: Box::new([]),
         delivers: false,
         save: Some(b"temper/7/s7".as_slice().into()),
@@ -339,6 +341,7 @@ pub fn assignment_with_settings(
         run: Box::new(temper_engine_domain::RunCharter {
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
+            conversation: false,
             sources: Box::new([Some(1)]),
             accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
             placement: jig_domain_fleet::PlacementConstraint {

@@ -177,6 +177,7 @@ fn step(value: &PanelStep) -> &'static [u8] {
 fn hold(value: c::Cause) -> &'static [u8] {
     match value {
         c::Cause::Stalled => b"the forge stopped making progress",
+        c::Cause::Copy { .. } => b"the copy holder repairs this change",
         c::Cause::Repairs => b"the repair allowance was exhausted",
         c::Cause::Resolutions => b"the resolution allowance was exhausted",
         c::Cause::Updates => b"the update allowance was exhausted",

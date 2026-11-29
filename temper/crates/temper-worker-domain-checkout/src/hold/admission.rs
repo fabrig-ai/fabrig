@@ -1,16 +1,17 @@
 //! The destination read and lease for a push the engine must admit
 //! (temper/docs/design/domain/worker/checkouts-push.md, 1).
 use super::{
-    Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, design, nth, place, tips,
+    Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, design, nth, offer, place, tips,
 };
 use crate::git::{Commit, Done, Fault, Into, Missing, Op, Want};
-use crate::{Landing, Limits, Request};
+use crate::{Admission, FinishHook, Landing, Limits, Message, Request};
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue, Writer};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(super) enum Target {
     Branch { repository: u32 },
+    Offer { repository: u32, finish: FinishHook },
     Prefix { repository: u32, member: u32 },
     Design { delivery: design::Delivery },
 }
@@ -18,7 +19,9 @@ pub(super) enum Target {
 impl Target {
     pub(super) const fn repository(self) -> u32 {
         match self {
-            Self::Branch { repository } | Self::Prefix { repository, .. } => repository,
+            Self::Branch { repository } | Self::Offer { repository, .. } | Self::Prefix { repository, .. } => {
+                repository
+            }
             Self::Design { delivery } => delivery.repository,
         }
     }
@@ -28,6 +31,9 @@ impl Target {
             Self::Branch { repository } | Self::Design { delivery: design::Delivery { repository, .. } } => {
                 branch_of(nth(holding, repository), to)
             }
+            Self::Offer { repository, .. } => {
+                nth(holding, repository).offer.as_ref().expect("offer destination").branch.clone()
+            }
             Self::Prefix { repository, member } => candidate::branch(holding, repository, member),
         }
     }
@@ -35,6 +41,7 @@ impl Target {
     pub(super) const fn step(self) -> PushStep {
         match self {
             Self::Branch { repository } => PushStep::Push { repository },
+            Self::Offer { repository, .. } => PushStep::Offer { repository, step: offer::Step::Push },
             Self::Prefix { repository, member } => PushStep::Prefix { repository, member },
             Self::Design { delivery } => PushStep::Design { delivery, step: design::Step::Push },
         }
@@ -50,23 +57,21 @@ pub(super) fn read(
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
-    let repository = target.repository();
-    let spec = nth(holding, repository);
-    super::io(
-        id,
-        Op::Fetch {
-            at: place(holding.disk, spec),
-            store: borrowed(holding, repository).token,
-            remote: spec.remote.clone(),
-            want: Want::Branch { branch: target.branch(holding, &push.to) },
-            into: Into::Fetched,
-            identity: spec.identity,
-            account: spec.account,
-        },
-        env,
-        out,
-    );
+    super::io(id, fetch(holding, target.repository(), target.branch(holding, &push.to)), env, out);
     State::Pushing { push, step: PushStep::ReadPush { target, commit }, asked: Asked::Nothing }
+}
+
+pub(super) fn fetch(holding: &Holding, repository: u32, branch: Box<[u8]>) -> Op {
+    let spec = nth(holding, repository);
+    Op::Fetch {
+        at: place(holding.disk, spec),
+        store: borrowed(holding, repository).token,
+        remote: spec.remote.clone(),
+        want: Want::Branch { branch },
+        into: Into::Fetched,
+        identity: spec.identity,
+        account: spec.account,
+    }
 }
 
 #[expect(clippy::too_many_arguments, reason = "the destination read carries the pending push and terminal")]
@@ -111,6 +116,8 @@ pub(super) fn read_done(
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
@@ -129,19 +136,25 @@ pub(super) fn read_done(
         Target::Branch { .. } if guarded(&push.to, holding, repository, expected) => {
             super::complete_push(holding, id, push, repository, Landing::Moved, asked, env, out)
         }
-        Target::Branch { .. } | Target::Prefix { .. } => request(holding, id, push, target, commit, expected, out),
+        Target::Offer { .. }
+            if nth(holding, repository).offer.as_ref().expect("offer destination").expected != expected =>
+        {
+            super::complete_push(holding, id, push, repository, Landing::Moved, asked, env, out)
+        }
+        Target::Branch { .. } | Target::Offer { .. } | Target::Prefix { .. } => {
+            request(holding, id, push, target, commit, expected, out)
+        }
         Target::Design { .. } => unreachable!("a design delivery takes the tip it already fetched"),
     }
 }
 
 fn guarded(to: &To, holding: &Holding, repository: u32, found: Option<Commit>) -> bool {
-    match to {
-        To::Branches | To::Unchecked => {
-            let expected = tips(holding, repository).expected;
-            expected.is_some() && found != expected
-        }
-        To::Saved => false,
-    }
+    let expected = match to {
+        To::Saved if !nth(holding, repository).copy => return false,
+        To::Saved => tips(holding, repository).expected.or(nth(holding, repository).expected),
+        To::Branches | To::Unchecked => tips(holding, repository).expected,
+    };
+    expected.is_some() && found != expected
 }
 
 pub(super) fn request(
@@ -153,7 +166,14 @@ pub(super) fn request(
     expected: Option<Commit>,
     out: &mut Queue<Request>,
 ) -> State {
-    ask(holding, id, target.repository(), target.branch(holding, &push.to), expected, commit, out);
+    let admission = match target {
+        Target::Offer { finish, .. } => Admission::Offer {
+            message: Message { title: push.message.title.clone(), body: push.message.body.clone() },
+            finish,
+        },
+        Target::Branch { .. } | Target::Prefix { .. } | Target::Design { .. } => Admission::Ordinary,
+    };
+    ask_with(holding, id, target.repository(), target.branch(holding, &push.to), expected, commit, admission, out);
     State::Pushing { push, step: PushStep::AdmitPush { target, commit, expected }, asked: Asked::Nothing }
 }
 
@@ -166,7 +186,29 @@ pub(super) fn ask(
     commit: Commit,
     out: &mut Queue<Request>,
 ) {
-    out.push(Request::AdmitPush { client: holding.client, hold: id.token(), repository, branch, expected, commit });
+    ask_with(holding, id, repository, branch, expected, commit, Admission::Ordinary, out);
+}
+
+#[expect(clippy::too_many_arguments, reason = "the proposed write names its client, ref, heads and admission facts")]
+pub(super) fn ask_with(
+    holding: &Holding,
+    id: Id<Hold>,
+    repository: u32,
+    branch: Box<[u8]>,
+    expected: Option<Commit>,
+    commit: Commit,
+    admission: Admission,
+    out: &mut Queue<Request>,
+) {
+    out.push(Request::AdmitPush {
+        client: holding.client,
+        hold: id.token(),
+        repository,
+        branch,
+        expected,
+        commit,
+        admission,
+    });
 }
 
 /// A branch that was absent must still be absent. The existing create
@@ -184,7 +226,7 @@ pub(super) fn leased_op(
     let identity = spec.identity;
     let account = spec.account;
     match expected {
-        Some(_) => Op::Push { at, remote, commit, branch, expected, identity, account },
+        Some(_) => Op::Push { at, remote, commit, branch, expected, rewind: false, identity, account },
         None => Op::Create { at, remote, commit, branch, identity, account },
     }
 }

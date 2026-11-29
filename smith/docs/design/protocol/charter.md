@@ -52,6 +52,14 @@ A versioned record (skein's `data/codec/README.md`, section 3):
 - **mode:** `finite` or `open` (../domain/run-start.md, 1.1). Open requires `wait`
   and neither `deliver` nor `save`, or admission refuses MalformedCharter; its result
   contract stays bounded and validated;
+- **conversation:** a boolean, false when left out: a Finite run in
+  conversation, whose text replies wait and park as an Open run's do,
+  keeping `finish`, `deliver` and `save`, its sub-agents taking `inspect`
+  alone (../domain/run-messages.md, 1, *A Finite run in conversation*).
+  Set on an Open charter, admission refuses MalformedCharter. An agent
+  whose layout has no `conversation` is never sent a charter that sets
+  it: the engine's conversion refuses that charter for it, as for
+  `speed` below;
 - **instructions:** text;
 - **the brief:** a list of sections, each a title and its text, in order;
 - **tools:**

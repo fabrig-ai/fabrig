@@ -165,6 +165,7 @@ pub struct WorkspaceTools {
 )]
 pub struct Charter {
     pub mode: smith_domain_run::Mode,
+    pub conversation: bool,
     pub instructions: Box<[u8]>,
     pub brief: Box<[Section]>,
     pub tools: Box<[Tool]>,

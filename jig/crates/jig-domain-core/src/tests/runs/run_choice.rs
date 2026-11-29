@@ -2804,7 +2804,8 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
 #[test]
 fn an_untranslated_run_claims_again_without_a_try_on_another_channel() {
     let (mut core, limits) = ready(false);
-    claim_open(&mut core, &limits, OPEN_ATTEMPT);
+    make_task_ended_by(&mut core, &limits, OPEN_TASK, tasks::EndedBy::Result);
+    claim_existing_open(&mut core, &limits, OPEN_ATTEMPT);
     let run = Token::new(OPEN_TASK);
     let attempt = Token::new(OPEN_ATTEMPT);
     let version = core.charter_version(OPEN_TASK).unwrap();
@@ -2847,7 +2848,7 @@ fn an_untranslated_run_claims_again_without_a_try_on_another_channel() {
     assert_eq!(answer, fleet::Answer::Untranslated);
     // The hosts' port delivers this payload for the fleet's Answered request.
     let reason: Box<[u8]> =
-        b"the worker's layout cannot keep smith-charter Charter.check_timeout: field".as_slice().into();
+        b"the worker's layout cannot keep smith-charter Charter.conversation: field".as_slice().into();
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
     let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::RefusedWithReason { reason: reason.clone() };

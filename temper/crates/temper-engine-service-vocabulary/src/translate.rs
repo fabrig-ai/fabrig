@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use skein_codec::Reason;
 use skein_lib::{List, Reader, Secret, Writer};
 use temper_engine_domain as engine;
+use temper_engine_domain_forge as forge;
 use temper_protocol_worker_wire::{
     self as wire,
     v1::{self, Record},
@@ -35,7 +36,26 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
     if !reader.is_empty() {
         return None;
     }
-    worker_wire::ask_to_domain(ask).ok()
+    Some(match ask {
+        v1::Ask::Reds => engine::wire::Ask::Reds,
+        v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
+        v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
+        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind }) => {
+            let offer = match offer {
+                Some(facts) => Some(forge::OfferFacts {
+                    title: facts.title,
+                    body: facts.body,
+                    finish: match facts.finish {
+                        v1::FinishHook::Same => forge::FinishHook::Same,
+                        v1::FinishHook::Other => forge::FinishHook::Other,
+                        v1::FinishHook::None => forge::FinishHook::None,
+                    },
+                }),
+                None => None,
+            };
+            engine::wire::Ask::Admit { tag, branch, expected, commit, copy: forge::CopyPush { offer, rewind } }
+        }
+    })
 }
 
 pub(crate) fn head_to_domain(head: Box<[u8]>) -> Result<Box<[u8]>, Reason> {
@@ -145,10 +165,17 @@ fn repository_item(
         match &repository.push {
             Some(push) => v1::Access::Writable(v1::Writable {
                 push: push.clone(),
-                expected: None,
+                expected: match &repository.copy {
+                    Some(copy) => Some(copy.copy_head),
+                    None => repository.expected,
+                },
                 landing: repository.landing.clone(),
                 delivered: repository.delivered,
                 pin: repository.pin,
+                offer: match &repository.copy {
+                    Some(copy) => Some(v1::Target { branch: copy.offer.clone(), expected: Some(copy.offer_head) }),
+                    None => None,
+                },
             }),
             None => v1::Access::ReadOnly,
         }
@@ -160,8 +187,9 @@ fn repository_item(
         v1::Access::Prefixes(v1::Prefixes { branches })
     };
     Ok(v1::Repository {
+        copy: repository.copy.is_some(),
         admit: repository.push.is_some() || !repository.prefixes.is_empty(),
-        save: if save { repository.save.clone() } else { None },
+        save: if save || repository.copy.is_some() { repository.save.clone() } else { None },
         tag: repository.tag,
         name: repository.name.clone(),
         remote: remote.finish(),
@@ -177,18 +205,27 @@ fn repository_item(
 }
 fn start(start: &engine::ForgeStart, limits: &v1::Limits) -> Result<v1::Start, v1::Problem> {
     use engine::ForgeStart;
-    match start {
-        ForgeStart::Merged { heads, .. } if heads.len() > skein_lib::usize_of(limits.merged_heads) => {
-            return Err(problem(v1::paths::MERGED_HEADS));
+    Ok(match start {
+        ForgeStart::Base(branch) => v1::Start::Base(v1::Branch { branch: branch.clone() }),
+        ForgeStart::Branch(branch) => v1::Start::Branch(v1::Branch { branch: branch.clone() }),
+        ForgeStart::Saved(branch) => v1::Start::Saved(v1::Branch { branch: branch.clone() }),
+        ForgeStart::Commit(commit) => v1::Start::Commit(v1::Commit { commit: *commit }),
+        ForgeStart::Merge { branch, base } => v1::Start::Merge(v1::Merge { branch: branch.clone(), base: *base }),
+        ForgeStart::Replay { branch, from, onto } => {
+            v1::Start::Replay(v1::Replay { branch: branch.clone(), from: *from, onto: *onto })
         }
-        ForgeStart::Commit(_)
-        | ForgeStart::Base(_)
-        | ForgeStart::Branch(_)
-        | ForgeStart::Saved(_)
-        | ForgeStart::Merge { .. }
-        | ForgeStart::Merged { .. } => (),
-    }
-    worker_wire::start_to_record(start)
+        ForgeStart::Merged { branch, heads } => {
+            let Ok(count) = u32::try_from(heads.len()) else { return Err(problem(v1::paths::MERGED_HEADS)) };
+            if count > limits.merged_heads {
+                return Err(problem(v1::paths::MERGED_HEADS));
+            }
+            let mut held = List::with_capacity(count);
+            for head in heads {
+                held.push(*head).expect("measured heads");
+            }
+            v1::Start::Merged(v1::Merged { branch: branch.clone(), heads: held })
+        }
+    })
 }
 fn problem(path: v1::Path) -> v1::Problem {
     path.problem(Reason::Bound)
@@ -201,11 +238,18 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
         Some(left) => left.landed.len(),
         None => 0,
     });
+    let mut replayed = List::uncapped();
     if let Some(left) = left {
+        for report in left.replayed.into_boxed() {
+            replayed
+                .push(forge::CopyReplayed { tag: report.tag, conflicts: report.conflicts.files.into_boxed() })
+                .expect("bounded replay reports");
+        }
         for head in left.landed.into_boxed() {
             pushed.push(worker_wire::landed_to_domain(head)).expect("bounded heads");
         }
     }
+    let mut saved_outcomes = List::uncapped();
     let saved = match saved {
         Some(saved) => {
             let mut tags = List::with_capacity(saved.repositories.len());
@@ -222,6 +266,9 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
                 if kept {
                     tags.push(repository.tag).expect("bounded tags");
                 }
+                saved_outcomes
+                    .push(forge::CopySaved { tag: repository.tag, outcome: copy_landing(repository.landing) })
+                    .expect("bounded saved outcomes");
             }
             Some(tags.into_boxed())
         }
@@ -238,7 +285,50 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
         }
         Some(v1::Preparation::Transient) | None => None,
     };
-    engine::Parts { pushed: pushed.into_boxed(), saved, preparation }
+    engine::Parts {
+        pushed: pushed.into_boxed(),
+        saved,
+        preparation,
+        copy: if saved_outcomes.is_empty() && replayed.is_empty() {
+            None
+        } else {
+            Some(Box::new(forge::CopyWork { saved: saved_outcomes.into_boxed(), replayed: replayed.into_boxed() }))
+        },
+    }
+}
+
+fn copy_landing(value: v1::Landing) -> forge::CopyLanding {
+    match value {
+        v1::Landing::Conflicted(files) => forge::CopyLanding::Conflicted { files: files.files.into_boxed() },
+        v1::Landing::Explained(failure) => forge::CopyLanding::Explained(forge::CopyPushFailure {
+            repository: failure.repository,
+            reason: copy_push_reason(failure.reason),
+            diagnostic: forge::CopyDiagnostic { output: failure.diagnostic.output, cut: failure.diagnostic.cut },
+        }),
+        v1::Landing::Landed(value) => forge::CopyLanding::Landed { commit: value.commit },
+        v1::Landing::Moved => forge::CopyLanding::Moved,
+        v1::Landing::Failed => forge::CopyLanding::Failed,
+        v1::Landing::Refused => forge::CopyLanding::Refused,
+        v1::Landing::Unchanged => forge::CopyLanding::Unchanged,
+    }
+}
+
+const fn copy_push_reason(reason: v1::PushReason) -> forge::CopyPushReason {
+    match reason {
+        v1::PushReason::MissingRepository => forge::CopyPushReason::MissingRepository,
+        v1::PushReason::MissingBranch => forge::CopyPushReason::MissingBranch,
+        v1::PushReason::MissingCommit => forge::CopyPushReason::MissingCommit,
+        v1::PushReason::Refused => forge::CopyPushReason::Refused,
+        v1::PushReason::Unreachable => forge::CopyPushReason::Unreachable,
+        v1::PushReason::Broken => forge::CopyPushReason::Broken,
+        v1::PushReason::TimedOut => forge::CopyPushReason::TimedOut,
+        v1::PushReason::Cancelled => forge::CopyPushReason::Cancelled,
+        v1::PushReason::Unavailable => forge::CopyPushReason::Unavailable,
+        v1::PushReason::Busy => forge::CopyPushReason::Busy,
+        v1::PushReason::TooLarge => forge::CopyPushReason::TooLarge,
+        v1::PushReason::Nothing => forge::CopyPushReason::Nothing,
+        v1::PushReason::Unknown => forge::CopyPushReason::Unknown,
+    }
 }
 
 /// Decode the worker's bounded guide report independently of its run answer.
@@ -370,6 +460,49 @@ mod tests {
     }
 
     #[test]
+    fn copy_items_encode_the_home_pin_and_each_lease() {
+        use crate::tests::fixtures;
+        let forges = fixtures::forge_table(&fixtures::forges());
+        let tokens = crate::forge::tokens::Tokens::empty();
+        let limits = fixtures::wire_limits();
+        let mut repo = fixtures::repository(1, b"acme", b"home");
+        let copy: &[u8] = b"temper/5/p5";
+        let offer: &[u8] = b"temper/5/o5";
+        let base = [1; 32];
+        let head = [2; 32];
+        let offered = [3; 32];
+        let onto = [4; 32];
+        repo.start = engine::ForgeStart::Replay { branch: copy.into(), from: offered, onto };
+        repo.push = Some(copy.into());
+        repo.save = Some(copy.into());
+        repo.landing = None;
+        repo.pin = Some(base);
+        repo.copy = Some(Box::new(forge::workspace::CopyCheckout {
+            copy_head: head,
+            offer: offer.into(),
+            offer_head: offered,
+            due: Some(forge::CopyDue::Replay { from: offered, onto }),
+        }));
+        let workspace = engine::ForgeWorkspace { repositories: Box::new([repo]), ..engine::ForgeWorkspace::default() };
+        let items = workspace_items(&workspace, true, &forges, &tokens, &limits).unwrap().unwrap();
+        let bytes = items.encode(&limits).unwrap();
+        let mut reader = Reader::new(&bytes);
+        let items = v1::Items::decode(&limits, &mut reader).unwrap();
+        assert!(reader.is_empty());
+        let [repo] = items.repositories.as_slice() else { panic!("one home") };
+        assert!(repo.copy && repo.admit);
+        assert_eq!(repo.name.as_ref(), b"home");
+        assert_eq!(repo.start, v1::Start::Replay(v1::Replay { branch: copy.into(), from: offered, onto }));
+        assert_eq!(repo.save.as_deref(), Some(copy));
+        let v1::Access::Writable(writable) = &repo.access else { panic!("copy must be writable") };
+        assert_eq!(writable.push.as_ref(), copy);
+        assert_eq!(writable.expected, Some(head));
+        assert_eq!(writable.offer, Some(v1::Target { branch: offer.into(), expected: Some(offered) }));
+        assert_eq!(writable.pin, Some(base));
+        assert_eq!(writable.landing, None);
+    }
+
+    #[test]
     fn workspace_items_encode_the_projects_hook_ceiling() {
         use crate::tests::fixtures;
         let limits = fixtures::wire_limits();
@@ -457,7 +590,7 @@ mod tests {
         for checked in [false, true] {
             let mut landed = List::with_capacity(1);
             landed.push(v1::Landed { tag: 7, commit: [3; 32], checked }).expect("room");
-            let left = v1::Left { landed };
+            let left = v1::Left { replayed: List::with_capacity(0), landed };
             assert_eq!(
                 parts(Some(left), None, None).pushed.as_ref(),
                 &[temper_engine_domain_forge::Pushed { tag: 7, commit: [3; 32], checked }]

@@ -366,7 +366,7 @@ fn decide_with(
             after.insert(previous, ()).expect("previous newest name");
         }
     }
-    let version_items = s::charters::version_items(&core.current, &change.items, &env.limits);
+    let version_items = s::charters::version_items(&core.current, &change.items, None, &env.limits);
     let plan = core.held.plan_held(&core.current, &version_items, number, &after, &env.limits);
     let held_count = after.len();
     if held_count > env.limits.settings.revisions || plan.versions() > env.limits.settings.versions {

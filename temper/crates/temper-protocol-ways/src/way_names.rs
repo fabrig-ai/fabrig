@@ -10,6 +10,7 @@ pub(crate) enum Place {
     Recipe,
     Change,
     Branch,
+    Copy,
     Delegation,
     Agent,
     Composition,
@@ -155,6 +156,7 @@ impl Place {
         Self::Recipe,
         Self::Change,
         Self::Branch,
+        Self::Copy,
         Self::Delegation,
         Self::Agent,
         Self::Composition,
@@ -183,6 +185,7 @@ impl Place {
             Self::Recipe => (b"A recipe in `[tasks.NAME]`", RECIPE),
             Self::Change => (b"A change recipe", CHANGE),
             Self::Branch => (b"An agent recipe holding a branch", BRANCH),
+            Self::Copy => (b"An agent recipe holding a copy", COPY),
             Self::Delegation => (b"A `delegates` entry", DELEGATION),
             Self::Agent => (b"An agent's `executor`", AGENT),
             Self::Composition => (b"An `executor.agent` table", COMPOSITION),
@@ -275,8 +278,8 @@ const FRESHNESS: Row = recipe(
 const RECIPE: &[Row] = &[
     EXECUTOR, CONTRACT,
     recipe(For::PersonVerdict, b"labels", b"1 to 8 distinct names", b"`[\"approve\", \"request-changes\"]`", b"Give the person the verdicts they can return."),
-    recipe(For::Agent, b"holds", b"`[\"branch\"]` or `[]`", b"`[]`", b"Give the agent a branch it can land whole; the recipe must be tracked and cannot be a conversation."),
-    recipe(For::Agent, b"conversation", b"Boolean", b"`false`", b"Let the requester end the agent's conversation."),
+    recipe(For::Agent, b"holds", b"`[\"branch\"]`, `[\"copy\"]` or `[]`", b"`[]`", b"A branch holder is tracked and not a conversation. A copy holder is untracked, in a conversation, with a report contract and no delegation."),
+    recipe(For::Agent, b"conversation", b"Boolean", b"`false`", b"Open a conversation. It ends by result for a copy holder, or by the requester otherwise."),
     recipe(For::Agent, b"delegates", b"A table of up to 8 recipes of this way, not a producer or gate", b"No delegation", b"Allow starts named here, within what policy allows."),
     recipe(For::Agent, b"wakes", b"Distinct names from `results`, `questions`, `news`, `words` and `timers`", b"The charter's wake policy", b"Choose when to wake the agent."),
     recipe(For::EveryRecipe, b"budget", b"A nonnegative amount in the deployment's unit, up to 184,467,440,737,095,516.15 with at most two decimals", b"The creation's budget", b"Ask for funds at the task's start, within policy and parent limits. A start flag or tool split can set the work's value."),
@@ -309,9 +312,9 @@ const CHANGE: &[Row] = &[
     INTO,
     row(
         b"producer",
-        b"An agent recipe of this way with `contract = \"change\"` and no `later` choice",
+        b"`handed` or an agent recipe of this way with `contract = \"change\"` and no `later` choice",
         b"Required",
-        b"Choose who produces the change. The change tool can set its producer.",
+        b"Choose who produces the change. A copy's offered change uses `handed` and lands into `base`. The change tool can set an agent producer.",
     ),
     GATES,
     LANDING_KEY,
@@ -324,6 +327,12 @@ const CHANGE: &[Row] = &[
 ];
 const BRANCH: &[Row] =
     &[row(b"lands", b"`whole`", b"`whole`", b"Land the held branch as one landing."), INTO, GATES, LANDING_KEY];
+const COPY: &[Row] = &[row(
+    b"offers",
+    b"A change recipe with `producer = \"handed\"`",
+    b"No landing offer",
+    b"Let the requester land the offered commit from the held copy by code.",
+)];
 const DELEGATION: &[Row] = &[row(
     b"at_most",
     b"Integer from 0 to 4,294,967,295",
@@ -641,7 +650,7 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
             Place::Part => activation_reasons(out)?,
             Place::Rule => out.put(b"\nA default path rule needs at least one of `ci`, `up_to_date`, `approvals` and `gates`.\n")?,
             Place::GrantLine => out.put(b"\nWrite grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.\n")?,
-            Place::Way | Place::Recipe | Place::Change | Place::Branch | Place::Delegation | Place::Agent
+            Place::Way | Place::Recipe | Place::Change | Place::Branch | Place::Copy | Place::Delegation | Place::Agent
             | Place::Composition | Place::Later | Place::SubAgent | Place::Landing | Place::Approval
             | Place::Reaches | Place::Narrow | Place::Offer | Place::Command | Place::Defaults
             | Place::LandingTarget | Place::GateTarget | Place::Set | Place::DefaultGate | Place::GrantValue => {}

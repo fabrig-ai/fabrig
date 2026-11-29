@@ -84,14 +84,14 @@ If omitted: `["approve", "request-changes"]`.
 
 ### `holds`
 
-For an agent. Give the agent a branch it can land whole; the recipe must be tracked and cannot be a conversation.
+For an agent. A branch holder is tracked and not a conversation. A copy holder is untracked, in a conversation, with a report contract and no delegation.
 
-Form: `["branch"]` or `[]`.
+Form: `["branch"]`, `["copy"]` or `[]`.
 If omitted: `[]`.
 
 ### `conversation`
 
-For an agent. Let the requester end the agent's conversation.
+For an agent. Open a conversation. It ends by result for a copy holder, or by the requester otherwise.
 
 Form: Boolean.
 If omitted: `false`.
@@ -177,9 +177,9 @@ If omitted: `base`.
 
 ### `producer`
 
-Choose who produces the change. The change tool can set its producer.
+Choose who produces the change. A copy's offered change uses `handed` and lands into `base`. The change tool can set an agent producer.
 
-Form: An agent recipe of this way with `contract = "change"` and no `later` choice.
+Form: `handed` or an agent recipe of this way with `contract = "change"` and no `later` choice.
 If omitted: Required.
 
 ### `gates`
@@ -232,6 +232,15 @@ Set landing requirements member by member.
 
 Form: A landing table.
 If omitted: The defaults' landing requirements for `into`.
+
+## An agent recipe holding a copy
+
+### `offers`
+
+Let the requester land the offered commit from the held copy by code.
+
+Form: A change recipe with `producer = "handed"`.
+If omitted: No landing offer.
 
 ## A `delegates` entry
 

@@ -37,6 +37,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             LimitHoldsAnswer,
             Ways,
             Reading,
+            CopyAnswer,
             PlaygroundAnswer,
             DeploymentAnswer,
             ProgramEnvironmentAnswer,
@@ -121,6 +122,8 @@ fn largest_roots_stay_within_decoded_bounds() {
             Identity,
             Ask,
             Answer,
+            FinishRequest,
+            FinishAnswer,
         ]
     );
 }

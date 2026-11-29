@@ -332,6 +332,7 @@ pub(crate) fn charter() -> Charter {
     Charter {
         check_timeout: None,
         mode: crate::Mode::Finite,
+        conversation: false,
         reserve: crate::charter::Reserve { turns: 0, time: Duration::ZERO },
         instructions: Box::new([]),
         brief: crate::Brief {

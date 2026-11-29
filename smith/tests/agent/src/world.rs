@@ -2295,29 +2295,14 @@ impl<B: Backend> World<B> {
 pub fn charter(settings: &Settings) -> run::Charter {
     use run::charter::{Grants, Llm, Tools};
 
-    use run::outcome::{ChangeSpec, FieldRule, ItemRule, ItemSpec, OutcomeSpec, TextSpec, VerdictRule};
+    use run::outcome::{ChangeSpec, FieldRule, OutcomeSpec, TextSpec};
     let change = matches!(settings.job, Job::Coding | Job::Delegating | Job::Wandering | Job::MidChange);
     let review = settings.job == Job::Review;
-    let rule = VerdictRule {
-        name: b"request-changes".as_slice().into(),
-        text_max: 1024,
-        fields: Box::new([]),
-        items: ItemSpec {
-            min: 1,
-            max: 4,
-            kinds: Box::new([ItemRule {
-                kind: b"blocking".as_slice().into(),
-                fields: Box::new([
-                    FieldRule { name: b"path".as_slice().into(), max: 1024 },
-                    FieldRule { name: b"body".as_slice().into(), max: 1024 },
-                ]),
-            }]),
-        },
-    };
     let llm = main_model(settings.endpoint, settings.window);
     run::Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
+        conversation: false,
         reserve: finishing_reserve(settings, change),
         instructions: Box::new([]),
         brief: run::Brief {
@@ -2367,7 +2352,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
             } else {
                 None
             },
-            verdicts: if review { Box::new([rule]) } else { Box::new([]) },
+            verdicts: if review { Box::new([review_rule()]) } else { Box::new([]) },
             report: if !change && !review && settings.job != Job::Failing {
                 Some(TextSpec {
                     max: 1024,
@@ -2395,6 +2380,26 @@ pub fn charter(settings: &Settings) -> run::Charter {
         }),
         resume: settings.resume,
         waiting: settings.waiting,
+    }
+}
+
+fn review_rule() -> run::outcome::VerdictRule {
+    use run::outcome::{FieldRule, ItemRule, ItemSpec, VerdictRule};
+    VerdictRule {
+        name: b"request-changes".as_slice().into(),
+        text_max: 1024,
+        fields: Box::new([]),
+        items: ItemSpec {
+            min: 1,
+            max: 4,
+            kinds: Box::new([ItemRule {
+                kind: b"blocking".as_slice().into(),
+                fields: Box::new([
+                    FieldRule { name: b"path".as_slice().into(), max: 1024 },
+                    FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                ]),
+            }]),
+        },
     }
 }
 

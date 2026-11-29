@@ -133,7 +133,10 @@ pub(crate) fn asked(kind: change::Delegate) -> Option<(history::Ask, Option<u16>
             Some((history::Ask::Repair, gate))
         }
         change::Delegate::Gate { number, .. } => Some((history::Ask::Judgement, u16::try_from(number).ok())),
-        change::Delegate::Produce | change::Delegate::Close | change::Delegate::Merge { .. } => None,
+        change::Delegate::Produce
+        | change::Delegate::Close
+        | change::Delegate::Finish
+        | change::Delegate::Merge { .. } => None,
     }
 }
 
@@ -157,6 +160,7 @@ pub(crate) fn delegated(
         change::Delegate::Repair(_)
         | change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Merge { .. } => row.change.last_head,
     };
     write(d, wall, row, event, out);
@@ -277,6 +281,7 @@ pub(crate) fn advanced(
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }

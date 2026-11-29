@@ -375,6 +375,7 @@ pub fn charter(config: &Config) -> charter::Charter {
     charter::Charter {
         check_timeout: None,
         mode: charter::Mode::Finite,
+        conversation: false,
         resume: config.resume,
         waiting: config.mode.waiting(),
         instructions: config.instructions.clone(),

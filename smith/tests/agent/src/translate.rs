@@ -19,7 +19,7 @@ pub fn query(prompt: agent::Prompt) -> provider::Query {
             }
             agent::Served::Deliver => fixed(b"deliver"),
             agent::Served::Finish => fixed(b"finish"),
-            agent::Served::SubAgent => fixed(b"sub_agent"),
+            agent::Served::SubAgent | agent::Served::InspectAgent => fixed(b"sub_agent"),
             agent::Served::Save => fixed(b"save"),
             agent::Served::Wait => fixed(b"wait"),
         };
@@ -214,6 +214,7 @@ pub fn decode(
             | agent::Served::Deliver
             | agent::Served::Finish
             | agent::Served::SubAgent
+            | agent::Served::InspectAgent
             | agent::Served::Save
             | agent::Served::Wait => {}
         }
@@ -235,7 +236,9 @@ pub fn decode(
         let no_arguments: Vec<u8> = arguments.iter().copied().filter(|byte| !byte.is_ascii_whitespace()).collect();
         return if no_arguments == b"{}" { agent::Decoded::Served { ask: run::Ask::Wait } } else { invalid() };
     }
-    if name == b"sub_agent" && served.contains(&agent::Served::SubAgent) {
+    if name == b"sub_agent"
+        && (served.contains(&agent::Served::SubAgent) || served.contains(&agent::Served::InspectAgent))
+    {
         let Some(brief) = field(arguments, b"brief") else { return invalid() };
         let has = |word: &[u8]| skein_lib::bytes::find(arguments, word).is_some();
         let families = run::charter::Families {
