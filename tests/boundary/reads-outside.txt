@@ -76,7 +76,6 @@ temper-init 2
 temper-one-process-world 3
 temper-playground 1
 temper-playground-page 1
-temper-playground-serve-tool 1
 temper-protocol-store 2
 temper-protocol-temper-dir 4
 temper-service 5

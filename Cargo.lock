@@ -8184,6 +8184,7 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-shell-web",
  "temper-client-view",
+ "temper-playground-serve-tool",
  "wasm-bindgen",
  "web-sys",
 ]
