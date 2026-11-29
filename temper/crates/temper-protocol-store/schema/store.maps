@@ -618,6 +618,7 @@ enum WayCharter = d::change_way::WayCharter { deployment tuple, project tuple }
 record WayRequirements = d::change_way::WayRequirements { approvals slice }
 record WayGate = d::change_way::WayGate
 record WayPathRule = d::change_way::WayPathRule { patterns slice, gates slice }
+record ChangeShare = d::change_way::ChangeShare { with slice }
 record ChangeWay = d::change_way::ChangeWay { gates slice, rules slice }
 record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source }
 record Regate = d::Regate

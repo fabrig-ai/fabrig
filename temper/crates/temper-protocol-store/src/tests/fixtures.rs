@@ -885,7 +885,7 @@ pub fn change_hot(row: top::ChangeRow) -> top::Stored {
     top::Stored::ChangeHot(Box::new(row.split().1))
 }
 pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
-    use top::change_way::{ChangeWay, WayCharter, WayGate, WayPathRule, WayRequirements};
+    use top::change_way::{ChangeShare, ChangeWay, LandingCombine, WayCharter, WayGate, WayPathRule, WayRequirements};
     let landing = WayRequirements {
         ci: true,
         up_to_date: false,
@@ -896,6 +896,14 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
         }]),
     };
     ChangeWay {
+        way: Some(b"night-batch".as_slice().into()),
+        priority: Some(3),
+        share: Some(ChangeShare {
+            alone: false,
+            with: Some(Box::new([b"night-batch".as_slice().into()])),
+            at_most: Some(4),
+            combine: Some(LandingCombine::Squash),
+        }),
         producer: Some(WayCharter::Project(b"implementer".as_slice().into())),
         landing: landing.clone(),
         gates: Box::new([WayGate {

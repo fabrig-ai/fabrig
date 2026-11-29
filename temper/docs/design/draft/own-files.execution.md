@@ -1,6 +1,6 @@
 # own-files: execution
 
-The goals that carry [own-files.md](own-files.md) into the design and the code, in two milestones. None is started: each waits for the user's approval. Each goal is a bug fix in size: moves, exports and checks that already exist, run where they belong, with no check or step longer than today.
+The goals that carry [own-files.md](own-files.md) into the design and the code, in two milestones. The first milestone's goals start on the user's approval of 2026-11-29; the second's waits for its own. Each goal is a bug fix in size: moves, exports and checks that already exist, run where they belong, with no check or step longer than today.
 
 ## 1. The goals
 
@@ -8,10 +8,10 @@ The goals that carry [own-files.md](own-files.md) into the design and the code, 
 
 | Goal | Draft parts | Needs | State |
 |---|---|---|---|
-| O1, the repository step and the guard: fabrig-boundary checks the real repository as one program on every gate and delivery check, its rules tested on fixtures in its package; jig-boundary's tree checks, hearth's decoder sweep inventory, temper-client-world's manifest scan and the journeys tool's committed journeys and QA setups checks join it; the guard of [own-files.md](own-files.md), section 5, with each package's count as it stands | 3.1, 4, 5 | none | not started |
+| O1, the repository step and the guard: fabrig-boundary checks the real repository as one program on every gate and delivery check, its rules tested on fixtures in its package; jig-boundary's tree checks, hearth's decoder sweep inventory, temper-client-world's manifest scan and the journeys tool's committed journeys and QA setups checks join it; the guard of [own-files.md](own-files.md), section 5, with each package's count as it stands (`tools/repository-step/design.md`) | 3.1, 4, 5 | none | done |
 | O2, skein's shared test code: `codec-memory.rs` a test-support crate its 13 users depend on; the process fixture a library with a one-line binary in each user; skein-oauth's drift check beside its generated code and schema | 3.4, 3.5 | none | not started |
 | O3, temper's files with their owners: help pages and the reference example into temper-docs; story A's recording into temper-playground; the exports of 3.3; the journeys tests run the binary, the wrappers go; temper-box-machine reads its own manifest | 3.2, 3.3, 3.6, 3.7 | none | not started |
-| O4, hearth's goldens: render-world's goldens and the shared test repository into `hearth-test-render`, or exported, the builder world depending on them | 3.2 | none | not started |
+| O4, hearth's goldens: render-world's goldens and the shared test repository into `hearth-test-render`, or exported, the builder world depending on them | 3.2 | none | done |
 | O5, the CLI references beside their tables, in every tree, temper-qa-tool's among them, and `cli.md`, section 8, with them; `common-env.md` as the draft's open question settles ([own-files.md](own-files.md), section 10) | 3.5 | none | not started |
 | O6, the lists: `always.txt` deleted; the entries of `read-by-tests.txt` and `fixture-readers.toml` its lines needed go; `.config/gate/README.md` and `tools/pre-pr/design.md`, 3, with them | 6 | O1 to O5 | not started |
 

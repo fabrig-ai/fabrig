@@ -3,12 +3,13 @@ use alloc::boxed::Box;
 use skein_lib::List;
 use temper_protocol_temper_dir as dir;
 
-use forge::change_way::{ChangeWay, WayCharter, WayGate, WayPathRule, WayRequirements};
+use forge::change_way::{ChangeShare, ChangeWay, LandingCombine, WayCharter, WayGate, WayPathRule, WayRequirements};
 use jig_domain_core::Core;
 use jig_domain_core_vocabulary::{Charter, ProjectCharter, ProjectCharters};
 use jig_domain_tasks as tasks;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_vocabulary as forge;
+use temper_protocol_ways::Combine;
 
 #[derive(Debug)]
 pub struct RecordedChange {
@@ -89,11 +90,31 @@ pub fn read_for(
             })
             .ok()?;
     }
+    #[expect(clippy::manual_map, reason = "step code reads the recorded work without a closure")]
+    let name = match core.work(context.task) {
+        Some(work) => Some(work.name.clone()),
+        None => None,
+    };
     let way = ChangeWay {
         producer,
         landing: landing(raw.landing.ci, raw.landing.up_to_date, raw.landing.approvals),
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),
+        way: name,
+        priority: raw.priority,
+        share: match raw.share {
+            Some(raw) => Some(ChangeShare {
+                alone: raw.alone,
+                with: raw.with,
+                at_most: raw.at_most,
+                combine: match raw.combine {
+                    Some(Combine::Merge) => Some(LandingCombine::Merge),
+                    Some(Combine::Squash) => Some(LandingCombine::Squash),
+                    None => None,
+                },
+            }),
+            None => None,
+        },
     };
     Some(RecordedChange { way: Box::new(way), route, producing_llm })
 }

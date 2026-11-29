@@ -147,12 +147,14 @@ name = "fabrig-boundary"
 version = "0.0.0"
 dependencies = [
  "aho-corasick",
+ "jig-boundary",
  "serde_json",
  "skein-codec",
  "skein-codegen",
  "skein-scratch",
  "skein-shell",
  "syn 2.0.119",
+ "temper-client-journeys-tool",
  "toml",
 ]
 
@@ -677,6 +679,7 @@ version = "0.0.0"
 dependencies = [
  "hearth-lib",
  "hearth-protocol-tree",
+ "hearth-test-mirror",
  "sha1",
  "skein-io",
  "skein-lib",
@@ -760,6 +763,7 @@ dependencies = [
 name = "jig-boundary"
 version = "0.0.0"
 dependencies = [
+ "skein-scratch",
  "toml",
 ]
 
@@ -6656,7 +6660,6 @@ dependencies = [
 name = "temper-client-world"
 version = "0.0.0"
 dependencies = [
- "jig-boundary",
  "jig-client",
  "jig-client-kit",
  "jig-client-protocol-http",

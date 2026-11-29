@@ -6,7 +6,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
 
 | Kind | What it runs | Its spec | Its result |
 |---|---|---|---|
-| 1, prepare | a landing's stack for one repository (`../landing-prepare.md`, 1.2 and 1.3): temper's own merge train, or the project's prepare command | the repository, the round's base and the commit it stacks from, the train's `combine` and its upstream's tip, its members' heads in order with their messages and branches, the upstream candidates and the pins between them, the command and the home's revision | how each member was combined, merged or squashed, and each conflict's member, kind and files; each gate's key, when the project's key command is named |
+| 1, prepare | a landing's stack for one repository (`../landing-prepare.md`, 1.2 and 1.3): temper's own merge train, or the project's prepare command | the repository, the round's base and the commit it stacks from, the train's `combine` and its upstream's tip, its members' heads in order with their messages, branches and own `combine`, the upstream candidates and the pins between them, the command and the home's revision | how each member was combined, merged or squashed, and each conflict's member, kind and files; each gate's key, when the project's key command is named |
 | 2, key | a gate's key at a candidate, by the project's key command (`../landing-proof.md`, 1.1) | the repository, the candidate, the gate, the command and the home's revision | the key |
 | 3, merge | a merge of a base into a head, the conflicts the project's merge command knows settled (`../forge/change/repairs.md`) | the command, the head and the base | the files settled, and a record of each left, its kind and, for a deletion or a rename, the side and the commit that made it (`../../protocol/tooling.md`, 4.1), carried as bytes and parsed by no reader |
 | 4, close | what a goal leaves in its branch settled by the project's close command, before its landing (`../forge/branches-closer.md`, 1) | the command, the close request and whether it asks for a typed refusal and for an outdated finding | the files settled, or the close check's refusal or outdated finding (`../../protocol/tooling.md`, 4.2) |
@@ -183,7 +183,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   (`../../protocol/git-operations.md`, 1.6), a head the prefix contains still a
   merge, and, where the request names the train's upstream, its tip
   fetched by its commit beside them. Each merge is committed at once
-  (`../../protocol/git-operations.md`, 1.7) by the request's `combine`, the
+  (`../../protocol/git-operations.md`, 1.7) by the member's own `combine`
+  where the request gives one, else by the request's `combine`, the
   repository's identity as its author, and is the prefix the next
   member is merged onto:
   - **`merge`,** or **`squash` for a member that brings its upstream's

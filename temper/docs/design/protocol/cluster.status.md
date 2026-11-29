@@ -20,7 +20,7 @@ the forge's commands are `temper-engine-shell`'s, which the box's
 (`crates/temper-box-shell/src/worker_half.rs`). `temper-service`'s `worker`
 feature is on in the box's build and the worlds' and off in
 `temper-engine`'s, where a start of any shape but an engine alone is
-refused. `tests/boundary/tests/binaries.rs` holds `temper-engine`'s
+refused. `tests/boundary/tests/repository/binaries.rs` holds `temper-engine`'s
 row: the worker's domain and smith's agent excluded, but its four named
 exceptions (`binaries.md`, 1). It also holds the box's machine, `temper-box-machine`, and the
 fakes' crates, `temper-fake` with skein's fake forge, LLM and OAuth

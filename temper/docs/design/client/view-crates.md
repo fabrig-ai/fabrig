@@ -287,7 +287,7 @@ One change of moves, after the preparation (`../draft/archive/crate-graph.md`, 5
   workspace's members and dependencies.
 - **The checks follow:** the size check's exception for `temper-client-view` goes
   (`tools/crates/design.md`, 3.1), each piece under the bound; the `temper` binary's packages in
-  `tests/boundary/tests/binaries.rs` name the four new pieces; `.config/gate/wasm32.txt` names them
+  `tests/boundary/tests/repository/binaries.rs` name the four new pieces; `.config/gate/wasm32.txt` names them
   beside `temper-client-view`; `.config/fixture-readers.toml` follows (4.4).
 - **Out of the way of plans in flight:** it lands between other landings in the crate, as
   `../draft/archive/crate-graph.md`, 5.3 says, and goes before none that was marked first.

@@ -784,7 +784,12 @@ fn decode(flight: &mut Flight, res: i32, cancelled: bool) -> Result<Done, Error>
         Op::Open { how, .. } if how.path_only() => Ok(Done::Fd(Fd::new(res))),
         Op::Open { .. } => opened(res),
         Op::Stat { .. } => Ok(Done::Stat(stat(statx.get_mut()))),
-        Op::Wait { .. } => child_exit(siginfo.get_mut()).map(Done::Exit),
+        Op::Wait { pidfd, reap } => {
+            if *reap {
+                process::spawned::reaped(*pidfd);
+            }
+            child_exit(siginfo.get_mut()).map(Done::Exit)
+        }
         Op::ReadSignal { .. } => read_signal(signal_info.get_mut(), usize::try_from(res).expect("non-negative result")),
         Op::Listen { .. }
         | Op::Connect { .. }

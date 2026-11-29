@@ -606,6 +606,58 @@ class PlacementTests(RunnerFixture):
                 calls = [json.loads(line) for line in (self.root / 'cargo-argv.jsonl').read_text().splitlines()]
                 self.assertTrue(all('-E' not in call for call in calls))
 
+    def test_repository_step_follows_checks_without_becoming_a_selected_layer(self):
+        rows = [
+            ('fabrig-boundary::repository', 'tests/boundary/Cargo.toml', 'test', 'repository', 'repository-step'),
+            ('fabrig-boundary::sizes', 'tests/boundary/Cargo.toml', 'test', 'repository', 'checks'),
+        ]
+        self.placement_binaries(rows)
+        self.metadata['workspace_members'] = ['fabrig-boundary']
+        self.command[5] = 'fabrig-boundary'
+        layers = self.root / 'tools/tiers/layers.toml'
+        layers.parent.mkdir(parents=True)
+        layers.write_text('layers = ["step", "real-loop"]\n')
+        for index, (selection, recorded) in enumerate((
+                (None, ['step', 'checks']), (['checks'], ['checks']),
+                (['all'], ['step', 'real-loop', 'checks']), (['step'], ['step']),
+        )):
+            with self.subTest(selection=selection):
+                self.directory = self.root / f'repository-{index}'
+                result = self.invoke(selected_layers=selection)
+                self.assertEqual(result['selected_layers'], recorded)
+                if 'checks' in recorded:
+                    self.assert_placements(result, rows)
+                else:
+                    self.assertEqual(result['processes'], [])
+                    self.assertIn('layers: leaving out real-loop, checks: 2 binaries\n',
+                                  (self.directory / 'command-output.txt').read_text())
+        self.directory = self.root / 'invalid-repository-step'
+        with self.assertRaisesRegex(ValueError, 'expected all or names'):
+            self.invoke(selected_layers=['repository-step'])
+
+    def test_repository_step_failure_is_red_without_an_alone_diagnostic(self):
+        binary = 'fabrig-boundary::repository'
+        self.placement_binaries([(binary, 'tests/boundary/Cargo.toml', 'test', 'repository', 'repository-step')])
+        self.command[5] = 'fabrig-boundary'
+        self.listing['rust-suites'][binary].update({'binary-path': str(NATIVE / 'state'), 'testcases': {
+            name: dict(ignored=False, **{'filter-match': {'status': 'matches'}}) for name in ('a_sets', 'b_reads')
+        }})
+        self.prepare()
+        cpu = self.module['CPU']
+        execute = cpu['execute_one_process']
+        with mock.patch.dict(execute.__globals__, runpy=mock.Mock(run_path=lambda _: {'run': self.run})), \
+                contextlib.chdir(self.root), contextlib.redirect_stdout(io.StringIO()):
+            code = execute(self.command, self.env, self.directory, 'default', {}, self.config, ledger={
+                'profile': 'default', 'binaries': {}, 'moves': [], 'budgets': {},
+            })
+        self.assertEqual(code, 100)
+        result = json.loads((self.directory / 'results.json').read_text())
+        self.assertEqual({t['test_name']: t['outcome'] for t in result['tests']},
+                         {'a_sets': 'passed', 'b_reads': 'failed'})
+        self.assertEqual(result['references'], [])
+        self.assertEqual([p['kind'] for p in result['processes']], ['tests'])
+        self.assertEqual(cpu['summary'](self.directory)['failures'], [f'{binary} b_reads'])
+
     def test_explicit_layers_and_all(self):
         rows = self.replay_layers()
         for index, selected in enumerate((['end-to-end', 'real-loop'], ['all'], ['checks'])):
@@ -865,6 +917,15 @@ class ReferenceTests(RunnerFixture):
                 ledger = dict(binaries={'fixture': dict(tests={'test': [median + 1, median, 0]})})
                 self.assertEqual(self.module['pick_references'](tests, ledger),
                                  [('fixture', 'test', 'flagged')] if flagged else [])
+
+    def test_repository_step_is_never_new_or_flagged(self):
+        step = 'fabrig-boundary::repository'
+        checks = 'fabrig-boundary::sizes'
+        tests = [dict(binary_id=binary, test_name=name, outcome='passed', wall_s=0.125)
+                 for binary in (step, checks) for name in ('new', 'slow')]
+        ledger = dict(binaries={binary: dict(tests={'slow': [0.05]}) for binary in (step, checks)})
+        self.assertEqual(self.module['pick_references'](tests, ledger),
+                         [(checks, 'new', 'new'), (checks, 'slow', 'flagged')])
 
     def test_picks_processes_and_suite_records(self):
         self.env['FIXTURE_CASE'] = 'slow'
@@ -1525,6 +1586,15 @@ class BaseTests(RunnerFixture):
             self.directory, {'gate': {'default': {'references': {'checks': 1}}}}, ledger=ledger, base=base)
         judged, = summary['references']
         self.assertEqual((judged['main_from'], judged['main_cpu_s']), ('base', row['cpu_s']))
+
+    def test_repository_step_from_an_old_head_does_not_run_alone_at_base(self):
+        self.head([self.flagged(name='a', binary='fabrig-boundary::repository')])
+        command = self.invoke_base()
+        self.assertEqual(command.returncode, 0, command.stdout + command.stderr)
+        result = json.loads((self.root / 'base output/results.json').read_text())
+        self.assertEqual(result['references'], [])
+        self.assertEqual(result['processes'], [])
+        self.assertFalse((self.root / 'cargo-argv.jsonl').exists())
 
     def test_no_flagged_builds_nothing(self):
         self.head([self.flagged(why='new')])

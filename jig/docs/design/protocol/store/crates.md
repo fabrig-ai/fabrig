@@ -244,7 +244,7 @@ One change of moves, after both preparations (`temper/docs/design/draft/archive/
   `harness`, each by `tools/lints/lints.py --set`.
 - **The checks follow:** the size check's exception for `jig-protocol-store` goes
   (`tools/crates/design.md`, 3.1), each piece under the bound; jig's crate-graph test
-  (`jig/tests/boundary/src/tests/graph.rs`) and its dependency lists (`jig/tests/boundary/src/`)
+  (`jig/tests/boundary/src/repository/graph.rs`) and its dependency lists (`jig/tests/boundary/src/`)
   name the translation wherever a crate that names it must be allowed it, and class it as the
   store is classed (an engine protocol crate, which no client links), with no smith crate; the kit
   is classed with jig's other testing kits.
