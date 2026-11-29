@@ -2,8 +2,6 @@
 
 2026-11-29. Where hearth's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 2.9: the render goldens are under `hearth/tests/render/`, read there by path from other packages. [in flight: change 24556]
-- **Not yet:** 2.9: the test IaC repository is `hearth/testing/repos/test/`, outside every package, and hearth-test-mirror and hearth-builder-world read it by path. [in flight: change 24557]
 
 - **Not yet:** 2.3: the M2 system world joining the builder and the real tree
   helper on one fake machine. 2.5, 2.6: the tree helper's protocol and simulated
