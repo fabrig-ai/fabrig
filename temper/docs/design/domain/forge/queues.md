@@ -17,9 +17,11 @@ are comparable.
   It keeps the time it
   first became ready while it stays live, so leaving and coming back
   does not send it to the back.
-- **Ordered by priority,** its goal's (jig's `domain/model.md`, 6.2), a
-  change outside any goal taking its project's default, **then by that
-  time.** Priorities move with the goals'. **Aging bounds starvation:**
+- **Ordered by priority,** the change's own where its way gives it one
+  (`../ways/README.md`, 3), else its goal's (jig's `domain/model.md`,
+  6.2), a change outside any goal taking its project's default, **then
+  by that time.** Priorities move with the goals', but for a change's
+  own, fixed when it starts. **Aging bounds starvation:**
   a change ready for longer than the deployment's queue window
   (`forge.queue_window_ms`, `../../protocol/configuration/limits.md`)
   goes before every change that became ready after it, whatever their

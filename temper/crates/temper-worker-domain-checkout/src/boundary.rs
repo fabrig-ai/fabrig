@@ -311,17 +311,17 @@ pub struct CandidateSpec {
     pub base: Commit,
     pub from: Commit,
     pub upstream: Option<Commit>,
-    pub squash: bool,
     pub members: Box<[CandidateMember]>,
 }
 
-/// One member's head and complete commit messages, in the round's order.
+/// One member's head, combination and complete commit messages, in the round's order.
 #[derive(PartialEq, Eq, Debug)]
 pub struct CandidateMember {
     pub number: u64,
     pub head: Commit,
     pub message: Box<[u8]>,
     pub squash_message: Box<[u8]>,
+    pub squash: bool,
     pub head_trailers: bool,
 }
 

@@ -722,16 +722,91 @@ fn a_goals_priority_amendment_moves_its_queued_change() {
     let head = deliver(&mut world, &goal, base, b"priority");
     let change = make_delivery(&mut world, &goal, DELIVERY_CALL);
     status(&mut world, head, raw::Check::Passed);
+    wait_queued(&mut world, change);
+    let old_priority = live_task(&world, goal.task).tracked.expect("tracked goal");
+    let before = row(&world, change);
+    assert!(before.way_policy.is_none(), "a plain change records no way");
+    assert_eq!(before.priority, i32::try_from(old_priority).unwrap());
+    let priority = old_priority + 1;
+    amend_priority(&mut world, goal.task, priority);
+    assert_eq!(
+        row(&world, change).priority,
+        i32::try_from(priority).unwrap(),
+        "the goal feed must save its change's new priority"
+    );
+    land_delivery(&mut world, change, head);
+    finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    await_end(&mut world, goal.task);
+    world.until(Until::Ready);
+    world.close();
+}
+
+#[test]
+fn a_goals_priority_amendment_leaves_its_changes_own_priority() {
+    use super::{goal_closes, reviews, ways, work};
+    const WAY: &[u8] = b"priority-goal";
+    const AMENDED_PRIORITY: u32 = 23;
+    const OWN_PRIORITY: i32 = 19;
+    const METHOD: &[(&[u8], &[u8])] = &[
+        (b".temper/ways.toml", b"offer = ['priority-goal']\n"),
+        (work::CHARTER, work::CHARTER_WORDS),
+        (
+            b".temper/ways/priority-goal.toml",
+            br"headline = 'Deliver a change with its own priority'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'careful' }
+tracked = true
+delegates = { change = { at_most = 1 } }
+[tasks.change]
+executor = 'change'
+producer = 'build'
+gates = []
+landing = { up_to_date = false }
+priority = 19
+[tasks.build]
+executor = { agent = 'careful' }
+contract = 'change'
+",
+        ),
+    ];
+    let raw = work::unadopted().with_landing_deployment(Box::new([]));
+    let mut world = work::method_world(raw, METHOD);
+    let run_spend = world.root.core().authority.rules().maximum_run_spend;
+    goal_closes::hello_goal_worker(&mut world, CHANNEL, 0, run_spend, Box::new([]));
+    let mut request = work::call(engine::WorkCommand::Goal, Some(WAY));
+    request.values.budget = Some(tasks::TemplateBudget::Amount(3 * run_spend));
+    let (goal, _, _) = work::started(work::start(&mut world, GOAL_REQUEST, request), WAY);
+    let run = reviews::next_assignment(&mut world, 0);
+    let engine::CallAnswer::Delegated(made) = world.scripted_call(
+        &run,
+        DELIVERY_CALL,
+        engine::Tool::Change {
+            changes: Box::new([engine::ChangeCall::words(b"Use a fixed queue priority".as_slice().into(), None)]),
+        },
+    ) else {
+        panic!("start the goal's change recipe")
+    };
+    let change = made[0].task;
+    let producer = reviews::producer_for(&mut world, change);
+    ways::produce(&mut world, change, &producer, &[(b"priority", b"keep this priority")], raw::Check::Passed);
+    wait_queued(&mut world, change);
+    amend_priority(&mut world, goal, AMENDED_PRIORITY);
+    assert_eq!(row(&world, change).priority, OWN_PRIORITY);
+    world.close();
+}
+
+fn wait_queued(world: &mut World, change: u64) {
     for _ in 0..STEPS {
         world.tick();
-        if matches!(row(&world, change).change.state, State::Queued { .. }) {
-            break;
+        if matches!(row(world, change).change.state, State::Queued { .. }) {
+            return;
         }
     }
-    assert!(matches!(row(&world, change).change.state, State::Queued { .. }), "setup: the change is queued");
-    let old_priority = live_task(&world, goal.task).tracked.expect("tracked goal");
-    assert_eq!(row(&world, change).priority, i32::try_from(old_priority).unwrap());
-    let priority = old_priority + 1;
+    panic!("change did not queue: {:?}", row(world, change));
+}
+
+fn amend_priority(world: &mut World, goal: u64, priority: u32) {
     let amendment = people::Amendment {
         tracked: Some(people::Tracking::Tracked { priority }),
         addressed: None,
@@ -748,18 +823,14 @@ fn a_goals_priority_amendment_moves_its_queued_change() {
         reply_to: ReplyTo::new(Token::new(96)),
         sign_in: world.signed_in.expect("owner session"),
         key: [96; 16],
-        ask: people::Ask::Amend { project: 1, task: goal.task, revision: 0, amendment, release: None },
+        ask: people::Ask::Amend {
+            project: 1,
+            task: goal,
+            revision: live_task(world, goal).revisions.spec,
+            amendment,
+            release: None,
+        },
     }));
     world.until(Until::Ready);
-    assert_eq!(live_task(&world, goal.task).tracked, Some(priority), "the priority-only amendment was committed");
-    assert_eq!(
-        row(&world, change).priority,
-        i32::try_from(priority).unwrap(),
-        "the goal feed must save its change's new priority"
-    );
-    land_delivery(&mut world, change, head);
-    finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
-    await_end(&mut world, goal.task);
-    world.until(Until::Ready);
-    world.close();
+    assert_eq!(live_task(world, goal).tracked, Some(priority), "the priority-only amendment was committed");
 }

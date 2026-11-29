@@ -491,6 +491,9 @@ fn lensed_review() -> (super::forge::ChangeRow, u64) {
     let number = way_gate_number(0);
     row.change.gates = Box::new([way_gate(number, &gate)]);
     row.way_policy = Some(Box::new(ChangeWay {
+        way: None,
+        priority: None,
+        share: None,
         producer: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([gate]),
