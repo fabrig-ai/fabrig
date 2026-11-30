@@ -14,7 +14,8 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(4_710_631));
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_278));
     assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));
-    assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_995_588));
+    // The optional stall reason adds a tag, a length and up to 512 bytes.
+    assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_996_105));
     assert_eq!(
         application(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes),
         Some(jig_protocol_store::sizes::Application {
@@ -52,7 +53,7 @@ fn the_change_bound_follows_the_tier_landings_ceilings() {
         [1024, 1024, 4096]
     );
     assert_eq!(bound, (least - 1) / 2);
-    assert_eq!(crate::v25::TierRow::encoded_bound(&ceilings), Some(1_909_124_324));
+    assert_eq!(crate::v25::TierRow::encoded_bound(&ceilings), Some(1_909_124_841));
     let mut forge = fixtures::LIMITS;
     forge.changes = bound;
     let limits = records::limits(&forge).unwrap();

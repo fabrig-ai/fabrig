@@ -553,6 +553,41 @@ fn a_tier_stall_round_trips_with_its_pending_flight() {
 }
 
 #[test]
+fn a_tier_row_written_before_stalls_keeps_its_runner_hold() {
+    use skein_codec::{
+        layout::{Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    let text = temper_protocol_store_codec::SCHEMA;
+    let (before, after) = text.split_once(" stalled: option bytes 512").expect("tier stall field");
+    let (_, after) = after.split_once(" }").expect("end of tier row");
+    let earlier = skein_lib::bytes::concat(&[before.as_bytes(), b" }", after.as_bytes()]);
+    let old = schema::parse(&earlier).unwrap();
+    let new = schema::parse(text.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"tier")).unwrap();
+    let new_root = new.root(b"Row", Some(b"tier")).unwrap();
+    let plan = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("stalled defaults to none");
+
+    let mut row = fixtures::tier_row();
+    row.held = Some(d::TierHeld::RunnerWait);
+    let row = d::Stored::Tier(row);
+    let bytes = records::encode(&row);
+    // The earlier layout has no trailing stalled option tag.
+    let old_bytes = bytes.strip_suffix(&[0]).expect("no stalled reason");
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let mut current = Buffer::with_capacity(u32::try_from(bytes.len() + 4 + 512).unwrap());
+    plan.convert(old_bytes, &mut current, &mut work).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let decoded = records::decode(current.as_slice(), &bounds).unwrap();
+    let d::Stored::Tier(tier) = &decoded else { panic!("tier row") };
+    assert_eq!(tier.held, Some(d::TierHeld::RunnerWait), "the new default must not replace the old hold");
+    assert!(decoded == row, "the earlier tier keeps the rest of its record too");
+}
+
+#[test]
 fn a_missing_workflow_kind_round_trips_in_the_flight_and_hold() {
     use temper_engine_domain_forge_landing::Fault;
     let mut row = fixtures::tier_row();
