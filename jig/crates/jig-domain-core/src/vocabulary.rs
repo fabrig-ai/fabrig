@@ -442,7 +442,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::RearmPersonStall { .. }
         | tasks::Event::MetNotice { .. }
         | tasks::Event::QuestionOwedNotice { .. }
-        | tasks::Event::QuestionParked { .. }
+        | tasks::Event::HoldingEntries { .. }
         | tasks::Event::RecheckStuck
         | tasks::Event::NothingAwaitedNotice { .. }
         | tasks::Event::QuestionEndedNotice { .. }

@@ -793,11 +793,7 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
             unrecorded.insert(word.number, word);
         }
         for word in core::mem::replace(&mut task.inbox, Box::new([])) {
-            let unoffered = match outstanding {
-                Some(offered) => !offered.contains(&word.number),
-                None => false,
-            };
-            if word.number > number || unoffered || task.refused.contains(&word.number) {
+            if !fence_takes(word.number, number, outstanding, &task.refused) {
                 kept.push(word).expect("retained subset fits");
             } else if keeps_words && crate::directing_words(task, &word) {
                 unrecorded.insert(word.number, word);
@@ -812,9 +808,7 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
         for line in &mut task.question_lines {
             if let Some(resolution) = &mut line.resolution
                 && let Some(notice) = &resolution.notice
-                && notice.number <= number
-                && offered_notice(outstanding, notice.number)
-                && !task.refused.contains(&notice.number)
+                && fence_takes(notice.number, number, outstanding, &task.refused)
             {
                 resolution.notice = None;
             }
@@ -822,7 +816,10 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
     }
 }
 
-fn offered_notice(outstanding: Option<&[u64]>, number: u64) -> bool {
+pub(crate) fn fence_takes(number: u64, read: u64, outstanding: Option<&[u64]>, refused: &[u64]) -> bool {
+    if number > read || refused.contains(&number) {
+        return false;
+    }
     match outstanding {
         Some(offered) => offered.contains(&number),
         None => true,

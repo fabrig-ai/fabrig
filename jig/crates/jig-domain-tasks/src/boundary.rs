@@ -106,6 +106,25 @@ pub struct QuestionRelay {
     pub words: Box<[u8]>,
 }
 
+/// A question holding's projected, core-numbered delivery (domain/tasks/contracts.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HoldingEntryKind {
+    Reminder,
+    Met,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HoldingEntry {
+    pub question: u64,
+    pub kind: HoldingEntryKind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NumberedEntry {
+    pub entry: HoldingEntry,
+    pub number: u64,
+}
+
 /// Root-numbered notices for one asker's retired questions.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct QuestionNotice {
@@ -1214,11 +1233,10 @@ pub enum Event {
     },
     /// Recheck left-alone parks after routing the change's own wakes.
     RecheckStuck,
-    /// Core supplies the oldest open question's bounded reason; no message is numbered.
-    QuestionParked {
+    /// The core has numbered the deliveries in this decision.
+    HoldingEntries {
         task: u64,
-        question: u64,
-        reason: Option<Box<[u8]>>,
+        entries: Box<[NumberedEntry]>,
     },
     /// A caller cancels its own unanswered question.
     CancelQuestion {
@@ -1358,11 +1376,10 @@ pub enum Request {
     },
     /// Route the change's own wakes before judging the affected parks.
     RecheckStuck,
-    /// Finish an exhausted park with words from the core's question cache.
-    QuestionParked {
+    /// Number a set of holding entries together before waking the holder.
+    HoldingEntriesDue {
         task: u64,
-        question: crate::OpenQuestion,
-        chain: Box<[crate::StuckLink]>,
+        entries: Box<[HoldingEntry]>,
     },
     /// Make the idle task's closer instead of numbering a notice (domain/tasks/lifecycle-endings.md, 3).
     CloserDue {

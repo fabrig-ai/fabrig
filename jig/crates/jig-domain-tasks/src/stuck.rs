@@ -1,31 +1,17 @@
 //! Parked tasks and the wakes that can still move them (jig/docs/design/domain/tasks/stuck.md, 2–6).
-use crate::domain::{activate, publish, record, task_mut};
+use crate::domain::record;
+use crate::questions::holdings;
 use crate::{
-    Active, Class, Domain, EndedBy, EscalationHolder, Executor, Limits, OpenQuestion, Party, Phase, ProposalState,
-    Request, ResultsWake, SubscriptionKind, TaskRecord, Tries,
+    Active, Domain, EndedBy, EscalationHolder, Executor, Limits, Party, Phase, ProposalState, Request, ResultsWake,
+    SubscriptionKind, TaskRecord,
 };
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue, Set};
-
-/// A task reached by a stuck walk and its oldest question edge, if it has one.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct StuckLink {
-    pub task: u64,
-    pub question: Option<u64>,
-}
 
 #[derive(Hash, Debug)]
 struct LeftAlone {
     order: u64,
     visited: Box<[u64]>,
-}
-
-#[derive(Hash, Debug)]
-struct Exhausted {
-    task: u64,
-    question: OpenQuestion,
-    tries: Tries,
-    chain: Box<[StuckLink]>,
 }
 
 /// The reverse index contains only the bounded prefixes that left a task idle.
@@ -37,7 +23,6 @@ pub(crate) struct Index {
     persons: Set<u64>,
     order: u64,
     queued: bool,
-    exhausted: Option<Exhausted>,
 }
 
 impl Index {
@@ -49,7 +34,6 @@ impl Index {
             persons: Set::with_capacity(limits.tasks),
             order: 0,
             queued: false,
-            exhausted: None,
         }
     }
 
@@ -142,7 +126,7 @@ pub(crate) fn refresh(domain: &mut Domain, number: u64) {
         ),
     };
     if changed {
-        if domain.stuck.left.contains_key(&number) && oldest(domain, row).is_none() {
+        if domain.stuck.left.contains_key(&number) && !candidate(domain, row) {
             domain.stuck.remove(number);
         }
         // A task that just parked already took its own judgment.
@@ -160,9 +144,9 @@ pub(crate) fn ended(domain: &mut Domain, task: u64) {
 }
 
 /// Wait until the change's own notices and result have been routed, so an
-/// ordinary wake wins over a stuck wake. An exhausted walk takes its hold first.
+/// ordinary wake wins over a stuck wake.
 pub(crate) fn request_review(domain: &mut Domain, out: &mut Queue<Request>) {
-    if !domain.stuck.queued && domain.stuck.exhausted.is_none() && !domain.stuck.dirty.is_empty() {
+    if !domain.stuck.queued && !domain.stuck.dirty.is_empty() {
         domain.stuck.queued = true;
         out.push(Request::RecheckStuck);
     }
@@ -172,7 +156,7 @@ pub(crate) fn restored(domain: &mut Domain, limits: &Limits) {
     let mut parked = Set::with_capacity(limits.tasks);
     for (&number, _) in &domain.names {
         let row = record(domain, number).expect("restored name");
-        if oldest(domain, row).is_some() {
+        if candidate(domain, row) {
             parked.insert((row.phase_since, number)).expect("one review per restored candidate");
         }
     }
@@ -184,91 +168,40 @@ pub(crate) fn restored(domain: &mut Domain, limits: &Limits) {
 
 pub(crate) fn review(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     domain.stuck.queued = false;
-    if domain.stuck.exhausted.is_some() {
-        return;
-    }
     for _ in 0..env.limits.tasks {
         let Some((_, task)) = domain.stuck.dirty.pop_first() else { break };
-        let Some(row) = record(domain, task) else { continue };
-        if park(domain, env, task, row.tries, out) {
-            if record(domain, task).expect("reviewed task live").phase == Phase::Active(Active::Due) {
-                publish(domain, env, task, out);
-                activate(domain, task, out);
-            }
-            // A subsequent judgment sees this outcome and its routed messages.
+        if record(domain, task).is_some() && park(domain, env, task, out) {
+            // A subsequent judgment sees the numbered entries and their activation.
             break;
         }
     }
 }
 
-fn oldest(domain: &Domain, row: &TaskRecord) -> Option<OpenQuestion> {
-    if row.phase != Phase::Active(Active::Idle)
-        || !row.wake.questions
-        || row.question_lines.is_empty()
-        || !crate::words::keeping(domain, row)
-        || !crate::run::ends::for_record(row).finishes_alone()
-    {
-        return None;
-    }
-    domain.oldest_open_question(row)
+fn candidate(domain: &Domain, row: &TaskRecord) -> bool {
+    row.phase == Phase::Active(Active::Idle)
+        && row.wake.questions
+        && crate::words::keeping(domain, row)
+        && crate::run::ends::for_record(row).finishes_alone()
+        && holdings::can_remind(domain, row)
 }
 
 /// An idle park is judged before its changes can cause other walks to run.
-/// Returns whether the question took the park. The caller publishes a due park.
-pub(crate) fn park(domain: &mut Domain, env: &Env<Limits>, task: u64, tries: Tries, out: &mut Queue<Request>) -> bool {
+/// Returns whether the holding entries took the park.
+pub(crate) fn park(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) -> bool {
     let row = record(domain, task).expect("park names live task");
-    let Some(question) = oldest(domain, row) else {
+    if !candidate(domain, row) {
         domain.stuck.remove(task);
         return false;
-    };
+    }
     let walk = walk(domain, row, env.limits.tree_tasks);
     if walk.live {
         domain.stuck.keep(task, walk);
         return false;
     }
-    if tries.of(Class::Run) < env.limits.retries.run.retries {
-        let row = &mut task_mut(domain, task).expect("stuck task live").record;
-        row.tries = tries;
-        crate::failures::add_try(&mut row.tries, Class::Run);
-        row.phase = Phase::Active(Active::Due);
-    } else {
-        let chain = chain(domain, &walk, task, question.asker);
-        assert!(domain.stuck.exhausted.is_none(), "one hold reason routed at a time");
-        out.push(Request::QuestionParked { task, question, chain: chain.clone() });
-        domain.stuck.exhausted = Some(Exhausted { task, question, tries, chain });
-    }
+    let entries = holdings::reminders(domain, row);
+    domain.stuck.remove(task);
+    out.push(Request::HoldingEntriesDue { task, entries });
     true
-}
-
-pub(crate) fn reasoned(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    task: u64,
-    question: u64,
-    reason: Option<Box<[u8]>>,
-    out: &mut Queue<Request>,
-) {
-    let Some(pending) = &domain.stuck.exhausted else { return };
-    if pending.task != task || pending.question.number != question {
-        return;
-    }
-    let pending = domain.stuck.exhausted.take().expect("answered hold reason");
-    let Some(row) = record(domain, task) else { return };
-    let Some(open) = oldest(domain, row) else { return };
-    // A routed notice or decision may have changed the graph before the words arrived.
-    let walk = walk(domain, row, env.limits.tree_tasks);
-    if walk.live {
-        domain.stuck.keep(task, walk);
-        return;
-    }
-    let chain = chain(domain, &walk, task, open.asker);
-    if open != pending.question || chain != pending.chain {
-        out.push(Request::QuestionParked { task, question: open, chain: chain.clone() });
-        domain.stuck.exhausted = Some(Exhausted { task, question: open, tries: pending.tries, chain });
-        return;
-    }
-    task_mut(domain, task).expect("stuck task live").record.tries = pending.tries;
-    crate::run::hold_stuck(domain, env, task, reason.expect("open credit retains its question activity"), out);
 }
 
 struct Walk {
@@ -415,26 +348,4 @@ fn live_wake(domain: &Domain, row: &TaskRecord, walk: &mut Walk) -> bool {
         }
     }
     false
-}
-
-fn chain(domain: &Domain, walk: &Walk, root: u64, asker: u64) -> Box<[StuckLink]> {
-    let mut links = List::with_capacity(walk.visited.len());
-    for &task in &walk.visited {
-        if task == root || task == asker {
-            continue;
-        }
-        let mut question = None;
-        if let Some(row) = record(domain, task) {
-            for credit in &row.questions {
-                if question_task(credit).is_some() {
-                    question = Some(match question {
-                        None => credit.number,
-                        Some(first) => core::cmp::min(first, credit.number),
-                    });
-                }
-            }
-        }
-        links.push(StuckLink { task, question }).expect("chain is a subset of the walk");
-    }
-    links.into_boxed()
 }

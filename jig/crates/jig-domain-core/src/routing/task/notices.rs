@@ -38,27 +38,27 @@ pub(crate) fn question_owed_due(core: &mut Core, env: &Env<Limits>, task: u64, p
     }
 }
 
-pub(crate) fn question_parked(
+pub(crate) fn holding_entries_due(
     core: &mut Core,
     env: &Env<Limits>,
     task: u64,
-    question: tasks::OpenQuestion,
-    chain: &[tasks::StuckLink],
+    entries: Box<[tasks::HoldingEntry]>,
     pending: &mut Queue<tasks::Request>,
 ) {
-    let reason = match core.open_question_words(question) {
-        Some(words) => Some(tasks::open_question_reason(question, chain, words)),
-        None => None, // The credit may have closed during the change's own routing.
-    };
+    let mut numbered = List::with_capacity(u32::try_from(entries.len()).expect("bounded holding entries"));
+    for entry in entries {
+        let number = crate::fresh(&mut core.counters, crate::Family::Message).expect("holding entry number admitted");
+        numbered.push(tasks::NumberedEntry { entry, number }).expect("holding entry batch fits");
+    }
     let mut follow = Queue::uncapped();
     crate::routing::step::step_tasks(
         core,
         env,
-        tasks::Event::QuestionParked { task, question: question.number, reason },
+        tasks::Event::HoldingEntries { task, entries: numbered.into_boxed() },
         &mut follow,
     );
     for _ in 0..follow.len() {
-        pending.push(follow.pop().expect("question park output count"));
+        pending.push(follow.pop().expect("holding entry output count"));
     }
 }
 
