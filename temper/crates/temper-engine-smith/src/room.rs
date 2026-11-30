@@ -41,12 +41,12 @@ pub fn host_part(
     charter.llm.speed = None;
     let mut sections = List::with_capacity(6);
     for (kind, budget) in [
-        (jig_domain_brief::Core::Task, budgets.task),
-        (jig_domain_brief::Core::TranscriptTail, budgets.tail),
-        (jig_domain_brief::Core::Results, budgets.dependencies),
-        (jig_domain_brief::Core::Attempts, budgets.attempts),
-        (jig_domain_brief::Core::Plan, budgets.plan),
-        (jig_domain_brief::Core::NotesIndex, budgets.notes),
+        (jig_domain_core::brief::Core::Task, budgets.task),
+        (jig_domain_core::brief::Core::TranscriptTail, budgets.tail),
+        (jig_domain_core::brief::Core::Results, budgets.dependencies),
+        (jig_domain_core::brief::Core::Attempts, budgets.attempts),
+        (jig_domain_core::brief::Core::Plan, budgets.plan),
+        (jig_domain_core::brief::Core::NotesIndex, budgets.notes),
     ] {
         let section = crate::section(&temper_engine_domain::BriefSection {
             kind: temper_engine_domain::BriefKind::Core(kind),
@@ -66,8 +66,8 @@ pub fn host_part(
     }
     for tool in crate::calls::tools_for(
         Duration::from_secs(1),
-        jig_domain_tasks::Tools(3_072),
-        jig_domain_tasks::Tools(3_072),
+        jig_domain_core::tasks::Tools(3_072),
+        jig_domain_core::tasks::Tools(3_072),
         false,
     ) {
         let settings = tool.name.as_ref() == b"propose_settings";

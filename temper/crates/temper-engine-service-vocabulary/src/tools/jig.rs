@@ -2,11 +2,11 @@
 //! jig's operations and reads (jig/docs/design/domain/engine/decoding.md, 3).
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{Op, Proposed, party::Proposer};
+use jig_domain_core::tasks::{MessageKind, ProposalAction};
 use jig_domain_core::{
     engine::host,
     reads::{Read, Standing},
 };
-use jig_domain_tasks::{MessageKind, ProposalAction};
 use temper_engine_domain::{Call, CallInput, MessageForm, ProposedAction, Tool};
 
 pub(super) fn call(body: Call, task_room: u32) -> CallInput {

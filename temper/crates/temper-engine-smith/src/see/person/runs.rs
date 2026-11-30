@@ -2,7 +2,7 @@
 use super::{count, join, words};
 use alloc::boxed::Box;
 use jig_domain_core::reads::{Answer, EndedValue, PageRow, PageTurn, Why};
-use jig_domain_tasks as t;
+use jig_domain_core::tasks as t;
 use jig_protocol_transcript as c;
 use skein_lib::{List, bytes};
 use temper_engine_domain::SeeNames;

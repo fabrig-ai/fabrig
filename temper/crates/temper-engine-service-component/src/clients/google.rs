@@ -3,7 +3,7 @@ mod limits;
 mod pages;
 use super::{Clients, fetch};
 use alloc::boxed::Box;
-use jig_domain_people as people;
+use jig_domain_core::people;
 use jig_protocol_engine_clients as kit;
 use jig_protocol_engine_clients_http as mapping;
 use skein_http::{Header, Method, server as http};

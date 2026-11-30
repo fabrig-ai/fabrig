@@ -7100,15 +7100,11 @@ version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
- "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
  "jig-domain-people",
- "jig-domain-tasks",
- "jig-domain-views",
  "skein-forge",
  "skein-lib",
  "skein-push",
@@ -7211,7 +7207,6 @@ name = "temper-engine-domain-forge-vocabulary"
 version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
- "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-people",
@@ -7237,15 +7232,7 @@ dependencies = [
 name = "temper-engine-domain-limits"
 version = "0.0.0"
 dependencies = [
- "jig-domain-accounts",
- "jig-domain-authority",
- "jig-domain-brief",
  "jig-domain-core",
- "jig-domain-fleet",
- "jig-domain-notes",
- "jig-domain-people",
- "jig-domain-tasks",
- "jig-domain-views",
  "skein-lib",
  "temper-engine-domain-forge",
  "temper-engine-domain-store",
@@ -7256,7 +7243,6 @@ name = "temper-engine-domain-room"
 version = "0.0.0"
 dependencies = [
  "jig-domain-core",
- "jig-domain-tasks",
  "skein-lib",
 ]
 
@@ -7280,14 +7266,9 @@ dependencies = [
 name = "temper-engine-domain-store"
 version = "0.0.0"
 dependencies = [
- "jig-domain-accounts",
- "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-link",
- "jig-domain-notes",
- "jig-domain-people",
- "jig-domain-tasks",
  "skein-forge",
  "skein-forge-client",
  "skein-lib",
@@ -7644,12 +7625,10 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-contract",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
  "jig-domain-people",
  "jig-domain-tasks",
- "jig-domain-views",
  "jig-protocol-accounts",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
@@ -7708,7 +7687,6 @@ dependencies = [
  "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-link",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -7754,7 +7732,6 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-domain-accounts",
  "jig-domain-authority",
- "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
@@ -7826,7 +7803,6 @@ version = "0.0.0"
 dependencies = [
  "jig-channel-kit",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
  "jig-domain-people",
@@ -8357,7 +8333,6 @@ dependencies = [
  "jig-channel-kit",
  "jig-domain-authority",
  "jig-domain-core",
- "jig-domain-fleet",
  "jig-domain-link",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -8606,8 +8581,6 @@ name = "temper-protocol-temper-dir"
 version = "0.0.0"
 dependencies = [
  "jig-domain-core-vocabulary",
- "jig-domain-people",
- "jig-domain-tasks",
  "skein-forge",
  "skein-lib",
  "skein-scratch",
@@ -8622,6 +8595,7 @@ dependencies = [
 name = "temper-protocol-ways"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-core-vocabulary",
  "jig-domain-people",
  "jig-domain-tasks",
  "skein-lib",
@@ -8766,7 +8740,6 @@ dependencies = [
  "jig-client",
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
- "jig-domain-accounts",
  "jig-domain-authority",
  "jig-domain-brief",
  "jig-domain-contract",
@@ -8777,7 +8750,6 @@ dependencies = [
  "jig-domain-notes",
  "jig-domain-people",
  "jig-domain-tasks",
- "jig-domain-views",
  "jig-protocol-accounts",
  "jig-protocol-charter",
  "jig-protocol-config",

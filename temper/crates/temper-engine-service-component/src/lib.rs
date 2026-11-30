@@ -283,7 +283,7 @@ pub enum Note {
         tool: Box<[u8]>,
         layer: &'static str,
         reason: &'static str,
-        findings: Box<[jig_domain_authority::Finding]>,
+        findings: Box<[jig_domain_core::authority::Finding]>,
         error: Option<skein_forge::api::Error>,
         job: Option<skein_forge::api::JobAttempt>,
     },

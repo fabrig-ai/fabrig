@@ -226,7 +226,7 @@ fn prepare_given(
             .owners
             .iter()
             .flat_map(|owner| {
-                projects.iter().map(|project| jig_domain_people::InitialOwner {
+                projects.iter().map(|project| jig_domain_core::people::InitialOwner {
                     project: project.number,
                     identity: owner.identity.clone(),
                 })

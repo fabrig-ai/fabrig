@@ -8,13 +8,14 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-jig-domain-people.workspace = true
-jig-domain-tasks.workspace = true
+jig-domain-core-vocabulary.workspace = true
 skein-lib.workspace = true
 skein-toml.workspace = true
 temper-protocol-reaches.workspace = true
 
 [dev-dependencies]
+jig-domain-tasks.workspace = true
+jig-domain-people.workspace = true
 settings-form.workspace = true
 
 [lints]

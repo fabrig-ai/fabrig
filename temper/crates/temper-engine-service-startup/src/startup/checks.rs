@@ -2,7 +2,7 @@
 use super::{Problems, What};
 use crate::{limits, settings};
 use alloc::boxed::Box;
-use jig_domain_fleet as fleet;
+use jig_domain_core::fleet;
 use jig_protocol_config::{self as config, Path};
 use jig_protocol_store::tasks_v13::Record;
 use skein_io::Addr;

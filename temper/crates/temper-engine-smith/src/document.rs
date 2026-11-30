@@ -34,7 +34,7 @@ pub(crate) fn render(
                 text,
                 *name,
                 *revision,
-                jig_domain_notes::LineChange { lines: *lines, added: *added, removed: *removed, first: *first },
+                jig_domain_core::notes::LineChange { lines: *lines, added: *added, removed: *removed, first: *first },
             )?;
             text.add(b"\ndocument: ")?;
             named(text, action, heading)?;

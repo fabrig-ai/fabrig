@@ -1,7 +1,7 @@
 //! The reads of one immutable tree (temper/docs/design/domain/forge/temper-dir.md, 2).
 use crate::{CHARTERS, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES};
 use alloc::boxed::Box;
-use jig_domain_people::settings::is_name;
+use jig_domain_core_vocabulary::people::settings::is_name;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
 use skein_lib::{List, Map, bytes, usize_of};
 use temper_protocol_hooks as hooks;

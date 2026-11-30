@@ -1,7 +1,7 @@
 //! The rule and share a change keeps from its work (temper/docs/design/domain/ways/README.md, 7;
 //! temper/docs/design/domain/landing-share.md, 2).
 use alloc::boxed::Box;
-use jig_domain_tasks::{CharterRef, CharterScope, Executor, LlmChoice};
+use jig_domain_core_vocabulary::tasks::{CharterRef, CharterScope, Executor, LlmChoice};
 use temper_engine_domain_forge_change as change;
 
 use crate::{Touched, settings::RuleApproval};

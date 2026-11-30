@@ -23,7 +23,7 @@ pub(super) fn decode(value: w::Application, bounds: &Bounds) -> Result<d::Stored
 
 /// Owner-shaped `CoreRefused` (skein/docs/design/data/codec/maps.md, 3.3).
 #[must_use]
-pub fn core_refused_to_record(value: &jig_domain_people::Refusal) -> w::CoreRefused {
+pub fn core_refused_to_record(value: &jig_domain_core_vocabulary::people::Refusal) -> w::CoreRefused {
     w::CoreRefused {
         refusal: refusal::encode_refusal(value, &jig_protocol_store::people_v17::CEILINGS)
             .expect("refusal facts fit")
@@ -31,7 +31,9 @@ pub fn core_refused_to_record(value: &jig_domain_people::Refusal) -> w::CoreRefu
             .expect("refusal facts fit"),
     }
 }
-pub fn core_refused_to_domain(value: w::CoreRefused) -> Result<jig_domain_people::Refusal, w::Problem> {
+pub fn core_refused_to_domain(
+    value: w::CoreRefused,
+) -> Result<jig_domain_core_vocabulary::people::Refusal, w::Problem> {
     let record = jig_protocol_store::people_v17::Refusal::decode(
         &jig_protocol_store::people_v17::CEILINGS,
         &mut Reader::new(&value.refusal),

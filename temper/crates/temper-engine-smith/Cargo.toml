@@ -26,15 +26,10 @@ skein-forge.workspace = true
 skein-lib.workspace = true
 skein-json.workspace = true
 temper-engine-domain.workspace = true
-jig-domain-brief.workspace = true
-jig-domain-notes.workspace = true
-jig-domain-tasks.workspace = true
-jig-domain-people.workspace = true
 skein-forge-client.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-tiers.workspace = true
-jig-domain-authority.workspace = true
 jig-domain-host.workspace = true
 jig-domain-link.workspace = true
 smith-domain.workspace = true
@@ -42,6 +37,11 @@ smith-domain-run.workspace = true
 smith-domain-session.workspace = true
 
 [dev-dependencies]
+jig-domain-tasks.workspace = true
+jig-domain-people.workspace = true
+jig-domain-notes.workspace = true
+jig-domain-brief.workspace = true
+jig-domain-authority.workspace = true
 skein-codegen.workspace = true
 temper-test-env.workspace = true
 temper-config-shell.workspace = true

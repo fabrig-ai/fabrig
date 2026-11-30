@@ -278,8 +278,8 @@ pub fn down(routes: &mut Routes, request: engine::StoreRequest) -> Option<store:
         engine::StoreRequest::Engine(engine_store::Out::Load { load, range: engine_store::Range::Notes(range) }) => {
             let owner = routes.token()?;
             let single = match &range {
-                jig_domain_notes::Range::Entry { .. } => true,
-                jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. } => false,
+                jig_domain_core::notes::Range::Entry { .. } => true,
+                jig_domain_core::notes::Range::Lines { .. } | jig_domain_core::notes::Range::Project { .. } => false,
             };
             let rows = if single { 1 } else { routes.note_rows };
             let page = NotePage { owner, load, rows, single };

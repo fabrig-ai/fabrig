@@ -1,6 +1,7 @@
 //! Shared ctl settings input and text, bounded for host tools (domain/agent/tools.md).
 use crate::{Decoded, Problem, json::Value};
 use alloc::boxed::Box;
+use jig_domain_core::people;
 use jig_domain_core::{SettingsAnswer, SettingsRead, settings as s};
 use jig_protocol_engine_clients::{self as protocol, translate::settings as wire};
 use settings_form::view as c;
@@ -566,8 +567,8 @@ fn project_people_rows(out: &mut settings_form::Text, people: &[engine::ProjectP
     }
 }
 
-pub(crate) fn refusal(why: &jig_domain_people::Refusal) -> Box<[u8]> {
-    use jig_domain_people::{Malformed, Refusal};
+pub(crate) fn refusal(why: &people::Refusal) -> Box<[u8]> {
+    use people::{Malformed, Refusal};
     match why {
         Refusal::Forgotten { oldest } => {
             let mut measure = settings_form::Text::measure();
@@ -627,7 +628,7 @@ pub(crate) fn refusal(why: &jig_domain_people::Refusal) -> Box<[u8]> {
         malformed_setting(*at, setting, *fault, *detail)
     } else if let Refusal::NotWellFormed { why: Malformed::SettingsUnchanged, .. } = why {
         settings_form::Refusal::Unchanged
-    } else if let Refusal::Authority { lacking: jig_domain_people::Lack::Approver, .. } = why {
+    } else if let Refusal::Authority { lacking: people::Lack::Approver, .. } = why {
         settings_form::Refusal::Authority
     } else if let Refusal::Limit { .. } = why {
         settings_form::Refusal::Limit
@@ -638,21 +639,21 @@ pub(crate) fn refusal(why: &jig_domain_people::Refusal) -> Box<[u8]> {
 }
 
 /// Translate the document refusal facts without checking the settings again.
-fn setting_detail(value: jig_domain_people::SettingDetail) -> c::SettingDetail {
+fn setting_detail(value: people::SettingDetail) -> c::SettingDetail {
     c::SettingDetail {
         member: match value.member {
-            jig_domain_people::SettingMember::Documents => c::SettingMember::Documents,
-            jig_domain_people::SettingMember::NameSegments => c::SettingMember::NameSegments,
-            jig_domain_people::SettingMember::NameSegmentBytes => c::SettingMember::NameSegmentBytes,
-            jig_domain_people::SettingMember::Path => c::SettingMember::Path,
-            jig_domain_people::SettingMember::Heading => c::SettingMember::Heading,
-            jig_domain_people::SettingMember::Connector => c::SettingMember::Connector,
-            jig_domain_people::SettingMember::StoredPolicy => c::SettingMember::StoredPolicy,
+            people::SettingMember::Documents => c::SettingMember::Documents,
+            people::SettingMember::NameSegments => c::SettingMember::NameSegments,
+            people::SettingMember::NameSegmentBytes => c::SettingMember::NameSegmentBytes,
+            people::SettingMember::Path => c::SettingMember::Path,
+            people::SettingMember::Heading => c::SettingMember::Heading,
+            people::SettingMember::Connector => c::SettingMember::Connector,
+            people::SettingMember::StoredPolicy => c::SettingMember::StoredPolicy,
         },
         rule: match value.rule {
-            jig_domain_people::SettingRule::Maximum => c::SettingRule::Maximum,
-            jig_domain_people::SettingRule::Minimum => c::SettingRule::Minimum,
-            jig_domain_people::SettingRule::Registered => c::SettingRule::Registered,
+            people::SettingRule::Maximum => c::SettingRule::Maximum,
+            people::SettingRule::Minimum => c::SettingRule::Minimum,
+            people::SettingRule::Registered => c::SettingRule::Registered,
         },
         document: value.document,
         segment: value.segment,
@@ -665,8 +666,8 @@ fn setting_detail(value: jig_domain_people::SettingDetail) -> c::SettingDetail {
 fn malformed_setting(
     at: u32,
     setting: &s::Setting,
-    fault: jig_domain_people::SettingFault,
-    detail: Option<jig_domain_people::SettingDetail>,
+    fault: people::SettingFault,
+    detail: Option<people::SettingDetail>,
 ) -> settings_form::Refusal {
     let setting = match setting {
         s::Setting::ProjectPolicy { project } => c::Setting::ProjectPolicy { project: *project },
@@ -683,18 +684,18 @@ fn malformed_setting(
         }
     };
     let fault = match fault {
-        jig_domain_people::SettingFault::Shape => c::SettingFault::Shape,
-        jig_domain_people::SettingFault::Count => c::SettingFault::Count,
-        jig_domain_people::SettingFault::Reference => c::SettingFault::Reference,
-        jig_domain_people::SettingFault::Rules => c::SettingFault::Rules,
-        jig_domain_people::SettingFault::Budget => c::SettingFault::Budget,
-        jig_domain_people::SettingFault::Grace => c::SettingFault::Grace,
-        jig_domain_people::SettingFault::Owner => c::SettingFault::Owner,
-        jig_domain_people::SettingFault::Judged => c::SettingFault::Judged,
-        jig_domain_people::SettingFault::Linked => c::SettingFault::Linked,
-        jig_domain_people::SettingFault::Accounts => c::SettingFault::Accounts,
-        jig_domain_people::SettingFault::Range => c::SettingFault::Range,
-        jig_domain_people::SettingFault::Name => c::SettingFault::Name,
+        people::SettingFault::Shape => c::SettingFault::Shape,
+        people::SettingFault::Count => c::SettingFault::Count,
+        people::SettingFault::Reference => c::SettingFault::Reference,
+        people::SettingFault::Rules => c::SettingFault::Rules,
+        people::SettingFault::Budget => c::SettingFault::Budget,
+        people::SettingFault::Grace => c::SettingFault::Grace,
+        people::SettingFault::Owner => c::SettingFault::Owner,
+        people::SettingFault::Judged => c::SettingFault::Judged,
+        people::SettingFault::Linked => c::SettingFault::Linked,
+        people::SettingFault::Accounts => c::SettingFault::Accounts,
+        people::SettingFault::Range => c::SettingFault::Range,
+        people::SettingFault::Name => c::SettingFault::Name,
     };
     settings_form::Refusal::Malformed {
         at,

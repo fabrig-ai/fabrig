@@ -44,7 +44,7 @@ pub struct Repairs {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepairGoal {
     pub charter: u32,
-    pub llm: Option<jig_domain_tasks::LlmChoice>,
+    pub llm: Option<jig_domain_core_vocabulary::tasks::LlmChoice>,
     pub priority: u32,
     pub budget: u64,
 }

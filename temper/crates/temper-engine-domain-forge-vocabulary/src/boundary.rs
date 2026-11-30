@@ -760,7 +760,7 @@ pub struct Adopted {
 pub enum ApplicationOutcome {
     Follow(Option<Box<[u8]>>),
     Adopted(AdoptedRepository),
-    CoreRefused(jig_domain_people::Refusal),
+    CoreRefused(jig_domain_core_vocabulary::people::Refusal),
     ForgeRefused(AdoptionRefusal),
     MakeKept,
     MakeRefused(crate::MakeRefusal),
@@ -1246,8 +1246,8 @@ pub struct ChangeRow {
     pub producing_charter: u32,
     pub review_charter: u32,
     /// The LLM choices by role it was made with (domain/forge/change/README.md, 1, and domain/forge/change/gates.md, 3).
-    pub producing_llm: Option<jig_domain_tasks::LlmChoice>,
-    pub review_llm: Option<jig_domain_tasks::LlmChoice>,
+    pub producing_llm: Option<jig_domain_core_vocabulary::tasks::LlmChoice>,
+    pub review_llm: Option<jig_domain_core_vocabulary::tasks::LlmChoice>,
     pub effect_account: Option<EffectAccount>,
     /// Words of the hold its delegate's end made, within the hold account bound (domain/forge/change/repairs.md).
     pub producer_failure: Option<Box<[u8]>>,
@@ -1315,8 +1315,8 @@ pub struct ChangeCold {
     pub base_repair: bool,
     pub producing_charter: u32,
     pub review_charter: u32,
-    pub producing_llm: Option<jig_domain_tasks::LlmChoice>,
-    pub review_llm: Option<jig_domain_tasks::LlmChoice>,
+    pub producing_llm: Option<jig_domain_core_vocabulary::tasks::LlmChoice>,
+    pub review_llm: Option<jig_domain_core_vocabulary::tasks::LlmChoice>,
     pub repairs: Option<skein_forge::api::Commit>,
     pub catch_up: Option<skein_forge::api::Commit>,
     pub close: Option<Box<[u8]>>,
@@ -2837,7 +2837,7 @@ pub enum Event {
         token: Token,
         retention: skein_lib::Duration,
         ask: Ask,
-        role: Option<jig_domain_people::Role>,
+        role: Option<jig_domain_core_vocabulary::people::Role>,
         carried: Option<jig_domain_core_vocabulary::Carried>,
     },
     Looked {
@@ -2856,7 +2856,7 @@ pub enum Event {
     /// The core's answer to the application's adoption part.
     ApplicationAnswered {
         request: Token,
-        outcome: jig_domain_people::Outcome,
+        outcome: jig_domain_core_vocabulary::people::Outcome,
     },
     /// Drop a projection only after the core has settled its closing feed.
     ForgetProjection {
@@ -3583,7 +3583,7 @@ pub enum Request {
     },
     ApplicationAgain {
         request: Token,
-        why: jig_domain_people::Again,
+        why: jig_domain_core_vocabulary::people::Again,
     },
     FollowAnswer {
         request: Token,

@@ -98,11 +98,11 @@ pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Option<store:
             | CoreRange::Calls
             | CoreRange::RunProofs => store::Restore::Jig(Box::from(range.restore_ranges())),
             CoreRange::RequesterWord { task, position } => {
-                let key = core::Key::Tasks(jig_domain_tasks::Key::Activity { task: *task, position: *position });
+                let key = core::Key::Tasks(jig_domain_core::tasks::Key::Activity { task: *task, position: *position });
                 return Some(jig_get(owner, key));
             }
             CoreRange::TaskResult { task } => {
-                return Some(jig_get(owner, core::Key::Tasks(jig_domain_tasks::Key::Ended(*task))));
+                return Some(jig_get(owner, core::Key::Tasks(jig_domain_core::tasks::Key::Ended(*task))));
             }
             CoreRange::ApplicationNotes(range) => {
                 return Some(store::Request::Load {

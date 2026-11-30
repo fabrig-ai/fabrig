@@ -73,7 +73,7 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             .push(settings::Area {
                 name: word(32),
                 words: word(480),
-                owner: settings::AreaOwner::CharterNamed(word(jig_domain_people::settings::NAME_BYTES)),
+                owner: settings::AreaOwner::CharterNamed(word(jig_domain_core::people::settings::NAME_BYTES)),
             })
             .expect("bounded areas");
     }
@@ -222,7 +222,7 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             scope: KindScope::Project,
             connector,
             value_bytes: size(&settings::Value::ProjectTriager(settings::ProjectTriager {
-                owner: settings::AreaOwner::CharterNamed(word(jig_domain_people::settings::NAME_BYTES)),
+                owner: settings::AreaOwner::CharterNamed(word(jig_domain_core::people::settings::NAME_BYTES)),
             })),
             per_scope: 1,
             charters: 0,

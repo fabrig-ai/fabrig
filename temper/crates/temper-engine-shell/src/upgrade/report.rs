@@ -1,5 +1,5 @@
 //! One report renderer for shells and worlds (temper/docs/design/protocol/wires.md, 10.2).
-use jig_domain_fleet::{JobShort, JobShortfall, job_short};
+use jig_domain_core::fleet::{JobShort, JobShortfall, job_short};
 use jig_domain_link::{JobBound, JobKind};
 use jig_protocol_engine_workers::{Site, Stated, Statement, Unfit, gaps, judge};
 use jig_protocol_store::{

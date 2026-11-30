@@ -11,11 +11,8 @@ publish.workspace = true
 jig-client-protocol-wire.workspace = true
 jig-protocol-engine-clients.workspace = true
 skein-codec.workspace = true
-jig-domain-authority.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core-vocabulary.workspace = true
-jig-domain-people.workspace = true
-jig-domain-tasks.workspace = true
 skein-forge.workspace = true
 skein-forge-client.workspace = true
 skein-lib.workspace = true
@@ -28,6 +25,8 @@ temper-engine-domain-forge-tiers.workspace = true
 temper-protocol-reaches.workspace = true
 
 [dev-dependencies]
+jig-domain-tasks.workspace = true
+jig-domain-people.workspace = true
 skein-codegen.workspace = true
 skein-scratch.workspace = true
 temper-test-env.workspace = true

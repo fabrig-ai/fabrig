@@ -2,7 +2,7 @@
 //! client/domain/contract/answers.md, 1).
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_people as p;
+use jig_domain_core::people as p;
 use skein_lib::Writer;
 #[expect(
     clippy::too_many_lines,

@@ -13,12 +13,13 @@ pub use jig_domain_core::{
     CallKey, Deployment, EscalationDecisionRecord, Family, ProposalDecisionRecord, RunProof, TerminalRecord, TurnProof,
     TurnRecord,
 };
+use jig_domain_core::{accounts, authority, notes, people, tasks};
 
 /// Fields named by a decoded amendment (domain/agent/tools.md).
 /// Joined at the host flight; the core retains only its revision reply.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Changed {
-    pub tracked: Option<jig_domain_tasks::Tracking>,
+    pub tracked: Option<tasks::Tracking>,
     pub fields: u8,
 }
 
@@ -31,7 +32,7 @@ impl Changed {
     pub const LLM: u8 = 32;
 
     #[must_use]
-    pub fn amendment(amendment: &jig_domain_tasks::Amendment) -> Self {
+    pub fn amendment(amendment: &tasks::Amendment) -> Self {
         let mut fields = 0;
         for (named, bit) in [
             (amendment.spec.is_some(), Self::SPEC),
@@ -58,15 +59,15 @@ pub enum CallAnswer {
         reach: Option<temper_protocol_reaches::Reach>,
     },
     /// A fresh task read; it never becomes a durable call part.
-    TaskRead(Box<Result<jig_domain_core::reads::run_task::TaskRead, jig_domain_tasks::Refusal>>),
+    TaskRead(Box<Result<jig_domain_core::reads::run_task::TaskRead, tasks::Refusal>>),
     /// Settings proposal admission failed before mutation.
-    SettingsRefused(jig_domain_people::Refusal),
+    SettingsRefused(people::Refusal),
     /// The placed hold owner refused this release, with the facts needed to propose it.
     HoldOwner {
         task: u64,
         hold: u64,
         revision: u64,
-        owner: jig_domain_people::HoldOwner,
+        owner: people::HoldOwner,
     },
     /// A release must name again exactly when its effect is uncertain.
     Again {
@@ -91,7 +92,7 @@ pub enum CallAnswer {
     /// The revision named by the caller moved to this value.
     Moved {
         task: u64,
-        now: jig_domain_people::Moved,
+        now: people::Moved,
     },
     /// A forge write joined the named call's decision; later attempts can reask for its settled result.
     ForgeEffect {
@@ -103,13 +104,13 @@ pub enum CallAnswer {
     ForgeEffectRefused(skein_forge::api::Error),
     /// The pure policy check declined a forge write, retaining its bounded reasons.
     ForgeEffectDenied {
-        answer: jig_domain_authority::Answer,
-        findings: Box<[jig_domain_authority::Finding]>,
+        answer: authority::Answer,
+        findings: Box<[authority::Finding]>,
     },
     /// An engine tool was refused with the authority findings.
     ToolDenied {
-        answer: jig_domain_authority::Answer,
-        findings: Box<[jig_domain_authority::Finding]>,
+        answer: authority::Answer,
+        findings: Box<[authority::Finding]>,
     },
     /// Finding snapshots for the agent tool (domain/agent/tools.md).
     Finding(Box<crate::FindingToolAnswer>),
@@ -121,31 +122,31 @@ pub enum CallAnswer {
     EscalationDecided {
         task: u64,
         revision: u64,
-        outcome: jig_domain_tasks::EscalationOutcome,
+        outcome: tasks::EscalationOutcome,
     },
     /// A task holder's held-decision call was refused before mutation.
-    EscalationRefused(jig_domain_tasks::Problem),
+    EscalationRefused(tasks::Problem),
     /// Proposal entered its proposer's durable pending state.
     Proposed {
         proposal: u64,
-        holder: jig_domain_tasks::ProposalHolder,
+        holder: tasks::ProposalHolder,
     },
     /// Proposal was accepted, rejected, passed, or withdrawn.
     ProposalDecided {
         proposal: u64,
-        outcome: jig_domain_tasks::ProposalOutcome,
+        outcome: tasks::ProposalOutcome,
     },
     /// Proposal action or current standing failed before mutation.
-    ProposalRefused(jig_domain_tasks::Problem),
+    ProposalRefused(tasks::Problem),
     /// A named task control change entered the same durable decision.
     Controlled,
     /// A named task control change was refused without mutation.
-    ControlRefused(jig_domain_tasks::Problem),
+    ControlRefused(tasks::Problem),
     /// An effect was refused before mutation.
-    EffectRefused(jig_domain_tasks::Problem),
+    EffectRefused(tasks::Problem),
     /// A requested widening needs a holder or violates a hard ceiling.
     ControlDenied {
-        answer: jig_domain_authority::Answer,
+        answer: authority::Answer,
     },
     /// Message entered its target's inbox at this commit position.
     Sent {
@@ -155,7 +156,7 @@ pub enum CallAnswer {
     /// Reciprocal task references were installed.
     Introduced,
     /// A message or introduction failed its live reference or inbox check.
-    MessageRefused(jig_domain_tasks::Problem),
+    MessageRefused(tasks::Problem),
     /// One standing interest was installed.
     Subscribed {
         subscription: u64,
@@ -163,7 +164,7 @@ pub enum CallAnswer {
     /// One standing interest was removed.
     Unsubscribed,
     /// A standing interest failed admission.
-    SubscriptionRefused(jig_domain_tasks::Problem),
+    SubscriptionRefused(tasks::Problem),
     /// Render-only forge admission evidence; the settled call retains these words for replay.
     ForgeSubscriptionRefused {
         task: u64,
@@ -176,11 +177,11 @@ pub enum CallAnswer {
     Delegated(Box<[jig_domain_core::Made]>),
     /// A whole batch declined by authority, with its independent findings.
     DelegationDenied {
-        answer: jig_domain_authority::Answer,
-        findings: Box<[jig_domain_authority::Finding]>,
+        answer: authority::Answer,
+        findings: Box<[authority::Finding]>,
     },
     /// A whole batch refused by structural or finite-funding admission.
-    DelegationRefused(jig_domain_tasks::Problem),
+    DelegationRefused(tasks::Problem),
     /// Render-only repository choice feedback; only the underlying refusal is stored.
     ReadRepositoryRefused {
         named: Option<Box<[u8]>>,
@@ -194,7 +195,7 @@ pub enum CallAnswer {
     },
     /// Box the problem to keep the existing answer slots within their allocation budget.
     ChangeRefused {
-        problem: Box<jig_domain_tasks::Problem>,
+        problem: Box<tasks::Problem>,
         named: Option<Box<[u8]>>,
         repositories: Box<[Box<[u8]>]>,
     },
@@ -220,11 +221,11 @@ pub enum CallAnswer {
     },
     /// One bounded notes recall page.
     NoteRecalled {
-        entries: Box<[jig_domain_notes::Entry]>,
+        entries: Box<[notes::Entry]>,
         more: bool,
     },
     /// A note request changed nothing.
-    NoteRefused(jig_domain_notes::Refusal),
+    NoteRefused(notes::Refusal),
     /// The document call joined with its note write (domain/agent/ask-temper.md, 3).
     Document(Box<Documented>),
     /// The root's joined memory answer (domain/agent/ask-temper.md, 4).
@@ -280,7 +281,7 @@ pub enum RememberRefusal {
     NoPerson,
     Busy,
     Unread,
-    Note(jig_domain_notes::Refusal),
+    Note(notes::Refusal),
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -313,10 +314,10 @@ pub enum DocumentRefusal {
     Unread,
     Denied {
         family: NoteFamily,
-        answer: jig_domain_authority::Answer,
-        findings: Box<[jig_domain_authority::Finding]>,
+        answer: authority::Answer,
+        findings: Box<[authority::Finding]>,
     },
-    Note(jig_domain_notes::Refusal),
+    Note(notes::Refusal),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -385,10 +386,7 @@ impl CallAnswer {
             Self::Subscribed { subscription } => Part::Subscribed { subscription: *subscription },
             Self::Unsubscribed => Part::Unsubscribed,
             Self::ForgeSubscriptionRefused { task, .. } | Self::SubscriptionRepositoryRefused { task, .. } => {
-                Part::SubscriptionRefused(jig_domain_tasks::Problem::new(
-                    Some(*task),
-                    jig_domain_tasks::Refusal::Subscription,
-                ))
+                Part::SubscriptionRefused(tasks::Problem::new(Some(*task), tasks::Refusal::Subscription))
             }
             Self::SubscriptionRefused(problem) => Part::SubscriptionRefused(problem.clone()),
             Self::Delegated(tasks) => Part::Delegated(tasks.clone()),
@@ -553,7 +551,7 @@ pub enum CoreRange {
         attempt: u64,
     },
     /// An application lookup of a note or its scope index.
-    ApplicationNotes(jig_domain_notes::Range),
+    ApplicationNotes(notes::Range),
 }
 
 /// Child-contiguous live or historical store range.
@@ -590,9 +588,9 @@ impl Range {
             // The store joins result indexes to ended owners, then returns
             // each unanswered question's exact activity row.
             Range::Census(census) => match core {
-                jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Ended(task)) => *task != 0,
-                jig_domain_core::Key::People(jig_domain_people::Key::EndedRead { .. })
-                | jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Activity { .. }) => census.admits(core),
+                jig_domain_core::Key::Tasks(tasks::Key::Ended(task)) => *task != 0,
+                jig_domain_core::Key::People(people::Key::EndedRead { .. })
+                | jig_domain_core::Key::Tasks(tasks::Key::Activity { .. }) => census.admits(core),
                 jig_domain_core::Key::Core(_)
                 | jig_domain_core::Key::Tasks(_)
                 | jig_domain_core::Key::People(_)
@@ -632,7 +630,7 @@ impl CoreRange {
             CoreRange::RequesterWord { task, position } => {
                 *task != 0
                     && *position != 0
-                    && key == &Core::Tasks(jig_domain_tasks::Key::Activity { task: *task, position: *position })
+                    && key == &Core::Tasks(tasks::Key::Activity { task: *task, position: *position })
             }
             CoreRange::Calls => {
                 if let Core::Core(CoreKey::Part(part)) = key {
@@ -664,7 +662,7 @@ impl CoreRange {
                 *task != 0
             }
             CoreRange::TaskResult { task } => {
-                let Core::Tasks(jig_domain_tasks::Key::Ended(number)) = key else { return false };
+                let Core::Tasks(tasks::Key::Ended(number)) = key else { return false };
                 task == number
             }
             CoreRange::Turns { task, attempt } => {
@@ -679,15 +677,15 @@ impl CoreRange {
     }
 }
 
-fn notes_contains(range: &jig_domain_notes::Range, child: &jig_domain_notes::Key) -> bool {
+fn notes_contains(range: &notes::Range, child: &notes::Key) -> bool {
     match range {
-        jig_domain_notes::Range::Project { project, after } => match child {
-            jig_domain_notes::Key::Line { scope, .. } => {
+        notes::Range::Project { project, after } => match child {
+            notes::Key::Line { scope, .. } => {
                 let in_project = match scope {
-                    jig_domain_notes::Scope::Deployment | jig_domain_notes::Scope::Party { .. } => false,
-                    jig_domain_notes::Scope::Project { project: found }
-                    | jig_domain_notes::Scope::Goal { project: found, .. }
-                    | jig_domain_notes::Scope::Resources { project: found, .. } => project == found,
+                    notes::Scope::Deployment | notes::Scope::Party { .. } => false,
+                    notes::Scope::Project { project: found }
+                    | notes::Scope::Goal { project: found, .. }
+                    | notes::Scope::Resources { project: found, .. } => project == found,
                 };
                 let past_cursor = match after {
                     Some(cursor) => child > cursor,
@@ -695,21 +693,21 @@ fn notes_contains(range: &jig_domain_notes::Range, child: &jig_domain_notes::Key
                 };
                 in_project && past_cursor
             }
-            jig_domain_notes::Key::Entry { .. } => false,
+            notes::Key::Entry { .. } => false,
         },
-        jig_domain_notes::Range::Entry { name } => match child {
-            jig_domain_notes::Key::Entry { name: found } => name == found,
-            jig_domain_notes::Key::Line { .. } => false,
+        notes::Range::Entry { name } => match child {
+            notes::Key::Entry { name: found } => name == found,
+            notes::Key::Line { .. } => false,
         },
-        jig_domain_notes::Range::Lines { scope, after } => match child {
-            jig_domain_notes::Key::Line { scope: found, name } => {
+        notes::Range::Lines { scope, after } => match child {
+            notes::Key::Line { scope: found, name } => {
                 let past_cursor = match after {
                     Some(cursor) => name > cursor,
                     None => true,
                 };
                 scope == found && past_cursor
             }
-            jig_domain_notes::Key::Entry { .. } => false,
+            notes::Key::Entry { .. } => false,
         },
     }
 }
@@ -796,7 +794,7 @@ impl Write {
             // Revision zero is outside task history's numbered revisions, so the
             // bulk drop cannot replace the ended-record erase in this decision.
             Write::DropHistory { task } => {
-                Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::History { task: *task, revision: 0 }))
+                Key::Core(jig_domain_core::Key::Tasks(tasks::Key::History { task: *task, revision: 0 }))
             }
             Write::DropTranscript { task } => Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Turn {
                 task: *task,
@@ -855,63 +853,64 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
             }
         }
         Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(row))) => terminal_bytes(row),
-        Record::Core(jig_domain_core::Record::Tasks(row)) => jig_domain_tasks::stored_bytes(row),
+        Record::Core(jig_domain_core::Record::Tasks(row)) => tasks::stored_bytes(row),
         Record::Core(jig_domain_core::Record::Accounts(row)) => match row {
-            jig_domain_accounts::Stored::Next { .. } => Some(0),
-            jig_domain_accounts::Stored::Facts { facts, .. } => {
+            accounts::Stored::Next { .. } => Some(0),
+            accounts::Stored::Facts { facts, .. } => {
                 let mut bytes = skein_lib::len_u64(facts.len())
-                    .checked_mul(u64::try_from(size_of::<jig_domain_accounts::AccountFact>()).ok()?)?;
+                    .checked_mul(u64::try_from(size_of::<accounts::AccountFact>()).ok()?)?;
                 for fact in facts {
                     bytes = bytes.checked_add(skein_lib::len_u64(fact.label.len()))?;
                     let value = match &fact.value {
-                        jig_domain_accounts::FactValue::Text(text) => skein_lib::len_u64(text.len()),
-                        jig_domain_accounts::FactValue::Count(_)
-                        | jig_domain_accounts::FactValue::Instant(_)
-                        | jig_domain_accounts::FactValue::Span(_)
-                        | jig_domain_accounts::FactValue::Share(_)
-                        | jig_domain_accounts::FactValue::Window(_) => 0,
+                        accounts::FactValue::Text(text) => skein_lib::len_u64(text.len()),
+                        accounts::FactValue::Count(_)
+                        | accounts::FactValue::Instant(_)
+                        | accounts::FactValue::Span(_)
+                        | accounts::FactValue::Share(_)
+                        | accounts::FactValue::Window(_) => 0,
                     };
                     bytes = bytes.checked_add(value)?;
                 }
                 Some(bytes)
             }
-            jig_domain_accounts::Stored::Account { subject, display, uses, .. } => {
+            accounts::Stored::Account { subject, display, uses, .. } => {
                 skein_lib::len_u64(subject.len()).checked_add(skein_lib::len_u64(display.len()))?.checked_add(
                     skein_lib::len_u64(uses.as_deref().unwrap_or_default().len())
-                        .checked_mul(u64::try_from(size_of::<jig_domain_accounts::Use>()).ok()?)?,
+                        .checked_mul(u64::try_from(size_of::<accounts::Use>()).ok()?)?,
                 )
             }
-            jig_domain_accounts::Stored::Issued { name, .. } | jig_domain_accounts::Stored::Source { name, .. } => {
+            accounts::Stored::Issued { name, .. } | accounts::Stored::Source { name, .. } => {
                 Some(skein_lib::len_u64(name.len()))
             }
         },
         Record::Core(jig_domain_core::Record::Notes(row)) => match row {
-            jig_domain_notes::Record::Entry(entry) => note_entry_bytes(entry),
-            jig_domain_notes::Record::Line(line) => {
+            notes::Record::Entry(entry) => note_entry_bytes(entry),
+            notes::Record::Line(line) => {
                 note_scope_bytes(&line.scope)?.checked_add(skein_lib::len_u64(line.description.len()))
             }
         },
         Record::Forge { row, .. } => temper_engine_domain_forge::stored_bytes(row),
         Record::Core(jig_domain_core::Record::People(row)) => match row {
-            jig_domain_people::Stored::Person { identity, .. } => skein_lib::len_u64(identity.key.subject.len())
+            people::Stored::Person { identity, .. } => skein_lib::len_u64(identity.key.subject.len())
                 .checked_add(skein_lib::len_u64(identity.login.len()))?
                 .checked_add(skein_lib::len_u64(identity.name.len())),
-            jig_domain_people::Stored::Roles { holdings, .. } => skein_lib::len_u64(holdings.len())
-                .checked_mul(u64::try_from(size_of::<jig_domain_people::Holding>()).ok()?),
-            jig_domain_people::Stored::Answer { intent, models, outcome, .. } => model_context_bytes(models)?
+            people::Stored::Roles { holdings, .. } => {
+                skein_lib::len_u64(holdings.len()).checked_mul(u64::try_from(size_of::<people::Holding>()).ok()?)
+            }
+            people::Stored::Answer { intent, models, outcome, .. } => model_context_bytes(models)?
                 .checked_add(people_bytes::intent(intent)?)?
                 .checked_add(program_answer_bytes(outcome)?),
-            jig_domain_people::Stored::Deletion { .. }
-            | jig_domain_people::Stored::Deleted { .. }
-            | jig_domain_people::Stored::Public { .. }
-            | jig_domain_people::Stored::SignIn { .. }
-            | jig_domain_people::Stored::ReadResults { .. }
-            | jig_domain_people::Stored::EndedRead { .. }
-            | jig_domain_people::Stored::ReadConversation { .. } => Some(0),
-            jig_domain_people::Stored::Policy { name, value, .. } => {
-                jig_domain_people::policy_bytes(value)?.checked_add(skein_lib::len_u64(name.len()))
+            people::Stored::Deletion { .. }
+            | people::Stored::Deleted { .. }
+            | people::Stored::Public { .. }
+            | people::Stored::SignIn { .. }
+            | people::Stored::ReadResults { .. }
+            | people::Stored::EndedRead { .. }
+            | people::Stored::ReadConversation { .. } => Some(0),
+            people::Stored::Policy { name, value, .. } => {
+                people::policy_bytes(value)?.checked_add(skein_lib::len_u64(name.len()))
             }
-            jig_domain_people::Stored::Acted { act, outcome, .. } => {
+            people::Stored::Acted { act, outcome, .. } => {
                 use jig_domain_contract::ops::Op;
                 let payload = match &act.op {
                     Op::Close { reason, .. } => skein_lib::len_u64(reason.len()),
@@ -963,7 +962,7 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                     | Op::AccountChange { .. }
                     | Op::Application { .. } => unreachable!("acted row holds one deployment operation"),
                 };
-                skein_lib::len_u64(size_of::<jig_domain_people::DeploymentIntent>())
+                skein_lib::len_u64(size_of::<people::DeploymentIntent>())
                     .checked_add(payload)?
                     .checked_add(program_answer_bytes(outcome)?)
             }
@@ -971,27 +970,27 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
     }
 }
 
-fn note_scope_bytes(scope: &jig_domain_notes::Scope) -> Option<u64> {
+fn note_scope_bytes(scope: &notes::Scope) -> Option<u64> {
     match scope {
-        jig_domain_notes::Scope::Resources { pattern, .. } => {
+        notes::Scope::Resources { pattern, .. } => {
             let mut bytes =
                 skein_lib::len_u64(pattern.segments.len()).checked_mul(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?;
             for segment in &pattern.segments {
                 bytes = bytes.checked_add(skein_lib::len_u64(segment.len()))?;
             }
             let last = match &pattern.last {
-                jig_domain_notes::Last::Exact(value) | jig_domain_notes::Last::Open(value) => value.len(),
+                notes::Last::Exact(value) | notes::Last::Open(value) => value.len(),
             };
             bytes.checked_add(u64::try_from(last).ok()?)
         }
-        jig_domain_notes::Scope::Deployment
-        | jig_domain_notes::Scope::Project { .. }
-        | jig_domain_notes::Scope::Goal { .. }
-        | jig_domain_notes::Scope::Party { .. } => Some(0),
+        notes::Scope::Deployment
+        | notes::Scope::Project { .. }
+        | notes::Scope::Goal { .. }
+        | notes::Scope::Party { .. } => Some(0),
     }
 }
 
-fn note_entry_bytes(entry: &jig_domain_notes::Entry) -> Option<u64> {
+fn note_entry_bytes(entry: &notes::Entry) -> Option<u64> {
     note_scope_bytes(&entry.scope)?
         .checked_add(skein_lib::len_u64(entry.description.len()))?
         .checked_add(skein_lib::len_u64(entry.body.len()))?
@@ -1027,13 +1026,11 @@ pub fn owned_bytes(write: &Write) -> Option<u64> {
         }
         Write::Erase(Key::Opening(worker)) => Some(skein_lib::len_u64(worker.len())),
         Write::Save(record) => record_bytes(record),
-        Write::Erase(Key::Core(jig_domain_core::Key::Notes(jig_domain_notes::Key::Line { scope, .. }))) => {
-            note_scope_bytes(scope)
-        }
+        Write::Erase(Key::Core(jig_domain_core::Key::Notes(notes::Key::Line { scope, .. }))) => note_scope_bytes(scope),
         Write::Wires
         | Write::Erase(
             Key::Core(
-                jig_domain_core::Key::Notes(jig_domain_notes::Key::Entry { .. })
+                jig_domain_core::Key::Notes(notes::Key::Entry { .. })
                 | jig_domain_core::Key::Core(
                     jig_domain_core::CoreKey::Deployment
                     | jig_domain_core::CoreKey::Settings(_)
@@ -1057,13 +1054,13 @@ pub fn owned_bytes(write: &Write) -> Option<u64> {
 }
 
 fn terminal_bytes(row: &TerminalRecord) -> Option<u64> {
-    jig_domain_tasks::terminal_bytes(&row.end)
+    tasks::terminal_bytes(&row.end)
 }
 
-fn decision_bytes(decision: &jig_domain_people::EscalationDecision) -> u64 {
+fn decision_bytes(decision: &people::EscalationDecision) -> u64 {
     match decision {
-        jig_domain_people::EscalationDecision::Release | jig_domain_people::EscalationDecision::Pass => 0,
-        jig_domain_people::EscalationDecision::Reject { reason } => skein_lib::len_u64(reason.len()),
+        people::EscalationDecision::Release | people::EscalationDecision::Pass => 0,
+        people::EscalationDecision::Reject { reason } => skein_lib::len_u64(reason.len()),
     }
 }
 
@@ -1174,7 +1171,7 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
         | CallAnswer::ChangeRefused { named, repositories, .. } => {
             let mut bytes = skein_lib::len_u64(repositories.len())
                 .checked_mul(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?
-                .checked_add(u64::try_from(size_of::<jig_domain_tasks::Problem>()).ok()?)?;
+                .checked_add(u64::try_from(size_of::<tasks::Problem>()).ok()?)?;
             if let Some(named) = named {
                 bytes = bytes.checked_add(skein_lib::len_u64(named.len()))?;
             }
@@ -1189,8 +1186,8 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
                 .checked_mul(u64::try_from(size_of::<u64>()).ok()?)
         }
         CallAnswer::NoteRecalled { entries, .. } => {
-            let mut bytes = skein_lib::len_u64(entries.len())
-                .checked_mul(u64::try_from(size_of::<jig_domain_notes::Entry>()).ok()?)?;
+            let mut bytes =
+                skein_lib::len_u64(entries.len()).checked_mul(u64::try_from(size_of::<notes::Entry>()).ok()?)?;
             for entry in entries {
                 bytes = bytes.checked_add(note_entry_bytes(entry)?)?;
             }
@@ -1201,8 +1198,9 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
         }
         CallAnswer::DelegationDenied { findings, .. }
         | CallAnswer::ForgeEffectDenied { findings, .. }
-        | CallAnswer::ToolDenied { findings, .. } => skein_lib::len_u64(findings.len())
-            .checked_mul(u64::try_from(size_of::<jig_domain_authority::Finding>()).ok()?),
+        | CallAnswer::ToolDenied { findings, .. } => {
+            skein_lib::len_u64(findings.len()).checked_mul(u64::try_from(size_of::<authority::Finding>()).ok()?)
+        }
     }
 }
 
@@ -1219,20 +1217,20 @@ fn model_context_bytes(models: &[Box<[u8]>]) -> Option<u64> {
 
 /// Newly owned program answer fields, beside the retained ask and model context.
 #[must_use]
-pub fn program_answer_bytes(outcome: &jig_domain_people::Outcome) -> Option<u64> {
-    use jig_domain_people::Outcome;
+pub fn program_answer_bytes(outcome: &people::Outcome) -> Option<u64> {
+    use people::Outcome;
     match outcome {
         Outcome::Restored { left_out, .. } => {
-            skein_lib::len_u64(left_out.len()).checked_mul(u64::try_from(size_of::<jig_domain_people::Setting>()).ok()?)
+            skein_lib::len_u64(left_out.len()).checked_mul(u64::try_from(size_of::<people::Setting>()).ok()?)
         }
-        Outcome::Refused(jig_domain_people::Refused {
+        Outcome::Refused(people::Refused {
             at: None,
-            why: jig_domain_people::Why::Refusal(jig_domain_people::Refusal::Full { tasks, .. }),
+            why: people::Why::Refusal(people::Refusal::Full { tasks, .. }),
         }) => skein_lib::len_u64(tasks.len()).checked_mul(u64::try_from(size_of::<u64>()).ok()?),
         Outcome::AccountProgramDeclared { name, .. } => Some(skein_lib::len_u64(name.len())),
         Outcome::AccountRemoved { failed_hosts, .. } | Outcome::AccountSignedOut { failed_hosts, .. } => {
             let mut bytes = skein_lib::len_u64(failed_hosts.len())
-                .checked_mul(u64::try_from(size_of::<jig_domain_people::AccountHostFailure>()).ok()?)?;
+                .checked_mul(u64::try_from(size_of::<people::AccountHostFailure>()).ok()?)?;
             for host in &**failed_hosts {
                 bytes = bytes.checked_add(skein_lib::len_u64(host.name.len()))?;
             }
@@ -1287,7 +1285,7 @@ pub fn program_answer_bytes(outcome: &jig_domain_people::Outcome) -> Option<u64>
     }
 }
 
-fn adoption_bytes(adoption: &jig_domain_people::Adoption) -> Option<u64> {
+fn adoption_bytes(adoption: &people::Adoption) -> Option<u64> {
     let mut bytes = u64::try_from(adoption.resource.path.len().checked_add(adoption.options.len())?)
         .ok()?
         .checked_mul(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?;
@@ -1332,8 +1330,7 @@ fn documented_bytes(documented: &Documented) -> Option<u64> {
         }
         DocumentRefusal::Denied { findings, .. } => {
             bytes = bytes.checked_add(
-                skein_lib::len_u64(findings.len())
-                    .checked_mul(u64::try_from(size_of::<jig_domain_authority::Finding>()).ok()?)?,
+                skein_lib::len_u64(findings.len()).checked_mul(u64::try_from(size_of::<authority::Finding>()).ok()?)?,
             )?;
         }
         DocumentRefusal::NoTitle

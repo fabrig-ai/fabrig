@@ -14,9 +14,9 @@ use crate::{Key, Record, Write};
 use JournalOutput as Output;
 use alloc::boxed::Box;
 use core::mem::size_of;
+use jig_domain_core::people;
 pub use jig_domain_core::{Counters, fresh};
 use jig_domain_link::{SignOutResult, SourceName};
-use jig_domain_people as people;
 use skein_lib::{Decision as SkeinDecision, Journal as SkeinJournal, List, Map, Queue, ReplyTo, Token};
 
 pub use temper_engine_domain_limits::{JournalLimits as Limits, journal_valid as valid};
@@ -205,7 +205,7 @@ pub enum Delivery {
     /// A watch ended after every outstanding terminal.
     WatchEnded {
         watcher: Token,
-        why: jig_domain_views::End,
+        why: jig_domain_core::views::End,
     },
     /// The durable stop asks workers to keep their runs (domain/root-restart.md, 1.2).
     Restarting {
@@ -220,7 +220,7 @@ pub enum Delivery {
         /// admitted.
         channel: Token,
         /// The fleet's hello reason and figures; absent for malformed records or a stopping core.
-        hello: Option<jig_domain_fleet::HelloRefused>,
+        hello: Option<jig_domain_core::fleet::HelloRefused>,
     },
     /// Root to worker: fleet lacked turn admission room; keep the body and retry after a backoff,
     /// without charging.
@@ -333,9 +333,9 @@ impl Decision {
 
     /// End facts still belong to this decision after jig retires its live task.
     #[must_use]
-    pub fn ended_task(&self, number: u64) -> Option<&jig_domain_tasks::TaskRecord> {
+    pub fn ended_task(&self, number: u64) -> Option<&jig_domain_core::tasks::TaskRecord> {
         for write in &self.writes {
-            if let Write::Save(Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(row)))) =
+            if let Write::Save(Record::Core(jig_domain_core::Record::Tasks(jig_domain_core::tasks::Stored::Ended(row)))) =
                 write
                 && row.number == number
             {
@@ -432,9 +432,8 @@ impl Decision {
                     && row.by != 0
                     && row.requester != 0
                     && match &row.decision {
-                        jig_domain_people::EscalationDecision::Release
-                        | jig_domain_people::EscalationDecision::Pass => true,
-                        jig_domain_people::EscalationDecision::Reject { reason } => {
+                        people::EscalationDecision::Release | people::EscalationDecision::Pass => true,
+                        people::EscalationDecision::Reject { reason } => {
                             reason.len() <= skein_lib::usize_of(limits.result_bytes.min(limits.transcript_bytes))
                         }
                     }

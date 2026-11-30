@@ -1,6 +1,6 @@
 //! Names and reference text for the way reader (temper/docs/design/protocol/way-file.md, 7.3).
 use crate::{Command, GrantValue};
-use jig_domain_tasks::REASON_NAMES;
+use jig_domain_core_vocabulary::tasks::REASON_NAMES;
 use skein_lib::{Overflow, Writer, bytes};
 use temper_protocol_reaches::Kind;
 
