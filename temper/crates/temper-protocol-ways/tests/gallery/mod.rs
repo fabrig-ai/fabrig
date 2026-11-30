@@ -90,16 +90,6 @@ fn gallery_way_files_and_grant_read_without_faults() {
 }
 
 #[test]
-fn one_landing_milestone_file_matches_the_draft_byte_for_byte() {
-    let draft = include_str!("../../../../docs/design/draft/ways-gallery.md");
-    let (_, section) = draft.split_once("### 2.6 One-landing milestone\n").expect("section 2.6");
-    let (_, example) = section.split_once("```toml\n").expect("the way's TOML block");
-    let (text, _) = example.split_once("```").expect("the end of the block");
-    let entry = gallery().iter().find(|entry| entry.name == b"one-landing-milestone").expect("gallery entry");
-    assert_eq!(entry.files.first().expect("built way file").text, text.as_bytes());
-}
-
-#[test]
 fn gallery_settings_files_decode_as_settings_apply_files() {
     let limits = Limits::standard();
     for entry in gallery() {

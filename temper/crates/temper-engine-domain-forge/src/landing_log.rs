@@ -62,7 +62,6 @@ pub(crate) fn landed(
         draft: change.draft.clone(),
     };
     let branch = change.base.clone();
-    out.push(Request::CatchUpLanding { repository, branch: branch.clone() });
     let mut tiers = List::with_capacity(d.landing.limits.tiers.tiers);
     for tier in crate::tiers::configured_all(d, repository) {
         let follows = match &tier.follows {
@@ -104,6 +103,7 @@ pub(crate) fn landed(
         break;
     }
     if !found {
+        out.push(Request::CatchUpLanding { repository, branch: branch.clone() });
         let count = limits.landings_kept.checked_add(limits.landings_pending).expect("checked landing count");
         let mut landings = List::with_capacity(count.checked_add(1).expect("one new landing"));
         for prior in &row.landings {
