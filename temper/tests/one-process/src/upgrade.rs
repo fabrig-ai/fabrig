@@ -403,7 +403,7 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
             row.layouts.as_slice()
         } else {
             assert!(
-                matches!((family.as_ref(), number), ("jig-store-settings", 7) | ("temper-store", 54 | 56..=58)),
+                matches!((family.as_ref(), number), ("jig-store-settings", 7) | ("temper-store", 54 | 56..=59)),
                 "only a new type has no order: {family} {number}"
             );
             &[]
@@ -447,6 +447,9 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "setting"), // Named area and triager owners.
     (Owner::Application, "temper-store", "hold"),    // Catch-up tip defaults to none.
     (Owner::Application, "temper-store", "landing"),
+    // A forge's client ID defaults to none; people's own links have their own type.
+    (Owner::Application, "temper-store", "forge"),
+    (Owner::Application, "temper-store", "person_link"),
     (Owner::Application, "temper-store", "closer"),
     (Owner::Application, "temper-store", "subscription"),
     (Owner::Application, "temper-store", "copy"),

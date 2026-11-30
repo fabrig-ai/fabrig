@@ -105,13 +105,13 @@ fn project_people_world(mode: temper_engine_domain_forge::Mode, login: &[u8]) ->
                 holdings: Box::new([
                     people::Holding { person: OWNER_PERSON, role: people::Role::Owner },
                     people::Holding { person: MEMBER_PERSON, role: people::Role::Member },
-                    people::Holding { person: WRITER_PERSON, role: people::Role::Member },
                     people::Holding { person: ADOPTED_PERSON, role: people::Role::Member },
                     people::Holding { person: service, role: people::Role::Member },
                 ]),
             },
         ),
     );
+    assert_eq!(world.reply(16), &people::Reply::Outcome(people::Outcome::RolesSet { project: PROJECT }));
     (world, member)
 }
 
@@ -322,6 +322,10 @@ fn adopted_approval(world: &mut World, run: &engine::Assignment) {
 #[test]
 fn an_inventory_names_its_own_projects_people() {
     let (mut world, _) = project_people_world(temper_engine_domain_forge::Mode::Owned, b"box-person");
+    // The inventory still labels a retained writer, but SetRoles cannot grant it a role
+    // (temper/docs/design/domain/forge/adoption.md, 3).
+    let (config, _) = project_people_setup(temper_engine_domain_forge::Mode::Owned, b"box-person");
+    world.restore_writer_holding(config, WRITER_PERSON, b"box-person");
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
     let (inventory, _) = see_whole(&mut world.driver, &run, 1, "settings");
     assert!(
