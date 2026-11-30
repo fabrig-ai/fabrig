@@ -205,6 +205,7 @@ fn send_words(core: &mut Core, env: &Env<Limits>) {
                     at: env.wall,
                     hits: 1,
                     eligible: false,
+                    passed: None,
                 },
             },
         },

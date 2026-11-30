@@ -87,6 +87,7 @@ pub fn root_with_records(
     root.sent_commit = commits;
     root.durable_commit = commits;
     root.core_header_loaded = true;
+    root.settings_head = jig_domain_core::test_access::core(&root.engine).current.newest();
     root.opened = true;
     assert!(root.ready(), "fixture store restored");
     (root, env)

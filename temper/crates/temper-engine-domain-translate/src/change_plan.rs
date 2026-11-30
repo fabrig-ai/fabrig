@@ -6,8 +6,8 @@ use alloc::boxed::Box;
 use forge::routing::{
     append, branch_parts, branch_what, change_parameters, decimal, repository_name, resource_name, tree_branch,
 };
-use jig_domain_core_vocabulary::authority;
 use jig_domain_core::{Core, Delegate, Model};
+use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;

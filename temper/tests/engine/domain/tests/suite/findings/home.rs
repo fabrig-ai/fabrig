@@ -63,7 +63,8 @@ fn apply(driver: &mut Driver, key: u8, item: jig_domain_core::settings::Item) ->
     outcome(driver, kinds::change(driver.session(), driver.root.settings_revision(), key, Box::new([item])))
 }
 fn refusal(driver: &Driver, outcome: &people::Outcome, name: &str) {
-    let project = jig_domain_core::test_access::core(driver.root.test_engine()).project_name(1).expect("fixture project");
+    let project =
+        jig_domain_core::test_access::core(driver.root.test_engine()).project_name(1).expect("fixture project");
     let commit = forge::commit_text(
         &driver.root.project_temper_revision(1).expect("adopted home revision").commit.expect("good revision commit"),
     );

@@ -65,12 +65,12 @@ use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
-pub use temper_engine_domain_translate::landing_policy::{Approval, Freshness, Gate, LandingRule};
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_issues as forge_issues;
 pub(crate) use temper_engine_domain_translate::landing_policy as policy_translate;
+pub use temper_engine_domain_translate::landing_policy::{Approval, Freshness, Gate, LandingRule};
 pub(crate) use tools::relay_payload;
 
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
@@ -1107,7 +1107,7 @@ pub(crate) fn room_refusal(
 ) -> Option<people::Refusal> {
     let in_force = core_limits(&domain.limits);
     let change = crate::room::limit_change(domain, kinds);
-    let (index, short) = temper_engine_domain_room::preview_refusal(
+    let (index, short) = temper_engine_domain_room::next_start_refusal(
         domain.engine.settings_preview(),
         &domain.host_part,
         items,

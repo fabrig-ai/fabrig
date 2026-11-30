@@ -37,11 +37,13 @@ pub(crate) use forge::routing::{
     saved_tags, takes_no_messages, topic_name, tree_branch, workspace_repository, write_holding,
 };
 
-pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
-use temper_engine_domain_translate::{Holdings, change_llm};
-use forge::change_words::{CONTEXT_OPENING, change_context, delegate_words, parameter_word_room, repair_flake, repair_no_test};
+use forge::change_words::{
+    CONTEXT_OPENING, change_context, delegate_words, parameter_word_room, repair_flake, repair_no_test,
+};
 use temper_engine_domain_translate::change_delegate::{close_authority, review_llm};
 use temper_engine_domain_translate::change_plan::prepared_parameter_conflict;
+pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
+use temper_engine_domain_translate::{Holdings, change_llm};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
 }
@@ -7200,7 +7202,10 @@ mod milestones;
 pub(super) use milestones::saved as milestone_saved;
 
 #[cfg(test)]
-fn change_inputs<'a>(domain: &'a Domain, limits: &'a Limits) -> temper_engine_domain_translate::change_plan::Inputs<'a> {
+fn change_inputs<'a>(
+    domain: &'a Domain,
+    limits: &'a Limits,
+) -> temper_engine_domain_translate::change_plan::Inputs<'a> {
     temper_engine_domain_translate::change_plan::Inputs {
         core: jig_domain_core::test_access::core(&domain.engine),
         forge: &domain.forge,

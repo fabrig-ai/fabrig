@@ -3,8 +3,10 @@
 
 use alloc::boxed::Box;
 use jig_domain_core::settings::charter_room as engine;
-pub use temper_engine_domain_room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake, carried_charter};
 use temper_engine_domain_forge::settings::{SizedValue, Value};
+pub use temper_engine_domain_room::{
+    BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake, carried_charter,
+};
 use temper_engine_domain_room::{LimitChange, journal_run_bytes};
 
 pub(crate) use temper_engine_domain_room::{ModelLimits, RUN_BYTES_SETTING};
@@ -74,11 +76,15 @@ const fn cost(cost: Cost) -> engine::Cost {
     engine::Cost { rendered: cost.rendered, owned: cost.owned, encoded: cost.encoded }
 }
 
+const fn wake(reasons: jig_domain_core::tasks::Reasons) -> Wake {
+    if reasons.0 & jig_domain_core::tasks::Reasons::FIRST.0 != 0 { Wake::First } else { Wake::Later }
+}
+
 pub(crate) fn engine_refusal(failure: engine::Refusal) -> Refusal {
     match failure {
         engine::Refusal::Fixed(failure) => Refusal::Fixed(Unfit {
             charter: failure.charter,
-            wake: if failure.wake.0 & jig_domain_core::tasks::Reasons::FIRST.0 != 0 { Wake::First } else { Wake::Later },
+            wake: wake(failure.wake),
             measure: match failure.measure {
                 engine::Measure::Owned => Measure::Owned,
                 engine::Measure::Encoded => Measure::Encoded,
@@ -87,16 +93,19 @@ pub(crate) fn engine_refusal(failure: engine::Refusal) -> Refusal {
             allowance: failure.allowance,
             floor: failure.floor,
         }),
-        engine::Refusal::Rendered(failure) => {
-            Refusal::Rendered(Short { charter: failure.charter, wake: Wake::First, room: failure.room, bound: failure.bound })
-        }
+        engine::Refusal::Rendered(failure) => Refusal::Rendered(Short {
+            charter: failure.charter,
+            wake: wake(failure.wake),
+            room: failure.room,
+            bound: failure.bound,
+        }),
     }
 }
 
 pub(crate) fn engine_words(failure: engine::Refusal) -> Box<[u8]> {
     match failure {
         engine::Refusal::Rendered(rendered) => {
-            Short { charter: rendered.charter, wake: Wake::First, room: rendered.room, bound: rendered.bound }
+            Short { charter: rendered.charter, wake: wake(rendered.wake), room: rendered.room, bound: rendered.bound }
                 .words_with_minimum(rendered.least_brief)
         }
         engine::Refusal::Fixed(_) => engine_refusal(failure).words(),
@@ -106,11 +115,16 @@ pub(crate) fn engine_words(failure: engine::Refusal) -> Box<[u8]> {
 #[cfg(test)]
 #[test]
 fn engine_charter_room_refusals_keep_tempers_diagnostics() {
-    let rendered =
-        engine::Refusal::Rendered(engine::Rendered { charter: 5, room: 2_047, bound: 51_717, least_brief: BRIEF_ROOM });
+    let rendered = engine::Refusal::Rendered(engine::Rendered {
+        charter: 5,
+        wake: jig_domain_core::tasks::Reasons::FIRST,
+        room: 2_047,
+        bound: 51_717,
+        least_brief: BRIEF_ROOM,
+    });
     assert_eq!(
         &*engine_words(rendered),
-        b"charter 5 leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048",
+        b"charter 5 on a first wake leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048",
     );
     let fixed = engine::Refusal::Fixed(engine::Fixed {
         charter: 5,

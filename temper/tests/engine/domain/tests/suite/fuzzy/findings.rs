@@ -1,8 +1,8 @@
 //! A seed replays owner changes, standing, filings, hand-offs and triage (domain/areas.md, 8).
 use crate::findings as f;
 use crate::findings::{finding_read, findings_document};
-use jig_domain_core::test_access;
 use f::home;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Rng, Token};
@@ -230,7 +230,12 @@ pub(super) fn scenario() -> (Driver, engine::Assignment, u64, u64) {
 fn move_areas(driver: &mut Driver, has_tests: &mut bool) {
     *has_tests = !*has_tests;
     home::change_file(driver, if *has_tests { home::TESTS } else { home::CORE });
-    let doc = crate::findings::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
+    let doc = crate::findings::findings_document(
+        &driver.root,
+        1,
+        1,
+        forge::FindingsFilter::Triage { state: None, mine: false },
+    );
     assert_eq!(doc.areas[0].name.as_ref(), if *has_tests { b"tests".as_slice() } else { b"core" });
 }
 fn run(seed: u64) -> Replay {
@@ -255,9 +260,8 @@ fn run(seed: u64) -> Replay {
             _ => s::AreaOwner::Charter(1),
         };
         let step = rng.below(10);
-        let before_save = (step == 0 || step == 1 || step == 9).then(|| {
-            findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false })
-        });
+        let before_save = (step == 0 || step == 1 || step == 9)
+            .then(|| findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false }));
         match step {
             0 => f::settings(
                 &mut driver,

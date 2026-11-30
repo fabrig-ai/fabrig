@@ -99,6 +99,22 @@ pub fn preview_refusal(
     found
 }
 
+/// Check only the bounds that take effect at the next start.
+#[must_use]
+pub fn next_start_refusal(
+    current: Preview<'_>,
+    host: &HostPart,
+    items: &[Item],
+    limits: &Limits,
+    change: &LimitChange,
+) -> Option<(usize, Refusal)> {
+    let next = change.after(current, items, limits);
+    if next.run_bytes == limits.run_bytes && next.settings.alternatives == limits.settings.alternatives {
+        return None;
+    }
+    room_in(current, host, items, &next, change, true)
+}
+
 fn room_in(
     current: Preview<'_>,
     host: &HostPart,

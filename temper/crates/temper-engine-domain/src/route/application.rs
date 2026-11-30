@@ -66,8 +66,9 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::SettingsRestored { revision: _, kept, unnamed } => {
             domain.settings_kept = kept;
             domain.settings_unnamed = unnamed;
+            domain.sync_deployment_charters();
         }
-        Out::SettingsHead { .. } => {}
+        Out::SettingsHead { .. } => domain.sync_deployment_charters(),
         Out::SoleOwner { person } => sole_owner(domain, person),
         Out::CaughtUp { connector } => {
             domain.caught_up.insert(connector).expect("one catch-up per configured connector");

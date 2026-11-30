@@ -914,25 +914,85 @@ fn a_persons_link_shadows_the_seed_in_both_forge_lookups_without_moving_roles() 
         Some(people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() }),
     );
     assert_eq!(
-        temper_engine_domain_translate::forge_people::forge_person(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 7),
+        temper_engine_domain_translate::forge_people::forge_person(
+            &test_access::core(domain.test_engine()).people,
+            &domain.forge,
+            5,
+            1,
+            7
+        ),
         Some((1, people::Role::Maintainer))
     );
-    assert_eq!(temper_engine_domain_translate::forge_people::person_forge_user(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 1), Some(7));
+    assert_eq!(
+        temper_engine_domain_translate::forge_people::person_forge_user(
+            &test_access::core(domain.test_engine()).people,
+            &domain.forge,
+            5,
+            1,
+            1
+        ),
+        Some(7)
+    );
     restore_forge(
         &mut domain,
         &env,
         forge::Stored::PersonLink(forge::PersonLink { forge: 1, person: 2, user: 7, at: 11 }),
     );
     assert_eq!(
-        temper_engine_domain_translate::forge_people::forge_person(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 7),
+        temper_engine_domain_translate::forge_people::forge_person(
+            &test_access::core(domain.test_engine()).people,
+            &domain.forge,
+            5,
+            1,
+            7
+        ),
         Some((2, people::Role::Owner))
     );
-    assert_eq!(temper_engine_domain_translate::forge_people::person_forge_user(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 2), Some(7));
-    assert!(temper_engine_domain_translate::forge_people::forge_human(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 2));
-    assert_eq!(temper_engine_domain_translate::forge_people::person_forge_user(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 1), None);
-    assert!(!temper_engine_domain_translate::forge_people::forge_human(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 1));
+    assert_eq!(
+        temper_engine_domain_translate::forge_people::person_forge_user(
+            &test_access::core(domain.test_engine()).people,
+            &domain.forge,
+            5,
+            1,
+            2
+        ),
+        Some(7)
+    );
+    assert!(temper_engine_domain_translate::forge_people::forge_human(
+        &test_access::core(domain.test_engine()).people,
+        &domain.forge,
+        5,
+        1,
+        2
+    ));
+    assert_eq!(
+        temper_engine_domain_translate::forge_people::person_forge_user(
+            &test_access::core(domain.test_engine()).people,
+            &domain.forge,
+            5,
+            1,
+            1
+        ),
+        None
+    );
+    assert!(!temper_engine_domain_translate::forge_people::forge_human(
+        &test_access::core(domain.test_engine()).people,
+        &domain.forge,
+        5,
+        1,
+        1
+    ));
     assert_eq!(test_access::core(domain.test_engine()).people.role(1, 5), Some(people::Role::Maintainer));
-    assert_eq!(temper_engine_domain_translate::forge_people::forge_person(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 3, 7), None);
+    assert_eq!(
+        temper_engine_domain_translate::forge_people::forge_person(
+            &test_access::core(domain.test_engine()).people,
+            &domain.forge,
+            5,
+            3,
+            7
+        ),
+        None
+    );
 }
 
 #[test]

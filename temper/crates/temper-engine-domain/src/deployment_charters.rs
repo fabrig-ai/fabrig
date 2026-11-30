@@ -2,13 +2,16 @@
 //! (temper/docs/design/protocol/temper-dir.md, 8.1).
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{Charter, CharterFacts};
-use skein_lib::List;
-use temper_engine_domain_forge::{CharterRoom, DeploymentCharters, FloorReviewer};
-use jig_domain_core::{self as core, settings::{Current, Edit, Item, Setting, Value, check}};
+use jig_domain_core::{
+    self as core,
+    settings::{Current, Edit, Item, Setting, Value, check},
+};
 use jig_domain_core_vocabulary::{people::Refusal, settings::preview::Preview};
 use skein_forge::api::Commit;
+use skein_lib::List;
 use skein_lib::{Overflow, Writer};
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_forge::{CharterRoom, DeploymentCharters, FloorReviewer};
 use temper_engine_domain_room::whole_room;
 use temper_protocol_temper_dir::Fault;
 
@@ -18,6 +21,18 @@ use crate::{Domain, KindValue, Limits};
 const FLOOR_REVIEWER: Setting = Setting::Application { kind: 3, scope: 0, number: 2 };
 
 impl Domain {
+    pub(crate) fn sync_deployment_charters(&mut self) {
+        let reviewer = self.forge.charters().review;
+        let snapshot = snapshot_preview(
+            self.engine.settings_preview(),
+            reviewer,
+            &crate::limits::core_limits(&self.limits),
+            &self.host_part,
+            &[],
+        );
+        self.forge.give_deployment_charters(snapshot);
+    }
+
     pub(crate) fn give_deployment_charters(&mut self, charters: &[CharterFacts]) {
         let reviewer = self.forge.charters().review;
         self.forge.give_deployment_charters(snapshot(charters, reviewer, &self.limits, &self.host_part));
@@ -52,7 +67,8 @@ pub(crate) fn snapshot(
             base.parts = Box::new([]);
         }
         let (bytes, parts) = whole_room(&base, bounds.run_bytes, bounds.tasks.charter_parts);
-        offered.push(CharterRoom { name: name.clone(), bytes, parts, wakes: host.word_rooms(&base) })
+        offered
+            .push(CharterRoom { name: name.clone(), bytes, parts, wakes: host.word_rooms(&base) })
             .expect("bounded offered charters");
     }
     DeploymentCharters { offered: offered.into_boxed(), limit: bounds.tasks.charters, reviewer: review }
@@ -70,7 +86,7 @@ pub fn snapshot_after(
     snapshot_preview(Preview::new(current), reviewer, bounds, host, items)
 }
 
-fn snapshot_preview(
+pub(crate) fn snapshot_preview(
     current: Preview<'_>,
     reviewer: u32,
     bounds: &core::Limits,

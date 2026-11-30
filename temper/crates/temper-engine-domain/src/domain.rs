@@ -777,11 +777,13 @@ impl Domain {
         let forge_charters = forge_route::project_charters::Book::new(&config.core.defaults);
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
-        forge.give_deployment_charters(forge::DeploymentCharters {
-            offered: Box::default(),
-            limit: limits.tasks.charters,
-            reviewer: None,
-        });
+        forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(
+            engine.settings_preview(),
+            forge.charters().review,
+            &core_limits(limits),
+            &config.host_part,
+            &[],
+        ));
         Ok(Domain {
             rehearsal: None,
             host_part: config.host_part,

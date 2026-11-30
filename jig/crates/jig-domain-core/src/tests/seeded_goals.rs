@@ -285,7 +285,7 @@ fn a_seeded_person_task_uses_the_callers_tree_and_needs_its_persons_role() {
             let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
             let mut engine = Engine::from_core(core);
             make_goal(&mut engine, &env, made);
-            let row = engine.core().tasks.task(number).expect("person was made");
+            let row = crate::test_access::core(&engine).tasks.task(number).expect("person was made");
             assert_eq!(row.executor, tasks::Executor::Person(person));
             assert_eq!(row.requester, tasks::Party::Task(TASK));
             assert_eq!(row.funder, tasks::Funder::Task(TASK));
@@ -318,13 +318,14 @@ fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
     assert!(core.tasks.task(number).is_none());
     let mut engine = Engine::from_core(core);
     make_goal(&mut engine, &env, made);
-    let row = engine.core().tasks.task(number).expect("question created with the newly opened pool");
+    let row =
+        crate::test_access::core(&engine).tasks.task(number).expect("question created with the newly opened pool");
     assert_eq!(row.requester, tasks::Party::Person(1));
     assert_eq!(row.executor, tasks::Executor::Person(address));
     assert_eq!(row.funder, pool);
     assert_eq!(row.numbers.budget, 0);
-    assert!(engine.core().tasks.funding(pool).is_some());
-    assert!(engine.core().tasks.funding(period).is_some());
+    assert!(crate::test_access::core(&engine).tasks.funding(pool).is_some());
+    assert!(crate::test_access::core(&engine).tasks.funding(period).is_some());
 }
 
 #[test]

@@ -36,7 +36,8 @@ const CHARTER: u32 = 1;
 const REPLY: Token = Token::new(9);
 // 3,048 - (999 instruction bytes + two line-ending bytes) = 2,047.
 const SHORT_INSTRUCTIONS: u32 = 999;
-const WORDS: &[u8] = b"charter 1 leaves its brief 2,047 bytes of its host part's 3,048; it needs at least 2,048";
+const WORDS: &[u8] =
+    b"charter 1 on a first wake leaves its brief 2,047 bytes of its host part's 3,048; it needs at least 2,048";
 
 fn root(host: &crate::room::HostPart) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
@@ -175,7 +176,7 @@ fn a_partys_change_counts_every_part() {
         people::Reply::Refused(people::Refusal::Judged {
             at: 0,
             setting: Setting::Charter(CHARTER),
-            why: b"charter 1 leaves its brief 998 bytes of its host part's 5,001; it needs at least 2,048"
+            why: b"charter 1 on a first wake leaves its brief 998 bytes of its host part's 5,001; it needs at least 2,048"
                 .as_slice()
                 .into(),
         })
@@ -327,7 +328,7 @@ fn a_stored_overlay_is_judged_over_the_new_default_after_restore() {
             assert_eq!(
                 root.start_stop(),
                 Some(crate::StartStop::Room(Refusal::Rendered(Short {
-                wake: crate::room::Wake::First,
+                    wake: crate::room::Wake::First,
                     charter: CHARTER,
                     room: 2_047,
                     bound: HOST.bound.unwrap()
@@ -587,6 +588,7 @@ fn composed(
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table checks all room measures with and without an overlay")]
 fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
     use crate::room::{BRIEF_ROOM, Cost};
     use jig_domain_core_vocabulary::limits::{parts_owned_bytes, policy_owned_bytes};
@@ -638,8 +640,11 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
         let past = composed(fields, &words, BYTES + 1, 0);
         let jig_at =
             u32::try_from(policy_owned_bytes(&at.policy).unwrap() + parts_owned_bytes(&at.parts).unwrap()).unwrap();
-        let rendered_at = UNBOUNDED.non_brief(&at, Reasons::FIRST) + BRIEF_ROOM;
-        let first = UNBOUNDED.on_wake(&at, Reasons::FIRST);
+        let rendered_at = UNBOUNDED
+            .non_brief(&at, crate::room::Wake::First.reasons())
+            .max(UNBOUNDED.non_brief(&at, crate::room::Wake::Later.reasons()))
+            + BRIEF_ROOM;
+        let first = UNBOUNDED.on_wake(&at, crate::room::Wake::First.reasons());
         let extra = 123;
         let owned = crate::room::HostPart {
             allowance: first.owned + FLOOR.owned + extra,
@@ -670,7 +675,7 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
             let deployment = crate::deployment_charters::snapshot(&[facts], CHARTER, &limits, &host);
             let offered = &deployment.offered[0];
             assert_eq!(
-                (offered.bytes, offered.parts),
+                (offered.bytes.min(offered.wakes[0].bytes).min(offered.wakes[1].bytes), offered.parts),
                 (Some(u64::from(BYTES)), project_parts),
                 "{constraint}, overlay {overlaid}"
             );
@@ -707,7 +712,12 @@ fn a_stored_short_charter_refuses_before_the_next_start_phase() {
     crate::release(&mut root, &env, &mut out);
     assert_eq!(
         root.start_stop(),
-        Some(crate::StartStop::Room(Refusal::Rendered(Short { wake: crate::room::Wake::First, charter: CHARTER, room: 2_047, bound: 3_048 })))
+        Some(crate::StartStop::Room(Refusal::Rendered(Short {
+            wake: crate::room::Wake::First,
+            charter: CHARTER,
+            room: 2_047,
+            bound: 3_048
+        })))
     );
     assert_eq!(root.start_phase(), Some(core::start::Phase::LoadCore));
     assert!(!root.ready());
@@ -854,7 +864,11 @@ fn run_proposal(
     (key, decision)
 }
 
-fn engine_room_reply(root: &mut Domain, env: &Env<Limits>, decision: &mut crate::Decision) -> core::SettledCall {
+pub(super) fn engine_room_reply(
+    root: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut crate::Decision,
+) -> core::SettledCall {
     let Some(crate::Work::Engine(input @ core::Event::Hosting(core::engine::host::Hosting::Act { .. }))) =
         root.work.pop()
     else {
@@ -998,6 +1012,8 @@ pub(crate) fn settled(root: &mut Domain, env: &Env<Limits>, input: PartyInput) -
                 Request::Store(crate::StoreRequest::Commit { number, .. }) => {
                     crate::try_step(root, env, Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
                 }
+                Request::Store(crate::StoreRequest::Catalogue { .. })
+                | Request::Party(PartyRequest::Catalogue { .. }) => {}
                 Request::Party(PartyRequest::Deliver(Delivery::WebReply { reply, .. })) => return reply,
                 other => panic!("unexpected settings output: {other:?}"),
             }

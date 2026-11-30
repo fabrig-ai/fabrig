@@ -61,7 +61,10 @@ fn a_reset_carries_its_previously_admitted_value() {
         }
     });
     assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 }));
-    assert_eq!(jig_domain_core::test_access::core(&root.engine).current.charter(CHARTER), Some(&resume_fixture::charter()));
+    assert_eq!(
+        jig_domain_core::test_access::core(&root.engine).current.charter(CHARTER),
+        Some(&resume_fixture::charter())
+    );
 }
 
 fn project_file(instructions: u32, parts: u32, reason: &[u8], part_bytes: u32) -> Box<[u8]> {
@@ -239,7 +242,13 @@ fn exact_wake_rooms(core: &core::Core, fields: &crate::Charter, words: &settings
             ),
             (Measure::Rendered, HostPart { bound: Some(cost.rendered.checked_add(BRIEF_ROOM).unwrap()), ..UNBOUNDED }),
         ] {
-            let deployment = crate::deployment_charters::snapshot_after(&core.current, CHARTER, &crate::limits::core_limits(limits), &host, &[]);
+            let deployment = crate::deployment_charters::snapshot_after(
+                &core.current,
+                CHARTER,
+                &crate::limits::core_limits(limits),
+                &host,
+                &[],
+            );
             let room = deployment.offered[0].wakes[index];
             assert_eq!((room.wake, room.measure, room.bytes), (wake, measure, Some(u64::from(BYTES))));
             assert_eq!(host.check(&at), Ok(()));
@@ -355,16 +364,9 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
         (overlay(0, None), false),
     ] {
         let (mut root, env, task) = run_root();
-        run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
+        let (_, mut decision) = run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
         if short {
-            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
-                to,
-                answer: Some(call),
-            }))) = root.work.pop()
-            else {
-                panic!("the short overlay is refused at the run's entrance");
-            };
-            assert_eq!(to.into_token(), REPLY);
+            let call = super::engine_room_reply(&mut root, &env, &mut decision);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
             let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
@@ -412,21 +414,33 @@ fn a_run_continues_after_a_rest_limits_item_is_refused() {
 }
 
 fn run_refusal(host: &HostPart, words: &[u8]) {
-    let (mut root, env, task) = run_root();
-    root.host_part = *host;
-    run_refusal_with((root, env, task), short_items(), words);
+    let mut config = resume_fixture::config(7);
+    config.host_part = *host;
+    run_refusal_with(run_root_with(config, &resume_fixture::limits()), short_items(), words);
 }
 
 fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Box<[Item]>, words: &[u8]) {
     let (key, mut decision) = run_proposal(&mut root, &env, task, items, b"settings");
-    let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
-        to,
-        answer: Some(call),
-    }))) = root.work.pop()
-    else {
-        panic!("the host error goes straight back to the run");
+    let mut reaches_engine = false;
+    for work in &root.work {
+        if let crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act { .. })) = work {
+            reaches_engine = true;
+            break;
+        }
+    }
+    let call = if reaches_engine {
+        super::engine_room_reply(&mut root, &env, &mut decision)
+    } else {
+        let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
+            to,
+            answer: Some(call),
+        }))) = root.work.pop()
+        else {
+            panic!("the proposal returns a typed reply or a next-start or project-file refusal");
+        };
+        assert_eq!(to.into_token(), REPLY);
+        call
     };
-    assert_eq!(to.into_token(), REPLY);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
     assert!(!jig_domain_core::test_access::core(&root.engine).call_parts.contains_key(&key));
     assert_eq!(jig_domain_core::test_access::core(&root.engine).current.newest(), 1);
@@ -442,7 +456,10 @@ fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Bo
         None,
     );
     crate::route::route_into(&mut root, &env, &mut decision);
-    assert_eq!(jig_domain_core::test_access::core(&root.engine).call_parts.get(&next), Some(&core::CallPart::Unavailable));
+    assert_eq!(
+        jig_domain_core::test_access::core(&root.engine).call_parts.get(&next),
+        Some(&core::CallPart::Unavailable)
+    );
     assert!(jig_domain_core::test_access::core(&root.engine).current_proof(task, 1));
     assert!(jig_domain_core::test_access::core(&root.engine).tasks.task(task).is_some());
 }
@@ -511,19 +528,20 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
 fn fixed_parts_refuse_party_changes_proposals_and_default_overlays() {
     for propose in [false, true] {
         for overlaid in [false, true] {
-            let (mut root, env) = owner_root();
+            let mut config = resume_fixture::config(7);
             let mut input = if propose { proposal() } else { change() };
             let at;
             if overlaid {
-                let overlay = overlay(0, Some(100));
+                let overlay = overlay(0, Some(600));
                 let charter = settings::overlaid(&resume_fixture::charter(), &overlay);
-                root.host_part = fixed_host(&charter);
+                config.host_part = fixed_host(&charter);
                 input = with_items(input, overlay_items(overlay));
                 at = 0;
             } else {
-                root.host_part = fixed_host(&short_charter());
+                config.host_part = fixed_host(&short_charter());
                 at = 1;
             }
+            let (mut root, env) = owner_root_with_config(config, &resume_fixture::limits());
             assert_eq!(
                 settled(&mut root, &env, input),
                 people::Reply::Refused(people::Refusal::Judged {
@@ -538,21 +556,25 @@ fn fixed_parts_refuse_party_changes_proposals_and_default_overlays() {
 
 #[test]
 fn applying_a_charter_reserves_its_brief_floor_with_or_without_an_agent() {
-    let charter = short_charter();
+    let mut charter = short_charter();
+    charter.policy.instructions = bytes(3_500);
     let base = HostPart { allowance: 65_536, bound: None, ..HOST };
     let bytes = base.on_wake(&charter, Reasons::FIRST).owned;
     for bound in [Some(100_000), None] {
         for propose in [false, true] {
             for (fixed, fits) in [(54_320, false), (51_656, true)] {
-                let (mut root, env) = owner_root();
-                root.host_part = HostPart {
+                let mut config = resume_fixture::config(7);
+                config.host_part = HostPart {
                     bound,
                     fixed: Cost { owned: fixed - bytes, ..ZERO },
                     floor: Cost { owned: 13_880, encoded: 13_500, ..ZERO },
                     ..base
                 };
+                let (mut root, env) = owner_root_with_config(config, &resume_fixture::limits());
                 let input = if propose { proposal() } else { change() };
-                let reply = settled(&mut root, &env, input);
+                let mut items = short_items();
+                items[1].edit = Edit::Set(Value::Charter(Box::new(charter.clone())));
+                let reply = settled(&mut root, &env, with_items(input, items));
                 if fits && propose {
                     let people::Reply::Outcome(people::Outcome::Proposed { .. }) = reply else { panic!("{reply:?}") };
                 } else if fits {

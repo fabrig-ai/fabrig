@@ -133,6 +133,7 @@ fn context_carries_creation_facts_and_the_requester_words_position() {
         at: MESSAGED,
         hits: 1,
         eligible: true,
+        passed: None,
     };
     let env = Env { limits, now: Time::ZERO, wall: MESSAGED };
     let mut out = step(
@@ -195,6 +196,7 @@ fn message(core: &mut Core, limits: &Limits, task: u64, from: tasks::Party, kind
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },
@@ -338,7 +340,7 @@ fn a_closer_sees_the_goals_recipe_and_bound_charters() {
     let (mut core, limits) = tree_core();
     let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
     let set = project_charters::set(BOUND);
-    drop(step(&mut core, &env, CoreEvent::Application(application::In::Charters(set))));
+    drop(step(&mut core, &env, CoreEvent::Application(application::In::Charters { set, followers: Box::new([]) })));
     let mut goal = closable_goal(&mut core);
     goal.recipe = Some(RECIPE.into());
     let mut start = recipe(RECIPE, tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)), Box::new([]));

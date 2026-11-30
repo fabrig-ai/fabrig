@@ -162,6 +162,7 @@ fn question(core: &mut Core, limits: &Limits) {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         }),
     ));

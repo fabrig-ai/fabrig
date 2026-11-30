@@ -23,7 +23,12 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     let legacy = legacy_goal(&mut world);
     let ask = world.standing(PROJECT, TRIAGER, BUDGET, b"Triage the repository's work");
     let first = assigned_chat(&mut world, 101, ask);
-    let stock = jig_domain_core::test_access::core(world.root.test_engine()).charter(TRIAGER).unwrap().policy.instructions.clone();
+    let stock = jig_domain_core::test_access::core(world.root.test_engine())
+        .charter(TRIAGER)
+        .unwrap()
+        .policy
+        .instructions
+        .clone();
     assert_eq!(first.charter, TRIAGER);
     assert!(first.run.policy.instructions.starts_with(&stock));
     let initial = live_task(&world, first.task).clone();

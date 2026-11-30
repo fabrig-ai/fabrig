@@ -38,7 +38,12 @@ fn hold_relay_stall(domain: &mut Domain, task: u64) -> bool {
     // A timer hold does not take an offered inbox or send a held answer.
     super::super::forge_up(
         domain,
-        Up::Resources(resources::Up::Hold { task, fence: None, why: tasks::Hold::Procedure, source: Some(Box::new(source)) }),
+        Up::Resources(resources::Up::Hold {
+            task,
+            fence: None,
+            why: tasks::Hold::Procedure,
+            source: Some(Box::new(source)),
+        }),
     );
     true
 }

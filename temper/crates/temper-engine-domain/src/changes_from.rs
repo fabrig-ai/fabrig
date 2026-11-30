@@ -12,10 +12,10 @@ pub(crate) fn fill(
     view: &mut forge::ChangesView,
 ) {
     let Some(project) = page_reads::project(domain, env, decision, party, view.project) else {
-        view::fill(&skein_lib::Map::uncapped(), &[], &skein_lib::List::with_capacity(0), 0, party, view);
+        view::fill(&skein_lib::Map::uncapped(), &[], &skein_lib::List::with_capacity(0), 0, view);
         return;
     };
     let subject = Token::new(forge::changes_subject(view.project));
     let rows = page_reads::lineage(domain, env, decision, party, view.project, subject, view::tasks(view));
-    view::fill(&rows, &project.templates, &project.members, env.limits.tasks.depth, party, view);
+    view::fill(&rows, &project.templates, &project.members, env.limits.tasks.depth, view);
 }

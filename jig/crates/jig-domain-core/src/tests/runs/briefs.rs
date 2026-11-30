@@ -818,7 +818,7 @@ fn a_replacement_claim_pairs_settled_answers_with_their_typed_parts() {
     let previous = fresh(&mut core.counters, Family::Run).unwrap();
     let key = CallKey { task: TASK, attempt: previous, completion: 2, position: 1 };
     let unsettled = CallKey { position: 2, ..key };
-    let part = CallPart::Sent { message: 19, deferred: false };
+    let part = CallPart::Sent { message: 19, deferred: false, passed: None };
     let pending = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
     core.call_parts.insert(key, part.clone()).unwrap();
     core.call_parts.insert(unsettled, pending.clone()).unwrap();

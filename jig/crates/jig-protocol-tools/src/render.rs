@@ -127,8 +127,12 @@ fn sent(message: u64, deferred: bool, passed: Option<core::MessagePass>) -> Rend
         let kind: &[u8] = if pass.question { b"questions" } else { b"words" };
         let (prefix, reader, suffix) = match pass.reader {
             jig_domain_core_vocabulary::tasks::Party::Task(task) => (b"task ".as_slice(), task, b"".as_slice()),
-            jig_domain_core_vocabulary::tasks::Party::Person(person) => (b"person ".as_slice(), person, b"'s inbox".as_slice()),
-            jig_domain_core_vocabulary::tasks::Party::Deployment { .. } => unreachable!("the deployment is not a reader"),
+            jig_domain_core_vocabulary::tasks::Party::Person(person) => {
+                (b"person ".as_slice(), person, b"'s inbox".as_slice())
+            }
+            jig_domain_core_vocabulary::tasks::Party::Deployment { .. } => {
+                unreachable!("the deployment is not a reader")
+            }
         };
         text(
             &[

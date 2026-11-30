@@ -216,8 +216,13 @@ fn judge(
             match way_refusal(facts, true, &asked)
                 .or(approval_refusal(domain, facts, &asked))
                 .or(project_refusal(domain, facts, &asked, true))
-                .or(owner_refusal_words(facts, &domain.forge, &settings::Bounds { roles: owner_roles, ..*bounds }, &asked, true))
-            {
+                .or(owner_refusal_words(
+                    facts,
+                    &domain.forge,
+                    &settings::Bounds { roles: owner_roles, ..*bounds },
+                    &asked,
+                    true,
+                )) {
                 Some(why) => application::Judged::Refuse { why },
                 None => judgement(answer),
             }
@@ -711,13 +716,7 @@ pub(super) fn read(
         crate::ForgeRead::Milestone { project, task } => {
             return super::page_reads::milestone(domain, env, decision, frame.party, project, task, reply);
         }
-        crate::ForgeRead::Finding { project, number } => {
-            let roster = super::findings::roster(domain, env, project);
-            crate::ForgeReadAnswer::Finding(match super::findings::read(domain, project, number, roster.as_ref()) {
-                Some(answer) => Some(Box::new(answer)),
-                None => None,
-            })
-        }
+        crate::ForgeRead::Finding { project, number } => read_finding(domain, env, frame.party, project, number),
         crate::ForgeRead::Limits { after } => {
             let status = crate::engine::status(&mut domain.engine, env);
             crate::ForgeReadAnswer::Limits { after, held: domain.held_with(status.transcript_bytes) }
@@ -734,8 +733,16 @@ pub(super) fn read(
                 },
                 revision,
                 areas_from: if kind == 14 { held_areas(&domain.forge, setting_scope) } else { None },
-                combine_from: if kind == 18 { temper_engine_domain_translate::project_ways::held_combine(&domain.forge, setting_scope) } else { None },
-                files: if kind == 17 || kind == 18 { temper_engine_domain_translate::project_ways::repository_files(&domain.forge, setting_scope) } else { Box::new([]) },
+                combine_from: if kind == 18 {
+                    temper_engine_domain_translate::project_ways::held_combine(&domain.forge, setting_scope)
+                } else {
+                    None
+                },
+                files: if kind == 17 || kind == 18 {
+                    temper_engine_domain_translate::project_ways::repository_files(&domain.forge, setting_scope)
+                } else {
+                    Box::new([])
+                },
             }
         }
         query @ crate::ForgeRead::RevisionSetting { .. } => {
@@ -765,6 +772,21 @@ fn member(
         }
     }
     frame.cut && super::page_reads::project(domain, env, decision, frame.party, project).is_some()
+}
+
+fn read_finding(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    party: u64,
+    project: u32,
+    number: u32,
+) -> crate::ForgeReadAnswer {
+    let roster = super::findings::roster(domain, env, project);
+    let finding = super::findings::read_by(domain, env, project, number, forge::Filer::Party(party), roster.as_ref());
+    crate::ForgeReadAnswer::Finding(match finding {
+        Some(answer) => Some(Box::new(answer)),
+        None => None,
+    })
 }
 
 fn read_allowed(
@@ -1015,9 +1037,13 @@ pub(super) fn revision_answered(
                 };
                 revision_value(domain, record, (kind, scope, number), revision, window.oldest)
             }
-            RevisionAnswer::Unknown | RevisionAnswer::Forgotten { .. } => {
-                crate::ForgeReadAnswer::Setting { value: None, revision: None, areas_from: None, combine_from: None, files: Box::new([]) }
-            }
+            RevisionAnswer::Unknown | RevisionAnswer::Forgotten { .. } => crate::ForgeReadAnswer::Setting {
+                value: None,
+                revision: None,
+                areas_from: None,
+                combine_from: None,
+                files: Box::new([]),
+            },
         },
         _ => return super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer }),
     };

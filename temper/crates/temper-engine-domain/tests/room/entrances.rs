@@ -568,5 +568,8 @@ fn a_stored_charter_that_fits_both_checks_opens() {
     store.run(&mut root, &env, false);
     assert!(root.ready());
     assert_eq!(root.start_stop(), None);
-    assert_eq!(jig_domain_core::test_access::core(root.test_engine()).current.charter(CHARTER).unwrap().policy.instructions, bytes(INSTRUCTIONS));
+    assert_eq!(
+        jig_domain_core::test_access::core(root.test_engine()).current.charter(CHARTER).unwrap().policy.instructions,
+        bytes(INSTRUCTIONS)
+    );
 }

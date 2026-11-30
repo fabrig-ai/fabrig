@@ -367,7 +367,7 @@ fn held_change_root(requester: tasks::Party) -> (Domain, Env<Limits>) {
                 project: PROJECT,
                 holdings: Box::new([
                     people::Holding { person: REQUESTER, role: people::Role::Owner },
-                    people::Holding { person: OTHER_READER, role: people::Role::Member },
+                    people::Holding { person: OTHER_READER, role: people::Role::Owner },
                 ]),
             })),
             Record::Forge { row: Box::new(forge::Stored::Repository(repository)) },

@@ -164,7 +164,9 @@ pub enum SeedAsk {
         person: u64,
     },
     /// A zero-budget delegate charged through the named task.
-    ApplicationDelegate { task: u64 },
+    ApplicationDelegate {
+        task: u64,
+    },
 }
 
 /// What the engine asks of a procedure connector.

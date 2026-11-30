@@ -87,7 +87,9 @@ pub(super) fn named_for(domain: &Domain, project: u32, act: &forge::Triage) -> B
                 Box::new([])
             }
         }
-        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) | forge::Triage::Escalate(_) => Box::new([]),
+        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) | forge::Triage::Escalate(_) => {
+            Box::new([])
+        }
     }
 }
 
@@ -170,7 +172,13 @@ pub fn holder(domain: &Domain, project: u32, area: Option<&[u8]>, roster: Option
     let areas = domain.forge.project_areas(project);
     holder_in(domain, project, area, &areas.areas, roster)
 }
-fn holder_in(domain: &Domain, project: u32, area: Option<&[u8]>, areas: &[forge::AreaInForce], roster: Option<&Roster>) -> Holder {
+fn holder_in(
+    domain: &Domain,
+    project: u32,
+    area: Option<&[u8]>,
+    areas: &[forge::AreaInForce],
+    roster: Option<&Roster>,
+) -> Holder {
     let triager = domain.forge.project_triager(project);
     let mut standing = List::with_capacity(2);
     for row in areas {
@@ -235,7 +243,13 @@ fn permitted(
 }
 
 /// The holder itself, without a project owner's override of another holder's act.
-fn holds(domain: &Domain, project: u32, number: u32, by: Filer, roster: Option<&Roster>) -> Result<bool, FindingRefusal> {
+fn holds(
+    domain: &Domain,
+    project: u32,
+    number: u32,
+    by: Filer,
+    roster: Option<&Roster>,
+) -> Result<bool, FindingRefusal> {
     let row = domain.forge.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
     let held = holder(domain, project, row.area.as_deref(), roster);
     Ok(owns(by, held, roster))
@@ -521,8 +535,11 @@ pub(super) fn settings_saved(
 }
 
 fn owners_moved(
-    domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision,
-    moves: &[(u32, u32, Holder)], out: &mut Queue<forge::Request>,
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    moves: &[(u32, u32, Holder)],
+    out: &mut Queue<forge::Request>,
 ) {
     let mut groups = Map::<(u32, u64), List<u32>>::uncapped();
     for &(project, number, new) in moves {
@@ -752,8 +769,12 @@ fn append(text: &mut List<u8>, words: &[u8]) {
 
 /// The already-committed file edit replaces the old effective areas.
 pub(super) fn areas_changed(
-    domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, project: u32,
-    areas: &[forge::AreaInForce], out: &mut Queue<forge::Request>,
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    areas: &[forge::AreaInForce],
+    out: &mut Queue<forge::Request>,
 ) {
     let roster = roster(domain, env, project);
     let mut moves = List::uncapped();
