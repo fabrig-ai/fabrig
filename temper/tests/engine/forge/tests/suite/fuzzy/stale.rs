@@ -66,8 +66,9 @@ fn dependency(world: &mut World) {
     config.limits.files = 8;
     // The early source checkout has the dependency as its parent and retains
     // its own first revision as the other parent of this legitimate merge.
-    let early = forge::commit_tree(world.forge_mut(), &config, parent, Some(original), files.into(), b"early checkout")
-        .expect("early checkout");
+    let early =
+        forge::commit_tree(world.forge_mut(), &config, Some(parent), Some(original), files.into(), b"early checkout")
+            .expect("early checkout");
     assert_eq!(
         world.external_now(
             raw::Op::Git(raw::Git::Push { branch: source.as_slice().into(), commit: early, expected: Some(original) }),

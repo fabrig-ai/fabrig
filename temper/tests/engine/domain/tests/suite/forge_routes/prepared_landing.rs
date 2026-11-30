@@ -150,7 +150,7 @@ pub(super) fn ended(world: &mut World, job: &host::JobAssignment) {
 
 pub(super) fn initial_head(world: &mut World, job: &host::JobAssignment, own: &[u8], tip: u64) -> u64 {
     assert_eq!(job.kind.0, temper_engine_domain_forge::HEAD_KIND);
-    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, tip, None, Box::new([]), b"prepared")
+    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(tip), None, Box::new([]), b"prepared")
         .expect("prepared tree");
     world.job_push(CHANNEL, job, own, head, 1);
     head

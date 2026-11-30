@@ -202,7 +202,7 @@ impl World {
     /// A complete source tree and message, committed by the independent git.
     pub fn push_message(&mut self, files: Box<[raw::File]>, message: &[u8]) -> skein_forge::api::Commit {
         let parent = self.branch(b"main");
-        let commit = forge::commit_tree(&mut self.forge, &self.forge_env.limits, parent, None, files, message)
+        let commit = forge::commit_tree(&mut self.forge, &self.forge_env.limits, Some(parent), None, files, message)
             .expect("follow source tree fits");
         self.external(
             raw::Op::Git(raw::Git::Push { branch: b"main".as_slice().into(), commit, expected: Some(parent) }),
