@@ -171,8 +171,10 @@ an open need on it, whether it has a report, and its direct delegates' total.
   answer is its next report.
 - **The composer,** `task.md`, 4's, last, under a `max-width: 720px` box.
 - **The goal's words,** which Start goal writes (3) and the page reads back
-  by a line's start, in `goal::draft_of(words) -> (Option<path>, Option<chat>)`,
-  pure and the domain's: `Draft: PATH` and `Chat: T4`.
+  in `goal::draft_of(words) -> (Option<path>, Option<chat>)`, pure and the
+  domain's: the first `Draft: PATH` and the first `Chat: T4`, by the one
+  reading the closer and late-red filing share
+  (`../../domain/goal-provenance.md`, 2).
 - **Where it is decided:** the domain's `pages/goal.rs` holds what the page
   reads and decides, pure where it can be: its counts, its headline's case, a
   task's line, its landing's case, `draft_of`, its reds' order and where each
@@ -319,15 +321,17 @@ can open it. `draft` is the draft's path in the repository
 
   ```
   NAME
-
-  Build docs/design/draft/FILE.
   Draft: docs/design/draft/FILE
   Chat: T4
+
+  Build docs/design/draft/FILE.
   ```
 
-  The first line is the task's title, as jig takes it. `Chat:` only when a chat
-  opened the sheet, whose document's snapshot then stands in the "Build" line's
-  place (`README.md`). "Always ask" appends the exact line `Asks: always`;
+  The first line is the task's title, as jig takes it. The `Draft:` and `Chat:`
+  lines follow it, ahead of the words (`../../domain/goal-provenance.md`, 1).
+  `Chat:` only when a chat opened the sheet, whose document's snapshot then
+  stands in the "Build" line's place (`chat/document.md`, 1). "Always ask"
+  appends the exact line `Asks: always`, last;
   "As the project says" adds no asking line. Nothing stores the choice
   apart from these words.
 - **Its ends:** `Judged::Create`: sent, and on its answer to the goal's page, which

@@ -59,9 +59,9 @@ comes and lands its branch, and the report carries what the run said
      goal's, held by the goal and not by the closer or the change; its
      landing branch the repository's (`adoption.md`, 12); its words the
      goal's title, the first line of the goal's words, then a blank
-     line and `Draft: PATH`, where the goal's words hold a line
-     `Draft: PATH`, as a goal started from a draft's do, and nothing
-     more where they hold none. CI, the queue, taking the base,
+     line and `Draft: PATH`, PATH the goal's draft as
+     `../goal-provenance.md`, 2 reads it from the goal's words, and
+     nothing more where they name none. CI, the queue, taking the base,
      a conflict's resolution, a CI repair and the after-landing
      verification are what they are for any change, and the step waits
      for the landing's result: at cleared, repaired or not, or, where
