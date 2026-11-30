@@ -44,16 +44,23 @@ they compile beside the core's crates rather than after them:
 - **Each module has its versioned name,** `people_v17`, at its codec
   crate's root, and `jig-protocol-store` re-exports it at its own as
   `jig_protocol_store::people_v17`. A caller may name either path.
-- **The store keeps the rest:** the current schemas, the registered
+- **Each codec crate keeps its families' current schemas,** in its
+  `schema/` beside the records generated from them, and exports each
+  text, which the store's owner set names (skein's `data/codec/README.md`,
+  section 2).
+- **The store keeps the rest:** the registered
   families' declarations (`store/layouts.md`, 2), the families' bounds
   from the domain's limits (`store/README.md`, section 8) and the
-  translations in `jig-protocol-store-records` (`src/generated/` and
+  translations in `jig-protocol-store-records` (`src/generated/`, from
+  the maps files in its `schema/`, and
   the hand-written `codec` module), with openings in the store itself
-  (`src/generated/openings.rs`). The drift test, `jig/tests/codec-families.rs`, compares
-  each family's generated records with the committed module (skein's
-  `data/codec/golden.md`, section 1). Its inventory names the codec crates'
-  generated records and the maps' generated translations, not golden
-  bytes or generated tests.
+  (`src/generated/openings.rs`, from its `schema/openings.maps`).
+- **Each crate checks what it generates:** its drift test compares each
+  generated file it holds with what its schema, and its maps for a
+  translation, generate, a codec crate's bounds file with its records'
+  bounds, and its `src/generated/` with the files it lists (skein's
+  `data/codec/golden.md`, section 1). None keeps golden bytes or
+  generated tests.
 
 Beside them, smith's components, by the agent capability:
 `smith-protocol-llm`, over skein's `skein-llm-connection`, in a process

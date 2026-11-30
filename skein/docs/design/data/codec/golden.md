@@ -60,13 +60,14 @@
     the same test does when `SKEIN_CODEGEN_WRITE=1` asks it to. The test
     runs in the crate holding the generated code, reading the schema
     texts beside it (`README.md`, section 2), and writes the code where
-    it reads it;
+    it reads it. A translation's runs in the crate holding the
+    translation, with its maps file beside it and its schema's text
+    exported by the crate that keeps it. Jig's tests compare and write
+    through `skein-codegen`'s `drift` module;
   - **the bounds file,** `bounds/<stem>.bounds` in the directory of the
     package whose drift test checks the family
     (`skein/crates/skein-oauth-codec/bounds/oauth.bounds`,
-    `skein/tests/codec/bounds/sample.bounds`; jig's shared
-    `jig/tests/codec-families.rs` keeps its families' in
-    `jig/tests/bounds/`; skein's fixtures that keep versions in their
+    `skein/tests/codec/bounds/sample.bounds`; skein's fixtures that keep versions in their
     names, `every-v3.bounds`), is
     `bounds_text`'s (below): for each declaration of `DECLARATIONS`, in
     its order, one line with its encoded and decoded bounds at the

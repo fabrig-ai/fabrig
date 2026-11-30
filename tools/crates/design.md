@@ -243,7 +243,9 @@ exception for each, and each move removes its own:
 The last two are shared between a library's own tests and its integration suite. A kit would
 depend on the library, and the library's own tests, a second build of it, would then meet two
 copies of its types. Each stays an exception until its area moves the library's tests that use it
-into its suite, or keeps one copy alone.
+into its suite, or keeps one copy alone. `jig-protocol-worker-wire`'s `src/tests/layout_samples.rs`
+is one of the same kind: its library's own tests and its fuzzy layouts test compile it, the fuzzy
+test an integration test binary of its own so that it stays in the fuzzy suite (`.config/nextest.toml`).
 
 **`temper-box-kit`** is `temper/testing/temper-box-kit`, the library `temper_box_kit`: what
 `temper-box`'s test binaries share, the stories' processes, forges, people and fixtures.
@@ -333,12 +335,14 @@ section 1). The other eight are G3's, one codec crate each, its owner's `-codec`
   `src/generated/<file>.rs`, as the module of the table at its root, and depends on `skein-lib`
   and `skein-codec` alone. It is step code on the `step` lint profile, as G2's are, and builds
   wherever its owner builds, `wasm32-unknown-unknown` among them for a client's.
-- **The owner keeps the rest** (skein's `data/codec/README.md`, section 2): its schemas,
-  glue, drift test and translation. It depends on its codec crate and names the module
-  where it named it before: a public one is re-exported at the same path (`skein_oauth::v3`), so
-  callers keep their paths.
-- **The drift test** reads the schema in the owner and the code in the codec crate, and writes the
-  code where it reads it (skein's `data/codec/golden.md`, section 1).
+- **A codec crate keeps its family's schema texts,** beside the code generated from them, and
+  exports each, which the owner re-exports (skein's `data/codec/README.md`, section 2).
+- **The owner keeps the rest:** glue, its maps and translation. It depends on its codec crate and
+  names the module where it named it before: a public one is re-exported at the same path
+  (`skein_oauth::v3`), so callers keep their paths.
+- **Each drift test** runs in the crate holding the code it checks, with the texts that code is
+  generated from beside it or exported by a dependency, and writes the code where it reads it
+  (skein's `data/codec/golden.md`, section 1).
 
 The check reads section 2.2's classification of files as the size check does, so the two agree on
 what generated record code is.
