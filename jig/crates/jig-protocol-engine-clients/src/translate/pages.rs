@@ -57,6 +57,8 @@ pub fn page(
         | reads::Read::Settings
         | reads::Read::Setting { .. }
         | reads::Read::Revision { .. }
+        | reads::Read::RevisionMetadata { .. }
+        | reads::Read::ProjectProposal { .. }
         | reads::Read::Revisions { .. }
         | reads::Read::Deployment => return Err(invalid),
     })
@@ -101,6 +103,8 @@ fn check_edges(read: &reads::Read, page: &reads::Page) -> Result<(), w::Problem>
                     | reads::Read::Settings
                     | reads::Read::Setting { .. }
                     | reads::Read::Revision { .. }
+                    | reads::Read::RevisionMetadata { .. }
+                    | reads::Read::ProjectProposal { .. }
                     | reads::Read::Revisions { .. }
                     | reads::Read::Deployment => return Err(invalid),
                 };

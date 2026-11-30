@@ -135,7 +135,7 @@ fn live_goals(text: &mut List<u8>, forge: &forge::Domain, project: u32, cap: u8)
 
 fn funds(text: &mut List<u8>, domain: &Domain, project: u32, budget: u64) {
     if let Some(triager) = repairing::triager(domain, project)
-        && let Some(context) = domain.engine.core().tasks.delegation(triager)
+        && let Some(context) = domain.engine.task_delegation(triager)
     {
         append(text, b"\nFunds: the triager's period leaves ");
         number(text, repairing::funds_left(context.numbers));

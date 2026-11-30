@@ -1,10 +1,11 @@
 //! Adoption fits and opening use the same state (domain/engine/restart.md, domain/engine/fleet.md).
+use crate::engine::Request;
 use crate::tests::new_core;
 use crate::{
-    CoreRecord, Event, RunProof, fleet, people,
+    CoreEvent, CoreRecord, RunProof, fleet, people,
     start::{Continuation, LiveSet},
     tests::start::{
-        Action, Core, Env, Failure, Key, Phase, Queue, Request, SweepInput, Time, Wall, config, step_phase, tasks,
+        Action, Core, Env, Failure, Key, Output, Phase, Queue, SweepInput, Time, Wall, config, step_phase, tasks,
         through_link,
     },
 };
@@ -55,7 +56,7 @@ fn loaded_with_writes(in_process: bool, attempts: u32, saved: &[crate::Record]) 
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
         },
     ] {
-        drop(crate::step(&mut core, &env, Event::People(people::Event::Restore { record })));
+        drop(crate::routing::step(&mut core, &env, CoreEvent::People(people::Event::Restore { record })));
     }
     let mut image = List::with_capacity(16);
     for (_, ledger) in source.tasks.funding_records() {
@@ -98,20 +99,20 @@ fn loaded_with_writes(in_process: bool, attempts: u32, saved: &[crate::Record]) 
         }
     }
     crate::tests::restore_key_account(&mut core, &limits, 0, 1, 1);
-    drop(crate::step(
+    drop(crate::routing::step(
         &mut core,
         &env,
-        Event::Account(crate::accounts::Event::Restore { record: crate::accounts::Stored::Next { number: 2 } }),
+        CoreEvent::Account(crate::accounts::Event::Restore { record: crate::accounts::Stored::Next { number: 2 } }),
     ));
     (core, env)
 }
 
 fn restore(core: &mut Core, env: &Env<crate::Limits>, record: tasks::Stored) {
     assert!(core.restore_task_row(&record));
-    drop(crate::step(core, env, Event::Tasks(tasks::Event::Restore { record })));
+    drop(crate::routing::step(core, env, CoreEvent::Tasks(tasks::Event::Restore { record })));
 }
 
-pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) -> Continuation {
+pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) -> Continuation {
     through_link(core, env, out);
     step_phase(core.start_sweep(env, SweepInput::Finished, out), Phase::Switch);
     step_phase(core.start_done(env, Phase::Switch, out), Phase::Wires);
@@ -121,7 +122,7 @@ pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &m
     token
 }
 
-fn open(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) {
+fn open(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) {
     let mut action = Action::Step(core.start_phase().expect("start in progress"));
     for _ in 0..8_u32 {
         action = match action {
@@ -246,10 +247,10 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
             .insert(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])))
             .expect("pending brief");
         core.claiming.insert(DUE, pending).expect("pending claim");
-        let mut writes = crate::step(
+        let mut writes = crate::routing::step(
             &mut core,
             &env,
-            Event::Tasks(tasks::Event::Claim {
+            CoreEvent::Tasks(tasks::Event::Claim {
                 task: DUE,
                 attempt: ATTEMPT,
                 budget: 1,
@@ -270,7 +271,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         let mut saved = List::with_capacity(writes.len());
         let mut saved_task = false;
         for _ in 0..writes.len() {
-            if let Request::Write(crate::Write::Save(row)) = writes.pop().expect("writer output count") {
+            if let Output::Port(Request::Write(crate::Write::Save(row))) = writes.pop().expect("writer output count") {
                 if let crate::Record::Tasks(tasks::Stored::Live(live)) = &row {
                     saved_task |= live.number == DUE;
                 }
@@ -329,10 +330,10 @@ fn due_agent_preparation_waits_until_open() {
     let mut out = Queue::uncapped();
     let token = wires(&mut core, &env, &mut out);
     step_phase(core.start_resume(&env, token, &mut out), Phase::AdoptRuns);
-    drop(crate::step(
+    drop(crate::routing::step(
         &mut core,
         &env,
-        Event::Account(crate::accounts::Event::Component(crate::accounts::FromComponent::Granted {
+        CoreEvent::Account(crate::accounts::Event::Component(crate::accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
@@ -341,11 +342,11 @@ fn due_agent_preparation_waits_until_open() {
     ));
     crate::tests::runs::run_choice::host(&mut core, &env.limits, Token::new(7), &[b"scripted"]);
     assert!(core.due.contains_key(&DUE), "restoration remembers the due task");
-    let before = crate::fire(&mut core, &env, crate::Timer::Activate);
+    let before = crate::routing::fire(&mut core, &env, crate::Timer::Activate);
     assert!(before.is_empty());
     let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
     open(&mut core, &env, &mut out);
-    let after = crate::fire(&mut core, &env, crate::Timer::Activate);
+    let after = crate::routing::fire(&mut core, &env, crate::Timer::Activate);
     assert_eq!(core.tasks.task(DUE).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert!(core.contexts.contains_key(&DUE));
     assert!(!after.is_empty(), "due agent begins its brief");

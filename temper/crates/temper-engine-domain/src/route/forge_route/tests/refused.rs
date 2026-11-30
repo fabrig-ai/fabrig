@@ -1,6 +1,8 @@
 //! A refused forming waits on its train alone (domain/landing-forming.md, 3).
+
 use super::super::{Domain, Env, Limits, forge, landing_route};
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
 use skein_lib::{List, Queue, Wall};
 
 fn advance_window(env: &mut Env<Limits>) {
@@ -141,7 +143,7 @@ fn a_refused_train_restarts_inside_its_stored_window() {
     let saved = saved.expect("the refused episode was saved on its repository");
 
     let (mut restarted, _) = super::train_root(false);
-    restarted.engine.core_mut().counters.deployment.tasks = number;
+    test_access::core_mut(&mut restarted.engine).counters.deployment.tasks = number;
     env.limits.tasks.tasks = open;
     env.limits.forge.queue_window = skein_lib::Duration::from_nanos(1);
     env.wall = Wall::from_nanos(retry.as_nanos().checked_sub(1).expect("inside queue window"));

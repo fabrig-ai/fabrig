@@ -1,9 +1,9 @@
 //! Task records, their projections, and the people entries they update
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::vocabulary::connector_ask;
+use crate::engine::Request;
 use crate::{
-    Core, CoreRecord, Limits, Record, Request, Write,
+    Core, CoreRecord, Limits, Output, Record, Write,
     routing::{children::append_people, view::routes::touch_task},
 };
 use alloc::boxed::Box;
@@ -17,7 +17,7 @@ pub(crate) fn save(
     env: &Env<Limits>,
     record: tasks::Stored,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     crate::routing::settings::dispatch::proposal_saved(core, &record, out);
     if let tasks::Stored::Activity(line) = &record {
@@ -49,7 +49,7 @@ pub(crate) fn save(
         let made =
             archive.kind == tasks::ProposalKind::Batch && archive.choice == people::ProposalChoice::Accepted && by_task;
         if !made {
-            out.push(Request::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(archive)))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(archive))))));
         }
     }
     let record = prepare_record(core, env, record, out);
@@ -58,18 +58,13 @@ pub(crate) fn save(
     touch_record(core, env, &record);
     let waiting = waiting(core, env, &record);
     history(core, env, &record, out);
-    out.push(Request::Write(Write::Save(Record::Tasks(record))));
+    out.push(Output::Port(Request::Write(Write::Save(Record::Tasks(record)))));
     if let Some((source, entries)) = waiting {
         append_people(core, env, people::Event::Waiting { source, entries }, out);
     }
 }
 
-fn prepare_record(
-    core: &mut Core,
-    env: &Env<Limits>,
-    record: tasks::Stored,
-    out: &mut Queue<Request>,
-) -> tasks::Stored {
+fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out: &mut Queue<Output>) -> tasks::Stored {
     match record {
         tasks::Stored::Ended(mut task) => {
             let position = crate::fresh(&mut core.counters, crate::Family::Message)
@@ -120,12 +115,12 @@ fn prepare_record(
                     match proposal.action {
                         tasks::ProposalAction::Effect { connector, .. }
                         | tasks::ProposalAction::ProcedureEffect { connector, .. } => {
-                            out.push(connector_ask(
-                                connector,
+                            out.push(Output::Port(Request::Ask(
+                                contract::Connector(connector),
                                 contract::Ask::Effects(contract::effects::Ask::DropProposal {
                                     proposal: proposal.number,
                                 }),
-                            ));
+                            )));
                         }
                         tasks::ProposalAction::Settings { .. }
                         | tasks::ProposalAction::Batch(_)
@@ -167,7 +162,7 @@ fn task_saved(
     env: &Env<Limits>,
     record: &tasks::Stored,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     if let tasks::Stored::Live(task) | tasks::Stored::Ended(task) = record {
         if let Some(to) = core.conversation_requester(task)
@@ -328,7 +323,7 @@ fn waiting(
     }
 }
 
-fn history(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored, out: &mut Queue<Request>) {
+fn history(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored, out: &mut Queue<Output>) {
     match record {
         tasks::Stored::Hold(row) => crate::effects::projections::history(
             core,
@@ -399,7 +394,7 @@ fn clear_stale_preparation(
     env: &Env<Limits>,
     task: &tasks::TaskRecord,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let stale = match core.contexts.get(&task.number) {
         Some(context) => !crate::routing::run::parts::preparation_current(core, context),

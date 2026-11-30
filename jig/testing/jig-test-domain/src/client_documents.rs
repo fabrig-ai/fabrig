@@ -2,7 +2,7 @@
 use crate::routes::route_engine;
 use crate::{Delivery, Domain, Limits, Work, Write};
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, party};
+use jig_domain_core::engine::party;
 use skein_lib::{Decision, Env, Queue, ReplyTo};
 
 /// Refuse excess public work immediately (jig/docs/design/domain/people/public-reading.md, 5).
@@ -44,11 +44,6 @@ pub(crate) fn public_start(
         ..read
     };
     let mut out = Queue::uncapped();
-    engine::step(
-        &mut domain.engine,
-        &env.with(env.limits.core),
-        In::Party(party::In::PublicRead { reply, read }),
-        &mut out,
-    );
+    domain.step_engine(env, core::Event::Party(party::In::PublicRead { reply, read }), &mut out);
     route_engine(domain, decision, out, work);
 }

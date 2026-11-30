@@ -86,29 +86,36 @@ fn make(
     address: tasks::PersonAddress,
     words: Box<[u8]>,
 ) -> Result<(u64, procedures::Up), FindingRefusal> {
-    let core = domain.engine.core_mut();
     let limits = crate::core_limits(&env.limits);
     let task = match by {
         Filer::Task(task) => task,
         Filer::Party(person) => {
-            return match core.prepare_party_person(&env.with(limits), project, person, address, words, REPORT_BYTES) {
+            return match domain.engine.prepare_party_person(
+                &env.with(limits),
+                project,
+                person,
+                address,
+                words,
+                REPORT_BYTES,
+            ) {
                 Ok(made) => Ok(made),
                 Err(why) => Err(party_refused(why)),
             };
         }
     };
-    let context = core.tasks.delegation(task).ok_or(refused(tasks::Refusal::Tree))?;
-    let seed = core.application_delegate_seed(task).ok_or(refused(tasks::Refusal::Tree))?;
+    let context = domain.engine.task_delegation(task).ok_or(refused(tasks::Refusal::Tree))?;
+    let seed = super::super::seeds::forge_reply(domain, env, procedures::SeedAsk::ApplicationDelegate { task })
+        .ok_or(refused(tasks::Refusal::Tree))?;
     let number = seed.number();
     let spec = tasks::Spec { words, job: None, asks: false, parameters: Box::new([]), inputs: Box::new([]) };
     let made = match seed.person(task, &context, address, spec, tasks::Contract::Report { words: REPORT_BYTES }) {
         Ok(made) => made,
         Err(why) => return Err(refused(why)),
     };
-    if let Err(why) = core.check_make(&limits, &made) {
+    if let Err(why) = domain.engine.core().check_make(&limits, &made) {
         return Err(refused(why));
     }
-    Ok((number, core.bind_seeded_goal(made)))
+    Ok((number, made))
 }
 
 fn person_address(person: Option<u64>) -> Option<tasks::PersonAddress> {

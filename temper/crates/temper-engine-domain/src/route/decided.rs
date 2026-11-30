@@ -37,7 +37,7 @@ pub(crate) fn call(
             call,
         }));
     } else {
-        decide_call(domain, &env.limits, decision, to, key, CallAnswer::Decided { took: None, reach: None });
+        decide_call(domain, env, decision, to, key, CallAnswer::Decided { took: None, reach: None });
     }
 }
 

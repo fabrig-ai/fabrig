@@ -294,6 +294,9 @@ fn bind_documents(domain: &mut Domain, context: &parts::Preparation, plan: &mut 
 /// Missing documents have a kind but no token in the placed brief. Keep their
 /// titles even after Drop, until the preparation hands them over or ends.
 pub(crate) fn retire_document_titles(domain: &mut Domain) {
+    if domain.brief_document_titles.is_empty() {
+        return;
+    }
     let mut stale = List::with_capacity(domain.brief_document_titles.len());
     for (task, _) in &domain.brief_document_titles {
         match domain.engine.core().tasks.task(*task) {

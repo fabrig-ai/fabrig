@@ -1,6 +1,7 @@
 //! A person's projectless task (jig/docs/design/domain/authority.md, 6.1).
 use super::runs::run_choice::{account, granted, host};
 use crate::engine::application;
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract as contract;
 
@@ -64,8 +65,8 @@ fn fixture_with_project(project: bool) -> (Core, Env<Limits>) {
     (core, env)
 }
 
-fn event(seed: PersonSeed, llm: Option<tasks::LlmChoice>) -> Event {
-    Event::Application(application::In::PersonTask {
+fn event(seed: PersonSeed, llm: Option<tasks::LlmChoice>) -> CoreEvent {
+    CoreEvent::Application(application::In::PersonTask {
         seed: Box::new(seed),
         executor: tasks::Executor::Agent { charter: 1 },
         llm,
@@ -471,7 +472,7 @@ fn a_real_projects_new_period_does_not_renew_projectless_money() {
     drop(step(
         &mut core,
         &env,
-        Event::Application(application::In::Period { project: 1, period: 1, budget: CEILING_SPEND, next: None }),
+        CoreEvent::Application(application::In::Period { project: 1, period: 1, budget: CEILING_SPEND, next: None }),
     ));
     assert_eq!(core.period(1), 1, "real project's period opened");
     assert_eq!(core.period(PROJECT), 0);
@@ -489,15 +490,15 @@ fn failures_past_the_tries_hold_without_an_inbox_until_cancelled() {
         let out = step(
             &mut core,
             &env,
-            Event::Tasks(tasks::Event::PreparationCounted {
+            CoreEvent::Tasks(tasks::Event::PreparationCounted {
                 task,
                 class: tasks::Class::Permanent,
                 reason: b"cannot prepare".as_slice().into(),
             }),
         );
         for request in &out {
-            if let Request::Now(now) = request
-                && let Now::Application(application::Out::RestoreRefused) = now.as_ref()
+            if let Output::Port(Request::Now(now)) = request
+                && let Peer::Application(application::Out::RestoreRefused) = now
             {
                 panic!("no recipient is valid for projectless work");
             }
@@ -541,14 +542,14 @@ fn failures_past_the_tries_hold_without_an_inbox_until_cancelled() {
     drop(step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Cancel {
+        CoreEvent::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(Token::new(2)),
             by: tasks::Party::Deployment { project: PROJECT },
             operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
         }),
     ));
     // The unit fixture has no connector roots; supply their settled cleanup.
-    drop(step(&mut core, &env, Event::Tasks(tasks::Event::EffectsSettled { task })));
+    drop(step(&mut core, &env, CoreEvent::Tasks(tasks::Event::EffectsSettled { task })));
     drop(connector_step(&mut core, &env, 1, contract::Up::Effects(contract::effects::Up::Released { task })));
     if let Some(row) = core.tasks.task(task) {
         match row.phase {
@@ -568,7 +569,7 @@ fn ending_summary_keeps_the_core_assigned_result_position() {
     let out = step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Cancel {
+        CoreEvent::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(Token::new(2)),
             by: tasks::Party::Deployment { project: PROJECT },
             operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
@@ -577,10 +578,10 @@ fn ending_summary_keeps_the_core_assigned_result_position() {
     let mut ended = None;
     let mut summary = None;
     for request in &out {
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row))))) = request {
             ended = Some(row);
         }
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Summary(row)))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Summary(row))))) = request {
             summary = Some(row);
         }
     }
@@ -654,4 +655,29 @@ fn run_progress_uses_the_current_chip_observation_and_ends_with_the_run() {
     );
     assert!(!core.run_past_starting(task), "old host observation cannot outlive the run");
     assert!(task_document(&core, &env, task).chip.details.observation.is_none());
+}
+
+#[test]
+fn a_person_seed_exchange_returns_the_same_deployment_pool_seed_or_refusal_in_this_step() {
+    use crate::engine::{self, Class, Engine, Event, Request};
+    use contract::{Ask, Connector, Up, procedures};
+
+    let (mut expected, _) = fixture();
+    let (core, env) = fixture();
+    let mut engine = Engine::from_core(core);
+    let connector = Connector(1);
+    for person in [u64::MAX, PERSON, PERSON] {
+        let request = Token::new(person);
+        let input = Event::Connector(connector, Up::Procedures(procedures::Up::SeedPerson { request, person }));
+        assert_eq!(engine::class(&input), Class::Taken);
+        let mut out = Queue::uncapped();
+        engine::step(&mut engine, &env, input, &mut out);
+        let Some(Request::Ask(source, Ask::Procedures(procedures::Ask::PersonSeeded { request: answered, seed }))) =
+            out.pop()
+        else {
+            panic!("same-step person seed notification")
+        };
+        assert_eq!((source, answered, seed.as_deref()), (connector, request, expected.person_seed(person).as_ref()));
+        assert!(out.is_empty(), "a seed opens no ledger itself");
+    }
 }

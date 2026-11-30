@@ -1,10 +1,10 @@
 //! Restart through the engine ports, with a paged store and a journal release boundary
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
-use super::{Engine, In, Out, SEED, config, engine, environment, fresh_engine};
+use super::{Engine, Event, Request, SEED, config, engine, environment, fresh_engine};
 use crate::engine::Class;
 use crate::{
-    Core, CoreRecord, Counters, Key, Limits, Record, Request,
+    Core, CoreRecord, Counters, Key, Limits, Output, Record,
     documents::StoreCensus,
     effects::resources::Key as ResourceKey,
     engine::{Peer, Resume, application, store},
@@ -33,7 +33,7 @@ impl Store {
         Self { rows: ordered, bound }
     }
 
-    fn load(&self, load: Token, range: store::Range) -> In {
+    fn load(&self, load: Token, range: store::Range) -> Event {
         let store::Range::Start { ranges, after } = range else { panic!("only start pages") };
         // The fake's cursor is the number of rows read in the full walk, including across ranges.
         let mut skip = match after {
@@ -62,7 +62,7 @@ impl Store {
                 items.push(store::Item::Record(row.clone())).expect("room for one page");
             }
         }
-        In::Store(store::In::Loaded {
+        Event::Store(store::In::Loaded {
             load,
             result: store::Answer::Rows(store::Rows::Start { items: items.into_boxed(), next }),
         })
@@ -72,7 +72,7 @@ impl Store {
 struct World {
     engine: Engine,
     env: Env<Limits>,
-    out: Queue<Out>,
+    out: Queue<Request>,
     store: Store,
 }
 
@@ -83,17 +83,17 @@ impl World {
         Self { engine: fresh_engine(&env.limits), env, out: Queue::uncapped(), store: Store::new(rows, bound) }
     }
 
-    fn step(&mut self, input: In) {
+    fn step(&mut self, input: Event) {
         assert!(self.out.is_empty(), "inspect each decision before giving its answer: {:?}", self.out);
         engine::step(&mut self.engine, &self.env, input, &mut self.out);
     }
 
     fn open(&mut self) {
-        self.step(In::Store(store::In::Opened { pending: false }));
+        self.step(Event::Store(store::In::Opened { pending: false }));
     }
 
-    fn startup_settings(output: &Out) -> bool {
-        if let Out::Now(Peer::Application(
+    fn startup_settings(output: &Request) -> bool {
+        if let Request::Now(Peer::Application(
             application::Out::Workers(_) | application::Out::Providers(_) | application::Out::Catalogue { .. },
         )) = output
         {
@@ -110,14 +110,14 @@ impl World {
             drop(self.out.pop());
         }
         let output = self.out.pop();
-        let Some(Out::Now(Peer::Application(application::Out::Start { phase: Some(phase) }))) = output else {
+        let Some(Request::Now(Peer::Application(application::Out::Start { phase: Some(phase) }))) = output else {
             panic!("expected {expected:?}, got {output:?}");
         };
         assert_eq!(phase, expected);
     }
 
     fn load(&mut self) -> (Token, store::Range) {
-        let Some(Out::Held(Peer::Store(store::Out::Load { load, range }))) = self.out.pop() else {
+        let Some(Request::Held(Peer::Store(store::Out::Load { load, range }))) = self.out.pop() else {
             panic!("expected a held store load: {:?}", self.out);
         };
         (load, range)
@@ -130,7 +130,7 @@ impl World {
 
     fn restore(&mut self, expected: Connector) {
         self.phase(Phase::RestoreConnector { connector: expected.0 });
-        let Some(Out::Ask(number, Ask::Lifecycle(lifecycle::Ask::Restore))) = self.out.pop() else {
+        let Some(Request::Ask(number, Ask::Lifecycle(lifecycle::Ask::Restore { .. }))) = self.out.pop() else {
             panic!("unexpected start output")
         };
         assert_eq!(number, expected);
@@ -141,15 +141,15 @@ impl World {
         let mut resume = None;
         while let Some(output) = self.out.pop() {
             match output {
-                Out::Write(_) => {}
-                report @ Out::Now(_) if Self::startup_settings(&report) => {}
-                Out::Held(Peer::Resume(value)) => {
+                Request::Write(_) => {}
+                report @ Request::Now(_) if Self::startup_settings(&report) => {}
+                Request::Held(Peer::Resume(value)) => {
                     assert!(resume.replace(value).is_none());
                     assert!(self.out.is_empty(), "continuation closes the decision");
                 }
-                other @ (Out::Now(_)
-                | Out::Ask(..)
-                | Out::Held(
+                other @ (Request::Now(_)
+                | Request::Ask(..)
+                | Request::Held(
                     Peer::Account(_)
                     | Peer::Application(_)
                     | Peer::Party(_)
@@ -167,7 +167,7 @@ impl World {
 
     fn release(&mut self) {
         let resume = self.continuation();
-        self.step(In::Resume(resume));
+        self.step(Event::Resume(resume));
     }
 
     /// Arrive at the first connector's restore, from an empty store.
@@ -188,7 +188,7 @@ impl World {
         self.phase(Phase::Link);
         let mut held = false;
         for output in &self.out {
-            if let Out::Held(Peer::Resume(_)) = output {
+            if let Request::Held(Peer::Resume(_)) = output {
                 held = true;
             }
         }
@@ -200,37 +200,37 @@ impl World {
 
     fn switch(&mut self) {
         self.phase(Phase::Switch);
-        let Some(Out::Held(Peer::Store(store::Out::Switch))) = self.out.pop() else {
+        let Some(Request::Held(Peer::Store(store::Out::Switch))) = self.out.pop() else {
             panic!("switch is held even with no pending generation")
         };
         assert!(!self.engine.core().start_opened());
-        self.step(In::Store(store::In::Switched));
+        self.step(Event::Store(store::In::Switched));
         self.phase(Phase::Wires);
-        let Some(Out::Write(store::Write::Wires)) = self.out.pop() else { panic!("Wires commits its mark") };
+        let Some(Request::Write(store::Write::Wires)) = self.out.pop() else { panic!("Wires commits its mark") };
         assert!(!self.engine.core().start_opened());
     }
 
     fn opened(&mut self) {
         self.phase(Phase::AdoptRuns);
-        while let Some(Out::Write(_) | Out::Now(Peer::Account(_))) = self.out.iter().next() {
+        while let Some(Request::Write(_) | Request::Now(Peer::Account(_))) = self.out.iter().next() {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);
         for expected in [FIRST, SECOND] {
-            let Some(Out::Ask(number, Ask::Lifecycle(lifecycle::Ask::CatchUp))) = self.out.pop() else {
+            let Some(Request::Ask(number, Ask::Lifecycle(lifecycle::Ask::CatchUp))) = self.out.pop() else {
                 panic!("unexpected start output")
             };
             assert_eq!(number, expected);
         }
-        let Some(Out::Now(Peer::Application(application::Out::Start { phase: None }))) = self.out.pop() else {
+        let Some(Request::Now(Peer::Application(application::Out::Start { phase: None }))) = self.out.pop() else {
             panic!("unexpected start output")
         };
         assert!(self.out.is_empty() && self.engine.core().start_opened());
     }
 }
 
-fn restored(connector: Connector) -> In {
-    In::Connector(connector, Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }))
+fn restored(connector: Connector) -> Event {
+    Event::Connector(connector, Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }))
 }
 
 fn cursor(rows: u32) -> store::Cursor {
@@ -255,8 +255,9 @@ fn live_rows() -> Box<[Record]> {
     let mut first = finish_start(&mut core, &env);
     let mut policy = None;
     for _ in 0..first.len() {
-        if let Some(Request::Write(store::Write::Save(record @ Record::People(people::Stored::Policy { .. })))) =
-            first.pop()
+        if let Some(Output::Port(Request::Write(store::Write::Save(
+            record @ Record::People(people::Stored::Policy { .. }),
+        )))) = first.pop()
         {
             policy = Some(record);
         }
@@ -273,8 +274,8 @@ fn live_rows() -> Box<[Record]> {
     ])
 }
 
-fn census(commit: u64) -> In {
-    In::Store(store::In::Census(Box::new(StoreCensus { commit, since: 1, keyspaces: List::with_capacity(0) })))
+fn census(commit: u64) -> Event {
+    Event::Store(store::In::Census(Box::new(StoreCensus { commit, since: 1, keyspaces: List::with_capacity(0) })))
 }
 
 #[test]
@@ -285,11 +286,11 @@ fn empty_store_opens_through_every_phase() {
     world.page();
     world.switch();
     let resume = world.continuation();
-    world.step(In::Resume(Resume(Token::new(resume.0.raw().checked_add(1).expect("next token")))));
+    world.step(Event::Resume(Resume(Token::new(resume.0.raw().checked_add(1).expect("next token")))));
     assert!(world.out.is_empty() && !world.engine.core().start_opened(), "an unknown continuation opens nothing");
-    world.step(In::Resume(resume));
+    world.step(Event::Resume(resume));
     world.opened();
-    world.step(In::Resume(resume));
+    world.step(Event::Resume(resume));
     assert!(world.out.is_empty(), "a released continuation is not taken twice");
 }
 
@@ -299,11 +300,12 @@ fn header_reports_numbering_in_its_page_decision() {
     world.open();
     world.phase(Phase::LoadCore);
     world.page();
-    let Some(Out::Now(Peer::Application(application::Out::Numbered { commits: COMMITS }))) = world.out.pop() else {
+    let Some(Request::Now(Peer::Application(application::Out::Numbered { commits: COMMITS }))) = world.out.pop() else {
         panic!("unexpected start output")
     };
-    let Some(Out::Held(Peer::Store(store::Out::Load { range: store::Range::Start { after: Some(_), .. }, .. }))) =
-        world.out.pop()
+    let Some(Request::Held(Peer::Store(store::Out::Load {
+        range: store::Range::Start { after: Some(_), .. }, ..
+    }))) = world.out.pop()
     else {
         panic!("unexpected start output")
     };
@@ -323,7 +325,7 @@ fn live_pages_echo_the_cursor_and_restore_the_project_and_task() {
         let input = world.store.load(load, range);
         world.step(input);
         if before.is_none() {
-            let Some(Out::Now(Peer::Application(application::Out::Numbered { .. }))) = world.out.pop() else {
+            let Some(Request::Now(Peer::Application(application::Out::Numbered { .. }))) = world.out.pop() else {
                 panic!("unexpected start output")
             };
         }
@@ -355,7 +357,7 @@ fn sweep_waits_for_each_erase_and_keeps_the_open_wall_time() {
     world.open();
     world.phase(Phase::LoadCore);
     world.page();
-    let Some(Out::Now(Peer::Application(application::Out::Numbered { .. }))) = world.out.pop() else {
+    let Some(Request::Now(Peer::Application(application::Out::Numbered { .. }))) = world.out.pop() else {
         panic!("unexpected start output")
     };
     for _ in 0_u8..3 {
@@ -370,17 +372,17 @@ fn sweep_waits_for_each_erase_and_keeps_the_open_wall_time() {
     // and comes before its held release, never alongside a further load or phase.
     let mut pages = 0_u8;
     for number in [9, 10, 11] {
-        while let Some(Out::Held(Peer::Store(store::Out::Load { .. }))) = world.out.iter().next() {
+        while let Some(Request::Held(Peer::Store(store::Out::Load { .. }))) = world.out.iter().next() {
             world.page();
             pages = pages.checked_add(1).expect("fixture pages");
         }
-        let Some(Out::Write(store::Write::Erase(Key::People(people::Key::SignIn(found))))) = world.out.pop() else {
+        let Some(Request::Write(store::Write::Erase(Key::People(people::Key::SignIn(found))))) = world.out.pop() else {
             panic!("unexpected start output")
         };
         assert_eq!(found, number);
-        let Some(Out::Held(Peer::Resume(resume))) = world.out.pop() else { panic!("each erase holds its release") };
+        let Some(Request::Held(Peer::Resume(resume))) = world.out.pop() else { panic!("each erase holds its release") };
         assert!(world.out.is_empty(), "nothing follows the erase until release");
-        world.step(In::Resume(resume));
+        world.step(Event::Resume(resume));
     }
     assert_eq!(pages, 2, "three expiries span two pages");
     let (load, range) = world.load();
@@ -407,9 +409,9 @@ fn only_the_current_connector_finishes_restore_and_roles_decide_nothing() {
         })
     };
     let key = ResourceKey { project: 1, name: name.clone() };
-    world.step(In::Connector(SECOND, report()));
+    world.step(Event::Connector(SECOND, report()));
     assert!(world.engine.core().resource_roles.get(&key).is_none());
-    world.step(In::Connector(FIRST, report()));
+    world.step(Event::Connector(FIRST, report()));
     assert!(world.out.is_empty(), "restored roles do not decide the reported hold");
     assert_eq!(world.engine.core().resource_roles.get(&key), Some(&resources::ResourceRole::Context));
     world.step(restored(FIRST));
@@ -423,11 +425,11 @@ fn unfit_refuses_once_in_the_owning_connector_phase() {
     let mut world = World::new(Box::new([]), 2);
     world.reach_restore();
     let unfit =
-        |connector| In::Connector(connector, Up::Settings(settings::Up::Unfit { kind: 3, scope: 5, number: 7 }));
+        |connector| Event::Connector(connector, Up::Settings(settings::Up::Unfit { kind: 3, scope: 5, number: 7 }));
     world.step(unfit(SECOND));
     assert!(world.out.is_empty());
     world.step(unfit(FIRST));
-    let Some(Out::Now(Peer::Application(application::Out::Refused {
+    let Some(Request::Now(Peer::Application(application::Out::Refused {
         phase: Phase::RestoreConnector { connector: 1 },
         failure: Failure::Application { kind: 3, scope: 5, number: 7, why: ApplicationWhy::Shape },
     }))) = world.out.pop()
@@ -450,7 +452,7 @@ fn missing_owner_refuses_at_link_once() {
     let (load, _) = world.load();
     let record = Key::People(people::Key::EndedRead { task: 1, party: 1 });
     let target = Key::Tasks(tasks::Key::Ended(1));
-    world.step(In::Store(store::In::Loaded {
+    world.step(Event::Store(store::In::Loaded {
         load,
         result: store::Answer::Rows(store::Rows::Start {
             items: Box::new([store::Item::Missing { record: record.clone(), target: target.clone() }]),
@@ -462,7 +464,7 @@ fn missing_owner_refuses_at_link_once() {
     world.restore(SECOND);
     world.step(restored(SECOND));
     world.phase(Phase::Link);
-    let Some(Out::Now(Peer::Application(application::Out::Refused {
+    let Some(Request::Now(Peer::Application(application::Out::Refused {
         phase: Phase::Link,
         failure: Failure::Link { record: found, linked: Linked::Record(linked) },
     }))) = world.out.pop()
@@ -485,7 +487,7 @@ fn failed_or_wrong_start_page_keeps_its_phase() {
         world.open();
         world.phase(Phase::LoadCore);
         let (load, range) = world.load();
-        world.step(In::Store(store::In::Loaded { load, result }));
+        world.step(Event::Store(store::In::Loaded { load, result }));
         assert!(world.out.is_empty(), "a failed page does not ask or refuse a new phase");
         world.step(world.store.load(load, range));
         assert!(world.out.is_empty());
@@ -500,7 +502,7 @@ fn store_reports_wait_for_adoption_and_then_apply_immediately() {
     world.phase(Phase::LoadCore);
     let (load, range) = world.load();
     for seen in [5, 6] {
-        world.step(In::Store(store::In::Fill { bytes: seen }));
+        world.step(Event::Store(store::In::Fill { bytes: seen }));
         world.step(census(seen));
     }
     assert_eq!(world.engine.core().fill, 0);
@@ -520,7 +522,7 @@ fn store_reports_wait_for_adoption_and_then_apply_immediately() {
     assert_eq!(world.engine.core().fill, 6);
     world.step(census(7));
     assert_eq!(world.engine.core().census.as_ref().expect("latest census applied").commit, 7);
-    world.step(In::Store(store::In::Fill { bytes: 7 }));
+    world.step(Event::Store(store::In::Fill { bytes: 7 }));
     assert_eq!(world.engine.core().fill, 7);
 }
 
@@ -530,8 +532,8 @@ fn stopping_drops_an_outstanding_start_page() {
     world.open();
     world.phase(Phase::LoadCore);
     let (load, range) = world.load();
-    world.step(In::Application(application::In::Stopping));
-    let Some(Out::Held(Peer::Application(application::Out::Drained))) = world.out.pop() else {
+    world.step(Event::Application(application::In::Stopping));
+    let Some(Request::Held(Peer::Application(application::Out::Drained))) = world.out.pop() else {
         panic!("stopping drains")
     };
     world.step(world.store.load(load, range));
@@ -542,12 +544,12 @@ fn stopping_drops_an_outstanding_start_page() {
 #[test]
 fn every_store_input_and_resume_bypass_the_watermark() {
     for input in [
-        In::Store(store::In::Opened { pending: false }),
-        In::Store(store::In::Loaded { load: Token::new(1), result: store::Answer::Failed(store::Failure::Busy) }),
-        In::Store(store::In::Switched),
-        In::Store(store::In::Fill { bytes: 0 }),
+        Event::Store(store::In::Opened { pending: false }),
+        Event::Store(store::In::Loaded { load: Token::new(1), result: store::Answer::Failed(store::Failure::Busy) }),
+        Event::Store(store::In::Switched),
+        Event::Store(store::In::Fill { bytes: 0 }),
         census(1),
-        In::Resume(Resume(Token::new(1))),
+        Event::Resume(Resume(Token::new(1))),
     ] {
         assert_eq!(engine::class(&input), Class::Taken, "{input:?} must be taken when new work waits");
     }

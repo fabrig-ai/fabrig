@@ -221,7 +221,7 @@ fn narrowed_recurring() -> (Core, Limits, u64) {
     step(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-        Event::Tasks(tasks::Event::TickRecurring { task: RECURRING_TASK, period: PERIOD }),
+        CoreEvent::Tasks(tasks::Event::TickRecurring { task: RECURRING_TASK, period: PERIOD }),
     );
     let number = core.tasks.task(RECURRING_TASK).unwrap().recurring.as_ref().unwrap().last_batch[0];
     (core, limits, number)

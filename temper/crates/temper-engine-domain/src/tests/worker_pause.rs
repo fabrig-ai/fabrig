@@ -16,11 +16,11 @@ fn a_held_pause_reaches_the_named_link_with_every_mode() {
         for mode in [PauseMode::Resume, PauseMode::Pause, PauseMode::Drain] {
             let (mut domain, env) = root();
             if connected {
-                use core::engine::{In, host as port};
+                use core::engine::host as port;
                 let _hello = crate::engine::step(
                     &mut domain.engine,
                     &env,
-                    In::Host(
+                    core::Event::Host(
                         port::Channel(channel),
                         port::In::Hello { worker: 0, hello: super::worker_hello(Box::new([])) },
                     ),
@@ -28,16 +28,12 @@ fn a_held_pause_reaches_the_named_link_with_every_mode() {
             }
             let mut change = Decision::decide(&mut domain.journal, &env.limits.journal);
             let mut requests = Queue::uncapped();
-            requests.push(core::Request::Held(Box::new(core::Held::PauseWorker { channel, mode })));
+            requests.push(core::Request::Held(core::engine::Peer::Host(
+                core::engine::host::Channel(channel),
+                core::engine::host::Down::Link(jig_domain_link::LinkDown::Pause { mode }),
+            )));
             crate::tests::route_requests_for_test(&mut domain, &env, &mut change, requests);
-            decision::accept_routed(
-                &mut domain.journal,
-                &mut domain.engine.core_mut().counters,
-                &env.limits.journal,
-                change,
-                false,
-            )
-            .unwrap();
+            crate::tests::accept_test_decision(&mut domain, &env.limits.journal, change, false);
             let mut out = Queue::uncapped();
             decision::resume(&mut domain.journal, &mut out);
             let Some(JournalOutput::Deliver(Delivery::Link {

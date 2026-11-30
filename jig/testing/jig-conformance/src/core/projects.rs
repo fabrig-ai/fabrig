@@ -2,8 +2,7 @@
 //! when their durable answers name the made projects (domain/people/acts.md, 2–3).
 use super::Store;
 use jig_domain_authority as authority;
-use jig_domain_contract::ops::{Actor, Op};
-use jig_domain_core::Event;
+use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core_vocabulary as core;
 use jig_domain_people as people;
 use std::collections::BTreeMap;
@@ -43,9 +42,8 @@ impl Makes {
             }
         }
     }
-    pub(super) fn act(&mut self, event: &Event) {
-        if let Event::Act { act, .. } = event
-            && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
+    pub(super) fn act(&mut self, act: &Act) {
+        if let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
             && let Some(policy) = self.configured.get(policy)
             && let Actor::Deployment { connector, key, .. } = &act.by
         {

@@ -135,57 +135,55 @@ fn random_period_budgets_reset_before_a_standing_template_creates_its_next_batch
             let mut member_authority = authority.clone();
             member_authority.budget.spend = 10 + rng.below(10);
             member_authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-            world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
-                application::In::StartRecurring {
-                    project: 1,
-                    authority,
-                    template: tasks::RecurringTemplate {
-                        key: 1,
-                        overlap: tasks::RecurringOverlap::Skip,
-                        batch: Box::new([tasks::New {
-                            recipe: None,
-                            recipes: None,
-                            symbols: Box::new([]),
-                            charter: None,
-                            charter_scope: tasks::CharterScope::Project,
-                            deadline: jig_domain_tasks::Deadline::Named,
-                            label: 0,
-                            flags: jig_domain_tasks::Flags::PLAIN,
-                            number: 1,
-                            project: 1,
-                            executor: tasks::Executor::Agent { charter: 1 },
-                            llm: None,
-                            spec: tasks::Spec {
-                                job: None,
-                                asks: false,
-                                words: b"period work".as_slice().into(),
-                                parameters: Box::new([]),
-                                inputs: Box::new([]),
-                            },
-                            contract: tasks::Contract::Report { words: 128 },
-                            numbers: tasks::Numbers {
-                                budget: member_authority.budget.spend,
-                                spent: 0,
-                                spent_below: 0,
-                                reserved: 0,
-                            },
-                            authority: member_authority,
-                            funder: tasks::Funder::Period { project: 1, period: 0 },
-                            dependencies: Box::new([]),
-                            holdings: Box::new([]),
-                            wake: tasks::WakePolicy::DEFAULT,
-                            recurring: None,
-                            tracked: None,
-                        }]),
-                    },
+            world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::StartRecurring {
+                project: 1,
+                authority,
+                template: tasks::RecurringTemplate {
+                    key: 1,
+                    overlap: tasks::RecurringOverlap::Skip,
+                    batch: Box::new([tasks::New {
+                        recipe: None,
+                        recipes: None,
+                        symbols: Box::new([]),
+                        charter: None,
+                        charter_scope: tasks::CharterScope::Project,
+                        deadline: jig_domain_tasks::Deadline::Named,
+                        label: 0,
+                        flags: jig_domain_tasks::Flags::PLAIN,
+                        number: 1,
+                        project: 1,
+                        executor: tasks::Executor::Agent { charter: 1 },
+                        llm: None,
+                        spec: tasks::Spec {
+                            job: None,
+                            asks: false,
+                            words: b"period work".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        },
+                        contract: tasks::Contract::Report { words: 128 },
+                        numbers: tasks::Numbers {
+                            budget: member_authority.budget.spend,
+                            spent: 0,
+                            spent_below: 0,
+                            reserved: 0,
+                        },
+                        authority: member_authority,
+                        funder: tasks::Funder::Period { project: 1, period: 0 },
+                        dependencies: Box::new([]),
+                        holdings: Box::new([]),
+                        wake: tasks::WakePolicy::DEFAULT,
+                        recurring: None,
+                        tracked: None,
+                    }]),
                 },
-            )));
+            })));
             let first = world.assignments.last().expect("first batch").0;
             finish(&mut world, first);
             for period in 2..=3 {
                 let count = world.assignments.len();
                 world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-                world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+                world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
                     project: 1,
                     period,
                     budget: 140,
@@ -198,7 +196,7 @@ fn random_period_budgets_reset_before_a_standing_template_creates_its_next_batch
                 assert!(matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))),
                 Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))))
                     if matches!(row.funder, tasks::Funder::Recurring { period: funded, .. } if funded == period)));
-                world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+                world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
                     project: 1,
                     period,
                     budget: 140,
@@ -227,7 +225,7 @@ fn narrowed_policy_case(seed: u64) {
     world.hold_writes = true;
     world.call(1, 9201);
     let proposal = world.propose(2);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(9400)),

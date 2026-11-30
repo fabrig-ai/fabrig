@@ -102,5 +102,5 @@ pub(crate) fn call(
             return;
         }
     };
-    decide_call(domain, &env.limits, decision, to, key, CallAnswer::Finding(Box::new(FindingToolAnswer::Write(reply))));
+    decide_call(domain, env, decision, to, key, CallAnswer::Finding(Box::new(FindingToolAnswer::Write(reply))));
 }

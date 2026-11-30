@@ -1,48 +1,31 @@
 //! Task holders and charter standing at the synchronous root seam.
+
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
     reason = "test assertions format handles and inspect queued news"
 )]
 use super::*;
+use crate::tests::{funded_task, plain_task_batch};
+use jig_domain_core::test_access;
 use skein_lib::{ReplyTo, Token};
 fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label: u32, source: &tasks::TaskRecord) {
     let source = source.clone();
     let mut out = Queue::uncapped();
+    let mut new = funded_task(number, 1, tasks::Executor::Agent { charter }, source.authority);
+    new.label = label;
+    new.spec = source.spec;
+    new.contract = source.contract;
+    new.funder = source.funder;
+    new.tracked = source.tracked;
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1000_u64.checked_add(number).expect("fixture token"))),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: jig_domain_tasks::CharterScope::Project,
-                number,
-                project: 1,
-                label,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter },
-                llm: None,
-                spec: source.spec,
-                contract: source.contract,
-                deadline: tasks::Deadline::Named,
-                authority: source.authority,
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: source.funder,
-                dependencies: Box::default(),
-                holdings: Box::default(),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: source.tracked,
-            }]),
-        },
+        plain_task_batch(
+            ReplyTo::new(Token::new(1000_u64.checked_add(number).expect("fixture token"))),
+            tasks::Party::Deployment { project: 1 },
+            Box::new([new]),
+        ),
         &mut out,
     );
     assert!(domain.engine.core().tasks.task(number).is_some(), "{out:?}");
@@ -79,7 +62,12 @@ fn set_triager(domain: &mut Domain, env: &Env<Limits>, owner: AreaOwner) {
     setting(domain, env, 15, forge::settings::Value::ProjectTriager(forge::settings::ProjectTriager { owner }));
 }
 fn task_event(domain: &mut Domain, env: &Env<Limits>, event: tasks::Event) {
-    tasks::step(&mut domain.engine.core_mut().tasks, &env.with(env.limits.tasks), event, &mut Queue::uncapped());
+    tasks::step(
+        &mut test_access::core_mut(&mut domain.engine).tasks,
+        &env.with(env.limits.tasks),
+        event,
+        &mut Queue::uncapped(),
+    );
 }
 #[test]
 #[expect(clippy::too_many_lines, reason = "one scenario checks ownership, unchanged facts and no news in every state")]
@@ -93,28 +81,25 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
         forge::FindingState::Dropped,
     ] {
         let (mut domain, env, task) = triager();
-        domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-        domain.engine.core_mut().people.start_restore(env.wall);
-        for record in [
-            people::Stored::Person {
-                number: 1,
-                identity: people::Identity { key: forge::user_key(1, 7), login: Box::default(), name: Box::default() },
-            },
-            people::Stored::Roles {
-                project: 1,
-                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-            },
-        ] {
-            people::step(
-                &mut domain.engine.core_mut().people,
-                &env.with(env.limits.people),
-                people::Event::Restore { record },
-                &mut Queue::uncapped(),
-            );
-        }
-        assert!(domain.engine.core_mut().people.start_link());
-        domain.engine.core_mut().people.start_sweep();
-        assert!(domain.engine.core_mut().people.start_complete(&env.with(env.limits.people)));
+        crate::tests::restore_people(
+            &mut domain,
+            &env,
+            [
+                people::Stored::Person {
+                    number: 1,
+                    identity: people::Identity {
+                        key: forge::user_key(1, 7),
+                        login: Box::default(),
+                        name: Box::default(),
+                    },
+                },
+                people::Stored::Roles {
+                    project: 1,
+                    holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+                },
+            ],
+            None,
+        );
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let filing = forge::VerdictFiling {
             project: 1,
@@ -347,7 +332,7 @@ fn task_hand_news_and_charter_standing_use_the_same_decision() {
     );
     let news = queued_news(&domain, 47);
     let news = news.first().unwrap();
-    assert_eq!(news.words.as_ref(), format!("Finding 1/1 is yours: Broken test\nqa, high, area tests\nHanded on by task {task}: your suite\nreproduction").as_bytes());
+    assert_eq!(news.words, format!("Finding 1/1 is yours: Broken test\nqa, high, area tests\nHanded on by task {task}: your suite\nreproduction").as_bytes());
     assert_eq!(domain.forge.finding(1, 1).unwrap().why.as_deref(), Some(b"your suite".as_slice()));
     let findings =
         document(&domain, 1, 1, forge::FindingsFilter::Triage { state: Some(forge::FindingState::New), mine: false });
@@ -421,14 +406,27 @@ fn file_red(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) -> 
     };
     file_finding(domain, env, decision, Filer::Party(1), call)
 }
-fn queued_news(domain: &Domain, task: u64) -> Box<[&tasks::Word]> {
+struct QueuedNews<'a> {
+    kind: tasks::MessageKind,
+    words: &'a [u8],
+}
+
+fn queued_news(domain: &Domain, task: u64) -> Box<[QueuedNews<'_>]> {
     domain
         .work
         .iter()
         .filter_map(|work| {
-            if let Work::Connector(connector, Up::Topics(topics::Up::Notice { task: to, word })) = work {
+            if let Work::Connector(
+                connector,
+                Up::Topics(topics::Up::News { task: to, subscription, topic, class, words }),
+            ) = work
+            {
                 assert_eq!(*connector, Connector(domain.config.forge_connector));
-                return (*to == task).then_some(word);
+                assert_eq!(subscription, topic);
+                return (*to == task).then_some(QueuedNews {
+                    kind: tasks::MessageKind::News { subscription: *subscription, class: *class },
+                    words,
+                });
             }
             None
         })
@@ -448,7 +446,7 @@ fn a_holder_with_one_subscription_slot_left_takes_the_filing_and_news() {
     assert!(subscriptions.iter().any(|row| row.number == subscription.number));
     let news = queued_news(&domain, task);
     assert_eq!(news.len(), 1);
-    assert_eq!(news[0].words.as_ref(), b"Finding 1/1 is yours: Red\nred, high, no area\n");
+    assert_eq!(news[0].words, b"Finding 1/1 is yours: Red\nred, high, no area\n");
     assert_eq!(
         news[0].kind,
         tasks::MessageKind::News { subscription: subscription.number, class: tasks::NewsClass::Wakes }
@@ -576,7 +574,7 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
     let news = queued_news(&domain, source);
     assert_eq!(news.len(), 1);
     assert_eq!(
-        news[0].words.as_ref(),
+        news[0].words,
         b"Finding 1/1 is yours: Red\nred, high, area tests\nBack: goal 40 was cancelled\nreproduce"
     );
 }
@@ -584,10 +582,7 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
 #[test]
 fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes_nothing() {
     use jig_domain_contract::{Up, procedures};
-    use jig_domain_core::{
-        Record, Write,
-        engine::{In, Out},
-    };
+    use jig_domain_core::{Record, Write};
     let (mut domain, env, task) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
     let created = domain.engine.core().tasks.task(task).unwrap().created_at;
     let until = skein_lib::Wall::from_nanos(created.as_nanos().checked_add(7_200_000_000_000).unwrap());
@@ -607,17 +602,17 @@ fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes
     assert_eq!(operation.task, task);
     assert_eq!(operation.reason.as_ref(), b"past its repair deadline of 2 hours");
     let reason = operation.reason.clone();
-    let out = crate::engine::step(&mut domain.engine, &env, In::Connector(connector, up));
+    let out = crate::engine::step(&mut domain.engine, &env, jig_domain_core::Event::Connector(connector, up));
     let mut written = 0_u32;
     for request in &out {
-        if let Out::Write(Write::Save(Record::Tasks(_))) = request {
+        if let jig_domain_core::Request::Write(Write::Save(Record::Tasks(_))) = request {
             written += 1;
         }
     }
     assert!(written > 0);
     let mut refused = Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Fail { reply_to: ReplyTo::new(Token::new(902)), by, operation: tasks::Fail { task, reason } },
         &mut refused,

@@ -838,7 +838,7 @@ pub enum Event {
     },
     /// A page of the connector's own records, with the next key in its live range.
     RestoredPage {
-        rows: Box<[RestoreRow]>,
+        rows: Box<[Record]>,
         after: Option<Box<[u8]>>,
     },
     /// The connector's system reported a change.
@@ -914,13 +914,6 @@ impl Event {
             | Self::Restore { .. } => Some(false),
         }
     }
-}
-
-/// A live record and the core subscription numbers that refer to it, if any.
-#[derive(Debug)]
-pub struct RestoreRow {
-    pub record: Record,
-    pub interests: Box<[u64]>,
 }
 
 /// A named resource's role and hold for the core's use.

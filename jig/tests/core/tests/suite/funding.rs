@@ -101,13 +101,13 @@ fn a_role_raise_after_reserved_cuts_and_chat_end_answers_and_allows_a_later_act(
 fn two_projects_with_different_spends_fund_their_own_periods() {
     let (config, limits) = two_projects(601);
     let mut world = World::new(Setup { seed: 601, configuration: Some(config), limits, ..Setup::default() });
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 800,
         next: None,
     })));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 2,
         period: 9,
         budget: 600,
@@ -185,7 +185,7 @@ fn a_whole_role_edit_resizes_the_open_pool_and_the_next() {
         ),
     );
     assert_eq!(ledger(&world, initial).numbers.budget, 175);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 1000,

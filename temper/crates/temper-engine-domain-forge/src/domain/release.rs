@@ -322,6 +322,7 @@ fn outputs(
             | Request::ApplicationPart { .. }
             | Request::ApplicationDone { .. }
             | Request::ApplicationAgain { .. }
+            | Request::FollowAnswer { .. }
             | Request::StepDependents { .. }
             | Request::CloserChecked { .. }
             | Request::WakeProcedure { .. }

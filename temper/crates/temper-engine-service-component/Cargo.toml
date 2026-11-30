@@ -60,6 +60,7 @@ temper-protocol-worker-wire.workspace = true
 temper-service-core.workspace = true
 
 [dev-dependencies]
+temper-engine-domain = { workspace = true, features = ["test-access"] }
 skein-codegen.workspace = true
 temper-config-shell.workspace = true
 serde_json.workspace = true

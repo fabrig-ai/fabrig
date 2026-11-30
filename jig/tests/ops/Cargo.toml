@@ -26,7 +26,7 @@ skein-ui.workspace = true
 jig-ops-domain.workspace = true
 jig-conformance.workspace = true
 jig-core-kit.workspace = true
-jig-domain-core.workspace = true
+jig-domain-core = { workspace = true, features = ["test-access"] }
 jig-domain-contract.workspace = true
 jig-domain-authority.workspace = true
 jig-domain-tasks.workspace = true

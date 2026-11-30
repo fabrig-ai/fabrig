@@ -16,20 +16,22 @@ use jig_test_system::Fault;
 use skein_lib::{Duration, Token};
 
 fn hello(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting,
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting,
+            },
         },
-    })));
+    )));
 }
 
 fn account(world: &mut World) {
@@ -37,7 +39,7 @@ fn account(world: &mut World) {
 }
 
 fn grant_account(world: &mut World, account: u32, generation: u64) {
-    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::Event::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account,
@@ -209,7 +211,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     };
     let revision = row.revisions.hold;
     let sign_in = world.sign_in.expect("restored sign-in");
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7001)), sign_in, key: [80; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -228,7 +230,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     let made = world.systems[0].observed().iter().filter(|row| row.applied).count();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let answers = world.people_answers.len();
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7002)), sign_in, key: [81; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -312,7 +314,7 @@ fn a_limited_source_keeps_its_reset_across_a_restart() {
     account(&mut world);
     let (now, wall) = world.clocks();
     let reset = now.saturating_add(Duration::from_secs(300));
-    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Limited {
+    world.send(root::Event::Engine(core::Event::Account(jig_domain_accounts::Event::Limited {
         account: 1,
         reset: Some(reset),
     })));
@@ -483,7 +485,10 @@ fn stop_with_late_words(world: &mut World, expected: usize, name: &str) {
         },
     });
     assert_eq!(world.host_answers.len(), answers, "{name}: interrupted relay answer dropped");
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Lost,
+    )));
     assert_eq!(world.store.applied, commits, "{name}: late host words commit nothing");
 }
 
@@ -830,7 +835,10 @@ fn a_generation_renewed_while_the_assignment_is_held_reaches_the_attempt_after_i
 fn a_generation_renewed_before_a_waiting_chat_is_placed_reaches_its_host() {
     let mut world = World::new(Setup { seed: 165, ..Setup::default() });
     world.park_for_message(0);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Lost,
+    )));
     world.say(99);
     grant_account(&mut world, 1, 2);
     hello(&mut world, Box::new([]));
@@ -933,7 +941,7 @@ fn held_restart_world(seed: u64) -> World {
 }
 
 fn say_restart(world: &mut World) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Settling)));
     world.stop();
 }
 
@@ -976,7 +984,7 @@ fn only_a_settled_stop_with_outliving_workers_and_a_wait_says_restart() {
         setup.limits.core.fleet.restart_wait = Duration::from_secs(wait);
         let mut world = World::new(setup);
         if settled {
-            world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
+            world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Settling)));
         }
         world.stop();
         assert_eq!(restart_header(&world).restart_wait_ms, None);
@@ -1083,10 +1091,10 @@ fn a_discharge_after_this_stop_kept_its_word_clears_nothing() {
     );
     say_restart(&mut world);
     let commit = world.store.applied;
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Logins {
-        channel: Token::new(7),
-        logins: Box::new([]),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Logins { logins: Box::new([]) }),
+    )));
     assert_eq!(world.store.applied, commit, "an old discharge makes no decision");
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000));
 }

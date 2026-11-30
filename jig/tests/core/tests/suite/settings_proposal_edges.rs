@@ -51,9 +51,9 @@ fn charter_item(words: &[u8]) -> s::Item {
 }
 
 fn proposal_event(sign_in: u64, key: u8, against: u32, items: Box<[s::Item]>) -> root::Event {
-    root::Event::CoreForTest({
+    root::Event::Engine({
         let change = Box::new(s::Proposed { against, items, reason: b"QA proposal".as_slice().into() });
-        core::Event::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(30_000 + u64::from(key))),
@@ -72,7 +72,7 @@ fn proposal_event(sign_in: u64, key: u8, against: u32, items: Box<[s::Item]>) ->
             )),
             carrying: Some(core::Carrying::Proposed(change)),
             models: Box::new([]),
-        }
+        })
     })
 }
 
@@ -115,9 +115,9 @@ fn proposal_document(world: &mut World, sign_in: u64, proposer: u64, proposal: u
 }
 
 fn change(world: &mut World, sign_in: u64, key: u8, against: u32, items: Box<[s::Item]>) {
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change = Box::new(s::Change { against, items, running: people::Running::Stays });
-        core::Event::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(31_000 + u64::from(key))),
@@ -133,7 +133,7 @@ fn change(world: &mut World, sign_in: u64, key: u8, against: u32, items: Box<[s:
             )),
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
-        }
+        })
     }));
 }
 
@@ -629,17 +629,18 @@ fn losing_ownership_refuses_acceptance_and_keeps_the_proposal() {
             root::Record::Core(_) | root::Record::Connector { .. } => None,
         })
         .expect("durable proposer");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: DEPLOYMENT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: DEPLOYMENT, holdings: Box::new([]) },
+    )));
     decide(&mut world, owner, 124, proposer, number, people::ProposalDecision::Accept);
     assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Refused(_)))));
     assert!(matches!(proposal_state(&world, number), tasks::PersonProposalState::Pending { .. }));
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: DEPLOYMENT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
+        },
+    )));
     decide(&mut world, owner, 125, proposer, number, people::ProposalDecision::Accept);
     assert_eq!(settings_document(&mut world, owner).newest, 2);
 }
@@ -648,10 +649,9 @@ fn losing_ownership_refuses_acceptance_and_keeps_the_proposal() {
 fn a_proposal_without_an_owner_is_refused_at_admission() {
     let mut world = world();
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: DEPLOYMENT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: DEPLOYMENT, holdings: Box::new([]) },
+    )));
     world.send(proposal_event(owner, 126, 1, Box::new([charter_item(b"nobody can accept")])));
     assert!(matches!(
         world.people_answers.last(),
@@ -784,10 +784,12 @@ fn a_party_without_any_role_cannot_propose_settings() {
     let mut world = world();
     let owner = world.sign_in.expect("owner sign-in");
     let outsider = fixtures::second_party(&mut world, b"outsider", people::Role::Observer);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
+        },
+    )));
     world.send(proposal_event(outsider, 136, 1, Box::new([charter_item(b"unauthorized suggestion")])));
     assert!(matches!(
         world.people_answers.last(),
@@ -808,7 +810,7 @@ fn acceptance_moves_work_created_after_a_real_first_start() {
         boot: jig_core_world::world::Boot::Empty,
         ..Setup::default()
     });
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 1000,

@@ -64,8 +64,7 @@ impl Referee {
                 }
             }
         }
-        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead { reply, read })) = event
-        {
+        if let root::Event::Engine(core::Event::Party(core::engine::party::In::PublicRead { reply, read })) = event {
             self.public_step = true;
             let pending = Admission {
                 read: *read,
@@ -355,10 +354,7 @@ impl crate::world::World {
     pub fn public_rule_input(&mut self, event: &mut root::Event) {
         let limits = self.env().limits;
         if !self.public_referee.observing
-            && !matches!(
-                event,
-                root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead { .. }))
-            )
+            && !matches!(event, root::Event::Engine(core::Event::Party(core::engine::party::In::PublicRead { .. })))
         {
             return;
         }

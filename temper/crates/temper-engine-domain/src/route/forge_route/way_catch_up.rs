@@ -71,7 +71,7 @@ fn is_catch_up(domain: &Domain, row: &tasks::TaskRecord) -> bool {
 }
 
 fn target(domain: &Domain, env: &Env<Limits>, name: forge::Name) -> Option<Target> {
-    if domain.engine.core().stopping() {
+    if domain.stopping {
         return None;
     }
     for (_, pending) in &domain.catch_up_making {
@@ -149,12 +149,16 @@ pub(super) fn answered(domain: &mut Domain, env: &Env<Limits>, reading: Reading,
     }
     // Remember the attempt even if refused. Neither an ending nor a restart retries this tip.
     domain.work.push(Work::Forge(forge::Event::WayCaughtUp { name: target.name.clone(), task: target.holder, commit }));
-    let (number, event) = match make(domain, env, &target, commit) {
-        Ok(make) => make,
+    let context = match prepare(domain, &target) {
+        Ok(context) => context,
         Err(why) => return refused(domain, &target, why),
     };
-    domain.catch_up_making.insert(number, target).expect("one admission per catch-up");
-    crate::route::forge_procedure(domain, event);
+    super::super::seeds::forge(
+        domain,
+        env,
+        procedures::SeedAsk::Repair { project: context.project },
+        super::SeedDraft::CatchUp { target, commit, context },
+    );
 }
 
 pub(crate) fn make_refused(domain: &mut Domain, env: &Env<Limits>, number: u64, why: &tasks::Problem) {
@@ -165,12 +169,7 @@ pub(crate) fn make_refused(domain: &mut Domain, env: &Env<Limits>, number: u64, 
     }
 }
 
-fn make(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    target: &Target,
-    commit: Commit,
-) -> Result<(u64, procedures::Up), &'static [u8]> {
+fn prepare(domain: &Domain, target: &Target) -> Result<procedures::DelegationContext, &'static [u8]> {
     if domain.config.merge_kind.is_none() {
         return Err(b"the engine declares no merge job kind");
     }
@@ -185,7 +184,42 @@ fn make(
     if context.authority.delegation.depth <= 1 {
         return Err(b"delegation depth");
     }
-    let seed = domain.engine.core_mut().repair_seed(context.project).ok_or(b"no repair spend available".as_slice())?;
+    Ok(context)
+}
+
+pub(super) fn seeded(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    target: Target,
+    commit: Commit,
+    context: &procedures::DelegationContext,
+    seed: Option<Box<procedures::RepairSeed>>,
+) -> bool {
+    let Some(seed) = seed else {
+        refused(domain, &target, b"no repair spend available");
+        return false;
+    };
+    let number = seed.number();
+    let event = match make(domain, env, &target, commit, context, *seed) {
+        Ok(event) => event,
+        Err(why) => {
+            refused(domain, &target, why);
+            return false;
+        }
+    };
+    domain.catch_up_making.insert(number, target).expect("one admission per catch-up");
+    crate::route::forge_procedure(domain, event);
+    true
+}
+
+fn make(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    target: &Target,
+    commit: Commit,
+    context: &procedures::DelegationContext,
+    seed: procedures::RepairSeed,
+) -> Result<procedures::Up, &'static [u8]> {
     let number = seed.number();
     let connector = domain.config.forge_connector;
     let holder = domain.tasks().task(target.holder).expect("catch-up's live holder");
@@ -217,7 +251,7 @@ fn make(
     super::change_plan::add_change_options(&mut parameters, &change).or(Err(spec))?;
     let mut event = match seed.delegate(
         target.holder,
-        &context,
+        context,
         connector,
         super::CHANGE_CODE,
         tasks::Spec {
@@ -234,7 +268,9 @@ fn make(
     };
     let batch = match &mut event {
         procedures::Up::MakeApplicationDelegate { batch, .. } => batch,
-        procedures::Up::Make { .. }
+        procedures::Up::Seed { .. }
+        | procedures::Up::SeedPerson { .. }
+        | procedures::Up::Make { .. }
         | procedures::Up::Step { .. }
         | procedures::Up::Waits { .. }
         | procedures::Up::Wake { .. }
@@ -259,7 +295,7 @@ fn make(
         return Err(b"change holdings do not fit");
     };
     child.holdings = holdings;
-    Ok((number, event))
+    Ok(event)
 }
 
 fn refused(domain: &mut Domain, target: &Target, why: &[u8]) {

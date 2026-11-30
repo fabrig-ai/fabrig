@@ -1,53 +1,46 @@
 //! `PersonFact` admission and durability (temper/docs/design/domain/forge/attention.md, 1).
-use super::resume_fixture::{
-    ATTENTION_PARTY, assert_attention_role_refused, attention_request, attention_root, settle_attention,
-};
+use super::attention_fixture::{PARTY, REPLY, act, assert_role_refused, settle, signed_in};
 use crate::{
     Application, ApplicationAnswer, Delivery, Domain, Event, Limits, PartyRequest, Request, StoreInput, StoreRequest,
 };
+use alloc::boxed::Box;
 use jig_domain_people as people;
-use skein_lib::{Env, Queue, ReplyTo, Token};
+use skein_lib::{Env, Queue, ReplyTo};
 use temper_engine_domain_forge as forge;
 
-const REPLY: Token = Token::new(90);
-
 fn dismiss(project: u32) -> Event {
-    attention_request(
-        people::ApplicationScope::Project(1),
-        REPLY,
-        Application::Dismiss { what: forge::PersonFact::ToBegin { project } },
-    )
+    act(people::ApplicationScope::Project(1), Application::Dismiss { what: forge::PersonFact::ToBegin { project } })
 }
 
 fn refused(domain: &mut Domain, env: &Env<Limits>, project: u32) {
     crate::try_step(domain, env, dismiss(project)).unwrap();
-    assert_attention_role_refused(domain, env, REPLY);
-    assert!(domain.forge.dismissals(ATTENTION_PARTY).is_empty());
+    assert_role_refused(domain, env);
+    assert!(domain.forge.dismissals(PARTY).is_empty());
     assert!(domain.application.is_none());
 }
 #[test]
 fn a_dismissal_is_of_the_project_it_names() {
-    let (mut domain, env) = attention_root(Some(people::Role::Observer), false);
-    assert_eq!(domain.engine.core().people.role(ATTENTION_PARTY, 1), Some(people::Role::Observer));
-    assert_eq!(domain.engine.core().people.role(ATTENTION_PARTY, 2), None);
+    let (mut domain, env) = signed_in(Some(people::Role::Observer), false);
+    assert_eq!(domain.engine.core().people.role(PARTY, 1), Some(people::Role::Observer));
+    assert_eq!(domain.engine.core().people.role(PARTY, 2), None);
     refused(&mut domain, &env, 2);
 }
 #[test]
 fn a_party_with_no_role_is_refused_before_the_connector() {
-    let (mut domain, env) = attention_root(None, false);
+    let (mut domain, env) = signed_in(None, false);
     refused(&mut domain, &env, 1);
 }
 #[test]
 fn a_project_being_deleted_refuses_a_dismissal() {
-    let (mut domain, env) = attention_root(Some(people::Role::Observer), true);
+    let (mut domain, env) = signed_in(Some(people::Role::Observer), true);
     assert!(domain.engine.core().people.deletions().contains_key(&1));
     refused(&mut domain, &env, 1);
 }
 #[test]
 fn a_dismissal_is_answered_only_once_its_row_is_durable() {
-    let (mut domain, env) = attention_root(Some(people::Role::Observer), false);
+    let (mut domain, env) = signed_in(Some(people::Role::Observer), false);
     crate::try_step(&mut domain, &env, dismiss(1)).unwrap();
-    let row = forge::Stored::Dismissed { party: ATTENTION_PARTY, what: forge::PersonFact::ToBegin { project: 1 } };
+    let row = forge::Stored::Dismissed { party: PARTY, what: forge::PersonFact::ToBegin { project: 1 } };
     let mut out = Queue::uncapped();
     let mut commit = None;
     for _ in 0_u32..8 {
@@ -63,16 +56,16 @@ fn a_dismissal_is_answered_only_once_its_row_is_durable() {
     let number = commit.expect("dismissal commit issued");
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 0 })).unwrap();
     assert_eq!(
-        settle_attention(&mut domain, &env).as_ref(),
+        settle(&mut domain, &env).as_ref(),
         [Request::Party(PartyRequest::Deliver(Delivery::Application {
             to: ReplyTo::new(REPLY),
             outcome: Some(ApplicationAnswer::Dismiss(forge::DismissAnswer::Dismissed)),
         })),]
     );
-    assert_eq!(domain.forge.dismissals(ATTENTION_PARTY).as_ref(), [forge::PersonFact::ToBegin { project: 1 }]);
+    assert_eq!(domain.forge.dismissals(PARTY).as_ref(), [forge::PersonFact::ToBegin { project: 1 }]);
     crate::try_step(&mut domain, &env, dismiss(1)).unwrap();
     assert_eq!(
-        settle_attention(&mut domain, &env).as_ref(),
+        settle(&mut domain, &env).as_ref(),
         [Request::Party(PartyRequest::Deliver(Delivery::Application {
             to: ReplyTo::new(REPLY),
             outcome: Some(ApplicationAnswer::Dismiss(forge::DismissAnswer::Dismissed)),

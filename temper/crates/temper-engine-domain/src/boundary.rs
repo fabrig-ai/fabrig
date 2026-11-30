@@ -41,7 +41,7 @@ pub(crate) enum Work {
         decoded: Option<Box<crate::wire::Ask>>,
     },
     EngineResume(jig_domain_core::engine::Resume),
-    Engine(jig_domain_core::engine::In),
+    Engine(jig_domain_core::Event),
     JigCall {
         channel: Token,
         call: Box<jig_domain_core::engine::host::Call>,

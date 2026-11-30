@@ -1,6 +1,6 @@
 //! Application-made goals use their requester's money and identity (domain/authority.md, 6.3).
 use super::*;
-use crate::engine::{self, Class, Engine, In, Out, Peer, application};
+use crate::engine::{self, Class, Engine, Event, Peer, Request, application};
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const DECLARED: Connector = Connector(1);
@@ -62,8 +62,8 @@ fn goal(context: &tasks::DelegationContext, budget: u64) -> connector::SeededGoa
     }
 }
 
-fn make_goal(engine: &mut Engine, env: &Env<Limits>, make: procedures::Up) -> Queue<Out> {
-    let input = In::Connector(DECLARED, contract::Up::Procedures(make));
+fn make_goal(engine: &mut Engine, env: &Env<Limits>, make: procedures::Up) -> Queue<Request> {
+    let input = Event::Connector(DECLARED, contract::Up::Procedures(make));
     assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
@@ -90,13 +90,13 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     authority.budget.spend = BUDGET;
     authority.delegation.depth = 3;
     let event = seed.goal(TASK, &context, asked).expect("goal fits its requester");
-    let procedures::Up::Make { creator, ref batch, .. } = event else { panic!("one making") };
+    let procedures::Up::Make { creator, reply: None, ref batch, .. } = event else { panic!("one seeded making") };
     assert_eq!(creator, tasks::Party::Task(TASK));
     assert_eq!(batch.len(), 1);
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     for request in &make_goal(&mut engine, &env, event) {
-        if let Out::Now(Peer::Application(application::Out::RequestRefused { problem, .. })) = request {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { problem, .. })) = request {
             panic!("goal refused: {problem:?}");
         }
     }
@@ -153,7 +153,10 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     let number = seed.number();
     let mut asked = goal(&context, BUDGET);
     asked.authority.models = tasks::Models::NONE;
-    let made = seed.goal(TASK, &context, asked).expect("seeded goal fixture");
+    let mut made = seed.goal(TASK, &context, asked).expect("seeded goal fixture");
+    // An ordinary Make still reports its refusal to its named reply.
+    let procedures::Up::Make { reply, .. } = &mut made else { panic!("one making") };
+    *reply = Some(ReplyTo::new(Token::new(number)));
     let why = tasks::Refusal::Llm { model: 0, why: tasks::LlmFault::Authority };
     assert_eq!(core.check_make(&limits, &made), Err(why));
     assert_eq!(core.tasks.task(TASK), Some(&before));
@@ -163,7 +166,7 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     let out = make_goal(&mut engine, &env, made);
     let mut refused = false;
     for output in &out {
-        if let Out::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
             assert_eq!((*request, &problem.why), (Token::new(number), &why));
             refused = true;
         }
@@ -278,7 +281,6 @@ fn a_seeded_person_task_uses_the_callers_tree_and_needs_its_persons_role() {
         assert_eq!(exhausted.person(TASK, &context, person, question_spec(), contract), Err(tasks::Refusal::Tree));
         if permits {
             assert_eq!(core.check_make(&limits, &made), Ok(()));
-            let made = core.bind_seeded_goal(made);
             let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
             let mut engine = Engine::from_core(core);
             make_goal(&mut engine, &env, made);
@@ -322,4 +324,79 @@ fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
     assert_eq!(row.numbers.budget, 0);
     assert!(engine.core().tasks.funding(pool).is_some());
     assert!(engine.core().tasks.funding(period).is_some());
+}
+
+#[test]
+fn a_seed_exchange_returns_the_same_project_seed_without_advancing_other_work() {
+    use procedures::SeedAsk;
+    let (mut expected, _) = fixture();
+    let (core, limits) = fixture();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut engine = Engine::from_core(core);
+    let funded = [
+        (SeedAsk::Repair { project: 1 }, expected.repair_seed(1)),
+        (SeedAsk::Procedure { project: 1 }, expected.procedure_seed(1)),
+        (SeedAsk::RepairOrProcedure { project: 1 }, expected.repair_seed(1)),
+        (SeedAsk::Procedure { project: u32::MAX }, None),
+    ];
+    for (index, (ask, seed)) in funded.into_iter().enumerate() {
+        let request = Token::new(42 + u64::try_from(index).expect("table index"));
+        assert_engine_seed(&mut engine, &env, request, ask, seed.as_ref());
+    }
+    assert_eq!(engine.core().counters.deployment, expected.counters.deployment, "unused seeds still take numbers");
+
+    for core in [&mut expected, (&mut engine.core)] {
+        send_task(
+            core,
+            &limits,
+            tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(1)), project: 1, period: 3, budget: 0 },
+        );
+    }
+    assert!(expected.repair_seed(1).is_none(), "the new period cannot fund a repair");
+    let procedure = expected.procedure_seed(1).expect("a procedure needs no spend");
+    assert_engine_seed(&mut engine, &env, Token::new(46), SeedAsk::RepairOrProcedure { project: 1 }, Some(&procedure));
+}
+
+fn assert_engine_seed(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    request: Token,
+    ask: procedures::SeedAsk,
+    expected: Option<&procedures::RepairSeed>,
+) {
+    let input = Event::Connector(DECLARED, contract::Up::Procedures(procedures::Up::Seed { request, ask }));
+    assert_eq!(engine::class(&input), Class::Taken);
+    let mut out = Queue::uncapped();
+    engine::step(engine, env, input, &mut out);
+    assert!(out.len() == 1, "the single reply leaves in this step: {out:?}");
+    let Some(Request::Ask(connector, contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) =
+        out.pop()
+    else {
+        panic!("seed notification")
+    };
+    assert_eq!((connector, answered, seed.as_deref()), (DECLARED, request, expected));
+}
+
+#[test]
+fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() {
+    let (mut core, limits) = fixture();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let context = core.tasks.delegation(TASK).expect("live requester");
+    let seed = core.repair_seed(1).expect("funded repair");
+    let number = seed.number();
+    let mut bad = goal(&context, BUDGET);
+    bad.authority.models = tasks::Models::NONE;
+    let make = seed.goal(TASK, &context, bad).expect("the goal fits before admission");
+    let mut engine = Engine::from_core(core);
+    let out = make_goal(&mut engine, &env, make);
+    assert!(engine.core().tasks.task(number).is_none(), "admission refused the model");
+    let mut refused = false;
+    for output in &out {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
+            assert_ne!(*request, Token::new(number), "the refusal names an internal admission, not the seed");
+            assert_eq!(problem.why, tasks::Refusal::Llm { model: 0, why: tasks::LlmFault::Authority });
+            refused = true;
+        }
+    }
+    assert!(refused, "the seeded goal has an admission reply: {out:?}");
 }

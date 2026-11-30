@@ -151,7 +151,7 @@ fn start(world: &mut World, index: usize) {
     let mut child = standing.clone();
     child.budget.spend = 40;
     child.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Engine(core::engine::In::Application(application::In::StartRecurring {
+    world.send(root::Event::Engine(core::Event::Application(application::In::StartRecurring {
         project: 1,
         authority: standing,
         template: tasks::RecurringTemplate {

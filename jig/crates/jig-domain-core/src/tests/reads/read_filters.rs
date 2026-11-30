@@ -1,3 +1,4 @@
+use crate::engine::Peer;
 use crate::engine::store as engine_store;
 use crate::tests::*;
 
@@ -30,7 +31,7 @@ fn scoped_note_search_pages_preserve_filtered_positions_and_whole_query_identity
     let (mut core, mut limits) = watch_core();
     limits.documents.rows = 2;
     let scope = notes::Scope::Goal { project: 1, goal: 1 };
-    let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
+    let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
         read_start(&mut core, &limits, 10, scoped(scope.clone(), Some(b"warm"), None))
     else {
         panic!("notes load")
@@ -60,13 +61,13 @@ fn scoped_note_search_pages_preserve_filtered_positions_and_whole_query_identity
         scoped(scope.clone(), Some(b"other"), first.next.clone()),
         scoped(notes::Scope::Project { project: 1 }, Some(b"warm"), first.next.clone()),
     ] {
-        let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(&mut core, &limits, 10, changed)
+        let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(&mut core, &limits, 10, changed)
         else {
             panic!("mismatched cursor refused")
         };
         assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
     }
-    let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
+    let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
         read_start(&mut core, &limits, 10, scoped(scope.clone(), Some(b"warm"), first.next))
     else {
         panic!("next page")
@@ -109,7 +110,7 @@ fn resource_note_scope_preserves_literal_segments_and_exact_or_open_end() {
             last: notes::Last::Open(Box::new(*b"b")),
         },
     };
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, 10, scoped(scope.clone(), None, None))
     else {
         panic!("resource scope")
@@ -149,14 +150,14 @@ fn scoped_note_reads_bound_the_query_before_retaining_it_and_recheck_the_role() 
         pattern: notes::Pattern { segments: too_many_segments.into_boxed(), last: notes::Last::Exact(Box::new([])) },
     };
     for read in [scoped(notes::Scope::Project { project: 1 }, Some(&too_long), None), scoped(too_many, None, None)] {
-        let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(&mut core, &limits, 10, read)
+        let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(&mut core, &limits, 10, read)
         else {
             panic!("oversized query refused")
         };
         assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
         assert!(core.loads.is_empty());
     }
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, 10, scoped(notes::Scope::Deployment, None, None))
     else {
         panic!("deployment role admits")
@@ -275,7 +276,7 @@ fn each_inbox_kind_selects_its_owner_objects_and_the_cursor_keeps_that_kind() {
                     from,
                 },
             );
-            let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) = held
+            let Peer::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) = held
             else {
                 assert!(group.updates(), "needs never load a store page");
                 break;
@@ -315,7 +316,7 @@ fn stored_inbox_kind_filter_keeps_an_empty_page_cursor_and_refuses_a_different_k
     let position = crate::reads::row_key(&row).unwrap();
     let filter = crate::reads::Filter { project: Some(1), goal: None };
     let scope = crate::reads::Scope::Inbox { group: crate::reads::Group::Replies, filter };
-    let Held::Store(engine_store::Out::Load { load, .. }) = read_start(
+    let Peer::Store(engine_store::Out::Load { load, .. }) = read_start(
         &mut core,
         &limits,
         10,
@@ -338,7 +339,7 @@ fn stored_inbox_kind_filter_keeps_an_empty_page_cursor_and_refuses_a_different_k
     };
     assert!(first.rows.is_empty());
     core.reclaim();
-    let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(
+    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(
         &mut core,
         &limits,
         10,
@@ -347,7 +348,7 @@ fn stored_inbox_kind_filter_keeps_an_empty_page_cursor_and_refuses_a_different_k
         panic!("different query refused")
     };
     assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
-    let Held::Store(engine_store::Out::Load { range: engine_store::Range::Read(range), .. }) = read_start(
+    let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Read(range), .. }) = read_start(
         &mut core,
         &limits,
         10,
@@ -363,7 +364,7 @@ fn a_read_before_the_people_child_is_ready_stays_unknown() {
     let (mut core, limits) = watch_core();
     core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
-    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
         read_start(&mut core, &limits, 10, crate::reads::Read::Frame)
     else {
         panic!("read refused before people restore")

@@ -93,6 +93,21 @@ macro_rules! journal_fixture {
                 if journal.inner.stopped() { None } else { fresh_number(&mut journal.counters, family) }
             }
             #[expect(clippy::result_large_err, reason = "test wrapper preserves the decision's owned refusal")]
+            pub fn accept_with_header(
+                journal: &mut Journal,
+                limits: &Limits,
+                decision: Decision,
+                persist_header: bool,
+            ) -> Result<(), Decision> {
+                let writing = !decision.write_free() || (persist_header && journal.counters.dirty());
+                let header = match decision.stop_reason(writing, journal.counters.deployment().commits) {
+                    Some(stop) => Err(stop),
+                    None if writing => Ok(Some(journal.counters.next_commit())),
+                    None => Ok(None),
+                };
+                accept_routed(&mut journal.inner, limits, decision, header)
+            }
+            #[expect(clippy::result_large_err, reason = "test wrapper preserves the decision's owned refusal")]
             pub fn accept(
                 journal: &mut Journal,
                 limits: &Limits,
@@ -100,7 +115,7 @@ macro_rules! journal_fixture {
                 out: &mut Queue<Output>,
             ) -> Result<(), Decision> {
                 assert!(out.room() >= 1, "one root journal output reserved");
-                accept_routed(&mut journal.inner, &mut journal.counters, limits, decision, true)?;
+                accept_with_header(journal, limits, decision, true)?;
                 if let Some(output) = engine::commit(&mut journal.inner, limits) {
                     out.push(output);
                 }

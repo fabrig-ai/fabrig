@@ -1,11 +1,26 @@
 //! A batch names only people held by the core before any task child changes
 //! (jig/docs/design/domain/engine/decisions.md, 1.1).
 #![expect(clippy::result_large_err, reason = "batch admission keeps the task child's exact refusal without allocation")]
-use crate::Core;
+use crate::{Core, engine::Engine};
 use alloc::boxed::Box;
 use jig_domain_contract::procedures;
 use jig_domain_tasks as tasks;
 use skein_lib::ReplyTo;
+
+impl Engine {
+    /// Preflight a party's report question without opening its funding.
+    pub fn prepare_party_person(
+        &mut self,
+        env: &skein_lib::Env<crate::Limits>,
+        project: u32,
+        person: u64,
+        address: tasks::PersonAddress,
+        words: Box<[u8]>,
+        report_bytes: u32,
+    ) -> Result<(u64, procedures::Up), jig_domain_people::Refusal> {
+        self.core.prepare_party_person(env, project, person, address, words, report_bytes)
+    }
+}
 
 impl Core {
     /// Read-only admission for an application Make, after its resource reports
@@ -18,7 +33,9 @@ impl Core {
             procedures::Up::MakeApplicationDelegate { task, batch, .. } => {
                 (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate, batch, [].as_slice())
             }
-            procedures::Up::Step { .. }
+            procedures::Up::Seed { .. }
+            | procedures::Up::SeedPerson { .. }
+            | procedures::Up::Step { .. }
             | procedures::Up::Waits { .. }
             | procedures::Up::Wake { .. }
             | procedures::Up::Control { .. }
@@ -59,7 +76,7 @@ impl Core {
 
     /// Prepare a party's no-spend report question as a Create, without opening its funder yet
     /// (jig/docs/design/domain/authority.md, 6.3).
-    pub fn prepare_party_person(
+    pub(crate) fn prepare_party_person(
         &mut self,
         env: &skein_lib::Env<crate::Limits>,
         project: u32,
@@ -169,24 +186,15 @@ impl Core {
         Ok(())
     }
 
-    /// Give a preflighted application Make an internal reply right rather than
-    /// treating its task number as a pending continuation's token.
-    #[must_use]
-    pub fn bind_seeded_goal(&mut self, mut make: procedures::Up) -> procedures::Up {
-        let reply = match &mut make {
-            procedures::Up::Make { creator: tasks::Party::Task(_), reply, .. }
-            | procedures::Up::MakeApplicationDelegate { reply, .. } => reply,
-            procedures::Up::Make { .. }
-            | procedures::Up::Step { .. }
-            | procedures::Up::Waits { .. }
-            | procedures::Up::Wake { .. }
-            | procedures::Up::Control { .. }
-            | procedures::Up::MakePartyPerson(_)
-            | procedures::Up::Repair(_) => unreachable!("a seeded goal is a task's making"),
-        };
-        let token = self.internal(crate::routing::flight::Internal::Admission);
-        *reply = ReplyTo::new(token);
-        make
+    /// Give a seeded making an internal reply right when it names no reply of its own.
+    pub(crate) fn bind_seeded_goal(&mut self, reply: Option<ReplyTo>) -> ReplyTo {
+        match reply {
+            Some(reply) => reply,
+            None => {
+                let token = self.internal(crate::routing::flight::Internal::Admission);
+                ReplyTo::new(token)
+            }
+        }
     }
 
     pub(crate) fn make_room(

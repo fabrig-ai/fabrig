@@ -1,4 +1,5 @@
 //! The application supplies a period boundary; joined project documents retain it.
+use crate::engine::Request;
 use crate::engine::application;
 use crate::tests::*;
 
@@ -45,13 +46,13 @@ fn recurring_lines_join_the_supplied_period_and_its_durable_opening_fact() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Application(application::In::Period { project: 1, period: 1, budget: 1000, next }),
+        CoreEvent::Application(application::In::Period { project: 1, period: 1, budget: 1000, next }),
     );
     let retained = *core.tasks.funding(tasks::Funder::Period { project: 1, period: 1 }).unwrap();
     assert_eq!(retained.period.unwrap().next, next);
     let mut saved = false;
     for request in &out {
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(row)))) = request
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(row))))) = request
             && row.funder == (tasks::Funder::Period { project: 1, period: 1 })
         {
             assert_eq!(row.period.unwrap().next, next);

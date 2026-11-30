@@ -1,6 +1,7 @@
 use super::resume_fixture::root;
 use crate::{Call, Event, Link, Parts, Tool, WorkerInput};
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
 use jig_domain_host as host;
 use skein_lib::{ReplyTo, Token};
 
@@ -108,7 +109,7 @@ fn change_reclamation_is_admitted_at_the_watermark() {
     limits.watermark = 1;
     let (mut domain, env) =
         super::resume_fixture::root_with_config_and_limits(super::resume_fixture::config(1), &limits);
-    crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).unwrap();
+    crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
     crate::try_step(&mut domain, &env, Event::Resume).unwrap();
     assert_eq!(crate::limits::backlog(&domain), u64::from(env.limits.watermark));
 

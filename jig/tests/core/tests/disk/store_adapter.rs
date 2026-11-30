@@ -19,17 +19,13 @@ fn a_closed_proof_restores_until_the_next_attempt() {
     expected.crossed = true;
     assert_eq!(closed, expected, "restart preserves every other proof field");
     let limits = jig_test_profile::limits().core;
-    let mut engine = jig_test_profile::new_core(jig_core_world::world::fixture(f::SEED, false).0.core, &limits)
-        .expect("core configuration");
-    let _loading = engine.start_begin(false, skein_lib::Wall::EPOCH);
-    assert_eq!(
-        engine.restore(
-            &skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits },
-            core::Record::Core(core::CoreRecord::RunProof(closed.clone())),
-        ),
-        core::Restore::Kept
-    );
-    assert_eq!(engine.proofs.get(&closed.task), Some(&closed));
+    let engine = jig_test_profile::new_engine(jig_core_world::world::fixture(f::SEED, false).0.core, &limits)
+        .expect("engine configuration");
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
+    let mut start = jig_core_kit::fixtures::start::Start::new(engine, env, false);
+    start.record(core::Record::Core(core::CoreRecord::RunProof(closed.clone())));
+    assert!(start.next.is_some(), "the store walk continues after the closed proof");
+    assert_eq!(start.engine.core().proofs.get(&closed.task), Some(&closed));
     world.restart(f::SEED, false);
     assert_eq!(f::proof(&world), &closed, "a later open keeps it closed");
     f::hello(&mut world);

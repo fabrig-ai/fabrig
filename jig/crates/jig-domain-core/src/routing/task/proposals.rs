@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
 use crate::{
-    CallPart, Core, Limits, Request, RoutedCall,
+    CallPart, Core, Limits, Output, RoutedCall,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
 };
 use jig_domain_tasks as tasks;
@@ -14,7 +14,7 @@ pub(crate) fn person_proposed(
     reply_to: ReplyTo,
     proposal: u64,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let (event, stubs) = core.person_proposed(reply_to.into_token(), proposal);
     for stub in stubs {
@@ -34,7 +34,7 @@ pub(crate) fn person_proposal_decided(
     proposer: u64,
     number: u64,
     outcome: tasks::ProposalOutcome,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     core.touch_party(proposer);
     if let Some(reply_to) = reply_to {
@@ -120,7 +120,7 @@ pub(crate) fn proposal_decided(
     proposer: u64,
     number: u64,
     outcome: tasks::ProposalOutcome,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
     let (token, route) = match core.land_task(token) {

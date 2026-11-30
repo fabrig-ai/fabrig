@@ -314,12 +314,12 @@ const SCAN_WRITES: u32 = 4;
 pub type Journal = SkeinJournal<Write, crate::Output>;
 
 impl Decision {
+    /// Preflight a decision before the engine numbers and supplies its header.
     #[must_use]
-    pub fn stop_reason(&self, counters: &Counters, persist_header: bool) -> Option<crate::JournalStop> {
-        let writing = (persist_header && counters.dirty()) || !self.writes.is_empty();
+    pub fn stop_reason(&self, writing: bool, commits: u64) -> Option<crate::JournalStop> {
         if self.overrun {
             Some(crate::JournalStop::PastEdge { writes: self.limits.writes })
-        } else if writing && counters.deployment().commits == u64::MAX {
+        } else if writing && commits == u64::MAX {
             Some(crate::JournalStop::Counter)
         } else {
             None
@@ -648,21 +648,19 @@ pub fn carry_delivery(decision: &mut Decision, limits: &Limits, delivery: Delive
     decision.carry_delivery(limits, delivery);
 }
 
-/// Accept an opened decision after synchronous routing. A dirty header or nonempty
-/// write set produces one atomic commit, ended by the store; a read-only decision
-/// issues none. Every retained delivery follows the latest allocated commit.
-/// The cold load reads the durable header before numbering another commit, so
-/// its caller leaves `persist_header` false until that header has loaded.
+/// Accept an opened decision after synchronous routing. Its sealed header leads
+/// the atomic write batch; a decision with no header makes no commit. Every
+/// retained delivery follows the latest allocated commit. A preflight stop
+/// discards the whole decision, releasing neither its commit nor its deliveries.
 #[cfg_attr(
     not(target_arch = "wasm32"),
     expect(clippy::result_large_err, reason = "refused root decisions return all owned writes and outputs")
 )]
 pub fn accept_routed(
     journal: &mut Journal,
-    counters: &mut Counters,
     limits: &Limits,
     mut decision: Decision,
-    persist_header: bool,
+    header: Result<Option<crate::Deployment>, crate::JournalStop>,
 ) -> Result<(), Decision> {
     // Only writes must fit the store's commit edge: jig-protocol-store's
     // commits::operations refuses more than journal.writes, including the
@@ -670,26 +668,26 @@ pub fn accept_routed(
     // Journal::stop is a root stopping of its own: a decision past the store's
     // write edge, or the commit counter at its end. Accepting the empty
     // batch then closes its open decision without emitting anything, including older outputs.
-    let writing = (persist_header && counters.dirty()) || !decision.writes.is_empty();
-    if decision.stop_reason(counters, persist_header).is_some() {
+    let Ok(header) = header else {
         // A stopped root activates nothing again, so drops of charged writes
         // and assignments here (and in the stopped journal) need no byte adjustment.
         journal.stop();
         journal.accept(decision.batch);
         return Ok(());
-    }
+    };
     if decision.limits != *limits || decision.writes.len() >= limits.writes {
         return Err(decision);
     }
+    assert!(!decision.overrun && (header.is_some() || decision.writes.is_empty()), "accepted decisions are sealed");
     // The index is only for coalescing. Release it before growing the commit batch.
     drop(decision.positions);
     let mut batch = decision.batch;
-    if writing {
-        let jig_domain_core::Write::Save(header) = counters.commit_header() else {
-            unreachable!("a deployment header is a save");
-        };
+    if let Some(header) = header {
         decision.writes.raise(limits.writes);
-        batch.write_batch(Write::Save(Record::Core(header)), decision.writes);
+        batch.write_batch(
+            Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header)))),
+            decision.writes,
+        );
     }
     for _ in 0..decision.deliveries.len() {
         let delivery = decision.deliveries.pop().expect("admitted delivery count");

@@ -380,7 +380,7 @@ impl Composition {
         } else {
             None
         };
-        driver.send(self.env.now, self.env.wall, root::Event::Engine(core::engine::In::Party(event)));
+        driver.send(self.env.now, self.env.wall, root::Event::Engine(core::Event::Party(event)));
         if let Some(watcher) = watcher {
             let refused = driver.world.client_peer.as_ref().expect("component peer").now.iter().any(|now| {
                 matches!(now,

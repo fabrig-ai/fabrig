@@ -1,5 +1,5 @@
 use crate::engine::application;
-use crate::engine::{self, Engine, In, Out, Peer};
+use crate::engine::{self, Engine, Event, Peer, Request};
 use crate::tests::*;
 
 const PREPARING: u64 = 1;
@@ -27,13 +27,13 @@ fn preparing() -> (Core, Limits) {
     (core, limits)
 }
 
-pub(in crate::tests) fn requested(out: &[Request], wanted: u64) -> Token {
+pub(in crate::tests) fn requested(out: &[Output], wanted: u64) -> Token {
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load {
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load {
                 load: request,
                 range: engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(task))),
-            }) = held.as_ref()
+            }) = held
         {
             assert_eq!(*task, wanted);
             return *request;
@@ -50,7 +50,7 @@ fn ended(number: u64) -> Box<tasks::TaskRecord> {
     Box::new(fixtures::ended_report(number, tasks::Party::Person(1)))
 }
 
-fn answer(core: &mut Core, limits: &Limits, request: Token, row: Option<Box<tasks::TaskRecord>>) -> Box<[Request]> {
+fn answer(core: &mut Core, limits: &Limits, request: Token, row: Option<Box<tasks::TaskRecord>>) -> Box<[Output]> {
     watch_store_outputs(core, limits, ended_answer(request, row, false))
 }
 
@@ -92,26 +92,26 @@ fn warm_shared_notes(core: &mut Core, limits: &Limits) {
     let mut out = watch_outputs(
         core,
         limits,
-        Event::Notes(notes::Event::Index { owner: Token::new(700), scopes, most: limits.notes.lines }),
+        CoreEvent::Notes(notes::Event::Index { owner: Token::new(700), scopes, most: limits.notes.lines }),
     );
     for _ in 0..SCOPES {
-        let [Request::Held(held)] = out.as_ref() else { panic!("one cold notes scope") };
-        let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) }) = held.as_ref() else {
+        let [Output::Port(Request::Held(held))] = out.as_ref() else { panic!("one cold notes scope") };
+        let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) }) = held else {
             panic!("notes load")
         };
         out = watch_store_outputs(core, limits, point_answer(*load, None, false));
     }
-    let [Request::Now(now)] = out.as_ref() else { panic!("notes index complete") };
-    let Now::Application(application::Out::Indexed { .. }) = now.as_ref() else { panic!("notes indexed") };
+    let [Output::Port(Request::Now(now))] = out.as_ref() else { panic!("notes index complete") };
+    let Peer::Application(application::Out::Indexed { .. }) = now else { panic!("notes indexed") };
 }
 
-fn activate(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Out> {
-    crate::routing::children::remember_due(engine.core_mut(), task, false);
+fn activate(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Request> {
+    crate::routing::children::remember_due(&mut engine.core, task, false);
     let mut outputs = Queue::uncapped();
     engine::fire(engine, env, Timer::Activate, &mut outputs);
     let mut out = Queue::uncapped();
     while let Some(output) = outputs.pop() {
-        if let Out::Write(_) = output {
+        if let Request::Write(_) = output {
             continue;
         }
         out.push(output);
@@ -125,7 +125,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut engine = Engine::from_core(core);
     let mut out = activate(&mut engine, &env, PREPARING);
-    let Some(Out::Held(Peer::Store(engine_store::Out::Load {
+    let Some(Request::Held(Peer::Store(engine_store::Out::Load {
         load: window,
         range: engine_store::Range::Window { task: PREPARING, from: WINDOW },
     }))) = out.pop()
@@ -146,7 +146,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
     engine::step(
         &mut engine,
         &env,
-        In::Store(engine_store::In::Loaded {
+        Event::Store(engine_store::In::Loaded {
             load: window,
             result: engine_store::Answer::Rows(engine_store::Rows::Turns {
                 turns: Box::new([(turn, None)]),
@@ -155,7 +155,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
         }),
         &mut out,
     );
-    let Some(Out::Held(Peer::Store(engine_store::Out::Load { load: first, range }))) = out.pop() else {
+    let Some(Request::Held(Peer::Store(engine_store::Out::Load { load: first, range }))) = out.pop() else {
         panic!("first result load")
     };
     assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(DEPENDENCY))));
@@ -164,20 +164,20 @@ fn two_preparations_share_one_load_slot_without_failing() {
     let mut out = activate(&mut engine, &env, SECOND);
     assert!(out.is_empty(), "no slot is free for a new load or failure");
     assert_both_preparing(&engine);
-    engine::step(&mut engine, &env, In::Store(ended_answer(first, Some(ended(DEPENDENCY)), false)), &mut out);
+    engine::step(&mut engine, &env, Event::Store(ended_answer(first, Some(ended(DEPENDENCY)), false)), &mut out);
     let mut second = None;
     while let Some(output) = out.pop() {
         match output {
-            Out::Held(Peer::Store(engine_store::Out::Load { load, range })) => {
+            Request::Held(Peer::Store(engine_store::Out::Load { load, range })) => {
                 assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(INPUT))));
                 assert!(second.replace(load).is_none());
             }
-            Out::Now(Peer::Application(report)) => {
+            Request::Now(Peer::Application(report)) => {
                 assert_no_failure(&report);
                 panic!("no start is driven: {report:?}");
             }
-            Out::Write(_) | Out::Ask(..) | Out::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
-            Out::Now(
+            Request::Write(_) | Request::Ask(..) | Request::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
+            Request::Now(
                 Peer::Account(_)
                 | Peer::Connector(..)
                 | Peer::Host(..)
@@ -186,7 +186,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
                 | Peer::Resume(_)
                 | Peer::Store(_),
             )
-            | Out::Held(
+            | Request::Held(
                 Peer::Account(_)
                 | Peer::Application(_)
                 | Peer::Party(_)
@@ -201,11 +201,11 @@ fn two_preparations_share_one_load_slot_without_failing() {
     engine::step(
         &mut engine,
         &env,
-        In::Store(ended_answer(second.expect("second result load"), Some(ended(INPUT)), false)),
+        Event::Store(ended_answer(second.expect("second result load"), Some(ended(INPUT)), false)),
         &mut out,
     );
     while let Some(output) = out.pop() {
-        if let Out::Now(Peer::Application(report)) = output {
+        if let Request::Now(Peer::Application(report)) = output {
             assert_no_failure(&report);
         }
     }
@@ -230,7 +230,7 @@ fn assert_no_failure(report: &application::Out) {
     }
 }
 
-fn assert_empty(out: &[Request]) {
+fn assert_empty(out: &[Output]) {
     assert!(out.is_empty());
 }
 
@@ -253,8 +253,8 @@ fn dependencies_and_inputs_load_in_order_before_the_notes() {
     );
     let mut notes_loaded = false;
     for request in &out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = held.as_ref()
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = held
         {
             notes_loaded = true;
         }
@@ -266,7 +266,11 @@ fn dependencies_and_inputs_load_in_order_before_the_notes() {
 fn abandoning_preparation_drops_its_read_and_ignores_late_answers() {
     let (mut core, limits) = preparing();
     let request = start(&mut core, &limits);
-    watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: PREPARING, why: tasks::Hold::Budget }));
+    watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Tasks(tasks::Event::Hold { task: PREPARING, why: tasks::Hold::Budget }),
+    );
     assert_eq!(core.result_read_flights(), 0);
     let phase = core.tasks.task(PREPARING).unwrap().phase.clone();
     let out = answer(&mut core, &limits, request, None);
@@ -329,8 +333,8 @@ fn unavailable_or_rejected_results_back_off_without_spending_attempts() {
         assert!((core.note_flights() == 0), "{label}");
         let mut failures = 0_u32;
         for request in &out {
-            if let Request::Now(now) = request
-                && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
+            if let Output::Port(Request::Now(now)) = request
+                && let Peer::Application(application::Out::BriefFailed { task, failure }) = now
             {
                 assert_eq!(*task, PREPARING);
                 assert_eq!(
