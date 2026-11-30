@@ -28,7 +28,9 @@ pub(crate) fn snapshot(core: &Core, reviewer: u32, limits: &Limits, host: &HostP
     snapshot_after(&core.current, reviewer, &crate::limits::core_limits(limits), host, &[])
 }
 
-fn snapshot_after(
+/// The room for project charters in the deployment that the settings items would make.
+#[must_use]
+pub fn snapshot_after(
     current: &Current,
     reviewer: u32,
     bounds: &core::Limits,
