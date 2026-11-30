@@ -2,8 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [testing-fakes.md](testing-fakes.md).
 
-- **Not yet:** 1: the test connector's read of another hand's change
-  arriving as its settlement, then its drift. [in flight: change 25892]
 
 - **Not yet:**
   1.1: `jig_inspect::check_outcomes` and `Taking`, the judge of one

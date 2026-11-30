@@ -2,8 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [peers.md](peers.md).
 
-- **Not yet:** 1: a public read classed `Public`, admitted under the
-  public watermark. [in flight: change 25898]
 
 - **Design departs:** 1: who holds a sign-in is a party's input of its own, which `temper/docs/design/draft/jig-domain-api.md`, 5.3 doesn't list. Why: the clients' component asks it for a connection's sign-in, and it is neither a read of a document nor an act. Decided by the goal's designer, 2026-11-30.
 - **Design departs:** 3: the application's port also carries a project's charters, a recipe's move and their answers, the deployment's acts the application makes with their answer, its starts and its own notes' index and recall, which `temper/docs/design/draft/jig-domain-api.md`, 5.5 doesn't list. Why: each is what the application's service says to the engine or hears back, and no other peer makes it (`../operations.md`, 8). Decided by the goal's designer, 2026-11-30.
