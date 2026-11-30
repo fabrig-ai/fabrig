@@ -10,10 +10,6 @@
   empty, `landing` and the `default_branch` flag mean the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
-- **Not yet:** *A project's changes*: `attending` and `attending_more`,
-  each held or repairing change of no goal and no chat with its
-  attention, on the wire and drawn on Work and Home [in flight: change
-  26096].
 
 
 - **Not yet:** *A project's ways, the subject `ways`*: `WaysPanel`'s

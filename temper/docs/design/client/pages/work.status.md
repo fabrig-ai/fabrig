@@ -31,7 +31,3 @@
   Work whose reads answer in turns, with nothing changed in the store, and
   checks it draws the same text each time [in flight: change 8592].
 - **Not yet:** 1, *Goals*, its reads: the goals' needs read answering without its value clears its `selection`, so a goal's "waiting on you" goes until the next [in flight: change 8572].
-- **Not yet:** 1, *Its head*: Work, Goals and Changes draw the lede "Everything on PROJECT, in the words of the agent doing it…" [in flight: change 25975].
-- **Not yet:** 1, *A milestone's card*: its from line says "8 goals · whole" with no count of those done, its headline repeats the count, and its folds read "3 wait" and "7 done, the last S8 at Sat 21:40" [in flight: change 25975].
-- **Not yet:** 1, *What goes where*: In flight's cards carry no attention and are ordered by newest activity alone [in flight: change 25973].
-- **Not yet:** 1, *What needs attention first* and *All*: no card is outlined or says why it needs attention, and In flight's byline reads "newest activity first" [in flight: change 25981].
