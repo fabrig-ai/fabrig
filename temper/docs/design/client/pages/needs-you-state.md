@@ -9,7 +9,18 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
   stored record, and at most 64 each of the cards marked later, the answered
   lines and the refused answers, the oldest going first, a line still held
   never:
-  - *The needs' rows,* `Inbox::rows`, beside its cards: every row of the
+  - *The needs' rows,* `Inbox::rows`, beside its cards. On Home they are
+    the need rows of the project's needs watch (*The project's needs*,
+    below), as last delivered, each with its card and its need part: Home
+    reads no needs page, and its needs are never cut, their count the
+    watch's needs total, exact. Until that watch is delivered the needs are
+    not known; one refused or ended is no answer, the rows standing as
+    last delivered. Each row brings its card; a card left off its row
+    (jig's `client/domain/contract/cards.md`, 3) is read by its object's
+    read, once while its row shows, and a cut text read whole as *Whole*
+    says (`needs-you.md`, 1), once while its card shows; every such read a
+    delivery asks goes in one exchange, and no task is read for a from
+    line (`../forge/parts.md`, 5). Elsewhere, *Needs you*'s rows are every row of the
     needs' groups its address selects, read a page at a time through to
     the last (jig's `domain/people/README.md`, section 5, *Bounded*), at
     most 64, in the inbox's order, oldest first. A filtered address reads
@@ -125,6 +136,19 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     of the projects' counts, which counts a row of several projects in each.
     `me`'s `needs_total`, with every row of `approvals` added, is shown
     nowhere outside a project: the top bar offers no navigation (`../view.md`, 1).
+  - *The project's needs* (`../../draft/steady-pages.md`, section 4): one
+    watch of `inbox` by project (jig's `client/domain/contract/cards.md`,
+    2), its window the client's rows and its parts the need part alone
+    (`../forge/parts.md`, 2), held by `Pages` while a page of that project
+    that draws its needs is open, Home and Work under each of its
+    filters, and kept from one to the next while its project does, as a
+    `decided` watch is (`home-decisions.md`, 1); counted in the client's
+    `watches`. Its rows carry their cards and need parts, and its
+    `selection` names each row's goals. Home's needs (*The needs' rows*)
+    and Work's needs' selection (`work.md`, 1, *Goals*) are its, so neither
+    reads the inbox again as it moves. The rail keeps its party-wide watch
+    for its count (*The rail's count*). *Needs you*'s addresses keep their
+    reads (*The needs' rows*), since its list runs past any one window.
   - *The approvals,* the forge side's watch of the subject `approvals` (`../forge/records.md`),
     held for the session as `dismissed` is, from when `me` is first delivered
     while the link is live: a watch refused or ended is kept as such, with no

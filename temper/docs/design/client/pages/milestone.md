@@ -71,10 +71,13 @@ mockups' `../web/home-for-a-person/`.
   and its goal the chip just beneath it, or the task's own chip where the
   task is the milestone's delegate. `Lineage { milestone, goal }` are
   chips, so their titles name them. A page that reads a task's document
-  anyway (Decided for you's rows, a goal's page, a need's card) names
-  its milestone with no read of the tree.
+  anyway (a goal's page, a need's card on *Needs you*) names its
+  milestone with no read of the tree; Decided for you's rows and Home's
+  need cards are given theirs by the engine, by the same rule
+  (`../forge/records.md`, 6, *Each row's task*; `../forge/parts.md`, 3,
+  `NeedPart`).
 - **Under a need:** a milestone, or a goal in it, has a need of the
-  reader's under it where the goals' needs read names it
+  reader's under it where the project's needs watch names it
   (`Goals::needs_person`), whose `selection` lists each need's task and
   its ancestors (jig's `InboxSelection`).
 - **`Domain::has_goals`** reads both: the project has a goal, or lists a

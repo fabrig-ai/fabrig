@@ -120,6 +120,25 @@
   project while a page that shows it is open, at most `DECIDED_PROJECTS`, 4,
   at once (`../pages/home.md`, 1, *Decided for you*), and decodes each reach by the kit's
   `reach_from`.
+
+  *Each row's task* (`../../draft/steady-pages.md`, section 5): `Decision`
+  ends with `facts`, an option `= none` of `DecidedTask { title: bytes
+  256, milestone: option ChangeFrom, ended: option DecidedEnd }`, and
+  `DecidedEnd { at: u64, done: bool }`: the row's task's chip title, cut
+  at a character's boundary; the milestone it comes from by its lineage,
+  as a need part's `milestone` is found (`parts.md`, 3, `NeedPart`), over
+  live and ended tasks alike; and its ending, none while it is live, else
+  its `ended_at` and whether it ended done. `facts` is none where the
+  engine has not made them: their load under way or failed, or the task
+  not of the project. The engine's root joins them to the forge's
+  document as it joins the changes' provenance (9, *Where each row came
+  from*): from the core's live tasks, else the ended rows loaded as an
+  ended task read loads them, kept memory-only by task, bounded, the
+  least recently used dropped first, the subject marked when a load
+  arrives. The subject is marked too where a row's task ends, and where
+  it or its milestone has its words amended. The client reads no task for
+  a row (`../pages/home-decisions.md`, 1). The fields change the client
+  wire's layout, its version frozen (`../../protocol/wires.md`, 9).
 ## 7. Findings
 - **A project's findings, the subject `findings`:** of the project's
   scope, for a party with a role there; on the wire `Watching`'s
@@ -309,7 +328,16 @@
     layout, its version frozen (`../../protocol/wires.md`, 9);
   - `previous`, option, the party's last look of the sitting before; and
     `seen`, u64, the `landed` count then;
-  - `queued`, u32, what the subject `changes` counts; `red`, whether the
+  - `queued`, u32, what the subject `changes` counts, every member of its
+    queues untruncated, the rows listed and `more` (9): kept by the forge
+    domain, memory-only, per project, counted by the same rules that make
+    that document's queues, both landing ways and their eligibility
+    (`../../domain/forge/queues.md`), never by making the document. It is
+    counted again for a project in each decision that marks the
+    project's `changes`, and for every project at start once the forge's
+    rows are restored; a count that moves marks `status`. So it always
+    equals what `changes`, made then, counts, and `changes` is marked
+    wherever a queue's members can move. `red`, whether the
     home repository's landing branch is red; and `branch`, its name, at
     most 1024 bytes, empty with no home;
   - appended after `unpaid`, each with its default: `main`, u64 `= 0`,
