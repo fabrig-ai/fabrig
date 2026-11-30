@@ -1,8 +1,13 @@
 # Testing hearth: status
 
-2026-11-29. Where hearth's code lags or departs from [README.md](README.md).
+2026-11-30. Where hearth's code lags or departs from [README.md](README.md).
 
 
+- **Not yet:** 2.9: the mirror's pin, kept universe and fetch script lie in
+  `hearth/testing/mirror/`, outside every package, and hearth-conformance-world
+  reads the universe by a path of its own. [in flight: change 25071]
+- **Not yet:** 2.9: the recordings of real runs lie in
+  `hearth/testing/recordings/`, outside every package. [in flight: change 25072]
 - **Not yet:** 2.3: the M2 system world joining the builder and the real tree
   helper on one fake machine. 2.5, 2.6: the tree helper's protocol and simulated
   worlds. 2.7: the tree helper's real loop and the process-group stopping test.
