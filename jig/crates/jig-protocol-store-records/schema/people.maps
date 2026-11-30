@@ -290,6 +290,7 @@ record RefusalConcluded { at via s::wall }
 enum QuestionAnswerer = p::QuestionAnswerer { task tuple, person tuple }
 record RefusalQuestionAnswered
 record RefusalNotRequester
+record RefusalNotAPerson
 enum Refusal = p::Refusal
 enum ProposalChoice = p::ProposalChoice
 enum EscalationChoice = p::EscalationChoice

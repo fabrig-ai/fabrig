@@ -202,6 +202,19 @@ fn a_nonrequester_refusal_names_the_person_who_may_talk() {
 }
 
 #[test]
+#[expect(clippy::disallowed_macros, reason = "the test embeds the refusal words pinned in the store package")]
+fn a_roster_refusal_names_the_party_that_cannot_hold_a_role() {
+    const REFUSALS: &str = include_str!("../../../jig-protocol-store/refusals.md");
+    let phrase = REFUSALS.split_once("`NotAPerson { party }`: \"").unwrap().1.split_once('"').unwrap().0;
+    let book = book(Box::new([words::english()]));
+    let refusal = crate::contract::Refusal::NotAPerson { party: 123 };
+    assert_eq!(
+        book.say(0, Word::refusal(&refusal).id(), &[Hole::Number(123)]).unwrap().text.as_ref(),
+        phrase.replacen(" N ", " 123 ", 1).as_bytes()
+    );
+}
+
+#[test]
 fn a_ceiling_refusal_has_its_own_english_phrase() {
     let refusal = crate::contract::Refusal::Authority {
         lacking: crate::contract::Lacking::Ceiling {

@@ -902,8 +902,7 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
     true
 }
 
-/// Only charter values set at an entrance are checked; resets and stored
-/// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
+/// Screen application-specific values before asking the core.
 fn party_act(
     domain: &mut Domain,
     mut act: Box<Act>,
@@ -911,16 +910,10 @@ fn party_act(
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
-    let refusal = match &carrying {
-        Some(core::Carrying::Settings(change)) => {
-            domain.kinds = kinds;
-            room_refusal(domain, &change.items)
-        }
-        Some(core::Carrying::Proposed(change)) => {
-            domain.kinds = kinds;
-            room_refusal(domain, &change.items)
-        }
-        Some(core::Carrying::Key(_) | core::Carrying::Model(_) | core::Carrying::Application { .. }) | None => None,
+    let refusal = if let Some(why) = roster_refusal(domain, &act) {
+        Some(why)
+    } else {
+        room_carrying_refusal(domain, carrying.as_ref(), kinds)
     };
     if let Some(why) = refusal {
         let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
@@ -928,7 +921,7 @@ fn party_act(
             to: reply,
             reply: people::Reply::Refused(why),
         }));
-        assert!(now(domain, request), "settings refusal door reserved");
+        assert!(now(domain, request), "party refusal door reserved");
         return;
     }
     // Only a standalone message was redirected; a question answer or compound keeps its task.
@@ -939,6 +932,51 @@ fn party_act(
         *task = producer;
     }
     domain.work.push(Work::Engine(In::Party(party::In::Act { act, carrying, models })));
+}
+
+/// New and changed holdings must be people (temper/docs/design/domain/forge/adoption.md, 3).
+fn roster_refusal(domain: &Domain, act: &Act) -> Option<people::Refusal> {
+    let jig_domain_contract::requests::ApplicationScope::Project(project) = act.scope else { return None };
+    let people = &domain.engine.core().people;
+    for op in &act.ops {
+        let Op::SetRoles { holdings } = op else { continue };
+        for holding in holdings {
+            let party = holding.person;
+            if people.role(party, project) == Some(holding.role) {
+                continue;
+            }
+            if people.kind(party) == Some(people::Kind::Service) {
+                return Some(people::Refusal::NotAPerson { party });
+            }
+            if let Some(identity) = people.identity(party)
+                && let Some((forge, user)) = forge::key_user(&identity.key)
+                && domain.forge.is_writer(forge, user)
+            {
+                return Some(people::Refusal::NotAPerson { party });
+            }
+        }
+    }
+    None
+}
+
+/// Only charter values set at an entrance are checked; resets and stored
+/// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
+fn room_carrying_refusal(
+    domain: &mut Domain,
+    carrying: Option<&core::Carrying>,
+    kinds: Box<[crate::KindValue]>,
+) -> Option<people::Refusal> {
+    match carrying {
+        Some(core::Carrying::Settings(change)) => {
+            domain.kinds = kinds;
+            room_refusal(domain, &change.items)
+        }
+        Some(core::Carrying::Proposed(change)) => {
+            domain.kinds = kinds;
+            room_refusal(domain, &change.items)
+        }
+        Some(core::Carrying::Key(_) | core::Carrying::Model(_) | core::Carrying::Application { .. }) | None => None,
+    }
 }
 
 pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x43, 0x6a, 0xa0, 0xce, 0x5d, 0x7b, 0xe2, 0x88, 0x5a, 0x7d, 0xbe, 0xc4, 0x05, 0x52, 0xb1, 0x82, 0x6d, 0xb7, 0x6e,
-    0x68, 0xd2, 0xff, 0x67, 0x6e, 0x59, 0x38, 0x68, 0x77, 0xad, 0xbc, 0xe9, 0xf7,
+    0x6a, 0x1f, 0xf7, 0xd7, 0x72, 0xa2, 0xd2, 0x92, 0xec, 0xcc, 0xf7, 0x79, 0x49, 0x5c, 0xe5, 0x95, 0x97, 0xea, 0x21,
+    0x5a, 0xc1, 0x62, 0x37, 0x82, 0x34, 0x53, 0x7a, 0x38, 0xfe, 0xde, 0x2f, 0xc0,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -6076,6 +6076,8 @@ pub mod paths {
     pub const REFUSAL_QUESTION_ANSWERED_TAIL: Path = Path::new("RefusalQuestionAnswered (tail)");
     pub const REFUSAL_NOT_REQUESTER_PERSON: Path = Path::new("RefusalNotRequester.person");
     pub const REFUSAL_NOT_REQUESTER_TAIL: Path = Path::new("RefusalNotRequester (tail)");
+    pub const REFUSAL_NOT_A_PERSON_PARTY: Path = Path::new("RefusalNotAPerson.party");
+    pub const REFUSAL_NOT_A_PERSON_TAIL: Path = Path::new("RefusalNotAPerson (tail)");
     pub const REFUSAL_TAG: Path = Path::new("Refusal (tag)");
     pub const DONE_OUTCOME: Path = Path::new("Done.outcome");
     pub const DONE_TAIL: Path = Path::new("Done (tail)");
@@ -72565,6 +72567,56 @@ impl Record for RefusalNotRequester {
     }
 }
 
+// Type: RefusalNotAPerson.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusalNotAPerson {
+    pub party: u64,
+}
+
+// Record: RefusalNotAPerson.
+impl RefusalNotAPerson {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RefusalNotAPerson {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSAL_NOT_A_PERSON_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalNotAPerson")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalNotAPerson")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.party, limits, out, paths::REFUSAL_NOT_A_PERSON_PARTY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            party: field::read(field::U64, limits, reader, paths::REFUSAL_NOT_A_PERSON_PARTY)?,
+        })
+    }
+}
+
 // Type: Refusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Refusal {
@@ -72604,6 +72656,7 @@ pub enum Refusal {
     QuestionAnswered(RefusalQuestionAnswered),
     Recipe(RefusalRecipe),
     NotRequester(RefusalNotRequester),
+    NotAPerson(RefusalNotAPerson),
 }
 
 // Record: Refusal.
@@ -72645,7 +72698,8 @@ impl Refusal {
         skein_codec::bounds::Node::Named("RefusalQuestionAnswered"),
         skein_codec::bounds::Node::Named("RefusalRecipe"),
         skein_codec::bounds::Node::Named("RefusalNotRequester"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35] },
+        skein_codec::bounds::Node::Named("RefusalNotAPerson"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -72711,6 +72765,7 @@ impl Record for Refusal {
             Self::QuestionAnswered(value) => { field::put(out, &[33], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::Recipe(value) => { field::put(out, &[34], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::NotRequester(value) => { field::put(out, &[35], paths::REFUSAL_TAG)?; value.write(limits, out) },
+            Self::NotAPerson(value) => { field::put(out, &[36], paths::REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -72753,7 +72808,8 @@ impl Record for Refusal {
             33 => Ok(Self::QuestionAnswered(RefusalQuestionAnswered::read(limits, reader)?)),
             34 => Ok(Self::Recipe(RefusalRecipe::read(limits, reader)?)),
             35 => Ok(Self::NotRequester(RefusalNotRequester::read(limits, reader)?)),
-            36..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            36 => Ok(Self::NotAPerson(RefusalNotAPerson::read(limits, reader)?)),
+            37..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -75687,6 +75743,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RefusalLlm", nodes: RefusalLlm::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalMalformed", nodes: RefusalMalformed::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalMoved", nodes: RefusalMoved::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusalNotAPerson", nodes: RefusalNotAPerson::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalNotRequester", nodes: RefusalNotRequester::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalQuestionAnswered", nodes: RefusalQuestionAnswered::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalRecipe", nodes: RefusalRecipe::SHAPE },

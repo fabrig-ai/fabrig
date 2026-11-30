@@ -63,13 +63,33 @@ pub struct Settings {
     /// Start beyond both saved session expiry clocks
     /// (jig's domain/people/README.md, section 3).
     pub expired: bool,
+
+    /// Restore a service and an unheld identity for temper's forge writer.
+    pub non_people: Option<NonPeople>,
+}
+
+/// Which initial holding the service fixture has in project one.
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum NonPeople {
+    Unheld,
+    ServiceMember,
 }
 
 impl Settings {
     /// Calm authenticated requester-held role story
     #[must_use]
     pub const fn calm(seed: u64, base: Base) -> Settings {
-        Settings { seed, base, cut: false, commit_delay: 0, page_delay: 0, facts: true, policy: true, expired: false }
+        Settings {
+            seed,
+            base,
+            cut: false,
+            commit_delay: 0,
+            page_delay: 0,
+            facts: true,
+            policy: true,
+            expired: false,
+            non_people: None,
+        }
     }
 }
 
@@ -105,6 +125,9 @@ pub struct World {
     /// Deployment people created by genuine authenticated sign-ins
     /// (jig's domain/people/README.md, section 3).
     pub people: [u64; 2],
+
+    /// The optional service and writer, in that order.
+    pub non_people: Option<[u64; 2]>,
 
     /// Genuine held-chat identity.
     pub task: u64,
@@ -207,6 +230,49 @@ fn story_policy(store: &mut Store, settings: Settings) {
     store.seed(Box::new([row]), Box::new([]));
 }
 
+fn seed_non_people(store: &mut Store, fixture: NonPeople) -> [u64; 2] {
+    let mut header = store.header();
+    let service = header.people + 1;
+    let writer = header.people + 2;
+    header.people = writer;
+    let records = [
+        Record::Core(jig_domain_core::Record::People(people::Stored::Person {
+            number: service,
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 1, subject: service.to_be_bytes().into() },
+                login: Box::new([]),
+                name: b"Service".as_slice().into(),
+            },
+        })),
+        Record::Core(jig_domain_core::Record::People(people::Stored::Person {
+            number: writer,
+            identity: people::Identity {
+                key: temper_engine_domain_forge::user_key(1, 1),
+                login: Box::new([]),
+                name: b"Writer".as_slice().into(),
+            },
+        })),
+        Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header))),
+    ];
+    let mut records = Vec::from(records);
+    if fixture == NonPeople::ServiceMember {
+        let key = Key::Core(jig_domain_core::Key::People(people::Key::Roles(1)));
+        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Roles { holdings, .. }))) =
+            store.rows.get(&key)
+        else {
+            panic!("saved project roster");
+        };
+        let mut holdings = holdings.to_vec();
+        holdings.push(people::Holding { person: service, role: people::Role::Member });
+        records.push(Record::Core(jig_domain_core::Record::People(people::Stored::Roles {
+            project: 1,
+            holdings: holdings.into_boxed_slice(),
+        })));
+    }
+    store.seed(records.into_boxed_slice(), Box::new([]));
+    [service, writer]
+}
+
 impl World {
     /// Restore genuine held-chat rows and saved sessions through actual root
     /// startup pages; no direct child inputs are used
@@ -218,6 +284,7 @@ impl World {
     pub fn new(settings: Settings) -> World {
         let mut store = snapshot(settings);
         story_policy(&mut store, settings);
+        let non_people = settings.non_people.map(|fixture| seed_non_people(&mut store, fixture));
         let mut people = [0; 2];
         let mut task = 0;
         for row in store.rows.values() {
@@ -290,7 +357,12 @@ impl World {
         let sessions = signed_in(&store, people);
         assert!(task != 0 && people.iter().all(|person| *person != 0) && sessions.iter().all(|session| *session != 0));
         let initial_rows = store.rows.clone();
-        let limits = limits();
+        let mut limits = limits();
+        if settings.non_people.is_some() {
+            limits.people.people += 2;
+            limits.people.holdings += 2;
+            limits.tasks.holdings += 2;
+        }
         let mut ends = crate::ends::Ends::new(settings.seed, crate::ends::OPENING);
         // Expired-session stories start their clock beyond the saved lifetime.
         ends.restarted(Time::from_nanos(if settings.expired { 61_000_000_000 } else { 0 }));
@@ -310,6 +382,7 @@ impl World {
             next_right: 1000,
             people,
             sessions,
+            non_people,
             task,
             referee: Referee::new(initial_rows.clone()),
             initial_rows,
@@ -724,6 +797,19 @@ pub fn reroute_replayed(settings: Settings, winner: usize) -> World {
     let mut first = World::new(settings);
     let mut replay = World::new(settings);
     for world in [&mut first, &mut replay] {
+        if let Some(parties) = world.non_people {
+            let party = parties[usize::try_from(settings.seed % 2).expect("two non-people")];
+            let ask = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles {
+                    holdings: Box::new([
+                        people::Holding { person: world.people[winner], role: people::Role::Owner },
+                        people::Holding { person: party, role: people::Role::Member },
+                    ]),
+                },
+            );
+            world.ask(winner, 69, ask, people::Reply::Refused(people::Refusal::NotAPerson { party }), false);
+        }
         let ask = jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(1),
             jig_domain_contract::ops::Op::SetRoles {

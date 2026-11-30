@@ -57,6 +57,27 @@ fn refusal_positions_keep_the_people_v17_bytes() {
 }
 
 #[test]
+fn a_roster_refusal_keeps_its_party_in_people_v17() {
+    use domain::{ApplicationScope::Project, Holding, Outcome, PartyIntent, Refusal, Role, Stored};
+
+    const PARTY: u64 = 0x0123_4567_89ab_cdef;
+    let refusal = Refusal::NotAPerson { party: PARTY };
+    let bytes = b"\x24\x01\x23\x45\x67\x89\xab\xcd\xef";
+    assert_eq!(crate::codec::people::refusal_bytes(&refusal).unwrap().as_ref(), bytes);
+    assert_eq!(crate::codec::people::read_refusal(bytes), Ok(refusal.clone()));
+    people_round_trip(Stored::Answer {
+        key: domain::RequestKey { person: 2, key: [7; 16] },
+        intent: Box::new(PartyIntent::one(
+            Project(5),
+            Op::SetRoles { holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) },
+        )),
+        models: Box::new([]),
+        outcome: Outcome::refused(refusal),
+        at: Wall::from_nanos(19),
+    });
+}
+
+#[test]
 fn retained_account_digests_require_thirty_two_bytes() {
     use crate::people_v17 as wire;
     use wire::Record;

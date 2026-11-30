@@ -1334,6 +1334,7 @@ fn worker_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -
         | c::Refusal::Judged { .. }
         | c::Refusal::Recipe { .. }
         | c::Refusal::NotRequester { .. }
+        | c::Refusal::NotAPerson { .. }
         | c::Refusal::SignInRedirect { .. }
         | c::Refusal::Forgotten { .. }
         | c::Refusal::Full(_)
@@ -1634,6 +1635,7 @@ fn ended_refusal(refusal: &c::Refusal, archived: bool) -> bool {
         | c::Refusal::Judged { .. }
         | c::Refusal::Recipe { .. }
         | c::Refusal::NotRequester { .. }
+        | c::Refusal::NotAPerson { .. }
         | c::Refusal::Stale(_)
         | c::Refusal::Full(_)
         | c::Refusal::AccountMove { .. }
@@ -1685,5 +1687,42 @@ fn creation_word(tasks: &skein_lib::List<c::NewTask>) -> &'static [u8] {
         Some(c::NewTask { executor: c::Executor::Person(_), .. }) => b"need",
         Some(task) if !task.flags.conversation => b"goal",
         Some(_) | None => b"chat",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::{Duration, List};
+
+    #[test]
+    fn a_roster_refusal_reports_the_party_on_stderr_and_exits_two() {
+        let limits = Limits {
+            rows: 4,
+            settings: jig_client_protocol_wire::CEILINGS,
+            program_login: b"program-login",
+            application: b"temper",
+            ask_bytes: 128,
+            result_bytes: 512,
+            text: 128,
+            words: 128,
+            part: 128,
+            wait: Duration::from_secs(1),
+            wait_most: Duration::from_secs(1),
+        };
+        let ask = Ask::Jig(Box::new(c::Ask::SetRoles { project: 5, holdings: List::with_capacity(0) }));
+        let refused = Outcome::Answered(Answered::Jig(c::Answer::Refused {
+            refusal: c::Refusal::NotAPerson { party: 9 },
+            at: None,
+        }));
+        for (json, expected) in [
+            (false, b"set-roles: party 9 isn't a person who can hold a role here\n".as_slice()),
+            (true, br#"{"operation":"set-roles","outcome":{"refused":{"refusal":{"not_a_person":{"party":9}},"at":null}},"task":null,"to":null}"#.as_slice()),
+        ] {
+            let printed = print(&Operation::of(&ask), &refused, json, None, &limits, b"temper ctl");
+            assert_eq!(printed.status, 2);
+            assert!(printed.stdout.is_empty());
+            assert_eq!(printed.stderr.as_ref(), expected);
+        }
     }
 }
