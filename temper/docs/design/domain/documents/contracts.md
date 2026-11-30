@@ -21,6 +21,9 @@ record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u
 record Admit { ... documents: option DocumentsChange = none }
 
 record Saved { repositories: list 64 SavedRepository documents: option Landing = none }
+enum DocumentsLanding { landed: Commit, moved, explained: PushFailure, failed }
+record DocumentsEnd { landing: DocumentsLanding }
+enum Ask { ... documents: DocumentsEnd }
 ```
 
 - **`DocumentsItem`,** down, on the assignment of a run that holds
@@ -42,6 +45,21 @@ record Saved { repositories: list 64 SavedRepository documents: option Landing =
   (`reason` `refused`, the refusal's words as its diagnostic) or a push
   that failed with its reason, `moved` stale, `failed` otherwise.
   `conflicted` and `refused` don't occur.
+- **`Ask::documents`,** up, the outcome of a documents push as it ends
+  (`README.md`, 4, *Settled*), at a delivery or as the run ends, asked
+  before the attempt's next push or its `Saved`, and its answer awaited:
+  `landed` at the pushed commit, `moved` where the lease refused it,
+  `explained` with the push's failure or `failed` otherwise, as
+  `Landing`'s variants of those names; `Landing`'s `unchanged`,
+  `conflicted` and `refused` don't occur, since a save that pushes
+  nothing asks nothing, so the ask's own enum holds the four alone and
+  its bound stays within jig's ask ceiling (a payload is a record, so
+  `DocumentsEnd` wraps it). Each side's domain maps it to its own
+  `Landing`. The engine answers `kept` once the decision
+  settling it is committed, and `unadmitted` with words where the
+  attempt isn't its task's live one or has no documents push awaiting
+  its end. Asked again after a lost answer, the same outcome of the
+  attempt's last told push is answered `kept` again, deciding nothing.
 - **The engine's side** asks the run's step-7 save for every run whose
   item is writable, whatever its saving policy, so the save as it ends
   is made.

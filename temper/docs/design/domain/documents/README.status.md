@@ -6,4 +6,6 @@
 - **Not yet:** 2, 3, 4, 5, 10, 11: the documents' record, the assignment's documents item for a goal's design writers, a chat and a goal's changes' runs, their brief's lines, a save's admission and settling, and new goals' holds saying `documents` [in flight: change 25885].
 - **Not yet:** 5, 6, 7: a correction's news to a goal's changes, an offer's documents' commit, and the kept documents at a work's release [in flight: change 25886].
 - **Not yet:** 8: `temper ctl documents show`, `documents versions` and `documents change`, and `task show`'s documents line [in flight: change 25887].
+- **Not yet:** 4: the ask telling a documents push's end, on the worker's wire [in flight: change 25927].
+- **Not yet:** 4, 9: a documents push told failed, or lost with its attempt, settled by a read of the ref's tip [in flight: change 25931].
 - **Not yet:** 9: the fakes' refs outside `refs/heads/`, the engine dropping a push event for one, and the live stories on both forges [in flight: change 25876].

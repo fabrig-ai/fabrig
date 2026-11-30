@@ -152,6 +152,7 @@ The GitHub routes of vocabulary.md 1.2's Actions, tree, ref and label calls.
 | `Read::Tree { object, page }` | `GET R/git/trees/<object>` | entries from `tree`; GitHub answers a tree whole up to its own cut, `truncated` past it, which is `TooLarge` |
 | `Read::Commits { before, after, page }` | `GET R/compare/<before>...<after>?page=<page>&per_page=<size>` | its `commits`, oldest first, each one's time its `commit.committer.date` |
 | `Read::History { head, page }` | `GET R/commits?sha=<head>&page=<page>&per_page=<size>` | each commit's `sha`, `parents[].sha`, `commit.message` and `commit.committer.date`, newest first; `more` follows the next link |
+| `Read::Ref { name }` | `GET R/git/ref/<name less its leading refs/>` | `object.sha` where the answer's `ref` is `name`; `Missing` for a `404`, or an answer naming another ref |
 | `Write::UpdateRef { branch, to }` | `PATCH R/git/refs/heads/<branch>` `{sha: <to>, force: false}` | `Done`; `Stale` for a `422` "Update is not a fast forward"; `Protected` for a rule the credential may not bypass |
 | `Write::Labels`, `Write::CreateLabel`, `CreateIssue`'s labels | `PUT R/issues/<number>/labels` `{labels}`; `POST R/labels`; `POST R/issues` `{labels}` | as README.md's rows |
 

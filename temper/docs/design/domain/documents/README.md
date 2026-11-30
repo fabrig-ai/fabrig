@@ -146,7 +146,24 @@ the forges were checked for.
   makes: each file added, changed or removed, and their unified diff,
   cut at 16,384 bytes with the bytes cut counted.
 - **Settled:** the record takes the pushed commit as its head once the
-  push's write settles, and the save's outcome, its run and when.
+  push's write settles, and the save's outcome, its run and when. The
+  engine never hears a push to a ref outside `refs/heads/` (9), so the
+  worker tells it: as each documents push ends, at a delivery or as a
+  run ends, and before the run asks any other push, it asks the engine
+  with the push's outcome, and waits for that ask's answer, given once
+  the decision settling it is committed. `landed` at the commit
+  confirms the push's entry; `moved`, refused by its lease, refuses it;
+  any other failure may still have reached the forge, so a fresh read of
+  the ref's tip (skein's `forge/vocabulary.md`, 1.2, `Ref`) settles it,
+  as a branch push's entries are settled once their attempt has
+  answered (`../forge/writes.md`, 3). A lost attempt's documents push is
+  *uncertain* and settled by such reads, as a branch's is. The engine
+  admits no other push from an attempt whose documents push is
+  admitted and not yet told, its words `its documents' save hasn't
+  said how it ended`. Why the worker tells it: the order below needs the
+  record's head before the delivery's next push, and a read after each
+  push would cost a forge request and its wait where one exchange tells
+  it; the read remains for a push whose end only the forge can show.
 - **Failures,** each keeping the last saved commit, the ref unmoved:
   - *refused,* a file past the bounds (3): at a delivery, the whole
     delivery is refused before any of its pushes, its answer naming the
@@ -284,6 +301,9 @@ while the plan is built and run after its landing:
   head is the one leased.
 - **Fetching:** `git fetch` of the ref by its full name gets its tip and
   history; a plain clone and a fetch of branches get none of it.
+- **Its tip read** by the forge's API by its full name (skein's
+  `forge/vocabulary.md`, 1.2, `Ref`), the read that settles a push whose
+  end only the forge can show (4).
 - **No push event or CI:** a push there sets off none of the repository's
   workflows, and temper takes none of it for a branch's move: a push
   event naming a ref outside `refs/heads/` and `refs/tags/` reaching the
@@ -297,7 +317,8 @@ while the plan is built and run after its landing:
   `BASE/OWNER/REPO/src/commit/COMMIT/NAME`, BASE the forge's web address.
   temper's own view (8) is what a person reads either way.
 - **The fakes behave so:** the fake forges and git hold such refs,
-  pushed and fetched by git, and send no push event for them.
+  pushed and fetched by git and read by `Ref`, and send no push event
+  for them.
 
 ## 10. A goal's `.goal/`
 

@@ -34,7 +34,7 @@ and no policy. Every type is a plain value.
 | Review | `Reviews`, `Remarks` | `Reviews`; `Remarks` |
 | CI | `Statuses`, `Checks`, `Job`, `JobState` (job-state.md) | `Statuses`; `Checks`; `Job`; `JobState` |
 | Actions | `Runs`, `Run`, `Artifact`; `Dispatch`, `Rerun` | `Runs`; `Run`; `File`; `Done`; `Done` |
-| Branches | `Branch`, `Branches`, `Commits` | `Commit`; `Branches`; `Commits` |
+| Branches | `Branch`, `Ref`, `Branches`, `Commits`, `History` | `Commit`; `Commit`; `Branches`; `Commits`; `Commits` |
 | Contents | `PullFiles`, `Compare`, `Range`, `File`, `Tree` | `PullFiles`; `Compare`; `Range`; `File`; `Tree` |
 | The repository | `Protection`, `Settings`, `Collaborators`, `Permission` | the same names |
 | Creations | `CreateIssue` (keyed), `OpenPull` | `Created` |
@@ -144,6 +144,11 @@ and no policy. Every type is a plain value.
   contains, newest first, each as `Commits` gives it, in pages from 1,
   answered as `Commits`: a work's documents' versions (temper's
   `domain/documents/README.md`, 8).
+- **`Ref { name }`** reads the tip of one ref by its full name,
+  `refs/…` and bounded as a branch's name is, outside `refs/heads/`
+  too, answered `Commit` as `Branch` is, and `Missing` where no ref has
+  that name exactly: a ref no branch read reaches, such as a work's
+  documents' (temper's `domain/documents/README.md`, 4).
 - **`Compare { before, after }`** compares two commits by names and
   counts alone: the paths changed from their merge base to `after`, and
   the commits each has that the other lacks, so whether `after` contains

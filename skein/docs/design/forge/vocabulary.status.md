@@ -2,6 +2,8 @@
 
 2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
+- **Not yet:** 1.2: `Ref { name }`, a ref's tip by its full name, in
+  neither dialect nor the fakes [in flight: change 25928].
 
 - **Not yet:** 1.2: `Merge`'s `Recorded { commit }`, Forgejo's
   `manually-merged` and GitHub's refusal of it; `MergeHow` has the style
