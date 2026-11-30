@@ -609,6 +609,64 @@ fn message_schema_decodes_a_named_question_and_rejects_a_malformed_body() {
     assert_eq!(decided(b"message", br#"{"target":23,,"form":"words","words":"x"}"#), Err(Problem::Malformed));
 }
 
+#[test]
+fn message_defer_decodes_each_condition() {
+    for (input, until) in [
+        (r#"{"answer":31}"#, tasks::DeferUntil::Answer { question: 31 }),
+        (r#"{"task":42}"#, tasks::DeferUntil::Task { task: 42 }),
+        (r#"{"at":0}"#, tasks::DeferUntil::At { at: skein_lib::Wall::from_nanos(0) }),
+    ] {
+        let body = defer_body(input, "waiting");
+        assert_eq!(
+            decided(b"message", &body),
+            Ok(engine::Call {
+                completion: 2,
+                position: 1,
+                tool: engine::Tool::Message {
+                    target: 23,
+                    form: engine::MessageForm::Defer { question: 17, until },
+                    words: b"waiting".as_slice().into(),
+                },
+            }),
+        );
+    }
+}
+
+#[test]
+fn message_defer_rejects_malformed_conditions_and_unfit_words() {
+    for (until, problem) in [
+        ("{}", Problem::Malformed),
+        (r#"{"answer":31,"task":42}"#, Problem::Malformed),
+        (r#"{"other":1}"#, Problem::Malformed),
+        (r#"{"answer":0}"#, Problem::Range(b"answer")),
+        (r#"{"task":0}"#, Problem::Range(b"task")),
+        (r#"{"at":-1}"#, Problem::Range(b"at")),
+    ] {
+        assert_eq!(decided(b"message", &defer_body(until, "waiting")), Err(problem), "until {until}");
+    }
+    for form in ["words", "question", "answer"] {
+        let body = format!(r#"{{"target":23,"form":"{form}","question":17,"words":"x","until":{{"at":1}}}}"#);
+        assert_eq!(decided(b"message", body.as_bytes()), Err(Problem::Malformed), "{form} with until");
+    }
+    let until = r#"{"at":1}"#;
+    let at_bound = "é".repeat(100);
+    let over_bound = format!("{at_bound}x");
+    for (words, fits) in [("x", true), (&at_bound, true), ("", false), (&over_bound, false), (r"two\nlines", false)] {
+        let decoded = decided(b"message", &defer_body(until, words));
+        if fits {
+            assert!(decoded.is_ok(), "{words:?}: {decoded:?}");
+        } else {
+            assert_eq!(decoded, Err(Problem::Range(b"words")), "{words:?}");
+        }
+    }
+}
+
+fn defer_body(until: &str, words: &str) -> Box<[u8]> {
+    format!(r#"{{"target":23,"form":"defer","question":17,"words":"{words}","until":{until}}}"#)
+        .into_bytes()
+        .into_boxed_slice()
+}
+
 #[path = "finding/tests.rs"]
 mod finding;
 #[path = "follow/tests.rs"]

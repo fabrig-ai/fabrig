@@ -196,15 +196,19 @@ Offered where the run's charter names the message family and its authority holds
 
 ## message
 
-Send words, a question or an answer to a referenced task; its run reads it next turn.
+Send words, a question or an answer, or defer a question you hold.
 
 A write.
 Offered where the run's charter names the message family and its authority holds it.
 
-- `target`: integer >=1; required. Task.
-- `form`: one of `words|question|answer`; required. An answer names its question.
-- `words`: text; required. Text.
-- `question`: integer >=1. Answer: question ID.
+- `target`: integer >=1; required. Task; for defer, the asker.
+- `form`: one of `words|question|answer|defer`; required. Answer and defer name a question.
+- `words`: text; required. Defer: reason, 1 to 200 bytes on one line.
+- `question`: integer >=1. Question ID for answer or defer.
+- `until`: object. Defer only: exactly one condition.
+  - `answer`: integer >=1. Answer to this question.
+  - `task`: integer >=1. End of this task.
+  - `at`: integer >=0. Unix-epoch wall nanoseconds.
 
 ## cancel
 

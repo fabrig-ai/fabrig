@@ -465,19 +465,17 @@ impl Protocol {
                             &temper_protocol_worker_wire::v1::CEILINGS,
                         ))])
                     }
-                    engine::HostDelivery::Render { to, name, answer, read, job, page, ask, .. } => {
+                    engine::HostDelivery::Render { to, name, tool, answer, read, job, page, ask, .. } => {
                         if let Some(read) = &read {
                             self.read_forms.insert(name.clone(), *read.clone());
                         }
                         if self.host_calls {
-                            let read = read.expect("forge story renders its decoded read");
-                            let event = temper_engine_service_vocabulary::tools::render_read(
-                                to,
-                                &answer,
-                                &read,
-                                4096,
-                                temper_engine_smith::ForgeReadBounds::STOCK,
-                            );
+                            use temper_engine_service_vocabulary::tools;
+                            let bounds = temper_engine_smith::ForgeReadBounds::STOCK;
+                            let event = match read {
+                                Some(read) => tools::render_read(to, &answer, &read, 4096, bounds),
+                                None => tools::render(to, &answer, &tool, 4096, bounds),
+                            };
                             self.answers.push((name, answer));
                             return Ok(vec![event]);
                         }

@@ -120,6 +120,25 @@ fn calls_choose_current_unchanged_or_adapted_decoding() {
     );
     assert_eq!(decode(&TWO, 2, b"legacy_docs", br#"{"words":"WireGuard"}"#).unwrap_err(), Problem::UnknownTool);
     assert_eq!(decode(&TWO, 1, b"new_tool", b"{}").unwrap_err(), Problem::UnknownTool);
+
+    let previous = wire::VERSION - 1;
+    let input = br#"{"target":12,"form":"answer","question":17,"words":"Ready."}"#;
+    assert!(!CONTRACT.unchanged(previous, b"message"));
+    let Decoded::Call(adapted) = decode(&CONTRACT, previous, b"message", input).unwrap() else {
+        panic!("previous message reaches the current decoder")
+    };
+    let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"message", input).unwrap() else {
+        panic!("current message decodes")
+    };
+    assert_eq!(adapted, current);
+    assert_eq!(
+        adapted.tool,
+        engine::Tool::Message {
+            target: 12,
+            form: engine::MessageForm::Answer { question: 17 },
+            words: b"Ready.".as_slice().into(),
+        },
+    );
 }
 
 #[test]
@@ -136,9 +155,9 @@ fn v10_note_contract_defaults_records_and_cannot_call_mark_read() {
     let Decoded::Call(call) =
         decode(&CONTRACT, old, b"message", br#"{"target":12,"form":"words","words":"kept"}"#).unwrap()
     else {
-        panic!("old unchanged message")
+        panic!("old message reaches current tools")
     };
-    let engine::Tool::Message { target: 12, .. } = call.tool else { panic!("unchanged message") };
+    let engine::Tool::Message { target: 12, .. } = call.tool else { panic!("adapted message") };
     assert_eq!(decode(&CONTRACT, old, b"mark_read", br#"{"messages":[77]}"#).unwrap_err(), Problem::UnknownTool);
     assert_eq!(wire::FLOOR, 1);
 }
