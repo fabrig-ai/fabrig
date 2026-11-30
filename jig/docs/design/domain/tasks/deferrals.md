@@ -8,8 +8,9 @@ Written from `temper/docs/design/draft/deferred-questions.md`, 3 to 7
 and 11. A question's credit, its answer and its end are
 `lifecycle-endings.md`, 1; its pass-up at its bound `messages.md`, 2; the
 reminder a seen question left without a word gets is the stuck check's
-(`stuck.md`, 5); what the views show of a deferral is the draft's 8, not
-yet designed.
+(`stuck.md`, 5); what those waiting see of a deferral, on the asker's
+wait and among the holder's received questions, is
+`../engine/waits.md`, 2 and 4.
 
 ## 1. In one page
 

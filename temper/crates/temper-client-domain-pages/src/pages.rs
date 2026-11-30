@@ -1734,7 +1734,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         tell::outcome(pages, env.now);
         return true;
     }
-    if pages.needs.findings.told(&told, client, env.limits.forge) {
+    if pages.needs.told(&told, client, env.limits.forge) {
         return true;
     }
     if let Some(left_off) = &pages.left_off
@@ -1839,7 +1839,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
-    if project_needs_told(pages, client, &told, out) || pages.needs.told(&told) {
+    if project_needs_told(pages, client, &told, out) {
         return true;
     }
     if pages.builders.told(client, &told, &mut pages.serial, out)

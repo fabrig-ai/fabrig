@@ -1681,6 +1681,7 @@ pub const FINDING_BACKLOG_AT: u8 = 94;
 pub const FINDING_DROP_AT: u8 = 95;
 pub const FINDING_REPAIR_AT: u8 = 118;
 pub const FINDING_BLAME_AT: u8 = 119;
+pub const FINDING_ESCALATE_AT: u8 = 134;
 pub const NEED_ASK_AT: u8 = 96;
 const FINDING: super::table::Argument = positional(
     b"finding",
@@ -1688,6 +1689,13 @@ const FINDING: super::table::Argument = positional(
     Kind::Finding,
     Required,
     b"P/N: the project's name or number and its finding number",
+);
+const FINDING_GROUP: super::table::Argument = positional(
+    b"findings",
+    b"FINDING",
+    Kind::Finding,
+    Repeated { most: 16 },
+    b"One to sixteen findings of one project, each named once",
 );
 const AREA: super::table::Argument = flag(b"area", b"AREA", Kind::Literal, Required, b"The area's name in the project");
 pub const FINDING_LIST: Tool = Tool {
@@ -1708,7 +1716,7 @@ pub const FINDING_LIST: Tool = Tool {
 pub const FINDING_SHOW: Tool = Tool {
     name: b"finding show",
     line: b"Read one finding whole",
-    prints: b"Its line, filer, filing time, last hand-off's why, goal and drop reason, blame and its landings, clearing, then its body",
+    prints: b"Its line, filer, filing time, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook",
     result: b"finding",
     forms: &[&[FINDING]],
     keyed: Keyed::Never,
@@ -1790,14 +1798,9 @@ pub const FINDING_REPAIR: Tool = Tool {
     prints: b"repair goal G made for P/N, P/M",
     result: b"finding_repaired",
     forms: &[&[
-        positional(
-            b"findings",
-            b"FINDING",
-            Kind::Finding,
-            Repeated { most: 16 },
-            b"One to sixteen findings of one project, each named once",
-        ),
+        FINDING_GROUP,
         positional(b"words", b"TEXT", Kind::Text, Required, b"The repair's words, 1 to 4096 bytes"),
+        flag(b"answered", b"ESCALATION", Kind::Number, Optional, b"The escalation whose answer chose this repair"),
     ]],
     keyed: Keyed::Required,
     area: 2,
@@ -1815,6 +1818,25 @@ pub const FINDING_BLAME: Tool = Tool {
     keyed: Keyed::Required,
     area: 2,
     notes: b"Name exactly one of --landing and --none. Only the holder or a project owner may triage. A refusal prints its words, exit 2.\n",
+};
+pub const FINDING_ESCALATE: Tool = Tool {
+    name: b"finding escalate",
+    line: b"Ask a person to decide what to do with findings of one project",
+    prints: b"escalation E made for P/N, P/M",
+    result: b"finding_escalated",
+    forms: &[&[
+        FINDING_GROUP,
+        flag(b"question", b"TEXT", Kind::Literal, Required, b"The question, one line of 1 to 400 bytes"),
+        super::table::repeated(b"choice", b"TEXT", Kind::Literal, 6, b"Two to six choices, recommended first; each one line of 1 to 120 bytes"),
+        flag(b"context", b"TEXT", Kind::Literal, Optional, b"Context, 1 to 4096 bytes"),
+        flag(b"noun", b"TEXT", Kind::Literal, Required, b"The group's noun, one line of 1 to 64 bytes"),
+        flag(b"phrase", b"TEXT", Kind::Literal, Optional, b"The group's phrase, one line of 1 to 180 bytes"),
+        flag(b"repair", b"N", Kind::NumberRange { min: 1, max: 6 }, Optional, b"The choice that starts a repair, numbered from 1"),
+        flag(b"because", b"class|decision", Kind::Word { set: &[b"class", b"decision"] }, Required, b"Class after a class refusal, decision when you choose to ask"),
+    ]],
+    keyed: Keyed::Required,
+    area: 2,
+    notes: b"Only the holder can escalate. Context lines must not start with \"Saw: \", \"Choice: \", \"Findings: \" or \"Group: \". A refusal prints its words, exit 2.\n",
 };
 pub const NEED_ASK: Tool = Tool {
     name: b"need ask", line: b"Ask a person a question with choices and why", prints: b"done: task N, need", result: b"need",

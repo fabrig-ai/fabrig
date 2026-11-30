@@ -206,8 +206,9 @@ fn red_passes_have_golden_keys_and_bytes_and_admit_only_bounded_matching_keys() 
         assert_eq!(records::decode(&records::encode(&row), &bounds).is_ok(), len == fixtures::LIMITS.red_key_bytes);
     }
 }
-fn finding() -> d::Finding {
+pub(super) fn finding() -> d::Finding {
     d::Finding {
+        escalation: None,
         project: 1,
         number: 2,
         kind: d::FindingKind::Flake,
@@ -249,6 +250,7 @@ fn returned_red_findings_keep_their_why_without_a_hander() {
     assert_eq!(records::decode(&records::encode(&malformed), &bounds), Err(Undecodable::Malformed), "no judging");
 
     row.repair = Some(d::FindingRepair {
+        answered: false,
         goal: 41,
         made: true,
         attempts: 1,
@@ -309,7 +311,7 @@ fn finding_options_have_golden_bytes_validate_signatures_and_charge_their_owned_
         } else {
             b"\0\0"
         };
-        let golden = skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0"]);
+        let golden = skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0\0"]);
         let stored = d::Stored::Finding(row.clone());
         assert_eq!(records::encode(&stored), golden);
         assert_eq!(records::decode(&golden, &bounds), Ok(stored));

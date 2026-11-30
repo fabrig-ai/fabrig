@@ -104,6 +104,14 @@ pub struct Flake {
     pub count: u32,
 }
 
+/// The repository's own revision whose file supplied this start's gates and tiers
+/// (temper/docs/design/domain/landing-settings.md, 1.4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ChecksRevision {
+    pub number: u64,
+    pub commit: Commit,
+}
+
 /// A run in flight: its tip, its range and the part dispatched now.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Run {
@@ -117,6 +125,7 @@ pub struct Run {
     pub part: Part,
     /// Faults of this part so far.
     pub faults: u32,
+    pub checks: Option<ChecksRevision>,
 }
 
 /// One landing in a run's range (temper/docs/design/domain/after-landing-runs.md, 2): its commit, the

@@ -22,6 +22,23 @@ pub(crate) fn document_text_to_domain(record: w::DocumentText, limits: &Limits) 
     }
 }
 
+pub(crate) fn wait_deferral_to_domain(record: w::WaitDeferral, limits: &Limits) -> Result<c::WaitDeferral, w::Problem> {
+    let w::WaitDeferral { until, words, since } = record;
+    let path = w::paths::WAIT_DEFERRAL_WORDS;
+    let bound = limits.receiving().wait_deferral_words;
+    if words.len() > skein_lib::length::usize_of(bound) {
+        return Err(path.problem(skein_codec::Reason::Bound));
+    }
+    let Ok(words) = c::Text::new(words, bound) else {
+        return Err(path.problem(skein_codec::Reason::Malformed));
+    };
+    Ok(c::WaitDeferral {
+        until: crate::generated::client::wait_until_to_domain(until),
+        words,
+        since: skein_lib::Wall::from_nanos(since),
+    })
+}
+
 pub(crate) fn hold_reason_to_domain(record: w::HoldReason, limits: &Limits) -> Result<c::HoldReason, w::Problem> {
     facts::hold_reason(&record, limits)
 }

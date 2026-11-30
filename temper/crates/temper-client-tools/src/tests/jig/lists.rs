@@ -26,6 +26,29 @@ fn a_list_json_row_carries_the_first_wait_and_nearest_bound() {
     assert!(!fixtures::has(&answer, br#""wait_count":"#));
 }
 #[test]
+fn a_list_json_rows_first_wait_carries_its_deferral() {
+    let c::ReadResult::Value(c::ReadValue::Tasks(mut page)) = fixtures::task_page_with_cursor() else {
+        panic!("task list page fixture")
+    };
+    let row = page.live.get_mut(0).expect("one live task line");
+    let mut wait = fixtures::question_to_task(row.chip.task);
+    wait.deferral = Some(fixtures::budget_deferral(c::DeferUntil::Answer { question: fixtures::BUDGET_QUESTION }));
+    row.waits_on = c::WaitsOn::Question { number: fixtures::OWN_QUESTION };
+    row.wait = Some(wait);
+    row.nearest =
+        Some(c::Nearest { at: fixtures::OWN_QUESTION_BOUND, then: c::AtBound::PassUp, kind: c::WaitKind::Question });
+    let argv = fixtures::extended(fixtures::TASKS_CALL, &["--json"]);
+    let json = fixtures::read_answer(argv.as_slice(), c::ReadResult::Value(c::ReadValue::Tasks(page)));
+    assert_eq!(json.status, 0);
+    fixtures::unique_keys(&json.stdout).expect("valid list JSON");
+    let expected = skein_lib::bytes::concat(&[
+        br#""wait":{"task":41,"kind":"question","object":{"question":{"number":228316,"answerer":34}},"since":1795500420000000000,"bound":{"at":1795507620000000000,"then":"pass_up"},"hears":{"task":34},"#,
+        fixtures::ANSWER_DEFERRAL_JSON,
+        b"}",
+    ]);
+    assert!(fixtures::has(&json, &expected), "{json:?}");
+}
+#[test]
 fn ended_tasks_use_only_the_ended_group() {
     let (root, call) = fixtures::read_call(fixtures::ENDED_CALL);
     assert_eq!(

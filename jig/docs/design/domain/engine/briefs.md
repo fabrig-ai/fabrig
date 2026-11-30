@@ -252,21 +252,36 @@ The same open questions, undeferred, are among every run's reasons
 (../tasks/messages.md, 6), and a seen one left open is reminded once
 (../tasks/lifecycle.md, 2).
 
-### 1.3 The unrecorded words in the waiting section
+### 1.3 The unrecorded words and answers in the waiting section
 
-A words message a task keeps is taken from its inbox by the turn that
-reads it, and stays among the task's unrecorded words until a run
-records it (../tasks/messages.md, 2). So that a run that read it and
-ended, parked or stopped, without recording it leaves the next run
-something to go on, every brief shows them:
+A words message a task keeps, and an answer to a question it asked, is
+taken from its inbox by the turn that reads it, and stays kept, beside
+the task's other unrecorded words and answers, until a run records it
+(../tasks/messages.md, 2). So that a run that read it and ended, parked
+or stopped, without recording it leaves the next run something to go
+on, every brief shows them:
 
-- **Which.** Each words message the task keeps unrecorded, oldest
-  first. A message still in the inbox is none of them: the run's start
-  carries it whole, as a message.
+- **Which.** Each answer and each words message the task keeps
+  unrecorded, oldest first. A message still in the inbox is none of
+  them: the run's start carries it whole, as a message.
 - **Which runs.** Every run that starts from a brief, the run after one
-  that was stopped among them. A task whose runs resume keeps no words.
+  that was stopped among them. A task whose runs resume keeps neither.
 - **Its form.** The waiting section holds them after the open
-  questions (1.2), or alone where none is open. They open with the line
+  questions (1.2), or alone where none is open: the kept answers first,
+  then the words. The answers open with the line
+  `Answers to your questions, not yet recorded, oldest first:` and are
+  each one line and then the answer's words whole, as its sender sent
+  them:
+
+  ```
+  Person 42 answered your question 40 (message 81); once it is in a spec or a note, mark_read messages=[81], or name 81 in that note's records:
+  The second form: 3.2's table is wrong.
+  ```
+
+  40 is the question's number as the answer names it, the one `message`
+  answered when the task asked it (`executors-tools.md`, 1), so the run
+  finds the question wherever its asking run wrote it down. The words
+  open with the line
   `Words sent to you, not yet recorded, oldest first:` and are each one
   line and then the words whole, as their sender sent them:
 
@@ -275,17 +290,23 @@ something to go on, every brief shows them:
   Also add a /ready endpoint beside /health.
   ```
 
-  The sender is `Person N` or `Task N`, its number as the activity
-  names it; the number is the message's, the one `mark_read` and a
-  note's `records` take (`executors-tools.md`, 1). Where open questions come
-  first, a blank line parts the two.
+  In both, the sender is `Person N` or `Task N`, its number as the
+  activity names it; the number in parentheses is the message's, the one
+  `mark_read` and a note's `records` take (`executors-tools.md`, 1). A
+  blank line parts the open questions, the answers and the words, each
+  from the one before it.
 - **Its place.** The waiting section's, as 1.2 says: optional, kept
   before every other optional section, cut from its end past its budget,
-  saying how much. Words it cut stay unrecorded, shown again to the
-  next run, and listed in the task's document as every unrecorded
-  message is.
+  saying how much. Words and answers it cut stay unrecorded and are
+  shown again to the next run; cut words are listed in the task's
+  document as every unrecorded words message is.
 - **Its words.** The kept `Word`'s, read from the task's record with no
   store read.
+- **Not the question's words.** An answer names its question by number
+  alone. The core keeps a question's words for its asker only while the
+  question is open (1.2), and an answer names no position of the
+  asker's activity, so showing them would keep a second copy of each
+  kept answer's question, across restarts, of what the activity holds.
 
 ### 1.4 Planned with its connectors
 

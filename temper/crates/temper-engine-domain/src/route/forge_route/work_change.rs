@@ -1,15 +1,14 @@
 //! Change tool creations take their recipe and branch destination from the work's record
 //! (temper/docs/design/domain/ways/README.md, 3 and 6).
-use super::{ChangePlan, ChangeRefused, Domain, Env, Limits, forge, tasks};
+use super::{ChangePlan, ChangeRefused, Domain, Env, Limits, change_inputs, change_plan, forge, tasks};
 use crate::route::{Decision, Delegate, work};
 use crate::{ChangeCall, ChangeLlm, ChangeQuestions, StartWork, WorkCommand};
 use alloc::boxed::Box;
+use change_plan::RecipeSetup;
 use skein_lib::List;
 use temper_engine_domain_ways::work::models::filter_change_choice;
 use temper_protocol_temper_dir as dir;
 
-const LANDING: &[u8] = b"landing: the recipe decides where this change lands; omit landing or name that branch";
-const MINE: &[u8] = b"branch mine: in a way the goal's closer lands its held branch whole";
 const NO_PARENT: &[u8] = b"the recipe lands into parent, but the parent holds no branch in this repository";
 const BAD_CHANGE: ChangeRefused = ChangeRefused::Refusal(tasks::Refusal::Spec);
 
@@ -41,8 +40,8 @@ pub(super) fn member(
         None // Keep the recipe parameter byte for byte.
     };
     let base = destination(domain, env, Some(task), &repository, recipe.into)?;
-    let setup = Setup { task, context, change, repository: &repository, base, text, llm };
-    prepare(domain, env, &mut member, setup)?;
+    let setup = RecipeSetup { task, context, change, repository: &repository, base, text, llm };
+    change_inputs(domain, &env.limits).prepare_recipe(&mut member, setup)?;
     Ok(member)
 }
 
@@ -72,7 +71,7 @@ pub(in crate::route) fn standing(
     if count == 0 {
         return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
     }
-    let rooms = super::change_task_rooms(env, context, count)?;
+    let rooms = super::change_task_rooms(super::change_task_limit(env), context, count)?;
     let spend = super::change_batch_spend(context, count)?;
     let mut batch = List::with_capacity(count);
     let mut ignored = List::with_capacity(count.saturating_mul(2));
@@ -96,11 +95,11 @@ pub(in crate::route) fn standing(
                 None
             };
             let base = destination(domain, env, None, &repository, recipe.into)?;
-            let setup = Setup { task, context: &context, change, repository: &repository, base, text, llm };
-            prepare(domain, env, &mut member, setup)?;
+            let setup = RecipeSetup { task, context: &context, change, repository: &repository, base, text, llm };
+            change_inputs(domain, &env.limits).prepare_recipe(&mut member, setup)?;
             member
         } else {
-            super::change_member(domain, env, task, &context, change, batch.as_slice(), spend)?
+            change_inputs(domain, &env.limits).change_member(task, &context, change, batch.as_slice(), spend)?
         };
         let earlier = changes.get(..index).expect("earlier changes in the same call");
         member.dependencies = super::change_dependencies(change, earlier)?;
@@ -110,11 +109,12 @@ pub(in crate::route) fn standing(
 }
 
 fn repository(domain: &Domain, project: u32, change: &ChangeCall) -> Result<forge::Repository, ChangeRefused> {
-    let repository = match super::change_repository(domain, project, change.repository.as_deref()) {
-        Ok(repository) => repository,
-        Err(why) => return Err(ChangeRefused::Refusal(why)),
-    };
-    super::refuse_named_branch(&repository, change)?;
+    let repository =
+        match change_inputs(domain, &domain.limits).change_repository(project, change.repository.as_deref()) {
+            Ok(repository) => repository,
+            Err(why) => return Err(ChangeRefused::Refusal(why)),
+        };
+    change_plan::refuse_named_branch(&repository, change)?;
     Ok(repository)
 }
 
@@ -143,7 +143,9 @@ pub(super) fn destination(
         dir::Into::Base => Ok(repository.landing.clone()),
         dir::Into::Parent => {
             let Some(parent) = parent else { return Err(ChangeRefused::Words(NO_PARENT.into())) };
-            super::held_goal_branch(domain, env, parent, repository)?.ok_or(ChangeRefused::Words(NO_PARENT.into()))
+            change_inputs(domain, &env.limits)
+                .held_goal_branch(parent, repository)?
+                .ok_or(ChangeRefused::Words(NO_PARENT.into()))
         }
     }
 }
@@ -187,64 +189,6 @@ pub(super) fn goal_base(domain: &Domain, env: &Env<Limits>, task: u64, name: &fo
     };
     let what = super::branch_what(&base, env.limits.forge.name_bytes).expect("validated parent branch");
     Some(forge::GoalBase::Parent(forge::Name { forge: name.forge, repository: name.repository, what }))
-}
-
-struct Setup<'a> {
-    task: u64,
-    context: &'a tasks::DelegationContext,
-    change: &'a ChangeCall,
-    repository: &'a forge::Repository,
-    base: Box<[u8]>,
-    text: Option<Box<[u8]>>,
-    llm: ChangeLlm,
-}
-
-fn prepare(domain: &Domain, env: &Env<Limits>, member: &mut Delegate, setup: Setup<'_>) -> Result<(), ChangeRefused> {
-    let Setup { task, context, change, repository, base, text, llm } = setup;
-    if change.branch.is_some() {
-        return Err(ChangeRefused::Words(MINE.into()));
-    }
-    if let Some(landing) = &change.landing
-        && super::change_landing(domain, env, task, repository, Some(landing))? != base
-    {
-        return Err(ChangeRefused::Words(LANDING.into()));
-    }
-    if change.merge.is_some()
-        && !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND))
-    {
-        return Err(ChangeRefused::Words(
-            b"change's merge: its authority does not delegate to the merge job.".as_slice().into(),
-        ));
-    }
-    super::change_repairs(domain, env, change, repository, &base)?;
-    let authority = &mut member.authority;
-    authority.grants = match super::change_grants(domain, env, repository, &authority.grants, false, false) {
-        Ok(grants) => grants,
-        Err(why) => return Err(ChangeRefused::Refusal(why)),
-    };
-    authority.delegation.tasks =
-        authority.delegation.tasks.min(super::change_task_limit(env)).min(context.tasks_left.saturating_sub(1));
-    authority.delegation.depth = authority.delegation.depth.min(2);
-    authority.notes = tasks::Scopes(0);
-    authority.note_resources = Box::new([]);
-    let mut parameters = List::with_capacity(env.limits.tasks.parameters);
-    temper_engine_domain_ways::work::change::rebase_parameters(
-        core::mem::replace(&mut member.spec.parameters, Box::new([])),
-        &mut parameters,
-        &base,
-        text.as_ref(),
-    )
-    .or(Err(BAD_CHANGE))?;
-    if llm != ChangeLlm::default() {
-        parameters
-            .push(tasks::Parameter::Bytes { name: 11, value: super::change_llm::spell(None, &llm) })
-            .or(Err(BAD_CHANGE))?;
-    }
-    if let Err(why) = super::add_change_options(&mut parameters, change) {
-        return Err(ChangeRefused::Refusal(why));
-    }
-    member.spec.parameters = parameters.into_boxed();
-    Ok(())
 }
 
 struct Binding<'a> {

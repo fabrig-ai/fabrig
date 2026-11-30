@@ -89,7 +89,32 @@ pub(crate) const OPEN_CHANGE: &[&str] = &[
     "open-change",
 ];
 pub(crate) const FINDING_REPAIR_CALL: &[&str] =
-    &["finding", "repair", "1/3", "shop/5", "repair together", "--key", "repair"];
+    &["finding", "repair", "1/3", "shop/5", "repair together", "--answered", "31", "--key", "repair"];
+pub(crate) const FINDING_ESCALATE_CALL: &[&str] = &[
+    "finding",
+    "escalate",
+    "2/4",
+    "2/5",
+    "--question",
+    "Two tests broke in temper. Repair them?",
+    "--choice",
+    "A repair goal",
+    "--choice",
+    "Backlog them",
+    "--context",
+    "Both fail since S7 landed.",
+    "--noun",
+    "reds",
+    "--phrase",
+    "in temper",
+    "--repair",
+    "1",
+    "--because",
+    "decision",
+    "--key",
+    "escalate-k",
+];
+
 pub(crate) const FINDING_BLAME_LANDING_CALL: &[&str] = &[
     "finding",
     "blame",
@@ -128,6 +153,7 @@ pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     FINDING_REPAIR_CALL,
     FINDING_BLAME_LANDING_CALL,
     FINDING_BLAME_NONE_CALL,
+    FINDING_ESCALATE_CALL,
     &[
         "need",
         "ask",

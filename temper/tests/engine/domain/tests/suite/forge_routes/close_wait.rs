@@ -102,8 +102,10 @@ fn a_close_job_wait_survives_a_cold_restart() {
     let issue_writes = world.issue_write_times.len();
     let first_write = world.writes.len();
     let before = refused_close_wait(&mut world, job);
+    // The waiting job does not make the projection's body edit due early.
+    world.jump(world.env.limits.forge.issue_policy.interval);
+    assert_eq!(refused_close_wait(&mut world, job), before);
     assert_eq!(world.issue_write_times.len(), issue_writes + 1, "only the goal's issue projection is written");
-    // The faster close path includes the waiting job in the close change's throttled body edit.
     let Some(Record::Forge { row, .. }) = world.store.rows.get(&Key::Forge(forge_top::Key::Issue(goal))) else {
         panic!("the goal's issue");
     };

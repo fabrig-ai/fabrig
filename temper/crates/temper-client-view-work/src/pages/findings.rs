@@ -98,10 +98,17 @@ pub(crate) fn main(
     facts(b, card, words);
     context(b, card, words);
     reason(b, root, card, words);
-    acts(b, root, card, words, bindings);
+    acts(b, root, card, words, bindings, true);
     b.close();
 }
-pub(super) fn acts(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
+pub(super) fn acts(
+    b: &mut Builder,
+    root: &Domain,
+    card: &Card,
+    words: &Words,
+    bindings: &mut Bindings,
+    include_backlog: bool,
+) {
     b.open(Role::Slot);
     b.style(look::ASK_CHOICES);
     button(b, bindings, words, Word::FindingHand, Act::Show { id: card.id, mode: Mode::Hand }, card.pending.is_some());
@@ -119,7 +126,9 @@ pub(super) fn acts(b: &mut Builder, root: &Domain, card: &Card, words: &Words, b
     if card.mode == Mode::Route {
         route(b, root, card, words, bindings);
     }
-    button(b, bindings, words, Word::FindingBacklog, Act::Backlog { id: card.id }, card.pending.is_some());
+    if include_backlog {
+        backlog(b, card, words, bindings);
+    }
     button(b, bindings, words, Word::FindingDrop, Act::Show { id: card.id, mode: Mode::Drop }, card.pending.is_some());
     if card.mode == Mode::Drop {
         field(
@@ -135,6 +144,9 @@ pub(super) fn acts(b: &mut Builder, root: &Domain, card: &Card, words: &Words, b
         button(b, bindings, words, Word::FindingDrop, Act::Drop { id: card.id }, !card.can_drop());
     }
     b.close();
+}
+pub(super) fn backlog(b: &mut Builder, card: &Card, words: &Words, bindings: &mut Bindings) {
+    button(b, bindings, words, Word::FindingBacklog, Act::Backlog { id: card.id }, card.pending.is_some());
 }
 fn facts(b: &mut Builder, card: &Card, words: &Words) {
     let kind = words.say(kind_word(&card.row), &[]);
@@ -498,7 +510,7 @@ pub(crate) fn preview(
     }
     b.open(Role::Slot);
     b.style(look::NEED_ACTS);
-    acts(b, root, card, words, bindings);
+    acts(b, root, card, words, bindings, true);
     b.close();
     if words.shell == Shell::Browser {
         ask::button(

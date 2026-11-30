@@ -998,6 +998,77 @@ fn change_show_names_asked_and_held_questions() {
     }
 }
 
+const ONE_ASKED: u32 = 1; // Only the asked question in `question_parts` can carry a deferral.
+const PAST_ONE_ASKED: u32 = ONE_ASKED + 1;
+const REQUESTER_DEFERRED: &[u8] = b"asked of requester, deferred since 2026-11-24 06:19 UTC: waiting for the answer to question 248962, because the user rules on the budget \xc2\xb7 Which branch?\n";
+
+#[test]
+fn change_show_reads_the_relays_deferral_from_its_task() {
+    for json in [false, true] {
+        let answer = show_questions(json, task_with_question());
+        assert_eq!(answer.status, 0);
+        if json {
+            f::unique_keys(&answer.stdout).expect("valid change JSON");
+            let asked = skein_lib::bytes::concat(&[br#""stands":"asked","#, f::ANSWER_DEFERRAL_JSON, b"}"]);
+            contains(&answer.stdout, &asked);
+            assert_eq!(skein_lib::bytes::count(&answer.stdout, br#""deferral":"#, PAST_ONE_ASKED), ONE_ASKED);
+        } else {
+            contains(&answer.stdout, REQUESTER_DEFERRED);
+            assert_eq!(skein_lib::bytes::count(&answer.stdout, b"deferred since", PAST_ONE_ASKED), ONE_ASKED);
+        }
+    }
+}
+
+#[test]
+fn change_show_ignores_deferrals_of_descendant_questions() {
+    let mut descendant = task_with_question();
+    let mut wait = descendant.waits.get(0).expect("relayed question fixture").clone();
+    wait.task = f::QUESTION_TASK;
+    descendant.waits = List::with_capacity(0);
+    descendant.wait_count = 0;
+    descendant.wait = Some(wait);
+    for json in [false, true] {
+        let plain = show_questions(json, task(false, false));
+        let other = show_questions(json, descendant.clone());
+        assert_eq!(other.status, plain.status);
+        assert_eq!(other.stdout, plain.stdout);
+    }
+}
+
+#[test]
+fn change_show_watch_reads_deferrals_after_its_first_document() {
+    let mut root = f::signed_in(f::PARTY);
+    let call = root.submit(&["change", "show", "2", "--project", "1", "--until", "changed"]);
+    deliver(&mut root, question_parts());
+    let doc = task_with_question();
+    root.deliver_subject(
+        &client::Watchable::Jig(c::Subject::Task { task: doc.chip.task }),
+        c::Delivery::Task(Box::new(doc)),
+    );
+    let answer = root.answer(call).expect("the deferral changes the read without a forge update");
+    assert_eq!(answer.status, 0);
+    contains(&answer.stdout, REQUESTER_DEFERRED);
+}
+
+fn show_questions(json: bool, task: c::Task) -> jig::Printed {
+    let mut root = f::signed_in(f::PARTY);
+    let call = root.submit_prepared(f::call(&["change", "show", "2", "--project", "1"]), json, None);
+    root.serve(call, f::task_result(task));
+    deliver_panel(&mut root, question_parts());
+    root.answer(call).expect("change show answered")
+}
+
+fn task_with_question() -> c::Task {
+    let mut task = task(false, false);
+    let mut wait = f::question_to_task(task.chip.task);
+    wait.deferral = Some(f::budget_deferral(c::DeferUntil::Answer { question: f::BUDGET_QUESTION }));
+    task.waits_on = c::WaitsOn::Question { number: f::OWN_QUESTION };
+    task.wait = Some(wait.clone());
+    task.waits = List::from_boxed(Box::new([wait]));
+    task.wait_count = task.waits.len();
+    task
+}
+
 #[test]
 fn ordinary_and_json_red_reads_keep_long_ids_and_many() {
     let prefix = "slow run 3 · owns 1 test: ".as_bytes();

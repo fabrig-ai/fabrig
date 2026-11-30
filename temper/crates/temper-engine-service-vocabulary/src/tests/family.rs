@@ -2572,7 +2572,11 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     use forge::settings::{Edit, SettingKey, SettingSlot, SizedValue, Value};
     let value = SizedValue { size: 4, value: Value::Charter(6) };
     let record = family::forge_read(
-        root::ForgeReadAnswer::Setting { value: Some(Box::new(value.clone())), revision: Some(4) },
+        root::ForgeReadAnswer::Setting {
+            files: Box::default(),
+            value: Some(Box::new(value.clone())),
+            revision: Some(4),
+        },
         &[],
         &w::CEILINGS,
     )
@@ -2583,8 +2587,12 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     );
     assert_eq!(&wire::decode_setting_answer(&record, &w::CEILINGS).unwrap().revision, &Some(4));
     for revision in [Some(5), None] {
-        let empty =
-            family::forge_read(root::ForgeReadAnswer::Setting { value: None, revision }, &[], &w::CEILINGS).unwrap();
+        let empty = family::forge_read(
+            root::ForgeReadAnswer::Setting { files: Box::default(), value: None, revision },
+            &[],
+            &w::CEILINGS,
+        )
+        .unwrap();
         let answer = wire::decode_setting_answer(&empty, &w::CEILINGS).unwrap();
         assert!(answer.value.is_none());
         assert_eq!(&answer.revision, &revision);
@@ -3300,6 +3308,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
             lede: b"Agents make and review each change; an owner approves it before it lands.".as_slice().into(),
         }),
         may_change: true,
+        files: Box::default(),
     }
 }
 
@@ -3839,9 +3848,11 @@ fn the_worst_small_ways_document_fits_its_decision() {
             lede: repeated(b'l', forge::settings::LEDE_BYTES),
         }),
         may_change: true,
+        files: worst_ways_files(),
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
+    assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -3855,6 +3866,28 @@ fn the_worst_small_ways_document_fits_its_decision() {
         "WaysPanel: {} encoded bytes; decision allowance: {delivery_bytes}",
         bytes.len()
     );
+}
+
+fn worst_ways_files() -> Box<[ways::RepositoryFile]> {
+    let mut files = List::with_capacity(w::CEILINGS.ways_panel_files);
+    for repository in 1..=w::CEILINGS.ways_panel_files {
+        let revision = forge::ChecksRevision { number: 1, commit: [1; 32] };
+        files
+            .push(ways::RepositoryFile {
+                forge: 1,
+                repository,
+                name: repeated(b'n', w::CEILINGS.repository_file_name),
+                stored: ways::FileState::Held(revision),
+                taken: Some(revision),
+                refused: Some(forge::DotTemperRefusal {
+                    commit: Some([2; 32]),
+                    observed: 2,
+                    words: repeated(b'w', w::CEILINGS.file_refusal_words),
+                }),
+            })
+            .unwrap();
+    }
+    files.into_boxed()
 }
 
 fn worst_ways_card() -> ways::Card {
@@ -4015,6 +4048,7 @@ fn away_and_decided_subjects_are_scoped() {
 fn their_documents_encode() {
     const PROJECT: u32 = 9;
     const PARTY: u64 = 3;
+    const REPAIR_GOAL: u64 = 47;
     for (until, off) in [(None, None), (Some(22), Some(33))] {
         let row = forge::Away {
             party: PARTY,
@@ -4034,8 +4068,9 @@ fn their_documents_encode() {
         let got = wire::decode_aways(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off, main: 2 }]);
     }
-    for overturned in [false, true] {
+    for (overturned, goal) in [(false, None), (true, Some(REPAIR_GOAL))] {
         let row = forge::DecisionView {
+            goal,
             number: 12,
             task: 51,
             at: skein_lib::Wall::from_nanos(44),
@@ -4105,6 +4140,7 @@ fn their_documents_encode() {
         assert_eq!(
             got.rows.as_slice(),
             &[w::Decision {
+                goal,
                 number: 12,
                 task: 51,
                 at: 44,
@@ -4505,12 +4541,17 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
         away_request(w::Request::TriageFinding(w::TriageFinding {
             project: 2,
             number: 3,
-            act: w::Triage::Repair(w::FindingRepair { more, words: b"repair together".as_slice().into() }),
+            act: w::Triage::Repair(w::FindingRepair {
+                more,
+                words: b"repair together".as_slice().into(),
+                answered: Some(31)
+            }),
         })),
         root::Application::TriageFinding(forge::TriageFinding {
             project: 2,
             number: 3,
             act: forge::Triage::Repair(forge::RepairAct {
+                answered: Some(31),
                 more: Box::new([5, u32::MAX]),
                 words: b"repair together".as_slice().into()
             }),
@@ -4540,14 +4581,65 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
 }
 
 #[test]
+fn a_party_escalation_preserves_its_question_and_choices() {
+    let question = b"Who should fix it?".as_slice();
+    let context = b"It failed after landing.".as_slice();
+    let choices: [Box<[u8]>; 2] = [b"Make a goal".as_slice().into(), b"Backlog".as_slice().into()];
+    let noun = b"reds".as_slice();
+    let phrase = b"in nightly".as_slice();
+    for (because, expected) in
+        [(w::EscalateBecause::Class, forge::Because::Class), (w::EscalateBecause::Decision, forge::Because::Decision)]
+    {
+        assert_eq!(
+            away_request(w::Request::TriageFinding(w::TriageFinding {
+                project: 2,
+                number: 4,
+                act: w::Triage::Escalate(w::Escalate {
+                    more: List::from_boxed(Box::new([5])),
+                    question: question.into(),
+                    context: context.into(),
+                    choices: List::from_boxed(Box::new(choices.clone())),
+                    noun: noun.into(),
+                    phrase: phrase.into(),
+                    repair: Some(0),
+                    because,
+                }),
+            })),
+            root::Application::TriageFinding(forge::TriageFinding {
+                project: 2,
+                number: 4,
+                act: forge::Triage::Escalate(forge::EscalateAct {
+                    more: Box::new([5]),
+                    question: question.into(),
+                    context: context.into(),
+                    choices: Box::new(choices.clone()),
+                    noun: noun.into(),
+                    phrase: phrase.into(),
+                    repair: Some(0),
+                    because: expected,
+                }),
+            })
+        );
+    }
+}
+
+#[test]
+fn triage_answers_name_the_escalation_not_a_goal() {
+    assert_eq!(
+        away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Escalated(u64::MAX)))),
+        w::Outcome::Triaged(w::Triaged { goal: None, escalation: Some(u64::MAX) }),
+    );
+}
+
+#[test]
 fn triage_answers_keep_the_repair_goal_and_long_refusal_words() {
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Repaired(u64::MAX)))),
-        w::Outcome::Triaged(w::Triaged { goal: Some(u64::MAX) })
+        w::Outcome::Triaged(w::Triaged { goal: Some(u64::MAX), escalation: None })
     );
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged))),
-        w::Outcome::Triaged(w::Triaged { goal: None })
+        w::Outcome::Triaged(w::Triaged { goal: None, escalation: None })
     );
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(
@@ -4576,7 +4668,7 @@ fn findings_answers_preserve_each_refusal_and_its_owner() {
         (root::ApplicationAnswer::HandFinding(forge::HandFindingAnswer::Handed), w::Outcome::Handed),
         (
             root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged),
-            w::Outcome::Triaged(w::Triaged { goal: None }),
+            w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }),
         ),
     ] {
         assert_eq!(away_answer(Some(answer)), expected);
@@ -4646,11 +4738,13 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
                 run: 17,
                 at: skein_lib::Wall::from_nanos(19),
             }),
+            no_longer_run: None,
         },
         w::FindingRow {
             goal: Some(820),
             reason: Some(b"duplicate".as_slice().into()),
             cleared: Some(w::FindingClearing { tier: b"slow".as_slice().into(), run: 17, at: 19 }),
+            no_longer_run: None,
             number: 27,
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,
@@ -4663,6 +4757,16 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             hander: Some(w::Filer::Task(w::HolderTask { number: 42 })),
         },
     )
+}
+fn retired_finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
+    let (mut row, mut expected) = finding_row_pair();
+    row.number = 28;
+    expected.number = 28;
+    row.cleared = None;
+    expected.cleared = None;
+    row.no_longer_run = Some(b"nightly".as_slice().into());
+    expected.no_longer_run = row.no_longer_run.clone();
+    (row, expected)
 }
 #[test]
 fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
@@ -4728,9 +4832,10 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
         );
     }
     let (row, expected_row) = finding_row_pair();
+    let (retired, expected_retired) = retired_finding_row_pair();
     let document = forge::Findings {
         project: 3,
-        rows: Box::new([row]),
+        rows: Box::new([retired, row]),
         areas: Box::new([forge::AreaRow {
             name: repeated(b'a', 32),
             words: repeated(b'w', 480),
@@ -4746,7 +4851,7 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
             .unwrap();
     let got = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(got.project, 3);
-    assert_eq!(got.rows.as_slice(), &[expected_row]);
+    assert_eq!(got.rows.as_slice(), &[expected_retired, expected_row]);
     assert!(got.cut);
     assert_eq!(&got.holder, &w::Holder::Party(w::HolderParty { number: 19 }));
     assert_eq!(&got.triager, &Some(w::AreaOwner::Party(w::AreaParty { number: 19 })));
@@ -4827,12 +4932,14 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
         ] {
             let (row, expected_row) = finding_row_pair();
             let (blame, expected_blame) = finding_blame_pair(strength);
+            let outlook: &[u8] = if strength.is_some() { b"Repair: you decide\nAttempts: 0 of 2" } else { b"" };
             let bytes = family::forge_read(
                 root::ForgeReadAnswer::Finding(Some(Box::new(forge::FindingAnswer {
                     row,
                     body: repeated(b'b', 4096),
                     filer,
                     blame,
+                    outlook: outlook.into(),
                 }))),
                 b"",
                 &w::CEILINGS,
@@ -4848,6 +4955,7 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
                     body: repeated(b'b', 4096),
                     filer: expected.clone(),
                     blame: expected_blame,
+                    outlook: outlook.into(),
                 }))
             );
         }

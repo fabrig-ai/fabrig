@@ -66,7 +66,7 @@ fn page(
                 );
                 times.next = [times.next, Some(expires)].into_iter().flatten().min();
             }
-            ask::answered_lines(b, root, &answered, w, bindings);
+            ask::answered_lines(b, &answered, w, bindings);
             let needs = session.all(inbox, root.forge().approvals());
             super::home_cards::all(b, root, &needs, true, w, bindings, times);
         }

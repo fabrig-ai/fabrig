@@ -9,6 +9,8 @@ use super::*;
 use crate::tests::{funded_task, plain_task_batch};
 use jig_domain_core::test_access;
 use skein_lib::{ReplyTo, Token};
+mod retired_tier;
+
 fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label: u32, source: &tasks::TaskRecord) {
     let source = source.clone();
     let mut out = Queue::uncapped();
@@ -130,7 +132,8 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             &mut Queue::uncapped(),
         );
         let blame = forge::Triage::Blame(BlameAct { landing: None, why: b"unrelated landing".as_slice().into() });
-        let repair = forge::Triage::Repair(RepairAct { more: Box::new([5]), words: b"fix".as_slice().into() });
+        let repair =
+            forge::Triage::Repair(RepairAct { answered: None, more: Box::new([5]), words: b"fix".as_slice().into() });
         assert_eq!(
             triage_finding(
                 &mut domain,
@@ -662,4 +665,43 @@ fn routing_to_a_goal_with_one_subscription_slot_left_writes_and_tells_it() {
     let news = queued_news(&domain, goal);
     assert_eq!(news.len(), 1);
     assert!(news[0].words.starts_with(b"Finding 1/1 for you: Red\n"));
+}
+
+#[test]
+fn a_triager_with_no_person_and_no_culprit_cannot_make_a_question() {
+    let (mut domain, env, task) = triager();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let forge::FileFindingAnswer::Filed { number } = file_red(&mut domain, &env, &mut decision) else {
+        panic!("new finding")
+    };
+    let before = domain.forge.finding(1, number).unwrap().clone();
+    let work = domain.work.len();
+    let answer = triage_finding(
+        &mut domain,
+        &env,
+        &mut decision,
+        Filer::Task(task),
+        forge::TriageFinding {
+            project: 1,
+            number,
+            act: forge::Triage::Escalate(forge::EscalateAct {
+                more: Box::new([]),
+                question: b"Repair it?".as_slice().into(),
+                context: Box::new([]),
+                choices: Box::new([b"Repair".as_slice().into(), b"Backlog".as_slice().into()]),
+                noun: b"red".as_slice().into(),
+                phrase: Box::new([]),
+                repair: Some(0),
+                because: forge::Because::Decision,
+            }),
+        },
+    );
+    assert_eq!(
+        answer,
+        forge::TriageFindingAnswer::Refused(FindingRefusal::Words(
+            format!("task {task} has no person to ask").into_bytes().into()
+        ))
+    );
+    assert_eq!(domain.forge.finding(1, number), Some(&before));
+    assert_eq!(domain.work.len(), work);
 }

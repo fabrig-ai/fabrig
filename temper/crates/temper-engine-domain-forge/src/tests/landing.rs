@@ -1152,6 +1152,9 @@ fn a_startup_landing_read_without_a_number_does_not_hold_another_write() {
 #[test]
 fn a_merge_waiting_on_authority_retries_without_spending_a_send() {
     let mut d = turn_fixture();
+    fixtures::connect(&mut d);
+    fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+    assert!(d.repository_revision(REPO).is_some(), "the non-home repository was read at start");
     let start = 91_u64;
     let end = start + u64::from(env().limits.client.write_attempts) + 1;
     for entry in start..end {
@@ -1736,12 +1739,14 @@ fn a_ready_change_without_landing_room_has_no_deadline() {
 
 #[test]
 fn a_ready_change_names_the_landing_make_jig_refused() {
-    use jig_domain_core_vocabulary::waits::{ReportedBound, Unbounded};
+    use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
     use temper_client_protocol_wire::waits as code;
     const REFUSED: u64 = 80;
     let retry = advanced_wall(env().wall, LIMITS.queue_window);
     let mut d = active_train();
-    ready_train_waiter(&mut d);
+    let mut waiter = train_waiter(TRAIN_WAITER);
+    waiter.change.since = Wall::from_nanos(env().wall.as_nanos() - 1);
+    outputs(&mut d, Event::Change { row: waiter });
     let report = refuse_train_of_waiter(
         &mut d,
         FormingRefusal::Jig { number: REFUSED, why: Box::from(b"Live".as_slice()), retry },
@@ -1752,7 +1757,7 @@ fn a_ready_change_names_the_landing_make_jig_refused() {
             [step_wait(
                 code::CHANGE_READY,
                 env().wall,
-                ReportedBound::None(Unbounded::NoDeadline),
+                ReportedBound::At { at: advanced_wall(env().wall, LIMITS.waits.step), then: AtBound::Hold },
                 &[
                     wait_thing(code::THING_LANDING_MAKE, REFUSED),
                     wait_thing(code::THING_TRAIN_RETRY, retry.as_nanos()),
@@ -1761,6 +1766,95 @@ fn a_ready_change_names_the_landing_make_jig_refused() {
             .as_slice()
         )
     );
+}
+
+#[test]
+fn a_refused_train_holds_its_waiter_at_the_step_figure_and_release_starts_again() {
+    use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
+    use temper_client_protocol_wire::waits as code;
+    use temper_engine_domain_forge_change::{Cause, State};
+    let mut d = active_train();
+    let clock = env();
+    let since = clock.wall;
+    let bound = advanced_wall(since, clock.limits.waits.step);
+    ready_train_waiter(&mut d);
+    refuse_train_of_waiter(
+        &mut d,
+        FormingRefusal::Jig {
+            number: 40,
+            why: Box::from(b"Live".as_slice()),
+            retry: advanced_wall(since, LIMITS.queue_window),
+        },
+    );
+    // A new refusal replaces the make and retry, not the original clock.
+    let retried = advanced_wall(since, LIMITS.queue_window);
+    let next_try = advanced_wall(retried, LIMITS.queue_window);
+    let report = refuse_train_at(&mut d, &at_wall(&clock, retried), 41, next_try);
+    assert_eq!(
+        wait_report(&report, TRAIN_WAITER),
+        Some(
+            [step_wait(
+                code::CHANGE_READY,
+                since,
+                ReportedBound::At { at: bound, then: AtBound::Hold },
+                &[wait_thing(code::THING_LANDING_MAKE, 41), wait_thing(code::THING_TRAIN_RETRY, next_try.as_nanos())],
+            )]
+            .as_slice()
+        ),
+    );
+    // Consume restored wakes from the landing fixture before reading the next timer.
+    fire_at(&mut d, &clock, retried);
+    assert_eq!(d.next_wall_deadline(), Some(bound));
+    fire_at(&mut d, &clock, Wall::from_nanos(bound.as_nanos() - 1));
+    assert!(landing::waiting(&d, d.change(TRAIN_WAITER).unwrap()));
+    let held = fire_at(&mut d, &clock, bound);
+    let row = d.change(TRAIN_WAITER).unwrap();
+    let State::Held { was, hold } = &row.change.state else { panic!("the train's waiter must hold at the figure") };
+    assert_eq!((hold.cause, hold.since), (Cause::Stalled, bound));
+    assert_eq!(
+        hold.words.as_ref(),
+        b"no progress at ready for 30 minutes: waiting for landing 41's make, refused by jig; the last answer: Project"
+    );
+    assert!(matches!(was.as_ref(), State::Ready { .. }));
+    assert_eq!(wait_report(&held, TRAIN_WAITER), Some([].as_slice()));
+    let (repository, branch) = d.empty_refused_train(&d.waiting_trains()).expect("the last waiter left its train");
+    outputs(&mut d, Event::TrainRefusal { repository, branch, cause: None });
+    assert!(d.forming_refusal(REPO, b"main").is_none());
+
+    let released = advanced_wall(bound, LIMITS.queue_window);
+    let mut out = Queue::uncapped();
+    step(&mut d, &at_wall(&clock, released), Event::ReleaseChange { task: TRAIN_WAITER, release: None }, &mut out);
+    assert_eq!(d.change(TRAIN_WAITER).unwrap().change.since, released);
+    let retry = advanced_wall(released, LIMITS.queue_window);
+    let report = refuse_train_at(&mut d, &at_wall(&clock, released), 42, retry);
+    let next = advanced_wall(released, LIMITS.waits.step);
+    assert_eq!(
+        wait_report(&report, TRAIN_WAITER),
+        Some(
+            [step_wait(
+                code::CHANGE_READY,
+                released,
+                ReportedBound::At { at: next, then: AtBound::Hold },
+                &[wait_thing(code::THING_LANDING_MAKE, 42), wait_thing(code::THING_TRAIN_RETRY, retry.as_nanos())],
+            )]
+            .as_slice()
+        ),
+    );
+}
+
+fn refuse_train_at(d: &mut Domain, clock: &Env<Limits>, number: u64, retry: Wall) -> Box<[Request]> {
+    let mut out = Queue::uncapped();
+    step(
+        d,
+        clock,
+        Event::TrainRefusal {
+            repository: REPO,
+            branch: Box::from(b"main".as_slice()),
+            cause: Some(FormingRefusal::Jig { number, why: Box::from(b"Project".as_slice()), retry }),
+        },
+        &mut out,
+    );
+    collected(out)
 }
 
 fn refuse_train_of_waiter(d: &mut Domain, cause: FormingRefusal) -> Box<[Request]> {
@@ -2830,7 +2924,6 @@ fn a_train_is_held_from_forming_through_a_hold_until_its_landing_ends() {
 
 #[test]
 fn a_landing_uses_its_projects_gate_retry_setting() {
-    use skein_forge::api::{Answer, Op, Read};
     use temper_engine_domain_forge_change as change;
     const KEY: policy::Key = [7; 32];
     for retries in [0, 3] {
@@ -2884,46 +2977,7 @@ fn a_landing_uses_its_projects_gate_retry_setting() {
                 flight,
             )
             .expect("flight");
-        outputs(
-            &mut d,
-            Event::StepLanding {
-                task: 61,
-                entry: 91,
-                heard: LandingHeard {
-                    job: None,
-                    outcomes: Box::new([]),
-                    dependencies: Box::new([]),
-                    held: Box::new([]),
-                    ended: Box::new([]),
-                    failure: Box::new([]),
-                    preparation: Some(temper_engine_domain_forge_landing::Preparation::Idle),
-                    released: false,
-                    cancelled: false,
-                    kept: Box::new([]),
-                },
-            },
-        );
-        let mut decision = None;
-        for _ in 0..5_u32 {
-            let (call, op) = fixtures::next_call(&mut d);
-            let answer = match op {
-                Op::Read(Read::Branch { branch }) => {
-                    Answer::Commit(if branch.as_ref() == b"main" { fixtures::BASE } else { fixtures::HEAD })
-                }
-                Op::Read(Read::Commits { .. }) => Answer::Commits { commits: Box::new([]), more: false },
-                Op::Read(Read::Pull { .. }) => Answer::Pull(fixtures::open_pull()),
-                Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
-                Op::Read(_) | Op::Write(_) => panic!("unexpected gather read {op:?}"),
-            };
-            for request in fixtures::answer(&mut d, call, Ok(answer)) {
-                if let Request::LandingDecision { decision: choice, .. } = request {
-                    decision = Some(choice);
-                }
-            }
-            if decision.is_some() {
-                break;
-            }
-        }
+        let decision = gate_decision(&mut d);
         let expected = if retries == 0 {
             policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 })
         } else {
@@ -2932,6 +2986,42 @@ fn a_landing_uses_its_projects_gate_retry_setting() {
         assert_eq!(decision, Some(expected));
     }
 }
+
+fn gate_decision(d: &mut Domain) -> Option<policy::Decision> {
+    use skein_forge::api::{Answer, Op, Read, TreeEntry, TreeEntryKind};
+    let mut out = offer_clocked_gate(d, &env());
+    for _ in 0..10_u32 {
+        for request in &out {
+            if let Request::LandingDecision { decision, .. } = request {
+                return Some(*decision);
+            }
+        }
+        let (call, op) = fixtures::next_call(d);
+        let answer = match op {
+            Op::Read(Read::Branch { branch }) => {
+                Answer::Commit(if branch.as_ref() == b"main" { fixtures::BASE } else { fixtures::HEAD })
+            }
+            Op::Read(Read::Commits { .. }) => Answer::Commits { commits: Box::new([]), more: false },
+            Op::Read(Read::Pull { .. }) => Answer::Pull(fixtures::open_pull()),
+            Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
+            Op::Read(Read::Tree { object, .. }) => Answer::Tree {
+                entries: Box::new([TreeEntry {
+                    name: b"src".as_slice().into(),
+                    mode: 0o100_644,
+                    kind: TreeEntryKind::Blob,
+                    object,
+                }]),
+                more: false,
+            },
+            Op::Read(_) | Op::Write(_) => panic!("unexpected gather read {op:?}"),
+        };
+        out = fixtures::answer_at(d, &env(), call, Ok(answer));
+    }
+    None
+}
+
+#[path = "landing/ci_file.rs"]
+mod ci_file;
 
 fn connected_member_landing() -> Domain {
     let mut d = landing_fixture();
@@ -2944,33 +3034,13 @@ fn connected_member_landing() -> Domain {
 }
 
 pub(super) fn clocked_gate() -> (Domain, ReceiptKey, skein_forge::api::Run) {
+    clocked_gate_with(None)
+}
+
+fn clocked_gate_with(ci: Option<&[u8]>) -> (Domain, ReceiptKey, skein_forge::api::Run) {
     use skein_forge::api as a;
-    let mut d = connected_member_landing();
-    let after = d.after_landing(5).expect("project");
-    assert!(d.project_landing(
-        5,
-        temper_engine_domain_forge_change::Way::Turn,
-        Box::new([RepositoryGates {
-            repository: REPO,
-            gates: Box::new([policy::Gate {
-                name: b"gate".as_slice().into(),
-                workflow: b"gate.yml".as_slice().into(),
-                ignored: Box::new([]),
-                blocking: true,
-                base: false,
-                report: None,
-            }]),
-            tiers: Box::new([])
-        }]),
-        policy::Project { gate_timeout: Duration::from_secs(5), ..policy::Project::DEFAULT },
-        after
-    ));
+    let mut d = clocked_gate_domain(ci);
     let row = d.landing.rows.get_mut(&61).expect("landing");
-    row.landing.members[0].gates = Box::new([policy::GateProof {
-        proof: policy::Proof::Dispatched { key: [7; 32], try_: 1 },
-        posted: policy::Posted::Pending,
-        faults: 0,
-    }]);
     row.entries = Box::new([LandingEntry {
         entry: 9,
         member: 0,
@@ -3038,6 +3108,42 @@ pub(super) fn clocked_gate() -> (Domain, ReceiptKey, skein_forge::api::Run) {
     };
     d.landing.flights.insert(key.clone(), flight).expect("gate flight");
     (d, key, run)
+}
+
+fn clocked_gate_domain(ci: Option<&[u8]>) -> Domain {
+    let proof = policy::GateProof {
+        proof: policy::Proof::Dispatched { key: [7; 32], try_: 1 },
+        posted: policy::Posted::Pending,
+        faults: 0,
+    };
+    if let Some(file) = ci {
+        let mut d = ci_file::started(file, 2);
+        member_landing_with_gates(&mut d, Box::new([proof]));
+        d
+    } else {
+        let mut d = connected_member_landing();
+        let after = d.after_landing(5).expect("project");
+        assert!(d.project_landing(
+            5,
+            temper_engine_domain_forge_change::Way::Turn,
+            Box::new([RepositoryGates {
+                repository: REPO,
+                gates: Box::new([policy::Gate {
+                    name: b"gate".as_slice().into(),
+                    workflow: b"gate.yml".as_slice().into(),
+                    ignored: Box::new([]),
+                    blocking: true,
+                    base: false,
+                    report: None,
+                }]),
+                tiers: Box::new([])
+            }]),
+            policy::Project { gate_timeout: Duration::from_secs(5), ..policy::Project::DEFAULT },
+            after
+        ));
+        d.landing.rows.get_mut(&61).expect("landing").landing.members[0].gates = Box::new([proof]);
+        d
+    }
 }
 
 fn poll_clocked_gate(d: &mut Domain, clock: &Env<Limits>, run: &skein_forge::api::Run) -> policy::Decision {
@@ -3934,6 +4040,7 @@ fn reporting_gate(format: temper_engine_domain_forge_tiers::Format) -> (Domain, 
 
 fn saved_dispatch(row: &LandingRow, flight: &crate::runs::Follow, member: u16, try_number: u16) -> LandingFollow {
     LandingFollow {
+        checks: None,
         entry: LandingEntry {
             preparation: Some(row.landing.preparation),
             base: Some(fixtures::BASE),

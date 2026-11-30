@@ -82,6 +82,7 @@ pub(crate) fn can_reserve(
     batch: &[crate::New],
     result_proposal: Option<u64>,
     direct_finish: Option<(u64, u64)>,
+    pool: Option<(Funder, Numbers)>,
 ) -> bool {
     for new in batch {
         let budget = if new.recurring.is_some() { 0 } else { new.authority.budget.spend };
@@ -138,13 +139,16 @@ pub(crate) fn can_reserve(
                     Funder::Recurring { task, .. } if creator != crate::Party::Task(task) => return false,
                     Funder::Recurring { .. } | Funder::Task(_) | Funder::Pool { .. } | Funder::Period { .. } => {}
                 }
-                let Some(ledger) = domain.funding.get(&new.funder) else {
-                    return false;
-                };
                 if project != new.project {
                     return false;
                 }
-                let mut after = ledger.numbers;
+                let mut after = match domain.funding.get(&new.funder) {
+                    Some(ledger) => ledger.numbers,
+                    None => match pool {
+                        Some((funder, numbers)) if funder == new.funder => numbers,
+                        Some(_) | None => return false,
+                    },
+                };
                 for sibling in batch {
                     if sibling.funder == new.funder {
                         let Some(reserved) = after.reserved.checked_add(sibling.numbers.budget) else {

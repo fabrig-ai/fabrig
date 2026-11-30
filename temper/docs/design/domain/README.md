@@ -109,9 +109,13 @@ all. Then temper's:
      finding blamed on the landing and goal behind it, held until a run
      passes its tests, and shown on that goal and owed by its milestone.
    - `red-repairs.md`: the triager's sorts of a red finding, its blame
-     moved, and repair goals, capped and judged at their end.
+     moved, and repair goals, judged by the project's classes in their
+     act, capped and judged at their end.
 9. **areas.md:** a project's areas in words and their owners, the
    triager, and how a finding reaches its owner.
+   - `escalations.md`: a holder's question to a person over its
+     findings, made by code as a group's person task, holding them
+     while it is open and letting one repair start on its answer.
 10. **milestones.md:** a milestone, a set of goals on jig's gathering:
     its template and identity, its goals asking its maker, its totals
     and the forge's row of it, and the status agent's milestones.
@@ -140,6 +144,7 @@ temper-engine-domain                       the root (root.md)
 │   ├── temper-engine-domain-forge-change  the change procedure and the landing queues
 │   ├── temper-engine-domain-forge-landing the landing by turn (landing.md)
 │   └── temper-engine-domain-forge-issues  the goals' issues
+├── temper-engine-domain-translate         typed translations for the root (root.md, 2)
 ├── temper-engine-domain-views             the root's forge read model (root.md, 2)
 ├── temper-engine-domain-calendar          each project's funding period, renewed (routing.md, 7)
 └── temper-engine-domain-trials            a model's trials (trial.md)

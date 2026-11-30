@@ -129,7 +129,7 @@ fn change_person(domain: &Domain, builder: &tasks::TaskRecord, change: u64, pare
     (domain.engine.core().tasks.work(change)?.revision != 0).then_some(person)
 }
 
-fn always(domain: &Domain, task: u64) -> bool {
+pub(super) fn always(domain: &Domain, task: u64) -> bool {
     let Some(row) = domain.engine.core().tasks.task(task) else { return false };
     let words = row.spec.words.as_ref();
     words == b"Asks: always"

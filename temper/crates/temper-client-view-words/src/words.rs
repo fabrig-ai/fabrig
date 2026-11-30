@@ -148,6 +148,10 @@ pub enum Word {
     WaitsKindTurn,
     WaitsKindSignOff,
     WaitSince,
+    WaitDeferred,
+    WaitForAnswer,
+    WaitForTaskEnd,
+    WaitUntil,
     WaitPassesUpIn,
     WaitHoldsIn,
     WaitOverdueIn,
@@ -298,6 +302,14 @@ pub enum Word {
     HowUpTo,
     HowFollows,
     HowFollowsLine,
+    HowFiles,
+    HowFilesLine,
+    HowFileTaken,
+    HowFileSettings,
+    HowFileWaiting,
+    HowFileRemoved,
+    HowFileRefused,
+    HowFileRefusedUnknown,
     HowFollowTitle,
     HowFollowMain,
     HowFollowBranch,
@@ -2416,7 +2428,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 2990;
+const PHRASES: u32 = 3002;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2446,10 +2458,10 @@ const PHRASES: u32 = 2990;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5579;
+const SEGMENTS: u32 = 5613;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69359;
-const ALL: [Word; 2236] = [
+const ENGLISH_BYTES: u32 = 69775;
+const ALL: [Word; 2248] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -2551,6 +2563,10 @@ const ALL: [Word; 2236] = [
     Word::WaitsKindTurn,
     Word::WaitsKindSignOff,
     Word::WaitSince,
+    Word::WaitDeferred,
+    Word::WaitForAnswer,
+    Word::WaitForTaskEnd,
+    Word::WaitUntil,
     Word::WaitPassesUpIn,
     Word::WaitHoldsIn,
     Word::WaitOverdueIn,
@@ -2698,6 +2714,14 @@ const ALL: [Word; 2236] = [
     Word::HowUpTo,
     Word::HowFollows,
     Word::HowFollowsLine,
+    Word::HowFiles,
+    Word::HowFilesLine,
+    Word::HowFileTaken,
+    Word::HowFileSettings,
+    Word::HowFileWaiting,
+    Word::HowFileRemoved,
+    Word::HowFileRefused,
+    Word::HowFileRefusedUnknown,
     Word::HowFollowTitle,
     Word::HowFollowMain,
     Word::HowFollowBranch,
@@ -4864,6 +4888,14 @@ impl Word {
             Self::HowUpTo => 4913,
             Self::HowFollows => 5680,
             Self::HowFollowsLine => 5681,
+            Self::HowFiles => 5746,
+            Self::HowFilesLine => 5747,
+            Self::HowFileTaken => 5748,
+            Self::HowFileSettings => 5749,
+            Self::HowFileWaiting => 5750,
+            Self::HowFileRemoved => 5751,
+            Self::HowFileRefused => 5752,
+            Self::HowFileRefusedUnknown => 5753,
             Self::HowFollowTitle => 5682,
             Self::HowFollowMain => 5683,
             Self::HowFollowBranch => 5684,
@@ -5651,6 +5683,10 @@ impl Word {
             Self::WaitsKindTurn => 10156,
             Self::WaitsKindSignOff => 10157,
             Self::WaitSince => 10109,
+            Self::WaitDeferred => 10162,
+            Self::WaitForAnswer => 10163,
+            Self::WaitForTaskEnd => 10164,
+            Self::WaitUntil => 10165,
             Self::WaitPassesUpIn => 10110,
             Self::WaitHoldsIn => 10111,
             Self::WaitOverdueIn => 10112,
@@ -7036,6 +7072,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if word == Word::AttentionHeld && kind == HoleKind::Name && last {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.authority_hold_reason);
     }
+    // The deferral's reason has its own wire bound, not the view's name bound.
+    if word == Word::WaitDeferred && kind == HoleKind::Name && last {
+        return Ok(200);
+    }
     // Home's landed count is a number word or a decimal u64 (client/pages/home.md, 1.1).
     if word == Word::HomeLandedMany && kind == HoleKind::Name {
         return Ok(20);
@@ -7056,6 +7096,14 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         if word == Word::GoalRedCleared {
             return Ok(bounds.finding_clearing_tier);
         }
+    }
+    // Repository files retain the wire-bound refusal words; commits are shown short.
+    if [Word::HowFileTaken, Word::HowFileWaiting, Word::HowFileRemoved, Word::HowFileRefused].contains(&word) {
+        return Ok(if word == Word::HowFileRefused && last {
+            temper_client_protocol_wire::v1::CEILINGS.file_refusal_words
+        } else {
+            12
+        });
     }
     // Limit names and reasons have wire bounds independent of the client's ordinary text projection.
     if word == Word::LimitsSetting && kind == HoleKind::Name {
@@ -7813,6 +7861,14 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowUpTo => (&[b"up to ", b""], &[Number]),
         Word::HowFollows => (&[b"What follows a landing"], &[]),
         Word::HowFollowsLine => (&[b"code triggers, agents judge"], &[]),
+        Word::HowFiles => (&[b"Gates and tiers from files"], &[]),
+        Word::HowFilesLine => (&[b"a landing changes them, an owner signs"], &[]),
+        Word::HowFileTaken => (&[b"Its gates and tiers come from .temper/ci.toml at ", b"."], &[Name]),
+        Word::HowFileSettings => (&[b"Its gates and tiers come from its settings."], &[]),
+        Word::HowFileWaiting => (&[b"", b" waits for the next start."], &[Name]),
+        Word::HowFileRemoved => (&[b"Its file was removed at ", b"; its settings take over at the next start."], &[Name]),
+        Word::HowFileRefused => (&[b"A read at ", b" was refused: ", b". The last good one holds."], &[Name, Name]),
+        Word::HowFileRefusedUnknown => (&[b"A read was refused"], &[]),
         Word::HowFollowTitle => (&[b"", b" follows ", b""], &[Name, Name]),
         Word::HowFollowMain => (&[b"Each landing on ", b"", b" makes a change in ", b"", b"."], &[Name, Name, Name, Name]),
         Word::HowFollowBranch => (&[b"", b"'s ", b""], &[Name, Name]),
@@ -8060,6 +8116,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitsKindTurn => (&[b"Turn"], &[]),
         Word::WaitsKindSignOff => (&[b"Sign-off"], &[]),
         Word::WaitSince => (&[b"waiting ", b""], &[Name]),
+        Word::WaitDeferred => (&[b"deferred ", b" ago: ", b", because ", b""], &[Name, Name, Name]),
+        Word::WaitForAnswer => (&[b"waiting for the answer to question ", b""], &[Number]),
+        Word::WaitForTaskEnd => (&[b"waiting for task ", b" to end"], &[Number]),
+        Word::WaitUntil => (&[b"waiting until ", b""], &[Name]),
         Word::WaitPassesUpIn => (&[b"passes up in ", b""], &[Name]),
         Word::WaitHoldsIn => (&[b"holds in ", b""], &[Name]),
         Word::WaitOverdueIn => (&[b"is overdue in ", b""], &[Name]),

@@ -1,6 +1,6 @@
 //! Seeded filing, triage and judging in one tier (domain/red-repairs.md, 10).
 use super::*;
-use crate::findings::{BlameAct, FindingRepair, RepairAct, RepairJudging};
+use crate::findings::{BlameAct, Escalation, FindingRepair, RepairAct, RepairJudging};
 use crate::settings::{RepairGoal, Repairs};
 use alloc::collections::{BTreeMap, BTreeSet};
 use skein_lib::Rng;
@@ -19,6 +19,12 @@ const TURNS: u64 = 128;
 pub(crate) enum Move {
     Run { many: bool },
     Repair,
+    AnsweredRepair,
+    Escalate,
+    Answer { repair: bool },
+    CancelQuestion,
+    HandOff,
+    SaveHolder,
     Route,
     Backlog,
     Drop,
@@ -33,6 +39,7 @@ pub(crate) enum Move {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Snapshot {
     findings: Vec<Finding>,
+    escalations: Vec<Escalation>,
     tier: TierRow,
     log: Option<LandingLog>,
 }
@@ -61,6 +68,7 @@ impl World {
     fn snapshot(&self) -> Snapshot {
         Snapshot {
             findings: self.d.findings(PROJECT).map(|(_, finding)| finding.clone()).collect(),
+            escalations: self.d.escalations.iter().map(|(_, row)| row.clone()).collect(),
             tier: row(&self.d).clone(),
             log: self.d.landing_log(REPO).cloned(),
         }
@@ -69,6 +77,9 @@ impl World {
     fn restart(&mut self) -> Move {
         let saved = self.snapshot();
         self.d = Self::new().d;
+        for escalation in &saved.escalations {
+            outputs(&mut self.d, Event::Restore { record: Stored::Escalation(escalation.clone()) });
+        }
         for finding in &saved.findings {
             outputs(&mut self.d, Event::Restore { record: Stored::Finding(finding.clone()) });
         }
@@ -82,14 +93,32 @@ impl World {
 
     fn check(&self, seed: u64, turn: u64, action: Option<Move>) {
         let at = format!("seed {seed}, turn {turn}, {action:?}");
+        let mut members = BTreeSet::new();
+        for (task, escalation) in &self.d.escalations {
+            assert_eq!(escalation.task, *task, "{at}");
+            for number in &escalation.findings {
+                assert!(members.insert(*number), "{at}: duplicate escalation membership");
+                let finding = self.d.finding(PROJECT, *number).expect("linked finding");
+                assert_eq!(finding.escalation, Some(*task), "{at}");
+                assert_eq!(finding.state, FindingState::New, "{at}");
+                assert!(finding.cleared.is_none(), "{at}");
+            }
+        }
         let mut ids = BTreeSet::new();
         let mut live = BTreeSet::new();
         for (_, finding) in self.d.findings(PROJECT) {
+            assert_eq!(finding.escalation.is_some(), members.contains(&finding.number), "{at}");
             if let Some(repair) = &finding.repair {
-                assert!(repair.attempts <= REPAIRS.attempts, "{at}: finding {} over attempt cap", finding.number);
+                assert!(
+                    repair.answered || repair.attempts <= REPAIRS.attempts,
+                    "{at}: finding {} over attempt cap",
+                    finding.number
+                );
                 if repair.until.is_some() {
                     assert!(!self.ended.contains(&repair.goal), "{at}: ended repair goal still counts as live");
-                    live.insert(repair.goal);
+                    if !repair.answered {
+                        live.insert(repair.goal);
+                    }
                 }
             }
             if finding.uncleared_red() {
@@ -177,14 +206,18 @@ impl World {
         Some(Move::Run { many })
     }
 
-    fn repair(&mut self, number: u32, goal: u64) -> Option<Move> {
-        let act = RepairAct { more: Box::new([]), words: b"Fix what is red.".as_slice().into() };
-        let mut writes = self.d.prepare_repair_findings(PROJECT, number, &act).ok()?.into_vec();
+    fn repair(&mut self, number: u32, goal: u64, answered: Option<u64>) -> Option<Move> {
+        let act = RepairAct { answered, more: Box::new([]), words: b"Fix what is red.".as_slice().into() };
+        let mut writes = self.d.prepare_repair_findings(PROJECT, number, &act, TRIAGER, &[]).ok()?.into_vec();
+        if answered.is_none() {
+            self.d.check_repair_cap(PROJECT, REPAIRS.goals).ok()?;
+        }
         // The world supplies jig's fresh goal and stamps the admitted write as the root does.
         assert_eq!(writes.len(), 1);
         let mut write = writes.pop().unwrap();
         let prior = write.row.repair.take();
         write.row.repair = Some(FindingRepair {
+            answered: answered.is_some(),
             goal,
             made: true,
             attempts: prior.as_ref().map_or(1, |repair| repair.attempts.checked_add(1).expect("bounded attempts")),
@@ -201,9 +234,12 @@ impl World {
         });
         write.row.state = FindingState::Routed;
         write.row.goal = Some(goal);
+        if let Some(task) = answered {
+            self.d.consume_escalation(&self.env.limits, task, &mut Queue::uncapped());
+        }
         self.commit(write);
         self.goals.insert(goal, false);
-        Some(Move::Repair)
+        Some(if answered.is_some() { Move::AnsweredRepair } else { Move::Repair })
     }
 
     fn triage(&mut self, rng: &mut Rng, goal: u64) -> Option<Move> {
@@ -211,7 +247,15 @@ impl World {
             self.d.findings(PROJECT).filter(|(_, row)| row.uncleared_red()).map(|(_, row)| row.number).collect();
         let number = pick(rng, candidates.into_iter())?;
         let (action, act) = match rng.below(8) {
-            0..=3 => return self.repair(number, goal),
+            0..=3 => {
+                let finding = self.d.finding(PROJECT, number).unwrap();
+                let answered =
+                    finding.escalation.filter(|task| self.d.escalation(*task).is_some_and(|row| row.answered));
+                let open = self.d.check_open_escalation(finding).is_err();
+                let repaired = self.repair(number, goal, answered);
+                assert!(!open || repaired.is_none(), "a holder never repairs an open question's finding");
+                return repaired;
+            }
             4 => (Move::Route, Triage::Route(goal)),
             5 => (Move::Backlog, Triage::Backlog),
             6 => (Move::Drop, Triage::Drop(b"triaged".as_slice().into())),
@@ -226,12 +270,67 @@ impl World {
                 )
             }
         };
+        self.d.check_open_escalation(self.d.finding(PROJECT, number).unwrap()).ok()?;
         let write = self.d.prepare_triage_finding(TRIAGER, TriageFinding { project: PROJECT, number, act }).ok()?;
         self.commit(write);
         if action == Move::Route {
             self.goals.insert(goal, false);
         }
         Some(action)
+    }
+
+    fn ask(&mut self, rng: &mut Rng, task: u64) -> Option<Move> {
+        let candidates: Vec<_> = self.d.findings(PROJECT).map(|(_, row)| row.number).collect();
+        let first = pick(rng, candidates.iter().copied())?;
+        let mut numbers = vec![first];
+        if rng.chance(600) {
+            let more: Vec<_> = candidates.into_iter().filter(|number| *number != first).collect();
+            numbers.extend(pick(rng, more.into_iter()));
+        }
+        self.d.check_escalation(PROJECT, &numbers).ok()?;
+        self.d.commit_escalation(
+            &self.env.limits,
+            Escalation {
+                task,
+                project: PROJECT,
+                by: TRIAGER,
+                findings: numbers.into_boxed_slice(),
+                repair: Some(b"Repair it".as_slice().into()),
+                answered: false,
+            },
+            &mut Queue::uncapped(),
+        );
+        Some(Move::Escalate)
+    }
+
+    fn answer(&mut self, rng: &mut Rng) -> Option<Move> {
+        let open: Vec<_> =
+            self.d.escalations.iter().filter_map(|(task, row)| (!row.answered).then_some(*task)).collect();
+        let task = pick(rng, open.into_iter())?;
+        let (action, report) = match rng.below(3) {
+            0 => (Move::CancelQuestion, None),
+            1 => (Move::Answer { repair: false }, Some(b"Backlog it".as_slice())),
+            _ => (Move::Answer { repair: true }, Some(b"Repair it".as_slice())),
+        };
+        self.d.end_escalation(&self.env.limits, task, report, &mut Queue::uncapped());
+        Some(action)
+    }
+
+    fn leave(&mut self, rng: &mut Rng) -> Option<Move> {
+        let candidates: Vec<_> =
+            self.d.findings(PROJECT).filter(|(_, row)| row.escalation.is_some()).map(|(_, row)| row.number).collect();
+        let number = pick(rng, candidates.into_iter())?;
+        if rng.chance(500) {
+            // A settings save changes only the resolved holder and drops the old link.
+            self.d.leave_escalation(&self.env.limits, PROJECT, number, &mut Queue::uncapped());
+            Some(Move::SaveHolder)
+        } else {
+            let mut write = FindingWrite { row: self.d.finding(PROJECT, number).unwrap().clone(), erase: None };
+            write.row.escalation = None;
+            write.row.hander = Some(TRIAGER);
+            self.commit(write);
+            Some(Move::HandOff)
+        }
     }
 
     fn land(&mut self, rng: &mut Rng) -> Option<Move> {
@@ -325,16 +424,20 @@ pub(crate) fn random_repairs(seed: u64) -> Vec<(Option<Move>, Snapshot)> {
     let mut trace = Vec::new();
     for turn in 1..=TURNS {
         world.env.wall = Wall::from_nanos(turn);
-        let action = match rng.below(24) {
+        let action = match rng.below(36) {
             0..=8 => world.run(&mut rng),
             9..=15 => world.triage(&mut rng, turn.checked_add(1000).expect("fresh scripted goal")),
             16..=18 => world.land(&mut rng),
             19..=21 => world.end(&mut rng),
             22 => Some(world.toggle_hold()),
-            _ => Some(world.restart()),
+            23 => Some(world.restart()),
+            24..=28 => world.ask(&mut rng, 10_000_u64.checked_add(turn).expect("fresh question")),
+            29..=32 => world.answer(&mut rng),
+            _ => world.leave(&mut rng),
         };
         world.check(seed, turn, action);
         trace.push((action, world.snapshot()));
     }
+    skein_checks::count("red-repair-escalation-seed", 1);
     trace
 }

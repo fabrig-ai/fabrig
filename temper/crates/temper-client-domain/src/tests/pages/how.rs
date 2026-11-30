@@ -115,7 +115,11 @@ fn fixture(
                 .unwrap(),
         );
         record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-        let bytes = wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) });
+        let bytes = wire::setting_answer(&w::SettingAnswer {
+            files: List::with_capacity(0),
+            revision: None,
+            value: Some(writer.finish()),
+        });
         up(
             &mut root,
             Up::ReadDone {
@@ -144,7 +148,7 @@ fn fixture(
             }
             None => None,
         };
-        let answer = wire::setting_answer(&w::SettingAnswer { revision: None, value });
+        let answer = wire::setting_answer(&w::SettingAnswer { files: List::with_capacity(0), revision: None, value });
         up(
             &mut root,
             Up::ReadDone {
@@ -213,6 +217,7 @@ fn deliver_ways(root: &mut Domain, watch: Token, current: Option<u32>, rows: Lis
         current,
         own: path,
         may_change: false,
+        files: List::with_capacity(0),
     };
     up(
         root,
@@ -542,7 +547,7 @@ fn parts_and_facts_follow_the_project_rules() {
     }
     let kind_line = |kind, item, class| Line { subject: Subject::Kind(kind), item, class };
     let set_line = |number, item, class| Line { subject: Subject::Set(number), item, class };
-    let item = |subject, words: &[u8], class| Item { subject, words: words.into(), class };
+    let item = |subject, words: &[u8], class| Item { subject, words: words.into(), class, act: None };
     let set =
         |number| PathSet { number, name: b"Core".as_slice().into(), patterns: Box::new([b"src/*".as_slice().into()]) };
     let movable = [

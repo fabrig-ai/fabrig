@@ -184,32 +184,38 @@ Routing by path is later (`../draft/standing-roles.md`, section 13).
   or the triager's rules.
 - **Its groups** (`../draft/home-for-a-person.md`, 5): of what it
   keeps, the triager groups the findings that one act would settle, by
-  what they are, and asks its person one question a group, where its
-  `decided` says Ask: "Three bugs in temper, each with a clear fix. Start
-  a goal for each?" That call names the kind `findings`, starting work
-  on findings (`forge/attention.md`, 6), and no paths, since its choice
-  starts work and changes no file itself: so every group's need reads
-  "Reached you because it starts work on findings, which asks you unless
-  you’re away." on the stock's tables, Home says it once for them all,
-  and its Stop asking lets the triager start goals for findings, then
-  tell its person (`../client/pages/needs-you.md`, 1, *Why it reached
-  you*). Where the call says Decided, the triager carries its
-  recommended choice out and its person reads it under Decided for
-  you, "Allowed: starting work on findings." Its question is in the line form
-  (`agent/agents.md`, 2), with a `Findings:` line naming the group's
-  findings and a `Group:` line its plural noun and phrase; its context
-  says what they share and what the choices weigh; its choices are its
-  acts over the group, the one it recommends first: "A goal for each",
-  "One goal for all three", "Backlog them", "Hand them to CI's owner". It
-  carries the answer out one act a finding (`findings.md`, section 6),
-  with its `finding` tool and the goals it starts, and a reply in words
-  as its person's direction. A finding alone, which no other shares an
-  act with, is a group of one, its noun singular. Grouping is the
-  triager's judgement, in its charter's words (14,
-  `../../../crates/temper-engine-service-stock/src/stock/triager.md`):
-  code groups nothing and acts on no group, and a group is no record. The
-  client draws such a question as a group's card (`../client/pages/needs-you.md`,
-  1, *A group of findings*).
+  what they are, and asks a person one question a group with
+  `escalate` (`escalations.md`): "Three bugs in temper, each with a
+  clear fix. Start a goal for each?" Code makes the question's person
+  task in the line form (`agent/agents.md`, 2), with a `Findings:` line
+  naming the group's findings and a `Group:` line its plural noun and
+  phrase; its context says what they share and what the choices weigh;
+  its choices are its acts over the group, the one it recommends first:
+  "A goal for each", "One goal for all three", "Backlog them", "Hand
+  them to CI's owner". Red findings are asked so where `repair` refuses
+  them (`red-repairs.md`, section 2), `because` `class` after the
+  class's refusal, which writes the asked row. A group whose choice
+  starts goals for other findings is first judged by `decided`, kind
+  `findings`, starting work on findings (`forge/attention.md`, 6), and
+  no paths, since its choice starts work and changes no file itself:
+  where it says Decided, the triager carries its recommended choice out
+  and its person reads it under Decided for you, "Allowed: starting
+  work on findings."; where it says Ask, the triager escalates the
+  group, `because` `decision`, the call having written its row. So
+  every group's need reads "Reached you because it starts work on
+  findings, which asks you unless you’re away." on the stock's tables,
+  Home says it once for them all, and its Stop asking lets the triager
+  start that work, then tell its person (`../client/pages/needs-you.md`,
+  1, *Why it reached you*). It carries the answer out one act a finding
+  (`findings.md`, section 6), with its `finding` tool and the goals it
+  starts, and a reply in words as its person's direction. A finding
+  alone, which no other shares an act with, is a group of one, its noun
+  singular. Grouping is the triager's judgement, in its charter's words
+  (14, `../../../crates/temper-engine-service-stock/src/stock/triager.md`):
+  code groups nothing and acts on no group but the escalation's
+  findings, and a group is no record. The client draws such a question
+  as a group's card (`../client/pages/needs-you.md`, 1, *A group of
+  findings*).
 - **A way names it** (`../protocol/configuration/settings.md`, 8):
   Draft first's items set kind 15 to `charter 14`, the stock's triager
   (`../protocol/configuration/stock.md`), and the way brings that
@@ -224,6 +230,7 @@ Routing by path is later (`../draft/standing-roles.md`, section 13).
 | `hand` | the finding's holder, or a party of it; a project owner | its area set, its why kept, its new owner told |
 | `route`, `backlog`, `drop` | the same | `findings.md`, section 6 |
 | `repair`, `blame` | the same, on red findings filed under `wait: landed` | `red-repairs.md`, sections 3 and 4 |
+| `escalate` | the findings' holder | a person task asking about them, made by code, holding them while it is open: `escalations.md` |
 | `list`, `show`, `areas` | anyone of the project | the project's findings, one whole, the areas with their owners and holders |
 
 - **A party of a holder:** the party itself; a party holding the role;
@@ -232,8 +239,11 @@ Routing by path is later (`../draft/standing-roles.md`, section 13).
   what it owns (`../draft/standing-roles.md`, section 8).
 - **Refused** in words: `finding P/N is not yours: its owner is
   HOLDER`; `no area NAME in project P; its areas: A, B`; `the project's
-  findings are full: K new` (`findings.md`, section 9). Never for the
-  holder's room (section 5).
+  findings are full: K new` (`findings.md`, section 9); and, to its
+  holder, `finding P/N is in escalation E, still open`, for every act
+  but `hand` and the reads while an escalation holds it
+  (`escalations.md`, section 4). Never for the holder's room (section
+  5).
 - **Through** `temper ctl`'s `finding` group (`../client/ctl/tools.md`)
   and the agents' `finding` tool (`agent/tools.md`), each a request of
   the forge's family (`../client/forge/records.md`).

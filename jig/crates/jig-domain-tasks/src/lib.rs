@@ -100,6 +100,7 @@ mod inbox;
 mod words;
 pub use words::directing_words;
 mod deferrals;
+pub use deferrals::DEFERRAL_WORDS;
 mod index;
 mod inspect;
 mod questions;

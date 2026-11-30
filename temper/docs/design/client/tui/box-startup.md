@@ -205,7 +205,9 @@ welcome for the seconds it takes to sign in and read `me`.
   out. A box that gives up or ends while it stands gets its note, as on
   any screen (*A give up and an end*).
 - **Its foot** is the welcome's: the box takes commands alone, its
-  placeholder "/ for commands", and words typed are kept for the
+  placeholder "/ for commands". The sign-in has not landed while it
+  stands, so "/" lists `/theme`, `/help`, `/log` and `/quit`, each
+  acting as once signed in, and any other words typed are kept for the
   launchpad (`pages/README.md`, 1, *Typed before the sign-in lands*);
   the quiet line's left "● Connecting", its right the box's state, a
   group starting among it (*The box's state*), and a notice; the box's
@@ -316,7 +318,10 @@ first rows at 150 by 39, dark; and 02, after):
   the engine restarts, when `linked` reads false again: a store set up
   so far says someone signed in.
 - **Its foot** is the no-project launchpad's: the box takes commands
-  alone, its placeholder "/ for commands", then the quiet line. Its notes
+  alone, its placeholder "/ for commands", then the quiet line; before
+  the sign-in lands, while the box downloads among it, the commands
+  are those `pages/README.md`, 1, *Typed before the sign-in lands*
+  offers. Its notes
   follow its sections, as the launchpad's do.
 - **Model's detail:** once a model is usable, "3 Model" ticked reads,
   after its label, " · " and ACCOUNT (`tui-hint`), the first usable

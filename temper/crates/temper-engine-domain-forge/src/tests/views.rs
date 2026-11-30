@@ -527,6 +527,7 @@ fn tasks(view: &ChangesView) -> Box<[u64]> {
 }
 fn logged(task: u64, commit: u8, at: u64, branch: &[u8]) -> LoggedLanding {
     LoggedLanding {
+        checks: None,
         tiers: Box::new([]),
         commit: [commit; 32],
         branch: Box::from(branch),

@@ -243,6 +243,24 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                     tasks::Event::MakeApplicationDelegate { reply_to, reads_project: false, task, batch },
                 )
             }
+            procedures::Up::MakePartyPerson(made) => {
+                let procedures::PartyPerson { reply, person, member, opens: (period, pool) } = *made;
+                if let Some(open) = period {
+                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::open_period(open))));
+                }
+                if let Some(open) = pool {
+                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::carve_pool(open))));
+                }
+                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Make {
+                    reads_project: false,
+                    maker: Some(person),
+                    places: Box::new([]),
+                    reply_to: reply,
+                    creator: tasks::Party::Person(person),
+                    batch: Box::new([member]),
+                })));
+                Queue::uncapped()
+            }
             // Repair is finishing work, also while stopping. Each queued child event
             // takes the task entrance, including its gate and deletion advance.
             procedures::Up::Repair(repair) => task::route_connector_repair(core, work, *repair),

@@ -94,6 +94,9 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::DotTemperRevision(row) => {
             w::Value::DotTemperRevision(crate::generated::store::dot_temper_revision_to_record(row).expect(FITS))
         }
+        d::Stored::RepositoryRevision(row) => {
+            w::Value::RepositoryRevision(crate::generated::store::repository_revision_to_record(row).expect(FITS))
+        }
         d::Stored::ProjectFacts(row) => w::Value::ProjectFacts(status::encode_facts(row)),
         d::Stored::Device(row) => w::Value::Device(away::encode_device(row)),
         d::Stored::LandedDraft(row) => w::Value::LandedDraft(drafts::encode(row)),
@@ -102,6 +105,9 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::Red(row) => w::Value::Red(reds::encode(row)),
         d::Stored::RedNumber { last } => w::Value::RedNumber(w::RedNumber { last: *last }),
         d::Stored::Finding(row) => w::Value::Finding(findings::encode(row)),
+        d::Stored::Escalation(row) => {
+            w::Value::Escalation(crate::generated::store::escalation_to_record(row).expect(FITS))
+        }
         d::Stored::Decided(row) => w::Value::Decided(away::encode_decided(row)),
         d::Stored::Looked(row) => w::Value::Looked(status::encode_looked(row)),
         d::Stored::Making(row) => w::Value::Making(making::encode(row)),
@@ -155,6 +161,17 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
     row.encode(&w::CEILINGS).expect("admitted row fits the schema")
 }
 
+fn revision_files_fit(files: &skein_lib::List<w::DotTemperFile>) -> Result<(), Undecodable> {
+    let mut bytes = 0_u64;
+    for file in files {
+        bytes = bytes.saturating_add(skein_lib::len_u64(file.bytes.len()));
+    }
+    if bytes > 524_288 {
+        return Err(Undecodable::Malformed);
+    }
+    Ok(())
+}
+
 /// Decode one supported row with the checked startup bounds.
 #[expect(clippy::too_many_lines, reason = "an exhaustive dispatch translates each stored family")]
 pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
@@ -193,20 +210,19 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         }
         w::Value::KeptDocuments(row) => d::Stored::KeptDocuments(goal_plan::decode(row)?),
         w::Value::DotTemperRevision(row) => {
-            let mut bytes = 0_u64;
-            for file in &row.files {
-                bytes = bytes.saturating_add(skein_lib::len_u64(file.bytes.len()));
-            }
-            if bytes > 524_288 {
-                return Err(Undecodable::Malformed);
-            }
+            revision_files_fit(&row.files)?;
             d::Stored::DotTemperRevision(crate::generated::store::dot_temper_revision_to_domain(row))
+        }
+        w::Value::RepositoryRevision(row) => {
+            revision_files_fit(&row.files)?;
+            d::Stored::RepositoryRevision(crate::generated::store::repository_revision_to_domain(row))
         }
         w::Value::ProjectFacts(row) => d::Stored::ProjectFacts(status::decode_facts(row)),
         w::Value::Device(row) => d::Stored::Device(away::decode_device(row)?),
         w::Value::LandedDraft(row) => d::Stored::LandedDraft(drafts::decode(row)?),
         w::Value::Away(row) => d::Stored::Away(away::decode_away(row)),
         w::Value::Finding(row) => d::Stored::Finding(findings::decode(row)?),
+        w::Value::Escalation(row) => d::Stored::Escalation(findings::decode_escalation(row)?),
         w::Value::Decided(row) => d::Stored::Decided(away::decode_decided(row)?),
         w::Value::Looked(row) => d::Stored::Looked(status::decode_looked(row)),
         w::Value::Making(row) => d::Stored::Making(making::decode(row)),

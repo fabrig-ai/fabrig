@@ -135,6 +135,31 @@ fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
 }
 
 #[test]
+fn validity_refuses_io_that_cannot_carry_tls() {
+    use skein_tls::client as tls;
+    let stock = limits::native();
+    let read = tls::LARGEST_READ;
+    let send = stock.connections.tls.send;
+    let room = tls::largest_room(&stock.connections.tls);
+    // Each case still fits HTTP. A plaintext send as large as stock output
+    // needs extra room for its TLS records (temper/docs/design/client/tui/README.md, 4).
+    let larger_send = stock.io.output;
+    for (intake, output, send, valid) in [
+        (read, stock.io.output, send, true),
+        (read - 1, stock.io.output, send, false),
+        (stock.io.intake, room, send, true),
+        (stock.io.intake, room - 1, send, false),
+        (stock.io.intake, stock.io.output, larger_send, false),
+    ] {
+        let mut limits = stock;
+        limits.io.intake = intake;
+        limits.io.output = output;
+        limits.connections.tls.send = send;
+        assert_eq!(limits::valid(&limits), valid, "intake {intake}, output {output}, TLS send {send}");
+    }
+}
+
+#[test]
 fn validity_refuses_unusable_io_and_overflowing_operation_counts() {
     let mut limits = limits::native();
     limits.io.refusals = 0;

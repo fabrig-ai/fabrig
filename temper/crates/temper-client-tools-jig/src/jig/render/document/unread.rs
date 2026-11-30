@@ -19,13 +19,7 @@ pub(super) fn text(task: &c::Task, me: Option<&c::Me>, out: &mut Text) {
         out.put(b" \xc2\xb7 ");
         super::clock::deadline(word.at, out);
         out.put(if word.seen { b" \xc2\xb7 seen: " } else { b" \xc2\xb7 not yet seen: " });
-        let mut head = skein_lib::bytes::copy_of(word.head.bytes());
-        for byte in &mut head {
-            if byte.is_ascii_control() {
-                *byte = b' ';
-            }
-        }
-        out.words(&head);
+        out.words(&super::inline_words(word.head.bytes()));
         if skein_lib::length::usize_of(word.bytes) > word.head.bytes().len() {
             out.put(b"\xe2\x80\xa6 (");
             out.number(u64::from(word.bytes));

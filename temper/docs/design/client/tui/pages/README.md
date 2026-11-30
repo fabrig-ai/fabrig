@@ -186,8 +186,9 @@ chat, the running line above them.
     stored: they are `Tui`'s and go when the TUI closes. At most
     `limits::KEPT` boxes, 32, are kept: past it, the one left longest
     ago goes first.
-  - *Enter:* before the sign-in lands, the words kept and the notice
-    "Still signing in" (*Typed before the sign-in lands*); else the box's
+  - *Enter:* before the sign-in lands, a command offered then, and any
+    other words kept with the notice "Still signing in" (*Typed before
+    the sign-in lands*); else the box's
     words, by what they are, in this order: a
     command's beginning, as `README.md`, section 2 says; in a place not
     yet started, its first words (section 2, *Not yet started*); on a chat whose question
@@ -215,10 +216,23 @@ chat, the running line above them.
     the no-project box's words into Home's composer, `Act::ChatWords`,
     so words typed before `me` was read stay in the box.
   - *Before it lands,* while the link is signed out or the root has not
-    yet read `me` (`temper_client_tui::landing(root)`): the box's words
-    open no list, and Enter keeps them, sends and runs nothing, and the
-    notice says "Still signing in" (*The notice*). Once it has landed,
-    the words are acted on at the person's next Enter, as any words are.
+    yet read `me` (`temper_client_tui::landing(root)`), on the welcome,
+    the starting screen and "Connecting to HOST:PORT" alike, the box
+    offers the TUI's commands that need no engine, the request of
+    2026-11-30, after "/" typed while the box downloaded showed none:
+    `/theme`, `/help`, `/log` in front alone, and `/quit`, with `/exit`
+    sent whole, in that order and in their words (section 2). "/" and
+    their beginnings open the commands' list of those alone (section 2,
+    *The list*); each, pressed or sent whole, does what it does once
+    signed in (section 2, *Pressed*): `/theme` opens the theme's list,
+    `/help` writes its note, which lists these alone, `/log` its note,
+    and `/quit` closes as section 2, *`/quit`* and, in front,
+    `../box.md`, 7 say. Any other words, a command offered once it has
+    landed among them (`/web`, which opens the engine's pages, and
+    `/new`), open no list, and Enter keeps them, sends and runs nothing,
+    and the notice says "Still signing in" (*The notice*), never the
+    unknown command's. Once it has landed, the words are acted on at
+    the person's next Enter, as any words are.
 - **The quiet line,** the region `tui-bottom`, spread, as the sign-in's
   bottom row (`../../../draft/surfaces.md`, 11.1: the project, the model and
   effort, the link's state, and "N need you · /needs"):
@@ -342,7 +356,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   `/quit` alone, none of a chat's own (`talk.md`, section 1, *Its
   commands*). Never the root's `/draft` on the launchpad, where
   the TUI's own `/draft` stands (below), nor `/font`,
-  the browser's alone. On the launchpad `/model` and `/effort` change
+  the browser's alone. Before the sign-in lands, on any screen,
+  `/theme`, `/help`, `/log` in front and `/quit` alone (section 1,
+  *Typed before the sign-in lands*). On the launchpad `/model` and `/effort` change
   Home's composer's choice, which the chat its box starts takes
   (`Act::StartChat`, `../../pages/home.md`, 1). `/close` and `/start-over` are
   offered only on a chat with no delegate: a close that asks its
@@ -534,7 +550,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   cleared from the box (`terminal::Act::Dismiss`), nothing is sent, and
   the notice says "Unknown command /WORDS · /help lists them" (section 1, *The
   notice*), in the TUI's own words, never a note in the conversation.
-  So `/font`, which the root knows, is unknown here.
+  So `/font`, which the root knows, is unknown here. Before the sign-in
+  lands, such words are kept instead, with "Still signing in" (section
+  1, *Typed before the sign-in lands*).
 - **Words after a command that takes none:** the commands that take
   words are the TUI's own `/draft`, `/change`, `/ask`, `/talk` and
   `/tell` (*The TUI's own commands*); any other command's name followed

@@ -301,6 +301,7 @@ fn decision(number: u32) -> h::Decided {
     h::Decided {
         project: 2,
         line: DecisionLine {
+            goal: None,
             project: 2,
             reach: None,
             number,
@@ -337,6 +338,20 @@ fn decisions_keep_the_project_words_bound_and_seven_rows() {
                 d::Action::Pages(d::pages::Act::Away(d::pages::away::Act::Overturn { project: 2, number: 1 }))
             );
         }
+    }
+}
+
+#[test]
+fn decided_for_you_names_the_goal_that_was_started() {
+    const GOAL: u64 = 47;
+    let mut facts = facts(vec![project(2, "rust", 0, 0)]);
+    let mut row = decision(1);
+    row.line.goal = Some(GOAL);
+    facts.decided = Box::new([row]);
+    facts.showing = 1;
+    for words in [f::words(), f::browser_words()] {
+        let (tree, _) = drawn(&facts, &words);
+        assert!(has(&tree, "started goal 47"));
     }
 }
 
