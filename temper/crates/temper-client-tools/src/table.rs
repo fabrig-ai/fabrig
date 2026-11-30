@@ -202,6 +202,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::documents::SHOW,
     &crate::documents::VERSIONS,
     &crate::documents::CHANGE,
+    &rows::FINDING_ESCALATE,
     &rows::PROJECT_ROLE,
     &crate::forges::LINK_CLIENT,
     &crate::forges::LINK,

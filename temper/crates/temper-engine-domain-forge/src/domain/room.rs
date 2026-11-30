@@ -104,6 +104,7 @@ pub(super) fn drop_erased(d: &mut Domain, task: u64, out: &mut Queue<Request>) {
 pub(super) fn drop_released(d: &mut Domain, task: u64, parts: bool, out: &mut Queue<Request>) {
     crate::room::leave(d, crate::room::Waiter::Change(task));
     let Some(row) = d.changes.remove(&task) else { return };
+    crate::waits::relay_answer::forget_change(d, task);
     if row.settling {
         crate::settling::mark_train_waits(d, &row);
     }

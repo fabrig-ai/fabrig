@@ -18,12 +18,19 @@ mod goals;
 pub use goals::{goal_authority, repair_goal_spec, repair_goal_template, stamp_repair};
 mod parameters;
 pub use parameters::*;
+pub mod calls;
+pub mod change_delegate;
 pub mod change_llm;
+pub mod change_plan;
+pub mod configuration;
 pub mod document;
+pub mod forge_people;
+pub mod landing_policy;
 pub mod landing_result;
 pub mod prepare;
 pub mod project_settings;
 pub mod project_ways;
+pub mod push;
 #[cfg(test)]
 mod tests;
 

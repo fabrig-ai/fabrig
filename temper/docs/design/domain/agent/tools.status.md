@@ -1,7 +1,6 @@
 # tools: status
 
-2026-11-24. Where the tree's code lags or departs from [tools.md](tools.md).
-
+2026-11-30. Where the tree's code lags or departs from [tools.md](tools.md).
 
 
 - **Not yet:** the `finding` tool: its declaration to the charters naming the delegate family, its decoding, its acts dispatched to the forge, and its answers [in flight: change 750].

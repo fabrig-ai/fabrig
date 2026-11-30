@@ -5,7 +5,7 @@
 
 use crate::loads::point::{self, Point};
 use crate::{
-    Core, Event, GoalRoute, Limits, PersonProposalRoute,
+    Core, CoreEvent, GoalRoute, Limits, PersonProposalRoute,
     routing::{
         PersonEscalation, Work,
         party::dispatch::{Party, Routed},
@@ -58,10 +58,10 @@ pub(crate) fn goal_decide(
             let (source, _) = core.person_pool(project, person);
             let (period, pool) = core.open_person_pool(project, person);
             if let Some(event) = period {
-                routed.work.push(Work::Event(Event::Tasks(event)));
+                routed.work.push(Work::Event(CoreEvent::Tasks(event)));
             }
             if let Some(event) = pool {
-                routed.work.push(Work::Event(Event::Tasks(event)));
+                routed.work.push(Work::Event(CoreEvent::Tasks(event)));
             }
             let event = match proposal.action {
                 tasks::PersonAction::Settings { .. } => unreachable!("settings acceptance has its own decision"),
@@ -122,7 +122,7 @@ pub(crate) fn goal_decide(
             return;
         }
     };
-    routed.work.push(Work::Event(Event::Tasks(event)));
+    routed.work.push(Work::Event(CoreEvent::Tasks(event)));
 }
 
 pub(crate) fn person_proposal_decide(
@@ -198,7 +198,7 @@ pub(crate) fn person_proposal_decide(
         moved: None,
         given: None,
     });
-    routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecideProposal {
+    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecideProposal {
         reply_to: ReplyTo::new(request),
         proposer,
         proposal: number,
@@ -234,7 +234,7 @@ pub(crate) fn person_proposal_accept(
             moved: None,
             given: None,
         });
-        routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecideProposal {
+        routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecideProposal {
             reply_to: ReplyTo::new(request),
             proposer: proposal.proposer,
             proposal: proposal.number,
@@ -253,10 +253,10 @@ pub(crate) fn person_proposal_accept(
         tasks::ProposalAction::Amend { .. } | tasks::ProposalAction::Widen { .. } => {
             let (period, pool) = core.open_person_pool(proposal.project, person);
             if let Some(event) = period {
-                routed.work.push(Work::Event(Event::Tasks(event)));
+                routed.work.push(Work::Event(CoreEvent::Tasks(event)));
             }
             if let Some(event) = pool {
-                routed.work.push(Work::Event(Event::Tasks(event)));
+                routed.work.push(Work::Event(CoreEvent::Tasks(event)));
             }
         }
         tasks::ProposalAction::Settings { .. }
@@ -269,7 +269,7 @@ pub(crate) fn person_proposal_accept(
     let result_followups = core.tasks.result_proposal(proposal.proposer, proposal.number);
     match proposal.action {
         tasks::ProposalAction::Effect { connector, .. } | tasks::ProposalAction::ProcedureEffect { connector, .. } => {
-            routed.work.push(Work::Event(Event::EffectStart {
+            routed.work.push(Work::Event(CoreEvent::EffectStart {
                 owner: core.effect_owner(),
                 connector,
                 origin: crate::EffectOrigin::Accept {
@@ -312,10 +312,10 @@ pub(crate) fn person_proposal_accept(
                 if proposal.as_holder { tasks::Party::Person(person) } else { tasks::Party::Task(proposal.proposer) };
             let (period, pool) = core.open_person_pool(proposal.project, person);
             if let Some(event) = period {
-                routed.work.push(Work::Event(Event::Tasks(event)));
+                routed.work.push(Work::Event(CoreEvent::Tasks(event)));
             }
             if let Some(event) = pool {
-                routed.work.push(Work::Event(Event::Tasks(event)));
+                routed.work.push(Work::Event(CoreEvent::Tasks(event)));
             }
             for member in &mut batch {
                 member.funder = source;
@@ -425,7 +425,7 @@ pub(crate) fn person_proposal_accept(
         message,
         given,
     });
-    routed.work.push(Work::Event(Event::Tasks(crate::routing::flight::bind(event, request))));
+    routed.work.push(Work::Event(CoreEvent::Tasks(crate::routing::flight::bind(event, request))));
 }
 
 pub(crate) fn person_escalation_decide(
@@ -444,7 +444,9 @@ pub(crate) fn person_escalation_decide(
     let notice = match escalation_notice(core, env, party, &context, &decision) {
         Ok(notice) => notice,
         Err(outcome) => {
-            routed.work.push(Work::Event(Event::People(people::Event::Decided { request: party.request, outcome })));
+            routed
+                .work
+                .push(Work::Event(CoreEvent::People(people::Event::Decided { request: party.request, outcome })));
             return;
         }
     };
@@ -459,7 +461,7 @@ pub(crate) fn person_escalation_decide(
         decision,
         notice,
     }));
-    routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecideEscalation {
+    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecideEscalation {
         reply_to: ReplyTo::new(request),
         task,
         revision,
@@ -646,7 +648,7 @@ pub(crate) fn proposal_request(
                         Ok(Some(revision)) => {
                             let request =
                                 core.fly_goal(request, GoalRoute::Deciding { proposer: number, proposal, by: person });
-                            routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecidePersonProposal {
+                            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecidePersonProposal {
                                 reply_to: ReplyTo::new(request),
                                 proposer: number,
                                 proposal,
@@ -657,7 +659,7 @@ pub(crate) fn proposal_request(
                             })));
                         }
                         Ok(None) => return,
-                        Err(why) => routed.work.push(Work::Event(Event::People(people::Event::Decided {
+                        Err(why) => routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                             request,
                             outcome: people::Outcome::refused(why),
                         }))),
@@ -826,7 +828,7 @@ fn task_settings_decide(
         moved: None,
         given: None,
     });
-    routed.work.push(Work::Event(Event::Tasks(tasks::Event::DecideSettingsProposal {
+    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecideSettingsProposal {
         reply_to: Some(ReplyTo::new(request)),
         decision: tasks::SettingsDecision {
             proposer: row.proposer,

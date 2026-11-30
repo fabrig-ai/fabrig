@@ -3,7 +3,7 @@ use crate::{Seeds, family};
 use alloc::boxed::Box;
 use jig_client_test_protocol_wire::VERSION;
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, party};
+use jig_domain_core::engine::party;
 use jig_domain_people as people;
 use jig_protocol_config::{self as config, Problems, What};
 use jig_protocol_engine_clients as kit;
@@ -92,7 +92,7 @@ pub(super) enum Routed {
 }
 pub(super) fn to_root(request: kit::Request) -> Routed {
     match request {
-        kit::Request::Party(event) => Routed::Root(Box::new(root::Event::Engine(In::Party(*event)))),
+        kit::Request::Party(event) => Routed::Root(Box::new(root::Event::Engine(core::Event::Party(*event)))),
         kit::Request::Application(value) => Routed::Application(value),
         kit::Request::Secrets(value) => Routed::Secrets(value),
         kit::Request::Transport(message) => Routed::Transport(message),
@@ -311,14 +311,16 @@ impl Clients {
         self.closed = self.component_closed && self.server.closed();
     }
     fn root(&mut self, value: root::Event, events: &mut Queue<root::Event>) {
-        if let root::Event::Engine(In::Party(party::In::Unwatch { watcher })) = &value
+        if let root::Event::Engine(core::Event::Party(party::In::Unwatch { watcher })) = &value
             && self.cancel_startup_frame(*watcher)
         {
             return;
         }
         if self.starting.is_some()
-            && let root::Event::Engine(In::Party(party::In::Watch { subject: core::documents::Watched::Frame, .. })) =
-                &value
+            && let root::Event::Engine(core::Event::Party(party::In::Watch {
+                subject: core::documents::Watched::Frame,
+                ..
+            })) = &value
         {
             self.startup_frames.push(value);
         } else if self.starting.is_some() || !self.startup_frames.is_empty() || !self.early.is_empty() {
@@ -331,7 +333,7 @@ impl Clients {
         let mut removed = false;
         for _ in 0..self.startup_frames.len() {
             let value = self.startup_frames.pop().expect("held startup frames");
-            if let root::Event::Engine(In::Party(party::In::Watch { watcher: held, .. })) = &value
+            if let root::Event::Engine(core::Event::Party(party::In::Watch { watcher: held, .. })) = &value
                 && *held == watcher
             {
                 removed = true;
@@ -466,7 +468,7 @@ pub(super) fn untag(event: io::Event) -> io::Event {
 impl Clients {
     pub fn root_event(&mut self, value: &root::Event) -> Option<Token> {
         match value {
-            root::Event::Engine(In::Party(value)) => translation::watcher(value),
+            root::Event::Engine(core::Event::Party(value)) => translation::watcher(value),
             root::Event::WatchApplication { watcher, .. } => Some(*watcher),
             root::Event::Committed { number, .. } => {
                 self.committed(*number);
@@ -544,7 +546,7 @@ fn ended(key: &root::Key) -> Option<u64> {
 impl Clients {
     fn not_ready(&mut self, value: root::Event) {
         let event = match value {
-            root::Event::Engine(In::Party(value)) => translation::starting(value),
+            root::Event::Engine(core::Event::Party(value)) => translation::starting(value),
             root::Event::Application { reply_to, .. } => {
                 Some(kit::Event::Reply { to: reply_to, reply: people::Reply::Again(people::Again::NotReady) })
             }

@@ -120,6 +120,18 @@
   task's requester, live or retained, are read too, read only: a change's
   coding agent, and a repair or resolution under that change, read the changes
   its `after` names (`tools-change.md`, 1) (jig's `domain/engine/executors-tools.md`, 1).
+  Its header lists, after the credits of the task's own questions, each
+  question the task holds, as its document lists them (jig's
+  `domain/engine/waits.md`, 4), a line each: `Holds question Q from task
+  A since TIME, BOUND; DEFERRAL`, BOUND `passes up at TIME` or `is
+  overdue at TIME` as the asker's wait's bound says, or `no bound`;
+  DEFERRAL `deferred since TIME until UNTIL, because WHY`, UNTIL as the
+  brief's waiting section says it (`the answer to question Q`, `task T
+  ends` or `Unix-epoch ns N`: jig's `domain/engine/briefs.md`, 1.2), or
+  `not deferred`; each TIME as `YYYY-MM-DDTHH:MM:SSZ`. Past the
+  document's lines, `Holds K more questions`. So a coordinator reading
+  its own task sees what it deferred
+  (`../../draft/deferred-questions.md`, 8).
   `field=result` reads kept terminal reports. A live task's `field=result`
   read answers as its specification read does: its header, with its state,
   hold and questions, then the line `Result: none yet; it comes when the task
@@ -265,10 +277,18 @@
     "number"}` and `{"act": "drop", "number", "reason"}`: "Routed
     finding P/N to task G.", "Finding P/N is in the backlog.", "Dropped
     finding P/N.";
-  - `{"act": "repair", "numbers", "words"}`, `numbers` an array of 1 to
-    16 finding numbers of the task's project, oldest first as given,
-    `words` 1 to 4,096 bytes: "Repair goal G made for findings P/N,
-    P/M." (`../red-repairs.md`, section 4);
+  - `{"act": "repair", "numbers", "words", "answered"}`, `numbers` an
+    array of 1 to 16 finding numbers of the task's project, oldest first
+    as given, `words` 1 to 4,096 bytes, `answered` optional, an
+    escalation's number: "Repair goal G made for findings P/N, P/M."
+    (`../red-repairs.md`, section 4);
+  - `{"act": "escalate", "numbers", "question", "choices", "context",
+    "noun", "phrase", "repair", "because"}`, `numbers` as `repair`
+    takes them, `choices` an array of 2 to 6 strings, `context`,
+    `phrase` and `repair` optional, `repair` a choice's place from 0,
+    `because` one of `class` and `decision`, each within
+    `../escalations.md`, section 2's bounds: "Escalation E made for
+    findings P/N, P/M.";
   - `{"act": "blame", "number", "commit", "why"}`, `commit` 40 or 64
     hex digits, absent for none, `why` as `hand` takes it: "Moved
     finding P/N's blame to landing COMMIT." or "Moved finding P/N's
@@ -285,10 +305,13 @@
   `HOLDER` is `task N`, `party N` or `role N`, by `../areas.md`, section
   4. Its refusals are `../areas.md`, section 7's words, and
   `repair`'s and `blame`'s `../red-repairs.md`, 4.2's and section 3's,
-  marked an error, and the run goes on. The writes are named and
-  decided once, as `change`; `list` and `show` are reads. `repair` and
-  `blame` came with the host tools' contract's next version; a
-  `finding` call of the version before is handed on unchanged.
+  and `escalate`'s `../escalations.md`, section 2's, marked an error,
+  and the run goes on. The writes are named and decided once, as
+  `change`; `list` and `show` are reads, `show` ending, for its holder,
+  in a red finding's outlook (`../red-findings.md`, section 4, *Read by
+  its holder*). `repair` and `blame` came with the host tools'
+  contract's next version, and `escalate` and `answered` with the one
+  after; a `finding` call of a version before is handed on unchanged.
 
 - **`red`,** of the delegate family, declared where `finding` is, so
   that a goal's coordinator records the failures its branch carries

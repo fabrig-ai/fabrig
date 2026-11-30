@@ -8,6 +8,7 @@ use skein_ui_screen_terminal::Depth;
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 use temper_client_tui::{Note, Origin, Scheme};
 
+const NAMED_ORIGIN: &str = "https://dev.fabrig.ai";
 const LINK: &str = "http://127.0.0.1:8367/jig/v1/sign-in/link?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 fn environment(entries: &[(&str, &str)]) -> Vec<super::EnvironmentEntry> {
@@ -67,15 +68,11 @@ fn origins_refuse_with_the_arguments_words() {
     }
 }
 
-#[test]
-fn named_origins_resolve_once_and_use_machine_roots_for_tls() {
-    use jig_client_shell_native::Engine;
+fn fixture_roots(scratch: &skein_scratch::Scratch) -> Vec<super::EnvironmentEntry> {
     use skein_lib::{
         Writer,
         base64::{self, Alphabet},
     };
-    use std::cell::Cell;
-    let scratch = skein_scratch::Scratch::new("tui-roots");
     let root = skein_tls_fixtures::ROOT;
     let mut writer = Writer::new(
         usize::try_from(
@@ -91,9 +88,17 @@ fn named_origins_resolve_once_and_use_machine_roots_for_tls() {
     );
     let bundle = scratch.path().join("roots.pem");
     fs::write(&bundle, pem).expect("fixture roots");
-    let entries = environment(&[("SSL_CERT_FILE", bundle.to_str().expect("fixture path"))]);
+    environment(&[("SSL_CERT_FILE", bundle.to_str().expect("fixture path"))])
+}
+
+#[test]
+fn named_origins_resolve_once_and_use_machine_roots_for_tls() {
+    use jig_client_shell_native::Engine;
+    use std::cell::Cell;
+    let scratch = skein_scratch::Scratch::new("tui-roots");
+    let entries = fixture_roots(&scratch);
     for (argument, port, host) in
-        [("https://dev.fabrig.ai", 443, "dev.fabrig.ai"), ("https://dev.fabrig.ai:8443", 8443, "dev.fabrig.ai:8443")]
+        [(NAMED_ORIGIN, 443, "dev.fabrig.ai"), ("https://dev.fabrig.ai:8443", 8443, "dev.fabrig.ai:8443")]
     {
         let calls = Cell::new(0_u32);
         let addresses =
@@ -128,6 +133,21 @@ fn named_origins_resolve_once_and_use_machine_roots_for_tls() {
         panic!("plain IP engine")
     };
     assert_eq!(Origin::Http(socket), origin);
+}
+
+#[test]
+fn the_stock_limits_start_a_run_at_a_named_origin() {
+    use skein_io::kernel::Fd;
+    let scratch = skein_scratch::Scratch::new("tui-start-tls");
+    let origin = tui::address(NAMED_ORIGIN.as_bytes()).expect("named origin");
+    let engine = tui::engine(&origin, &fixture_roots(&scratch), &|_, _| {
+        Ok(vec!["192.0.2.1:443".parse().expect("fixture address")])
+    })
+    .expect("TLS settings");
+    assert!(matches!(engine, jig_client_shell_native::Engine::Tls(_)));
+    let settings = super::testing::run_settings(engine, origin);
+    let _run = tui::local_run(settings, Fd::new(3), 1000, 7, Fd::new(4));
+    assert!(crate::limits::valid(&crate::limits::tui()));
 }
 
 #[test]

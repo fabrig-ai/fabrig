@@ -128,7 +128,7 @@ pub fn read(kind: u16, task: Option<u64>) -> core::PublicRead {
 
 #[must_use]
 pub fn event(reply: u64, read: core::PublicRead) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::PublicRead {
         reply: ReplyTo::new(Token::new(reply)),
         read,
     }))
@@ -207,7 +207,7 @@ fn delete_event() -> application::In {
 }
 
 pub fn delete(world: &mut World) {
-    world.send(root::Event::Engine(core::engine::In::Application(delete_event())));
+    world.send(root::Event::Engine(core::Event::Application(delete_event())));
     let answer = if world.manual {
         let index = world
             .released

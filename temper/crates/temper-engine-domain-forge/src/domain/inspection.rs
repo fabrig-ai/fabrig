@@ -100,11 +100,24 @@ impl Domain {
         false
     }
 
-    /// Whether startup still owes this taskless landing its merge readback and ending
+    /// Whether startup still owes this taskless landing its outbox settlement or merge readback
     /// (temper/docs/design/domain/landing-liveness.md, 6.2).
     #[must_use]
     pub fn inspection_landing_readback(&self, task: u64) -> bool {
         self.landing.unmade.contains_key(&task)
+    }
+
+    /// Entries still keeping a taskless landing's train at start (temper/docs/design/domain/landing-liveness.md, 6.2).
+    #[must_use]
+    pub fn inspection_landing_settling_entries(&self, task: u64) -> Box<[u64]> {
+        let Some(recovery) = self.landing.unmade.get(&task) else { return Box::new([]) };
+        let mut entries = List::with_capacity(self.entries.len());
+        for number in recovery.settling_entries() {
+            if self.entries.contains_key(number) {
+                entries.push(*number).expect("settling entries in the outbox");
+            }
+        }
+        entries.into_boxed()
     }
 
     /// The start's next read for a taskless turn (temper/docs/design/domain/landing-liveness.md, 6.2).

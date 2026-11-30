@@ -64,10 +64,12 @@ fn the_deployment_document_shows_its_signed_in_source_moving() {
     let mut world = World::new(Setup { seed: 204, configuration: Some(config), limits, ..Setup::default() });
     let sign_in = world.sign_in.expect("signed in");
     let person = party(&world, sign_in);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 0,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 0,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     let Some(people::Reply::Outcome(people::Outcome::AccountSignInStarted { source, .. })) = ask(
         &mut world,
         40,

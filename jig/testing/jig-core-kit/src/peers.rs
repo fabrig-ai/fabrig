@@ -91,7 +91,7 @@ impl Peers {
         match up {
             parties::Up::SignIn { to, provider, subject } => {
                 assert!(self.party_flights.insert(to, index).is_none());
-                root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
+                root::Event::Engine(core::Event::Party(core::engine::party::In::SignIn {
                     until: None,
                     held: None,
                     reply_to: ReplyTo::new(Token::new(to)),
@@ -200,7 +200,7 @@ impl Peers {
                         },
                     ),
                 };
-                root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+                root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
                     act: Box::new({
                         let intent = ask;
                         jig_domain_contract::ops::Act {

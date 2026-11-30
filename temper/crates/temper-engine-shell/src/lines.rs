@@ -569,6 +569,7 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
             repository,
             branch,
             changes,
+            settled_entries,
             readback,
             landed,
             unrecorded,
@@ -581,11 +582,16 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
                 repository.forge,
                 repository.repository
             );
+            if !settled_entries.is_empty() {
+                write!(line, " after settling its outbox entries {}", numbers(&settled_entries))
+                    .expect("write to string");
+            }
             if readback {
-                line.push_str(" after reading back its merge");
-                if !landed.is_empty() {
-                    write!(line, "; changes {} landed", numbers(&landed)).expect("write to string");
-                }
+                line.push_str(if settled_entries.is_empty() { " after " } else { " and " });
+                line.push_str("reading back its merge");
+            }
+            if !landed.is_empty() {
+                write!(line, "; changes {} landed", numbers(&landed)).expect("write to string");
             }
             if !changes.is_empty() {
                 write!(line, "; its changes {} wait again", numbers(&changes)).expect("write to string");

@@ -5,6 +5,12 @@ main after each landing (the after-landing tier). A red is a red whoever runs th
 check. Commands start at the checkout root; a caller may wrap each in its own
 build command.
 
+Which of fabrig's workflows temper runs as these, and how it reads their
+reports, is `.temper/ci.toml` (`temper/docs/design/protocol/ci-file.md`): the
+gate `gate`, `.forgejo/workflows/gate.yml`, and the tier `after`,
+`.forgejo/workflows/tier-main.yml`. A change of that file lands only on an
+owner's approval (`temper/docs/design/domain/forge/temper-dir.md`, 5).
+
 ## The gate
 
 A landing check checks the branch merged onto main: every check below, with
@@ -193,8 +199,8 @@ Each list has one entry per line; `#` starts a comment line.
   `TEMPER_TEST_LIVE_ANTHROPIC_KEY` (the key's file), `TEMPER_TEST_LIVE_CLAUDE` (Claude Code's
   login), `claude` on `PATH`, `TEMPER_TEST_LIVE_STORE` and a private `TMPDIR` (temper's
   section 2.7).
-  On fabrig's own Forgejo, temper dispatches `.forgejo/workflows/tier-main.yml`
-  at each move of main: it runs the runner's `$CI_TIER` at `temper_commit`, with
+  On fabrig's own Forgejo, temper dispatches `.forgejo/workflows/tier-main.yml`,
+  the tier `after`, at a move of main, at most one start an hour: it runs the runner's `$CI_TIER` at `temper_commit`, with
   `temper_tests` as `CI_TIER_TESTS`, and uploads `junit.xml` as the artifact `junit`.
 - **The macOS tiers:** `.forgejo/workflows/tier-macos-e2e.yml` and
   `tier-macos-suites.yml`, on the runner label `relay`, run the runner's

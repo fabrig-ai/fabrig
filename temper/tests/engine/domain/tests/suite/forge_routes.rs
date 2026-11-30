@@ -3923,6 +3923,8 @@ fn pending_issue_effect() -> (World, engine::Assignment) {
 
 fn pending_issue_effect_in(mut world: World, budget: Option<u64>) -> (World, engine::Assignment) {
     world.adopt();
+    // Keep adoption's observations outside the effect's transaction cuts.
+    world.until(Until::ForgeReplies);
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
     let intent = world.chat(1, b"create an issue");
     let project = intent.project();
@@ -4038,6 +4040,7 @@ fn a_stop_with_a_committed_forge_effect_only_commits_the_restart_word_and_makes_
 
 fn goal_branch_survives_cut(cut: u8) {
     let mut world = goal_branch::adopted_world();
+    world.until(Until::ForgeReplies);
     let request = goal_branch::goal_request(&world, true);
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({

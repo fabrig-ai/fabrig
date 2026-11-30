@@ -41,15 +41,13 @@ fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     drain(world);
 }
 fn remove_project(world: &mut World, key: u8) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
-        jig_core_kit::fixtures::deployment_event(
-            1,
-            [key; 16],
-            ReplyTo::new(Token::new(9500 + u64::from(key))),
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::RemoveProject { grace: None },
-        ),
-    )));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(jig_core_kit::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(9500 + u64::from(key))),
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    ))));
     drain(world);
 }
 fn row(world: &World, task: u64) -> &tasks::TaskRecord {
@@ -134,7 +132,14 @@ fn core_rows(world: &mut World) {
     crate::actions::say(world, 30);
     drain(world);
     let task = world.peers.assignments[0].0;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::connector_up(
+        jig_core_kit::fixtures::CONNECTOR,
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    ));
     drain(world);
     let revision = row(world, task).revisions.hold;
     ask(

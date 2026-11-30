@@ -12,21 +12,23 @@ type Envelope = (host::Channel, Box<[u8]>, Box<[u8]>);
 
 pub struct Stand {
     limits: protocol::Limits,
+    observability: jig_ops_domain_observability::Vocabulary,
     name_bytes: u64,
     calls: BTreeMap<core::CallKey, Envelope>,
 }
 
 impl Stand {
     #[must_use]
-    pub fn new(limits: core::Limits) -> Self {
+    pub fn new(limits: &root::Limits) -> Self {
         Self {
             limits: protocol::Limits {
                 input_bytes: 65536,
-                words: limits.tasks.message_bytes,
-                batch: limits.tasks.batch,
+                words: limits.core.tasks.message_bytes,
+                batch: limits.core.tasks.batch,
                 depth: 16,
             },
-            name_bytes: limits.fleet.call_name_bytes,
+            observability: limits.observability.vocabulary,
+            name_bytes: limits.core.fleet.call_name_bytes,
             calls: BTreeMap::new(),
         }
     }
@@ -96,7 +98,9 @@ impl Stand {
             protocol::Decoded::Problem(why) => problem(&call.tool, why),
             protocol::Decoded::NotMine => match tools::decode(&call.tool, &input) {
                 Ok(tools::Decoded::Read(read)) if !writes => {
-                    return staged(channel, key, call, root::CallBody::Read(read));
+                    use jig_ops_domain_connectors::{Connector, number};
+                    let description = read.description(number(Connector::Observability), &self.observability);
+                    return staged(channel, key, call, root::CallBody::Read { read, description });
                 }
                 Ok(tools::Decoded::Effect { effect, reason }) if writes => {
                     self.remember(channel, key, &call);
@@ -195,7 +199,7 @@ fn answered(to: ReplyTo, tool: Box<[u8]>, error: bool, body: Box<[u8]>) -> root:
 fn ops_refuses_application_asks_at_decode() {
     use skein_lib::Token;
     let (_, limits) = crate::conformance::config::root(1);
-    let mut stand = Stand::new(limits.core);
+    let mut stand = Stand::new(&limits);
     let run = Token::new(17);
     let attempt = Token::new(29);
     let event =

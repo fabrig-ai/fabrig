@@ -110,11 +110,12 @@ pub use drafts::{
     draft_path, drafts_subject,
 };
 pub use findings::{
-    AreaRow, BlameAct, BlameMove, BlameStrength, BlamedGoal, BlamedLanding, CheckFlake, FileFinding, FileFindingAnswer,
-    Filer, Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingKind,
-    FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings,
-    FindingsFilter, HandFinding, HandFindingAnswer, Holder, RepairAct, RepairJudging, Severity, Triage, TriageFinding,
-    TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    AreaRow, Because, BlameAct, BlameMove, BlameStrength, BlamedGoal, BlamedLanding, CheckFlake, EscalateAct,
+    Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingBlame, FindingCleared,
+    FindingClearing, FindingDone, FindingKind, FindingRefusal, FindingRepair, FindingReply, FindingRow,
+    FindingSignature, FindingState, FindingWrite, Findings, FindingsFilter, HandFinding, HandFindingAnswer, Holder,
+    RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject,
+    owner,
 };
 pub use follows::{
     FollowAct, FollowCommit, FollowEntry, FollowLag, FollowParity, FollowQuestion, FollowRefusal, FollowRow,
@@ -394,6 +395,9 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Milestone(row) => Key::Milestone(row.task),
         Stored::ProjectFacts(row) => Key::ProjectFacts { project: row.project },
         Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
+        Stored::RepositoryRevision(row) => {
+            Key::RepositoryRevision { forge: row.repository.forge, repository: row.repository.repository }
+        }
         Stored::KeptDocuments(row) => Key::KeptDocuments { work: row.work },
         Stored::Documents(row) => Key::Documents { work: row.work },
         Stored::PendingDocumentsChange(row) => Key::PendingDocumentsChange { work: row.work, order: row.order },
@@ -404,6 +408,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Away(row) => Key::Away { party: row.party, project: row.project },
         Stored::Decided(row) => Key::Decided { project: row.project, number: row.number },
         Stored::Finding(row) => Key::Finding { project: row.project, number: row.number },
+        Stored::Escalation(row) => Key::Escalation { task: row.task },
         Stored::Looked(row) => Key::Looked { party: row.party, project: row.project },
         Stored::Landing(row) => Key::Landing(row.landing.task),
         Stored::Receipt { key, .. } => Key::Receipt(key.clone()),
@@ -736,6 +741,13 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::Red(row) => skein_lib::len_u64(row.key.len())
             .checked_add(skein_lib::len_u64(row.head.len()))?
             .checked_add(skein_lib::len_u64(row.why.len())),
+        Stored::Escalation(row) => {
+            let numbers = skein_lib::len_u64(row.findings.len()).checked_mul(4)?;
+            match &row.repair {
+                Some(words) => numbers.checked_add(skein_lib::len_u64(words.len())),
+                None => Some(numbers),
+            }
+        }
         Stored::Finding(row) => {
             let mut bytes = skein_lib::len_u64(row.title.len()).checked_add(skein_lib::len_u64(row.body.len()))?;
             if let Some(signature) = &row.signature {
@@ -960,16 +972,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 Some(held)
             }
         },
-        Stored::DotTemperRevision(row) => {
-            let mut held = match &row.refused {
-                Some(refused) => bytes(&refused.words),
-                None => 0,
-            };
-            for file in &row.files {
-                held = held.checked_add(bytes(&file.path))?.checked_add(bytes(&file.bytes))?;
-            }
-            Some(held)
-        }
+        Stored::DotTemperRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
+        Stored::RepositoryRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
         Stored::PullState(row) => name(&row.name),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
         Stored::Copy(_)
@@ -1375,3 +1379,15 @@ fn change_state_bytes(value: &temper_engine_domain_forge_change::State, depth: u
 }
 
 pub use history::HistoryRange;
+
+fn temper_revision_bytes(files: &[DotTemperFile], refused: Option<&DotTemperRefusal>) -> Option<u64> {
+    let mut held = match refused {
+        Some(refused) => skein_lib::len_u64(refused.words.len()),
+        None => 0,
+    };
+    for file in files {
+        held =
+            held.checked_add(skein_lib::len_u64(file.path.len()))?.checked_add(skein_lib::len_u64(file.bytes.len()))?;
+    }
+    Some(held)
+}

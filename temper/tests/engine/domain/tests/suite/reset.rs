@@ -226,6 +226,9 @@ fn the_reset_deletes_the_project_with_the_chat_templates_grace() {
             d.send(engine::Event::Store(engine::StoreInput::Committed { number, fill: 0 }));
             if let Some(grace) = grace {
                 assert_eq!(grace, Some(Duration::from_millis(5000)));
+                // The act is the observation cut, not a crash cut. Take the
+                // due work at this clock before the restart oracle snapshots.
+                d.settle();
                 return;
             }
         } else {

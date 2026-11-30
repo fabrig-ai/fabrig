@@ -56,7 +56,9 @@ fn registered_value_type_numbers_are_pinned() {
         (56, "Row", Some("documents"), &[56]),
         (57, "Row", Some("pending_documents_change"), &[57]),
         (58, "Row", Some("pending_offer_documents"), &[58]),
-        (59, "Row", Some("person_link"), &[59]),
+        (59, "Row", Some("escalation"), &[59]),
+        (60, "Row", Some("repository_revision"), &[60]),
+        (61, "Row", Some("person_link"), &[61]),
         (41, "Row", Some("history_project"), &[127]),
         (42, "Row", Some("history_event"), &[128]),
         (43, "Row", Some("history_change"), &[129]),
@@ -85,4 +87,6 @@ fn registered_value_type_numbers_are_pinned() {
         }
     }
     assert!(registered);
+    assert!(crate::keys::KEYSPACES.families.contains(&(59, "temper.escalations")));
+    assert!(crate::keys::KEYSPACES.families.contains(&(60, "temper.repository-revision")));
 }

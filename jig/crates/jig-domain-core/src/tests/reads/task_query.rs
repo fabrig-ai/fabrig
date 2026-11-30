@@ -117,7 +117,7 @@ fn a_task_in_another_project_does_not_mark_the_query() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(WATCHER),
             sign_in: SIGN_IN,
             subject: Watched::Query { query: all() },
@@ -127,7 +127,7 @@ fn a_task_in_another_project_does_not_mark_the_query() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(WATCHER) }),
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(WATCHER) }),
     );
     let mut unrelated = core.tasks.task(THIRD).unwrap().clone();
     unrelated.project = 2;
@@ -148,7 +148,7 @@ fn a_delegates_question_marks_a_query_listing_its_parent() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(WATCHER),
             sign_in: SIGN_IN,
             subject: Watched::Query { query },
@@ -158,7 +158,7 @@ fn a_delegates_question_marks_a_query_listing_its_parent() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(WATCHER) }),
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(WATCHER) }),
     );
     send_task(
         &mut core,
@@ -185,14 +185,14 @@ fn a_delegates_question_marks_a_query_listing_its_parent() {
     assert!(core.changed_views.contains(&binding.subject));
 }
 
-fn generated_event(core: &Core, draw: u64, iteration: u64) -> Event {
+fn generated_event(core: &Core, draw: u64, iteration: u64) -> CoreEvent {
     let task = match core.tasks.view_tasks().as_ref().first() {
         Some(row) => row.number,
         None => FIRST,
     };
     let reply_to = ReplyTo::new(Token::new(REPLY));
     match draw {
-        0 => Event::Act {
+        0 => CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: reply_to, sign_in: SIGN_IN, key: [u8::try_from(iteration).unwrap(); 16] },
                 jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -201,7 +201,7 @@ fn generated_event(core: &Core, draw: u64, iteration: u64) -> Event {
             carrying: None,
             models: Box::new([]),
         },
-        1 => Event::Tasks(tasks::Event::Amend {
+        1 => CoreEvent::Tasks(tasks::Event::Amend {
             reads_project: false,
             operation: tasks::Amend {
                 funder: None,
@@ -231,12 +231,12 @@ fn generated_event(core: &Core, draw: u64, iteration: u64) -> Event {
             reply_to,
             by: tasks::Party::Person(REQUESTER),
         }),
-        2 => Event::Tasks(tasks::Event::Cancel {
+        2 => CoreEvent::Tasks(tasks::Event::Cancel {
             reply_to,
             by: tasks::Party::Person(REQUESTER),
             operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
         }),
-        3 => Event::Tasks(tasks::Event::EffectsSettled { task }),
+        3 => CoreEvent::Tasks(tasks::Event::EffectsSettled { task }),
         _ => unreachable!("four generated operations"),
     }
 }
@@ -253,21 +253,22 @@ fn generated_commits_mark_each_query_whose_lines_change() {
         watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher,
                 sign_in: SIGN_IN,
                 subject: Watched::Query { query },
                 window: window(),
             }),
         );
-        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
+        watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     }
     let mut rng = skein_lib::Rng::new(5);
     for iteration in 0..32 {
         let before = queries().map(|query| lines(&core, &limits, REQUESTER, &query, &window()).unwrap());
         let draw = rng.below(4);
         let event = generated_event(&core, draw, iteration);
-        let ending = if let Event::Tasks(tasks::Event::EffectsSettled { task }) = &event { Some(*task) } else { None };
+        let ending =
+            if let CoreEvent::Tasks(tasks::Event::EffectsSettled { task }) = &event { Some(*task) } else { None };
         watch_outputs(&mut core, &limits, event);
         if let Some(task) = ending {
             watch_connector_outputs(
@@ -290,7 +291,7 @@ fn generated_commits_mark_each_query_whose_lines_change() {
             watch_outputs(
                 &mut core,
                 &limits,
-                Event::Party(crate::engine::party::In::Delivered {
+                CoreEvent::Party(crate::engine::party::In::Delivered {
                     watcher: Token::new(WATCHER + u64::try_from(offset).unwrap()),
                 }),
             );

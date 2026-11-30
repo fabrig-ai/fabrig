@@ -57,7 +57,9 @@ fn scripted(seed: u64, scripts: Vec<Box<[Script]>>, engine: bool) -> World {
             },
         })
         .collect();
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles { project: 1, holdings })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: 1, holdings },
+    )));
     world
 }
 
@@ -300,10 +302,12 @@ fn a_person_stops_a_goal_and_its_delegates_runs_are_cancelled_with_its_own() {
         ..Setup::default()
     });
     let person = world.peers.as_ref().expect("peers").parties[0].person.expect("member signed in");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person, role: people::Role::Member }]),
+        },
+    )));
     acts(
         &mut world,
         0,

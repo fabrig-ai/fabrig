@@ -214,6 +214,7 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::MakeRefused(_) => Ok(()),
             },
             // The plan outlives the goal's end, erased on unnaming or repository release (goal-plan.md, 7).
+            Stored::RepositoryRevision(row) => self.repository(RecordKind::RepositoryRevision, row.repository),
             Stored::KeptDocuments(row) => self.repository(RecordKind::KeptDocuments, row.repository),
             Stored::Documents(row) => self.repository(RecordKind::Documents, row.repository),
             Stored::Red(row) => self.task(RecordKind::Red, row.goal, None),
@@ -251,6 +252,7 @@ impl Reconciliation {
             | Stored::Away(_)
             | Stored::Decided(_)
             | Stored::Finding(_)
+            | Stored::Escalation(_)
             | Stored::Looked(_)
             | Stored::Dismissed { .. } => Ok(()),
             Stored::Flight { task, entry } => self.need(RecordKind::Flight, Need::Entry { task: *task, entry: *entry }),
@@ -304,18 +306,26 @@ impl Domain {
             Need::EntryOwner { task, entry } => {
                 live || match self.entries.get(&entry) {
                     Some(row) => {
-                        self.forge_ended(row.entry.repository.forge) || self.closing_projection_entry(task, entry)
+                        self.forge_ended(row.entry.repository.forge)
+                            || self.settling_landing_entry(task, entry, &row.entry)
+                            || self.closing_projection_entry(task, entry)
                     }
                     None => false,
                 }
             }
             Need::Entry { task, entry } => match self.entries.get(&entry) {
                 Some(row) => {
-                    live || self.forge_ended(row.entry.repository.forge) || self.closing_projection_entry(task, entry)
+                    live || self.forge_ended(row.entry.repository.forge)
+                        || self.settling_landing_entry(task, entry, &row.entry)
+                        || self.closing_projection_entry(task, entry)
                 }
                 None => false,
             },
         }
+    }
+
+    fn settling_landing_entry(&self, task: u64, entry: u64, kept: &skein_forge_client::Entry) -> bool {
+        kept.task == task && crate::unmade::settling_entry(self, task, entry)
     }
 
     fn closing_projection_entry(&self, task: u64, entry: u64) -> bool {

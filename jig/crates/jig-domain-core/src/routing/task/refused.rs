@@ -1,8 +1,10 @@
 //! Refused task continuations and their party or named-call answers
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
+use crate::engine::application;
+use crate::engine::{Peer, Request};
 use crate::{
-    CallPart, Core, Limits, Now, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
+    CallPart, Core, Limits, Output, PersonProposalRoute, PersonTaskRoute, RoutedCall,
     routing::{
         children::append_people,
         flight::{Flight, Internal},
@@ -10,7 +12,6 @@ use crate::{
         run::calls::call_decision,
     },
 };
-use crate::{engine::application, vocabulary::connector_ask};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract as contract;
@@ -23,7 +24,7 @@ pub(crate) fn procedure_refused(
     task: u64,
     step: u64,
     problem: tasks::Problem,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     crate::routing::effect::procedure::append_problem(core, task, step, problem, out);
 }
@@ -34,7 +35,7 @@ pub(crate) fn compound_refused(
     reply_to: ReplyTo,
     at: u32,
     problem: tasks::Problem,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let request = reply_to.into_token();
     let flight = core.land_task(request);
@@ -55,7 +56,7 @@ pub(crate) fn refused(
     reply_to: ReplyTo,
     problem: tasks::Problem,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
     core.tasks.unpin_reports(token);
@@ -76,7 +77,10 @@ pub(crate) fn refused(
         }
         return;
     }
-    out.push(Request::Now(Box::new(Now::Application(application::Out::RequestRefused { request: token, problem }))));
+    out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
+        request: token,
+        problem,
+    }))));
 }
 
 /// A priced terminal declined by tasks becomes an unpriced invalid ending.
@@ -128,7 +132,7 @@ fn refuse_flight(
     flight: Flight,
     problem: tasks::Problem,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     match flight {
         Flight::Delegating { request, route: (key, _, _, _) } => {
@@ -166,29 +170,29 @@ fn refuse_flight(
         }
         Flight::Internal(Internal::Repair { number }) => {
             for &connector in core.connector_recipients.resources.as_ref() {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Request::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::RepairRefused {
                         repair: problem.task,
                         number,
                         why: problem.why,
                     }),
-                ));
+                )));
             }
         }
         Flight::Internal(Internal::Delegate | Internal::Acknowledge) => {
             for &connector in core.connector_recipients.resources.as_ref() {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Request::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::DelegateRefused { task: problem.task }),
-                ));
+                )));
             }
         }
         Flight::Internal(Internal::Answer { task, attempt }) => {
             answer_refused(core, env, task, attempt, problem, pending);
         }
         Flight::Internal(Internal::Admission) => {
-            out.push(Request::Now(Box::new(Now::Application(application::Out::RequestRefused {
+            out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
                 request: token,
                 problem,
             }))));
@@ -220,18 +224,18 @@ fn call_refused(
     route: RoutedCall,
     effect: Option<(u16, Token)>,
     problem: tasks::Problem,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     if let Some((connector, owner)) = effect {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Request::Ask(
+            contract::Connector(connector),
             contract::Ask::Effects(contract::effects::Ask::Drop {
                 owner,
                 answer: authority::Answer::Refuse,
                 findings: Box::new([]),
                 why: crate::effects::connector::EffectRefusal::Proposal,
             }),
-        ));
+        )));
     }
     let (key, part) = match route {
         RoutedCall::Message(key)
@@ -260,7 +264,10 @@ fn call_refused(
         RoutedCall::Subscribe { key, topic, .. } | RoutedCall::Unsubscribe { key, topic, .. } => {
             call_decision(core, out, ReplyTo::new(request), key, CallPart::SubscriptionRefused(problem));
             if let Some((connector, _)) = topic {
-                out.push(connector_ask(connector, contract::Ask::Topics(contract::topics::Ask::Refused { request })));
+                out.push(Output::Port(Request::Ask(
+                    contract::Connector(connector),
+                    contract::Ask::Topics(contract::topics::Ask::Refused { request }),
+                )));
             }
             return;
         }

@@ -1,5 +1,6 @@
 //! First-start project funding after deployment settings change
 //! (jig/docs/design/domain/engine/settings.md, 2; jig/docs/design/domain/people/acts.md, 2).
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{settings as s, tests::*};
 
@@ -65,7 +66,7 @@ fn fund(core: &mut Core, limits: &Limits, key: u8, change: people::PolicyChange)
     let out = watch_outputs(
         core,
         limits,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: 10, key: [key; 16] },
                 jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -77,9 +78,8 @@ fn fund(core: &mut Core, limits: &Limits, key: u8, change: people::PolicyChange)
     );
     let mut outcome = None;
     for request in &out {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(reply), .. }) =
-                held.as_ref()
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(reply), .. }) = held
         {
             assert!(outcome.is_none(), "one funding answer");
             outcome = Some(reply);
@@ -99,7 +99,7 @@ fn first_start_project_needs_funding_after_settings_are_raised() {
     let change = raised_settings(&core);
     watch_outputs(&mut core, &limits, {
         let change = Box::new(change);
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 10, key: [1; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,

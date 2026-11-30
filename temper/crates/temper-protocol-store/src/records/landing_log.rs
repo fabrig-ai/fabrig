@@ -83,10 +83,14 @@ pub(super) fn encode_landing(landing: &d::LoggedLanding) -> w::LoggedLanding {
         at: landing.at.as_nanos(),
         changes,
         tiers: encode_tiers(&landing.tiers),
+        checks: match &landing.checks {
+            Some(checks) => Some(crate::generated::store::checks_revision_to_record(checks)),
+            None => None,
+        },
     }
 }
 pub(super) fn decode_landing(landing: w::LoggedLanding, tier_bound: u32) -> Result<d::LoggedLanding, Undecodable> {
-    let w::LoggedLanding { commit, branch, at, changes, tiers } = landing;
+    let w::LoggedLanding { commit, branch, at, changes, tiers, checks } = landing;
     let mut members = List::with_capacity(changes.len());
     for change in changes.into_boxed() {
         members.push(crate::generated::store::logged_change_to_domain(change)).expect(FITS);
@@ -107,7 +111,11 @@ pub(super) fn decode_landing(landing: w::LoggedLanding, tier_bound: u32) -> Resu
         }
     }
 
-    Ok(d::LoggedLanding { tiers, commit, branch, at: Wall::from_nanos(at), changes: members.into_boxed() })
+    let checks = match checks {
+        Some(checks) => Some(crate::generated::store::checks_revision_to_domain(checks)),
+        None => None,
+    };
+    Ok(d::LoggedLanding { tiers, commit, branch, at: Wall::from_nanos(at), changes: members.into_boxed(), checks })
 }
 
 #[must_use]

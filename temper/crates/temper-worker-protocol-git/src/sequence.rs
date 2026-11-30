@@ -20,7 +20,7 @@ pub enum Next {
     WriteDocuments { files: Box<[checkout::documents::File]> },
     Reds { directory: Box<[u8]>, content: Option<Box<[u8]>>, marker: bool, rerun: Option<u32> },
     Results { directory: Box<[u8]> },
-    Snapshot { parent: git::Commit, merging: Option<git::Commit> },
+    Snapshot { parent: git::Commit, merging: Option<git::Commit>, check: Option<invocation::MergeParents> },
     Keep,
     Make,
     Look { directory: Box<[u8]> },
@@ -113,6 +113,14 @@ pub fn after(
 ) -> Next {
     if let Command::Reds(check) = ran {
         return crate::reds::after(op, check, code, stdout);
+    }
+    if let Command::SnapshotCheck(check @ invocation::SnapshotCheck::Drops { .. }) = ran
+        && code == 0
+    {
+        return match crate::snapshot::drops(op, *check, stdout, false, checkout) {
+            Some(next) => next,
+            None => failed(git::Fault::Broken, tail, cut),
+        };
     }
     if let Some(next) = crate::snapshot::after(op, ran, code, stdout) {
         return next;
@@ -403,6 +411,7 @@ pub fn after(
         | Command::SnapshotMerge { .. }
         | Command::SnapshotFetch { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Version
         | Command::Format
@@ -631,6 +640,7 @@ fn remote(command: &Command) -> bool {
         | Command::SnapshotMerge { .. }
         | Command::SnapshotFetch { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Clean
         | Command::Unmerged
@@ -770,6 +780,7 @@ pub(crate) fn after_view(
         | Command::SnapshotMerge { .. }
         | Command::SnapshotFetch { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Documents(_)
         | Command::Version

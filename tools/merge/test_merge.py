@@ -24,7 +24,7 @@ JOURNEYS = 'temper/docs/design/client/web/journeys/'
 
 def counts(first, second, comment='# Head baseline\n'):
     return (f'{comment}max_out {first}\nJournalRoom {second}\ntakes 0\n'
-            'worst_case 0\nchild_state 0\nchild_event 0\ncomment:actual 0\ncomment:genuine 0\n')
+            'worst_case 0\ncore_call 0\nchild_state 0\nchild_event 0\ncomment:actual 0\ncomment:genuine 0\n')
 
 
 class Merge(unittest.TestCase):

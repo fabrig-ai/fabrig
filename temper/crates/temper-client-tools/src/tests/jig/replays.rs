@@ -279,6 +279,7 @@ const DIRECT_CALLS: &[&[&str]] = &[
     f::FINDING_REPAIR_CALL,
     f::FINDING_BLAME_LANDING_CALL,
     f::FINDING_BLAME_NONE_CALL,
+    f::FINDING_ESCALATE_CALL,
     &[
         "need",
         "ask",

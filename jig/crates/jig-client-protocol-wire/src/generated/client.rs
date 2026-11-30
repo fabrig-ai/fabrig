@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x6a, 0x1f, 0xf7, 0xd7, 0x72, 0xa2, 0xd2, 0x92, 0xec, 0xcc, 0xf7, 0x79, 0x49, 0x5c, 0xe5, 0x95, 0x97, 0xea, 0x21,
-    0x5a, 0xc1, 0x62, 0x37, 0x82, 0x34, 0x53, 0x7a, 0x38, 0xfe, 0xde, 0x2f, 0xc0,
+    0x53, 0x93, 0x45, 0x7b, 0xa8, 0xc0, 0x25, 0x87, 0x0b, 0x75, 0x57, 0xfe, 0xcd, 0x12, 0x2b, 0x21, 0xc3, 0xc1, 0x47,
+    0x9c, 0xe0, 0x07, 0x72, 0xf2, 0xad, 0x4f, 0x81, 0x72, 0x2c, 0x99, 0xc4, 0xc1,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -183,6 +183,7 @@ pub struct Limits {
     pub wait_resource_name_path_item: u32,
     pub wait_news_subscriptions: u32,
     pub wait_procedure_things: u32,
+    pub wait_deferral_words: u32,
     pub task_line_parts: u32,
     pub note_tasks: u32,
     pub note_acts: u32,
@@ -231,6 +232,7 @@ pub struct Limits {
     pub task_dependency_facts: u32,
     pub task_unread: u32,
     pub task_recipe_some: u32,
+    pub task_received: u32,
     pub tasks_rows: u32,
     pub ended_rows_rows: u32,
     pub task_page_live: u32,
@@ -608,6 +610,7 @@ pub const CEILINGS: Limits = Limits {
     wait_resource_name_path_item: 65_536,
     wait_news_subscriptions: 4,
     wait_procedure_things: 4,
+    wait_deferral_words: 200,
     task_line_parts: 4,
     note_tasks: 32,
     note_acts: 16_777_216,
@@ -656,6 +659,7 @@ pub const CEILINGS: Limits = Limits {
     task_dependency_facts: 32,
     task_unread: 128,
     task_recipe_some: 32,
+    task_received: 32,
     tasks_rows: 16_777_216,
     ended_rows_rows: 16_777_216,
     task_page_live: 16_777_216,
@@ -1033,6 +1037,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "wait_resource_name_path_item",
     "wait_news_subscriptions",
     "wait_procedure_things",
+    "wait_deferral_words",
     "task_line_parts",
     "note_tasks",
     "note_acts",
@@ -1081,6 +1086,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_dependency_facts",
     "task_unread",
     "task_recipe_some",
+    "task_received",
     "tasks_rows",
     "ended_rows_rows",
     "task_page_live",
@@ -1462,6 +1468,7 @@ impl Limits {
             self.wait_resource_name_path_item,
             self.wait_news_subscriptions,
             self.wait_procedure_things,
+            self.wait_deferral_words,
             self.task_line_parts,
             self.note_tasks,
             self.note_acts,
@@ -1510,6 +1517,7 @@ impl Limits {
             self.task_dependency_facts,
             self.task_unread,
             self.task_recipe_some,
+            self.task_received,
             self.tasks_rows,
             self.ended_rows_rows,
             self.task_page_live,
@@ -1892,6 +1900,7 @@ impl Limits {
             wait_resource_name_path_item: self.wait_resource_name_path_item.min(most),
             wait_news_subscriptions: self.wait_news_subscriptions.min(most),
             wait_procedure_things: self.wait_procedure_things.min(most),
+            wait_deferral_words: self.wait_deferral_words.min(most),
             task_line_parts: self.task_line_parts.min(most),
             note_tasks: self.note_tasks.min(most),
             note_acts: self.note_acts.min(most),
@@ -1940,6 +1949,7 @@ impl Limits {
             task_dependency_facts: self.task_dependency_facts.min(most),
             task_unread: self.task_unread.min(most),
             task_recipe_some: self.task_recipe_some.min(most),
+            task_received: self.task_received.min(most),
             tasks_rows: self.tasks_rows.min(most),
             ended_rows_rows: self.ended_rows_rows.min(most),
             task_page_live: self.task_page_live.min(most),
@@ -2319,6 +2329,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAIT_RESOURCE_NAME_PATH,
     paths::WAIT_NEWS_SUBSCRIPTIONS,
     paths::WAIT_PROCEDURE_THINGS,
+    paths::WAIT_DEFERRAL_WORDS,
     paths::TASK_LINE_PARTS,
     paths::NOTE_TASKS,
     paths::NOTE_ACTS,
@@ -2367,6 +2378,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_DEPENDENCY_FACTS,
     paths::TASK_UNREAD,
     paths::TASK_RECIPE,
+    paths::TASK_RECEIVED,
     paths::TASKS_ROWS,
     paths::ENDED_ROWS_ROWS,
     paths::TASK_PAGE_LIVE,
@@ -4479,12 +4491,24 @@ pub mod paths {
     pub const WAIT_NO_BOUND_REASON: Path = Path::new("WaitNoBound.reason");
     pub const WAIT_NO_BOUND_TAIL: Path = Path::new("WaitNoBound (tail)");
     pub const WAIT_BOUND_TAG: Path = Path::new("WaitBound (tag)");
+    pub const WAIT_UNTIL_ANSWER_QUESTION: Path = Path::new("WaitUntilAnswer.question");
+    pub const WAIT_UNTIL_ANSWER_TAIL: Path = Path::new("WaitUntilAnswer (tail)");
+    pub const WAIT_UNTIL_TASK_TASK: Path = Path::new("WaitUntilTask.task");
+    pub const WAIT_UNTIL_TASK_TAIL: Path = Path::new("WaitUntilTask (tail)");
+    pub const WAIT_UNTIL_AT_AT: Path = Path::new("WaitUntilAt.at");
+    pub const WAIT_UNTIL_AT_TAIL: Path = Path::new("WaitUntilAt (tail)");
+    pub const WAIT_UNTIL_TAG: Path = Path::new("WaitUntil (tag)");
+    pub const WAIT_DEFERRAL_UNTIL: Path = Path::new("WaitDeferral.until");
+    pub const WAIT_DEFERRAL_WORDS: Path = Path::new("WaitDeferral.words");
+    pub const WAIT_DEFERRAL_SINCE: Path = Path::new("WaitDeferral.since");
+    pub const WAIT_DEFERRAL_TAIL: Path = Path::new("WaitDeferral (tail)");
     pub const WAIT_TASK: Path = Path::new("Wait.task");
     pub const WAIT_KIND: Path = Path::new("Wait.kind");
     pub const WAIT_OBJECT: Path = Path::new("Wait.object");
     pub const WAIT_SINCE: Path = Path::new("Wait.since");
     pub const WAIT_BOUND: Path = Path::new("Wait.bound");
     pub const WAIT_HEARS: Path = Path::new("Wait.hears");
+    pub const WAIT_DEFERRAL: Path = Path::new("Wait.deferral");
     pub const WAIT_TAIL: Path = Path::new("Wait (tail)");
     pub const NEAREST_AT: Path = Path::new("Nearest.at");
     pub const NEAREST_THEN: Path = Path::new("Nearest.then");
@@ -4773,6 +4797,8 @@ pub mod paths {
     pub const TASK_WORK: Path = Path::new("Task.work");
     pub const TASK_RECIPE: Path = Path::new("Task.recipe");
     pub const TASK_RECIPES: Path = Path::new("Task.recipes");
+    pub const TASK_RECEIVED: Path = Path::new("Task.received");
+    pub const TASK_RECEIVED_COUNT: Path = Path::new("Task.received_count");
     pub const TASK_TAIL: Path = Path::new("Task (tail)");
     pub const READ_POSITION_TASK: Path = Path::new("ReadPosition.task");
     pub const READ_POSITION_THROUGH: Path = Path::new("ReadPosition.through");
@@ -46541,6 +46567,275 @@ impl Record for WaitBound {
     }
 }
 
+// Type: WaitUntilAnswer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaitUntilAnswer {
+    pub question: u64,
+}
+
+// Record: WaitUntilAnswer.
+impl WaitUntilAnswer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WaitUntilAnswer {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAIT_UNTIL_ANSWER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntilAnswer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntilAnswer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.question, limits, out, paths::WAIT_UNTIL_ANSWER_QUESTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            question: field::read(field::U64, limits, reader, paths::WAIT_UNTIL_ANSWER_QUESTION)?,
+        })
+    }
+}
+
+// Type: WaitUntilTask.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaitUntilTask {
+    pub task: u64,
+}
+
+// Record: WaitUntilTask.
+impl WaitUntilTask {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WaitUntilTask {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAIT_UNTIL_TASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntilTask")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntilTask")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::WAIT_UNTIL_TASK_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::WAIT_UNTIL_TASK_TASK)?,
+        })
+    }
+}
+
+// Type: WaitUntilAt.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaitUntilAt {
+    pub at: u64,
+}
+
+// Record: WaitUntilAt.
+impl WaitUntilAt {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WaitUntilAt {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAIT_UNTIL_AT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntilAt")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntilAt")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.at, limits, out, paths::WAIT_UNTIL_AT_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            at: field::read(field::U64, limits, reader, paths::WAIT_UNTIL_AT_AT)?,
+        })
+    }
+}
+
+// Type: WaitUntil.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum WaitUntil {
+    Answer(WaitUntilAnswer),
+    Task(WaitUntilTask),
+    At(WaitUntilAt),
+}
+
+// Record: WaitUntil.
+impl WaitUntil {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("WaitUntilAnswer"),
+        skein_codec::bounds::Node::Named("WaitUntilTask"),
+        skein_codec::bounds::Node::Named("WaitUntilAt"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for WaitUntil {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAIT_UNTIL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntil")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitUntil")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Answer(value) => { field::put(out, &[0], paths::WAIT_UNTIL_TAG)?; value.write(limits, out) },
+            Self::Task(value) => { field::put(out, &[1], paths::WAIT_UNTIL_TAG)?; value.write(limits, out) },
+            Self::At(value) => { field::put(out, &[2], paths::WAIT_UNTIL_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::WAIT_UNTIL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Answer(WaitUntilAnswer::read(limits, reader)?)),
+            1 => Ok(Self::Task(WaitUntilTask::read(limits, reader)?)),
+            2 => Ok(Self::At(WaitUntilAt::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::WAIT_UNTIL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: WaitDeferral.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaitDeferral {
+    pub until: WaitUntil,
+    pub words: Box<[u8]>,
+    pub since: u64,
+}
+
+// Record: WaitDeferral.
+impl WaitDeferral {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("WaitUntil"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, wait_deferral_words) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 21;
+}
+
+impl Record for WaitDeferral {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAIT_DEFERRAL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitDeferral")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitDeferral")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.until, limits, out, paths::WAIT_DEFERRAL_UNTIL)?;
+        field::write(field::Text { limit: limits.wait_deferral_words.min(CEILINGS.wait_deferral_words) }, &self.words, limits, out, paths::WAIT_DEFERRAL_WORDS)?;
+        field::write(field::U64, &self.since, limits, out, paths::WAIT_DEFERRAL_SINCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            until: field::read(field::Nested, limits, reader, paths::WAIT_DEFERRAL_UNTIL)?,
+            words: field::read(field::Text { limit: limits.wait_deferral_words.min(CEILINGS.wait_deferral_words) }, limits, reader, paths::WAIT_DEFERRAL_WORDS)?,
+            since: field::read(field::U64, limits, reader, paths::WAIT_DEFERRAL_SINCE)?,
+        })
+    }
+}
+
 // Type: Wait.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Wait {
@@ -46550,6 +46845,7 @@ pub struct Wait {
     pub since: u64,
     pub bound: WaitBound,
     pub hears: Option<EscalationHolder>,
+    pub deferral: Option<WaitDeferral>,
 }
 
 // Record: Wait.
@@ -46562,11 +46858,13 @@ impl Wait {
         skein_codec::bounds::Node::Named("WaitBound"),
         skein_codec::bounds::Node::Named("EscalationHolder"),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6] },
+        skein_codec::bounds::Node::Named("WaitDeferral"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 76;
+    pub const ENCODED_AT_ZERO: u64 = 98;
 }
 
 impl Record for Wait {
@@ -46597,6 +46895,7 @@ impl Record for Wait {
         field::write(field::U64, &self.since, limits, out, paths::WAIT_SINCE)?;
         field::write(field::Nested, &self.bound, limits, out, paths::WAIT_BOUND)?;
         field::write(field::Optional { item: field::Nested }, &self.hears, limits, out, paths::WAIT_HEARS)?;
+        field::write(field::Optional { item: field::Nested }, &self.deferral, limits, out, paths::WAIT_DEFERRAL)?;
         Ok(())
     }
 
@@ -46608,6 +46907,7 @@ impl Record for Wait {
             since: field::read(field::U64, limits, reader, paths::WAIT_SINCE)?,
             bound: field::read(field::Nested, limits, reader, paths::WAIT_BOUND)?,
             hears: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAIT_HEARS)?,
+            deferral: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAIT_DEFERRAL)?,
         })
     }
 }
@@ -46726,7 +47026,7 @@ impl TaskLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 312;
+    pub const ENCODED_AT_ZERO: u64 = 334;
 }
 
 impl Record for TaskLine {
@@ -49818,6 +50118,8 @@ pub struct Task {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<WorkRecipes>,
+    pub received: List<Wait>,
+    pub received_count: u32,
 }
 
 // Record: Task.
@@ -49899,11 +50201,14 @@ impl Task {
         skein_codec::bounds::Node::Option { item: 72 },
         skein_codec::bounds::Node::Named("WorkRecipes"),
         skein_codec::bounds::Node::Option { item: 74 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70, 71, 73, 75] },
+        skein_codec::bounds::Node::Named("Wait"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_received), item: 76, size: size_of::<Wait>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70, 71, 73, 75, 77, 78] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1121;
+    pub const ENCODED_AT_ZERO: u64 = 1151;
 }
 
 impl Record for Task {
@@ -49939,7 +50244,7 @@ impl Record for Task {
         field::write(field::Nested, &self.waits_on, limits, out, paths::TASK_WAITS_ON)?;
         field::write(field::Optional { item: field::Nested }, &self.wait, limits, out, paths::TASK_WAIT)?;
         field::write(field::Optional { item: field::Nested }, &self.nearest, limits, out, paths::TASK_NEAREST)?;
-        field::write(field::Sequence { limit: limits.task_waits.min(CEILINGS.task_waits), minimum: 22, item: field::Nested }, &self.waits, limits, out, paths::TASK_WAITS)?;
+        field::write(field::Sequence { limit: limits.task_waits.min(CEILINGS.task_waits), minimum: 23, item: field::Nested }, &self.waits, limits, out, paths::TASK_WAITS)?;
         field::write(field::U32, &self.wait_count, limits, out, paths::TASK_WAIT_COUNT)?;
         field::write(field::Nested, &self.chip, limits, out, paths::TASK_CHIP)?;
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::TASK_GOAL)?;
@@ -49980,6 +50285,8 @@ impl Record for Task {
         field::write(field::U64, &self.work, limits, out, paths::TASK_WORK)?;
         field::write(field::Optional { item: field::Text { limit: limits.task_recipe_some.min(CEILINGS.task_recipe_some) } }, &self.recipe, limits, out, paths::TASK_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::TASK_RECIPES)?;
+        field::write(field::Sequence { limit: limits.task_received.min(CEILINGS.task_received), minimum: 23, item: field::Nested }, &self.received, limits, out, paths::TASK_RECEIVED)?;
+        field::write(field::U32, &self.received_count, limits, out, paths::TASK_RECEIVED_COUNT)?;
         Ok(())
     }
 
@@ -49996,7 +50303,7 @@ impl Record for Task {
             waits_on: field::read(field::Nested, limits, reader, paths::TASK_WAITS_ON)?,
             wait: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_WAIT)?,
             nearest: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_NEAREST)?,
-            waits: field::read(field::Sequence { limit: limits.task_waits.min(CEILINGS.task_waits), minimum: 22, item: field::Nested }, limits, reader, paths::TASK_WAITS)?,
+            waits: field::read(field::Sequence { limit: limits.task_waits.min(CEILINGS.task_waits), minimum: 23, item: field::Nested }, limits, reader, paths::TASK_WAITS)?,
             wait_count: field::read(field::U32, limits, reader, paths::TASK_WAIT_COUNT)?,
             chip: field::read(field::Nested, limits, reader, paths::TASK_CHIP)?,
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_GOAL)?,
@@ -50037,6 +50344,8 @@ impl Record for Task {
             work: field::read(field::U64, limits, reader, paths::TASK_WORK)?,
             recipe: field::read(field::Optional { item: field::Text { limit: limits.task_recipe_some.min(CEILINGS.task_recipe_some) } }, limits, reader, paths::TASK_RECIPE)?,
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECIPES)?,
+            received: field::read(field::Sequence { limit: limits.task_received.min(CEILINGS.task_received), minimum: 23, item: field::Nested }, limits, reader, paths::TASK_RECEIVED)?,
+            received_count: field::read(field::U32, limits, reader, paths::TASK_RECEIVED_COUNT)?,
         })
     }
 }
@@ -50348,7 +50657,7 @@ impl WaitRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 80;
+    pub const ENCODED_AT_ZERO: u64 = 102;
 }
 
 impl Record for WaitRow {
@@ -50432,7 +50741,7 @@ impl Record for WaitPage {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.now, limits, out, paths::WAIT_PAGE_NOW)?;
-        field::write(field::Sequence { limit: limits.wait_page_rows.min(CEILINGS.wait_page_rows), minimum: 26, item: field::Nested }, &self.rows, limits, out, paths::WAIT_PAGE_ROWS)?;
+        field::write(field::Sequence { limit: limits.wait_page_rows.min(CEILINGS.wait_page_rows), minimum: 27, item: field::Nested }, &self.rows, limits, out, paths::WAIT_PAGE_ROWS)?;
         field::write(field::Optional { item: field::Nested }, &self.after, limits, out, paths::WAIT_PAGE_AFTER)?;
         Ok(())
     }
@@ -50440,7 +50749,7 @@ impl Record for WaitPage {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             now: field::read(field::U64, limits, reader, paths::WAIT_PAGE_NOW)?,
-            rows: field::read(field::Sequence { limit: limits.wait_page_rows.min(CEILINGS.wait_page_rows), minimum: 26, item: field::Nested }, limits, reader, paths::WAIT_PAGE_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.wait_page_rows.min(CEILINGS.wait_page_rows), minimum: 27, item: field::Nested }, limits, reader, paths::WAIT_PAGE_ROWS)?,
             after: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAIT_PAGE_AFTER)?,
         })
     }
@@ -51820,7 +52129,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1125;
+    pub const ENCODED_AT_ZERO: u64 = 1155;
 }
 
 impl Record for Escalation {
@@ -52294,7 +52603,7 @@ impl Card {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1126;
+    pub const ENCODED_AT_ZERO: u64 = 1156;
 }
 
 impl Record for Card {
@@ -52388,7 +52697,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1552;
+    pub const ENCODED_AT_ZERO: u64 = 1604;
 }
 
 impl Record for InboxEntry {
@@ -53199,7 +53508,7 @@ impl EndedValueTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1221;
+    pub const ENCODED_AT_ZERO: u64 = 1251;
 }
 
 impl Record for EndedValueTask {
@@ -54239,7 +54548,7 @@ impl EndedValueEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1233;
+    pub const ENCODED_AT_ZERO: u64 = 1263;
 }
 
 impl Record for EndedValueEscalation {
@@ -54417,7 +54726,7 @@ impl EndedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1234;
+    pub const ENCODED_AT_ZERO: u64 = 1264;
 }
 
 impl Record for EndedValue {
@@ -54488,7 +54797,7 @@ impl Ended {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1271;
+    pub const ENCODED_AT_ZERO: u64 = 1301;
 }
 
 impl Record for Ended {
@@ -74453,7 +74762,7 @@ impl ReadValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1272;
+    pub const ENCODED_AT_ZERO: u64 = 1302;
 }
 
 impl Record for ReadValue {
@@ -74577,7 +74886,7 @@ impl DeliveryValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1122;
+    pub const ENCODED_AT_ZERO: u64 = 1152;
 }
 
 impl Record for DeliveryValue {
@@ -76030,6 +76339,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Wait", nodes: Wait::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitAtBound", nodes: WaitAtBound::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitBound", nodes: WaitBound::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaitDeferral", nodes: WaitDeferral::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitEntry", nodes: WaitEntry::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitKind", nodes: WaitKind::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitNews", nodes: WaitNews::SHAPE },
@@ -76043,6 +76353,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WaitRow", nodes: WaitRow::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitRun", nodes: WaitRun::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitTask", nodes: WaitTask::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaitUntil", nodes: WaitUntil::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaitUntilAnswer", nodes: WaitUntilAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaitUntilAt", nodes: WaitUntilAt::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaitUntilTask", nodes: WaitUntilTask::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitedFor", nodes: WaitedFor::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitsOn", nodes: WaitsOn::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitsOnDependencies", nodes: WaitsOnDependencies::SHAPE },
@@ -76241,6 +76555,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.wait_resource_name_path_item,
     CEILINGS.wait_news_subscriptions,
     CEILINGS.wait_procedure_things,
+    CEILINGS.wait_deferral_words,
     CEILINGS.task_line_parts,
     CEILINGS.note_tasks,
     CEILINGS.note_acts,
@@ -76289,6 +76604,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_dependency_facts,
     CEILINGS.task_unread,
     CEILINGS.task_recipe_some,
+    CEILINGS.task_received,
     CEILINGS.tasks_rows,
     CEILINGS.ended_rows_rows,
     CEILINGS.task_page_live,

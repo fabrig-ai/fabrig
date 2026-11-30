@@ -289,6 +289,22 @@ configuration/limits.md).
   final answer is taken; erased with the project, not with its home.
   Bounded by `judge_projects`, 64 files of
   at most 524,288 bytes in all per row, and 1,024 bytes of refusal words.
+- **A repository's own revision** (`../domain/forge/temper-dir.md`,
+  3.1): 56 `RepositoryRevision`, at the next free byte where another
+  family takes 56 first, keyed `RepositoryRevision { forge, repository }`.
+  One row per adopted repository: its project, number, commit, its own
+  files as `DotTemperFile`s (`.temper/ci.toml` alone today), the latest
+  observation and any refusal as a `DotTemperRefusal`. Its `Value`
+  variant is `repository_revision`, named `temper.repository-revision`
+  for the census. Written whole when a read's final answer is taken;
+  erased with the repository's release or its project's. Bounded by
+  `forge.repositories` rows, its files as the home's are, and 1,024
+  bytes of refusal words.
+- **The revision work used** (`../domain/landing-settings.md`, 1.4):
+  `LandingFollow` (23), `TierRun` (28) and `LoggedLanding` (30) each
+  gain `checks`, an option of `ChecksRevision { number, commit }`, the
+  repository's own revision whose file its gates and tiers came from,
+  `none` when absent, as kind 5's are read.
 - **A goal's plan** (`../domain/forge/goal-plan.md`, 7): 54 `GoalPlan`,
   keyed `GoalPlan { goal }`, the goal's task. One row for the goal, the
   repository by its forge and id, the commit, and its state: `reading`,

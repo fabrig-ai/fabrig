@@ -344,7 +344,7 @@ pub fn decided_task_to_record(value: &temper_engine_domain_forge::DecidedTask) -
 
 #[must_use]
 pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> temper_client_protocol_wire::v1::Decision {
-    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008 } = value;
+    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008, goal: field_000009 } = value;
     temper_client_protocol_wire::v1::Decision {
         number: *field_000000,
         task: *field_000001,
@@ -357,6 +357,13 @@ pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> t
         facts: match field_000008 {
             Some(item) => {
                 let converted = decided_task_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        goal: match field_000009 {
+            Some(item) => {
+                let converted = *item;
                 Some(converted)
             }
             None => None,
@@ -723,7 +730,7 @@ pub fn finding_clearing_to_record(value: &temper_engine_domain_forge::FindingCle
 
 #[must_use]
 pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> temper_client_protocol_wire::v1::FindingRow {
-    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012 } = value;
+    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013 } = value;
     temper_client_protocol_wire::v1::FindingRow {
         number: *field_000000,
         kind: finding_kind_to_record(field_000001),
@@ -770,6 +777,13 @@ pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> 
         cleared: match field_000012 {
             Some(item) => {
                 let converted = finding_clearing_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        no_longer_run: match field_000013 {
+            Some(item) => {
+                let converted = item.clone();
                 Some(converted)
             }
             None => None,
@@ -827,7 +841,7 @@ pub fn blamed_landing_to_record(value: &temper_engine_domain_forge::BlamedLandin
 }
 
 pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswer, context: &crate::family::Context<'_>) -> Result<temper_client_protocol_wire::v1::FindingDetail, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::FindingAnswer { row: field_000000, body: field_000001, filer: field_000002, blame: field_000003 } = value;
+    let temper_engine_domain_forge::FindingAnswer { row: field_000000, body: field_000001, filer: field_000002, blame: field_000003, outlook: field_000004 } = value;
     Ok(temper_client_protocol_wire::v1::FindingDetail {
         row: finding_row_to_record(field_000000),
         body: field_000001.clone(),
@@ -838,13 +852,14 @@ pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswe
                 Some(converted)
             }
             None => None,
-        }
+        },
+        outlook: field_000004.clone()
     })
 }
 
 #[must_use]
 pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::FindingRepair) -> temper_engine_domain_forge::RepairAct {
-    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001 } = record;
+    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002 } = record;
     temper_engine_domain_forge::RepairAct {
         more: {
             let source = field_000000;
@@ -856,7 +871,61 @@ pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::Finding
             }
             Box::from(translated)
         },
-        words: field_000001
+        words: field_000001,
+        answered: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn escalate_because_to_domain(record: temper_client_protocol_wire::v1::EscalateBecause) -> temper_engine_domain_forge::Because {
+    match record {
+        temper_client_protocol_wire::v1::EscalateBecause::Class => temper_engine_domain_forge::Because::Class,
+        temper_client_protocol_wire::v1::EscalateBecause::Decision => temper_engine_domain_forge::Because::Decision,
+    }
+}
+
+#[must_use]
+pub fn escalate_to_domain(record: temper_client_protocol_wire::v1::Escalate) -> temper_engine_domain_forge::EscalateAct {
+    let temper_client_protocol_wire::v1::Escalate { more: field_000000, question: field_000001, context: field_000002, choices: field_000003, noun: field_000004, phrase: field_000005, repair: field_000006, because: field_000007 } = record;
+    temper_engine_domain_forge::EscalateAct {
+        more: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        question: field_000001,
+        context: field_000002,
+        choices: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        noun: field_000004,
+        phrase: field_000005,
+        repair: match field_000006 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        because: escalate_because_to_domain(field_000007)
     }
 }
 
@@ -874,6 +943,7 @@ pub fn triage_to_domain(record: temper_client_protocol_wire::v1::Triage) -> temp
         }),
         temper_client_protocol_wire::v1::Triage::Repair(held) => temper_engine_domain_forge::Triage::Repair(finding_repair_to_domain(held)),
         temper_client_protocol_wire::v1::Triage::Blame(held) => temper_engine_domain_forge::Triage::Blame(crate::family::finding_blame_act_to_domain(held)),
+        temper_client_protocol_wire::v1::Triage::Escalate(held) => temper_engine_domain_forge::Triage::Escalate(escalate_to_domain(held)),
     }
 }
 
@@ -1379,6 +1449,40 @@ pub fn full_table_to_record(value: &temper_engine_domain_forge::FullTable) -> te
 }
 
 #[must_use]
+pub fn file_state_to_record(value: &temper_engine_domain::ways::FileState) -> temper_client_protocol_wire::v1::FileState {
+    match value {
+        temper_engine_domain::ways::FileState::Unread => temper_client_protocol_wire::v1::FileState::Unread,
+        temper_engine_domain::ways::FileState::Absent(held) => temper_client_protocol_wire::v1::FileState::Absent(crate::family::file_revision_to_record(held)),
+        temper_engine_domain::ways::FileState::Held(held) => temper_client_protocol_wire::v1::FileState::Held(crate::family::file_revision_to_record(held)),
+    }
+}
+
+#[must_use]
+pub fn repository_file_to_record(value: &temper_engine_domain::ways::RepositoryFile) -> temper_client_protocol_wire::v1::RepositoryFile {
+    let temper_engine_domain::ways::RepositoryFile { forge: field_000000, repository: field_000001, name: field_000002, stored: field_000003, taken: field_000004, refused: field_000005 } = value;
+    temper_client_protocol_wire::v1::RepositoryFile {
+        forge: *field_000000,
+        repository: *field_000001,
+        name: field_000002.clone(),
+        stored: file_state_to_record(field_000003),
+        taken: match field_000004 {
+            Some(item) => {
+                let converted = crate::family::file_revision_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        refused: match field_000005 {
+            Some(item) => {
+                let converted = crate::family::file_refusal_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn actor_to_record(value: &temper_engine_domain::ways::Actor) -> temper_client_protocol_wire::v1::Actor {
     match value {
         temper_engine_domain::ways::Actor::Person => temper_client_protocol_wire::v1::Actor::Person,
@@ -1547,7 +1651,7 @@ pub fn path_rules_to_record(value: &temper_engine_domain::ways::PathRules) -> Re
 }
 
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         ways: {
@@ -1576,7 +1680,17 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             None => None,
         },
         rules: path_rules_to_record(field_000005)?,
-        may_change: *field_000006
+        may_change: *field_000006,
+        files: {
+            let source = field_000007;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = repository_file_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
     })
 }
 

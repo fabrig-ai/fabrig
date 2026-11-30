@@ -35,6 +35,7 @@ pub struct Report {
     trace: Vec<String>,
     tree: temper_fake_checkout::git::Tree,
     parents: (u64, u64),
+    pub dropped: Vec<Vec<u8>>,
 }
 
 struct World {
@@ -330,6 +331,16 @@ fn merge_spec(world: &World, case: Case) -> Spec {
 /// tree/ref against its independent prediction. Seed changes file content.
 #[must_use]
 pub fn run(seed: u64, case: Case, facts: u32) -> Report {
+    run_merge(seed, case, facts, false)
+}
+
+/// Exercise a refusal and retry with a base addition deliberately removed.
+#[must_use]
+pub fn dropped_base_addition(seed: u64, facts: u32) -> Report {
+    run_merge(seed, Case::Clean, facts, true)
+}
+
+fn run_merge(seed: u64, case: Case, facts: u32, drops_base: bool) -> Report {
     let mut world = World::new(seed, case, facts);
     let spec = merge_spec(&world, case);
     world.forge.moves();
@@ -384,6 +395,9 @@ pub fn run(seed: u64, case: Case, facts: u32) -> Report {
         assert_eq!(world.forge.branch(b"forge/temper", b"saved"), Some(translate::fake(commit)));
         assert_eq!(world.forge.branch(b"forge/temper", b"topic"), Some(world.ours));
     }
+    if drops_base {
+        restore_base_after_refusal(&mut world, &at);
+    }
     let landed = world.push(false, matches!(case, Case::Ambiguous));
     assert_eq!(world.pins, 1, "pushes and verification never move the pin");
     let commit = if matches!(case, Case::Moved) {
@@ -420,7 +434,42 @@ pub fn run(seed: u64, case: Case, facts: u32) -> Report {
     let hold = world.hold.expect("held");
     assert!(matches!(world.finish(Event::Release { hold }, false), Request::Released { .. }));
     assert_eq!(world.domain.holds(), 0);
-    Report { trace: world.trace, tree: world.expected, parents: (world.ours, world.base) }
+    let dropped = dropped_paths(&mut world.forge);
+    Report { trace: world.trace, tree: world.expected, parents: (world.ours, world.base), dropped }
+}
+
+fn restore_base_after_refusal(world: &mut World, at: &[u8]) {
+    let path = [at, b"/theirs"].concat();
+    world.disk.remove(&path);
+    let answer = world.push(false, false);
+    assert!(
+        matches!(
+            answer.as_ref(),
+            [Landing::Explained { fault: temper_worker_domain_checkout::git::Fault::Refused, .. }]
+        ),
+        "missing base addition refuses: {answer:?}"
+    );
+    assert!(world.forge.moves().is_empty(), "refusal never pushes");
+    world.disk.write(&path, &world.expected[b"theirs".as_slice()]);
+}
+
+fn dropped_paths(forge: &mut Forge) -> Vec<Vec<u8>> {
+    let mut dropped = Vec::new();
+    for pushed in forge.moves() {
+        if let (Some(first), Some(second)) = (forge.parent(pushed.to), forge.merge_parent(pushed.to))
+            && let Some(base) = temper_fake_git::merge_kept::one_base(forge, first, second)
+        {
+            let base = forge.tree(base);
+            let proposed = forge.tree(pushed.to);
+            let theirs = forge.tree(second);
+            for path in theirs.keys().chain(base.keys()) {
+                if theirs.get(path) != base.get(path) && proposed.get(path) == base.get(path) {
+                    dropped.push(path.clone());
+                }
+            }
+        }
+    }
+    dropped
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1439,19 +1488,37 @@ pub fn ordinary_delivery_does_not_bound_goal_plans() {
 }
 
 pub fn design_checks_the_merged_goal_plan() {
-    let (mut world, at, _) = design_start();
+    let (mut world, at, original) = design_start();
     let big = vec![b'x'; 65_537];
     let moved = world.forge.advance(b"forge/temper", b"g", b".goal/big.md", &big);
     world.disk.write(&[at.as_slice(), b"/.goal/plan.md"].concat(), b"plan\n");
     plan_refused(&mut world, moved, b".goal/big.md", Why::FileBytes);
     assert!(matches!(&world.commits[..], [(_, tip, 17, _)] if *tip == translate::commit(moved)), "g merged first");
-    world.disk.remove(&[at.as_slice(), b"/.goal/big.md"].concat());
+
+    let local = [at.as_slice(), b"/.goal/big.md"].concat();
+    world.disk.remove(&local);
+    let refused = world.push(false, false);
+    let [Landing::Explained { fault: Fault::Refused, diagnostic }] = refused.as_ref() else {
+        panic!("deleting g's addition refuses: {refused:?}");
+    };
+    let second = temper_fake_git::id::id(moved);
+    let base = temper_fake_git::id::id(original);
+    let second = std::str::from_utf8(&second).expect("hex commit id");
+    let base = std::str::from_utf8(&base).expect("hex commit id");
+    assert_eq!(diagnostic.output(), format!(
+        "delivery drops what merging {second} brings: .goal/big.md is as their merge base {base} has it; take {second}'s side of each and deliver again"
+    ).as_bytes());
+    assert_eq!(world.push_attempts, 0, "no push was attempted");
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(moved), "g did not move");
+
+    world.disk.write(&local, b"small\n");
     let landed = world.push(false, false);
     let [Landing::Landed { commit }] = &*landed else { panic!("correct and deliver again: {landed:?}") };
     let head = translate::fake(*commit);
     assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(head));
-    assert_eq!(world.forge.tree(head)[b".goal/plan.md".as_slice()], b"plan\n");
-    assert!(!world.forge.tree(head).contains_key(b".goal/big.md".as_slice()));
+    let tree = world.forge.tree(head);
+    assert_eq!(tree[b".goal/plan.md".as_slice()], b"plan\n");
+    assert_eq!(tree[b".goal/big.md".as_slice()], b"small\n");
     release_heads(&mut world);
 }
 

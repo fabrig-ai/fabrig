@@ -10,10 +10,10 @@ fn release_answers_project_released_after_its_commit() {
     let connector = domain.config.forge_connector;
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let mut requests = Queue::uncapped();
-    requests.push(jig_domain_core::Request::Ask {
-        connector,
-        ask: jig_domain_core::Ask::Connector(Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project: 1 })),
-    });
+    requests.push(jig_domain_core::Request::Ask(
+        Connector(connector),
+        Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project: 1 }),
+    ));
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     let Some(crate::Work::Forge(forge::Event::Ask(Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project: 1 })))) =
         domain.work.pop()
@@ -33,8 +33,7 @@ fn release_answers_project_released_after_its_commit() {
         assert_eq!(owner, connector);
         assert_eq!(subjects.as_slice(), [Token::new(crate::ways::subject(1))]);
     }
-    accept_routed(&mut domain.journal, &mut domain.engine.core_mut().counters, &env.limits.journal, decision, true)
-        .unwrap();
+    accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     let Some(Output::Commit { number, writes }) = crate::decision::commit(&mut domain.journal, &env.limits.journal)
     else {
         panic!("release erasures commit");

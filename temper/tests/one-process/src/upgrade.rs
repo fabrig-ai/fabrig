@@ -225,11 +225,7 @@ fn suspension_layouts(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u
     use jig_protocol_store::registry_v1 as wire;
     use skein_lib::Reader;
     let families: Vec<_> = CURRENT_SETS.sets.iter().flat_map(|set| set.families).collect();
-    let schemas: Vec<_> = families
-        .iter()
-        .map(|family| skein_codec::schema::parse(family.current.as_bytes()).expect("current registered schema"))
-        .collect();
-    let held: Vec<_> = schemas.iter().collect();
+    let held: Vec<_> = families.iter().map(|family| current_schema(family)).collect();
     let mut changed = BTreeSet::new();
     let mut replaced = BTreeSet::new();
     for (key, value) in &after.store {
@@ -242,7 +238,7 @@ fn suspension_layouts(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u
             {
                 let family = families.iter().find(|family| family.name == name.as_ref()).expect("affected family");
                 let ty = family.types.iter().find(|ty| ty.number == number).expect("registered value type");
-                let schema = skein_codec::schema::parse(family.current.as_bytes()).expect("current schema");
+                let schema = current_schema(family);
                 let root = schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).expect("registered root");
                 let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(value)).expect("new layout");
                 assert_eq!(layout.root.as_ref(), ty.root.as_bytes());
@@ -321,7 +317,7 @@ fn registry_upgrade(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u8>
     };
     let (old_key, old) = layout(before);
     let (new_key, new) = layout(after);
-    let schema = skein_codec::schema::parse(family.current.as_bytes()).expect("production text");
+    let schema = current_schema(family);
     let root = schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).expect("receipt root");
     assert_eq!(new.layout, schema.layout(root, &[]).expect("receipt fingerprint").digest());
     assert_ne!(old.layout, new.layout, "second build registers a new layout");
@@ -474,14 +470,15 @@ fn registry_types() -> &'static [RegistryType] {
     TYPES.get_or_init(build_registry_types)
 }
 
+fn current_schema(family: &jig_protocol_store::KeptFamily) -> &'static skein_codec::schema::Schema {
+    crate::schemas::current_schemas()
+        .iter()
+        .copied()
+        .find(|schema| schema.text() == family.current.as_bytes())
+        .expect("current family schema")
+}
+
 fn build_registry_types() -> Box<[RegistryType]> {
-    let schema_for = |family: &jig_protocol_store::KeptFamily| {
-        crate::schemas::current_schemas()
-            .iter()
-            .copied()
-            .find(|schema| schema.text() == family.current.as_bytes())
-            .expect("current family schema")
-    };
     let family = CURRENT_SETS
         .sets
         .iter()
@@ -491,7 +488,7 @@ fn build_registry_types() -> Box<[RegistryType]> {
         .iter()
         .find(|family| family.name == "jig-store-people")
         .expect("people family");
-    let people = schema_for(family);
+    let people = current_schema(family);
     CURRENT_REGISTRY_TYPES
         .iter()
         .map(|&(owner, name, root_or_variant)| {
@@ -504,7 +501,7 @@ fn build_registry_types() -> Box<[RegistryType]> {
                 .iter()
                 .find(|family| family.name == name)
                 .expect("family");
-            let schema = schema_for(family);
+            let schema = current_schema(family);
             let ty = family
                 .types
                 .iter()

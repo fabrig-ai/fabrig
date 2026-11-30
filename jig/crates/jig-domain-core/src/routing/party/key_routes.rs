@@ -1,5 +1,6 @@
 //! LLM keys and moved records travel by carried number only (domain/accounts.md, section 5).
-use crate::{Carried, Core, Held, Limits, Request, routing::Work};
+use crate::engine::{Peer, Request};
+use crate::{Carried, Core, Limits, Output, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_contract::ops::{Act, Actor, Op};
@@ -13,7 +14,7 @@ pub(crate) fn start(
     act: Box<Act>,
     models: Box<[Box<[u8]>]>,
     carried: Carried,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let digest = if let [
         Op::AccountChange {
             change:
@@ -32,7 +33,7 @@ pub(crate) fn start(
     if digest != Some(carried.digest) {
         let Actor::Party { reply: reply_to, .. } = act.by else { unreachable!("party key input") };
         let mut out = Queue::uncapped();
-        out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply {
+        out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Reply {
             to: reply_to,
             reply: people::Reply::Refused(people::Refusal::NotOffered),
         }))));

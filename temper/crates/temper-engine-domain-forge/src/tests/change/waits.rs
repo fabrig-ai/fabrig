@@ -423,19 +423,25 @@ fn a_held_answer_reports_its_current_blocker_beside_the_live_producer() {
     let mut d = live_producer();
     let clock = env();
     let later = advanced_wall(clock.wall, EARLIER);
-    for (since, dependency, blocker, reason) in [
-        (earlier(), Some(DEPENDENCY), wait_thing(code::THING_TASK, DEPENDENCY), Unbounded::Behind(DEPENDENCY)),
+    for (since, dependency, blocker, bound) in [
+        (
+            earlier(),
+            Some(DEPENDENCY),
+            wait_thing(code::THING_TASK, DEPENDENCY),
+            ReportedBound::None(Unbounded::Behind(DEPENDENCY)),
+        ),
         (
             clock.wall,
             Some(NEXT_DEPENDENCY),
             wait_thing(code::THING_TASK, NEXT_DEPENDENCY),
-            Unbounded::Behind(NEXT_DEPENDENCY),
+            ReportedBound::None(Unbounded::Behind(NEXT_DEPENDENCY)),
         ),
-        (later, None, wait_thing(14, CHANGE), Unbounded::NoDeadline),
+        (later, None, wait_thing(code::THING_MESSAGE_ROOM, CHANGE), at(later, clock.limits.waits.step, AtBound::Hold)),
     ] {
         // These are the committed relay records from successive steps. The asker's
         // number (1) and the change's step origin are not the wait's question or since.
         let questions = change::Questions {
+            route: change::Route::Up,
             open: Box::new([held_answer(1, RELAY_QUESTION, Some(change::Blocked { dependency, since }))]),
             ..change::Questions::default()
         };
@@ -447,19 +453,44 @@ fn a_held_answer_reports_its_current_blocker_beside_the_live_producer() {
                 [step_wait(
                     code::CHANGE_PRODUCING,
                     since,
-                    ReportedBound::None(reason),
-                    &[wait_thing(13, RELAY_QUESTION), blocker],
+                    bound,
+                    &[wait_thing(code::THING_HELD_ANSWER, RELAY_QUESTION), blocker],
                 )]
                 .as_slice()
             )
         );
     }
-    let delivered = outputs_at(
-        &mut d,
-        &at_wall(&clock, later),
-        Event::Relayed { task: CHANGE, questions: change::Questions::default() },
+    let deadline = advanced_wall(later, clock.limits.waits.step);
+    let before = Wall::from_nanos(deadline.as_nanos() - 1);
+    assert_eq!(d.next_wall_deadline(), Some(deadline));
+    assert!(!fire_at(&mut d, &clock, before).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+    let relay = change::relay(
+        &d.change(CHANGE).expect("live change").questions,
+        &change::RelayHeard {
+            revision: 0,
+            amended: &[],
+            message_bytes: 4096,
+            asked: &[],
+            answer: None,
+            ended: &[],
+            released: false,
+            dependency: None,
+            now: before,
+        },
+        &clock.limits.change_policy,
+        2,
     );
+    assert_eq!(
+        relay.acts.as_ref(),
+        [
+            change::RelayAct::Answer { asker: CHILD, number: 1, words: b"Use main".as_slice().into() },
+            change::RelayAct::Delivered { question: RELAY_QUESTION, since: later, asker: CHILD },
+        ]
+    );
+    let delivered =
+        outputs_at(&mut d, &at_wall(&clock, before), Event::Relayed { task: CHANGE, questions: relay.questions });
     assert_eq!(wait_report(&delivered, CHANGE), Some([].as_slice()));
+    assert!(!fire_at(&mut d, &clock, deadline).contains(&Request::ChangeRelayStalled { task: CHANGE }));
 }
 
 #[test]
@@ -473,17 +504,92 @@ fn only_the_four_oldest_blocked_answers_are_reported_and_a_held_change_reports_n
         .map(|(question, since)| held_answer(question, question, Some(change::Blocked { dependency: None, since })));
     let questions = change::Questions { open: Box::new(open), ..change::Questions::default() };
     let report = outputs(&mut d, Event::Relayed { task: CHANGE, questions: questions.clone() });
+    let clock = env();
+    let origin = d.change(CHANGE).expect("live change").change.since;
     let expected = [(7, earlier()), (2, since), (3, since), (4, since)].map(|(question, since)| {
         step_wait(
             code::CHANGE_PRODUCING,
             since,
-            ReportedBound::None(Unbounded::NoDeadline),
-            &[wait_thing(13, question), wait_thing(14, CHANGE)],
+            at(since.max(origin), clock.limits.waits.step, AtBound::Hold),
+            &[wait_thing(code::THING_HELD_ANSWER, question), wait_thing(code::THING_MESSAGE_ROOM, CHANGE)],
         )
     });
     assert_eq!(wait_report(&report, CHANGE), Some(expected.as_slice()));
-    let held = outputs(&mut d, Event::RelayRefused { task: CHANGE, questions, words: b"Refused".as_slice().into() });
+    let deadline = advanced_wall(earlier().max(origin), clock.limits.waits.step);
+    assert_eq!(d.next_wall_deadline(), Some(deadline));
+    let held = fire_at(&mut d, &clock, deadline);
+    assert!(held.contains(&Request::ChangeRelayStalled { task: CHANGE }));
     assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+    let saved = d.change(CHANGE).expect("held change");
+    let State::Held { hold, .. } = &saved.change.state else { panic!("the live producer's change is held") };
+    assert_eq!(hold.cause, Cause::Stalled);
+    assert_eq!(hold.since, deadline);
+    assert_eq!(
+        hold.words.as_ref(),
+        b"no progress at producing for 30 minutes: waiting for message room to relay the answer to question 7"
+    );
+    assert_eq!(saved.questions, questions);
+    assert_eq!(saved.delegate, Some((CHILD, Delegate::Produce)));
+}
+
+#[test]
+fn a_room_held_change_counts_from_start_and_release_without_moving_for_outages() {
+    let start = env();
+    let since = earlier();
+    let figure = start.limits.waits.step;
+    let questions = change::Questions {
+        open: Box::new([held_answer(1, RELAY_QUESTION, Some(change::Blocked { dependency: None, since }))]),
+        ..change::Questions::default()
+    };
+    let mut row = row(State::Producing { requested: true });
+    row.change.since = since;
+    row.delegate = Some((CHILD, Delegate::Produce));
+    row.questions = questions.clone();
+    let (cold, hot) = row.split();
+    let mut d = fixtures::connected_domain();
+    d.restore_begin(start.wall);
+    for record in [Stored::Repository(adopted()), Stored::ChangeCold(Box::new(cold)), Stored::ChangeHot(Box::new(hot))]
+    {
+        outputs(&mut d, Event::Restore { record });
+    }
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    let report = outputs(&mut d, Event::CatchUp);
+    let answer_wait = |origin| {
+        step_wait(
+            code::CHANGE_PRODUCING,
+            since,
+            at(origin, figure, AtBound::Hold),
+            &[wait_thing(code::THING_HELD_ANSWER, RELAY_QUESTION), wait_thing(code::THING_MESSAGE_ROOM, CHANGE)],
+        )
+    };
+    assert_eq!(wait_report(&report, CHANGE), Some([answer_wait(start.wall)].as_slice()));
+    fire_at(&mut d, &start, start.wall); // Consume the restored procedure's immediate wake.
+    let deadline = advanced_wall(start.wall, figure);
+    let forge = REPO.forge;
+    let lost = advanced_wall(start.wall, EARLIER);
+    outputs_at(&mut d, &at_wall(&start, lost), Event::Connection { forge, state: Connection::NotConnected });
+    assert_eq!(d.next_wall_deadline(), Some(deadline));
+    let almost = Wall::from_nanos(deadline.as_nanos() - 1);
+    assert!(!fire_at(&mut d, &start, almost).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+    assert!(fire_at(&mut d, &start, deadline).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+
+    let released = advanced_wall(deadline, EARLIER);
+    let release = outputs_at(&mut d, &at_wall(&start, released), Event::ReleaseChange { task: CHANGE, release: None });
+    let saved = d.change(CHANGE).expect("released change");
+    assert_eq!(saved.change.since, released);
+    assert_eq!(saved.questions, questions);
+    assert_eq!(wait_report(&release, CHANGE), Some([answer_wait(released)].as_slice()));
+    let recovered = advanced_wall(released, EARLIER);
+    let found = outputs_at(
+        &mut d,
+        &at_wall(&start, recovered),
+        Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+    );
+    assert_eq!(wait_report(&found, CHANGE), None, "recovery did not move the wait");
+    let next = advanced_wall(released, figure);
+    let almost = Wall::from_nanos(next.as_nanos() - 1);
+    assert!(!fire_at(&mut d, &start, almost).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+    assert!(fire_at(&mut d, &start, next).contains(&Request::ChangeRelayStalled { task: CHANGE }));
 }
 
 #[test]
@@ -682,23 +788,13 @@ fn a_ready_change_reports_the_first_four_settling_changes_of_its_free_train() {
 }
 
 #[test]
-fn landed_verification_gives_up_but_red_has_no_deadline() {
+fn landed_verification_gives_up_but_a_red_verdict_has_a_hold_bound() {
     const VERIFICATION: Duration = Duration::from_secs(7200); // Stock default (temper/docs/design/domain/after-landing.md, 6).
     let since = earlier();
     let pull = [wait_thing(code::THING_PULL, PULL)];
-    for (state, code, bound, things) in [
-        (
-            State::Landed { merge: HEAD, since },
-            code::CHANGE_LANDED,
-            at(since, VERIFICATION, AtBound::GiveUp),
-            pull.as_slice(),
-        ),
-        (
-            State::Red { merge: HEAD, since },
-            code::CHANGE_RED,
-            ReportedBound::None(Unbounded::NoDeadline),
-            [].as_slice(),
-        ),
+    for (red, bound, things) in [
+        (false, at(since, VERIFICATION, AtBound::GiveUp), pull.as_slice()),
+        (true, at(since, LIMITS.waits.step, AtBound::Hold), [].as_slice()),
     ] {
         let mut d = started();
         d.verifications
@@ -710,13 +806,113 @@ fn landed_verification_gives_up_but_red_has_no_deadline() {
                     changes: Box::new([CHANGE]),
                     tiers: Box::new([TierVerification {
                         tier: b"tests".as_slice().into(),
-                        verdict: None,
+                        verdict: red.then_some(TierVerdict {
+                            run: RUN,
+                            blame: temper_engine_domain_forge_tiers::Blame::Owns(
+                                temper_engine_domain_forge_tiers::Failures::Many,
+                            ),
+                        }),
                         repaired: None,
                     }]),
                 },
             )
-            .expect("the verification's tier has no verdict");
-        let report = outputs(&mut d, Event::Change { row: opened(state) });
-        assert_eq!(wait_report(&report, CHANGE), Some([step_wait(code, since, bound, things)].as_slice()));
+            .expect("the change's verification");
+        let mut row = opened(State::Landed { merge: HEAD, since });
+        row.change.since = since;
+        let report = outputs(&mut d, Event::Change { row });
+        assert_eq!(
+            wait_report(&report, CHANGE),
+            Some([step_wait(code::CHANGE_LANDED, since, bound, things)].as_slice())
+        );
+        if red {
+            let now = env().wall;
+            let stepped = outputs(&mut d, fixtures::change_step());
+            let wait = step_wait(code::CHANGE_RED, now, at(now, LIMITS.waits.step, AtBound::Hold), &[]);
+            assert_eq!(wait_report(&stepped, CHANGE), Some([wait].as_slice()));
+            assert_eq!(d.change(CHANGE).unwrap().change.since, now);
+        }
     }
+}
+
+#[test]
+fn a_restored_red_change_counts_from_the_start_but_reports_its_stored_since() {
+    let since = earlier();
+    let start = advanced_wall(env().wall, LIMITS.waits.step);
+    let clock = at_wall(&env(), start);
+    let mut d = fixtures::connected_domain();
+    d.restore_begin_at(&clock);
+    outputs_at(&mut d, &clock, Event::Restore { record: Stored::Repository(adopted()) });
+    let mut row = opened(State::Red { merge: HEAD, since });
+    row.change.since = since;
+    outputs_at(&mut d, &clock, Event::Restore { record: Stored::Change(Box::new(row)) });
+    outputs_at(&mut d, &clock, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    let caught_up = outputs_at(&mut d, &clock, Event::CatchUp);
+    let bound = advanced_wall(start, LIMITS.waits.step);
+    let expected = step_wait(code::CHANGE_RED, since, ReportedBound::At { at: bound, then: AtBound::Hold }, &[]);
+    assert_eq!(wait_report(&caught_up, CHANGE), Some([expected].as_slice()));
+    let first = outputs_at(&mut d, &clock, fixtures::change_step());
+    assert_red_wait(&first, bound);
+    let before = at_wall(&clock, Wall::from_nanos(bound.as_nanos() - 1));
+    assert_red_wait(&outputs_at(&mut d, &before, fixtures::change_step()), bound);
+    let held = outputs_at(&mut d, &at_wall(&clock, bound), fixtures::change_step());
+    assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+    let State::Held { hold, was } = &d.change(CHANGE).unwrap().change.state else { panic!("red change holds") };
+    assert_eq!((hold.cause, hold.since), (Cause::Stalled, bound));
+    assert_eq!(was.as_ref(), &State::Red { merge: HEAD, since });
+    assert_eq!(hold.words.as_ref(), b"no progress at red for 30 minutes: waiting for a run that passes the failures blamed on its merge 030303030303");
+}
+
+fn assert_red_wait(out: &[Request], bound: Wall) {
+    assert!(
+        out.contains(&Request::ChangeDecision {
+            task: CHANGE,
+            decision: Decision::Wait { until: Some(bound) },
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        }),
+        "red waits until {bound:?}: {out:?}"
+    );
+}
+
+#[test]
+fn a_red_changes_outage_pauses_its_hold_timer_without_advancing_its_since() {
+    let mut d = started();
+    let mut clock = env();
+    let since = clock.wall;
+    let figure = clock.limits.waits.step;
+    let original_bound = advanced_wall(since, figure);
+    outputs_at(&mut d, &clock, Event::Change { row: opened(State::Red { merge: HEAD, since }) });
+    let waiting = outputs_at(&mut d, &clock, fixtures::change_step());
+    assert_red_wait(&waiting, original_bound);
+    d.wait_change(&clock, CHANGE, Some(original_bound));
+    fixtures::advance(&mut d, &mut clock, EARLIER);
+    let forge = REPO.forge;
+    let lost = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::NotConnected });
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(code::CHANGE_RED, clock.wall)].as_slice()));
+    let gap = figure.saturating_add(figure);
+    let away = fixtures::advance(&mut d, &mut clock, gap);
+    assert!(!take(away).contains(&Request::WakeProcedure { task: CHANGE }));
+    assert_eq!(d.change(CHANGE).unwrap().change.state, State::Red { merge: HEAD, since });
+    let found = outputs_at(
+        &mut d,
+        &clock,
+        Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+    );
+    let moved = advanced_wall(original_bound, gap);
+    assert_eq!(
+        wait_report(&found, CHANGE),
+        Some(
+            [step_wait(code::CHANGE_RED, since, ReportedBound::At { at: moved, then: AtBound::Hold }, &[])].as_slice()
+        ),
+    );
+    let early = fire_at(&mut d, &clock, Wall::from_nanos(moved.as_nanos() - 1));
+    assert!(!early.contains(&Request::WakeProcedure { task: CHANGE }));
+    let due = fire_at(&mut d, &clock, moved);
+    assert!(due.contains(&Request::WakeProcedure { task: CHANGE }));
+    outputs_at(&mut d, &at_wall(&clock, moved), fixtures::change_step());
+    assert!(
+        matches!(&d.change(CHANGE).unwrap().change.state, State::Held { hold, .. } if hold.cause == Cause::Stalled)
+    );
 }

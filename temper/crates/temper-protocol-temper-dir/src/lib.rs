@@ -7,11 +7,13 @@ use alloc::boxed::Box;
 use temper_protocol_ways::judgement::{FILE_BYTES, WAYS, WAYS_TOML};
 
 mod charter;
+mod ci;
 mod judge;
 mod reading;
 mod way_judgement;
 
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_project_charter};
+pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Workflows, read_ci, write_ci};
 pub use reading::{MethodFile, Reading, Unread};
 pub use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet,
@@ -38,10 +40,20 @@ pub enum Home {
     None,
 }
 
-/// A tree's method and the first sixteen faults, with the count past them.
+/// Who can sign a change of the tree's `ci.toml` (temper/docs/design/protocol/temper-dir.md, 8.2).
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub enum Signers {
+    Owners,
+    Playground,
+    /// No owner of the project has an account there; the forge's host.
+    NoOwner(Box<[u8]>),
+}
+
+/// A tree's method and CI presence, and its first sixteen faults with the count past them.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Verdict {
     pub method: bool,
+    pub ci: bool,
     pub faults: Box<[Fault]>,
     pub more: u32,
 }
@@ -49,6 +61,7 @@ pub struct Verdict {
 /// What the comparison shows of `.temper/`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Touch {
+    Ci,
     Method,
     Temper,
     None,
@@ -58,14 +71,19 @@ pub enum Touch {
 /// Classify the paths a comparison names; `whole` means none were omitted.
 #[must_use]
 pub fn touched(paths: &[Box<[u8]>], whole: bool) -> Touch {
+    let mut method = false;
     let mut temper = false;
     for path in paths {
-        if path.as_ref() == WAYS_TOML || path.starts_with(b".temper/ways/") || path.starts_with(b".temper/charters/") {
-            return Touch::Method;
+        if path.as_ref() == CI_TOML {
+            return Touch::Ci;
         }
+        method |=
+            path.as_ref() == WAYS_TOML || path.starts_with(b".temper/ways/") || path.starts_with(b".temper/charters/");
         temper |= path.starts_with(b".temper/");
     }
-    if temper {
+    if method {
+        Touch::Method
+    } else if temper {
         Touch::Temper
     } else if whole {
         Touch::None

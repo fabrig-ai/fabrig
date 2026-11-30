@@ -12,7 +12,7 @@ use jig_domain_contract::{
     Up,
     requests::{self, PartyIntent},
 };
-use jig_domain_core::engine::{In as EngineIn, application};
+use jig_domain_core::engine::application;
 use skein_lib::{Duration, List, Queue, Token, bytes};
 use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, resolve, resolve_chat};
 use temper_protocol_temper_dir::{self as method, Command, Way};
@@ -311,7 +311,12 @@ fn resolution(
         Ok(resolved) => resolved,
         Err(why) => return Err(Refusal::Unresolved(why)),
     };
-    if let Some(why) = super::kinds::work_signers(domain, project, &resolved.approvals) {
+    if let Some(why) = temper_engine_domain_translate::forge_people::work_signers(
+        &domain.core().people,
+        &domain.forge,
+        project,
+        &resolved.approvals,
+    ) {
         return Err(Refusal::Approval(why));
     }
     if let Some(grant) = grant
@@ -353,7 +358,10 @@ pub(super) fn move_admitted(
     if ready {
         assert!(domain.moving_work.is_none(), "one move within the admission decision");
         domain.moving_work = Some((task, admission.request));
-        domain.work.push(Work::Engine(EngineIn::Application(application::In::MoveRecipes { root: task, recipes })));
+        domain.work.push(Work::Engine(jig_domain_core::Event::Application(application::In::MoveRecipes {
+            root: task,
+            recipes,
+        })));
     }
 }
 

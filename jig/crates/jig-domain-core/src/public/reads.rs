@@ -14,9 +14,9 @@ use super::{
     PublicProjects, PublicRead,
     index::{Entry, Project},
 };
-use crate::vocabulary::connector_ask;
+use crate::engine::{Peer, Request};
 use crate::{
-    Core, Held, Limits, Request,
+    Core, Limits, Output,
     engine::{self, Resume, party},
 };
 use alloc::boxed::Box;
@@ -49,7 +49,7 @@ impl Resumes {
         Self { next: engine::PUBLIC_RESUME_START, reads: Map::with_capacity(capacity) }
     }
 
-    fn hold(&mut self, read: Token) -> Request {
+    fn hold(&mut self, read: Token) -> Output {
         let token = Token::new(self.next);
         assert!(self.next < engine::hosts::RESUME_START, "public read continuation range");
         self.next = self.next.checked_add(1).expect("public read continuation names");
@@ -57,7 +57,7 @@ impl Resumes {
             self.reads.insert(token, read).expect("one continuation per pending public read").is_none(),
             "fresh continuation"
         );
-        Request::Held(Box::new(Held::Resume(Resume(token))))
+        Output::Port(Request::Held(Peer::Resume(Resume(token))))
     }
 
     #[cfg(test)]
@@ -70,7 +70,7 @@ impl Resumes {
     }
 }
 
-pub(crate) fn start(core: &mut Core, reply: ReplyTo, read: PublicRead) -> Queue<Request> {
+pub(crate) fn start(core: &mut Core, reply: ReplyTo, read: PublicRead) -> Queue<Output> {
     // The client protocol admits versions before forwarding a typed read.
     if read.owner == 0 && read.kind == 1 && read.project.is_none() && read.task.is_none() {
         let document = projects(core);
@@ -109,7 +109,7 @@ fn project_number(read: &PublicRead) -> Option<u32> {
     }
 }
 
-fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> Queue<Request> {
+fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> Queue<Output> {
     match &mut state {
         State::Waiting { after, .. } => *after = core.counters.deployment().commits,
         State::Asking { .. } => {}
@@ -125,8 +125,8 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
         State::Asking { public } => {
             let connector = read.owner.checked_sub(1).expect("application owner");
             core.judgements.asked(connector, crate::judgements::Subject::Public(id.token()));
-            connector_ask(
-                connector,
+            Output::Port(Request::Ask(
+                contract::Connector(connector),
                 contract::Ask::Parts(contract::parts::Ask::Public {
                     reply: ReplyTo::new(id.token()),
                     kind: read.kind,
@@ -135,7 +135,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
                     task: read.task,
                     public: public.clone(),
                 }),
-            )
+            ))
         }
         State::Waiting { .. } => core.public_resumes.hold(id.token()),
     };
@@ -144,7 +144,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
     out
 }
 
-pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicApplication>) -> Queue<Request> {
+pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicApplication>) -> Queue<Output> {
     let id = Id::from_token(token);
     let Some(Some(pending)) = core.public_reads.get_mut(id) else { return Queue::uncapped() };
     let public = match &pending.state {
@@ -167,7 +167,7 @@ pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicAppli
     out
 }
 
-pub(crate) fn durable(core: &mut Core, env: &Env<Limits>, read: Token) -> Queue<Request> {
+pub(crate) fn durable(core: &mut Core, env: &Env<Limits>, read: Token) -> Queue<Output> {
     let id = Id::from_token(read);
     let Some(Some(pending)) = core.public_reads.get_mut(id) else { return Queue::uncapped() };
     match &mut pending.state {
@@ -335,8 +335,8 @@ fn lines(project: &Project, ids: &[u64]) -> Box<[PublicLine]> {
     lines.into_boxed()
 }
 
-fn terminal(reply: ReplyTo, answer: PublicAnswer) -> Queue<Request> {
+fn terminal(reply: ReplyTo, answer: PublicAnswer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(Held::Party(party::Out::PublicRead { reply, answer }))));
+    out.push(Output::Port(Request::Held(Peer::Party(party::Out::PublicRead { reply, answer }))));
     out
 }

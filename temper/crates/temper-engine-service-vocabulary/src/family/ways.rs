@@ -22,6 +22,18 @@ pub(super) fn view_answer(view: &ways::View, limits: &w::Limits) -> Option<Box<[
     answer.encode(limits).ok()
 }
 
+pub(crate) fn file_revision_to_record(value: &temper_engine_domain_forge::ChecksRevision) -> w::FileRevision {
+    w::FileRevision { number: value.number, commit: temper_engine_domain_forge::commit_text(&value.commit) }
+}
+
+pub(crate) fn file_refusal_to_record(value: &temper_engine_domain_forge::DotTemperRefusal) -> w::FileRefusal {
+    let commit = match &value.commit {
+        Some(commit) => Some(temper_engine_domain_forge::commit_text(commit)),
+        None => None,
+    };
+    w::FileRefusal { commit, words: skein_lib::bytes::utf8_replaced(&value.words) }
+}
+
 // A recipe has no client capability until clients read a work's path.
 pub(crate) fn opens_to_record(opens: &ways::Opens) -> w::Opens {
     match opens {

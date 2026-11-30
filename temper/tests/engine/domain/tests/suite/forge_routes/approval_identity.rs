@@ -10,7 +10,7 @@ pub(super) fn box_owner() -> people::IdentityKey {
     people::IdentityKey { provider: 3, subject: b"owner-a".as_slice().into() }
 }
 
-fn box_world() -> World {
+pub(super) fn box_world() -> World {
     world_with_owner(box_owner())
 }
 

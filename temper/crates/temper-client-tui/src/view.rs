@@ -696,6 +696,9 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<Event> {
 #[must_use]
 pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::pages::terminal::Command]> {
     use temper_client_domain::pages::terminal::Command;
+    if landing(root) {
+        return Box::new([Command::Help, Command::Exit]);
+    }
     let task = if let Some(chat) = root.pages().chat() { chat.task(root.client()) } else { None };
     let chat = root.pages().chat().is_some();
     let project = root.pages().project().is_some();
@@ -856,9 +859,8 @@ pub fn focus(view: &View) -> Option<&[u8]> {
 // In front alone, beside the screen under a place not yet started (client/tui/box.md, `/web`).
 fn web_offered(root: &Domain, tui: &Tui) -> bool {
     tui.front()
+        && !landing(root)
         && tui.box_stage() == &crate::BoxStage::Running
-        && !starting::shown(root, tui)
-        && !sign_in_drawn(root, tui)
         && match tui.box_state() {
             crate::BoxState::GaveUp { .. } | crate::BoxState::Stopping | crate::BoxState::Stopped { .. } => false,
             crate::BoxState::Running | crate::BoxState::Starting { .. } | crate::BoxState::Restarting { .. } => true,
@@ -867,9 +869,12 @@ fn web_offered(root: &Domain, tui: &Tui) -> bool {
 /// The TUI's own commands in their offered order (client/tui/pages/README.md).
 #[must_use]
 pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
+    if landing(root) {
+        return Box::new([Own::Theme]);
+    }
     let mut commands = List::with_capacity(10);
     let web = web_offered(root, tui);
-    if root.client().link().state == Link::SignedOut || welcome::shown(root, tui) {
+    if welcome::shown(root, tui) {
         if web {
             commands.push(Own::Web).expect("web counted");
         }

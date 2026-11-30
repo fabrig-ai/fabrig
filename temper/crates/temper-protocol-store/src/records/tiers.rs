@@ -166,10 +166,14 @@ fn encode_run(run: &p::Run) -> w::TierRun {
         landings: encode_landings(&run.landings),
         part,
         faults: run.faults,
+        checks: match &run.checks {
+            Some(checks) => Some(crate::generated::store::checks_revision_to_record(checks)),
+            None => None,
+        },
     }
 }
 fn decode_run(run: w::TierRun) -> Result<p::Run, Undecodable> {
-    let w::TierRun { number, tip, key, landings, part, faults } = run;
+    let w::TierRun { number, tip, key, landings, part, faults, checks } = run;
     let landings = decode_landings(landings);
     let part = match part {
         w::TierPart::Whole => p::Part::Whole,
@@ -186,7 +190,11 @@ fn decode_run(run: w::TierRun) -> Result<p::Run, Undecodable> {
             p::Part::Probe { landing, low, high, tests: tests?, waiting, finding }
         }
     };
-    Ok(p::Run { number, tip, key, landings, part, faults })
+    let checks = match checks {
+        Some(checks) => Some(crate::generated::store::checks_revision_to_domain(checks)),
+        None => None,
+    };
+    Ok(p::Run { number, tip, key, landings, part, faults, checks })
 }
 pub(super) fn encode(row: &d::TierRow) -> w::TierRow {
     let record = encode_record(&row.record);

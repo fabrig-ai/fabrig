@@ -356,7 +356,7 @@ fn a_run_reads_a_proposal_waiting_and_decided() {
     ) else {
         panic!("other project")
     };
-    world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: other_project,
         period: 1,
         budget: 100,

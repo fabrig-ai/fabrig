@@ -1,7 +1,20 @@
 use jig_client_protocol_wire as wire;
 use jig_client_protocol_wire::Record as _;
 use jig_client_protocol_world::referee::{Broken, Rules};
+use jig_domain_core::engine::host;
+use jig_domain_link::{LinkUp, LiveKind, Piece};
 use skein_lib::{Reader, Token, Writer};
+
+fn run_text(bytes: Box<[u8]>) -> jig_domain_core::Event {
+    jig_domain_core::Event::Host(
+        host::Channel(Token::new(1)),
+        host::In::Up(LinkUp::Piece {
+            run: Token::new(1),
+            attempt: Token::new(1),
+            piece: Piece { turn: 1, retry: 0, offset: 0, kind: LiveKind::Text, bytes },
+        }),
+    )
+}
 
 #[test]
 fn a_record_altered_on_the_wire_is_caught() {
@@ -20,15 +33,7 @@ fn a_record_altered_on_the_wire_is_caught() {
 #[test]
 fn a_token_leaked_into_a_domain_event_is_caught() {
     let secret = [73; 40];
-    let event = jig_domain_core::Event::RunText {
-        retry: 0,
-        run: Token::new(1),
-        attempt: Token::new(1),
-        turn: 1,
-        offset: 0,
-        text: Box::new(secret),
-        call: None,
-    };
+    let event = run_text(Box::new(secret));
     let mut rules = Rules::default();
     rules.secret(&secret);
     assert_eq!(rules.domain(&event), Err(Broken::Secret));
@@ -43,15 +48,7 @@ fn registered_secrets_are_found_in_event_fields_and_records() {
         rules.secret(secret);
     }
     for secret in secrets {
-        let event = jig_domain_core::Event::RunText {
-            retry: 0,
-            run: Token::new(1),
-            attempt: Token::new(1),
-            turn: 1,
-            offset: 0,
-            text: secret.into(),
-            call: None,
-        };
+        let event = run_text(secret.into());
         let record = jig_client::Record { key: b"record".as_slice().into(), bytes: secret.into() };
         assert_eq!(rules.domain(&event), Err(Broken::Secret));
         assert_eq!(rules.domain(&record), Err(Broken::Secret));

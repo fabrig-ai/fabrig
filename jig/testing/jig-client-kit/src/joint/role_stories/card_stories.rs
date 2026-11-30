@@ -35,39 +35,49 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::run_act(
-            jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
-            skein_lib::ReplyTo::new(Token::new(9850)),
-            1,
-            ops::Op::Create {
-                batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
-                    recipe: None,
-                    recipes: None,
-                    charter: None,
-                    charter_scope: jig_domain_tasks::CharterScope::Project,
-                    deadline: jig_domain_tasks::Deadline::Named,
-                    label: 0,
-                    flags: jig_domain_tasks::Flags::PLAIN,
-                    tracked: None,
-                    budget: jig_domain_people::Budget::Named,
-                    executor: jig_domain_tasks::Executor::Agent { charter: 1 },
-                    spec: jig_domain_tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: b"ask its parent".as_slice().into(),
-                        parameters: Box::new([]),
-                        inputs: Box::new([]),
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Run {
+                    call: jig_domain_core::CallKey {
+                        task: assignment.task,
+                        attempt: assignment.attempt,
+                        completion: 1,
+                        position: 0,
                     },
-                    contract: jig_domain_tasks::Contract::Report { words: 128 },
-                    authority,
-                    llm: None,
-                    symbolic_grants: Box::new([]),
-                    dependencies: Box::new([]),
-                    wake: Some(jig_domain_tasks::WakePolicy::DEFAULT),
-                }])),
-            },
-            None,
-        )),
+                    reply: skein_lib::ReplyTo::new(Token::new(9850)),
+                },
+                jig_domain_people::ApplicationScope::Project(1),
+                ops::Op::Create {
+                    batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
+                        recipe: None,
+                        recipes: None,
+                        charter: None,
+                        charter_scope: jig_domain_tasks::CharterScope::Project,
+                        deadline: jig_domain_tasks::Deadline::Named,
+                        label: 0,
+                        flags: jig_domain_tasks::Flags::PLAIN,
+                        tracked: None,
+                        budget: jig_domain_people::Budget::Named,
+                        executor: jig_domain_tasks::Executor::Agent { charter: 1 },
+                        spec: jig_domain_tasks::Spec {
+                            job: None,
+                            asks: false,
+                            words: b"ask its parent".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        },
+                        contract: jig_domain_tasks::Contract::Report { words: 128 },
+                        authority,
+                        llm: None,
+                        symbolic_grants: Box::new([]),
+                        dependencies: Box::new([]),
+                        wake: Some(jig_domain_tasks::WakePolicy::DEFAULT),
+                    }])),
+                },
+            )),
+            carrying: None,
+            models: Box::new([]),
+        })),
     );
     world.person(member, vec![Step::Pause { span: Duration::from_millis(1) }]);
     let outcome = world.run(Until::Done);

@@ -326,7 +326,7 @@ impl Session {
             self.driver.send(
                 now,
                 wall,
-                root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher })),
+                root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch { watcher })),
             );
         }
         self.offline_until = Some(until);
@@ -439,7 +439,7 @@ impl Session {
         self.driver.send(
             now,
             wall,
-            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher })),
+            root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch { watcher })),
         );
         Ok(())
     }
@@ -818,7 +818,7 @@ impl Session {
             self.driver.send(
                 now,
                 wall,
-                root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher })),
+                root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch { watcher })),
             );
         }
     }
@@ -926,7 +926,7 @@ mod tests {
             Err(super::super::referee::MissingAcknowledgement(watcher)),
             "taking locally cannot stand in for the dropped root input"
         );
-        session.driver.send(now, wall, root::Event::Engine(core::engine::In::Party(acknowledgement)));
+        session.driver.send(now, wall, root::Event::Engine(core::Event::Party(acknowledgement)));
         assert_eq!(session.driver.referee.check(), Ok(()));
     }
 

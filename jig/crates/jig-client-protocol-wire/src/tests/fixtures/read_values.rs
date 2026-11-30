@@ -25,7 +25,7 @@ pub fn read_values(limits: &Limits) -> List<(&'static str, ReadValue)> {
     value!(values, limits, Ended, Ended, ENDED_ZERO_BYTES, Box::new);
     value!(values, limits, Me, Me, ME_ZERO_BYTES);
     value!(values, limits, Turn, ArchivedTurn, 42);
-    values.push(("Task", ReadValue::Task(super::task(limits)))).expect("26 read variants");
+    values.push(("Task", ReadValue::Task(task_with_received(limits)))).expect("26 read variants");
     value!(values, limits, Proposal, Proposal, 61);
     value!(values, limits, Escalation, Escalation, ESCALATION_ZERO_BYTES);
     value!(values, limits, Question, Question, 31);
@@ -39,4 +39,26 @@ pub fn read_values(limits: &Limits) -> List<(&'static str, ReadValue)> {
     value!(values, limits, Notes, NotePage, 7);
     value!(values, limits, Deployment, Deployment, 153);
     values
+}
+
+fn task_with_received(limits: &Limits) -> Task {
+    let mut task = super::task(limits);
+    task.received = List::with_capacity(1);
+    task.received
+        .push(Wait {
+            task: 7,
+            kind: WaitKind::Question,
+            object: WaitObject::Question(WaitQuestion { number: 31, answerer: u64::MAX }),
+            since: 100,
+            bound: WaitBound::At(WaitAtBound { at: 200, then: AtBound::PassUp }),
+            hears: Some(EscalationHolder::Task(EscalationHolderTask { value: u64::MAX })),
+            deferral: Some(WaitDeferral {
+                until: WaitUntil::Answer(WaitUntilAnswer { question: 32 }),
+                words: Box::from(b"pending review".as_slice()),
+                since: 150,
+            }),
+        })
+        .expect("one received question");
+    task.received_count = 1;
+    task
 }

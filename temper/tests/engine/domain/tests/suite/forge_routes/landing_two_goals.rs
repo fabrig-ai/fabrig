@@ -128,9 +128,12 @@ fn approve(world: &mut World, number: u64) {
         if world.assigned.len() > assigned {
             break;
         }
+        // A ready forge hand-off takes a decision at this instant, not at the
+        // next alarm (which could be the bound on that very hand-off).
         if world.events.is_empty()
             && world.store.pending.is_empty()
             && world.pending.is_empty()
+            && !world.root.forge_work_ready()
             && let Some(next) = world.root.next_deadline(&world.env)
         {
             world.advance_to(world.env.now.max(next));

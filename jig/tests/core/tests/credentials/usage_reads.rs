@@ -83,7 +83,7 @@ fn idle_reads_reach_the_link_and_answers_mark_only_changed_facts() {
             (accounts::KIND_USAGE, accounts::ORIGIN_USAGE_READ, Some(CONFIGURED_SOURCE))
         );
         for watcher in [OWN_WATCH, OTHER_WATCH] {
-            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+            world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch {
                 watcher: Token::new(watcher),
             })));
         }

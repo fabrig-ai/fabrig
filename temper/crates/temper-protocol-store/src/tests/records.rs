@@ -2288,14 +2288,14 @@ fn a_landing_runs_execution_clock_round_trips() {
     assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
 }
 
-#[test]
-fn a_landing_follow_round_trips_without_an_outbox_entry() {
+pub(super) fn landing_follow(checks: Option<forge::ChecksRevision>) -> forge::Stored {
     use skein_lib::{Time, Wall};
     let forge::Stored::Landing(mut row) = landing_with_clock(None) else { unreachable!() };
     let mut entry = *row.entries.first().expect("fixture run");
     entry.operation = forge::Operation::Rerun;
     row.entries = Box::new([]);
     row.keep_follows(Box::new([forge::LandingFollow {
+        checks,
         entry,
         dispatch: Some(forge::LandingDispatch {
             workflow: b"gate.yml".as_slice().into(),
@@ -2312,9 +2312,16 @@ fn a_landing_follow_round_trips_without_an_outbox_entry() {
         failed: false,
         reruns: Box::new([skein_forge::api::JobAttempt { head: [5; 32], run: 23, job: 29, attempt: 1 }]),
     }]));
-    let stored = forge::Stored::Landing(row);
+    forge::Stored::Landing(row)
+}
+
+#[test]
+fn a_landing_follow_round_trips_with_or_without_checks() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
-    assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    for checks in [None, Some(fixtures::CHECKS)] {
+        let stored = landing_follow(checks);
+        assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    }
 }
 
 #[test]
@@ -3241,6 +3248,7 @@ fn landing_log(landings: u32, members: u32, branch_bytes: u32) -> forge::Stored 
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: vec![
             forge::LoggedLanding {
+                checks: None,
                 tiers: Box::new([]),
                 commit: [7; 32],
                 branch: vec![b'x'; usize::try_from(branch_bytes).unwrap()].into(),
@@ -3268,11 +3276,27 @@ fn landing_log(landings: u32, members: u32, branch_bytes: u32) -> forge::Stored 
     })
 }
 
+pub(super) fn logged_landing(checks: Option<forge::ChecksRevision>) -> forge::Stored {
+    let mut row = landing_log(1, 1, 1);
+    let forge::Stored::LandingLog(log) = &mut row else { unreachable!() };
+    log.landings[0].checks = checks;
+    row
+}
+
+#[test]
+fn a_logged_landing_round_trips_with_or_without_checks() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    for checks in [None, Some(fixtures::CHECKS)] {
+        let stored = logged_landing(checks);
+        assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    }
+}
+
 #[test]
 fn landing_logs_round_trip_and_refuse_each_configured_bound() {
     assert_eq!(v25::CEILINGS.logged_red_tests, forge::LOGGED_TESTS);
     let limits = fixtures::LIMITS;
-    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_149);
+    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_165);
     let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
     for extra in [0, 1] {
         for row in [
@@ -3498,6 +3522,7 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
         options.push(Box::from([b'o'; forge::DECIDED_OPTION_BYTES])).unwrap();
     }
     forge::Decided {
+        goal: None,
         project: u32::MAX,
         number: u32::MAX,
         party: at,
@@ -3547,6 +3572,26 @@ fn away_and_decided_rows_round_trip_their_options_and_bounds() {
         }
     }
 }
+#[test]
+fn a_decided_row_keeps_its_goal_on_restore() {
+    const GOAL: u64 = u64::MAX;
+    let row = forge::Stored::Decided(forge::Decided { goal: Some(GOAL), ..decided_row(2, 0) });
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
+}
+
+#[test]
+fn a_decided_row_from_the_previous_layout_has_no_goal() {
+    let current = fixtures::layouts::BINARY;
+    let before =
+        current.replace("overturned: bool reach: Reach goal: option u64 = none", "overturned: bool reach: Reach");
+    assert_ne!(before, current);
+    let mut layout = super::dev_layouts::Dev::with_layout(&before);
+    let row = forge::Stored::Decided(decided_row(2, 0));
+    let earlier = layout.row(&row, "decided");
+    assert_eq!(layout.read(&earlier, "decided"), row);
+}
+
 #[test]
 fn rows_refuse_invalid_options_and_keys() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
@@ -5003,12 +5048,28 @@ fn a_temper_dir_repair_round_trips_but_cannot_be_kept_by_the_previous_layout() {
     assert_eq!(records::decode(forward_bytes.as_slice(), &bounds), Ok(ordinary));
 }
 
+#[expect(clippy::disallowed_macros, reason = "ordinary Rust revision fixture at the byte ceiling")]
+fn revision_files(extra: Option<&[u8]>) -> Box<[forge::DotTemperFile]> {
+    // Eight files at 65,536 bytes each make the 524,288-byte body limit (protocol/store.md, 2).
+    const FILES_AT_LIMIT: u32 = 8;
+    const FILE_BYTES: usize = 65_536;
+    let mut files = skein_lib::List::with_capacity(FILES_AT_LIMIT.saturating_add(u32::from(extra.is_some())));
+    for n in 0..FILES_AT_LIMIT {
+        files
+            .push(forge::DotTemperFile {
+                path: format!(".temper/ways/a{n}.toml").into_bytes().into(),
+                bytes: vec![b'x'; FILE_BYTES].into(),
+            })
+            .unwrap();
+    }
+    if let Some(path) = extra {
+        files.push(forge::DotTemperFile { path: path.into(), bytes: b"x".as_slice().into() }).unwrap();
+    }
+    files.into_boxed()
+}
+
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_macros,
-    reason = "ordinary Rust store fixture at the byte ceiling"
-)]
+#[expect(clippy::disallowed_macros, reason = "ordinary Rust store fixture at the byte ceiling")]
 fn temper_revision_row_is_keyed_by_project_and_bounded() {
     let mut revision = forge::DotTemperRevision {
         project: u32::MAX,
@@ -5016,12 +5077,7 @@ fn temper_revision_row_is_keyed_by_project_and_bounded() {
         home: fixtures::REPO,
         commit: Some([1; 32]),
         method: true,
-        files: (0_u32..8_u32)
-            .map(|n| forge::DotTemperFile {
-                path: format!(".temper/ways/a{n}.toml").into_bytes().into(),
-                bytes: vec![b'x'; 65_536].into(),
-            })
-            .collect(),
+        files: revision_files(None),
         observed: 43,
         refused: Some(forge::DotTemperRefusal { commit: Some([2; 32]), observed: 43, words: vec![b'w'; 1024].into() }),
     };
@@ -5035,12 +5091,7 @@ fn temper_revision_row_is_keyed_by_project_and_bounded() {
         Some(forge::Key::DotTemperRevision { project: u32::MAX })
     );
     assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
-    let mut files = revision.files.into_vec();
-    files.push(forge::DotTemperFile {
-        path: b".temper/ways/extra.toml".as_slice().into(),
-        bytes: b"x".as_slice().into(),
-    });
-    revision.files = files.into();
+    revision.files = revision_files(Some(b".temper/ways/extra.toml"));
     let over = records::encode(&forge::Stored::DotTemperRevision(revision));
     assert_eq!(records::decode(&over, &bounds), Err(crate::Undecodable::Malformed));
 }
@@ -5104,4 +5155,45 @@ fn goal_plan_row_is_keyed_by_goal_and_bounded() {
         let bytes = row.encode(&w::CEILINGS).unwrap();
         assert_eq!(records::decode(&bytes, &bounds).err(), Some(crate::Undecodable::Malformed), "{why}");
     }
+}
+
+#[test]
+fn a_repository_revision_round_trips_at_the_body_limit() {
+    let revision = forge::RepositoryRevision {
+        repository: skein_forge::api::Repository { forge: u16::MAX, repository: u32::MAX },
+        project: u32::MAX,
+        number: 9,
+        commit: Some([1; 32]),
+        files: revision_files(None),
+        observed: 43,
+        refused: Some(forge::DotTemperRefusal {
+            commit: Some([2; 32]),
+            observed: 43,
+            words: b"refused".as_slice().into(),
+        }),
+    };
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let row = forge::Stored::RepositoryRevision(revision);
+    let encoded_key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
+    assert_eq!(encoded_key[0], 60);
+    assert_eq!(
+        crate::keys::decode(&encoded_key, &fixtures::LIMITS),
+        Some(forge::Key::RepositoryRevision { forge: u16::MAX, repository: u32::MAX })
+    );
+    assert_eq!(records::row(&encoded_key, &records::encode(&row), &bounds), Ok(row));
+}
+
+#[test]
+fn a_repository_revision_refuses_a_byte_over_its_body_limit() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let row = forge::Stored::RepositoryRevision(forge::RepositoryRevision {
+        repository: fixtures::REPO,
+        project: 1,
+        number: 9,
+        commit: Some([1; 32]),
+        files: revision_files(Some(b".temper/ci.toml")),
+        observed: 43,
+        refused: None,
+    });
+    assert_eq!(records::decode(&records::encode(&row), &bounds).err(), Some(crate::Undecodable::Malformed));
 }

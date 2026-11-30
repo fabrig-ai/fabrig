@@ -23,7 +23,7 @@ pub enum AdoptionRole {
 }
 
 /// One party the connector learned while adopting a resource.
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AdoptedParty {
     pub subject: Box<[u8]>,
     pub role: Role,
@@ -72,15 +72,25 @@ pub struct Collaborator {
     pub role: Role,
 }
 
+/// A task's restored interest in a topic of the connector being asked.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Interest {
+    pub task: u64,
+    pub topic: u64,
+    pub subscription: u64,
+}
+
 /// Lifecycle asks of every connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Restore your records, then report `Done { stage: Restored }`.
-    Restore,
+    Restore { interests: Box<[Interest]> },
     /// Operation that ends later: catch up from opening, answered by `Up::Done` once per stage.
     CatchUp,
     /// Operation that ends later: adopt this resource into the project, answered by `Up::Decided`.
     Adopt { request: Token, project: u32, adoption: Adoption },
+    /// Notification: the result of numbering and checking `Up::Adopt` in the same step.
+    Adopted { request: Token, outcome: Result<Box<[Collaborator]>, Outcome> },
     /// Operation that ends later: release a deleted project's adoptions and settings,
     /// answered by `Up::Released` after commit or at once if none are kept. Asked again at each start.
     ReleaseProject { project: u32 },
@@ -89,6 +99,8 @@ pub enum Ask {
 /// A connector's lifecycle answers and adoptions.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Number and preflight the parties learned during adoption; answered by `Ask::Adopted`.
+    Adopt { request: Token, project: u32, provider: u16, parties: Box<[AdoptedParty]> },
     /// The outcome of the party's adoption request.
     Decided { request: Token, outcome: Outcome },
     /// Unasked: identities and project roles learned by adopting a resource.

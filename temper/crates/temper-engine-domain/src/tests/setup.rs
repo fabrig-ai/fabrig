@@ -1,4 +1,5 @@
 //! Project creation and its initial engine state (domain/routing.md, 1).
+
 use super::step_start_fixture::{settle, signed_in_rows};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request, StoreInput, StoreRequest};
 use alloc::boxed::Box;
@@ -8,21 +9,8 @@ use skein_lib::{Env, Queue, ReplyTo, Token};
 const SIGN_IN: u64 = 10;
 
 fn signed_in_root((mut domain, env): (Domain, Env<Limits>), role: Option<people::Role>) -> (Domain, Env<Limits>) {
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
     let mut out = Queue::uncapped();
-    for record in signed_in_rows(role, SIGN_IN) {
-        people::step(
-            &mut domain.engine.core_mut().people,
-            &env.with(env.limits.people),
-            people::Event::Restore { record },
-            &mut out,
-        );
-    }
-    let people_env = env.with(env.limits.people);
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&people_env));
+    crate::tests::restore_people(&mut domain, &env, signed_in_rows(role, SIGN_IN), Some(&mut out));
     (domain, env)
 }
 
@@ -42,18 +30,7 @@ fn runtime_project_root() -> (Domain, Env<Limits>) {
     limits.authority.projects = 2;
     limits.people.projects = 3;
     limits.journal.writes = COMMIT_WRITES;
-    let (mut domain, env) = signed_in_root(
-        super::resume_fixture::root_with_config_and_limits(configured, &limits),
-        Some(people::Role::Owner),
-    );
-    // The restart fixture checks restored children; complete the tasks child's switch
-    // before testing runtime project creation and its first period.
-    let _requests = jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(jig_domain_tasks::Event::Restored),
-    );
-    (domain, env)
+    signed_in_root(super::resume_fixture::root_with_config_and_limits(configured, &limits), Some(people::Role::Owner))
 }
 
 fn make_project(name: &str) -> Event {
@@ -134,7 +111,12 @@ fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
     assert_eq!(domain.engine.core().period(2), 1, "the new project's first period is open");
     assert!(domain.engine.core().connector_repair_authority(2).is_some(), "the first period grants repair authority");
     assert!(
-        domain.engine.core_mut().repair_seed(2).is_some(),
+        crate::route::ask_seed_for_test(
+            &mut domain,
+            &env,
+            jig_domain_contract::procedures::SeedAsk::Repair { project: 2 },
+        )
+        .is_some(),
         "the new project's first period can fund deployment work"
     );
 }

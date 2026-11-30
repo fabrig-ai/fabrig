@@ -206,6 +206,7 @@ pub(crate) fn repository(d: &mut Domain, env: &Env<Limits>, repository: Reposito
     crate::landing::erase_repository_receipts(d, repository, &mut groups);
     crate::drafts::erase_repository(d, repository, &mut writes);
     crate::goal_plan::erase_repository(d, repository, &mut writes);
+    crate::repository_revision::erase(d, repository, &mut writes);
     super::writes::documents::erase_repository(d, repository, &mut writes);
     erasures(&mut writes, &mut groups, out);
     applications(d, repository, &mut groups);
@@ -324,6 +325,7 @@ fn outputs(
             | Request::ApplicationPart { .. }
             | Request::ApplicationDone { .. }
             | Request::ApplicationAgain { .. }
+            | Request::FollowAnswer { .. }
             | Request::StepDependents { .. }
             | Request::CloserChecked { .. }
             | Request::WakeProcedure { .. }
@@ -351,6 +353,7 @@ fn outputs(
             | Request::ProjectionFailed { .. }
             | Request::Reviewed { .. }
             | Request::ReplayJudgement { .. }
+            | Request::ChangeRelayStalled { .. }
             | Request::RelayRefusal { .. }
             | Request::ChangeDecision { .. }
             | Request::News { .. }
@@ -362,6 +365,7 @@ fn outputs(
             | Request::ConversionAskDropped { .. }
             | Request::LandingUnmade { .. }
             | Request::LandingRead(_)
+            | Request::StartupWarning { .. }
             | Request::HoldDropped { .. }
             | Request::LinkNoted { .. }
             | Request::PersonLinkNoted { .. }) => emit(out, other),

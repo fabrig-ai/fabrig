@@ -11,4 +11,4 @@ waiting on: Nothing awaited
 acts:
   task stop 41 REASON --key KEY
   task cancel 41 REASON --key KEY
-digest: task 44bce9d7c5a61e0b
+digest: task 1f068d18e26d91a7

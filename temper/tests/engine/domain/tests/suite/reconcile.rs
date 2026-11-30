@@ -233,6 +233,7 @@ fn assert_unmade_members_and_warnings(driver: &mut Driver) {
             repository,
             branch: b"main".as_slice().into(),
             changes: Box::new([8975, 9104, 9885]),
+            settled_entries: Box::new([]),
             readback: false,
             landed: Box::new([]),
             unrecorded: Box::new([]),
@@ -482,7 +483,17 @@ fn an_unmade_landings_hold_with_a_live_writer_still_refuses_the_start() {
 }
 
 #[test]
-fn a_taskless_landing_with_an_outbox_entry_still_refuses_the_start() {
+fn a_taskless_landing_settles_its_held_entry_and_its_members_wait_again() {
+    assert_taskless_landings_entry_settles(true);
+}
+
+#[test]
+fn a_taskless_landing_withdraws_its_unsent_entry() {
+    assert_taskless_landings_entry_settles(false);
+}
+
+fn assert_taskless_landings_entry_settles(held: bool) {
+    let repository = skein_forge::api::Repository { forge: 1, repository: 7 };
     let mut rows = unmade_rows().into_vec();
     rows.retain(|row| !matches!(row, forge::Stored::Hold(_)));
     let landing = rows
@@ -501,12 +512,11 @@ fn a_taskless_landing_with_an_outbox_entry_still_refuses_the_start() {
         preparation: None,
         base: None,
     }]);
-    let original = landing.clone();
     rows.push(forge::Stored::Entry {
         entry: skein_forge_client::Entry {
             number: ABSENT_ENTRY,
             task: UNMADE,
-            repository: skein_forge::api::Repository { forge: 1, repository: 7 },
+            repository,
             effect: skein_forge_client::Effect {
                 write: skein_forge::api::Write::DeleteBranch { branch: b"temper610030/l10030".as_slice().into() },
                 condition: skein_forge_client::Condition::None,
@@ -516,31 +526,53 @@ fn a_taskless_landing_with_an_outbox_entry_still_refuses_the_start() {
             failures: 0,
             queued: false,
         },
-        held: true,
+        held,
     });
+    let flight = forge::Key::Flight { task: UNMADE, entry: ABSENT_ENTRY };
+    if !held {
+        rows.push(forge::Stored::Flight { task: UNMADE, entry: ABSENT_ENTRY });
+    }
     let mut driver = restart_with_rows(rows.into_boxed_slice());
-    driver.broken("fixture keeps an outbox entry whose task jig does not hold");
     for _ in 0..STEPS {
         driver.advance(true);
     }
-    assert!(driver.stopped, "an outbox entry still refuses the start");
+    assert!(driver.root.ready(), "start continues: {:?}", driver.root.start_stop());
+    assert!(!driver.store.rows.contains_key(&engine::Key::Forge(forge::Key::Entry(ABSENT_ENTRY))));
+    assert_cancelled_landing(&driver.store);
+    assert!(!driver.store.rows.contains_key(&engine::Key::Forge(flight)));
+    assert!(driver.root.forge().train_free(repository, b"main"));
+    let changes = [8975, 9104, 9885];
+    for (position, task) in (1..).zip(changes) {
+        assert_eq!(driver.root.forge().landing_of(task), None);
+        let row = driver.store.change(task).expect("member retained");
+        let ready_since = Wall::from_nanos(position);
+        assert_eq!(row.change.state, change::State::Ready { head: [3; 32], ready_since });
+    }
     assert_eq!(
-        driver.root.start_stop(),
-        Some(engine::StartStop::ForgeLink {
-            phase: Some(jig_domain_core::start::Phase::RestoreConnector { connector: 0 }),
-            link: forge::MissingLink {
-                kind: forge::RecordKind::Entry,
-                key: forge::Key::Entry(ABSENT_ENTRY),
-                need: forge::Need::EntryOwner { task: UNMADE, entry: ABSENT_ENTRY },
-            },
+        driver.root.pop_fact(),
+        Some(engine::Fact::LandingUnmade {
+            task: UNMADE,
+            repository,
+            branch: b"main".as_slice().into(),
+            changes: Box::new(changes),
+            settled_entries: Box::new([ABSENT_ENTRY]),
+            readback: false,
+            landed: Box::new([]),
+            unrecorded: Box::new([]),
         })
     );
-    assert_eq!(
-        driver.store.rows.get(&engine::Key::Forge(forge::Key::Landing(UNMADE))),
-        Some(&Record::Forge { row: Box::new(forge::Stored::Landing(original)) })
-    );
-    assert!(driver.root.pop_fact().is_none());
-    assert!(!driver.transactions.iter().flatten().any(|write| matches!(write, Write::Wires)));
+    assert!(driver.root.pop_fact().is_none(), "one ending warning");
+    assert_no_unmade_history(&driver);
+}
+
+#[test]
+fn a_taskless_landing_reads_back_its_sent_merge_found_made() {
+    crate::forge_routes::landing::restarts::taskless_sent_merge(true);
+}
+
+#[test]
+fn a_taskless_landing_restarts_while_its_sent_merge_is_still_unsettled() {
+    crate::forge_routes::landing::restarts::taskless_sent_merge(false);
 }
 
 #[test]

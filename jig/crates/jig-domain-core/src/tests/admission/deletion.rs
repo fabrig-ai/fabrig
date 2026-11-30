@@ -1,5 +1,6 @@
 //! Core deletion decisions and kept-step recovery (jig/docs/design/domain/people/acts.md, 2).
 use crate::engine::application;
+use crate::engine::{Peer, Request};
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 
 use crate::engine::store as engine_store;
@@ -30,7 +31,7 @@ fn environment(limits: &Limits) -> Env<Limits> {
     Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }
 }
 
-fn begin(core: &mut Core, limits: &Limits, project: u32, grace: Option<Duration>) -> (Queue<Work>, Queue<Request>) {
+fn begin(core: &mut Core, limits: &Limits, project: u32, grace: Option<Duration>) -> (Queue<Work>, Queue<Output>) {
     let mut work = Queue::uncapped();
     let mut out = Queue::uncapped();
     deletion::begin(core, &environment(limits), &mut work, &mut out, Token::new(90), project, grace).unwrap();
@@ -38,7 +39,7 @@ fn begin(core: &mut Core, limits: &Limits, project: u32, grace: Option<Duration>
 }
 
 fn outcome(core: &Core, mut work: Queue<Work>) -> people::Outcome {
-    let Some(Work::Event(Event::People(people::Event::Decided { request, outcome }))) = work.pop() else {
+    let Some(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome }))) = work.pop() else {
         panic!("one deletion answer")
     };
     assert_eq!(core.people_request(request).unwrap_or(request), Token::new(90));
@@ -46,7 +47,7 @@ fn outcome(core: &Core, mut work: Queue<Work>) -> people::Outcome {
     outcome
 }
 
-fn collect(mut out: Queue<Request>) -> Box<[Request]> {
+fn collect(mut out: Queue<Output>) -> Box<[Output]> {
     let mut requests = List::with_capacity(out.len());
     while let Some(request) = out.pop() {
         requests.push(request).unwrap();
@@ -54,14 +55,16 @@ fn collect(mut out: Queue<Request>) -> Box<[Request]> {
     requests.into_boxed()
 }
 
-fn removed_policy(request: &Request) -> bool {
+fn removed_policy(request: &Output) -> bool {
     match request {
-        Request::Write(Write::Erase(Key::People(people::Key::Policy(1)))) => true,
-        Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_) => false,
+        Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(1))))) => true,
+        Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
+            false
+        }
     }
 }
 
-fn contains_policy(requests: &[Request]) -> bool {
+fn contains_policy(requests: &[Output]) -> bool {
     for request in requests {
         if removed_policy(request) {
             return true;
@@ -77,17 +80,17 @@ fn closing(core: &Core, task: u64) -> bool {
     }
 }
 
-fn only_decided(out: Queue<Request>) {
+fn only_decided(out: Queue<Output>) {
     assert!(out.is_empty());
 }
 
-fn released_connectors(requests: &[Request]) -> Box<[u16]> {
+fn released_connectors(requests: &[Output]) -> Box<[u16]> {
     let mut connectors = List::uncapped();
     for request in requests {
-        if let Request::Ask {
-            connector,
-            ask: Ask::Connector(contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project })),
-        } = request
+        if let Output::Port(Request::Ask(
+            contract::Connector(connector),
+            contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project }),
+        )) = request
         {
             assert_eq!(*project, 1);
             connectors.push(*connector).unwrap();
@@ -665,13 +668,13 @@ fn a_period_or_recurring_start_for_a_closed_project_decides_nothing() {
     let out = step(
         &mut core,
         &environment(&limits),
-        Event::Application(application::In::Period { project: 1, period: 2, budget: 1, next: None }),
+        CoreEvent::Application(application::In::Period { project: 1, period: 2, budget: 1, next: None }),
     );
     only_decided(out);
     let out = step(
         &mut core,
         &environment(&limits),
-        Event::Application(application::In::StartRecurring {
+        CoreEvent::Application(application::In::StartRecurring {
             project: 1,
             authority,
             template: tasks::RecurringTemplate { key: 1, batch: Box::new([]), overlap: tasks::RecurringOverlap::Skip },
@@ -803,11 +806,11 @@ fn a_load_and_link_deletion_waits_until_open_completes() {
     assert_eq!(released_connectors(&collect(opened)).as_ref(), &[1, 2]);
 }
 
-fn settle_notes(core: &mut Core, limits: &Limits, mut pending: Queue<Request>) -> Box<[Request]> {
+fn settle_notes(core: &mut Core, limits: &Limits, mut pending: Queue<Output>) -> Box<[Output]> {
     let mut requests = List::uncapped();
     while let Some(request) = pending.pop() {
-        if let Request::Held(held) = &request
-            && let Held::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = &**held
+        if let Output::Port(Request::Held(held)) = &request
+            && let Peer::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = held
         {
             let mut follow = crate::routing::step_store(core, &environment(limits), point_answer(*owner, None, false));
             while let Some(request) = follow.pop() {
@@ -845,13 +848,13 @@ fn a_kept_deletion_advances_after_fleet_inputs_and_timers() {
             step(
                 &mut core,
                 &environment(&limits),
-                Event::Fleet(fleet::Event::Acknowledge { run: Token::new(99), attempt: Token::new(1) }),
+                CoreEvent::Fleet(fleet::Event::Acknowledge { run: Token::new(99), attempt: Token::new(1) }),
             )
         };
         let mut loads = 0_u32;
         for request in collect(requests) {
-            if let Request::Held(held) = request
-                && let Held::Store(engine_store::Out::Load { range: engine_store::Range::Read(range), .. }) = *held
+            if let Output::Port(Request::Held(held)) = request
+                && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Read(range), .. }) = held
                 && range.scope == crate::reads::Scope::TaskSummaries
             {
                 loads += 1;
@@ -866,7 +869,7 @@ fn project_erasure_erases_its_newest_charter_set() {
     use crate::tests::project_charters::{erased, set};
     let (mut core, limits) = core();
     let env = environment(&limits);
-    drop(step(&mut core, &env, Event::Application(application::In::Charters(set(1)))));
+    drop(step(&mut core, &env, CoreEvent::Application(application::In::Charters(set(1)))));
     assert_eq!(core.project_charters(1), 1);
     let (_answer, mut out) = begin(&mut core, &limits, 1, None);
     deletion::tasks_erased(&mut core, &env, &mut out, 1);

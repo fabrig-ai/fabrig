@@ -66,6 +66,7 @@ pub fn how_work_runs(
         super::how::reaches(b, root, w, bindings, forge, project, wall);
         super::how::rules(b, root, w, bindings, project);
         super::how::follows(b, root, w, project);
+        super::how::files(b, root, w, project);
         super::how::roles(b, root, w, bindings, project);
         super::how::budgets(b, root, w, project);
         link(b, w, bindings, Word::LimitsTab, Address::Limits);

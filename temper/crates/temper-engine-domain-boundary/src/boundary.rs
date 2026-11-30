@@ -372,6 +372,7 @@ pub enum Fact {
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         changes: Box<[u64]>,
+        settled_entries: Box<[u64]>,
         readback: bool,
         landed: Box<[u64]>,
         unrecorded: Box<[u64]>,
@@ -617,6 +618,7 @@ pub enum ForgeReadAnswer {
     Setting {
         value: Option<Box<forge::settings::SizedValue>>,
         revision: Option<u32>,
+        files: Box<[temper_engine_domain_ways::RepositoryFile]>,
     },
     /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
     ProposalItems {

@@ -10,7 +10,7 @@ use temper_worker_protocol_git::{
     contents::{Roots, Step as Contents},
     copies::Command as Copy,
     documents::Step as Documents,
-    invocation::{self, Command, Format, Project},
+    invocation::{self, Command, Format, MergeParents, Project},
     reds::CheckCommand as Reds,
     tree_merge::{RealHead, Side, Step as TreeMerge},
 };
@@ -83,7 +83,7 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
             }
         }
         Command::Unmerged if spawn.env.iter().any(|entry| entry.starts_with(b"GIT_INDEX_FILE=")) => {
-            Err(Refusal::Broken("unexpected environment name"))
+            Err(Refusal::Broken("unexpected private index"))
         }
         Command::CountObjects { .. }
         | Command::Repack { .. }
@@ -92,6 +92,7 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
         | Command::SnapshotMerge { .. }
         | Command::SnapshotFetch { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Version
         | Command::Origin { .. }
@@ -280,13 +281,14 @@ impl Examples {
             }
         }
         let op = self.commit(None, true);
+        let parents = MergeParents { first: one, second: two };
         Self::check(
             &op,
             [
                 Command::SnapshotHead,
-                Command::SnapshotMerge { head: one, second: None },
-                Command::SnapshotFetch { remote: REMOTE.into(), head: one, merging: Some(two), second: two },
-                Command::SnapshotReachable { head: one, merging: Some(two), second: two },
+                Command::SnapshotMerge { head: one, committed: None },
+                Command::SnapshotFetch { remote: REMOTE.into(), head: one, merging: Some(two), parents },
+                Command::SnapshotReachable { head: one, merging: Some(two), parents },
                 Command::SnapshotReset { commit: two },
             ],
         );

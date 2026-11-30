@@ -99,7 +99,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     }
     domain.application_carried = carried;
     domain.application = Some((owner, request));
-    domain.work.push(Work::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+    domain.work.push(Work::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
             scope,
@@ -189,7 +189,7 @@ pub(super) fn admitted(
             domain.work.push(Work::Forge(forge::Event::FollowAct {
                 request,
                 token,
-                retention,
+                retention: Some(retention),
                 project,
                 follow,
                 act,

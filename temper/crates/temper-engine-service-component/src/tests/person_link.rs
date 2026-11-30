@@ -534,6 +534,9 @@ fn the_wire_link_through_forgejo_makes_the_owner_eligible_to_approve() {
         w::Request::LinkClient(w::LinkClient { forge: FORGE, client: Some(CLIENT.into()) }),
     );
     assert_eq!(kept, Some(w::Outcome::LinkClientKept));
+    let forge::Signers::NoOwner(_) = world.engine().domain.temper_signers(1, FORGE) else {
+        panic!("the owner is not yet known to the forge");
+    };
     let Some(w::Outcome::Link(link)) = github_tests::request(
         &mut world.service,
         52,
@@ -563,6 +566,7 @@ fn the_wire_link_through_forgejo_makes_the_owner_eligible_to_approve() {
         }))
     );
 
+    assert_eq!(world.engine().domain.temper_signers(1, FORGE), &forge::Signers::Owners);
     let proposal = create_tests::pending_approval(&mut world.service, 54, 1, 1);
     let reply = create_tests::accept_approval(&mut world.service, 55, proposal);
     let Reply::Outcome(Outcome::ProposalDecided { choice, .. }) = reply else {

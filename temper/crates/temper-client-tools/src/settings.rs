@@ -99,13 +99,138 @@ fn valid(kind: u32, bytes: &[u8]) -> bool {
     decoded && reader.is_empty()
 }
 fn setting(page: &Readout, kind: u32) -> Result<Option<c::SettingValue>, ()> {
-    let record = wire::decode_setting_answer(bytes(page).ok_or(())?, &w::CEILINGS).ok_or(())?;
+    let record = setting_answer(page).ok_or(())?;
     match record.value {
         Some(bytes) if valid(kind, &bytes) => Ok(Some(c::SettingValue::Application(bytes))),
         Some(_) => Err(()),
         None => Ok(stock(kind)),
     }
 }
+fn setting_answer(page: &Readout) -> Option<w::SettingAnswer> {
+    wire::decode_setting_answer(bytes(page)?, &w::CEILINGS)
+}
+
+pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
+    if kind != 4 && kind != 5 {
+        return;
+    }
+    let Some(answer) = setting_answer(page) else { return };
+    for row in &answer.files {
+        out.put(b"repository ");
+        out.put(&row.name);
+        out.put(b": gates and tiers from ");
+        if let Some(taken) = &row.taken {
+            out.put(b".temper/ci.toml at ");
+            revision_text(taken, out);
+            out.put(b"; its entry here is ignored\n");
+        } else {
+            out.put(b"its settings\n");
+        }
+        match &row.stored {
+            w::FileState::Held(stored) if Some(stored) != row.taken.as_ref() => {
+                out.put(b"  .temper/ci.toml at ");
+                revision_text(stored, out);
+                out.put(b", waits for the next start\n");
+            }
+            w::FileState::Absent(stored) if row.taken.is_some() => {
+                out.put(b"  its file was removed at ");
+                revision_text(stored, out);
+                out.put(b"; its settings take over at the next start\n");
+            }
+            w::FileState::Unread | w::FileState::Held(_) | w::FileState::Absent(_) => {}
+        }
+        if let Some(refused) = &row.refused {
+            out.put(b"  a read at ");
+            match &refused.commit {
+                Some(commit) => out.put(short_commit(commit)),
+                None => out.put(b"an unknown commit"),
+            }
+            out.put(b" was refused: ");
+            out.put(&refused.words);
+            out.put(b"\n");
+        }
+        if kind == 4 && row.taken.is_some() {
+            out.put(b"gate_retries, gate_timeout_ms and tier_retries: ");
+            out.put(&row.name);
+            out.put(b"'s .temper/ci.toml sets them for its own gates and tiers where it names them\n");
+        }
+    }
+}
+
+fn short_commit(commit: &[u8]) -> &[u8] {
+    commit.get(..commit.len().min(12)).expect("bounded commit prefix")
+}
+
+fn revision_text(revision: &w::FileRevision, out: &mut Text) {
+    out.put(short_commit(&revision.commit));
+    out.put(b", revision ");
+    out.number(revision.number);
+}
+
+pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writer::Encoder) {
+    if kind != 4 && kind != 5 {
+        return;
+    }
+    let Some(answer) = setting_answer(page) else { return };
+    out.key(b"files");
+    out.array_start();
+    for row in &answer.files {
+        out.object_start();
+        out.key(b"forge");
+        out.unsigned(u64::from(row.forge));
+        out.key(b"repository");
+        out.unsigned(u64::from(row.repository));
+        out.key(b"name");
+        out.string(&row.name);
+        out.key(b"stored");
+        out.object_start();
+        out.key(b"state");
+        match &row.stored {
+            w::FileState::Unread => out.string(b"unread"),
+            w::FileState::Absent(revision) => {
+                out.string(b"absent");
+                revision_json(revision, out);
+            }
+            w::FileState::Held(revision) => {
+                out.string(b"held");
+                revision_json(revision, out);
+            }
+        }
+        out.object_end();
+        out.key(b"taken");
+        if let Some(taken) = &row.taken {
+            out.object_start();
+            revision_json(taken, out);
+            out.object_end();
+        } else {
+            out.null();
+        }
+        out.key(b"refused");
+        if let Some(refused) = &row.refused {
+            out.object_start();
+            out.key(b"commit");
+            match &refused.commit {
+                Some(commit) => out.string(commit),
+                None => out.null(),
+            }
+            out.key(b"words");
+            out.string(&refused.words);
+            out.object_end();
+        } else {
+            out.null();
+        }
+        out.object_end();
+    }
+    out.array_end();
+}
+
+fn revision_json(revision: &w::FileRevision, out: &mut skein_json::writer::Encoder) {
+    out.key(b"number");
+    out.unsigned(revision.number);
+    out.key(b"commit");
+    out.string(&revision.commit);
+}
+
 fn stock(kind: u32) -> Option<c::SettingValue> {
     let bytes = match kind {
         6 => {

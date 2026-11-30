@@ -12,7 +12,6 @@ pub mod admission;
 pub mod documents;
 pub mod effects;
 pub mod engine;
-pub mod host_work;
 pub mod inbox;
 pub mod limits;
 pub mod numbers;
@@ -85,8 +84,8 @@ pub use crate::{
         Timer, ToolKind, WatchRefusal, Write,
     },
     waits::{
-        AtBound, Bound, Figures, Nearest, ReportRefusal, Reported, ReportedBound, Thing, Unbounded, Wait, WaitKind,
-        WaitObject, Waits,
+        AtBound, Bound, Figures, Nearest, ReportRefusal, Reported, ReportedBound, Thing, Unbounded, Wait, WaitDeferral,
+        WaitKind, WaitObject, Waits,
     },
 };
 
@@ -136,6 +135,8 @@ pub struct Config {
     pub defaults: settings::Defaults,
     /// Optional capability defaults for one charter, supplied by the application.
     pub charter_capabilities: Option<settings::CharterCapabilities>,
+    /// Hosted charter room, expressed in codec-independent sizing terms.
+    pub charter_room: Option<settings::charter_room::Room>,
     /// Application constants, checked but never changed.
     pub fixed_providers: Box<[settings::ProviderSetting]>,
     /// An application's kinds of settings (domain/engine/settings-application.md, 1).
@@ -150,6 +151,8 @@ pub struct Config {
     pub jobs: Box<[jig_domain_link::JobBound]>,
     /// Connectors' procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
     pub kept_starts: Box<[jig_domain_tasks::KeptStart]>,
+    /// Whether people answer directly in their inbox.
+    pub person_answers: bool,
     /// Application task-row parts (domain/engine/views.md, 2).
     pub parts: Box<[PartKind]>,
 }

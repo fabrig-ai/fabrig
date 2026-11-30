@@ -214,6 +214,14 @@ pub(crate) fn decision(
         b.text(Run::Plain, b" ");
     }
     text(b, Role::Text, &row.took, Some(look::DECISION_TOOK));
+    if let Some(goal) = row.goal {
+        if w.shell == Shell::Terminal {
+            b.text(Run::Plain, b" ");
+        }
+        let number = skein_lib::Decimal::of(goal);
+        let label = skein_lib::bytes::concat(&[&w.say(Word::ChatRowGoal, &[]), number.as_bytes()]);
+        text(b, Role::Text, &label, None);
+    }
     if let Some(reach) = &row.reach
         && let Some(root) = root
     {

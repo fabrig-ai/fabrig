@@ -2,8 +2,9 @@
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
 use crate::engine::application;
+use crate::engine::{Peer, Request};
 use crate::{
-    CallPart, Core, CoreRecord, EscalationDecisionRecord, Limits, Now, Record, Request, RoutedCall, Write,
+    CallPart, Core, CoreRecord, EscalationDecisionRecord, Limits, Output, Record, RoutedCall, Write,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
 };
 use alloc::boxed::Box;
@@ -18,7 +19,7 @@ pub(crate) fn escalation_decided(
     task: u64,
     revision: u64,
     outcome: tasks::EscalationOutcome,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
     let flight = match core.land_task(token) {
@@ -57,7 +58,7 @@ fn complete_escalation(
     flight: crate::routing::PersonEscalation,
     identity: (u64, u64),
     outcome: tasks::EscalationOutcome,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let (task, revision) = identity;
     assert!(flight.task == task && flight.revision == revision, "exact held choice terminal");
@@ -72,15 +73,17 @@ fn complete_escalation(
             out,
         );
     }
-    out.push(Request::Write(Write::Save(Record::Core(CoreRecord::EscalationDecision(EscalationDecisionRecord {
-        project: flight.project,
-        requester: flight.requester,
-        task,
-        revision,
-        by: flight.person,
-        at: env.wall,
-        decision: flight.decision,
-    })))));
+    out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::EscalationDecision(
+        EscalationDecisionRecord {
+            project: flight.project,
+            requester: flight.requester,
+            task,
+            revision,
+            by: flight.person,
+            at: env.wall,
+            decision: flight.decision,
+        },
+    ))))));
     append_people(
         core,
         env,
@@ -97,7 +100,7 @@ fn escalation_outcome(
     env: &Env<Limits>,
     flight: &crate::routing::PersonEscalation,
     outcome: tasks::EscalationOutcome,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) -> Option<people::EscalationChoice> {
     let (task, revision) = (flight.task, flight.revision);
     match outcome {
@@ -157,11 +160,11 @@ pub(crate) fn escalation_needed(
     env: &Env<Limits>,
     context: Box<tasks::EscalationContext>,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let mut follow = Queue::uncapped();
     if !core.route_waiting_escalation(env, &context, &mut follow) {
-        out.push(Request::Now(Box::new(Now::Application(application::Out::RestoreRefused))));
+        out.push(Output::Port(Request::Now(Peer::Application(application::Out::RestoreRefused))));
         return;
     }
     for _ in 0..follow.len() {
@@ -176,7 +179,7 @@ pub(crate) fn escalation_stalled(
     revision: u64,
     holder: tasks::EscalationHolder,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let Some(context) = core.tasks.escalation(task) else { return };
     let tasks::Escalation::Waiting { revision: current, holder: old, .. } = context.escalation else {
@@ -190,7 +193,7 @@ pub(crate) fn escalation_stalled(
         return;
     };
     let Some(entry) = crate::fresh(&mut core.counters, crate::Family::Message) else {
-        out.push(Request::Now(Box::new(Now::Application(application::Out::RestoreRefused))));
+        out.push(Output::Port(Request::Now(Peer::Application(application::Out::RestoreRefused))));
         return;
     };
     let mut follow = Queue::uncapped();

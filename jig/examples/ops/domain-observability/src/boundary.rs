@@ -79,6 +79,29 @@ pub enum Read {
     Fired { service: Service, window: Window, max_bytes: u32 },
 }
 
+/// Read kinds and resources belong to the application's connector vocabulary.
+impl Read {
+    #[must_use]
+    pub fn description(&self, number: u16, vocabulary: &crate::Vocabulary) -> jig_domain_contract::effects::Effect {
+        use jig_domain_contract::effects;
+        let (kind, resource) = match self {
+            Self::Logs { service, .. } => (vocabulary.logs_read, Resource::Logs(service.clone())),
+            Self::Series { service, .. } => (vocabulary.series_read, Resource::Metrics(service.clone())),
+            Self::Fired { service, .. } => (vocabulary.fired_read, Resource::Service(service.clone())),
+        };
+        effects::Effect {
+            connector: number,
+            kind,
+            name: effects::Name { segments: resource.segments() },
+            state: [0; 32],
+            price: None,
+            access: effects::EffectAccess::Context,
+            additional: Box::new([]),
+            guards: Box::new([]),
+        }
+    }
+}
+
 /// A requirement judged on this connector's own facts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Requirement {

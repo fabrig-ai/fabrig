@@ -647,6 +647,17 @@ fn a_change_past_its_questions_holds_and_the_goal_releases_it() {
     story.world.goal_answer(&story.goal, 105, story.a, up, ANSWER);
     story.world.scripted_read_inbox(&story.goal);
     let producer = resumed(&mut story.world, &story.producer, story.a, first, ANSWER);
+    let answer = producer
+        .messages
+        .iter()
+        .find(|word| word.kind == tasks::MessageKind::Answer { question: first })
+        .expect("first answer")
+        .number;
+    story.world.scripted_read_inbox(&producer);
+    assert_eq!(
+        story.world.scripted_call(&producer, 109, engine::Tool::MarkRead { messages: Box::new([answer]) }),
+        engine::CallAnswer::WordsRecorded { recorded: Box::new([answer]), unknown: Box::new([]) }
+    );
     let question = story.world.producer_question(&producer, 110, SECOND);
     park(&mut story.world, &producer);
     for _ in 0..STEPS {

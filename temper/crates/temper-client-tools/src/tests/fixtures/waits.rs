@@ -1,149 +1,18 @@
 //! Live facts shared by conditions, digests and wait stories.
 use super::*;
-/// One counted need distinguishes an empty inbox from a waiting one.
-pub(crate) const ONE_NEED: u32 = 1;
-/// A policy role must differ from the four built-in roles.
-pub(crate) const POLICY_ROLE: u32 = 7;
-/// A role in another project must not match the task's project.
-pub(crate) const OTHER_PROJECT: u32 = PROJECT + 1;
-/// The settled chat need not share the task's opaque label.
-pub(crate) const CHAT_LABEL: u32 = 97;
-pub(crate) const LIVE_PHASES: &[c::Phase] = &[
-    c::Phase::Waiting,
-    c::Phase::Idle,
-    c::Phase::Due,
-    c::Phase::Preparing,
-    c::Phase::Claimed,
-    c::Phase::Running,
-    c::Phase::BackingOff,
-    c::Phase::Active,
-    c::Phase::Closing,
-    c::Phase::Held,
-];
-pub(crate) const ENDED_PHASES: &[c::Phase] = &[c::Phase::Ended, c::Phase::Done, c::Phase::Failed, c::Phase::Cancelled];
+pub(crate) use temper_fixtures::tool_documents::{
+    ANSWER_DEFERRAL_JSON, BUDGET_QUESTION, ENDED_PHASES, LIVE_PHASES, ONE_NEED, OTHER_PROJECT, OWN_QUESTION,
+    OWN_QUESTION_BOUND, POLICY_ROLE, QUESTION_ANSWERER, QUESTION_SINCE, QUESTION_TASK, budget_deferral, inbox_counts,
+    owner_inbox_counts, party_wait, question_to_task, task_in,
+};
 pub(crate) fn chat_at(task: u64, stage: c::RunStage, work: Option<c::ChipWork>) -> client::Latest {
-    let mut task = goal(task, c::WaitsOn::Nothing);
-    task.label = CHAT_LABEL;
-    task.flags.conversation = true;
-    task.chip.phase = c::ChipPhase::Active(stage).compact();
-    task.chip.details = Box::new(c::ChipPhaseFacts {
-        phase: c::ChipPhase::Active(stage),
-        details: Box::new(c::ChipDetails {
-            dependencies: List::with_capacity(EMPTY),
-            project: task.project,
-            executor: c::Executor::Agent { charter: PROJECT },
-            phase_since: Wall::EPOCH,
-            run_since: None,
-            attempt: Some(ATTEMPT),
-            retry: Some(c::RetryNotice::Refused { count: ONE_NEED, reason: None }),
-            wake: task.wake,
-            person_wait: None,
-            hold: None,
-            budget: task.budget.clone(),
-            activity: 0,
-            resources: List::with_capacity(EMPTY),
-            resources_cut: false,
-            resources_observed: true,
-            procedure: None,
-            live_delegates: 0,
-            closing_connectors: None,
-            ending: None,
-            ended_at: None,
-            observation: None,
-        }),
-    });
-    let c::ChipPhaseFacts { details, .. } = task.chip.details.as_mut();
-    details.observation = None;
-    if let Some(work) = work {
-        details.observation = Some(c::ChipObservation {
-            channel: Token::new(1),
-            work,
-            since: Wall::EPOCH,
-            reported_at: Wall::EPOCH,
-            started: None,
-        });
-    }
-    client::Latest::Jig(c::Delivery::Task(Box::new(task)))
-}
-pub(crate) fn task_in(latest: &mut client::Latest) -> &mut c::Task {
-    let client::Latest::Jig(c::Delivery::Task(task)) = latest else { panic!("task fixture") };
-    task
+    documents::chat_at(goal(task, c::WaitsOn::Nothing), stage, work)
 }
 pub(crate) fn ended_chat(phase: c::Phase) -> client::Latest {
-    let mut latest = chat_at(TASK, c::RunStage::Idle, None);
-    let task = task_in(&mut latest);
-    task.chip.phase = phase;
-    let c::ChipPhaseFacts { phase, details } = task.chip.details.as_mut();
-    *phase = c::ChipPhase::Ended;
-    details.ended_at = Some(DECIDED_AT);
-    latest
-}
-pub(crate) fn party_wait(whom: c::Whom, kind: c::WaitedFor) -> c::WaitsOn {
-    c::WaitsOn::Party { whom, task: OTHER_TASK, kind, entries: ONE_NEED }
-}
-/// The descendant's question in client/ctl/results.md, 1.
-pub(crate) const QUESTION_TASK: u64 = 44;
-pub(crate) const QUESTION_SINCE: Wall = Wall::from_nanos(1_792_854_120_000_000_000);
-pub(crate) const QUESTION_BOUND: Wall = Wall::from_nanos(1_792_882_920_000_000_000);
-pub(crate) fn descendant_question() -> c::Wait {
-    c::Wait {
-        task: QUESTION_TASK,
-        kind: c::WaitKind::Party,
-        object: c::WaitObject::Entry {
-            kind: c::WaitedFor::Question,
-            number: 3,
-            at: c::EscalationHolder::Person(PARTY),
-        },
-        since: QUESTION_SINCE,
-        bound: c::waits::Bound::At { at: QUESTION_BOUND, then: c::AtBound::PassUp },
-        hears: Some(c::EscalationHolder::Person(PARTY)),
-    }
-}
-pub(crate) fn descendant_bound() -> c::Nearest {
-    c::Nearest { at: QUESTION_BOUND, then: c::AtBound::PassUp, kind: c::WaitKind::Party }
+    documents::ended_chat(chat_at(TASK, c::RunStage::Idle, None), phase)
 }
 pub(crate) fn waiting_goal() -> c::Task {
-    let mut task = goal(
-        TASK,
-        c::WaitsOn::Party {
-            whom: c::Whom::Person(PARTY),
-            task: QUESTION_TASK,
-            kind: c::WaitedFor::Question,
-            entries: ONE_NEED,
-        },
-    );
-    task.wait = Some(descendant_question());
-    task.nearest = Some(descendant_bound());
-    task
-}
-pub(crate) fn inbox_counts(needs: u32, updates: u32) -> client::Latest {
-    client::Latest::Jig(c::Delivery::Inbox(Box::new({
-        let counts = c::Needs { questions: needs, proposals: 0, escalations: 0, person_tasks: 0 };
-        crate::tests::documents::inbox(
-            List::with_capacity(EMPTY),
-            counts
-                .questions
-                .saturating_add(counts.proposals)
-                .saturating_add(counts.escalations)
-                .saturating_add(counts.person_tasks),
-            c::Count { value: updates, limited: false },
-            0,
-            false,
-        )
-    })))
-}
-pub(crate) fn owner_inbox_counts(needs: u32, updates: u32) -> client::Latest {
-    client::Latest::Jig(c::Delivery::Inbox(Box::new(c::Inbox {
-        party: PARTY,
-        needs: List::with_capacity(EMPTY),
-        updates: List::with_capacity(EMPTY),
-        next: None,
-        cached_needs: needs,
-        cached_updates: c::Count { value: updates, limited: false },
-        results_seen: 0,
-        updates_time_complete: true,
-        selection: None,
-    })))
+    documents::waiting_goal(goal(TASK, documents::descendant_waits_on()))
 }
 pub(crate) fn holds(
     condition: crate::jig::subject::Condition,
@@ -153,25 +22,7 @@ pub(crate) fn holds(
     crate::jig::conditions::holds(&condition, &crate::jig::conditions::Facts { subject: latest, me })
 }
 
-pub(crate) fn tree_at(chip: c::Chip) -> client::Latest {
-    owner_tree_at(chip)
-}
-
-pub(crate) fn owner_tree_at(chip: c::Chip) -> client::Latest {
-    client::Latest::Jig(c::Delivery::Tree(Box::new(c::Tree {
-        root: chip,
-        rows: List::with_capacity(EMPTY),
-        folded: List::with_capacity(EMPTY),
-        held_below: 0,
-        next: None,
-    })))
-}
-pub(crate) fn chip_phase(latest: &mut client::Latest, phase: c::ChipPhase) {
-    let task = task_in(latest);
-    task.chip.phase = phase.compact();
-    let c::ChipPhaseFacts { phase: current, .. } = task.chip.details.as_mut();
-    *current = phase;
-}
+pub(crate) use temper_fixtures::tool_documents::{chip_phase, owner_tree_at, tree_at};
 
 pub(crate) const WAIT_TASK: &[&str] = TASK_CALL;
 pub(crate) const WAIT_TREE: &[&str] = &["task", "tree", TASK_CALL[2]];
@@ -335,31 +186,8 @@ fn call_of(argv: &[&str]) -> crate::jig::call::Call {
     let crate::jig::call::Parsed::Call { call, .. } = parse(argv).expect("fixture call") else { panic!("call") };
     call
 }
-pub(crate) fn changed_delivery(mut delivery: c::Delivery) -> c::Delivery {
-    match &mut delivery {
-        c::Delivery::Settings(_) => unreachable!("temper does not watch settings"),
-        c::Delivery::Me(me) => me.needs_total = me.needs_total.checked_add(ONE_NEED).expect("new need"),
-        c::Delivery::Inbox(inbox) => {
-            inbox.needs = List::with_capacity(EMPTY);
-            inbox.updates = List::with_capacity(EMPTY);
-            inbox.next = None;
-        }
-        c::Delivery::Tasks(tasks) => {
-            tasks.rows = List::with_capacity(EMPTY);
-            tasks.more = false;
-        }
-        c::Delivery::Task(task) => task.chip.title = document_text(b"changed"),
-        c::Delivery::Tree(tree) => tree.held_below = ONE_NEED,
-        c::Delivery::RunState(run) => run.committed_turn = TURN.checked_add(ONE_NEED).expect("next turn"),
-        c::Delivery::Project(_)
-        | c::Delivery::Proposal(_)
-        | c::Delivery::Chips(_)
-        | c::Delivery::Deployment(_)
-        | c::Delivery::Run(_)
-        | c::Delivery::Terminal(_)
-        | c::Delivery::Accounts(_) => panic!("fixture subject"),
-    }
-    delivery
+pub(crate) fn changed_delivery(delivery: c::Delivery) -> c::Delivery {
+    documents::changed_delivery(delivery, LONG_WORDS)
 }
 
 /// Digest fields are sixteen hex digits; smaller would omit part of the hash.

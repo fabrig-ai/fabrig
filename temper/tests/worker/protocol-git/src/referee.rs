@@ -34,6 +34,7 @@ impl Expected {
 pub struct Referee {
     pub terminals: Vec<(Token, git::Done)>,
     stopped_at: Option<u32>,
+    checked_arguments: usize,
 }
 impl Referee {
     pub fn stop(&mut self, spawns: u32) {
@@ -55,15 +56,17 @@ impl Referee {
         self.check(below);
         self.terminals.push((got, done));
     }
-    pub fn check(&self, below: &Below) {
+    pub fn check(&mut self, below: &Below) {
         if let Some(at) = self.stopped_at {
             assert_eq!(below.spawns, at, "no invocation starts after stop");
         }
-        for arguments in &below.arguments {
+        // A spawn appends immutable argv; check it once, as soon as it is observed.
+        for arguments in &below.arguments[self.checked_arguments..] {
             for argument in arguments {
                 assert!(!argument.windows(11).any(|part| part == b"secret-git!"));
             }
         }
+        self.checked_arguments = below.arguments.len();
     }
     #[must_use]
     pub fn finish(&self, expected: &Expected) -> Verdict {

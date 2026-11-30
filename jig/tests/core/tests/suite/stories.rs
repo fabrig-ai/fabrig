@@ -153,7 +153,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
     let mut member_authority = authority.clone();
     member_authority.budget.spend = 10;
     member_authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::StartRecurring {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::StartRecurring {
         project: 1,
         authority,
         template: tasks::RecurringTemplate {
@@ -194,7 +194,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
     let first = *world.assignments.last().expect("first period run");
     assert_ne!(first.0, world.assignments[0].0);
     finish(&mut world, first, b"first period done");
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 1000,
@@ -206,7 +206,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
         matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(second.0)))), Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) if matches!(row.funder, tasks::Funder::Recurring { period: 2, .. }))
     );
     let count = world.assignments.len();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 1000,
@@ -301,8 +301,11 @@ fn drift_holds_a_task_and_the_client_reads_why_it_needs_a_decision() {
         world.systems[0].other_hand(&resource, state);
         report_observation(&mut world, FIRST_CONNECTOR, resource.clone(), state);
     }
-    assert_eq!(world.domain.escalation(1, task).expect("client held-task context").why, tasks::Hold::Drift);
-    assert!(world.domain.escalation(99, task).is_none(), "another party cannot read the held reason");
+    assert_eq!(
+        super::visible_escalation(&world.domain, 1, task).expect("client held-task context").why,
+        tasks::Hold::Drift
+    );
+    assert!(super::visible_escalation(&world.domain, 99, task).is_none(), "another party cannot read the held reason");
     assert!(
         matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))), Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) if matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Drift, .. }))
     );
@@ -574,10 +577,12 @@ fn a_chat_writes_its_own_scope_and_a_party_reads_it() {
     let [PageRow::Note(note)] = page.rows.as_slice() else { panic!("one chat note") };
     assert_eq!(note.number, name);
     assert_eq!(note.body.bytes.as_ref(), b"# Draft");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
+        },
+    )));
     read(&mut world, 2, query);
     assert_eq!(latest(&world), &Answer::None(Why::Unknown));
     world.sign_in = owner;
@@ -946,7 +951,10 @@ fn a_lost_writer_is_read_afresh_only_after_its_loss_is_committed() {
     let run = running(&world, child);
     let reads = world.systems[0].reads().len();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Lost,
+    )));
     world.advance(skein_lib::Duration::from_secs(6));
     assert_eq!(world.systems[0].reads().len(), reads, "fresh reads wait for the loss commit's completion");
     world.release_commits();
@@ -1022,40 +1030,43 @@ fn a_batch_waits_without_creating_a_task_or_reserving_funding_until_its_resource
         row => panic!("parent row: {row:?}"),
     };
     let member = resource_member(&world, 1, b"wait for its report");
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::MAX - 3)),
-        creator: tasks::Party::Task(parent.0),
-        batch: Box::new([tasks::New {
-            recipe: None,
-            recipes: None,
-            symbols: Box::new([]),
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: jig_domain_tasks::Deadline::Named,
-            label: 0,
-            flags: jig_domain_tasks::Flags::PLAIN,
-            number: 100,
-            project: 1,
-            executor: member.executor,
-            llm: None,
-            spec: member.spec,
-            contract: member.contract,
-            numbers: tasks::Numbers { budget: 10, spent: 0, spent_below: 0, reserved: 0 },
-            authority: member.authority,
-            funder: tasks::Funder::Task(parent.0),
-            dependencies: Box::new([]),
-            holdings: Box::new([tasks::Holding::Write {
-                resource: tasks::Name { connector: FIRST_CONNECTOR, path: resource.segments().into() },
-                kind: 1,
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: Some(ReplyTo::new(Token::new(u64::MAX - 3))),
+            creator: tasks::Party::Task(parent.0),
+            batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: jig_domain_tasks::Deadline::Named,
+                label: 0,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                number: 100,
+                project: 1,
+                executor: member.executor,
+                llm: None,
+                spec: member.spec,
+                contract: member.contract,
+                numbers: tasks::Numbers { budget: 10, spent: 0, spent_below: 0, reserved: 0 },
+                authority: member.authority,
+                funder: tasks::Funder::Task(parent.0),
+                dependencies: Box::new([]),
+                holdings: Box::new([tasks::Holding::Write {
+                    resource: tasks::Name { connector: FIRST_CONNECTOR, path: resource.segments().into() },
+                    kind: 1,
+                }]),
+                wake: tasks::WakePolicy::DEFAULT,
+                recurring: None,
+                tracked: None,
             }]),
-            wake: tasks::WakePolicy::DEFAULT,
-            recurring: None,
-            tracked: None,
-        }]),
-    })));
+        }),
+    )));
     let key = root::Key::Core(core::Key::Tasks(tasks::Key::Live(100)));
     assert!(!world.store.rows.contains_key(&key));
     assert_eq!(world.assignments.len(), 1);
@@ -1225,7 +1236,14 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
         ),
     );
     let revision = live_row(&world, task).revisions.hold;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
     ask(
         &mut world,
         51,
@@ -1242,7 +1260,14 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     );
     assert!(matches!(live_row(&world, task).phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }));
     let refusal = world.people_answers.last().cloned();
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Deadline })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Deadline,
+            source: None,
+        }),
+    )));
     ask(
         &mut world,
         51,
@@ -1258,7 +1283,14 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
 fn a_release_after_a_pass_up_keeps_the_hold_revision_and_uses_the_partys_tree() {
     let mut world = World::new(Setup { seed: 151, ..Setup::default() });
     let task = world.call_key(1).task;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     let revision = live_row(&world, task).revisions.hold;
     ask(
@@ -1394,7 +1426,14 @@ fn an_amendment_and_a_release_are_one_decision() {
         })))
     );
     assert_eq!(live_row(&world, task).spec.words.as_ref(), b"first change");
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
     let now = live_row(&world, task).revisions.hold;
     ask(
         &mut world,
@@ -1522,13 +1561,15 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
         panic!("second sign-in")
     };
     world.sign_in = Some(first_sign_in);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([
-            people::Holding { person: first_person, role: people::Role::Owner },
-            people::Holding { person: second_person, role: people::Role::Owner },
-        ]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: first_person, role: people::Role::Owner },
+                people::Holding { person: second_person, role: people::Role::Owner },
+            ]),
+        },
+    )));
     ask(
         &mut world,
         63,

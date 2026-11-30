@@ -1,4 +1,4 @@
-//! Words retained beyond their run's fence (jig/docs/design/domain/tasks/messages.md, 2).
+//! Directing words and answers retained beyond their run's fence (jig/docs/design/domain/tasks/messages.md, 2).
 use crate::domain::{Domain, entrance, publish, refused, task_mut};
 use crate::{EndedBy, Executor, Limits, MessageKind, Party, Refusal, Request, TaskRecord, Word};
 use skein_lib::{Env, List, Queue, ReplyTo};
@@ -13,6 +13,21 @@ pub fn directing_words(record: &TaskRecord, word: &Word) -> bool {
             Party::Task(_) => word.from == record.requester,
             Party::Deployment { .. } => false,
         }
+}
+
+/// Whether a fence-taken message of a task that keeps words stays until recorded.
+pub(crate) fn keep_after_read(record: &TaskRecord, word: &Word) -> bool {
+    use crate::{MessageFamily, Spoken};
+    match crate::message_family(&word.kind) {
+        MessageFamily::Spoken(Spoken::Answer { .. }) => true,
+        MessageFamily::Spoken(Spoken::Words) => directing_words(record, word),
+        MessageFamily::Spoken(Spoken::Question)
+        | MessageFamily::Hint(_)
+        | MessageFamily::Slot(_)
+        | MessageFamily::Separate(_)
+        | MessageFamily::Result
+        | MessageFamily::Virtual => false,
+    }
 }
 
 /// Fresh-brief agent tasks keep words independently of questions and dependencies.
