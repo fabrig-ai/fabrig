@@ -7,7 +7,7 @@ use jig_client::contract as c;
 use skein_lib::List;
 
 pub(in crate::tests) const GIVE: &[&str] = &["project", "role", "5", "12", "owner", "--key", "give-role"];
-const PROJECT: u32 = 5;
+pub(super) const PROJECT: u32 = 5;
 const ROSTER: &[(u64, c::HeldRole)] = &[(1, c::HeldRole::Owner), (9, c::HeldRole::Member)];
 
 fn signed_in(party: u64, role: c::HeldRole) -> f::Harness {
@@ -39,6 +39,13 @@ fn roster(rows: &[(u64, c::HeldRole)]) -> c::Project {
         project.members.push(member(party, role)).unwrap();
     }
     project
+}
+
+// A replay reads the roster after the first request has installed the holding.
+pub(super) fn replay_roster(given: bool) -> c::ReadResult {
+    use c::HeldRole::{Member, Owner};
+    let rows = if given { &[(1, Owner), (9, Member), (12, Owner)] } else { ROSTER };
+    c::ReadResult::Value(c::ReadValue::Project(Box::new(roster(rows))))
 }
 
 fn member(party: u64, role: c::HeldRole) -> c::ProjectMember {
@@ -206,7 +213,7 @@ fn project_role_help_names_the_key_role_words_and_whole_roster() {
     let call = f::call(&["help", "project", "role"]);
     assert_eq!(crate::help::selection(&call), Some(crate::help::Selection::Tool(rows::PROJECT_ROLE_AT)));
     let help = f::help(Some(rows::PROJECT_ROLE_AT));
-    assert!(help.starts_with(b"project role PROJECT PARTY ROLE --key KEY\n"));
+    assert!(help.starts_with(b"project role PROJECT PARTY owner|maintainer|member|observer --key KEY\n"));
     for phrase in [
         b"one of owner, maintainer, member or observer".as_slice(),
         b"Reads the roster as project show does and sends it whole",

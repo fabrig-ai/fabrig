@@ -399,7 +399,7 @@ fn live_task_refusals_round_trip_the_client_wire() {
 }
 
 #[test]
-fn a_roster_refusal_carries_the_party_through_client_v45() {
+fn a_roster_refusal_carries_the_party_through_the_client_wire() {
     use jig_client_domain::contract as c;
     const PARTY: u64 = 0x0123_4567_89ab_cdef;
     let refusal = w::Refusal::NotAPerson(w::RefusalNotAPerson { party: PARTY });

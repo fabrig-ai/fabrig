@@ -57,7 +57,7 @@ fn refusal_positions_keep_the_people_v17_bytes() {
 }
 
 #[test]
-fn a_roster_refusal_keeps_its_party_in_people_v17() {
+fn a_roster_refusal_keeps_its_party_in_the_people_store() {
     use domain::{ApplicationScope::Project, Holding, Outcome, PartyIntent, Refusal, Role, Stored};
 
     const PARTY: u64 = 0x0123_4567_89ab_cdef;

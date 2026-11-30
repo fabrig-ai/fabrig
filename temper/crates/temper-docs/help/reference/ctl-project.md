@@ -70,10 +70,10 @@ Only an owner deletes a project, a fresh store's default project among them. Liv
 ## project role
 
 ```
-project role PROJECT PARTY ROLE --key KEY
+project role PROJECT PARTY owner|maintainer|member|observer --key KEY
   PROJECT (project): a project's name or number; required. The project, by name or number
   PARTY (party): a number; required. The party's number as project show prints it
-  ROLE (role): one of owner, maintainer, member or observer; required. The role to give
+  owner|maintainer|member|observer (role): one of owner, maintainer, member or observer; required. The role to give
 Give a person a role in a project, owner included
 Prints: `party N: ROLE in project P`, even if the party held that role already
 --json: the record roles_set.

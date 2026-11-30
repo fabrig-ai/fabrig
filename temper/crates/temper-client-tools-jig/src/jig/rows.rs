@@ -1610,7 +1610,7 @@ pub const PROJECT_ROLE: Tool = Tool {
     forms: &[&[
         positional(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project, by name or number"),
         positional(b"party", b"PARTY", Kind::Number, Required, b"The party's number as project show prints it"),
-        positional(b"role", b"ROLE", Kind::Word { set: &[b"owner", b"maintainer", b"member", b"observer"] }, Required, b"The role to give"),
+        positional(b"role", b"owner|maintainer|member|observer", Kind::Word { set: &[b"owner", b"maintainer", b"member", b"observer"] }, Required, b"The role to give"),
     ]],
     keyed: Keyed::Required,
     area: 1,

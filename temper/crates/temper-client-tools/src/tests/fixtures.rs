@@ -255,6 +255,8 @@ pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     &["forge", "remove", "3"],
     &["playground", "end"],
     &["forge", "install", "3"],
+    super::forge_link::KEEP,
+    super::forge_link::START,
     &["forge", "repositories", "3"],
     &["change", "show", "2"],
     &["account", "export", "43", "record"],
