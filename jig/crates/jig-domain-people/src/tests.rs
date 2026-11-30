@@ -973,7 +973,10 @@ fn pending_duplicates_share_one_route_and_reserve_answer_room() {
     let routed = test.request(10, 1, ask(1));
     let token = route(&routed);
     assert_eq!(test.request(10, 1, ask(1)).len(), 0);
-    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Again(Again::Busy));
+    assert_eq!(
+        reply(&test.request(10, 1, ask(1))),
+        Reply::Again(Again::TableFull(TableFull { table: FullTable::Waiters, figure: LIMITS.waiters }))
+    );
     assert_eq!(reply(&test.request(10, 2, ask(1))), Reply::Again(Again::Full { held: 1, room_at: Wall::EPOCH }));
     assert_eq!(reply(&test.request(10, 1, ask(2))), Reply::Refused(Refusal::KeyConflict));
     let completed =

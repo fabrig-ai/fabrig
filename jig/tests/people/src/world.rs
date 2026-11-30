@@ -9,8 +9,9 @@ mod ended;
 use crate::fixtures::{OWNER, OWNER_RELOGIN, PROJECT, SECOND, SECOND_SIGN_IN, SIGN_IN};
 use crate::referee::{People, RouteKind, Seen, Stimulus};
 use jig_domain_people::{
-    self as people, Again, Domain, Entry, Event, Holding, Identity, IdentityKey, InitialOwner, Key, Lack, Limits,
-    Outcome, PartyIntent, ProposalChoice, ProposalDecision, Refusal, Reply, Request, RequestKey, Role, Seed, Stored,
+    self as people, Again, Domain, Entry, Event, FullTable, Holding, Identity, IdentityKey, InitialOwner, Key, Lack,
+    Limits, Outcome, PartyIntent, ProposalChoice, ProposalDecision, Refusal, Reply, Request, RequestKey, Role, Seed,
+    Stored, TableFull,
 };
 use skein_lib::{Duration, Env, Queue, ReplyTo, Rng, Time, Token, Wall};
 use skein_world::domain::{Referee, Trace};
@@ -1414,13 +1415,17 @@ impl World {
         assert_eq!(self.reply(conflict), Some(Reply::Refused(Refusal::KeyConflict)));
         self.ending("conflict");
         self.defer_routes(true);
+        let waiters = self.settings.limits.waiters;
         let mut waiting = Vec::new();
-        for _ in 0..self.settings.limits.waiters {
+        for _ in 0..waiters {
             waiting.push(self.ask(SIGN_IN, [7; 16], b"pending"));
         }
         let overflow = self.ask(SIGN_IN, [7; 16], b"pending");
         self.commit_all();
-        assert_eq!(self.reply(overflow), Some(Reply::Again(Again::Busy)));
+        assert_eq!(
+            self.reply(overflow),
+            Some(Reply::Again(Again::TableFull(TableFull { table: FullTable::Waiters, figure: waiters })))
+        );
         self.ending("waiter busy");
         self.decide_deferred();
         self.commit_all();
