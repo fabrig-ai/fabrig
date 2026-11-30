@@ -48,17 +48,20 @@ pub struct Object {
     pub message: Box<[u8]>,
     pub author: Option<Signature>,
     pub committer: Option<Signature>,
+    pub time: u64,
 }
 
-/// Names `object` in the store, or refuses it when the store is full.
-pub(crate) fn store(domain: &mut Domain, object: Object) -> Result<u64, Error> {
-    if domain.commits.len() >= domain.commits.capacity() {
-        return Err(Error::Full);
+impl Domain {
+    /// Names `object` in the store, or refuses it when the store is full.
+    pub(crate) fn store(&mut self, object: Object) -> Result<u64, Error> {
+        if self.commits.len() >= self.commits.capacity() {
+            return Err(Error::Full);
+        }
+        let commit = self.made.checked_add(1).expect("names do not run out");
+        self.commits.insert(commit, object).expect("checked for room above");
+        self.made = commit;
+        Ok(commit)
     }
-    let commit = domain.made.checked_add(1).expect("names do not run out");
-    domain.commits.insert(commit, object).expect("checked for room above");
-    domain.made = commit;
-    Ok(commit)
 }
 
 /// The tree `files` describe, or why it is past the limits.
@@ -212,6 +215,7 @@ pub(crate) fn serve(
             repository.require(user, Permission::Read)?;
             let found = match want {
                 Want::Branch(branch) => repository.branches.get(&*branch).copied().ok_or(What::Branch),
+                Want::Ref(reference) => repository.refs.get(&*reference).copied().ok_or(What::Commit),
                 Want::Commit(commit) => {
                     if repository.has.contains(&commit) {
                         Ok(commit)
@@ -226,13 +230,25 @@ pub(crate) fn serve(
                 Err(what) => Err(Error::Missing(what)),
             }
         }
-        Git::Push { branch, commit, expected } => push(domain, env, id, user, &branch, commit, expected),
+        Git::Push { branch, commit, expected } => {
+            push(domain, env, id, user, &branch, commit, Update::FastForward(expected))
+        }
+        Git::PushWithLease { branch, commit, expected } => {
+            push(domain, env, id, user, &branch, commit, Update::WithLease(expected))
+        }
         Git::Create { branch, commit } => create(domain, env, id, user, &branch, commit),
         Git::PushNew { branch, commit } => push_new(domain, env, id, user, &branch, commit),
+        Git::PushRef { reference, commit, expected } => push_ref(domain, env, id, user, reference, commit, expected),
     }
 }
 
-/// Moves `branch` to `commit` as a fast-forward, or creates it.
+#[derive(Clone, Copy)]
+enum Update {
+    FastForward(Option<u64>),
+    WithLease(u64),
+}
+
+/// Moves `branch` to `commit`, subject to policy and the update's lease.
 fn push(
     domain: &mut Domain,
     env: &Env<Config>,
@@ -240,7 +256,7 @@ fn push(
     user: u64,
     branch: &[u8],
     commit: u64,
-    expected: Option<u64>,
+    update: Update,
 ) -> Result<Answer, Error> {
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     repository.require(user, Permission::Write)?;
@@ -255,6 +271,10 @@ fn push(
         return Err(Error::Missing(What::Commit));
     }
     let tip = repository.branches.get(branch).copied();
+    let expected = match update {
+        Update::FastForward(expected) => expected,
+        Update::WithLease(expected) => Some(expected),
+    };
     if let Some(expected) = expected
         && tip != Some(expected)
     {
@@ -268,7 +288,9 @@ fn push(
     }
     match tip {
         Some(tip) => {
-            if !is_ancestor(domain, tip, commit) {
+            if let Update::FastForward(_) = update
+                && !is_ancestor(domain, tip, commit)
+            {
                 let observation = Observation::Rejected {
                     repository: copy_of(&repository.name),
                     branch: copy_of(branch),
@@ -288,6 +310,53 @@ fn push(
             }
         }
     }
+    upload(domain, id, commit);
+    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
+    repository.branches.insert(copy_of(branch), commit).expect("checked for room above");
+    moved(domain, env, id, branch, tip, commit, user);
+    Ok(Answer::Pushed(Pushed::Pushed))
+}
+
+/// A non-branch ref is written only under its exact lease, and writing it
+/// transfers objects without running the branch's move effects.
+fn push_ref(
+    domain: &mut Domain,
+    env: &Env<Config>,
+    id: Id<Repository>,
+    user: u64,
+    reference: Box<[u8]>,
+    commit: u64,
+    expected: Option<u64>,
+) -> Result<Answer, Error> {
+    let repository = domain.repositories.get(id).expect("a repository of the forge");
+    repository.require(user, Permission::Write)?;
+    fits(&reference, env.limits.limits.name_bytes)?;
+    if repository.refusing || !other_ref(&reference) {
+        return Err(Error::Refused);
+    }
+    if repository.refs.get(reference.as_ref()).copied() != expected {
+        return Err(Error::Stale);
+    }
+    if !domain.commits.contains_key(&commit) {
+        return Err(Error::Missing(What::Commit));
+    }
+    if expected.is_none() && repository.refs.len() == repository.refs.capacity() {
+        return Err(Error::Full);
+    }
+    upload(domain, id, commit);
+    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
+    repository.refs.insert(reference, commit).expect("an existing ref or room for a new one");
+    Ok(Answer::Pushed(Pushed::Pushed))
+}
+
+pub(crate) fn other_ref(reference: &[u8]) -> bool {
+    reference.starts_with(b"refs/")
+        && reference.len() > b"refs/".len()
+        && !reference.starts_with(b"refs/heads/")
+        && !reference.starts_with(b"refs/tags/")
+}
+
+fn upload(domain: &mut Domain, id: Id<Repository>, commit: u64) {
     // The repository takes the commit and those before it it lacks.
     let mut next = Some(commit);
     for _ in 0..=domain.commits.len() {
@@ -307,10 +376,6 @@ fn push(
             break;
         }
     }
-    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
-    repository.branches.insert(copy_of(branch), commit).expect("checked for room above");
-    moved(domain, env, id, branch, tip, commit, user);
-    Ok(Answer::Pushed(Pushed::Pushed))
 }
 
 /// Creates `branch` at `commit`, only where none is.
@@ -462,7 +527,7 @@ fn push_new(
         return Ok(Answer::PushNew { existing: Some(*head) });
     }
     // No domain call interleaves the empty-lease check and this upload.
-    let Answer::Pushed(Pushed::Pushed) = push(domain, env, id, user, branch, commit, None)? else {
+    let Answer::Pushed(Pushed::Pushed) = push(domain, env, id, user, branch, commit, Update::FastForward(None))? else {
         unreachable!("an absent branch accepts its store commit")
     };
     Ok(Answer::PushNew { existing: None })

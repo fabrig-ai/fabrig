@@ -123,6 +123,23 @@ fn phone_home_size_is_muted_without_chip_ground_or_files() {
 }
 
 #[test]
+fn phone_project_home_puts_text_above_the_glyph_age_and_act() {
+    let css = include_str!("../../temper.css");
+    let (_, phone) = css.split_once("/* ==== ui: phone ==== */").expect("phone section");
+    let (_, phone) = phone.split_once("@media (max-width: 760px) {").expect("phone width");
+    let (phone, _) = phone.split_once("\n}").expect("phone declarations");
+    for declaration in [
+        "grid-template-areas: \"text text text\" \"glyph age act\";",
+        ".temper-home-line > details { grid-area: text; }",
+        ".temper-home-line > .temper-home-line-glyph { grid-area: glyph;",
+        ".temper-home-line > .temper-home-line-age { grid-area: age;",
+        ".temper-home-line > :is(button, a) { grid-area: act; justify-self: end; min-height: 40px; }",
+    ] {
+        assert!(phone.contains(declaration), "missing phone rule: {declaration}");
+    }
+}
+
+#[test]
 fn phone_group_keeps_recommended_act_but_hides_rows_context_and_reason() {
     let css = include_str!("../../temper.css");
     let (_, phone) = css.split_once("/* ==== ui: phone ==== */").expect("phone area");

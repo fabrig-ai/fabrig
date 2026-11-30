@@ -26,6 +26,7 @@ mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
 pub(crate) mod copy_branch;
+
 pub(crate) mod copy_repair;
 #[cfg(test)]
 mod frozen;
@@ -339,6 +340,10 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    pub(crate) documents: Map<u64, crate::Documents>,
+    // One payload per unsettled correction, bounded by the ledger's admission.
+    pending_documents_changes: Map<(u64, u64), crate::DocumentsChange>,
+    pending_offer_documents: Map<(Name, u64), skein_forge::api::Commit>,
     copy_idle_at: Option<skein_lib::Wall>,
     copy_idle_candidates: Queue<u64>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
@@ -389,6 +394,8 @@ pub struct Domain {
     pub(crate) sequence: u64,
     pub(crate) closing: crate::closer::State,
     pub(crate) changes: Map<u64, ChangeRow>,
+    /// Last saved held or repairing step; callers can update the change row before saving.
+    pub(crate) change_steps: Map<u64, crate::parts::ChangeFact>,
     task_holds: Map<u64, TaskHold>,
     /// The cold part last put, also held while restart collects the two parts.
     pub(crate) change_cold: Map<u64, crate::ChangeCold>,
@@ -1210,6 +1217,9 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
+            documents: Map::with_capacity(l.tasks),
+            pending_documents_changes: Map::uncapped(),
+            pending_offer_documents: Map::uncapped(),
             copy_idle_at: None,
             copy_idle_candidates: Queue::uncapped(),
             subscriptions: Map::with_capacity(l.subscriptions),
@@ -1260,6 +1270,7 @@ impl Domain {
             sequence: 0,
             closing: crate::closer::State::new(l.tasks),
             changes: Map::with_capacity(l.changes),
+            change_steps: Map::with_capacity(l.changes),
             task_holds: Map::with_capacity(l.changes),
             change_cold: Map::with_capacity(l.changes),
             change_hot: Map::with_capacity(l.changes),
@@ -1385,6 +1396,7 @@ impl Domain {
         self.change_due.raise(limits.changes.checked_add(limits.tasks).expect("checked task capacity"));
         self.closing.raise(limits.tasks, limits.repositories);
         self.goal_plans.raise(limits.tasks);
+        self.documents.raise(limits.tasks);
         self.holds.raise(limits.holds);
         self.lost.raise(limits.holds);
         self.makings.raise(limits.holds);
@@ -2545,6 +2557,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 crate::BriefSource::Document => env.limits.client.answer_bytes,
                 crate::BriefSource::Ci { .. } => env.limits.client.answer_bytes.min(ci_budget / 5).max(1),
                 crate::BriefSource::Home { .. }
+                | crate::BriefSource::Documents { .. }
                 | crate::BriefSource::Exits { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
@@ -2604,6 +2617,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::Unnamed { task } => {
+            if writes::documents::erase(d, task, out) {
+                release::first_write(d);
+            }
             if crate::goal_plan::erase(d, task, out) {
                 release::first_write(d);
             }
@@ -2627,6 +2643,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::CopyAssigned { task, turn } => copy_branch::assigned(d, task, turn, out),
         Event::CopyAnswered { task, attempt, work } => copy_branch::answered(d, env, task, attempt, *work, out),
+        Event::DocumentsAnswered { name, task, attempt, outcome } => {
+            d.documents_answered(env.wall, &name, crate::Sender::Attempt { task, attempt }, outcome, out);
+        }
         Event::Answered { task, attempt, pushed } => answered(d, env, task, attempt, &pushed, out),
         Event::Finished { task, attempt, lost } => d.finished(task, attempt, lost, out),
         Event::Lost { task, attempt } => lost(d, env, task, attempt, out),
@@ -7224,6 +7243,15 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
     let mut reviewed = false;
     for _ in 0_u32..16 {
         if !reviewed && reads_approvals(&row) && !d.panel_approvals(&row).is_empty() {
+            // The root judges a merge against the reviews from this step.
+            // An update does not have that fence: wait for the review judgement
+            // before taking a turn that would replace the head under review.
+            if facts.contains_base == change::Status::Failed
+                && let change::State::Queued { head, .. } = row.change.state
+            {
+                let heard_head = if let Some(kept) = d.review_facts.get(&row.task) { kept.head } else { None };
+                facts.first &= heard_head == Some(head);
+            }
             emit(
                 out,
                 Request::Reviewed {
@@ -9168,6 +9196,7 @@ fn settle_effects(
         emit(out, Request::Up(jig::Up::Effects(jig::effects::Up::Closed { task })));
         return;
     }
+    crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
     if ending == ReleaseEnding::Cancelled || d.landing.rows.contains_key(&task) {
@@ -9282,6 +9311,7 @@ fn release(
     row.failed = false;
     d.releases.insert(task, row.clone()).expect("release capacity checked");
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Release(row) });
+    crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
     if advanced {
@@ -10590,7 +10620,8 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => None,
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => None,
     };
     if let Some(problem) = admission::subscription_problem(d, &env.limits, &subscription) {
         match problem.failure {
@@ -10609,7 +10640,8 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => false,
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => false,
     };
     let tasks = subscription.goal_tasks.clone();
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Subscription(subscription) });
@@ -10642,7 +10674,11 @@ fn unsubscribe(d: &mut Domain, env: &Env<Limits>, task: u64, topic: Topic, out: 
                 }
             }
             Topic::Landings { .. } => crate::tiers::watch(d, env, out),
-            Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {}
+            Topic::Pull { .. }
+            | Topic::Participation { .. }
+            | Topic::Findings { .. }
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
 }
@@ -10698,7 +10734,8 @@ fn ci_hint(d: &mut Domain, env: &Env<Limits>, hint: &skein_forge::api::Hint, out
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     if subscribed {
@@ -11070,7 +11107,8 @@ fn landing_read(
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => {
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => {
             unreachable!("landing comparison belongs to a landing")
         }
     }
@@ -11257,7 +11295,7 @@ pub(crate) fn classify(d: &Domain, subscription: &Subscriber, news: &News) -> Cl
             }
         }
         News::Copy { class, .. } => *class,
-        News::Ci { .. } | News::Changed { .. } | News::Red(_) => Class::Wakes,
+        News::Ci { .. } | News::Changed { .. } | News::Red(_) | News::Documents { .. } => Class::Wakes,
     }
 }
 
@@ -11607,7 +11645,18 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::PersonBrief(row) => {
             d.person_briefs.insert((row.party, row.project), row).expect("restored person brief room checked");
         }
-        Stored::GoalPlan(row) => d.goal_plans.restore(row),
+        Stored::KeptDocuments(row) => d.goal_plans.restore(row),
+        Stored::Documents(row) => {
+            d.documents.insert(row.work, row).expect("bounded documents on restore");
+        }
+        Stored::PendingOfferDocuments(row) => {
+            d.pending_offer_documents.insert((row.name, row.order), row.commit).expect("one commit per admitted offer");
+        }
+        Stored::PendingDocumentsChange(row) => {
+            d.pending_documents_changes
+                .insert((row.work, row.order), row.change)
+                .expect("one change per admitted write");
+        }
         Stored::DotTemperRevision(row) => {
             d.temper_revisions.rows.insert(row.project, row).expect("restored revision room checked");
         }
@@ -11692,6 +11741,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             d.change_cold.insert(row.task, cold).expect("restored change room checked");
             // Volatile waits are rebuilt by stepping every restored change (domain/forge/effects.md, 2).
             d.change_due.insert(row.task, env.wall).expect("a wake per restored change");
+            d.remember_change_step(&row);
             d.changes.insert(row.task, *row).expect("restored change within limits");
         }
         Stored::Issue(row) => {
@@ -11733,7 +11783,8 @@ pub(super) fn restored(
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     d.rebuild_settings();
@@ -11820,7 +11871,8 @@ fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     let mut changes = List::with_capacity(env.limits.changes);
@@ -11993,7 +12045,7 @@ pub(crate) fn erase_removed_repositories(
         }
         for ((_, topic), _) in &d.subscriptions {
             let provider = match topic {
-                Topic::Findings { .. } | Topic::Copy { .. } => continue,
+                Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => continue,
                 Topic::Landings { repository, .. }
                 | Topic::Ci { repository, .. }
                 | Topic::Pull { repository, .. }
@@ -12204,8 +12256,27 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
     d.changes.get_mut(&row.task).expect("saved change is retained").ci = row.ci;
 }
 
-/// Remember the cold part last put: callers may already have replaced the in-memory row.
-pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, mut row: ChangeRow) {
+impl Domain {
+    pub(crate) fn remember_change_step(&mut self, row: &ChangeRow) -> bool {
+        let step = crate::parts::change_step(&row.change);
+        if self.change_steps.get(&row.task).copied() == step {
+            return false;
+        }
+        if let Some(step) = step {
+            self.change_steps.insert(row.task, step).expect("one saved step per change");
+        } else {
+            self.change_steps.remove(&row.task);
+        }
+        true
+    }
+}
+
+pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, row: ChangeRow) {
+    save_change_parts_marking(d, out, row, false);
+}
+
+/// Remember the parts last put: callers may already have replaced the in-memory row.
+fn save_change_parts_marking(d: &mut Domain, out: &mut Queue<Request>, mut row: ChangeRow, changes_marked: bool) {
     if row.settling && crate::settling::settling_head(d.landing_of(row.task), &row).is_none() {
         row.settling = false;
         d.changes.get_mut(&row.task).expect("saved change").settling = false;
@@ -12230,12 +12301,20 @@ pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, mut ro
         row.behind_wait = None;
         d.changes.get_mut(&row.task).expect("saved change").behind_wait = None;
     }
+    let changes = if d.remember_change_step(&row) && !changes_marked {
+        crate::views::changes_mark(d, row.repository)
+    } else {
+        None
+    };
     let (cold, hot) = row.split();
     if d.change_cold.get(&cold.task) != Some(&cold) {
         d.change_cold.insert(cold.task, cold.clone()).expect("one cold part per change");
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::ChangeCold(Box::new(cold)) });
     }
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::ChangeHot(Box::new(hot)) });
+    if let Some([subject, _]) = changes {
+        emit(out, Request::Marked { tasks: Box::new([subject]) });
+    }
 }
 
 /// Every saved record invalidates its own panel (domain/forge/change/panel.md, 1).
@@ -12254,19 +12333,23 @@ pub(crate) fn save_change(d: &mut Domain, out: &mut Queue<Request>, mut row: Cha
         tasks.push(landing).expect("member landing subject");
     }
     // A retained ready time keeps the queue fresh after a member leaves.
-    if (row.change.owns_turn
+    let changes = if row.change.owns_turn
         || row.change.ready_since.is_some()
         || crate::panel::ready(&row).is_some()
         || (row.change.way == change::Way::Turn && crate::landing::ready_state(&row.change.state))
-        || row.base_repair)
-        && let Some(subject) = crate::views::changes_mark(d, row.repository)
+        || row.base_repair
     {
-        for subject in subject {
-            tasks.push(subject).expect("project changes and status subjects");
+        crate::views::changes_mark(d, row.repository)
+    } else {
+        None
+    };
+    if let Some(subjects) = changes {
+        for subject in subjects {
+            tasks.push(subject).expect("project changes and approvals subjects");
         }
     }
     let tasks = tasks.into_boxed();
-    save_change_parts(d, out, row);
+    save_change_parts_marking(d, out, row, changes.is_some());
     emit(out, Request::Marked { tasks });
 }
 
@@ -12359,7 +12442,7 @@ fn save_queue_panel(
         }
     }
     retain_terminal_ci(d, &mut row);
-    save_change_parts(d, out, row);
+    save_change_parts_marking(d, out, row, true);
     emit(out, Request::Marked { tasks: tasks.into_boxed() });
 }
 
@@ -12473,7 +12556,7 @@ impl Domain {
             RecordKind::Subscription => {
                 for (key, _) in &self.subscriptions {
                     let repository = match &key.1 {
-                        Topic::Findings { .. } | Topic::Copy { .. } => {
+                        Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => {
                             if need.task(key.0, None) {
                                 return Key::Subscription { task: key.0, topic: key.1.clone() };
                             }
@@ -12673,10 +12756,17 @@ impl Domain {
                     }
                 }
             }
-            RecordKind::GoalPlan => {
+            RecordKind::KeptDocuments => {
                 for (_, row) in &self.goal_plans.rows {
-                    if need.repository(row.repository) || need.task(row.goal, None) {
-                        return Key::GoalPlan { goal: row.goal };
+                    if need.repository(row.repository) {
+                        return Key::KeptDocuments { work: row.work };
+                    }
+                }
+            }
+            RecordKind::Documents => {
+                for (_, row) in &self.documents {
+                    if need.repository(row.repository) {
+                        return Key::Documents { work: row.work };
                     }
                 }
             }

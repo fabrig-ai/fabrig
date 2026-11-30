@@ -287,53 +287,43 @@ fn a_tracked_task_naming_its_own_goal_branch_holds_g_in_the_home() {
     assert!(reported, "the goal's resource report makes its kind-1 hold refuse");
 }
 
-#[test]
-fn an_untracked_task_naming_its_own_goal_branch_is_refused_naming_the_symbol() {
+fn assert_goal_symbol_refused(project: u32, executor: super::tasks::Executor, tracked: bool, symbol: u16) {
     let (mut domain, env) = two_forges();
     assert_eq!(
-        goal_symbol_holdings(
-            &mut domain,
-            &env,
-            GOAL_PROJECT,
-            super::tasks::Executor::Agent { charter: 1 },
-            false,
-            super::GOAL_BRANCH_SYMBOL
-        ),
-        Err(Some(jig_domain_core::HoldingsRefusal::Symbol { symbol: super::GOAL_BRANCH_SYMBOL }))
+        goal_symbol_holdings(&mut domain, &env, project, executor, tracked, symbol,),
+        Err(Some(jig_domain_core::HoldingsRefusal::Symbol { symbol }))
+    );
+}
+
+#[test]
+fn an_untracked_task_naming_its_own_goal_branch_is_refused_naming_the_symbol() {
+    assert_goal_symbol_refused(
+        GOAL_PROJECT,
+        super::tasks::Executor::Agent { charter: 1 },
+        false,
+        super::GOAL_BRANCH_SYMBOL,
     );
 }
 
 #[test]
 fn an_unknown_forge_symbol_is_refused_naming_it() {
     const UNKNOWN_SYMBOL: u16 = 99;
-    let (mut domain, env) = two_forges();
-    assert_eq!(
-        goal_symbol_holdings(
-            &mut domain,
-            &env,
-            GOAL_PROJECT,
-            super::tasks::Executor::Person(super::tasks::PersonAddress::Person(1)),
-            true,
-            UNKNOWN_SYMBOL
-        ),
-        Err(Some(jig_domain_core::HoldingsRefusal::Symbol { symbol: UNKNOWN_SYMBOL }))
+    assert_goal_symbol_refused(
+        GOAL_PROJECT,
+        super::tasks::Executor::Person(super::tasks::PersonAddress::Person(1)),
+        true,
+        UNKNOWN_SYMBOL,
     );
 }
 
 #[test]
 fn a_symbol_on_a_project_without_a_home_is_refused() {
     const PROJECT_WITHOUT_HOME: u32 = 6;
-    let (mut domain, env) = two_forges();
-    assert_eq!(
-        goal_symbol_holdings(
-            &mut domain,
-            &env,
-            PROJECT_WITHOUT_HOME,
-            super::tasks::Executor::Agent { charter: 1 },
-            true,
-            super::GOAL_BRANCH_SYMBOL
-        ),
-        Err(Some(jig_domain_core::HoldingsRefusal::Symbol { symbol: super::GOAL_BRANCH_SYMBOL }))
+    assert_goal_symbol_refused(
+        PROJECT_WITHOUT_HOME,
+        super::tasks::Executor::Agent { charter: 1 },
+        true,
+        super::GOAL_BRANCH_SYMBOL,
     );
 }
 
@@ -1018,7 +1008,7 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         panic!("parked answer")
     };
     let (_, part) = ended.part.expect("pushed heads wait for Left");
-    assert!(crate::link::left(&mut domain, 41, 1, part).is_none());
+    assert!(crate::link::left(&mut domain, &env, 41, 1, part).is_none());
     assert!(domain.answer_parts.is_empty());
     // The core's terminal acknowledgement asks Lost for parked and ended answers alike.
     let connector = domain.config.forge_connector;
@@ -1974,6 +1964,79 @@ fn a_forge_save_marks_the_changes_piece_when_repair_starts_or_clears() {
 }
 
 #[test]
+fn a_forge_hold_save_and_clear_mark_the_changes_chat() {
+    use super::{Decision, Work, forge, forge_change as change, tasks};
+    use crate::tests::resume_fixture as fixture;
+    use jig_domain_contract::parts;
+    use jig_domain_core as core;
+    use skein_lib::Queue;
+
+    const CHANGE: u64 = 3;
+    let (source, _, chat) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+    let source = &source.engine.core().tasks;
+    let mut chat = source.task(chat).expect("live chat").clone();
+    let ledger = *source.funding(chat.funder).expect("fixture period");
+    let mut child = chat.clone();
+    child.number = CHANGE;
+    child.executor = tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE };
+    child.requester = tasks::Party::Task(chat.number);
+    child.depth = 1;
+    chat.delegates = Box::new([CHANGE]);
+    let mut config = fixture::config(7);
+    config.core.defaults.templates = jig_test_profile::fixtures::templates();
+    let (mut domain, env) = fixture::root_with_records(
+        config,
+        &fixture::limits(),
+        &[
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(ledger))),
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(chat.clone())))),
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
+        ],
+    );
+    let mut row = task_change_row(CHANGE, None);
+    let mut repository = adopted(1);
+    repository.project = chat.project;
+    row.repository = repository.provider;
+    domain.forge.restore_begin(env.wall);
+    restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row.clone())));
+    let mut out = Queue::uncapped();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let chat_number = chat.number;
+    let mut save = |domain: &mut super::Domain, state| {
+        row.change.state = state;
+        let (_, hot) = row.clone().split();
+        out.push(forge::Request::Save {
+            record: forge::Stored::ChangeHot(Box::new(hot)),
+            release: None,
+            read_afresh: None,
+        });
+        super::outputs(domain, &env, &mut decision, &mut out);
+        let Some(Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks }))) = domain.work.pop()
+        else {
+            panic!("a forge hold transition marks the change and its chat")
+        };
+        assert_eq!(connector, domain.config.forge_connector);
+        assert_eq!(tasks.as_slice(), &[chat_number, CHANGE]);
+        assert!(domain.work.is_empty());
+    };
+    save(
+        &mut domain,
+        change::State::Held {
+            hold: change::Hold::new(change::Cause::Repairs, env.wall),
+            was: Box::new(change::State::Producing { requested: false }),
+        },
+    );
+    // The terminal save can arrive after jig has taken the change out of the live tree.
+    reset_tasks_for_restore(&mut domain, &env, 7);
+    chat.delegates = Box::new([]);
+    task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(chat)) });
+    assert!(domain.engine.core().tasks.task(chat_number).is_some());
+    assert!(domain.engine.core().tasks.task(CHANGE).is_none());
+    save(&mut domain, change::State::Producing { requested: false });
+}
+
+#[test]
 fn an_ended_changes_pull_wake_names_nothing() {
     use super::{Decision, Work, forge};
     // Its release unnamed it: the change row stays, its names row does not.
@@ -2859,6 +2922,13 @@ fn a_change_made_with_parameter_14_keeps_its_route() {
     }
 }
 
+fn account_hold(why: super::tasks::Hold, words: &[u8]) -> super::StepEnd {
+    super::StepEnd::HoldFrom {
+        why,
+        source: Box::new(super::tasks::HoldSource::Account { connector: 0, entry: None, words: words.into() }),
+    }
+}
+
 #[test]
 fn branch_moved_and_stalled_holds_keep_the_heads_and_wait_in_their_accounts() {
     use super::{forge_change as change, tasks};
@@ -2925,13 +2995,7 @@ fn branch_moved_and_stalled_holds_keep_the_heads_and_wait_in_their_accounts() {
         env.limits.forge.change_policy.stall = skein_lib::Duration::from_secs(1800);
         let decision = super::change_hold_step(&domain, &env, 7, why, None);
         let category = if why == change::Cause::BranchMoved { tasks::Hold::Drift } else { tasks::Hold::Stalled };
-        assert_eq!(
-            decision.end,
-            super::StepEnd::HoldFrom {
-                why: category,
-                source: Box::new(tasks::HoldSource::Account { connector: 0, entry: None, words: words.into() }),
-            }
-        );
+        assert_eq!(decision.end, account_hold(category, words));
     }
 }
 
@@ -2983,13 +3047,7 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
             ..unavailable_evidence(prior, found)
         };
         let decision = super::change_hold_step(&domain, &env, 7, why, Some(&evidence));
-        assert_eq!(
-            decision.end,
-            super::StepEnd::HoldFrom {
-                why: category,
-                source: Box::new(tasks::HoldSource::Account { connector: 0, entry: None, words: words.into() }),
-            }
-        );
+        assert_eq!(decision.end, account_hold(category, words));
     }
 }
 
@@ -3151,13 +3209,7 @@ fn checking_holds_name_the_bound_the_execution_clock_reached() {
         env.limits.forge.change_policy.stall = Duration::from_secs(1800);
         env.limits.forge.change_policy.runner_wait = Duration::from_secs(14_400);
         let decision = super::hold_change_decision(&domain, &env, 7, change::Cause::Stalled, None);
-        assert_eq!(
-            decision.end,
-            super::StepEnd::HoldFrom {
-                why: tasks::Hold::Stalled,
-                source: Box::new(tasks::HoldSource::Account { connector: 0, entry: None, words: words.into() }),
-            }
-        );
+        assert_eq!(decision.end, account_hold(tasks::Hold::Stalled, words));
     }
 }
 
@@ -3183,13 +3235,7 @@ fn a_hold_past_questions_names_its_bound() {
         row.questions.open = open.into();
         let (domain, env, _) = restored_change([super::forge::Stored::Change(Box::new(row))]);
         let decision = super::hold_change_decision(&domain, &env, 7, forge_change::Cause::Questions, None);
-        assert_eq!(
-            decision.end,
-            super::StepEnd::HoldFrom {
-                why: tasks::Hold::Procedure,
-                source: Box::new(tasks::HoldSource::Account { connector: 0, entry: None, words: words.into() }),
-            }
-        );
+        assert_eq!(decision.end, account_hold(tasks::Hold::Procedure, words));
     }
 }
 
@@ -5417,6 +5463,23 @@ fn batched_change_task(number: u64, template: &super::tasks::TaskRecord, reposit
     new
 }
 
+fn wait_train_task(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
+    use super::tasks;
+    let (_, _, step) = domain.engine.core().tasks.procedure_due(task).expect("step due before settling");
+    task_event(
+        domain,
+        env,
+        tasks::Event::Procedure {
+            reads_project: false,
+            reply_to: super::super::internal(u64::MAX),
+            task,
+            step,
+            read: None,
+            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
+        },
+    );
+}
+
 fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     use super::{forge, forge_change as c, tasks};
     use skein_lib::Queue;
@@ -5471,19 +5534,7 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     }
     // These restored ready rows have already completed their procedure steps.
     for task in [7, 8] {
-        let (_, _, step) = domain.engine.core().tasks.procedure_due(task).unwrap();
-        task_event(
-            &mut domain,
-            &env,
-            tasks::Event::Procedure {
-                reads_project: false,
-                reply_to: super::super::internal(u64::MAX),
-                task,
-                step,
-                read: None,
-                decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
-            },
-        );
+        wait_train_task(&mut domain, &env, task);
     }
     turn_project(&mut domain);
     (domain, env)

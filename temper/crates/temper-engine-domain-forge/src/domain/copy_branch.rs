@@ -4,7 +4,7 @@ use crate::items::{Item, Start, branch_bytes};
 use crate::workspace::CopyCheckout;
 use crate::{
     CopyChangeView, CopyDue, CopyLanding, CopyOffer, CopyOfferState, CopyOfferView, CopyPush, CopyRecord, CopyRepair,
-    CopySave, CopySaveOutcome, CopySaveView, CopyState, CopyTurn, CopyView, CopyWork, CopyWrite, Sender, What, Writer,
+    CopySave, CopyState, CopyTurn, CopyView, CopyWork, CopyWrite, Sender, What, Writer,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -44,7 +44,7 @@ impl Domain {
             head: row.copy_head,
             base: row.base,
             saved: match &row.saved {
-                Some(save) => Some(saved_view(save)),
+                Some(save) => Some(save.view()),
                 None => None,
             },
             conflicts: row.conflicts.clone(),
@@ -95,13 +95,13 @@ impl Domain {
         self.copy_idle_candidates.pop()
     }
 
-    /// The four newest asks. The caller persists this with the task's hold.
-    pub fn keep_copy_ask(&mut self, task: u64, revision: u64) -> Option<Stored> {
-        let row = self.copies.get_mut(&task)?;
+    /// Keep the newest four asks with the task's hold.
+    pub fn keep_copy_ask(&mut self, task: u64, revision: u64, out: &mut Queue<Request>) -> bool {
+        let Some(row) = self.copies.get_mut(&task) else { return false };
         if let Some(&last) = row.asks.last()
             && last >= revision
         {
-            return None;
+            return false;
         }
         let mut asks = List::with_capacity(4);
         let skip = row.asks.len().saturating_sub(3);
@@ -110,7 +110,8 @@ impl Domain {
         }
         asks.push(revision).expect("room for the new ask");
         row.asks = asks.into_boxed();
-        Some(Stored::Copy(Box::new(row.clone())))
+        save(row, out);
+        true
     }
 
     /// Neither a partly made pair nor a pair still being taken can start a run.
@@ -131,19 +132,6 @@ impl Domain {
     }
 }
 
-fn saved_view(save: &CopySave) -> CopySaveView {
-    let outcome = match save.outcome {
-        CopyLanding::Conflicted { .. } => CopySaveOutcome::Conflicted,
-        CopyLanding::Explained(_) => CopySaveOutcome::Explained,
-        CopyLanding::Landed { .. } => CopySaveOutcome::Landed,
-        CopyLanding::Moved => CopySaveOutcome::Moved,
-        CopyLanding::Failed => CopySaveOutcome::Failed,
-        CopyLanding::Refused => CopySaveOutcome::Refused,
-        CopyLanding::Unchanged => CopySaveOutcome::Unchanged,
-    };
-    CopySaveView { at: save.at, outcome }
-}
-
 fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
     let title = bytes::utf8_replaced(&offer.title);
     let mut end = title.len();
@@ -162,6 +150,7 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
     CopyOfferView {
         number: offer.number,
         commit: offer.commit,
+        documents: offer.documents,
         title: bytes::copy_of(title.get(..end).expect("title's character boundary")),
         saves_after,
         prompt: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },
@@ -208,6 +197,7 @@ pub(super) fn keep_base(
         return false;
     }
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row)) });
+    marked(task, out);
     true
 }
 
@@ -248,6 +238,7 @@ pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Q
             super::copy_repair::surrender(d, env, linked.task, task, out);
         }
         emit(out, Request::Erase { key: Key::Copy(task) });
+        marked(task, out);
     }
 }
 
@@ -314,6 +305,11 @@ impl Domain {
 
 pub(super) fn save(row: &CopyRecord, out: &mut Queue<Request>) {
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row.clone())) });
+    marked(row.task, out);
+}
+
+fn marked(task: u64, out: &mut Queue<Request>) {
+    emit(out, Request::Marked { tasks: Box::new([crate::copy_subject(task)]) });
 }
 
 /// Reuse the checked offer without writing its ref or counting another save.
@@ -571,7 +567,17 @@ fn leased(d: &Domain, name: &Name, sender: Sender, expected: Option<Commit>) -> 
 }
 
 /// Project only settled writes onto the copy record. A pending offer is consumed once.
-pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrite)]>, out: &mut Queue<Request>) {
+pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, CopyWrite)]>, out: &mut Queue<Request>) {
+    // Settle the side row even if the copy was released before readback.
+    let mut settled = List::with_capacity(u32::try_from(facts.len()).expect("bounded writes"));
+    for (order, commit, fact) in facts {
+        let documents = if let CopyWrite::Offer { .. } = &fact {
+            super::writes::take_offer_documents(d, name, order, out)
+        } else {
+            None
+        };
+        settled.push((commit, fact, documents)).expect("at most one payload per fact");
+    }
     if d.copies.is_empty() {
         return;
     }
@@ -586,11 +592,11 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
         row.offer_head = tip;
     } else {
         row.copy_head = tip;
-        if changed && facts.is_empty() {
+        if changed && settled.is_empty() {
             count_saved(row, tip);
         }
     }
-    for (commit, fact) in facts {
+    for (commit, fact, documents) in settled.into_boxed() {
         match fact {
             CopyWrite::Offer { base, facts, repairs, exit } => {
                 // Only the latest offer is retained; replacing it supersedes its number.
@@ -605,6 +611,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
                     None => (None, 0, Box::default(), None, Box::default(), None),
                 };
                 row.offer = Some(CopyOffer {
+                    documents,
                     number: row.next_offer,
                     commit,
                     base,
@@ -672,6 +679,7 @@ mod tests {
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
+            documents: None,
             number: 1,
             commit: HEAD,
             base: BASE,

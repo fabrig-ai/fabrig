@@ -1,5 +1,5 @@
 //! Look admission (temper/docs/design/domain/forge/attention.md, 2).
-use super::attention_fixture::{REPLY, act, settle, signed_in};
+use super::attention_fixture::{REPLY, act, assert_role_refused, settle, signed_in};
 use crate::{Application, Delivery, Domain, Event, Limits, PartyRequest, Request};
 use jig_domain_people as people;
 use skein_lib::{Env, ReplyTo};
@@ -10,13 +10,7 @@ fn looked(scope: people::ApplicationScope, project: u32) -> Event {
 
 fn refused(domain: &mut Domain, env: &Env<Limits>, project: u32) {
     crate::try_step(domain, env, looked(people::ApplicationScope::Project(1), project)).unwrap();
-    assert_eq!(
-        settle(domain, env).as_ref(),
-        [Request::Party(PartyRequest::Deliver(Delivery::WebReply {
-            to: ReplyTo::new(REPLY),
-            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
-        })),]
-    );
+    assert_role_refused(domain, env);
     assert!(domain.application.is_none());
 }
 #[test]

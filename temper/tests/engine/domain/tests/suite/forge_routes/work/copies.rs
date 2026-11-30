@@ -110,6 +110,7 @@ fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]
     let tag = run.workspace.repositories[0].tag;
     let commit_id = translate::commit(commit);
     let saved = wire::Saved {
+        documents: None,
         repositories: skein_lib::List::from_boxed(Box::new([wire::SavedRepository {
             tag,
             from_saved: false,
@@ -142,11 +143,13 @@ fn deliver(world: &mut World, run: &engine::Assignment, commit: u64, finish: wir
     deliver_as(world, run, commit, offer_facts(finish, None, None))
 }
 
+const DELIVERY_TITLE: &[u8] = b"The chat's edit";
+
 fn offer_facts(finish: wire::FinishHook, way: Option<&[u8]>, hook: Option<&[u8]>) -> wire::OfferFacts {
     wire::OfferFacts {
         way: way.map(Box::from),
         hook: hook.map(Box::from),
-        title: b"The chat's edit".as_slice().into(),
+        title: DELIVERY_TITLE.into(),
         body: b"Checked changes".as_slice().into(),
         finish,
     }
@@ -164,6 +167,7 @@ fn ask_offer(
     world.ask_admission(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
+            documents: None,
             tag: item.tag,
             branch: branch.into(),
             expected: Some(translate::commit(expected)),
@@ -251,6 +255,10 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
         let (task, _, _) = started(start(&mut world, START_CHAT, chat_request()), b"chat");
         let run = first_turn(&mut world, task);
         let [item] = run.workspace.repositories.as_ref() else { panic!("one home") };
+        let documents = run.workspace.documents.as_ref().expect("a chat with a copy writes its own documents");
+        assert_eq!(documents.reference.as_ref(), format!("refs/temper/temper/{task}/d{task}").as_bytes());
+        assert_eq!((documents.tag, documents.start, documents.writable), (item.tag, None, true));
+        super::super::work_documents::assert_line(&run, &super::super::work_documents::chat_line("documents"));
         assert!(item.delivers);
         assert!(item.copy.is_some() && item.landing.is_none(), "deliver to the offer, not to a goal's design");
         assert_eq!(run.charter, 17);
@@ -265,6 +273,66 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
         reply(&mut world, &run, engine::Parts::none());
         world.close();
     }
+}
+
+#[test]
+fn an_upgraded_project_starts_a_copy_chat() {
+    const CHAT: u32 = 17;
+    const START_CHAT: u8 = 181;
+    const DELEGATING_ROLES: [u32; 3] = [0, 1, 2];
+    const READER: u32 = 3;
+    let added = [
+        authority::Executor::Charter(CHAT),
+        authority::Executor::Job(forge_top::FINISH_KIND),
+        authority::Executor::Job(forge_top::HEAD_KIND),
+    ];
+    let defaults = goal_branch::stock_defaults();
+    let mut old = defaults.policies.get(&1).expect("stock policy 1").clone();
+    let delegates =
+        std::iter::once(&mut old.policy.ceiling).chain(old.policy.roles.iter_mut().map(|role| &mut role.authority));
+    for held in delegates {
+        held.delegation.kinds = held.delegation.kinds.iter().copied().filter(|kind| !added.contains(kind)).collect();
+    }
+    let mut world = adopted(unadopted_with(&defaults).with_project_policy(old));
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, START_CHAT, chat_request()), b"chat");
+    let run = first_turn(&mut world, task);
+    assert_eq!(run.charter, CHAT);
+    assert!(run.workspace.repositories[0].copy.is_some());
+
+    let upgraded = kept_policy(&world).clone();
+    let added = [
+        people::Executor::Charter(CHAT),
+        people::Executor::Job(forge_top::FINISH_KIND),
+        people::Executor::Job(forge_top::HEAD_KIND),
+    ];
+    for scope in std::iter::once(&upgraded.ceiling)
+        .chain(DELEGATING_ROLES.map(|number| &policy_role(&upgraded, number).authority))
+    {
+        for executor in &added {
+            assert!(scope.delegation.kinds.contains(executor), "missing brought executor {executor:?}");
+        }
+    }
+    assert!(policy_role(&upgraded, READER).authority.delegation.kinds.is_empty());
+    reply(&mut world, &run, engine::Parts::none());
+    world.drain_cut();
+    world.restart_same();
+    world.sign_in();
+    assert_eq!(kept_policy(&world), &upgraded);
+    world.close();
+}
+
+fn kept_policy(world: &World) -> &people::PolicyValue {
+    let key = Key::Core(core::Key::People(people::Key::Policy(PROJECT)));
+    let Some(Record::Core(core::Record::People(people::Stored::Policy { value, .. }))) = world.store.rows.get(&key)
+    else {
+        panic!("stored project policy")
+    };
+    value
+}
+
+fn policy_role(policy: &people::PolicyValue, number: u32) -> &people::PolicyRole {
+    policy.roles.iter().find(|role| role.number == number).expect("stock role")
 }
 
 #[test]
@@ -920,6 +988,108 @@ fn a_copy_survives_a_finished_turn_and_is_deleted_on_cancel() {
     world.close();
 }
 
+const COPY_WATCH: Token = Token::new(0x4e33);
+const COPY_START: u8 = 181;
+
+fn start_watched_chat() -> (World, u64) {
+    let mut world = world();
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, COPY_START, chat_request()), b"chat");
+    (world, task)
+}
+
+fn watch_copy(world: &mut World, task: u64) {
+    use temper_client_protocol_wire::{self as client, v1 as c};
+    use temper_engine_service_vocabulary::{family, forges::Forges};
+    let record = client::watching(&c::Watching { watch: c::Watch::Copy(c::CopySubject { task }) });
+    let event = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        jig_protocol_engine_clients::ToApplication::Watch {
+            watcher: COPY_WATCH,
+            sign_in: world.signed_in.expect("copy reader"),
+            family: client::FORGE,
+            version: client::CLIENT_VERSION,
+            record,
+            scope: ApplicationScope::Deployment,
+            window: core::documents::Window { rows: 1, after: None },
+        },
+        &Forges::with_capacity(0),
+        None,
+        &family::Deployment { welcome: false, owned: true, program_login: None, push: None },
+        None,
+        &c::CEILINGS,
+    )
+    .expect("copy watch translated");
+    world.send(event);
+}
+
+fn watched_copy(world: &mut World) -> temper_client_protocol_wire::v1::CopyAnswer {
+    use temper_client_protocol_wire::{self as client, v1 as c};
+    use temper_engine_service_vocabulary::{family, forges::Forges};
+    for _ in 0..BOUND {
+        if let Some(index) = world.oracle_documents.iter().position(|(watcher, _)| *watcher == COPY_WATCH) {
+            let (_, document) = world.oracle_documents.remove(index);
+            world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: COPY_WATCH }));
+            let bytes = family::document(document, &Forges::with_capacity(0), &c::CEILINGS).expect("copy document");
+            return client::decode_copy_answer(&bytes, &c::CEILINGS).expect("kept copy record");
+        }
+        world.tick();
+    }
+    panic!("copy watch did not deliver");
+}
+
+#[test]
+fn a_copy_watch_delivers_the_offer_kept_by_settlement() {
+    const NEXT_TURN: u8 = COPY_START + 1;
+    let (mut world, task) = start_watched_chat();
+    let run = first_turn(&mut world, task);
+    let branch = run.workspace.repositories[0].push.as_deref().expect("copy destination");
+    let commit = saved(&mut world, &run, branch, b"a watched edit");
+    let run = say(&mut world, task, NEXT_TURN);
+    watch_copy(&mut world, task);
+    assert_eq!(watched_copy(&mut world).offer, None);
+
+    deliver_saved(&mut world, &run, commit);
+    for _ in 0..BOUND {
+        if let Some(offer) = watched_copy(&mut world).offer {
+            assert_eq!(
+                (offer.number, offer.commit, offer.title.as_ref()),
+                (1, translate::commit(commit), DELIVERY_TITLE)
+            );
+            world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: COPY_WATCH }));
+            world.oracle_settle();
+            return;
+        }
+    }
+    panic!("copy watch did not deliver a standing offer");
+}
+
+#[test]
+fn a_hidden_chat_does_not_deliver_a_copy_watch() {
+    const OUTSIDE_PERSON: u64 = 48;
+    const OUTSIDE_SIGN_IN: Token = Token::new(0x4e34);
+    let (mut world, task) = start_watched_chat();
+    first_turn(&mut world, task);
+    world.signed_in = None;
+    world.send(engine::Event::Party(engine::PartyInput::SignedIn {
+        until: None,
+        held: None,
+        reply_to: ReplyTo::new(OUTSIDE_SIGN_IN),
+        identity: people::Identity {
+            key: forge_top::user_key(1, OUTSIDE_PERSON),
+            login: b"outside".as_slice().into(),
+            name: b"Outside".as_slice().into(),
+        },
+    }));
+    world.oracle_settle();
+    world.watch_ends = Some(Vec::new());
+    watch_copy(&mut world, task);
+    world.oracle_settle();
+    assert_eq!(world.watch_ends, Some(vec![(COPY_WATCH, jig_domain_views::End::NotAllowed)]));
+    assert!(!world.oracle_documents.iter().any(|(watcher, _)| *watcher == COPY_WATCH));
+    assert_eq!(world.party_copy(PROJECT, task), None);
+}
+
 #[test]
 fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     let mut world = world();
@@ -1110,6 +1280,7 @@ fn replay_chat(
         world.ask_admission(
             (CHANNEL, task, run.attempt),
             wire::Admit {
+                documents: None,
                 tag: item.tag,
                 branch: Box::from(copy_branch),
                 expected: Some(head),
@@ -1149,6 +1320,7 @@ fn ordinary_chat_keeps_its_original_workspace() {
     assert_eq!(item.start, engine::ForgeStart::Base(b"main".as_slice().into()));
     assert_eq!(item.push.as_deref(), Some(format!("temper/{}/r{}", run.task, run.task).as_bytes()));
     assert_eq!(item.save.as_deref(), Some(format!("temper/{}/s{}", run.task, run.task).as_bytes()));
+    assert!(run.workspace.documents.is_none());
     assert!(item.copy.is_none() && item.pin.is_none());
     world.work_answers = Some(Vec::new());
     let request =
@@ -1717,6 +1889,67 @@ fn releasing_a_copy_hold_wakes_it_and_a_stale_push_supersedes_its_offer() {
             offer: 4,
             reason: forge_top::LandRefusal::HeadMoved { change }
         })
+    );
+    world.close();
+}
+
+#[test]
+fn an_offer_pins_the_documents_head_its_delivery_checked() {
+    use super::super::work_documents::{edit, save};
+    let mut world = world();
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, 181, chat_request()), b"chat");
+    let run = first_turn(&mut world, task);
+    let initial =
+        save(&mut world, &run, None, b"draft.md", b"Checked draft\n", edit(b"draft.md", wire::DocumentEdit::Added));
+    let item = &run.workspace.repositories[0];
+    let branch = item.push.as_ref().expect("copy ref");
+    let commit = world.run_push_edit(&run, branch, b"chat.txt", b"checked offer", 1);
+    let base = copy(&world, task).base;
+    let offer_ref = &item.copy.as_ref().unwrap().offer;
+    let expected = world.fake.branch(REPO_PATH, offer_ref).expect("offer ref");
+    assert_eq!(
+        ask_offer(&mut world, &run, commit, offer_facts(wire::FinishHook::Other, None, Some(HOOK))),
+        Some(wire::Answer::Admitted)
+    );
+
+    // The observation may come later than the next documents save.
+    let later = save(
+        &mut world,
+        &run,
+        Some(initial),
+        b"draft.md",
+        b"Later draft\n",
+        edit(b"draft.md", wire::DocumentEdit::Changed),
+    );
+    assert_ne!(initial, later);
+    assert_eq!(
+        world.external_at(
+            REPO_PATH,
+            1,
+            raw::Op::Git(raw::Git::Push { branch: offer_ref.clone(), commit, expected: Some(expected) })
+        ),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    let left = wire::Left {
+        landed: skein_lib::List::from_boxed(Box::new([wire::Landed {
+            tag: item.tag,
+            commit: translate::commit(commit),
+            checked: true,
+        }])),
+        replayed: skein_lib::List::uncapped(),
+    };
+    reply(&mut world, &run, temper_engine_service_vocabulary::translate::parts(Some(left), None, None));
+    for _ in 0..BOUND {
+        if copy(&world, task).offer.as_ref().is_some_and(|offer| offer.commit == translate::commit(commit)) {
+            break;
+        }
+        world.tick();
+    }
+    let offer = copy(&world, task).offer.as_ref().expect("settled offer");
+    assert_eq!(
+        (offer.commit, offer.base, offer.documents, offer.hook.as_deref(), offer.finish),
+        (translate::commit(commit), base, Some(translate::commit(initial)), Some(HOOK), forge_top::FinishHook::Other)
     );
     world.close();
 }

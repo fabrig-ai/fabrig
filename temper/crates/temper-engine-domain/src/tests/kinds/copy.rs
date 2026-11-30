@@ -10,6 +10,7 @@ const PAIR: &[u8] = b"pair";
 const LAND: &[u8] = b"a-landing-recipe";
 const HEAD: [u8; 32] = [4; 32];
 const BASE: [u8; 32] = [5; 32];
+const DOCUMENTS: [u8; 32] = [6; 32];
 const IDLE: &[u8] = b"Idle: release it to keep it";
 const CHANGE_TEXT: &[u8] = b"into = 'base'\nquestions = 'none'\nhanded = true\ngates = []\nrules = []\n";
 const IMMEDIATE: &[u8] = b"landing = { ci = false, up_to_date = false, approvals = [] }";
@@ -38,7 +39,8 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!((copy.head, copy.base), (HEAD, BASE));
         assert_eq!(copy.conflicts.as_ref(), &[Box::from(b"src/button.rs".as_slice())]);
         assert_eq!(copy.saved, Some(forge::CopySaveView { at: env.wall, outcome: forge::CopySaveOutcome::Failed }));
-        assert_eq!(copy.offer.expect("copy has a standing offer").prompt.as_deref(), Some(waits));
+        let offer = copy.offer.as_ref().expect("copy has a standing offer");
+        assert_eq!((offer.prompt.as_deref(), offer.documents), (Some(waits), Some(DOCUMENTS)));
         assert_eq!(copy.change.expect("copy has a linked change"), forge::CopyChangeView { task: change, state: b"landing".as_slice().into() });
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);
@@ -62,13 +64,106 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
     assert_eq!(read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query), NO_COPY);
 }
 
+const COPY_WATCH: Token = Token::new(93);
+
+fn watch_copy(domain: &mut Domain, env: &Env<RootLimits>, task: u64, scope: ApplicationScope) -> Box<[crate::Request]> {
+    use jig_domain_core::documents::{Watched, Window};
+    let connector = domain.config.forge_connector;
+    crate::try_step(
+        domain,
+        env,
+        crate::Event::Party(crate::PartyInput::Watch {
+            watcher: COPY_WATCH,
+            sign_in: READ_SIGN_IN,
+            subject: Watched::Application { scope, connector, subject: Token::new(forge::copy_subject(task)) },
+            window: Window { rows: 1, after: None },
+        }),
+    )
+    .unwrap();
+    documents::settle_documents(domain, env)
+}
+
+fn copy_delivery(copy: Option<Box<forge::CopyView>>) -> crate::Request {
+    crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeDocument {
+        watcher: COPY_WATCH,
+        document: Box::new(forge::Document::Copy(copy)),
+    }))
+}
+
+#[test]
+fn a_copy_watch_delivers_the_same_view_as_its_read() {
+    let (mut domain, env, holder, _) = paired(Some(Role::Observer), IMMEDIATE);
+    let scope = ApplicationScope::Project(PROJECT);
+    let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Copy(Some(copy)), .. } =
+        read_forge(&mut domain, &env, READ_SIGN_IN, scope, crate::ForgeRead::Copy { task: holder })
+    else {
+        panic!("project observer reads the copy");
+    };
+    assert_eq!(&*watch_copy(&mut domain, &env, holder, scope), &[copy_delivery(Some(copy))]);
+}
+
+#[test]
+fn a_visible_task_without_a_copy_delivers_no_copy() {
+    let (mut domain, env, _, without_copy) = paired(Some(Role::Observer), IMMEDIATE);
+    assert_eq!(&*watch_copy(&mut domain, &env, without_copy, ApplicationScope::Own), &[copy_delivery(None)]);
+}
+
+#[test]
+fn a_copy_watch_refuses_a_party_without_project_visibility() {
+    let (mut domain, env, holder, _) = paired(None, IMMEDIATE);
+    assert_copy_watch_refused(&mut domain, &env, holder, ApplicationScope::Own);
+}
+
+#[test]
+fn a_copy_watch_refuses_a_scope_naming_another_project() {
+    const OTHER_PROJECT: u32 = 2;
+    let mut config = resume_fixture::config_with_project_room(7, 2);
+    let first = config.core.seed_projects.first().expect("holder's project").clone();
+    let other =
+        jig_domain_core::SeedProject { number: OTHER_PROJECT, name: "Other".into(), policy: first.policy.clone() };
+    config.core.seed_projects = Box::new([first, other]);
+    let mut limits = copy_limits(IMMEDIATE);
+    limits.authority.projects = 2;
+    limits.people.projects = 3;
+    let (mut domain, env, holder, _) = paired_in(root_with_config(config, limits), Some(Role::Observer), IMMEDIATE);
+    jig_domain_people::step(
+        &mut test_access::core_mut(&mut domain.engine).people,
+        &env.with(env.limits.people),
+        jig_domain_people::Event::Roles {
+            project: OTHER_PROJECT,
+            holdings: Box::new([jig_domain_people::Holding { person: 1, role: Role::Observer }]),
+        },
+        &mut Queue::uncapped(),
+    );
+    assert_copy_watch_refused(&mut domain, &env, holder, ApplicationScope::Project(OTHER_PROJECT));
+}
+
+fn assert_copy_watch_refused(domain: &mut Domain, env: &Env<RootLimits>, task: u64, scope: ApplicationScope) {
+    assert_eq!(
+        &*watch_copy(domain, env, task, scope),
+        &[crate::Request::Party(crate::PartyRequest::Deliver(Delivery::WatchEnded {
+            watcher: COPY_WATCH,
+            why: jig_domain_views::End::NotAllowed,
+        }))],
+    );
+}
+
+fn copy_limits(text: &[u8]) -> RootLimits {
+    let mut limits = resume_fixture::limits();
+    let recipe_bytes = CHANGE_TEXT.len().checked_add(text.len()).expect("fixture text length");
+    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(u32::try_from(recipe_bytes).expect("fixture text length"));
+    limits
+}
+
 fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64) {
+    paired_in(root_with_limits(&copy_limits(text)), role, text)
+}
+
+fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64) {
     let text = skein_lib::bytes::concat(&[CHANGE_TEXT, text]);
     assert!(temper_protocol_temper_dir::read_change(&text).is_ok(), "resolved change text fixture");
-    let mut limits = resume_fixture::limits();
-    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(u32::try_from(text.len()).expect("fixture text length"));
     let (mut domain, env) = ready_reader(
-        root_with_limits(limits),
+        root,
         role,
         PROJECT,
         jig_domain_people::IdentityKey { provider: 0, subject: b"copy reader".as_slice().into() },
@@ -101,6 +196,7 @@ fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64
     row.saved = Some(forge::CopySave { at: env.wall, outcome: forge::CopyLanding::Failed });
     row.next_offer = 3;
     row.offer = Some(forge::CopyOffer {
+        documents: Some(DOCUMENTS),
         number: 2,
         commit: HEAD,
         base: BASE,

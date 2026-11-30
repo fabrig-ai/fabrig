@@ -85,7 +85,7 @@ impl Core {
                 if let Some(failure) = self.start_failure() {
                     return Action::Refused(failure);
                 }
-                if let Some(failure) = self.start_settings_commit(env, out) {
+                if let Some(failure) = self.start_settings_commit(env, before, out) {
                     return Action::Refused(failure);
                 }
                 self.people.start_sweep();

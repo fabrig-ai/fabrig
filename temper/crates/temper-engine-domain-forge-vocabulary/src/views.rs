@@ -7,7 +7,9 @@ use temper_engine_domain_forge_landing as policy;
 mod landing;
 pub use landing::{LandingRound, LandingSearch, LandingSearchTests, SearchPass, SearchSelection};
 pub mod changes;
-pub use changes::{ChangeFrom, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView, TrainLanding};
+pub use changes::{
+    ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView, TrainLanding,
+};
 pub mod follows;
 pub use follows::{DependencyView, FollowLagEntry, FollowView, FollowsView, follows_subject};
 
@@ -39,6 +41,7 @@ pub enum Document {
     Dismissals(Box<[PersonFact]>),
     Devices(crate::DevicesView),
     Drafts(crate::DraftsView),
+    Copy(Option<Box<crate::CopyView>>),
 }
 /// One landing, its members, gate proofs and the project's turn holder.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -199,6 +202,11 @@ impl Document {
         let mut size = size_of::<Self>();
         match self {
             Self::Findings(view) => size = size.saturating_add(findings_bytes(view)),
+            Self::Copy(copy) => {
+                if let Some(copy) = copy {
+                    size = size.saturating_add(copy.owned_bytes());
+                }
+            }
             Self::Drafts(view) => {
                 size = size.saturating_add(size_of_val(view.rows.as_ref()));
                 for draft in &view.rows {
@@ -218,7 +226,8 @@ impl Document {
                     .saturating_add(view.landing.len())
                     .saturating_add(size_of_val(view.queues.as_ref()))
                     .saturating_add(size_of_val(view.landed.as_ref()))
-                    .saturating_add(size_of_val(view.landed_default.as_ref()));
+                    .saturating_add(size_of_val(view.landed_default.as_ref()))
+                    .saturating_add(changes::attending_bytes(&view.attending));
                 for queue in &view.queues {
                     size = size
                         .saturating_add(queue.repository.len())

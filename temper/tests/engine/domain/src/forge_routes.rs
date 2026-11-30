@@ -150,6 +150,7 @@ pub struct World {
     restart_config: engine::Config,
     /// Delivered forge documents, including updates to a live watch.
     pub oracle_documents: Vec<(Token, forge_top::Document)>,
+    pub watch_ends: Option<Vec<(Token, jig_domain_views::End)>>,
     /// Delivered deployment forge rows, including updates to a live watch.
     pub forges_documents: Vec<(Token, forge_top::Forges)>,
     /// Core query documents, including parts-watch updates.
@@ -157,6 +158,7 @@ pub struct World {
     /// Answers to milestone totals reads at the party boundary.
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
+    pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     oracle_watcher: u64,
     broken: bool,
     oracle_running: bool,
@@ -719,12 +721,13 @@ impl World {
         self
     }
 
-    /// Keep the project's roles distinct from its policy template before bootstrap.
+    /// Bootstrap with the given project copy, before the running release brings delegation.
     #[must_use]
     pub fn with_project_policy(mut self, policy: jig_domain_core::ConfiguredPolicy) -> Self {
         assert_eq!(self.env.now, Time::ZERO);
         self.restart_config.core.seed_projects[0].policy = policy;
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
+        bootstrap.core.defaults.brought = Box::new([]);
         bootstrap.core.kinds = Box::new([]);
         self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
@@ -1290,6 +1293,7 @@ impl World {
                 const TREE_FORGE_BYTES: u32 = TREE_ISSUE_BYTES + 1024;
                 const RESULT_INBOX_BYTES: u32 = 4096;
                 // Keep policy 1, the run limits, charters and templates exactly as supplied.
+                config.core.defaults.brought.clone_from(&defaults.brought);
                 config.core.defaults.rules = defaults.rules.clone();
                 config.core.defaults.charters.clone_from(&defaults.charters);
                 config.core.defaults.templates.clone_from(&defaults.templates);
@@ -1931,10 +1935,12 @@ impl World {
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
+            watch_ends: None,
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
             copy_reads: Vec::new(),
+            documents_reads: Vec::new(),
             oracle_watcher: 0x4e33,
             broken: false,
             oracle_running: false,
@@ -2367,6 +2373,7 @@ impl World {
         self.ask_admission(
             attempt,
             worker_wire::Admit {
+                documents: None,
                 offer: None,
                 rewind: false,
                 tag,
@@ -2382,8 +2389,11 @@ impl World {
         attempt: (Token, u64, u64),
         ask: worker_wire::Admit,
     ) -> Option<worker_wire::Answer> {
-        let branch = ask.branch.clone();
-        let (number, event) = self.protocol.admit(attempt, ask);
+        self.ask_worker(attempt, &worker_wire::Ask::Admit(ask))
+    }
+
+    pub fn ask_worker(&mut self, attempt: (Token, u64, u64), ask: &worker_wire::Ask) -> Option<worker_wire::Answer> {
+        let (number, event) = self.protocol.ask_worker(attempt, ask);
         self.send(event);
         for _ in 0..STEPS {
             if let Some(answer) = self.push_answers.remove(&number) {
@@ -2401,7 +2411,7 @@ impl World {
             self.changed_tasks.clear();
             self.tick_at_now(None, true, false);
         }
-        panic!("push ask {number} for {attempt:?} to {branch:?} did not answer");
+        panic!("push ask {number} for {attempt:?} did not answer");
     }
 
     /// A worker push is leased on the head it just read, including absence.
@@ -3348,6 +3358,13 @@ impl World {
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Copy(copy) } => {
                         self.copy_reads.push((reply, copy));
                     }
+                    Delivery::ForgeRead {
+                        reply,
+                        answer:
+                            answer @ (engine::ForgeReadAnswer::TaskDetails(_)
+                            | engine::ForgeReadAnswer::DocumentsShow(_)
+                            | engine::ForgeReadAnswer::DocumentsVersions(_)),
+                    } => self.documents_reads.push((reply, answer)),
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }
@@ -3366,6 +3383,11 @@ impl World {
                         self.events.push_back(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
                     }
                     Delivery::ForgeDocument { watcher, document } => self.oracle_documents.push((watcher, *document)),
+                    Delivery::WatchEnded { watcher, why } => {
+                        if let Some(ends) = &mut self.watch_ends {
+                            ends.push((watcher, why));
+                        }
+                    }
                     Delivery::Forges { watcher, forges } => self.forges_documents.push((watcher, forges)),
                     Delivery::Link {
                         down: host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: true, text }, .. },
@@ -4924,6 +4946,24 @@ impl World {
             self.tick();
         }
         panic!("copy read did not finish");
+    }
+
+    /// The task details join through the same authenticated route as ctl.
+    pub fn party_task_details(&mut self, project: u32, task: u64) -> engine::ForgeReadAnswer {
+        const REPLY: ReplyTo = ReplyTo::new(Token::new(0x4e33));
+        self.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+            reply: REPLY,
+            sign_in: self.signed_in.expect("reader session"),
+            scope: people::ApplicationScope::Project(project),
+            query: engine::ForgeRead::Documents { task, query: engine::DocumentsRead::TaskDetails },
+        }));
+        for _ in 0..STEPS {
+            if let Some(index) = self.documents_reads.iter().position(|(found, _)| *found == REPLY) {
+                return self.documents_reads.remove(index).1;
+            }
+            self.tick();
+        }
+        panic!("task details read did not finish");
     }
 
     /// Inspect the transport evidence under the same party read caps, also for live tasks.

@@ -7,7 +7,14 @@ use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token, Wall};
+use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge as forge;
+
+const REQUESTER: u64 = 1;
+const OTHER_READER: u64 = 2;
+const GOAL: u64 = 2;
+const CHAT: u64 = 4;
+const LONE: u64 = 5;
 
 pub(super) fn lineage() -> [tasks::TaskRecord; 3] {
     let (root, _, task) = live_task(Some(1), tasks::Executor::Procedure { connector: 0, code: 1 });
@@ -46,7 +53,7 @@ fn root(rows: &[tasks::TaskRecord]) -> (Domain, Env<Limits>) {
     root_with(rows, &[])
 }
 
-pub(super) fn root_with(rows: &[tasks::TaskRecord], extra: &[Record]) -> (Domain, Env<Limits>) {
+fn provenance_limits() -> Limits {
     let mut limits = fixture::limits();
     limits.tasks.tasks = 4;
     limits.people.inbox_tasks = 8;
@@ -55,6 +62,11 @@ pub(super) fn root_with(rows: &[tasks::TaskRecord], extra: &[Record]) -> (Domain
     limits.tasks.tree_tasks = 4;
     limits.tasks.inbox_bytes = 256;
     limits.tasks.depth = 3;
+    limits
+}
+
+pub(super) fn root_with(rows: &[tasks::TaskRecord], extra: &[Record]) -> (Domain, Env<Limits>) {
+    let limits = provenance_limits();
     let mut records = List::uncapped();
     if !rows.is_empty() {
         records.push(ledger()).unwrap();
@@ -116,12 +128,18 @@ fn document(task: u64) -> forge::ChangesView {
                 milestone: None,
             }),
         }]),
+        attending: Box::new([]),
+        attending_more: 0,
     }
 }
 
 fn fill(root: &mut Domain, env: &Env<Limits>, view: &mut forge::ChangesView) {
+    fill_for(root, env, REQUESTER, view);
+}
+
+fn fill_for(root: &mut Domain, env: &Env<Limits>, reader: u64, view: &mut forge::ChangesView) {
     let mut decision = Decision::decide(&mut root.journal, &env.limits.journal);
-    crate::changes_from::fill(root, env, &mut decision, view);
+    crate::changes_from::fill(root, env, &mut decision, reader, view);
     assert!(decision.write_free(), "provenance and signer names are memory-only");
     release(root, env, decision);
 }
@@ -232,27 +250,109 @@ fn missing_or_failed_ended_ancestors_leave_no_partial_names() {
     }
 }
 
+fn with_chat_template(executor: people::TemplateExecutor) -> crate::Config {
+    let mut config = fixture::config(7);
+    config.core.defaults.templates = Box::new([core::Template {
+        name: None,
+        number: 1,
+        shown: b"Chat".as_slice().into(),
+        executor,
+        contract: tasks::Contract::Report { words: 32 },
+        shallower: 1,
+        budget: people::TemplateBudget::Given,
+        deadline: people::TemplateDeadline::Given,
+        tracked: None,
+        flags: tasks::Flags::PLAIN,
+        label: 1,
+        grace: None,
+        llm: None,
+        resources: Box::new([]),
+    }]);
+    config
+}
+
+fn own_task(task: u64, tracked: Option<u32>, executor: tasks::Executor) -> tasks::TaskRecord {
+    let mut row = lineage()[2].clone();
+    row.number = task;
+    row.root = task;
+    row.depth = 0;
+    row.requester = tasks::Party::Person(REQUESTER);
+    row.tracked = tracked;
+    row.executor = executor;
+    row
+}
+
+fn held_row(task: u64) -> forge::ChangesAttending {
+    forge::ChangesAttending {
+        task,
+        title: b"Change".as_slice().into(),
+        since: Wall::EPOCH,
+        attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: 0, hold: w::Hold::Repairs }),
+    }
+}
+
+#[test]
+fn attending_keeps_only_changes_without_goal_or_chat() {
+    let config = with_chat_template(people::TemplateExecutor::Charter(1));
+    let executor = tasks::Executor::Procedure { connector: 0, code: 1 };
+    let rows = [
+        own_task(GOAL, Some(1), executor),
+        own_task(CHAT, None, tasks::Executor::Agent { charter: 1 }),
+        own_task(LONE, None, executor),
+    ];
+    let [goal, chat, lone] = rows.map(|row| Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row)))));
+    let (mut root, env) = fixture::root_with_records(
+        config,
+        &provenance_limits(),
+        &[ledger(), person_record(REQUESTER, b"drafter", b"Drafter"), goal, chat, lone],
+    );
+    let mut view = document(LONE);
+    view.attending = Box::new([held_row(GOAL), held_row(CHAT), held_row(LONE)]);
+    fill(&mut root, &env, &mut view);
+    assert_eq!(view.attending.as_ref(), &[held_row(LONE)]);
+    assert_eq!(view.attending_more, 0);
+}
+
+#[test]
+fn held_attending_is_visible_only_to_the_requester() {
+    let row = own_task(LONE, None, tasks::Executor::Procedure { connector: 0, code: 1 });
+    let (mut root, env) = root_with(&[row], &[person_record(REQUESTER, b"drafter", b"Drafter")]);
+    let mut view = document(LONE);
+    view.attending = Box::new([held_row(LONE)]);
+    fill_for(&mut root, &env, OTHER_READER, &mut view);
+    assert!(view.attending.is_empty());
+    assert_eq!(view.attending_more, 0);
+}
+
+#[test]
+fn attending_keeps_the_first_32_and_counts_the_rest() {
+    const SHOWN: u64 = 32; // The ChangesPanel list bound.
+    const EXTRA: u64 = 3;
+    const LAST: u64 = LONE + SHOWN + EXTRA - 1;
+    let (mut root, env) = root(&[]);
+    let mut view = document(LONE);
+    let mut rows = List::uncapped();
+    for task in (LONE..=LAST).rev() {
+        rows.push(forge::ChangesAttending {
+            attention: w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }),
+            ..held_row(task)
+        })
+        .unwrap();
+    }
+    view.attending = rows.into_boxed();
+    fill(&mut root, &env, &mut view);
+    assert_eq!(view.attending.len(), usize::try_from(SHOWN).unwrap());
+    for (row, expected) in view.attending.iter().zip((LAST - SHOWN + 1..=LAST).rev()) {
+        assert_eq!(row.task, expected);
+    }
+    assert_eq!(u64::from(view.attending_more), EXTRA);
+}
+
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the test constructs a title cut inside a UTF-8 character")]
 fn only_a_lineage_root_on_the_projects_chat_charter_names_a_chat() {
     for executor in [people::TemplateExecutor::Charter(1), people::TemplateExecutor::Chosen] {
-        let mut config = fixture::config(7);
-        config.core.defaults.templates = Box::new([core::Template {
-            name: None,
-            number: 1,
-            shown: b"Chat".as_slice().into(),
-            executor,
-            contract: tasks::Contract::Report { words: 32 },
-            shallower: 1,
-            budget: people::TemplateBudget::Given,
-            deadline: people::TemplateDeadline::Given,
-            tracked: None,
-            flags: tasks::Flags::PLAIN,
-            label: 1,
-            grace: None,
-            llm: None,
-            resources: Box::new([]),
-        }]);
+        let config = with_chat_template(executor);
         let mut row = lineage()[2].clone();
         row.number = 2;
         row.root = 2;
@@ -290,6 +390,17 @@ fn only_a_lineage_root_on_the_projects_chat_charter_names_a_chat() {
     }
 }
 
+fn person_record(person: u64, login: &[u8], name: &[u8]) -> Record {
+    Record::Core(core::Record::People(people::Stored::Person {
+        number: person,
+        identity: people::Identity {
+            key: people::IdentityKey { provider: 0, subject: person.to_be_bytes().into() },
+            login: login.into(),
+            name: name.into(),
+        },
+    }))
+}
+
 #[test]
 fn signers_use_the_project_members_name_then_login_and_no_name_for_an_outsider() {
     let mut limits = fixture::limits();
@@ -299,15 +410,7 @@ fn signers_use_the_project_members_name_then_login_and_no_name_for_an_outsider()
     for (person, login, name) in
         [(1u64, b"one".as_slice(), b"First".as_slice()), (2, b"two", b""), (3, b"outside", b"Outside")]
     {
-        rows.push(Record::Core(core::Record::People(people::Stored::Person {
-            number: person,
-            identity: people::Identity {
-                key: people::IdentityKey { provider: 0, subject: person.to_be_bytes().into() },
-                login: login.into(),
-                name: name.into(),
-            },
-        })))
-        .unwrap();
+        rows.push(person_record(person, login, name)).unwrap();
     }
     rows.push(Record::Core(core::Record::People(people::Stored::Roles {
         project: 1,

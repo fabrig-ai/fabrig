@@ -36,12 +36,18 @@ pub(crate) fn loaded(
     }
 }
 
-pub(crate) fn fill(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, view: &mut forge::ChangesView) {
+pub(crate) fn fill(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    party: u64,
+    view: &mut forge::ChangesView,
+) {
     let bounds = Bounds {
         live_depth: domain.limits.tasks.depth,
         read_depth: env.limits.tasks.depth,
         text_bytes: domain.limits.documents.text_bytes,
     };
-    let reads = view::fill(&mut domain.changes_from, domain.engine.core(), bounds, view);
+    let reads = view::fill(&mut domain.changes_from, domain.engine.core(), bounds, party, view);
     request(domain, env, decision, reads);
 }

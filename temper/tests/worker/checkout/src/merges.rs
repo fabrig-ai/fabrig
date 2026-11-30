@@ -15,6 +15,8 @@ use temper_worker_domain_checkout::{
     goal_plan::Why,
 };
 
+pub mod documents;
+
 #[derive(Clone, Copy, Debug)]
 pub enum Case {
     Clean,
@@ -41,6 +43,7 @@ struct World {
     out: Queue<Request>,
     forge: Forge,
     disk: Checkout,
+    document_ops: Vec<temper_worker_domain_checkout::documents::Operation>,
     hold: Option<Token>,
     trace: Vec<String>,
     commits: Vec<(Commit, Commit, u32, Vec<u8>)>,
@@ -134,6 +137,7 @@ impl World {
             out: Queue::uncapped(),
             forge,
             disk: Checkout::new(),
+            document_ops: Vec::new(),
             hold: None,
             trace: Vec::new(),
             commits: Vec::new(),
@@ -178,6 +182,7 @@ impl World {
                     answer @ (Request::DependencyLanded { .. }
                     | Request::AdmitPush { .. }
                     | Request::WithdrawAdmission { .. }
+                    | Request::TellDocuments { .. }
                     | Request::Prepared { .. }
                     | Request::Pushed { .. }
                     | Request::Saved { .. }
@@ -250,6 +255,9 @@ impl World {
                     self.forge.advance(b"forge/temper", b"g", b"src/race.rs", self.push_races.to_string().as_bytes());
                 }
             }
+            if let Op::Documents { operation, .. } = &op {
+                self.document_ops.push(operation.as_ref().clone());
+            }
             let mut done = translate::perform_within(&mut self.forge, &mut self.disk, op, self.env.limits.conflicts);
             if ambiguous && pushing {
                 assert_eq!(done, Done::Succeeded, "the timed-out push actually landed");
@@ -267,11 +275,12 @@ impl World {
             Message { title: b"Merge checked tree".as_slice().into(), body: b"Keep both parents.".as_slice().into() };
         let event = if saved { Event::Save { hold, message } } else { Event::Push { way: None, hold, message } };
         match self.finish(event, ambiguous) {
-            Request::Pushed { outcome: Outcome::Pushed { landings }, .. } if !saved => landings,
-            Request::Saved { outcome: Outcome::Pushed { landings }, .. } if saved => landings,
+            Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } if !saved => landings,
+            Request::Saved { outcome: Outcome::Pushed { landings, .. }, .. } if saved => landings,
             other @ (Request::DependencyLanded { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::TellDocuments { .. }
             | Request::Results { .. }
             | Request::ResultsEnd { .. }
             | Request::Held { .. }
@@ -289,6 +298,7 @@ impl World {
 
 fn merge_spec(world: &World, case: Case) -> Spec {
     Spec {
+        documents: None,
         rerun: None,
         key: b"merge".as_slice().into(),
         repositories: Box::new([Repository {
@@ -445,7 +455,12 @@ pub fn replaced_pin(case: PinCase) {
         landing: Some(b"main".as_slice().into()),
         save: Some(b"saved".as_slice().into()),
     };
-    let spec = |repository| Spec { rerun: None, key: b"merge".as_slice().into(), repositories: Box::new([repository]) };
+    let spec = |repository| Spec {
+        documents: None,
+        rerun: None,
+        key: b"merge".as_slice().into(),
+        repositories: Box::new([repository]),
+    };
     let Request::Prepared { prepared: Prepared::Ready { workspace, .. }, .. } =
         world.finish(Event::Prepare { client: Token::new(1), spec: spec(repository()) }, false)
     else {
@@ -543,6 +558,7 @@ pub fn resolution_conflict(pushed: bool) {
     let expected = if pushed { Some(translate::commit(ours)) } else { None };
     assert_eq!(world.forge.branch(b"forge/temper", push), expected.map(translate::fake));
     let spec = Spec {
+        documents: None,
         rerun: None,
         key: b"resolution".as_slice().into(),
         repositories: Box::new([Repository {
@@ -755,6 +771,7 @@ fn resume_saved_work(world: &mut World, workspace: Token) {
     let hold = world.hold.expect("first held");
     world.finish(Event::Release { hold }, false);
     let spec = Spec {
+        documents: None,
         rerun: None,
         key: b"merge".as_slice().into(),
         repositories: Box::new([Repository {
@@ -798,6 +815,7 @@ pub fn retry_existing_change(movement: Option<bool>, ambiguous: bool) {
     let mut world = World::new(91, Case::Unchanged, 64);
     let base = world.forge.advance(b"forge/temper", b"main", b"README.md", b"# app\n");
     let spec = |retry| Spec {
+        documents: None,
         rerun: None,
         key: b"retry".as_slice().into(),
         repositories: Box::new([Repository {
@@ -878,6 +896,7 @@ pub fn retry_existing_change(movement: Option<bool>, ambiguous: bool) {
 
 fn heads_spec(heads: &[u64]) -> Spec {
     Spec {
+        documents: None,
         rerun: None,
         key: b"heads".as_slice().into(),
         repositories: Box::new([Repository {
@@ -1040,6 +1059,7 @@ pub fn goal_later_run(case: Case) {
     }
     world.forge.moves();
     let spec = Spec {
+        documents: None,
         rerun: None,
         key: b"goal".as_slice().into(),
         repositories: Box::new([Repository {
@@ -1158,6 +1178,7 @@ fn design_world() -> World {
 
 fn design_spec(tip: u64) -> Spec {
     Spec {
+        documents: None,
         rerun: None,
         key: b"design".as_slice().into(),
         repositories: Box::new([Repository {
@@ -1461,7 +1482,7 @@ pub fn design_no_unchecked_save() {
     let hold = world.hold.expect("prepared");
     let refused = world.finish(Event::PushUnchecked { hold }, false);
     assert!(
-        matches!(refused, Request::Pushed { outcome: Outcome::Pushed { ref landings }, .. } if landings.as_ref() == [Landing::DesignUnchecked])
+        matches!(refused, Request::Pushed { outcome: Outcome::Pushed { ref landings, .. }, .. } if landings.as_ref() == [Landing::DesignUnchecked])
     );
     assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(tip), "unchecked save never touches g");
     assert_eq!(world.push_attempts, 0);
@@ -1550,7 +1571,9 @@ fn ask_dependency(world: &mut World, unchecked: bool) {
 fn answer_dependency(world: &mut World, landed: bool) -> Box<[Landing]> {
     let hold = world.hold.expect("waiting");
     let answer = world.finish(Event::DependencyLanded { hold, landed }, false);
-    let Request::Pushed { outcome: Outcome::Pushed { landings }, .. } = answer else { panic!("push ends: {answer:?}") };
+    let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = answer else {
+        panic!("push ends: {answer:?}")
+    };
     landings
 }
 
@@ -1648,7 +1671,7 @@ pub fn dependency_catch_up_conflict() {
         );
         let work = checkout_head(&world, &at);
         assert_eq!(world.forge.branch(b"forge/temper", b"early"), None);
-        let Request::Pushed { outcome: Outcome::Pushed { landings }, .. } = start_delivery(&mut world, true) else {
+        let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = start_delivery(&mut world, true) else {
             panic!("save refused")
         };
         assert_eq!(&*landings, &[Landing::Conflicted { files: Box::new([b"work".as_slice().into()]) }]);
@@ -1734,7 +1757,7 @@ pub fn dependency_wait_interrupted() {
             world.out.pop(),
             Some(Request::Pushed {
                 client: Token::new(9),
-                outcome: Outcome::Pushed { landings: Box::new([Landing::Aborted]) }
+                outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Aborted]) }
             })
         );
         if stop == 1 {
@@ -1823,7 +1846,9 @@ pub fn design_admits_each_leased_attempt() {
     assert_eq!(world.push_attempts, 1);
 
     let result = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
-    let Request::Pushed { outcome: Outcome::Pushed { landings }, .. } = result else { panic!("delivered: {result:?}") };
+    let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = result else {
+        panic!("delivered: {result:?}")
+    };
     assert_eq!(&*landings, &[Landing::DesignMerged { commit: second, tip }]);
     assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(translate::fake(second)));
     assert_eq!(world.push_attempts, 2);
@@ -1876,7 +1901,7 @@ pub fn a_refused_prefix_keeps_the_prefix_before_it() {
     assert_eq!(&*branch, NEXT);
     assert_eq!(world.forge.parent(translate::fake(next)), Some(translate::fake(first)));
     let result = world.finish(Event::PushAdmission { hold, answer: Err(b"no room".as_slice().into()) }, false);
-    let Request::Pushed { outcome: Outcome::Pushed { landings }, .. } = result else {
+    let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = result else {
         panic!("prefix refused: {result:?}")
     };
     assert_eq!(

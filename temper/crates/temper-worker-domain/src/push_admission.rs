@@ -19,6 +19,9 @@ struct Pending {
     cookie: u64,
     deadline: Time,
     phase: Phase,
+    /// A settlement may be retransmitted with the same outcome. Admissions
+    /// have no retained encoding and fail closed on a lost answer.
+    settlement: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,6 +30,7 @@ enum Phase {
     Numbering,
     Asked { number: u64 },
     Decoding,
+    Retry,
 }
 
 impl Admits {
@@ -62,20 +66,14 @@ pub(crate) fn start(
     if let Some((owner, tag)) = workspace::report_repository(domain, client, repository)
         && let Some(hosting) = domain.host.hosting(owner)
     {
-        let state = &mut domain.push_admits;
-        state.cookie = state.cookie.checked_add(1).expect("push admission lifetime");
-        let cookie = state.cookie;
-        let deadline = env.now.saturating_add(Duration::from_millis(u64::from(env.limits.checkout.reds_read_ms)));
-        let pending =
-            Pending { hold, run: hosting.run, attempt: hosting.attempt, cookie, deadline, phase: Phase::Encoding };
-        assert!(state.pending.insert(client, pending).expect("one hold per slot").is_none(), "one admission per hold");
         let expected = match expected {
             Some(tip) => Some(tip.raw()),
             None => None,
         };
-        let (offer, rewind) = match admission {
-            checkout::Admission::Ordinary => (None, false),
-            checkout::Admission::Rewind => (None, true),
+        let (offer, rewind, documents) = match admission {
+            checkout::Admission::Ordinary => (None, false, None),
+            checkout::Admission::Rewind => (None, true, None),
+            checkout::Admission::Documents(change) => (None, false, Some(documents_change(change))),
             checkout::Admission::Offer { message, finish, way, hook } => (
                 Some(wire::OfferFacts {
                     title: message.title,
@@ -89,13 +87,65 @@ pub(crate) fn start(
                     },
                 }),
                 false,
+                None,
             ),
         };
-        let ask = wire::Ask::Admit { tag, branch, expected, commit: commit.raw(), offer, rewind };
-        out.push(Request::AdmitAsk { client, cookie, ask });
+        let ask = wire::Ask::Admit { documents, tag, branch, expected, commit: commit.raw(), offer, rewind };
+        request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
     } else {
         reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()));
     }
+}
+
+pub(crate) fn settled(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    client: Token,
+    hold: Token,
+    outcome: checkout::Landing,
+    out: &mut Queue<Request>,
+) {
+    let owner = workspace::report_owner(domain, client).expect("the writing workspace owns the settlement");
+    let hosting = domain.host.hosting(owner).expect("the run waits for its push, even as it ends");
+    let ask = wire::Ask::Documents(crate::translate::landing(outcome));
+    request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, Some(Box::new([])), out);
+}
+
+#[expect(clippy::too_many_arguments, reason = "both asks carry the named pending hold and its mode to the same codec")]
+fn request(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    client: Token,
+    hold: Token,
+    (run, attempt): (Token, Token),
+    ask: wire::Ask,
+    settlement: Option<Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
+    let state = &mut domain.push_admits;
+    state.cookie = state.cookie.checked_add(1).expect("push ask lifetime");
+    let cookie = state.cookie;
+    let pending = Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, settlement };
+    assert!(state.pending.insert(client, pending).expect("one hold per slot").is_none(), "one push ask per hold");
+    out.push(Request::AdmitAsk { client, cookie, ask });
+}
+
+fn deadline(env: &Env<Limits>) -> Time {
+    env.now.saturating_add(Duration::from_millis(u64::from(env.limits.checkout.reds_read_ms)))
+}
+
+fn documents_change(change: checkout::documents::Change) -> wire::DocumentsChange {
+    use checkout::documents::Edit;
+    let mut files = skein_lib::List::with_capacity(u32::try_from(change.files.len()).expect("bounded edited files"));
+    for file in change.files {
+        let edit = match file.edit {
+            Edit::Added => wire::DocumentEdit::Added,
+            Edit::Changed => wire::DocumentEdit::Changed,
+            Edit::Removed => wire::DocumentEdit::Removed,
+        };
+        files.push(wire::EditedDocument { name: file.name, edit }).expect("one entry per edit");
+    }
+    wire::DocumentsChange { files: files.into_boxed(), patch: change.patch, cut: change.cut }
 }
 
 pub(crate) fn withdraw(domain: &mut Domain, client: Token) {
@@ -106,6 +156,9 @@ pub(crate) fn encoded(domain: &mut Domain, env: &Env<Limits>, client: Token, coo
     let Some(pending) = domain.push_admits.pending.get_mut(&client) else { return };
     if pending.cookie != cookie || pending.phase != Phase::Encoding || pending.deadline < env.now {
         return;
+    }
+    if pending.settlement.is_some() {
+        pending.settlement = Some(bytes.clone());
     }
     pending.phase = Phase::Numbering;
     let (run, attempt) = (pending.run, pending.attempt);
@@ -147,8 +200,9 @@ pub(crate) fn asked(
 ) -> Result<(), host::AskAnswer> {
     let Some(client) = waiting(&domain.push_admits, run, attempt, Some(number)) else { return Err(answer) };
     let pending = domain.push_admits.pending.get_mut(&client).expect("just found");
-    if pending.deadline >= env.now {
+    if pending.deadline >= env.now || pending.settlement.is_some() {
         match answer {
+            host::AskAnswer::Refused if pending.settlement.is_some() => retry(pending, env),
             host::AskAnswer::Refused => deny(domain, env, client, b"the engine refused the ask"),
             host::AskAnswer::Bytes(bytes) => {
                 pending.phase = Phase::Decoding;
@@ -166,8 +220,27 @@ pub(crate) fn decoded(
     cookie: u64,
     answer: Option<wire::Answer>,
 ) {
-    let Some(pending) = domain.push_admits.pending.get(&client) else { return };
-    if pending.cookie != cookie || pending.phase != Phase::Decoding || pending.deadline < env.now {
+    let Some(pending) = domain.push_admits.pending.get_mut(&client) else { return };
+    if pending.cookie != cookie || pending.phase != Phase::Decoding {
+        return;
+    }
+    if pending.settlement.is_some() {
+        let answer = match answer {
+            Some(wire::Answer::Kept) => Ok(()),
+            Some(wire::Answer::Unadmitted { words }) => Err(words),
+            Some(
+                wire::Answer::Admitted | wire::Answer::Landed | wire::Answer::Unlanded | wire::Answer::Reds { .. },
+            )
+            | None => {
+                retry(pending, env);
+                return;
+            }
+        };
+        let pending = domain.push_admits.pending.remove(&client).expect("just found");
+        route::checkout_step(domain, env, checkout::Event::DocumentsTold { hold: pending.hold, answer });
+        return;
+    }
+    if pending.deadline < env.now {
         return;
     }
     let pending = domain.push_admits.pending.remove(&client).expect("just found");
@@ -186,10 +259,37 @@ pub(crate) fn is_due(domain: &Domain, now: Time) -> bool {
     due(&domain.push_admits, now).is_some()
 }
 
-pub(crate) fn fire(domain: &mut Domain, env: &Env<Limits>) {
-    while let Some(client) = due(&domain.push_admits, env.now) {
-        deny(domain, env, client, b"the engine did not answer in time");
+pub(crate) fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    for _ in 0..domain.push_admits.pending.len() {
+        let Some(client) = due(&domain.push_admits, env.now) else { break };
+        let pending = domain.push_admits.pending.get_mut(&client).expect("due push ask");
+        if let Some(bytes) = &pending.settlement {
+            pending.deadline = deadline(env);
+            if bytes.is_empty() {
+                continue;
+            }
+            let (run, attempt) = (pending.run, pending.attempt);
+            if let Phase::Asked { number } = pending.phase {
+                // The hub still owns this numbered ask. Resend on that number
+                // to avoid filling its outstanding slots with retries.
+                out.push(Request::Link(host::LinkUp::Ask { run, attempt, number, bytes: bytes.clone() }));
+            } else {
+                // A refused link or an undecodable answer retired the old number.
+                let bytes = bytes.clone();
+                pending.phase = Phase::Numbering;
+                domain.push_admits.cookie = domain.push_admits.cookie.checked_add(1).expect("push ask lifetime");
+                pending.cookie = domain.push_admits.cookie;
+                route::host_step(domain, env, host::Event::Ask { run, attempt, bytes });
+            }
+        } else {
+            deny(domain, env, client, b"the engine did not answer in time");
+        }
     }
+}
+
+fn retry(pending: &mut Pending, env: &Env<Limits>) {
+    pending.phase = Phase::Retry;
+    pending.deadline = deadline(env);
 }
 
 fn due(state: &Admits, now: Time) -> Option<Token> {

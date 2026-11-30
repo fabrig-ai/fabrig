@@ -77,6 +77,7 @@ fn unfit(unfit: component::Unfit) -> Problems {
 #[must_use]
 pub(crate) fn identity(op: &git::Op) -> Option<u32> {
     match op {
+        git::Op::Documents { operation, .. } => operation.identity(),
         git::Op::Store { identity, .. }
         | git::Op::CheckOut { identity, .. }
         | git::Op::Contents { identity, .. }
@@ -118,6 +119,21 @@ pub(crate) fn pick(
         Value::GitHub { login, name, email, entries } => (login, name, email, entries),
     };
     let (repository_name, account) = match op {
+        git::Op::Documents { at, operation } => match operation.as_ref() {
+            temper_worker_domain_checkout::documents::Operation::Prepare { account, .. }
+            | temper_worker_domain_checkout::documents::Operation::Push { account, .. }
+            | temper_worker_domain_checkout::documents::Operation::Tip { account, .. } => (at.name.as_ref(), account),
+            temper_worker_domain_checkout::documents::Operation::Commit { .. } => {
+                return Ok(Some(component::Identity {
+                    token: skein_lib::Secret::new(Box::default()),
+                    login: login.clone(),
+                    name: name.clone(),
+                    email: email.clone(),
+                }));
+            }
+            temper_worker_domain_checkout::documents::Operation::Empty
+            | temper_worker_domain_checkout::documents::Operation::Scan => return Ok(None),
+        },
         git::Op::Store { remote, account, .. } => (remote.as_ref(), account),
         git::Op::CheckOut { at, account, .. }
         | git::Op::Contents { at, account, .. }

@@ -83,6 +83,8 @@ fn panel(queues: &[w::ChangesQueue], more: u32, landed: bool, landing: &[u8]) ->
         more,
         landed: recent,
         landed_more: 14,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 

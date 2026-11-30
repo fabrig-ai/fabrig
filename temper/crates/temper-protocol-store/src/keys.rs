@@ -58,7 +58,10 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (WRITES, "temper.writes"),
         (DOT_TEMPER_REVISION, "temper.dot-temper-revision"),
         (COPY, "temper.copies"),
-        (GOAL_PLAN, "temper.goal-plan"),
+        (KEPT_DOCUMENTS, "temper.goal-plan"),
+        (DOCUMENTS, "temper.documents"),
+        (PENDING_DOCUMENTS_CHANGE, "temper.pending-documents-change"),
+        (PENDING_OFFER_DOCUMENTS, "temper.pending-offer-documents"),
         (127, "temper.history-project"),
         (128, "temper.landing-history"),
         (129, "temper.history-change"),
@@ -127,7 +130,10 @@ pub const WRITES: u8 = 52;
 /// The project’s repository revision (temper/docs/design/protocol/store.md, 2).
 pub const DOT_TEMPER_REVISION: u8 = 53;
 pub const COPY: u8 = 54;
-pub const GOAL_PLAN: u8 = 55;
+pub const KEPT_DOCUMENTS: u8 = 55;
+pub const DOCUMENTS: u8 = 56;
+pub const PENDING_DOCUMENTS_CHANGE: u8 = 57;
+pub const PENDING_OFFER_DOCUMENTS: u8 = 58;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
 pub const HISTORY_EVENT: u8 = 128;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
@@ -195,7 +201,8 @@ fn read_segments(reader: &mut KeyReader<'_>, limit: u32) -> Option<Box<[Box<[u8]
 /// The longest relative key under the forge's bounds.
 #[must_use]
 pub fn largest(limits: &forge::Limits) -> Option<u32> {
-    let name = limits.name_bytes.checked_mul(3)?.checked_add(19)?;
+    // A pending offer documents key appends the write order to the name.
+    let name = limits.name_bytes.checked_mul(3)?.checked_add(27)?;
     let topic = limits.name_bytes.checked_mul(2)?.checked_add(28)?;
     // Writer is one family byte and an eight-byte forge number: 9 bytes.
     // Binding: family byte, two bytes per NUL, and byte-string terminator.
@@ -385,8 +392,20 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         forge::Key::PersonBrief { party, project } => {
             writer.tag(PERSON_BRIEF).u64(*party).u64(u64::from(*project));
         }
-        forge::Key::GoalPlan { goal } => {
-            writer.tag(GOAL_PLAN).u64(*goal);
+        forge::Key::KeptDocuments { work } => {
+            writer.tag(KEPT_DOCUMENTS).u64(*work);
+        }
+        forge::Key::Documents { work } => {
+            writer.tag(DOCUMENTS).u64(*work);
+        }
+        forge::Key::PendingDocumentsChange { work, order } => {
+            writer.tag(PENDING_DOCUMENTS_CHANGE).u64(*work).u64(*order);
+        }
+        forge::Key::PendingOfferDocuments { name, order } => {
+            let forge::What::Branch(_) = &name.what else { return None };
+            writer.tag(PENDING_OFFER_DOCUMENTS);
+            write_name(&mut writer, name);
+            writer.u64(*order);
         }
         forge::Key::DotTemperRevision { project } => {
             writer.tag(DOT_TEMPER_REVISION).u64(u64::from(*project));
@@ -541,7 +560,14 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
             name: read_branch(&mut reader, limits)?,
         }),
         PERSON_BRIEF => forge::Key::PersonBrief { party: reader.u64()?, project: u32::try_from(reader.u64()?).ok()? },
-        GOAL_PLAN => forge::Key::GoalPlan { goal: reader.u64()? },
+        KEPT_DOCUMENTS => forge::Key::KeptDocuments { work: reader.u64()? },
+        DOCUMENTS => forge::Key::Documents { work: reader.u64()? },
+        PENDING_DOCUMENTS_CHANGE => forge::Key::PendingDocumentsChange { work: reader.u64()?, order: reader.u64()? },
+        PENDING_OFFER_DOCUMENTS => {
+            let name = read_name(&mut reader, limits)?;
+            let forge::What::Branch(_) = &name.what else { return None };
+            forge::Key::PendingOfferDocuments { name, order: reader.u64()? }
+        }
         DOT_TEMPER_REVISION => forge::Key::DotTemperRevision { project: u32::try_from(reader.u64()?).ok()? },
         PROJECT_FACTS => forge::Key::ProjectFacts { project: u32::try_from(reader.u64()?).ok()? },
         HISTORY_PROJECT => forge::Key::HistoryProject { project: u32::try_from(reader.u64()?).ok()? },
@@ -676,6 +702,9 @@ fn read_branch(reader: &mut KeyReader<'_>, limits: &forge::Limits) -> Option<Box
 }
 fn write_topic(writer: &mut KeyWriter, topic: &forge::Topic) {
     match topic {
+        forge::Topic::Documents { goal } => {
+            writer.tag(6).u64(*goal);
+        }
         forge::Topic::Copy { holder } => {
             writer.tag(5).u64(*holder);
         }
@@ -706,6 +735,9 @@ fn write_topic(writer: &mut KeyWriter, topic: &forge::Topic) {
 }
 fn read_topic(reader: &mut KeyReader<'_>, limits: &forge::Limits) -> Option<forge::Topic> {
     let tag = reader.tag()?;
+    if tag == 6 {
+        return Some(forge::Topic::Documents { goal: reader.u64()? });
+    }
     if tag == 5 {
         return Some(forge::Topic::Copy { holder: reader.u64()? });
     }

@@ -78,6 +78,8 @@ pub struct Engine {
     pub templates: Box<[jig_domain_core_vocabulary::Template]>,
     pub llm: Llm,
     pub provider_defaults: Option<Box<[ProviderSetting]>>,
+    /// Given by `pass` only; there is no document member for brought delegation.
+    pub brought: Box<[jig_domain_authority::Executor]>,
     pub fixed_llm_providers: Box<[ProviderSetting]>,
     pub hosts: Hosts,
     pub clients: Clients,
@@ -220,6 +222,7 @@ pub fn engine_over(
         templates: offers.templates.expect("required member checked"),
         llm: llm.expect("required member checked"),
         provider_defaults: None,
+        brought: Box::new([]),
         fixed_llm_providers: Box::new([]),
         hosts: hosts.expect("required member checked"),
         clients: clients.expect("required member checked"),

@@ -462,6 +462,8 @@ fn catching_up_round_trips_on_both_documents_at_version_46() {
             landed_default: List::with_capacity(0),
             landed_default_more: 0,
             catching_up,
+            attending: List::with_capacity(0),
+            attending_more: 0,
         };
         let mut bytes = crate::changes_panel(&panel);
         assert_eq!(crate::decode_changes_panel(&bytes, &v1::CEILINGS), Some(panel));
@@ -1069,6 +1071,68 @@ fn changes_panel_round_trips() {
         assert_eq!(crate::changes_panel(&panel).as_ref(), bytes);
         assert_eq!(crate::decode_changes_panel(&fixtures::trailing(bytes), &v1::CEILINGS), None);
     }
+}
+
+fn attending_panel() -> v1::ChangesPanel {
+    let mut panel = crate::decode_changes_panel(fixed_value("record_changes_panel_smallest.bin"), &v1::CEILINGS)
+        .expect("smallest changes panel");
+    panel.attending = List::with_capacity(2);
+    for (task, since, attention) in [
+        (17, 20, v1::Attention::ForgeHeld(v1::AttentionForgeHeld { since: 20, hold: v1::Hold::Repairs })),
+        (18, 40, v1::Attention::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci })),
+    ] {
+        panel
+            .attending
+            .push(v1::ChangesAttending { task, title: b"Draft".as_slice().into(), since, attention })
+            .unwrap();
+    }
+    panel.attending_more = 3;
+    panel
+}
+
+#[test]
+fn changes_attending_round_trips() {
+    let panel = attending_panel();
+    assert_eq!(crate::decode_changes_panel(&crate::changes_panel(&panel), &v1::CEILINGS), Some(panel));
+}
+
+#[test]
+fn earlier_changes_panel_defaults_attending() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, fields) = source.split_once(" attending: list 32 ChangesAttending").unwrap();
+    let (_, suffix) = fields.split_once(" }").unwrap();
+    let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    let old = schema::parse(&old_source).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"ChangesPanel", None).unwrap();
+    let new_root = new.root(b"ChangesPanel", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+    let mut panel = attending_panel();
+    let mut work = Workspace::new();
+    let mut earlier = Buffer::with_capacity(1024);
+    let mut current = Buffer::with_capacity(1024);
+    assert!(work.fit(&write_old));
+    write_old.convert(&crate::changes_panel(&panel), &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    panel.attending = List::with_capacity(0);
+    panel.attending_more = 0;
+    assert_eq!(crate::decode_changes_panel(current.as_slice(), &v1::CEILINGS), Some(panel));
+}
+
+#[test]
+fn copy_subject_round_trips() {
+    let watch = v1::Watching { watch: v1::Watch::Copy(v1::CopySubject { task: 41 }) };
+    let bytes = crate::watching(&watch);
+    assert_eq!(crate::decode_watching(&bytes, &v1::CEILINGS), Some(watch));
+    assert_eq!(crate::decode_watching(&fixtures::trailing(&bytes), &v1::CEILINGS), None);
 }
 
 #[test]

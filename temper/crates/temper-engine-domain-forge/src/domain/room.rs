@@ -109,6 +109,7 @@ pub(super) fn drop_released(d: &mut Domain, task: u64, parts: bool, out: &mut Qu
     }
     crate::waits::changed(d, task);
     super::reds::erase_passes(d, task, out);
+    d.change_steps.remove(&task);
     d.change_cold.remove(&task);
     d.change_hot.remove(&task);
     if parts {

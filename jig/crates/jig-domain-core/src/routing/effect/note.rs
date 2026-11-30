@@ -211,7 +211,7 @@ pub(crate) fn tag_notes(
                     work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                         request,
                         outcome: people::Outcome::NoteEdited { name },
-                    })))
+                    })));
                 }
                 Some(
                     NoteRoute::Brief { .. }
@@ -229,7 +229,7 @@ pub(crate) fn tag_notes(
                     work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                         request,
                         outcome: people::Outcome::NoteEdited { name },
-                    })))
+                    })));
                 }
                 Some(NoteRoute::Call { to, key, .. }) => {
                     call_decision(core, &mut out, to, key, CallPart::NoteDeleted { name });

@@ -212,6 +212,8 @@ impl Value {
 }
 #[derive(Debug)]
 pub struct Defaults {
+    /// Executors brought to live projects at startup, not part of the stored settings.
+    pub brought: Box<[authority::Executor]>,
     pub charters: Box<[Charter]>,
     pub templates: Box<[Template]>,
     pub policies: Map<u32, ConfiguredPolicy>,
@@ -228,6 +230,7 @@ impl Clone for Defaults {
             policies.insert(*key, value.clone()).expect("configuration policies fit their original capacity");
         }
         Self {
+            brought: self.brought.clone(),
             charters: self.charters.clone(),
             templates: self.templates.clone(),
             policies,
@@ -922,7 +925,7 @@ pub fn revision_bound(limits: &crate::Limits) -> Option<u64> {
 
 /// The first start or a revision's largest write set, including its deployment
 /// header, one steady-state history erase, a list's account record, and room
-/// for startup's project charter erasures (domain/engine/settings-store.md, 1;
+/// for startup's project policy saves and project charter erasures (domain/engine/settings-store.md, 1;
 /// domain/engine/settings-catalogue.md, 2; domain/engine/project-charters.md, 3 and 8).
 #[must_use]
 pub fn writes_bound(limits: &crate::Limits) -> Option<u32> {
@@ -935,7 +938,7 @@ pub fn writes_bound(limits: &crate::Limits) -> Option<u32> {
         .max(count.checked_mul(4)?.checked_add(8)?.checked_add(limits.settings.versions.checked_mul(2)?)?)
         .checked_add(withdrawal_writes(limits)?)?
         .checked_add(move_writes(limits)?)?
-        .checked_add(limits.authority.projects)?
+        .checked_add(limits.authority.projects.checked_mul(2)?)?
         .checked_add(limits.people.holdings.checked_mul(2)?.checked_add(2)?)?
         .checked_add(1)
 }

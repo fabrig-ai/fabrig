@@ -155,6 +155,10 @@ pub enum Read {
     Branch {
         branch: Box<[u8]>,
     },
+    /// Read the tip of an exact, full `refs/…` name.
+    Ref {
+        name: Box<[u8]>,
+    },
     /// Names starting with the nonempty branch prefix, bounded like a branch name.
     /// Only matching names count toward the adapter's answer limit.
     Branches {
@@ -226,6 +230,11 @@ pub enum Read {
         run: u64,
         name: Box<[u8]>,
         max_bytes: u32,
+    },
+    /// `head` and its ancestors, newest first, in pages from 1.
+    History {
+        head: Commit,
+        page: u32,
     },
     /// The commits after `before` up to `after`, oldest first, pages from 1.
     Commits {
@@ -823,10 +832,12 @@ pub enum TreeEntryKind {
     Commit,
 }
 
-/// One commit of a range, with its parents and its whole message.
+/// One commit with its parents and its whole message.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CommitMessage {
     pub id: Commit,
+    /// Committer time in seconds since the Unix epoch.
+    pub time: u64,
     pub parents: Box<[Commit]>,
     pub message: Box<[u8]>,
 }

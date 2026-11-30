@@ -17,6 +17,7 @@ pub mod locate;
 pub mod measure;
 pub mod path;
 pub mod plan;
+pub mod reference;
 pub mod text;
 pub mod time;
 pub mod users;

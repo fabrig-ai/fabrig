@@ -221,7 +221,7 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     while let Some(request) = out.pop() {
         match request {
             Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))) => {
-                assert_eq!(key, history_key)
+                assert_eq!(key, history_key);
             }
             Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(row))))) => {
                 let R::GoalHot { changed: false, fed_at: Some(_), .. } = &row else { panic!("fed hot header") };

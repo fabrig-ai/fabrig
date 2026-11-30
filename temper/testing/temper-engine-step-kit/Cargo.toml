@@ -28,6 +28,7 @@ skein-lib.workspace = true
 temper-engine-domain-limits.workspace = true
 temper-engine-domain-store.workspace = true
 temper-engine-domain-forge.workspace = true
+temper-engine-domain-forge-change.workspace = true
 temper-limits-fixtures.workspace = true
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

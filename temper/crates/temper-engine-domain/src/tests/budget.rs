@@ -143,7 +143,7 @@ fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
     for output in out.into_boxed() {
         match output {
             core::Request::Held(Peer::Resume(value)) => {
-                assert!(resume.replace(value).is_none(), "one host continuation")
+                assert!(resume.replace(value).is_none(), "one host continuation");
             }
             core::Request::Held(Peer::Host(..)) | core::Request::Now(Peer::Host(..)) => {
                 panic!("host reply before durability: {output:?}")

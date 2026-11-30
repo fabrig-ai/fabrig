@@ -1070,7 +1070,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
                 _ => unreachable!("engine releases to a configured connector"),
             },
             Delivery::Hosting(input) => {
-                step(domain, env, Event::Engine(core::Event::Hosting(Hosting::Assembled(input))))
+                step(domain, env, Event::Engine(core::Event::Hosting(Hosting::Assembled(input))));
             }
             other @ (Delivery::Party(_)
             | Delivery::Store(_)

@@ -25,7 +25,7 @@ fn payloads() -> [(Carried, &'static str, Box<[u8]>); 9] {
     let left = v1::Left { replayed: List::with_capacity(0), landed };
     let mut repositories = List::with_capacity(1);
     repositories.push(v1::SavedRepository { tag: 19, from_saved: true, landing: v1::Landing::Moved }).unwrap();
-    let saved = v1::Saved { repositories };
+    let saved = v1::Saved { repositories, documents: None };
     let preparation = v1::Preparation::Refused(v1::Tag { tag: 23 });
     let identity = crate::identity(&fixtures::identity(b"token"));
     [
@@ -124,10 +124,10 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "hook_timeout_max_seconds: u32 = 3600 }",
+        "documents: option DocumentsItem = none }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
-        "repositories: list 64 SavedRepository }",
+        "documents: option Landing = none }",
         "record Tag { tag: u64 }",
         "fallback: bytes 4096 = 0x }",
         "email: text 256 }",
@@ -397,6 +397,7 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
     let mut peer = peer(&worker);
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let ask = v1::Ask::Admit(v1::Admit {
+        documents: None,
         tag: 4,
         branch: b"offer".as_slice().into(),
         expected: Some([2; 32]),
@@ -432,6 +433,7 @@ fn admission_ask_and_answers_round_trip() {
         [(None, None, false), (Some([2; 32]), Some(facts), false), (Some([2; 32]), None, true)]
     {
         let ask = v1::Ask::Admit(v1::Admit {
+            documents: None,
             offer,
             rewind,
             tag: 4,
@@ -600,4 +602,139 @@ fn the_guides_layouts_open_in_both_orders_and_leave_answers_unchanged() {
         let jig::convert::Advance::Frame(frame) = read else { panic!("answer must still decode: {read:?}") };
         assert_eq!(&frame.bytes()[8..], bytes.as_ref());
     }
+}
+
+fn before_documents_end() -> Box<str> {
+    let mut text = wire::TEXT.replace(", documents: DocumentsEnd", "");
+    for line in wire::TEXT.split_inclusive('\n') {
+        if line.starts_with("enum DocumentsLanding ") || line.starts_with("record DocumentsEnd ") {
+            text = text.replace(line, "");
+        }
+    }
+    text.into_boxed_str()
+}
+
+// The layout before documents lacks the three optional members and the
+// declarations that only those members reach.
+fn before_documents() -> skein_codec::schema::Schema {
+    let mut text = before_documents_end()
+        .replace(" droppable documents: option DocumentsItem = none", "")
+        .replace(" documents: option Landing = none", "")
+        .replace(" documents: option DocumentsChange = none", "");
+    for line in wire::TEXT.split_inclusive('\n') {
+        if line.starts_with("record DocumentsItem ")
+            || line.starts_with("enum DocumentEdit ")
+            || line.starts_with("record EditedDocument ")
+            || line.starts_with("record DocumentsChange ")
+        {
+            text = text.replace(line, "");
+        }
+    }
+    skein_codec::schema::parse(text.as_bytes()).unwrap()
+}
+
+#[test]
+fn an_older_worker_drops_only_the_documents_item() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let worker = before_documents();
+    let mut value = fixtures::items(1);
+    value.rerun = Some(3);
+    value.hook_timeout_max_seconds = 1_800;
+    let kept = value.clone();
+    value.documents = Some(v1::DocumentsItem {
+        tag: 7,
+        name: b"documents".as_slice().into(),
+        remote: b"org/shop.git".as_slice().into(),
+        git: Some(b"project-git".as_slice().into()),
+        identity: 1,
+        account: Some(5),
+        reference: b"refs/temper/7/d7".as_slice().into(),
+        start: Some([4; 32]),
+        writable: true,
+    });
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    peer(&worker)
+        .down(Nested::Carried(Carried::Items), &crate::items(&value), &mut out)
+        .expect("documents are droppable");
+    let bytes = transcode(Mode::Read, &worker, &engine, "Items", out.as_slice());
+    let mut reader = skein_lib::Reader::new(&bytes);
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut reader).unwrap(), kept);
+    assert!(reader.is_empty());
+}
+
+#[test]
+fn older_saved_and_admit_read_with_no_documents() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let worker = before_documents();
+    let mut peer = peer(&worker);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let mut repositories = List::with_capacity(1);
+    repositories.push(v1::SavedRepository { tag: 7, from_saved: false, landing: v1::Landing::Moved }).unwrap();
+    let saved = v1::Saved { repositories, documents: None };
+    let ask = v1::Ask::Admit(v1::Admit {
+        tag: 7,
+        branch: b"change/7".as_slice().into(),
+        expected: Some([4; 32]),
+        commit: [5; 32],
+        offer: None,
+        rewind: false,
+        documents: None,
+    });
+    for (carried, declaration, current) in
+        [(Carried::Saved, "Saved", crate::saved(&saved)), (Carried::Ask, "Ask", crate::ask(&ask))]
+    {
+        let old = transcode(Mode::Keep, &engine, &worker, declaration, &current);
+        assert_eq!(old.len() + 1, current.len(), "the previous layout lacks the optional member");
+        peer.up(Nested::Carried(carried), &old, &mut out).unwrap();
+        assert_eq!(out.as_slice(), &*current, "{declaration} restores the none default");
+    }
+}
+
+#[test]
+fn documents_end_asks_round_trip_all_four_outcomes() {
+    for landing in [
+        v1::DocumentsLanding::Landed(v1::Commit { commit: [5; 32] }),
+        v1::DocumentsLanding::Moved,
+        v1::DocumentsLanding::Explained(v1::PushFailure {
+            repository: None,
+            reason: v1::PushReason::Unreachable,
+            diagnostic: v1::Diagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+        }),
+        v1::DocumentsLanding::Failed,
+    ] {
+        let ask = v1::Ask::Documents(v1::DocumentsEnd { landing });
+        let bytes = crate::ask(&ask);
+        let mut reader = skein_lib::Reader::new(&bytes);
+        assert_eq!(v1::Ask::decode(&fixtures::limits(), &mut reader).unwrap(), ask);
+        assert!(reader.is_empty());
+    }
+}
+
+#[test]
+fn a_documents_admission_ask_reads_from_the_previous_layout() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let worker = parse(before_documents_end().as_bytes()).unwrap();
+    let ask = v1::Ask::Admit(v1::Admit {
+        tag: 7,
+        branch: b"refs/temper/7/d7".as_slice().into(),
+        expected: Some([4; 32]),
+        commit: [5; 32],
+        offer: None,
+        rewind: false,
+        documents: Some(v1::DocumentsChange { files: List::with_capacity(0), patch: Box::new([]), cut: 0 }),
+    });
+    let bytes = crate::ask(&ask);
+    let old = transcode(Mode::Keep, &engine, &worker, "Ask", &bytes);
+    assert_eq!(old, bytes, "adding the end ask leaves the admission encoding unchanged");
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    peer(&worker).up(Nested::Carried(Carried::Ask), &old, &mut out).expect("the old admission converts");
+    let mut reader = skein_lib::Reader::new(out.as_slice());
+    assert_eq!(v1::Ask::decode(&fixtures::limits(), &mut reader).unwrap(), ask);
+    assert!(reader.is_empty());
 }

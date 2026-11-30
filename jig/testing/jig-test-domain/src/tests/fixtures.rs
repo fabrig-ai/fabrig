@@ -102,6 +102,7 @@ pub fn domain() -> Domain {
     Domain::new(configuration(), &env().limits)
 }
 
+#[expect(clippy::too_many_lines, reason = "the test sets its deployment defaults together")]
 pub fn configuration() -> Config {
     let limits = env().limits;
     let authority = authority::Domain::new(
@@ -168,6 +169,7 @@ pub fn configuration() -> Config {
             },
             kinds: Box::default(),
             defaults: core::settings::Defaults {
+                brought: Box::new([]),
                 limits: Box::default(),
                 providers: Box::new([provider_setting(1, b"Fake", 1)]),
                 workers: Box::new([

@@ -49,43 +49,7 @@ pub(super) fn make_task_with_budget(
     goal
 }
 
-pub(crate) fn funded_task(
-    number: u64,
-    project: u32,
-    executor: tasks::Executor,
-    authority: tasks::Authority,
-) -> tasks::New {
-    tasks::New {
-        recipe: None,
-        recipes: None,
-        symbols: Box::new([]),
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        number,
-        project,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        executor,
-        llm: None,
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: Box::new([]),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: 1 },
-        deadline: tasks::Deadline::Named,
-        authority,
-        numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-        funder: tasks::Funder::Period { project, period: 1 },
-        dependencies: Box::new([]),
-        holdings: Box::new([]),
-        wake: tasks::WakePolicy::DEFAULT,
-        recurring: None,
-        tracked: None,
-    }
-}
+pub(crate) use temper_engine_step_kit::assignment::funded_task;
 
 /// A synthetic batch without a maker, a project read, or placements.
 pub(crate) fn plain_task_batch(reply_to: ReplyTo, creator: tasks::Party, batch: Box<[tasks::New]>) -> tasks::Event {

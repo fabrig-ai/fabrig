@@ -227,6 +227,7 @@ pub struct Core {
     pub(crate) hub_turns: u32,
     settings_unnamed: Box<[settings::Setting]>,
     pub(crate) settings_restore: settings::restart::Restore,
+    brought: Box<[authority::Executor]>,
     pub(crate) restore_failure: Option<start::Failure>,
     /// Names seeded or restored with the project policies (domain/model.md, 6.1).
     pub(crate) names: Map<u32, Box<str>>,
@@ -424,6 +425,7 @@ impl Core {
             );
         }
         let fleet_needs = fleet_needs::configured(&config, limits);
+        let brought = core::mem::replace(&mut config.defaults.brought, Box::new([]));
         let mut current = settings::Current::new(config.defaults, limits, &config.kinds);
         current.fixed_providers = config.fixed_providers;
         current.charter_capabilities = config.charter_capabilities;
@@ -567,6 +569,7 @@ impl Core {
             hub_turns: config.hub_turns,
             settings_unnamed: Box::new([]),
             settings_restore: settings::restart::Restore::new(limits),
+            brought,
             restore_failure: None,
             authority,
             people: people::Domain::new(

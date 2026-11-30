@@ -3061,6 +3061,11 @@ fn home_domain(name: &str) -> Domain {
                     w::Watch::Forges => {
                         wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false })
                     }
+                    w::Watch::Changes(subject) if with_goals => {
+                        let mut panel = crate::worlds::changes_panel("changes-empty");
+                        panel.project = subject.project;
+                        wire::changes_panel(&panel)
+                    }
                     w::Watch::Status(_) => match if home_away {
                         Some(crate::worlds::home_away_status())
                     } else if status_name == "home-morning" {
@@ -3117,6 +3122,7 @@ fn home_domain(name: &str) -> Domain {
                     | w::Watch::Ways(_)
                     | w::Watch::Trials
                     | w::Watch::Approvals
+                    | w::Watch::Copy(_)
                     | w::Watch::Findings(_)
                     | w::Watch::Changes(_) => {
                         continue;

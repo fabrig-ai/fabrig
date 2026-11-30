@@ -111,6 +111,8 @@ pub(super) fn read_done(
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }

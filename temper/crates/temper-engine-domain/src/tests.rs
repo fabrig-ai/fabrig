@@ -24,7 +24,7 @@ mod admission;
 mod attention_fixture;
 mod budget;
 mod change_facts;
-pub(crate) mod change_row;
+pub(crate) use temper_engine_step_kit::change_row;
 mod chat_document;
 mod checkpoints;
 mod decided_facts;
@@ -573,6 +573,7 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
     assert_eq!(right.into_token(), to);
     let delivery = crate::link::delivery(
         &mut domain,
+        &env,
         Channel(Token::new(7)),
         Down::Relayed { run: Token::new(3), attempt: Token::new(9), call: address.into(), answer },
     );

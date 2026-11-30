@@ -5,6 +5,7 @@ use skein_lib::{Decimal, Wall};
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     forge::{change, words::ChangeWord},
+    pages::attention::{Attention, Waits},
     parts::decode_hold_category,
 };
 use temper_client_protocol_wire::v1 as w;
@@ -12,7 +13,14 @@ use temper_client_protocol_wire::v1 as w;
 /// Word a decoded attention fact and track any clock or span it draws.
 /// An undecodable jig hold category has no line.
 #[must_use]
-pub fn reason(attention: &w::Attention, words: &Words, times: &mut Times) -> Option<Box<[u8]>> {
+pub fn reason(attention: &Attention, words: &Words, times: &mut Times) -> Option<Box<[u8]>> {
+    match attention {
+        Attention::Part(part) => part_reason(part, words, times),
+        Attention::Waits(waits) => Some(waits_reason(waits, words)),
+    }
+}
+
+fn part_reason(attention: &w::Attention, words: &Words, times: &mut Times) -> Option<Box<[u8]>> {
     Some(match attention {
         w::Attention::Held(value) => {
             let category = decode_hold_category(&value.hold)?;
@@ -36,14 +44,30 @@ pub fn reason(attention: &w::Attention, words: &Words, times: &mut Times) -> Opt
             crate::common::change::say(words, word, &holes)
         }
         w::Attention::Reds(value) if value.owed == 1 => words.say(Word::AttentionOneRed, &[]),
-        w::Attention::Reds(value) => {
-            let count = match crate::common::home::number_word(value.owed) {
-                Some(number) => words.say(number, &[]),
-                None => Decimal::of(u64::from(value.owed)).as_bytes().into(),
-            };
-            words.say(Word::AttentionReds, &[Hole::Name(count)])
-        }
+        w::Attention::Reds(value) => words.say(Word::AttentionReds, &[Hole::Name(count(value.owed, words))]),
     })
+}
+
+fn waits_reason(waits: &Waits, words: &Words) -> Box<[u8]> {
+    match (waits.needs, waits.questions) {
+        (1, true) => words.say(Word::AttentionWaitsOneQuestion, &[]),
+        (1, false) => words.say(Word::AttentionWaitsOneNeed, &[]),
+        (needs, true) => words.say(Word::AttentionWaitsQuestions, &[Hole::Name(inline_count(needs, words))]),
+        (needs, false) => words.say(Word::AttentionWaitsNeeds, &[Hole::Name(inline_count(needs, words))]),
+    }
+}
+
+fn inline_count(needs: u32, words: &Words) -> Box<[u8]> {
+    let mut number = count(needs, words);
+    number.make_ascii_lowercase();
+    number
+}
+
+fn count(count: u32, words: &Words) -> Box<[u8]> {
+    match crate::common::home::number_word(count) {
+        Some(number) => words.say(number, &[]),
+        None => Decimal::of(u64::from(count)).as_bytes().into(),
+    }
 }
 
 fn held(since: u64, cause: Box<[u8]>, words: &Words, times: &mut Times) -> Box<[u8]> {

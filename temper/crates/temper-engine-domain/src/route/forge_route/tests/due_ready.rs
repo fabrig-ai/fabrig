@@ -57,19 +57,7 @@ pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Li
 
 // As in train_root, end the completed readiness step without changing its ready row.
 pub(super) fn settle(domain: &mut Domain, env: &Env<Limits>, task: u64) {
-    let (_, _, step) = domain.engine.core().tasks.procedure_due(task).expect("step due before settling");
-    super::task_event(
-        domain,
-        env,
-        tasks::Event::Procedure {
-            reads_project: false,
-            reply_to: super::super::super::internal(u64::MAX),
-            task,
-            step,
-            read: None,
-            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
-        },
-    );
+    super::wait_train_task(domain, env, task);
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
     domain.forge.offered_change(task);
     domain.forge.wait_change(&crate::translate::environment_forge(env), task, None);

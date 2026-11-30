@@ -1,0 +1,317 @@
+//! A bounded unified line diff (skein/docs/design/runtime/lib-bytes.md, 1.4).
+
+use core::ops::Range;
+
+use crate::{Buffer, Decimal, List, bytes, len_u64};
+
+const TEXT_BYTES: usize = 65_536;
+const CONTEXT: u32 = 3;
+// Bound the work of searching for a shortest script, not the linear passes
+// that read the texts and render the result. Charge 16 units per frontier
+// entry (capping the saved trace at 65,536 entries), one per line probe and
+// one per byte it may compare. This covers several scans of a maximal pair
+// with few edits without spending quadratic time or space on dissimilar text.
+const SEARCH_BUDGET: usize = 1_048_576;
+const FRONTIER_COST: usize = 16;
+
+/// Appends a unified diff for the given single-line file name to `out`.
+/// `None` denotes an absent file, distinct from a present but empty file.
+/// Lines include their LF when present; all other bytes are taken literally.
+/// Equal inputs append nothing. When the shortest-script search is exhausted
+/// (or either text exceeds 65,536 bytes), the whole texts are removed and added.
+///
+/// Returns the number of bytes omitted. If both file headers don't fit,
+/// nothing is appended. After the headers, the first line that doesn't fit
+/// and every later line are left out whole.
+#[must_use]
+pub fn unified(name: &[u8], before: Option<&[u8]>, after: Option<&[u8]>, out: &mut Buffer) -> u64 {
+    if before == after {
+        return 0;
+    }
+    let mut output = Output { out, omitted: 0 };
+    let [old_prefix, old_name]: [&[u8]; 2] = match before {
+        Some(_) => [b"--- a/", name],
+        None => [b"--- ", b"/dev/null"],
+    };
+    let [new_prefix, new_name]: [&[u8]; 2] = match after {
+        Some(_) => [b"+++ b/", name],
+        None => [b"+++ ", b"/dev/null"],
+    };
+    output.put(&[old_prefix, old_name, b"\n", new_prefix, new_name, b"\n"]);
+    let old = before.unwrap_or_default();
+    let new = after.unwrap_or_default();
+    if !old.is_empty() && !new.is_empty() && old.len() <= TEXT_BYTES && new.len() <= TEXT_BYTES {
+        let old_lines = Text::of(old);
+        let new_lines = Text::of(new);
+        if let Some(changes) = shortest(&old_lines, &new_lines) {
+            hunks(&old_lines, &new_lines, changes.as_slice(), &mut output);
+            return output.omitted;
+        }
+    }
+    replacement(old, new, &mut output);
+    output.omitted
+}
+
+struct Lines<'a>(&'a [u8]);
+
+impl<'a> Iterator for Lines<'a> {
+    type Item = &'a [u8];
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let end = match bytes::find(self.0, b"\n") {
+            Some(lf) => lf.checked_add(1).expect("the LF belongs to the remaining text"),
+            None => self.0.len(),
+        };
+        let (line, rest) = self.0.split_at_checked(end).expect("the line ends within the remaining text");
+        self.0 = rest;
+        Some(line)
+    }
+}
+
+struct Text<'a>(List<&'a [u8]>);
+
+impl<'a> Text<'a> {
+    fn of(text: &'a [u8]) -> Self {
+        let mut lines = List::with_capacity(u32::try_from(text.len()).expect("indexed text meets the byte limit"));
+        for line in Lines(text) {
+            lines.push(line).expect("every indexed line contains at least one byte");
+        }
+        Self(lines)
+    }
+
+    fn len(&self) -> u32 {
+        self.0.len()
+    }
+
+    fn line(&self, index: u32) -> &'a [u8] {
+        self.0.get(index).expect("a rendered line is within its text")
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Edit {
+    Remove,
+    Add,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Change {
+    // How many old and new lines precede this edit.
+    x: u32,
+    y: u32,
+    edit: Edit,
+}
+
+impl Change {
+    fn old_end(self) -> u32 {
+        match self.edit {
+            Edit::Remove => self.x.checked_add(1).expect("a removal consumes one old line"),
+            Edit::Add => self.x,
+        }
+    }
+
+    fn new_end(self) -> u32 {
+        match self.edit {
+            Edit::Remove => self.y,
+            Edit::Add => self.y.checked_add(1).expect("an addition consumes one new line"),
+        }
+    }
+}
+
+// Myers' furthest-reaching paths. At edit depth d, slot s is diagonal
+// x - y = 2s - d. Each slot saves its furthest x after matching equal lines;
+// the rows of d + 1 slots are saved in order for the backwards walk.
+fn shortest(old: &Text<'_>, new: &Text<'_>) -> Option<List<Change>> {
+    let mut budget = SEARCH_BUDGET;
+    let cells = SEARCH_BUDGET.checked_div(FRONTIER_COST).expect("a frontier entry has a cost");
+    let mut trace = List::with_capacity(u32::try_from(cells).expect("the trace limit fits a list"));
+    let max_depth = old.len().checked_add(new.len()).expect("both indexed line counts fit a u32");
+    let mut row = 0;
+    let mut previous = 0;
+    for depth in 0..=max_depth {
+        for slot in 0..=depth {
+            budget = budget.checked_sub(FRONTIER_COST)?;
+            let mut x = if depth == 0 { 0 } else { previous_edit(&trace, previous, depth, slot).old_end() };
+            let mut y = ordinate(x, depth, slot);
+            while x < old.len() && y < new.len() {
+                budget = budget.checked_sub(1)?;
+                let a = old.line(x);
+                let b = new.line(y);
+                if a.len() != b.len() {
+                    break;
+                }
+                budget = budget.checked_sub(a.len())?;
+                if a != b {
+                    break;
+                }
+                x = x.checked_add(1).expect("the match consumes one old line");
+                y = y.checked_add(1).expect("the match consumes one new line");
+            }
+            if x == old.len() && y == new.len() {
+                return Some(backtrack(&trace, depth, slot, previous));
+            }
+            trace.push(x).expect("every saved frontier entry was paid for");
+        }
+        previous = row;
+        row = trace.len();
+    }
+    unreachable!("removing and adding all lines reaches the end if the search budget permits it")
+}
+
+fn ordinate(x: u32, depth: u32, slot: u32) -> u32 {
+    // Along this diagonal, every path has slot removals and depth - slot additions.
+    let keeps = x.checked_sub(slot).expect("x includes every removal");
+    let added = depth.checked_sub(slot).expect("one edit per depth");
+    keeps.checked_add(added).expect("both indexed line counts fit a u32")
+}
+
+fn previous_edit(trace: &List<u32>, row: u32, depth: u32, slot: u32) -> Change {
+    let at = row.checked_add(slot).expect("the previous row and slot fit the trace");
+    let remove = if slot == 0 {
+        None
+    } else {
+        let index = at.checked_sub(1).expect("a removal comes from the preceding slot");
+        Some(*trace.get(index).expect("the previous row has the removal slot"))
+    };
+    let add = if slot == depth { None } else { Some(*trace.get(at).expect("the previous row has the addition slot")) };
+    let (x, edit, source) = match remove {
+        Some(x) if Some(x) >= add => {
+            (x, Edit::Remove, slot.checked_sub(1).expect("a removal comes from the preceding slot"))
+        }
+        Some(_) | None => (add.expect("each noninitial slot has a predecessor"), Edit::Add, slot),
+    };
+    let previous = depth.checked_sub(1).expect("an edit follows the initial match");
+    Change { x, y: ordinate(x, previous, source), edit }
+}
+
+fn backtrack(trace: &List<u32>, depth: u32, mut slot: u32, mut row: u32) -> List<Change> {
+    let mut changes = List::allocated(depth);
+    for d in (1..=depth).rev() {
+        let change = previous_edit(trace, row, d, slot);
+        changes.push(change).expect("one change per depth");
+        match change.edit {
+            Edit::Remove => slot = slot.checked_sub(1).expect("a removal comes from the preceding slot"),
+            Edit::Add => (),
+        }
+        let width = d.checked_sub(1).expect("the previous row has one fewer slot than this row");
+        row = row.checked_sub(width).expect("the earlier row precedes this one in the trace");
+    }
+    changes
+}
+
+fn hunks(old: &Text<'_>, new: &Text<'_>, mut edits: &[Change], out: &mut Output<'_>) {
+    // Backtracking stores changes in reverse order. From the last slot,
+    // gather edits until there is a gap that both contexts cannot cover.
+    while let Some((first, rest)) = edits.split_last() {
+        let mut last = first;
+        let mut later = rest;
+        while let Some((next, tail)) = later.split_last() {
+            let gap = next.x.checked_sub(last.old_end()).expect("successive edits are in text order");
+            if gap > CONTEXT.saturating_mul(2) {
+                break;
+            }
+            last = next;
+            later = tail;
+        }
+        let hunk = edits.get(later.len()..).expect("the hunk was taken from these edits");
+        render_hunk(old, new, hunk, out);
+        edits = later;
+    }
+}
+
+fn render_hunk(old: &Text<'_>, new: &Text<'_>, edits: &[Change], out: &mut Output<'_>) {
+    let first = edits.last().expect("a hunk has an edit");
+    let last = edits.first().expect("a hunk has an edit");
+    let leading = CONTEXT.min(first.x).min(first.y);
+    let old_start = first.x.checked_sub(leading).expect("leading context is within the old text");
+    let new_start = first.y.checked_sub(leading).expect("leading context is within the new text");
+    let old_end = last.old_end();
+    let new_end = last.new_end();
+    let old_rest = old.len().checked_sub(old_end).expect("the last edit ends within the old text");
+    let new_rest = new.len().checked_sub(new_end).expect("the last edit ends within the new text");
+    let trailing = CONTEXT.min(old_rest).min(new_rest);
+    let old_end = old_end.checked_add(trailing).expect("trailing context is within the old text");
+    let new_end = new_end.checked_add(trailing).expect("trailing context is within the new text");
+    out.hunk(u64::from(old_start)..u64::from(old_end), u64::from(new_start)..u64::from(new_end));
+    let mut x = old_start;
+    for change in edits.iter().rev() {
+        for i in x..change.x {
+            out.text(b" ", old.line(i));
+        }
+        match change.edit {
+            Edit::Remove => out.text(b"-", old.line(change.x)),
+            Edit::Add => out.text(b"+", new.line(change.y)),
+        }
+        x = change.old_end();
+    }
+    for i in x..old_end {
+        out.text(b" ", old.line(i));
+    }
+}
+
+fn replacement(old: &[u8], new: &[u8], out: &mut Output<'_>) {
+    if old.is_empty() && new.is_empty() {
+        return;
+    }
+    out.hunk(0..len_u64(Lines(old).count()), 0..len_u64(Lines(new).count()));
+    for line in Lines(old) {
+        out.text(b"-", line);
+    }
+    for line in Lines(new) {
+        out.text(b"+", line);
+    }
+}
+
+struct Output<'a> {
+    out: &'a mut Buffer,
+    omitted: u64,
+}
+
+impl Output<'_> {
+    // Write a whole line, or the file header pair, without a partial write.
+    fn put(&mut self, parts: &[&[u8]]) {
+        let mut size = 0_u64;
+        for part in parts {
+            size = size.saturating_add(len_u64(part.len()));
+        }
+        if self.omitted != 0 || size > u64::from(self.out.room()) {
+            self.omitted = self.omitted.saturating_add(size);
+            return;
+        }
+        for part in parts {
+            self.out.put(part).expect("the whole output unit fits");
+        }
+    }
+
+    fn text(&mut self, prefix: &[u8], line: &[u8]) {
+        if line.ends_with(b"\n") {
+            self.put(&[prefix, line]);
+        } else {
+            self.put(&[prefix, line, b"\n"]);
+            self.put(&[b"\\ No newline at end of file\n"]);
+        }
+    }
+
+    fn hunk(&mut self, old: Range<u64>, new: Range<u64>) {
+        let old_count = old.end.checked_sub(old.start).expect("the old hunk range is in order");
+        let new_count = new.end.checked_sub(new.start).expect("the new hunk range is in order");
+        let old_line = Decimal::of(if old_count == 0 { 0 } else { old.start.saturating_add(1) });
+        let new_line = Decimal::of(if new_count == 0 { 0 } else { new.start.saturating_add(1) });
+        let old_count = Decimal::of(old_count);
+        let new_count = Decimal::of(new_count);
+        self.put(&[
+            b"@@ -",
+            old_line.as_bytes(),
+            b",",
+            old_count.as_bytes(),
+            b" +",
+            new_line.as_bytes(),
+            b",",
+            new_count.as_bytes(),
+            b" @@\n",
+        ]);
+    }
+}

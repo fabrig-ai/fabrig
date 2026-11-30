@@ -2,6 +2,7 @@
 
 pub use jig_domain_core_vocabulary::start::*;
 
+mod delegation;
 pub(crate) mod first;
 mod inbox;
 mod links;

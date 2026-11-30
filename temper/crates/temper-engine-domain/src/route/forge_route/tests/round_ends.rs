@@ -389,7 +389,7 @@ impl Round {
             Read::Commits { before, after, .. } => Ok(Answer::Commits {
                 // The outside tip contains neither the source head nor the prepared prefix.
                 commits: if before == self.main && (after == HEAD || (self.main == [19; 32] && after == GREEN)) {
-                    Box::new([api::CommitMessage { id: after, parents: Box::new([]), message: Box::new([]) }])
+                    Box::new([api::CommitMessage { time: 0, id: after, parents: Box::new([]), message: Box::new([]) }])
                 } else {
                     Box::new([])
                 },

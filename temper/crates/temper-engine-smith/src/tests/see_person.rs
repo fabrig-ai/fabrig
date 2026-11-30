@@ -716,6 +716,8 @@ fn changes() -> Box<temper_engine_domain_forge::Document> {
             title: b"Keep delimiters".as_slice().into(),
             at: AT,
         }]),
+        attending: Box::new([]),
+        attending_more: 0,
     }))
 }
 fn landings() -> Box<temper_engine_domain_forge::Document> {

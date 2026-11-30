@@ -1110,6 +1110,9 @@ fn world_in_layout(
                         | v1::Read::RevisionSetting(_)
                         | v1::Read::ProposalItems(_)
                         | v1::Read::Ways(_)
+                        | v1::Read::TaskDetails(_)
+                        | v1::Read::DocumentsShow(_)
+                        | v1::Read::DocumentsVersions(_)
                         | v1::Read::Copy(_) => {}
                     }
                 }
@@ -1236,6 +1239,7 @@ fn world_in_layout(
                         | w::Watch::Ways(_)
                         | w::Watch::Trials
                         | w::Watch::Approvals
+                        | w::Watch::Copy(_)
                         | w::Watch::Findings(_)
                         | w::Watch::Changes(_)
                         | w::Watch::Dismissed => {
@@ -5176,7 +5180,7 @@ fn changes_origin(
     if goal { (Some(from), None) } else { (None, Some(from)) }
 }
 
-fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
+pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
     use temper_client_protocol_wire::v1 as v;
     let mut queues = List::with_capacity(1);
     let mut changes = List::with_capacity(3);
@@ -5257,6 +5261,8 @@ fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
         more: 0,
         landed,
         landed_more: 0,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 
@@ -5960,7 +5966,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                 }
                 .into(),
                 milestone: None,
-                ended: if name == "home-away-one" || (name == "home-away-overturned" && task == 101) {
+                ended: if name == "home-away-one" || (name == "home-away-overturned" && task == 103) {
                     Some(w::DecidedEnd { at: now - 292 * 60_000_000_000, done: true })
                 } else {
                     None

@@ -235,8 +235,16 @@ fn client_document_limits_exit_1() {
 fn chat_prints_only_the_hosts_provisional_text() {
     let (mut root, call) = fixtures::read_call(fixtures::CHAT_CALL);
     root.serve(call, fixtures::activity_too_large());
-    root.deliver_run(fixtures::no_provisional());
-    assert_eq!(root.answer(call).expect("chat answered").stdout, fixtures::golden("activity_turn"));
+    root.deliver_chat_run(call);
+    let task = fixtures::goal(fixtures::TASK, fixtures::waiting_on_me());
+    root.serve(call, fixtures::task_result(task));
+    assert_eq!(
+        root.answer(call).expect("chat answered").stdout,
+        fixtures::appended(
+            b"asked: Add a /health endpoint that reports the store's state\n",
+            &fixtures::golden("activity_turn"),
+        ),
+    );
 }
 
 #[test]
@@ -263,7 +271,8 @@ fn chat_json(page: ReadResult) -> crate::jig::Printed {
     let argv = fixtures::extended(fixtures::CHAT_CALL, &["--json"]);
     let (mut root, call) = fixtures::read_call(argv.as_slice());
     root.serve(call, page);
-    root.deliver_run(fixtures::no_provisional());
+    root.deliver_chat_run(call);
+    root.omit_chat_request(call);
     root.answer(call).expect("chat shown")
 }
 

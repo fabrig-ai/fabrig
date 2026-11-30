@@ -247,7 +247,8 @@ charter, template, policy or model numbered
   against new rules, only the policies projects are made from are, and
   a project's policy the change itself sets. The
   next `MakeProject` copies the policy as changed; a project made before
-  keeps its own copy (../people/acts.md, 2). Clients re-read `me`'s templates,
+  keeps its own copy (../people/acts.md, 2), but for the delegation the
+  application brings at a start (`settings-store.md`, 1). Clients re-read `me`'s templates,
   and a template removed leaves its number unused (`../../protocol/configuration-templates.md`,
   1). A task made after the change reads its
   charter from the new revision; running work, 17.4.

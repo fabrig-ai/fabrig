@@ -76,6 +76,23 @@ impl<'a> LandingFacts<'a> {
 }
 /// The landing's line for Home and Changes, with each signal part marked.
 pub fn landing_line(facts: &LandingFacts<'_>, words: &Words, times: &mut Times) -> Box<[LinePart]> {
+    landing_line_at(facts, words, times, false)
+}
+
+pub(crate) fn home_landing_line(facts: &LandingFacts<'_>, words: &Words, times: &mut Times) -> Box<[LinePart]> {
+    landing_line_at(facts, words, times, true)
+}
+
+fn landing_ago(words: &Words, times: &mut Times, last: Wall, home: bool) -> Box<[u8]> {
+    let elapsed = times.now.as_nanos().saturating_sub(last.as_nanos());
+    if home && (60_000_000_000..120_000_000_000).contains(&elapsed) {
+        words.say(Word::TimeAgo, &[Hole::Name(times.say(words, TimeForm::Looked, last))])
+    } else {
+        times.say(words, TimeForm::Ago, last)
+    }
+}
+
+fn landing_line_at(facts: &LandingFacts<'_>, words: &Words, times: &mut Times, home: bool) -> Box<[LinePart]> {
     let mut parts = List::uncapped();
     let branch = match facts.branch {
         Some(branch) => branch.into(),
@@ -88,7 +105,7 @@ pub fn landing_line(facts: &LandingFacts<'_>, words: &Words, times: &mut Times) 
         if let Some(last) = facts.last {
             parts
                 .push(LinePart {
-                    words: words.say(Word::ChangesLast, &[Hole::Name(times.say(words, TimeForm::Ago, last))]),
+                    words: words.say(Word::ChangesLast, &[Hole::Name(landing_ago(words, times, last, home))]),
                     red: false,
                 })
                 .expect("line fits");
@@ -97,7 +114,7 @@ pub fn landing_line(facts: &LandingFacts<'_>, words: &Words, times: &mut Times) 
         parts
             .push(LinePart {
                 words: words
-                    .say(Word::ChangesMoved, &[Hole::Name(branch), Hole::Name(times.say(words, TimeForm::Ago, last))]),
+                    .say(Word::ChangesMoved, &[Hole::Name(branch), Hole::Name(landing_ago(words, times, last, home))]),
                 red: false,
             })
             .expect("line fits");

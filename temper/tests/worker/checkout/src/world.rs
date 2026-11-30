@@ -789,7 +789,7 @@ impl World {
                 way => repositories[0].name = names[usize::try_from(way - 2).expect("small")].into(),
             }
         }
-        let spec = Spec { rerun: None, key: key.into(), repositories: repositories.into() };
+        let spec = Spec { documents: None, rerun: None, key: key.into(), repositories: repositories.into() };
         let client = self.clients.get_mut(&name).expect("a client submitted");
         client.repos = repos;
         client.operation = Some(Operation::Prepare);
@@ -951,7 +951,10 @@ impl World {
     fn request(&mut self, request: Request) {
         self.log(&format!("checkout -> {}", describe_request(&request)));
         match request {
-            Request::DependencyLanded { .. } | Request::AdmitPush { .. } | Request::WithdrawAdmission { .. } => {
+            Request::DependencyLanded { .. }
+            | Request::AdmitPush { .. }
+            | Request::WithdrawAdmission { .. }
+            | Request::TellDocuments { .. } => {
                 panic!("merged dependency questions use the hold-level stories")
             }
             Request::Results { .. } | Request::ResultsEnd { .. } => {}
@@ -1073,7 +1076,7 @@ impl World {
     fn pushed(&mut self, name: u64, outcome: Outcome, saved: bool) {
         let client = self.clients.get_mut(&name).expect("the domain answers a client that asked");
         let landings = match outcome {
-            Outcome::Pushed { landings } => landings,
+            Outcome::Pushed { landings, .. } => landings,
             Outcome::Refused { refusal } => {
                 assert!(refusal == Refusal::Busy && client.refusals > 0, "only a push sent twice is refused");
                 client.refusals -= 1;
@@ -1301,6 +1304,7 @@ impl World {
             | Op::Look { .. }
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
+            | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Message { .. }
             | Op::Replay { .. }
@@ -1369,6 +1373,8 @@ impl World {
                 | Done::Rejected
                 | Done::Failed { .. }
                 | Done::FailedWithOutput { .. }
+                | Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::ParentUnreachable { .. }
@@ -1439,6 +1445,7 @@ impl World {
             | Op::Commit { .. }
             | Op::ProjectHead { .. }
             | Op::Push { .. }
+            | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Look { .. }
             | Op::DiffPaths { .. }
@@ -1543,6 +1550,8 @@ impl World {
             | Done::Rejected
             | Done::Failed { .. }
             | Done::FailedWithOutput { .. }
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1727,6 +1736,7 @@ fn describe_event(event: &Event) -> String {
     match event {
         Event::DependencyLanded { hold, landed } => format!("dependency landed {} {landed}", hold.raw()),
         Event::PushAdmission { hold, answer } => format!("push admission {} {answer:?}", hold.raw()),
+        Event::DocumentsTold { hold, answer } => format!("documents told {} {answer:?}", hold.raw()),
         Event::PrepareMergeJob { client, spec } => format!("prepare merge job {} {:?}", client.raw(), spec.key),
         Event::PreMerge { hold, answer } => format!("pre-merge {} {answer:?}", hold.raw()),
         Event::Prepare { client, spec } => {
@@ -1751,6 +1761,7 @@ fn describe_request(request: &Request) -> String {
             format!("admit push {} {branch:?} {expected:?} {commit:?}", client.raw())
         }
         Request::WithdrawAdmission { client } => format!("withdraw admission {}", client.raw()),
+        Request::TellDocuments { client, outcome, .. } => format!("tell documents {} {outcome:?}", client.raw()),
         Request::Results { client, check, repository, .. } => {
             format!("results {} {check} repository {repository}", client.raw())
         }

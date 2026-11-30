@@ -21,7 +21,7 @@ pub(crate) struct State {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Check {
-    Branch { lost: bool },
+    Tip { lost: bool },
     Pull,
     Contains { tip: Commit, contains: Commit, then: Then },
     Order { head: Commit, observed: Commit },
@@ -166,7 +166,7 @@ pub(super) fn intent(d: &mut Domain, name: &Name, order: u64, observed: Commit, 
         | Operation::Open { .. }
         | Operation::Close { .. }
         | Operation::Reopen { .. }
-        | Operation::Retarget { .. } => Check::Branch { lost: true },
+        | Operation::Retarget { .. } => Check::Tip { lost: true },
     };
     schedule(d, name, order, check);
 }
@@ -174,20 +174,20 @@ pub(super) fn intent(d: &mut Domain, name: &Name, order: u64, observed: Commit, 
 pub(super) fn push_read(d: &mut Domain, name: &Name, order: u64, tip: Option<Commit>, commit: Commit) {
     let check = match tip {
         Some(tip) if !offer_ref(d, name) => Check::Contains { tip, contains: commit, then: Then::Push { lost: true } },
-        Some(_) | None => Check::Branch { lost: true },
+        Some(_) | None => Check::Tip { lost: true },
     };
     schedule(d, name, order, check);
 }
 
 pub(super) fn finished(d: &mut Domain, name: &Name, order: u64, lost: bool) {
-    if let Some(written) = entry(d, name, order)
-        && let Operation::Writer { .. } = written.operation
-    {
+    let Some(written) = entry(d, name, order) else { return };
+    let lost = if super::documents::is_ref(name) { written.state == WriteState::Uncertain } else { lost };
+    if let Operation::Writer { .. } = written.operation {
         // An observation that began while the attempt was live cannot be
         // its final readback, even if the answer is still out.
         forget(d, name, order);
     }
-    schedule(d, name, order, Check::Branch { lost });
+    schedule(d, name, order, Check::Tip { lost });
 }
 
 pub(super) fn merge(d: &mut Domain, name: &Name, order: u64) {
@@ -199,7 +199,8 @@ pub(crate) fn restart(d: &mut Domain, out: &mut Queue<Request>) {
     let mut comparisons = List::uncapped();
     for (name, row) in &d.writes {
         for entry in &row.entries {
-            if entry.state != WriteState::Uncertain {
+            let lost = entry.state == WriteState::Uncertain;
+            if !(lost || (super::documents::is_ref(name) && entry.state == WriteState::Sent)) {
                 continue;
             }
             let check = match entry.operation {
@@ -213,7 +214,7 @@ pub(crate) fn restart(d: &mut Domain, out: &mut Queue<Request>) {
                 | Operation::Create { .. }
                 | Operation::Delete { .. }
                 | Operation::Update { .. }
-                | Operation::Writer { .. } => Check::Branch { lost: true },
+                | Operation::Writer { .. } => Check::Tip { lost },
                 Operation::Compare { after } => {
                     comparisons.push((name.clone(), entry.order, after)).expect("uncapped comparison queue");
                     continue;
@@ -242,7 +243,8 @@ fn read(d: &Domain, l: &Limits, name: &Name, order: u64, check: Check) -> Option
     }
     match check {
         Check::PreviousCompare { head, waiting } => Some(Read::Commits { before: head, after: waiting, page: 1 }),
-        Check::Branch { .. } => Some(Read::Branch { branch }),
+        Check::Tip { .. } if super::documents::is_ref(name) => Some(Read::Ref { name: branch }),
+        Check::Tip { .. } => Some(Read::Branch { branch }),
         Check::Pull => {
             if let Operation::Open { pull: None, base, .. } = &entry.operation {
                 return Some(Read::PullFor { head: branch, base: base.clone() });
@@ -309,7 +311,7 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
             }
         }
         Check::PreviousCompare { head, waiting } => previous::compared(head, waiting, result),
-        Check::Branch { lost } if entry.state.unsettled() => found_branch(d, &key.0, &entry.operation, lost, result),
+        Check::Tip { lost } if entry.state.unsettled() => found_branch(d, &key.0, &entry.operation, lost, result),
         Check::Pull if entry.state.unsettled() => {
             if let Ok(Answer::Pull(pull)) = result {
                 pull_answer(&key.0, &entry.operation, &pull)
@@ -341,8 +343,12 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
                 Status::Unknown | Status::Pending => Found::Retry,
             }
         }
-        Check::Branch { .. } | Check::Pull | Check::Contains { .. } => return,
+        Check::Tip { .. } | Check::Pull | Check::Contains { .. } => return,
     };
+    if super::documents::is_ref(&key.0) {
+        documents_answered(d, env, key, check, found, out);
+        return;
+    }
     let name = key.0.clone();
     let writer = if let Operation::Writer { .. } = entry.operation { Some(entry.sender) } else { None };
     apply(d, env, key, check, found, out);
@@ -365,6 +371,35 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
     | Found::WriterProgress { .. } = found
     {
         super::kept::rejudge(d, env, &name, out);
+    }
+}
+
+fn documents_answered(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    key: (Name, u64),
+    check: Check,
+    found: Found,
+    out: &mut Queue<Request>,
+) {
+    let state = match found {
+        Found::Confirm { .. } => WriteState::Confirmed,
+        Found::Refuse => WriteState::Refused,
+        Found::NoProof { .. } => {
+            // No branch event can bring new evidence for this ref.
+            apply(d, env, key, Check::Tip { lost: true }, Found::Retry, out);
+            return;
+        }
+        Found::Check(_) | Found::Retry => {
+            apply(d, env, key, check, found, out);
+            return;
+        }
+        Found::Ordered { .. } | Found::Compared { .. } | Found::WriterProgress { .. } => return,
+    };
+    if super::documents::settle_readback(d, &key.0, key.1, env.wall, state, out) {
+        forget(d, &key.0, key.1);
+    } else {
+        apply(d, env, key, check, Found::Retry, out);
     }
 }
 
@@ -392,7 +427,7 @@ fn pull_answer(name: &Name, op: &Operation, pull: &Pull) -> Found {
 
 fn is_lost_push_read(check: Check) -> bool {
     match check {
-        Check::Branch { lost } | Check::Contains { then: Then::Push { lost }, .. } => lost,
+        Check::Tip { lost } | Check::Contains { then: Then::Push { lost }, .. } => lost,
         Check::Pull
         | Check::Contains { then: Then::Writer { .. } | Then::Update { .. } | Then::UpdateBase, .. }
         | Check::Order { .. }
@@ -556,6 +591,7 @@ pub(super) fn settle(
     let Some(row) = d.writes.get_mut(name) else { return };
     let previous = row.head;
     let mut facts = List::uncapped();
+    let mut refused_offer = false;
     for entry in &mut row.entries {
         if entry.order != order || !entry.state.unsettled() {
             continue;
@@ -565,7 +601,7 @@ pub(super) fn settle(
             if let Some(fact) = entry.copy.take()
                 && let Operation::Push { after, .. } = entry.operation
             {
-                facts.push((after, *fact)).expect("one fact per settled write");
+                facts.push((entry.order, after, *fact)).expect("one fact per settled write");
             }
             match &mut entry.operation {
                 Operation::Update { after, .. } | Operation::MergedInto { after, .. } => {
@@ -588,6 +624,8 @@ pub(super) fn settle(
                 | Operation::Retarget { .. }
                 | Operation::Compare { .. } => {}
             }
+        } else if let Some(crate::CopyWrite::Offer { .. }) = entry.copy.as_deref() {
+            refused_offer = true;
         }
         break;
     }
@@ -599,6 +637,8 @@ pub(super) fn settle(
     save_changed(row, previous, &mut d.write_heads, out);
     if state == WriteState::Confirmed {
         super::copy_branch::settled(d, name, facts.into_boxed(), out);
+    } else if refused_offer {
+        super::take_offer_documents(d, name, order, out);
     }
     forget(d, name, order);
     if !d.heads.contains_key(name) && !d.holds.contains_key(name) {

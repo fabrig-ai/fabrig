@@ -187,22 +187,16 @@ pub(crate) fn start(
                     return out;
                 }
                 Some(part) => {
-                    out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
-                        to,
-                        key,
-                        part: part.clone(),
-                    }))));
+                    let answer = Assemble::Answer { to, key, part: part.clone() };
+                    out.push(Output::Port(Request::Held(Peer::Hosting(answer))));
                     drop_staged(core, &mut out, number, owner);
                     return out;
                 }
                 None => {}
             }
             if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
-                out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect {
-                    to,
-                    key,
-                    part: CallPart::Unavailable,
-                }))));
+                let answer = Assemble::Effect { to, key, part: CallPart::Unavailable };
+                out.push(Output::Port(Request::Now(Peer::Hosting(answer))));
                 drop_staged(core, &mut out, number, owner);
                 return out;
             }

@@ -96,3 +96,14 @@ pub(super) fn settle(domain: &mut Domain, env: &Env<Limits>) -> Box<[Request]> {
     }
     requests.into_boxed()
 }
+
+#[track_caller]
+pub(super) fn assert_role_refused(domain: &mut Domain, env: &Env<Limits>) {
+    assert_eq!(
+        settle(domain, env).as_ref(),
+        [Request::Party(crate::PartyRequest::Deliver(crate::Delivery::WebReply {
+            to: ReplyTo::new(REPLY),
+            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
+        }))]
+    );
+}

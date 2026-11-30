@@ -42,15 +42,11 @@ pub(super) fn check(core: &Core, limits: &Limits, items: &[s::Item]) -> Result<(
             if !core.open_project(project) {
                 return Err(people::Refusal::Unknown);
             }
-            for role in &value.policy.roles {
-                if !role.authority.models.at_most(value.policy.ceiling.models)
-                    || !role.authority.models.at_most(rules.ceiling.models)
-                {
-                    return Err(super::malformed_refusal(
-                        items,
-                        s::Failure { setting: item.setting, fault: s::Fault::Reference, detail: None },
-                    ));
-                }
+            if !crate::admission::policy::role_models_fit(&value.policy, rules) {
+                return Err(super::malformed_refusal(
+                    items,
+                    s::Failure { setting: item.setting, fault: s::Fault::Reference, detail: None },
+                ));
             }
             if core.check_policy_replacement(limits, project, value, rules).is_err() {
                 // Whole-set validation already checked shape, references and ceilings. The

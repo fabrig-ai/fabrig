@@ -13,6 +13,9 @@ pub(crate) enum BranchKind {
     Branch,
     Branches,
     Refs,
+    RefTips,
+    RefTip,
+    RefObject,
     Ref,
     Commit,
     Protection,
@@ -27,6 +30,10 @@ const fn field(key: &'static [u8], read: Read) -> Field {
 pub(crate) fn fields(kind: BranchKind) -> &'static [Field] {
     match kind {
         BranchKind::Ref => const { &[field(b"ref", Read::Text)] },
+        BranchKind::RefTip => {
+            const { &[field(b"ref", Read::Text), field(b"object", Read::Object(Kind::Branch(BranchKind::RefObject)))] }
+        }
+        BranchKind::RefObject => const { &[field(b"sha", Read::Id { empty: false })] },
         BranchKind::Branch => {
             const {
                 &[
@@ -54,6 +61,7 @@ pub(crate) fn fields(kind: BranchKind) -> &'static [Field] {
         }
         BranchKind::Branches
         | BranchKind::Refs
+        | BranchKind::RefTips
         | BranchKind::Protections
         | BranchKind::Contexts
         | BranchKind::Context => &[],
@@ -62,11 +70,14 @@ pub(crate) fn fields(kind: BranchKind) -> &'static [Field] {
 pub(crate) fn element(kind: BranchKind) -> Option<Kind> {
     match kind {
         BranchKind::Refs => Some(Kind::Branch(BranchKind::Ref)),
+        BranchKind::RefTips => Some(Kind::Branch(BranchKind::RefTip)),
         BranchKind::Branches => Some(Kind::Branch(BranchKind::Branch)),
         BranchKind::Protections => Some(Kind::Branch(BranchKind::Protection)),
         BranchKind::Contexts => Some(Kind::Branch(BranchKind::Context)),
         BranchKind::Branch
         | BranchKind::Ref
+        | BranchKind::RefTip
+        | BranchKind::RefObject
         | BranchKind::Protection
         | BranchKind::Commit
         | BranchKind::Context
@@ -122,6 +133,7 @@ impl Branches {
             inner: limits.inner,
         }
     }
+    #[expect(clippy::too_many_lines, reason = "the decoder dispatches every branch and ref document shape")]
     pub(super) fn step(&mut self, movement: Move, walk: &Walk, limits: &Limits) -> Step {
         let result = match movement {
             Move::Demand(demand) => {
@@ -140,8 +152,11 @@ impl Branches {
                 });
             }
             Move::Scalar { kind: _, key, value } => self.scalar(key, value),
-            Move::End(Kind::Branch(BranchKind::Branch | BranchKind::Ref)) => {
-                if self.root == BranchKind::Branches || self.root == BranchKind::Refs {
+            Move::End(Kind::Branch(BranchKind::Branch | BranchKind::Ref | BranchKind::RefTip)) => {
+                if self.root == BranchKind::Branches
+                    || self.root == BranchKind::Refs
+                    || self.root == BranchKind::RefTips
+                {
                     return Step::Row(
                         Row::Branch(core::mem::replace(&mut self.branch, branch())),
                         skein_json::tokenizer::Request::Next,
@@ -165,6 +180,8 @@ impl Branches {
                 | Kind::Branch(
                     BranchKind::Branches
                     | BranchKind::Refs
+                    | BranchKind::RefTips
+                    | BranchKind::RefObject
                     | BranchKind::Protections
                     | BranchKind::Commit
                     | BranchKind::Contexts
@@ -197,10 +214,15 @@ impl Branches {
                         permission: self.permission,
                         user: core::mem::replace(&mut self.user, document::user()),
                     }),
-                    BranchKind::Branches | BranchKind::Refs | BranchKind::Protections => {
+                    BranchKind::Branches | BranchKind::Refs | BranchKind::RefTips | BranchKind::Protections => {
                         Document::Listed { skipped: walk.skipped() }
                     }
-                    BranchKind::Ref | BranchKind::Commit | BranchKind::Contexts | BranchKind::Context => {
+                    BranchKind::Ref
+                    | BranchKind::RefTip
+                    | BranchKind::RefObject
+                    | BranchKind::Commit
+                    | BranchKind::Contexts
+                    | BranchKind::Context => {
                         unreachable!("branch root selection")
                     }
                 });
@@ -231,6 +253,7 @@ impl Branches {
             Value::Text(text) => match key {
                 b"login" => self.user.login = text,
                 b"name" => self.branch.name = text,
+                b"ref" if self.root == BranchKind::RefTips => self.branch.name = text,
                 b"ref" => {
                     let name = text.strip_prefix(b"refs/heads/").ok_or(Malformed::Value { field: key })?;
                     self.branch.name = Box::from(name);

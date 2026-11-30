@@ -26,7 +26,8 @@ pub(crate) struct World {
     seen: Vec<Read>,
     pub(crate) saved: Vec<DotTemperRevision>,
     pub(super) erased: Vec<Key>,
-    pub(super) plans: Vec<GoalPlan>,
+    pub(super) plans: Vec<KeptDocuments>,
+    pub(super) corrections: Vec<(u64, Commit, Commit, Box<DocumentsChange>)>,
 }
 
 impl World {
@@ -74,6 +75,7 @@ impl World {
             saved: Vec::new(),
             erased: Vec::new(),
             plans: Vec::new(),
+            corrections: Vec::new(),
         }
     }
 
@@ -84,8 +86,10 @@ impl World {
                 self.calls.push((call, repository, read));
             } else if let Request::SaveTemperRevision { row, .. } = request {
                 self.saved.push(row);
-            } else if let Request::Save { record: Stored::GoalPlan(row), .. } = request {
+            } else if let Request::Save { record: Stored::KeptDocuments(row), .. } = request {
                 self.plans.push(row);
+            } else if let Request::News { task, news: News::Documents { before, after, change }, .. } = request {
+                self.corrections.push((task, before, after, change));
             } else if let Request::Erase { key } = request {
                 self.erased.push(key);
             }
@@ -104,12 +108,16 @@ impl World {
     }
 
     pub(super) fn restart_with(&mut self, previous: Option<Stored>) {
+        self.restart_rows(previous.as_slice());
+    }
+
+    pub(super) fn restart_rows(&mut self, previous: &[Stored]) {
         self.calls.clear();
         self.d = domain_with_limits(&self.env.limits);
         self.d.restore_begin(self.env.wall);
         self.restore_home();
-        if let Some(row) = previous {
-            self.event(Event::Restore { record: row });
+        for row in previous {
+            self.event(Event::Restore { record: row.clone() });
         }
         self.event(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         self.event(Event::CatchUp);
@@ -158,6 +166,13 @@ impl World {
     pub(crate) fn answer_for(&mut self, _repository: api::Repository, read: &Read) -> Result<Answer, Error> {
         let raw_read = if let Read::Branch { branch } = read {
             raw::Read::Branch { branch: branch.clone() }
+        } else if let Read::Ref { name } = read {
+            raw::Read::Ref { name: name.clone() }
+        } else if let Read::Commits { before, after, page: 1 } = read {
+            raw::Read::Commits {
+                before: fake::commit_count(before).unwrap(),
+                after: fake::commit_count(after).unwrap(),
+            }
         } else if let Read::File { head, path, .. } = read {
             raw::Read::File { commit: fake::commit_count(head).unwrap(), path: path.clone() }
         } else if let Read::Compare { before, after } = read {
@@ -197,6 +212,8 @@ impl World {
         };
         if let raw::Answer::Commit(tip) = answer {
             Ok(Answer::Commit(fake::commit_bytes(tip)))
+        } else if let raw::Answer::Commits { commits } = answer {
+            Ok(commit_page(commits, self.env.limits.client.rows))
         } else if let raw::Answer::Comparison { base, head, ahead, behind, files, .. } = answer {
             let changed = u64::try_from(files.len()).unwrap();
             Ok(Answer::Compare {
@@ -291,6 +308,22 @@ impl World {
     fn root_reads(&self) -> usize {
         self.seen.iter().filter(|read| matches!(read, Read::File { path, .. } if path.as_ref() == b".temper")).count()
     }
+}
+
+fn commit_page(commits: Box<[raw::CommitMessage]>, limit: u32) -> Answer {
+    let limit = usize::try_from(limit).unwrap();
+    let more = commits.len() > limit;
+    let commits = commits
+        .into_iter()
+        .take(limit)
+        .map(|row| api::CommitMessage {
+            id: fake::commit_bytes(row.id),
+            time: row.time,
+            parents: row.parents.into_iter().map(fake::commit_bytes).collect(),
+            message: row.message,
+        })
+        .collect();
+    Answer::Commits { commits, more }
 }
 
 pub(crate) fn file(path: &[u8], bytes: &[u8]) -> raw::File {

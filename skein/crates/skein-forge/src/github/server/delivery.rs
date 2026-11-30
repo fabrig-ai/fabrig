@@ -88,6 +88,7 @@ pub(super) fn write(value: &Delivery, limits: &Limits, json: &mut Encoder) -> Re
                 | Delivery::Ref { .. }
                 | Delivery::Ci { .. }
                 | Delivery::Installation { .. }
+                | Delivery::IgnoredPush { .. }
                 | Delivery::Other => unreachable!("body delivery dispatch"),
             };
             text(json, b"action", action, limits)?;
@@ -153,6 +154,7 @@ pub(super) fn write(value: &Delivery, limits: &Limits, json: &mut Encoder) -> Re
         Delivery::Installation { installation: id, account, change } => {
             installation(json, *id, account, change, limits)?
         }
+        Delivery::IgnoredPush { .. } => return Err(writer::Refusal::Text),
         Delivery::Other => b"ping",
     };
     json.object_end();

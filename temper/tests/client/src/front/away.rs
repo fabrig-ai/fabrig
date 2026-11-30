@@ -1,7 +1,7 @@
 //! Away and a goal's host call share the roots (temper/docs/design/testing/checks.md, 3).
 use super::{Joint, client, engine_limits, fixtures, walking};
 use jig_domain_people as people;
-use skein_lib::{Duration, ReplyTo, Token};
+use skein_lib::{Duration, ReplyTo, Token, Wall};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::store::Store;
 
@@ -69,7 +69,7 @@ impl Joint {
     /// Away's Home sequence uses the stock ways setting and a goal's report.
     #[must_use]
     pub fn with_away_sequence(seed: u64, limits: client::Limits) -> Self {
-        Self::with_away_push_sequence(seed, limits, false, Box::new([]))
+        Self::away_sequence(seed, limits, false, Box::new([]), true)
     }
 
     /// The same goal sequence with a fake push service and restored subscriptions.
@@ -79,6 +79,16 @@ impl Joint {
         limits: client::Limits,
         push: bool,
         devices: Box<[temper_engine_domain_forge::Device]>,
+    ) -> Self {
+        Self::away_sequence(seed, limits, push, devices, false)
+    }
+
+    fn away_sequence(
+        seed: u64,
+        limits: client::Limits,
+        push: bool,
+        devices: Box<[temper_engine_domain_forge::Device]>,
+        previous_look: bool,
     ) -> Self {
         use temper_engine_domain_world::{direct::Driver, kinds};
         let mut bounds = engine_limits();
@@ -125,6 +135,21 @@ impl Joint {
         records.extend(forges.rows.into_values().filter(|row| matches!(row, engine::Record::Forge { .. })));
         for device in devices {
             records.push(engine::Record::Forge { row: Box::new(temper_engine_domain_forge::Stored::Device(device)) });
+        }
+        if previous_look {
+            use temper_engine_domain_forge::{Looked, Stored};
+            records.push(engine::Record::Forge {
+                row: Box::new(Stored::Looked(Looked {
+                    party: fixtures::PARTY,
+                    project: 1,
+                    previous: Some(Wall::EPOCH),
+                    latest: Wall::EPOCH,
+                    seen: 0,
+                    next_seen: 0,
+                    seen_main: 0,
+                    next_seen_main: 0,
+                })),
+            });
         }
         let mut driver = Driver::cold(Store::with_limits(&bounds), bootstrap, &bounds);
         driver.settle();

@@ -9,13 +9,14 @@ use skein_lib::{List, ReplyTo, Token};
 pub(crate) use temper_engine_domain_boundary::delivery_output;
 pub use temper_engine_domain_boundary::{
     APPROVALS_SUBJECT, Application, ApplicationAnswer, ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize,
-    Approvals, Assignment, BriefBody, BriefKind, BriefSection, CheckpointWhy, Checkpointed, Event, Fact,
-    ForgeBriefKind, ForgeRead, ForgeReadAnswer, ForgeRepository, ForgeStart, ForgeWorkspace, JobDiagnostic,
-    JobDiagnosticEnding, JournalStop, Link, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation,
-    ProjectChartersDiagnostic, ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd,
-    SetupOutcome, StartWork, StoreInput, StoreRequest, TRIALS_SUBJECT, TrialRow, TryAnswer, Unsettled, WorkApproval,
-    WorkClassesDiagnostic, WorkCommand, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest,
-    YourReview,
+    Approvals, Assignment, BriefBody, BriefKind, BriefSection, CheckpointWhy, Checkpointed, DocumentEdit,
+    DocumentsChange, DocumentsCommit, DocumentsItem, DocumentsRead, DocumentsSummary, DocumentsVersion,
+    DocumentsVersionsPage, EditedDocument, Event, Fact, ForgeBriefKind, ForgeRead, ForgeReadAnswer, ForgeRepository,
+    ForgeStart, ForgeWorkspace, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link, LinkedDocument, Missing,
+    OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic, ProjectChartersFault,
+    Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartWork, StoreInput,
+    StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WorkApproval, WorkClassesDiagnostic,
+    WorkCommand, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest, YourReview,
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
@@ -83,6 +84,8 @@ pub(crate) enum Work {
     },
     ProjectGoal(Box<jig_domain_core::ProjectionFeed>),
     GoalSubscribe(forge::Subscriber),
+    /// Let `GoalSubscribe` queue its forge subscription before the terminal.
+    DocumentsAnswered(Box<forge::Event>),
     AgreedGoal(Box<GoalWords>),
     CloserReportReady {
         task: u64,

@@ -139,6 +139,10 @@ impl Common {
                     });
                 }
             }
+            Delivery::IgnoredPush { repository } => {
+                up.push(Event::Fact { forge, fact: Fact::IgnoredPush { repository: *repository } });
+                return;
+            }
             Delivery::Issue { .. }
             | Delivery::Comment { .. }
             | Delivery::Pull { .. }

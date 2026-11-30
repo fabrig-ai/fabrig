@@ -90,6 +90,8 @@ pub(super) fn decoded(
         | Call::Fetch { .. }
         | Call::Create { .. }
         | Call::Push { .. }
+        | Call::PushRef { .. }
+        | Call::PushWithLease { .. }
         | Call::Branch { .. }
         | Call::Commit { .. }
         | Call::Merge { .. }
@@ -105,6 +107,12 @@ pub(super) fn decoded(
         Call::Create { repository, branch, commit } => (repository, api::Op::Git(api::Git::Create { branch, commit })),
         Call::Push { repository, branch, commit, expected } => {
             (repository, api::Op::Git(api::Git::Push { branch, commit, expected }))
+        }
+        Call::PushRef { repository, reference, commit, expected } => {
+            (repository, api::Op::Git(api::Git::PushRef { reference, commit, expected }))
+        }
+        Call::PushWithLease { repository, branch, commit, expected } => {
+            (repository, api::Op::Git(api::Git::PushWithLease { branch, commit, expected }))
         }
         Call::Branch { repository, branch } => (repository, api::Op::Read(api::Read::Branch { branch })),
         call @ (Call::Objects { .. }

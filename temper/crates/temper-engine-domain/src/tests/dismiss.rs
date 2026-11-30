@@ -1,5 +1,5 @@
 //! `PersonFact` admission and durability (temper/docs/design/domain/forge/attention.md, 1).
-use super::attention_fixture::{PARTY, REPLY, act, settle, signed_in};
+use super::attention_fixture::{PARTY, REPLY, act, assert_role_refused, settle, signed_in};
 use crate::{
     Application, ApplicationAnswer, Delivery, Domain, Event, Limits, PartyRequest, Request, StoreInput, StoreRequest,
 };
@@ -14,13 +14,7 @@ fn dismiss(project: u32) -> Event {
 
 fn refused(domain: &mut Domain, env: &Env<Limits>, project: u32) {
     crate::try_step(domain, env, dismiss(project)).unwrap();
-    assert_eq!(
-        settle(domain, env).as_ref(),
-        [Request::Party(PartyRequest::Deliver(Delivery::WebReply {
-            to: ReplyTo::new(REPLY),
-            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
-        })),]
-    );
+    assert_role_refused(domain, env);
     assert!(domain.forge.dismissals(PARTY).is_empty());
     assert!(domain.application.is_none());
 }

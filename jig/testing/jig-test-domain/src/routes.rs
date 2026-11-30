@@ -86,7 +86,7 @@ fn route_engine_outputs(
                 hold(decision, Delivery::Hosting(assembled));
             }
             core::Request::Held(Peer::Hosting(value @ Assemble::Answer { .. })) => {
-                hold(decision, Delivery::Assemble(value))
+                hold(decision, Delivery::Assemble(value));
             }
             core::Request::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
             core::Request::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
@@ -106,7 +106,7 @@ fn route_engine_outputs(
                 domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
             }
             core::Request::Held(Peer::Host(channel, down)) => {
-                hold(decision, crate::link::delivery(channel, down, true))
+                hold(decision, crate::link::delivery(channel, down, true));
             }
             core::Request::Held(Peer::Resume(resume)) => hold(decision, Delivery::Resume(resume)),
             core::Request::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
@@ -125,7 +125,7 @@ fn route_engine_outputs(
                 _ => unreachable!("engine asks a configured connector"),
             },
             core::Request::Held(Peer::Connector(connector, released)) => {
-                hold(decision, Delivery::Connector(connector, released))
+                hold(decision, Delivery::Connector(connector, released));
             }
             core::Request::Held(Peer::Store(load)) => hold(decision, Delivery::Store(load)),
         }

@@ -79,6 +79,8 @@ fn answer(read: Read) -> Result<Answer, Error> {
         | Read::Remarks { .. }
         | Read::Compare { .. }
         | Read::JobState { .. }
+        | Read::Ref { .. }
+        | Read::History { .. }
         | Read::Artifact { .. } => Err(Error::Missing),
     }
 }

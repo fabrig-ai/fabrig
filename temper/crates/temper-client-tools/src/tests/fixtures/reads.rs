@@ -275,6 +275,17 @@ impl Harness {
     pub fn deliver_run(&mut self, delivery: c::Delivery) {
         self.deliver_subject(&client::Watchable::Jig(c::Subject::Run { task: TASK, turn: None, offset: 0 }), delivery);
     }
+
+    pub fn deliver_chat_run(&mut self, call: u32) {
+        // The watch delivery can issue the request read once activity is ready.
+        self.serving = Some(call);
+        self.deliver_run(no_provisional());
+        self.serving = None;
+    }
+
+    pub fn omit_chat_request(&mut self, call: u32) {
+        self.serve(call, c::ReadResult::None(c::ReadNone::Unknown));
+    }
 }
 
 pub(crate) fn read_answer(argv: &[&str], value: c::ReadResult) -> crate::jig::Printed {

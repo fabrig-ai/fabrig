@@ -129,11 +129,13 @@ impl Operation {
     ) {
         self.io_owner = io_owner;
         self.word = Some(if self.view_done.is_some() { b"view" } else { invocation::word(&command) });
-        self.command = command;
-        self.phase = Phase::Spawning {
-            failed: false,
-            capture: Capture { stdout: limits.stdout_bytes, stderr: limits.stderr_bytes },
+        let stdout = if let Command::Documents(step) = &command {
+            step.stdout_cap(limits.stdout_bytes)
+        } else {
+            limits.stdout_bytes
         };
+        self.command = command;
+        self.phase = Phase::Spawning { failed: false, capture: Capture { stdout, stderr: limits.stderr_bytes } };
         let (directory, kind) = if self.command == Command::Version {
             (Box::from(&b""[..]), None)
         } else {
@@ -144,6 +146,9 @@ impl Operation {
         };
         let kind = self.environment_kind(kind);
         let mut credentials = true;
+        if let Command::Documents(step) = &self.command {
+            credentials = step.remote().is_some();
+        }
         if let Command::UpdateRef { .. }
         | Command::UpdateCounts { .. }
         | Command::DeleteCounts
@@ -229,7 +234,9 @@ impl Operation {
                 fault,
                 diagnostic: diagnostic.named(diagnostic.command().unwrap_or(word)),
             },
-            other @ (git::Done::Results { .. }
+            other @ (git::Done::DocumentFiles { .. }
+            | git::Done::InvalidDocuments(_)
+            | git::Done::Results { .. }
             | git::Done::Paths { .. }
             | git::Done::ParentUnreachable { .. }
             | git::Done::Looked { .. }
@@ -262,12 +269,25 @@ impl Operation {
             return None;
         }
         match self.command {
-            Command::SnapshotFetch { .. } | Command::Contents(Contents::Fetch { .. }) => Some(git::Kind::Fetch),
-            Command::TreeMerge(Tree::Commit { .. }) => Some(git::Kind::Commit),
-            Command::Clean
+            Command::Documents(crate::documents::Step::Push { .. }) => Some(git::Kind::Push),
+
+            Command::Documents(
+                crate::documents::Step::Ancestor { .. }
+                | crate::documents::Step::List { .. }
+                | crate::documents::Step::Blobs { .. }
+                | crate::documents::Step::Hash { .. }
+                | crate::documents::Step::Tree { .. },
+            )
+            | Command::Clean
             | Command::Project(_)
             | Command::Contents(Contents::Missing { roots: contents::Roots::Projected(_), .. })
             | Command::Copy(crate::copies::Command::Clean) => None,
+            Command::Documents(crate::documents::Step::Fetch { .. })
+            | Command::SnapshotFetch { .. }
+            | Command::Contents(Contents::Fetch { .. }) => Some(git::Kind::Fetch),
+            Command::Documents(crate::documents::Step::Commit { .. }) | Command::TreeMerge(Tree::Commit { .. }) => {
+                Some(git::Kind::Commit)
+            }
             Command::Unmerged if kind == Some(git::Kind::Merge) => None,
             Command::Reds(_)
             | Command::SnapshotHead
@@ -320,6 +340,7 @@ impl Operation {
     }
     fn has_input(&self) -> bool {
         match self.command {
+            Command::Documents(ref step) => step.has_input(),
             Command::CommitTree { .. }
             | Command::UpdateIndex { .. }
             | Command::Project(crate::projection::Step::Make { .. })
@@ -376,6 +397,7 @@ impl Operation {
     }
     fn input(&self) -> Box<[u8]> {
         match &self.command {
+            Command::Documents(step) => step.input(self.op.as_ref().expect("documents invocation")),
             Command::UpdateIndex { paths } => paths.clone(),
             Command::Project(crate::projection::Step::Make { entries }) => entries.clone(),
             Command::Contents(Contents::Fetch { input, .. }) => input.clone(),
@@ -462,6 +484,7 @@ impl Operation {
                     | git::Op::Merge { .. }
                     | git::Op::Commit { .. }
                     | git::Op::Push { .. }
+                    | git::Op::Documents { .. }
                     | git::Op::PushLeased { .. },
                 )
                 | None => Box::from(&b""[..]),
@@ -492,7 +515,9 @@ impl Operation {
                         return;
                     }
                 }
-                Next::Results { .. }
+                Next::ReadDocuments
+                | Next::WriteDocuments { .. }
+                | Next::Results { .. }
                 | Next::Reds { .. }
                 | Next::Run(_)
                 | Next::Snapshot { .. }
@@ -576,12 +601,14 @@ impl Operation {
                         | git::Op::Brings { .. }
                         | git::Op::IsAncestor { .. }
                         | git::Op::Push { .. }
+                        | git::Op::Documents { .. }
                         | git::Op::PushLeased { .. },
                     )
                     | None => false,
                 }
         };
         let invalid = match &self.command {
+            Command::Documents(_) => child.dropped != 0,
             Command::Copy(crate::copies::Command::HookLink { hook, .. }) => {
                 if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
                     return Next::End(git::Done::FinishHook {
@@ -700,6 +727,7 @@ impl Operation {
             | Command::SnapshotReachable { .. }
             | Command::SnapshotReset { .. }
             | Command::Origin { .. }
+            | Command::Documents(_)
             | Command::Version
             | Command::CountObjects { .. }
             | Command::Repack { .. }

@@ -100,6 +100,7 @@ pub fn repository(config: &Config, request: &Request) -> Option<Box<[u8]>> {
         | Request::CombinedStatus { at, .. }
         | Request::Reviews { at, .. }
         | Request::ReviewComments { at, .. }
+        | Request::Ref { at, .. }
         | Request::Branch { at, .. }
         | Request::Branches { at, .. }
         | Request::Protection { at, .. }
@@ -122,6 +123,7 @@ pub fn repository(config: &Config, request: &Request) -> Option<Box<[u8]>> {
         | Request::Artifacts { at, .. }
         | Request::ArtifactZip { at, .. }
         | Request::Commits { at, .. }
+        | Request::History { at, .. }
         | Request::JobLog { at, .. }
         | Request::CreateIssue { at, .. }
         | Request::OpenPull { at, .. }
@@ -269,6 +271,7 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
         }
         Request::PullFor { head, base, .. } => Read::FirstPull { head: head.clone(), base: base.clone() },
         Request::CombinedStatus { commit: id, .. } => Read::Checks { commit: commit(id).ok_or(missing)? },
+        Request::Ref { reference, .. } => Read::Ref { name: reference.clone() },
         Request::Branch { name, .. } => Read::Branch { branch: name.clone() },
         Request::Branches { .. } => return Ok(Op::Git(a::Git::Clone)),
         Request::Protection { name, .. } => Read::Protection { branch: name.clone() },
@@ -285,6 +288,7 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
             let (page, limit) = page(config, *p);
             Read::PullFiles { number: *number, page, limit }
         }
+        Request::History { head, .. } => Read::History { head: commit(head).ok_or(missing)? },
         Request::Commits { before, after, .. } | Request::Compare { before, after, files: false, .. } => {
             Read::Commits { before: commit(before).ok_or(missing)?, after: commit(after).ok_or(missing)? }
         }
@@ -450,6 +454,7 @@ fn write(config: &Config, request: &Request) -> Result<Op, a::Error> {
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -470,6 +475,7 @@ fn write(config: &Config, request: &Request) -> Result<Op, a::Error> {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::JobLog { .. } => Err(a::Error::Refused),
     }
 }

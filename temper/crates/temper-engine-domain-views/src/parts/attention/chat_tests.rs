@@ -1,0 +1,265 @@
+use super::*;
+use jig_domain_core::{
+    Limits, PartsAsk,
+    documents::{MadePart, PartAsk},
+};
+use jig_domain_people as people;
+use skein_codec::Record;
+use skein_lib::{Env, Reader, ReplyTo, Time, Token};
+use temper_client_protocol_wire as wire;
+use temper_engine_step_kit::{
+    assignment::{funded_task, held_assignment},
+    change_row::change_row,
+    project_charters::owned_repository,
+};
+
+const PROJECT: u32 = 1;
+const PARTY: u64 = 1;
+const CHAT: u64 = 1;
+const FIRST: u64 = 2;
+const SECOND: u64 = 3;
+const DELEGATE: u64 = 4;
+const SIZE: u32 = 4; // One chat, two changes and a change's delegate.
+const CONNECTOR: u16 = 1;
+const NOW: Wall = Wall::from_nanos(20);
+const OLDEST: Wall = Wall::from_nanos(10);
+
+fn task(core: &mut Core, env: &Env<tasks::Limits>, event: tasks::Event) {
+    let mut out = Queue::uncapped();
+    tasks::step(&mut core.tasks, env, event, &mut out);
+    for request in &out {
+        if let tasks::Request::Refused { .. } | tasks::Request::RestoreRefused { .. } = request {
+            unreachable!("task fixture refused: {request:?}");
+        }
+    }
+}
+
+fn chat() -> (Core, Limits) {
+    let mut limits = jig_test_profile::limits().core;
+    limits.tasks.tasks = SIZE;
+    limits.tasks.project_tasks = SIZE;
+    limits.tasks.tree_tasks = SIZE;
+    limits.tasks.depth = 2;
+    limits.tasks.delegates = 2;
+    let config = jig_test_profile::config(7);
+    let declarations = config.declarations();
+    let mut core = Core::new(config.core, &declarations, &limits).expect("chat fixture core");
+    let env = Env { now: Time::ZERO, wall: NOW, limits: limits.tasks };
+    let mut out = Queue::uncapped();
+    people::step(
+        &mut core.people,
+        &env.with(limits.people),
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Owner }]),
+        },
+        &mut out,
+    );
+    task(&mut core, &env, tasks::Event::Check);
+    task(&mut core, &env, tasks::Event::Restored);
+    task(
+        &mut core,
+        &env,
+        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(1)), project: PROJECT, period: 1, budget: 4 },
+    );
+    for (number, parent, budget) in
+        [(CHAT, None, 4), (FIRST, Some(CHAT), 2), (SECOND, Some(CHAT), 1), (DELEGATE, Some(FIRST), 1)]
+    {
+        let executor = if number == CHAT {
+            tasks::Executor::Agent { charter: 1 }
+        } else {
+            tasks::Executor::Procedure { connector: CONNECTOR, code: 1 }
+        };
+        let mut new = funded_task(number, PROJECT, executor, held_assignment().run.authority);
+        new.numbers.budget = budget;
+        new.authority.budget.spend = budget;
+        let creator = if let Some(parent) = parent {
+            new.funder = tasks::Funder::Task(parent);
+            tasks::Party::Task(parent)
+        } else {
+            tasks::Party::Deployment { project: PROJECT }
+        };
+        task(
+            &mut core,
+            &env,
+            tasks::Event::Make {
+                reads_project: false,
+                maker: None,
+                places: Box::new([]),
+                reply_to: ReplyTo::new(Token::new(number)),
+                creator,
+                batch: Box::new([new]),
+            },
+        );
+    }
+    (core, limits)
+}
+
+fn changes(project: u32, first: change::State, second: change::State) -> forge::Domain {
+    let limits = temper_engine_step_kit::start::limits().forge;
+    let env = Env { now: Time::ZERO, wall: NOW, limits };
+    let mut forge = forge::Domain::new(
+        &limits,
+        7,
+        forge::Config { push: None, namespace: b"root".as_slice().into(), writers: Box::new([]) },
+        &[],
+        &temper_limits_fixtures::start_forge::configured_forges(),
+        false,
+    )
+    .expect("chat fixture forge");
+    let mut repo = owned_repository(1);
+    repo.project = project;
+    let mut out = Queue::uncapped();
+    forge.restore_begin(env.wall);
+    forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Repository(repo.clone()) }, &mut out);
+    for (number, branch, state) in [(FIRST, b"temper/2", first), (SECOND, b"temper/3", second)] {
+        let mut row = change_row(None);
+        row.task = number;
+        row.change.task = number;
+        row.repository = repo.provider;
+        row.branch = branch.as_slice().into();
+        row.change.since = NOW;
+        row.change.state = state;
+        forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) }, &mut out);
+        assert!(forge.change(number).is_some(), "restore the change in the requested forge step");
+    }
+    forge
+}
+
+const PRODUCING: change::State = change::State::Producing { requested: false };
+const REPAIRING: change::State = change::State::Repairing { why: change::Repair::Ci, requested: true };
+
+fn held(cause: change::Cause, since: Wall) -> change::State {
+    change::State::Held { hold: change::Hold::new(cause, since), was: Box::new(PRODUCING) }
+}
+
+fn read(core: &Core, limits: &Limits, forge: &forge::Domain, row: TaskLine) -> w::ChangePart {
+    let mut memory = Memory::new();
+    let ask = PartsAsk {
+        token: Token::new(1),
+        party: PARTY,
+        kinds: List::from_boxed(Box::new([PartAsk {
+            owner: wire::FORGE,
+            kind: wire::CHANGE_PART,
+            version: wire::CLIENT_VERSION,
+        }])),
+        rows: List::from_boxed(Box::new([row])),
+    };
+    let super::super::Next::Lines { parts, .. } = super::super::ask(
+        &mut memory,
+        core,
+        forge,
+        limits,
+        CONNECTOR,
+        CONNECTOR,
+        ask,
+        super::super::Full { archive: true, loads: true },
+    ) else {
+        unreachable!("change parts do not load")
+    };
+    let [MadePart::Made(bytes)] = parts.as_slice() else { unreachable!("one made change part, got {parts:?}") };
+    let mut reader = Reader::new(bytes);
+    w::ChangePart::decode(&w::CEILINGS, &mut reader).expect("client change part bytes")
+}
+
+fn chat_line(core: &Core, limits: &Limits) -> TaskLine {
+    let row = core.tasks.task(CHAT).expect("live chat");
+    d::task_line(core, limits, PARTY, row, None).expect("visible chat")
+}
+
+#[test]
+fn a_chat_joins_its_changes_and_their_live_tasks_in_attention_order() {
+    let (mut core, limits) = chat();
+    for (story, first, second, expected) in [
+        ("no facts", PRODUCING, PRODUCING, None),
+        (
+            "repairing",
+            PRODUCING,
+            REPAIRING,
+            Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci })),
+        ),
+        (
+            "hold outranks a repair",
+            REPAIRING,
+            held(change::Cause::Repairs, OLDEST),
+            Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { since: OLDEST.as_nanos(), hold: w::Hold::Repairs })),
+        ),
+        (
+            "older before lower",
+            held(change::Cause::Failed, NOW),
+            held(change::Cause::Repairs, OLDEST),
+            Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { since: OLDEST.as_nanos(), hold: w::Hold::Repairs })),
+        ),
+        (
+            "lower breaks a tie",
+            held(change::Cause::Failed, OLDEST),
+            held(change::Cause::Repairs, OLDEST),
+            Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { since: OLDEST.as_nanos(), hold: w::Hold::Failed })),
+        ),
+    ] {
+        let forge = changes(PROJECT, first, second);
+        assert_eq!(read(&core, &limits, &forge, chat_line(&core, &limits)).attention, expected, "{story}");
+    }
+
+    let env = Env { now: Time::ZERO, wall: OLDEST, limits: limits.tasks };
+    let why = tasks::Hold::EffectFailed;
+    task(&mut core, &env, tasks::Event::Hold { task: DELEGATE, why });
+    let forge = changes(PROJECT, REPAIRING, PRODUCING);
+    let got = read(&core, &limits, &forge, chat_line(&core, &limits)).attention;
+    let Some(w::Attention::Held(held)) = got else { unreachable!("the delegate's hold outranks the repair: {got:?}") };
+    assert_eq!((held.task, held.since), (DELEGATE, OLDEST.as_nanos()));
+}
+
+#[test]
+fn a_goals_change_part_does_not_carry_its_failure_or_reds() {
+    use forge::findings as f;
+    let (core, limits) = chat();
+    let mut row = chat_line(&core, &limits);
+    row.tracked = Some(1);
+    let mut forge = changes(PROJECT, PRODUCING, PRODUCING);
+    let red = f::Finding {
+        project: row.project,
+        number: 1,
+        kind: f::FindingKind::Red,
+        severity: f::Severity::High,
+        area: None,
+        state: f::FindingState::New,
+        title: b"Prior landing failed".as_slice().into(),
+        body: Box::new([]),
+        filer: f::Filer::Task(FIRST),
+        at: OLDEST,
+        why: None,
+        hander: None,
+        goal: None,
+        reason: None,
+        signature: None,
+        seen: None,
+        blame: Some(f::FindingBlame {
+            strength: f::BlameStrength::Owned,
+            landings: Box::new([f::BlamedLanding {
+                commit: [1; 32],
+                goals: Box::new([f::BlamedGoal { goal: row.chip.number, milestone: None, person: None }]),
+            }]),
+            moved: None,
+        }),
+        cleared: None,
+        repair: None,
+    };
+    let env = Env { now: Time::ZERO, wall: NOW, limits: temper_engine_step_kit::start::limits().forge };
+    forge::step(
+        &mut forge,
+        &env,
+        forge::Event::Restore { record: forge::Stored::Finding(red) },
+        &mut Queue::uncapped(),
+    );
+    assert_eq!(goal(&core, &forge, &row, limits.tasks.depth), Some(w::Attention::Reds(w::AttentionReds { owed: 1 })));
+    assert_eq!(read(&core, &limits, &forge, row.clone()).attention, None);
+
+    row.ended_at = Some(NOW);
+    row.chip.details.ending = Some(d::Ending::Failed(d::Text { bytes: b"No result".as_slice().into(), cut: false }));
+    assert_eq!(
+        goal(&core, &forge, &row, limits.tasks.depth),
+        Some(w::Attention::Failed(w::AttentionFailed { at: Some(NOW.as_nanos()) }))
+    );
+    assert_eq!(read(&core, &limits, &forge, row).attention, None);
+}

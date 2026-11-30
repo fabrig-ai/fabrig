@@ -316,6 +316,7 @@ pub struct Milestone {
     pub headlines: Map<u64, Box<[u8]>>,
     pub more: u32,
     pub totals: Option<w::MilestoneTotals>,
+    pub attention: Option<w::Attention>,
 }
 
 /// Only the facts a card gets from its line and part; document-only facts stay on its page.
@@ -335,6 +336,7 @@ impl Milestone {
             headlines: Map::uncapped(),
             more: 0,
             totals: None,
+            attention: None,
         };
         if let Some(part) = parts::milestone(line, limits) {
             drawn.facts = Some(RowFacts {
@@ -343,6 +345,7 @@ impl Milestone {
                 whole: part.whole,
             });
             drawn.totals = Some(part.totals);
+            drawn.attention = part.attention;
             drawn.more = part.more;
             let mut ordered = Map::uncapped();
             for (goal, headline) in part.goals.into_boxed() {

@@ -432,6 +432,7 @@ pub fn config(seed: u64) -> root::Config {
             },
             kinds: Box::default(),
             defaults: core::settings::Defaults {
+                brought: Box::new([]),
                 limits: Box::default(),
                 providers: Box::new([crate::fixtures::provider_setting(1, b"Fake", 1)]),
                 workers: Box::new([

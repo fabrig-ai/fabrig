@@ -2,7 +2,13 @@
 use crate::relay::Guard;
 
 pub fn guard() -> Guard {
-    Guard { owner: "owner".into(), repository: "probe".into(), installation: 17, prefix: "temper/live-1/".into() }
+    Guard {
+        owner: "owner".into(),
+        repository: "probe".into(),
+        installation: 17,
+        prefix: "temper/live-1/".into(),
+        document_ref: None,
+    }
 }
 
 /// A receive-pack body: one pkt-line command per ref, then the flush.

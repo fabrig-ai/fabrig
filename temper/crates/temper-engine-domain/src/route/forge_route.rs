@@ -93,6 +93,7 @@ pub(crate) use landing_route::{
 pub(super) mod reds;
 pub(crate) use reds::landed_for_run;
 pub use reds::{RunRed, reds_for_run};
+pub(crate) mod documents;
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 mod reads;
@@ -474,7 +475,7 @@ pub(crate) fn subscribe_named_call(
         return;
     };
     match &mut topic {
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => {
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => {
             subscribe_call(domain, env, decision, to, key, topic, own_change, paths);
             return;
         }
@@ -497,7 +498,7 @@ fn subscription_problem(
         return Some(problem);
     }
     let repository = match &subscriber.topic {
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => {
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => {
             return Some((b"findings subscriptions are made by the root", None));
         }
         forge::Topic::Landings { repository, .. }
@@ -897,8 +898,22 @@ fn copy_closed(row: &tasks::TaskRecord) -> bool {
     }
 }
 
-fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
-    let topic = forge::Topic::Copy { holder };
+pub(crate) fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
+    subscribe_work_topic(domain, env, holder, forge::Topic::Copy { holder });
+}
+
+pub(crate) fn subscribe_documents(domain: &mut Domain, env: &Env<Limits>, assignment: &crate::Assignment) {
+    if let Some(item) = &assignment.workspace.documents
+        && !item.writable
+        && let Some(row) = domain.forge.change(assignment.workstream)
+        && let Some(goal) = row.goal
+        && goal != assignment.task
+    {
+        subscribe_work_topic(domain, env, assignment.task, forge::Topic::Documents { goal });
+    }
+}
+
+fn subscribe_work_topic(domain: &mut Domain, env: &Env<Limits>, holder: u64, topic: forge::Topic) {
     let Some(task) = domain.tasks().task(holder) else { return };
     if copy_closed(task) || domain.forge.topic_subscriber(holder, &topic).is_some() {
         return;
@@ -948,7 +963,8 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | forge::Topic::Pull { .. }
             | forge::Topic::Participation { .. }
             | forge::Topic::Findings { .. }
-            | forge::Topic::Copy { .. } => {}
+            | forge::Topic::Copy { .. }
+            | forge::Topic::Documents { .. } => {}
         },
         tasks::EndedBy::Result | tasks::EndedBy::Requester | tasks::EndedBy::Standing => {}
     }
@@ -961,6 +977,7 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             #[cfg(test)]
             Work::Tasks(_) => {}
             Work::GoalSubscribe(_)
+            | Work::DocumentsAnswered(_)
             | Work::LandingAdmission { .. }
             | Work::ForgeLimitHold { .. }
             | Work::ForgeLimitRelease { .. }
@@ -1097,7 +1114,8 @@ fn goal_members(
             | forge::Topic::Pull { .. }
             | forge::Topic::Participation { .. }
             | forge::Topic::Findings { .. }
-            | forge::Topic::Copy { .. } => continue,
+            | forge::Topic::Copy { .. }
+            | forge::Topic::Documents { .. } => continue,
         }
         let mut hinted = false;
         let mut present = false;
@@ -1148,11 +1166,21 @@ pub(crate) fn goal_subscribed(domain: &mut Domain, env: &Env<Limits>, subscriber
     if !present {
         return;
     }
-    if let forge::Topic::Copy { holder } = subscriber.topic {
-        if holder == subscriber.task {
+    match &subscriber.topic {
+        forge::Topic::Copy { holder } if *holder == subscriber.task => {
             domain.work.push(Work::Forge(forge::Event::Subscribe { subscription: subscriber }));
+            return;
         }
-        return;
+        forge::Topic::Documents { goal } if *goal != subscriber.task => {
+            domain.work.push(Work::Forge(forge::Event::Subscribe { subscription: subscriber }));
+            return;
+        }
+        forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => return,
+        forge::Topic::Landings { .. }
+        | forge::Topic::Pull { .. }
+        | forge::Topic::Participation { .. }
+        | forge::Topic::Ci { .. }
+        | forge::Topic::Findings { .. } => {}
     }
     let Some(names) = watch_names(domain, &env.limits, &subscriber) else { return };
     domain.work.push(Work::Forge(forge::Event::Subscribe { subscription: subscriber }));
@@ -1193,19 +1221,7 @@ fn goal_draft(words: &[u8]) -> Option<Box<[u8]>> {
 }
 
 fn tracked_ancestor(domain: &Domain, requester: tasks::Party) -> Option<u64> {
-    let mut next = requester;
-    for _ in 0..=domain.limits.tasks.depth {
-        let task = match next {
-            tasks::Party::Task(task) => task,
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => return None,
-        };
-        let row = domain.engine.core().tasks.task(task)?;
-        if row.tracked.is_some() && !tasks::gathering::executor(row.executor) {
-            return Some(task);
-        }
-        next = row.requester;
-    }
-    None
+    temper_engine_domain_views::closer::tracked_ancestor(domain.tasks(), domain.limits.tasks.depth, requester)
 }
 
 /// An older task can read a newly adopted repository without acquiring its run branch.
@@ -1303,6 +1319,7 @@ pub(crate) fn run_workspace(
         return Some(RunWorkspace {
             size,
             workspace: ForgeWorkspace {
+                documents: None,
                 rerun: rerun_bound(domain, context.project),
                 hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
                 repositories: Box::new([repository]),
@@ -1498,9 +1515,24 @@ pub(crate) fn run_workspace(
         }
         repositories.push(workspace_repository(item, push, save)?).ok()?;
     }
+    let documents =
+        documents::workspace(domain, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
+    if let Some(item) = &documents {
+        for bytes in [&item.name, &item.owner, &item.repository, &item.reference] {
+            workspace_bytes = workspace_bytes.checked_add(skein_lib::len_u64(bytes.len()))?;
+        }
+        workspace_bytes = workspace_bytes.checked_add(u64::try_from(size_of::<crate::DocumentsItem>()).ok()?)?;
+        if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
+            return None;
+        }
+    }
     Some(RunWorkspace {
         size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
+            documents: match documents {
+                Some(item) => Some(Box::new(item)),
+                None => None,
+            },
             rerun: rerun_bound(domain, context.project),
             hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
             repositories: repositories.into_boxed(),
@@ -3381,7 +3413,7 @@ fn change_branch(
     }
     Ok(match domain.forge.dot_goal(&name) {
         forge::DotGoal::Goal => ChangeHead::Prepared(branch),
-        forge::DotGoal::Project | forge::DotGoal::Unrecorded => ChangeHead::Held(branch),
+        forge::DotGoal::Project | forge::DotGoal::Unrecorded | forge::DotGoal::Documents => ChangeHead::Held(branch),
     })
 }
 
@@ -5511,6 +5543,8 @@ fn outputs_judging(
             forge::Request::Read { owner, result } => {
                 if let Some(reading) = domain.catch_up_reading.remove(&owner) {
                     way_catch_up::answered(domain, env, reading, result);
+                } else if let Some(reading) = domain.documents_reading.remove(&owner) {
+                    super::documents_read::answered(domain, env, decision, reading, result);
                 } else {
                     read_answer(domain, owner, result);
                 }
@@ -5632,6 +5666,14 @@ fn outputs_judging(
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing);
             }
             forge::Request::News { task, subscription, news, class, .. } => {
+                if let forge::News::Documents { .. } = news
+                    && match domain.tasks().task(task) {
+                        Some(row) => copy_closed(row),
+                        None => true,
+                    }
+                {
+                    continue;
+                }
                 let class = match class {
                     forge::Class::Wakes => tasks::NewsClass::Wakes,
                     forge::Class::Kept => tasks::NewsClass::Kept,

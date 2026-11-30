@@ -915,26 +915,58 @@ fn comparison_words(fetch: &mut BriefFetch, files: Box<[Box<[u8]>]>, ahead: u64,
     }
 }
 
-fn design_home(dot_goal: DotGoal, bytes: u32) -> BriefRead {
+fn design_home(dot_goal: DotGoal, directory: Option<u64>, bytes: u32) -> BriefRead {
     const DELIVERY: &[u8] = b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.";
-    let plan: &[u8] = match dot_goal {
-        DotGoal::Goal => {
-            b"\nThe goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
-                           delivered as design, left out of what lands and kept on the goal's record."
-        }
-        DotGoal::Project => {
-            b"\nThis goal holds no plan of its own: its base held .goal/ \
-                              as the goal began, so .goal/ is the project's, ordinary content."
-        }
-        DotGoal::Unrecorded => b"",
-    };
-    assert!(
-        DELIVERY.len().saturating_add(plan.len()) <= skein_lib::usize_of(HOME_SECTION_BYTES),
-        "design Home text fits its section bound"
-    );
     let mut words = BriefWords::with_capacity(bytes.min(HOME_SECTION_BYTES), false);
     append(&mut words, DELIVERY);
-    append(&mut words, plan);
+    match dot_goal {
+        DotGoal::Goal => append(
+            &mut words,
+            b"\nThe goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
+            delivered as design, left out of what lands and kept on the goal's record.",
+        ),
+        DotGoal::Documents | DotGoal::Project | DotGoal::Unrecorded => {
+            if let Some(directory) = directory {
+                append(&mut words, b"\nThe goal's plan is its documents, the directory ");
+                append(&mut words, &crate::routing::documents_directory(directory));
+                append(
+                    &mut words,
+                    b" in your workspace: Markdown files at its top level, at most 32, each at most \
+                    65,536 bytes and 262,144 in all, saved as you deliver and as each run ends, read by the goal's \
+                    changes, and kept on the goal's record; they never land.",
+                );
+            }
+        }
+    }
+    brief_part(&words, 1, bytes)
+}
+
+/// The copy and change lines each fit with the longest directory name.
+pub const DOCUMENTS_SECTION_BYTES: u32 = 320;
+
+fn documents_line(directory: u64, head: Option<BriefCommit>, bytes: u32) -> BriefRead {
+    let mut words = BriefWords::with_capacity(bytes.min(DOCUMENTS_SECTION_BYTES), false);
+    let name = crate::routing::documents_directory(directory);
+    match head {
+        Some(BriefCommit(commit)) => {
+            append(&mut words, b"Your goal's documents, its plan, are the read-only directory ");
+            append(&mut words, &name);
+            append(&mut words, b" in your workspace, at ");
+            let commit = crate::commit_text(&commit);
+            append(&mut words, commit.get(..12).expect("commit has at least 12 digits"));
+            append(&mut words, b" as the goal saved them when this run started; a correction reaches you as news.");
+        }
+        None => {
+            append(&mut words, b"Your documents are the directory ");
+            append(&mut words, &name);
+            append(
+                &mut words,
+                b" in your workspace: your drafts and notes where the project's guide names no place \
+                for drafts, Markdown files at its top level, at most 32, each at most 65,536 bytes and 262,144 in all, \
+                saved with your copy at each turn's end and as you deliver; they never land.",
+            );
+        }
+    }
     brief_part(&words, 1, bytes)
 }
 
@@ -956,7 +988,10 @@ pub(crate) fn gather(
         | BriefSource::Reviews { item, .. }
         | BriefSource::Request { item, .. }
         | BriefSource::Pull { item, .. } => completed_item(domain, item),
-        BriefSource::Document | BriefSource::Home { .. } | BriefSource::Exits { .. } => false,
+        BriefSource::Document
+        | BriefSource::Home { .. }
+        | BriefSource::Documents { .. }
+        | BriefSource::Exits { .. } => false,
     };
     if completed {
         drop_section(domain, owner);
@@ -973,12 +1008,15 @@ pub(crate) fn gather(
             }
             None
         }
-        BriefSource::Home { repository, design, dot_goal } => Some(match domain.repository(repository) {
-            Some(_) if parts > 0 && design => design_home(dot_goal, bytes),
+        BriefSource::Home { repository, design, dot_goal, documents } => Some(match domain.repository(repository) {
+            Some(_) if parts > 0 && design => design_home(dot_goal, documents, bytes),
             Some(home) if parts > 0 => home_access_reason(&home.owner, &home.name, bytes),
             Some(_) => BriefRead::Failed(bounds()),
             None => BriefRead::Failed(unnamed()),
         }),
+        BriefSource::Documents { directory, head } => {
+            Some(if parts > 0 { documents_line(directory, head, bytes) } else { BriefRead::Failed(bounds()) })
+        }
         BriefSource::Exits { project } => Some(exits::read(domain, project, parts, bytes)),
         BriefSource::Ci { item, head } => brief_ci(domain, owner, item, head, parts, bytes, max_job_bytes, out),
         BriefSource::Reviews { item, head } => brief_reviews(domain, owner, item, head, None, parts, bytes, out),
@@ -1007,7 +1045,7 @@ pub(super) fn require_read(domain: &mut Domain, section: Token, source: BriefSou
         BriefSource::Reviews { .. } | BriefSource::Request { .. } => "reviews",
         BriefSource::Pull { .. } | BriefSource::Home { .. } => "item",
         BriefSource::Document => "branch",
-        BriefSource::Exits { .. } => unreachable!("exits have no provider read"),
+        BriefSource::Documents { .. } | BriefSource::Exits { .. } => unreachable!("this section has no provider read"),
     };
     out.push(Request::BriefReadRefused {
         section,

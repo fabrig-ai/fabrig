@@ -44,16 +44,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             owners: core.owners.clone(),
             grants: core.grants.clone(),
             kinds: core.kinds.clone(),
-            defaults: core::settings::Defaults {
-                limits: core.defaults.limits.clone(),
-                providers: core.defaults.providers.clone(),
-                workers: core.defaults.workers.clone(),
-                models: core.defaults.models.clone(),
-                charters: core.defaults.charters.clone(),
-                templates: core.defaults.templates.clone(),
-                policies: core.defaults.policies.clone(),
-                rules: core.defaults.rules.clone(),
-            },
+            defaults: core.defaults.clone(),
             connectors: core.connectors.clone(),
             seed_projects: core
                 .seed_projects

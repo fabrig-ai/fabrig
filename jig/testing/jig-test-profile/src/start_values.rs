@@ -91,6 +91,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         grants: Box::new([]),
         kinds: Box::default(),
         defaults: jig_domain_core::settings::Defaults {
+            brought: Box::new([]),
             limits: Box::default(),
             providers: Box::new([provider_setting()]),
             workers: Box::new([jig_domain_core::settings::WorkerSetting {

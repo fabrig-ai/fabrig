@@ -151,7 +151,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
         Event::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
             match engine.core.hosting.port.resume(resume.0) {
                 Some(hosts::Continuation::Fleet(event)) => {
-                    core_event(&mut engine.core, env, CoreEvent::Fleet(event), out)
+                    core_event(&mut engine.core, env, CoreEvent::Fleet(event), out);
                 }
                 Some(hosts::Continuation::Relay { to, call }) => {
                     hosts::calls::answered(&mut engine.core, to, Some(call), out);

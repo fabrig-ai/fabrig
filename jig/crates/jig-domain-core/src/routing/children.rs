@@ -609,16 +609,13 @@ pub(crate) fn tag_account(
                 append_fleet(core, env, work, fleet::Event::SignOutProgram { source, name }, &mut out);
             }
             accounts::Request::Granted { grant } => {
-                let mut routed = route_fleet(
+                append_fleet(
                     core,
                     env,
                     work,
                     fleet::Event::Grant { grant: super::sibling_routes::fleet_grant(grant) },
+                    &mut out,
                 );
-                for _ in 0..routed.len() {
-                    let request = routed.pop().expect("grant output count");
-                    out.push(request);
-                }
             }
             // The accounts' component starts a party's sign-in and revokes a signed-out
             // record (accounts.md, 3.3 and section 5), as it grants and releases.
@@ -639,7 +636,7 @@ pub(crate) fn tag_account(
                 out.push(Output::Port(Request::Write(Write::Save(Record::Accounts(record)))));
             }
             accounts::Request::Erase { key } => {
-                out.push(Output::Port(Request::Write(Write::Erase(Key::Accounts(key)))))
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Accounts(key)))));
             }
             // People keeps the answer under the party's key, and replies once it is durable.
             accounts::Request::Answer { request, answer } => {

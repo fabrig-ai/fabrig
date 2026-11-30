@@ -13,6 +13,9 @@ fn home_parts_each_follow_their_own_facts() {
         ("brief", HomeFacts { brief: true, ..empty }, HomeParts { brief: true, ..ask }),
         ("needs", HomeFacts { open: 1, ..empty }, HomeParts { needs: true, ..ask }),
         ("decided", HomeFacts { showing: 1, ..empty }, HomeParts { decided: true, ..ask }),
+        ("standing in a project", HomeFacts { standing: 1, ..empty }, HomeParts { stand: true, ..ask }),
+        ("not standing across projects", HomeFacts { across: true, standing: 1, ..empty }, ask),
+        ("not standing while to begin", HomeFacts { to_begin: true, standing: 1, ..empty }, HomeParts::default()),
         ("follows on project home", HomeFacts { follows: 1, ..empty }, ask),
         ("follows across", HomeFacts { across: true, follows: 1, ..empty }, HomeParts { follows: true, ..ask }),
         ("no follows across", HomeFacts { across: true, follows: 0, ..empty }, ask),
@@ -28,7 +31,15 @@ fn home_parts_each_follow_their_own_facts() {
         (
             "all",
             HomeFacts { across: true, projects: 2, brief: true, open: 1, showing: 1, ..empty },
-            HomeParts { brief: true, needs: true, decided: true, projects: true, ask: true, follows: false },
+            HomeParts {
+                brief: true,
+                needs: true,
+                decided: true,
+                projects: true,
+                ask: true,
+                follows: false,
+                stand: false,
+            },
         ),
     ] {
         assert_eq!(parts::home(&facts), expected, "{case}");

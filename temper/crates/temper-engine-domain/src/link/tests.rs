@@ -98,7 +98,7 @@ fn review_model(kind: host::ModelFailureKind, evidence: host::ModelEvidence) -> 
 // (jig's `domain/engine/executors.md`, 5).
 #[test]
 fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
-    let (mut domain, _env, task) = review_root();
+    let (mut domain, env, task) = review_root();
     let job = port::Job {
         task,
         attempt: 1,
@@ -116,7 +116,7 @@ fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
     assert!(!domain.job_workspaces_offered(), "a job not yet offered is unfinished work");
     for channel in [Token::new(1), Token::new(2)] {
         let crate::Delivery::AssignedJob { channel: offered, workspace, .. } =
-            delivery(&mut domain, port::Channel(channel), port::Down::AssignJob(Box::new(job.clone())))
+            delivery(&mut domain, &env, port::Channel(channel), port::Down::AssignJob(Box::new(job.clone())))
         else {
             panic!("job offer")
         };
@@ -133,7 +133,7 @@ fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
     };
     let (_, part) = ended.part.expect("the job's part waits for acceptance");
     assert!(domain.job_workspaces.get(&task).is_some(), "items persist until Left");
-    assert!(left(&mut domain, task, 1, part).is_none());
+    assert!(left(&mut domain, &env, task, 1, part).is_none());
     assert!(domain.answer_parts.is_empty());
     assert!(domain.job_workspaces.get(&task).is_none(), "the answered attempt's items go");
 }

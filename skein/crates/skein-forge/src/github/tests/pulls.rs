@@ -231,6 +231,7 @@ fn github_pull_resolves_absent_repository() {
             | api::Read::Item { .. }
             | api::Read::Reviews { .. }
             | api::Read::Remarks { .. }
+            | api::Read::Ref { .. }
             | api::Read::Branch { .. }
             | api::Read::Branches { .. }
             | api::Read::PullFiles { .. }
@@ -241,6 +242,7 @@ fn github_pull_resolves_absent_repository() {
             | api::Read::Tree { .. }
             | api::Read::Artifact { .. }
             | api::Read::Commits { .. }
+            | api::Read::History { .. }
             | api::Read::JobState { .. }
             | api::Read::Job { .. }
             | api::Read::File { .. }

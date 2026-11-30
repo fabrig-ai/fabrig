@@ -180,6 +180,7 @@ pub(crate) fn adoption_given() -> temper_service::stock::Given {
             }
             Given::Own {
                 jig: jig_domain_core::settings::Defaults {
+                    brought: jig.brought.clone(),
                     limits: jig.limits.clone(),
                     providers: jig.providers.clone(),
                     workers: Box::new([]),

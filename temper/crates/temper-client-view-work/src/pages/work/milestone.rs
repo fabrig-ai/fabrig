@@ -1,11 +1,12 @@
 //! A milestone's Work card (client/pages/work.md, 1).
 use super::{
-    Address, Bindings, Box, Builder, Domain, Hole, Landed, List, Role, Shell, Style, TimeForm, Times, Word, Words, c,
-    change_row, linked_from, look, text, work, work_row,
+    Address, Bindings, Box, Builder, Domain, FromPart, Hole, Landed, List, Role, Shell, Style, TimeForm, Times, Word,
+    Words, attention_line, c, change_row, linked_from, look, text, work, work_row,
 };
 use core::cmp::Reverse;
 use skein_lib::{Map, Wall};
-use temper_client_domain::pages::{goals, milestones};
+use temper_client_domain::pages::{attention::Attention, goals, milestones};
+use temper_client_protocol_wire::v1 as w;
 
 pub(super) fn byline(words: &Words, row: &Landed) -> Option<Box<[u8]>> {
     let Some(milestone) = &row.milestone else { return row.signed.clone() };
@@ -25,9 +26,10 @@ pub(super) fn card(
     words: &Words,
     bindings: &mut Bindings,
     times: &mut Times,
-    task: u64,
     card: &work::Card,
+    why: Option<&[u8]>,
 ) {
+    let work::Item::Milestone(task) = card.item else { unreachable!("milestone card") };
     let Some(reads) = root.pages().milestones() else { return };
     let Some(milestone) = reads.milestone(task) else { return };
     let mut own = None;
@@ -41,22 +43,18 @@ pub(super) fn card(
     b.style(look::MS_CARD);
     let count = milestones::count(milestone.goals.as_slice(), milestone.totals.as_ref());
     from_line(b, words, bindings, line, milestone, count);
-    let mut needing = List::uncapped();
+    attention_line(b, why);
     let goals_read = root.pages().goals();
-    for goal in &milestone.goals {
-        if let Some(goals) = goals_read
-            && goals.needs_person(goal.chip.task)
-        {
-            needing.push(goal.chip.task).expect("one need per goal");
-        }
-    }
     let names = super::super::goals::Names::of(root);
     let needs = match goals_read {
         Some(read) => read.needs_person(task),
         None => false,
     };
     if milestone.totals.is_some() {
-        let headline = milestones::headline(line, milestone.goals.as_slice(), milestone.totals.as_ref(), needs);
+        let mut headline = milestones::headline(line, milestone.goals.as_slice(), milestone.totals.as_ref(), needs);
+        if let Some(Attention::Part(w::Attention::Reds(_))) = &card.attention {
+            headline.reds = 0;
+        }
         let report = match headline.case {
             milestones::HeadlineCase::Running { goal, .. } => milestone.headline(goal),
             milestones::HeadlineCase::Count(_)
@@ -65,12 +63,15 @@ pub(super) fn card(
             | milestones::HeadlineCase::Closed(_)
             | milestones::HeadlineCase::Ended { .. } => None,
         };
-        text(
-            b,
-            Role::Paragraph,
-            look::WORK_QUOTE,
-            &super::super::milestones::headline(words, headline, milestone.goals.as_slice(), report, &names),
-        );
+        let quote =
+            super::super::milestones::work_headline(words, headline, milestone.goals.as_slice(), report, &names);
+        if !quote.is_empty() {
+            text(b, Role::Paragraph, look::WORK_QUOTE, &quote);
+        }
+        let needing = match goals_read {
+            Some(goals) => super::super::milestones::needing(milestone, goals),
+            None => List::with_capacity(0),
+        };
         super::super::milestones::strip(b, words, milestone.goals.as_slice(), needing.as_slice(), count);
     }
     let mut waiting = List::uncapped();
@@ -146,27 +147,24 @@ fn from_line(
     milestone: &milestones::Milestone,
     count: milestones::Count,
 ) {
-    let mut parts = List::with_capacity(2);
-    let noun = words.say(if count.total == 1 { Word::MsGoalOne } else { Word::MsGoalMany }, &[]);
-    let mut amount = words.say(Word::MsGoals, &[Hole::Number(count.total), Hole::Name(noun)]);
-    if let Some(facts) = &milestone.facts {
-        let separator =
-            if facts.whole.is_some() { words.say(Word::ToolSeparator, &[]) } else { b" ".as_slice().into() };
-        amount = crate::accounts::words::join(&[
-            &amount,
-            &separator,
-            &words.say(if facts.whole.is_some() { Word::MsWhole } else { Word::MsSoFar }, &[]),
-        ]);
-    }
+    let mut parts = List::with_capacity(3);
     if milestone.totals.is_some() {
-        parts.push(amount).expect("count and spend");
+        parts
+            .push(FromPart::Plain(super::super::milestones::work_count(words, count)))
+            .expect("count, state and spend");
+    }
+    if let Some(facts) = &milestone.facts {
+        let state = if facts.whole.is_some() { Word::MsWhole } else { Word::MsSoFar };
+        parts.push(FromPart::Quiet(words.say(state, &[]))).expect("count, state and spend");
     }
     if let Some(totals) = &milestone.totals
         && line.budget.numbers.budget > 0
     {
         parts
-            .push(words.say(Word::MsSpent, &[Hole::Number(totals.spent), Hole::Number(line.budget.numbers.budget)]))
-            .expect("count and spend");
+            .push(FromPart::Plain(
+                words.say(Word::MsSpent, &[Hole::Number(totals.spent), Hole::Number(line.budget.numbers.budget)]),
+            ))
+            .expect("count, state and spend");
     }
     linked_from(
         b,
@@ -199,7 +197,7 @@ fn ended_rows(
                 goals::State::Landed => {
                     done = done.saturating_add(1);
                     if last.is_none() {
-                        last = Some(*goal);
+                        last = goal.ended_at;
                     }
                 }
                 goals::State::Failed => failed = failed.saturating_add(1),
@@ -219,17 +217,10 @@ fn ended_rows(
             }
             let mut part = words.say(word, &[Hole::Number(count)]);
             if word == Word::MsFoldDone
-                && let Some(last) = last
-                && let Some(at) = last.ended_at
+                && let Some(at) = last
             {
-                let name = match goals::id(last.chip.title.bytes()) {
-                    Some(id) => id.into(),
-                    None => crate::common::chat::cut_title(last.chip.title.bytes(), 40, false),
-                };
-                part = words.say(
-                    Word::MsLastDone,
-                    &[Hole::Name(part), Hole::Name(name), Hole::Name(times.say(words, TimeForm::Clock, at))],
-                );
+                part =
+                    words.say(Word::MsLastDone, &[Hole::Name(part), Hole::Name(times.say(words, TimeForm::Clock, at))]);
             }
             label = if label.is_empty() {
                 part

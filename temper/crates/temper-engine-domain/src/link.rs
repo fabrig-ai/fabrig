@@ -19,6 +19,7 @@ pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
 #[derive(Hash, Debug)]
 pub(crate) struct AnswerPart {
     copy: Option<Box<forge::CopyWork>>,
+    documents: Option<Box<forge::CopyLanding>>,
     pushed: Box<[forge::Pushed]>,
     preparation: Option<crate::Preparation>,
     diagnostic: Option<Diagnostic>,
@@ -84,10 +85,10 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::
             let (task, attempt) = (ended.run.raw(), ended.attempt.raw());
             let diagnostic = diagnostic(domain, task, attempt, &ended.answer);
             let job = job_history::answer(task, attempt, &ended.answer);
-            let Parts { copy, pushed, preparation, .. } = parts;
+            let Parts { copy, documents, pushed, preparation, .. } = parts;
             domain
                 .answer_parts
-                .insert(part, AnswerPart { copy, pushed, preparation, diagnostic, job })
+                .insert(part, AnswerPart { copy, documents, pushed, preparation, diagnostic, job })
                 .expect("one part per answer");
             ended.part = Some((Connector(domain.config.forge_connector), part));
             port::In::Ended(ended)
@@ -96,7 +97,7 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::
     core::Event::Host(port::Channel(channel), up)
 }
 
-pub(crate) fn now(domain: &mut Domain, channel: port::Channel, down: port::Down) {
+pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, channel: port::Channel, down: port::Down) {
     match down {
         // A call waiting at the watermark may reach the engine only after
         // its run's terminal. The worker no longer expects a reply then.
@@ -109,7 +110,7 @@ pub(crate) fn now(domain: &mut Domain, channel: port::Channel, down: port::Down)
         | port::Down::TurnBusy { .. }
         | port::Down::PartBusy { .. }
         | port::Down::Refuse { .. }) => {
-            let delivery = delivery(domain, channel, down);
+            let delivery = delivery(domain, env, channel, down);
             assert!(
                 crate::domain::now(domain, crate::boundary::delivery_output(delivery)),
                 "host delivery door reserved"
@@ -226,12 +227,14 @@ fn review_failure(failure: &host::RunFailure) -> Option<&'static [u8]> {
 /// Translate the engine's deliveries through temper's workspace and tool rendering.
 pub(crate) fn delivery(
     domain: &mut Domain,
+    env: &skein_lib::Env<crate::Limits>,
     port::Channel(channel): port::Channel,
     down: port::Down,
 ) -> crate::Delivery {
     match down {
         port::Down::Assign(value) => {
             let assignment = assignment(domain, *value);
+            crate::route::forge_route::subscribe_documents(domain, env, &assignment);
             crate::route::forge_route::push_admission::keep(
                 domain,
                 assignment.task,
@@ -320,8 +323,14 @@ pub(crate) fn forget(domain: &mut Domain, part: Token) {
     drop(domain.answer_parts.remove(&part).expect("the fleet returns each answer part once"));
 }
 
-pub(crate) fn left(domain: &mut Domain, task: u64, attempt: u64, part: Token) -> Option<job_history::Answer> {
-    let AnswerPart { copy, pushed, preparation, diagnostic, job } =
+pub(crate) fn left(
+    domain: &mut Domain,
+    env: &skein_lib::Env<crate::Limits>,
+    task: u64,
+    attempt: u64,
+    part: Token,
+) -> Option<job_history::Answer> {
+    let AnswerPart { copy, documents, pushed, preparation, diagnostic, job } =
         domain.answer_parts.remove(&part).expect("the fleet returns each answer part once");
     forget_job_workspace(domain, task, attempt);
     match diagnostic {
@@ -333,6 +342,18 @@ pub(crate) fn left(domain: &mut Domain, task: u64, attempt: u64, part: Token) ->
             }
         }
         None => {}
+    }
+    if let Some(outcome) = documents
+        && let Some(name) = crate::route::forge_route::push_admission::documents_destination(domain, task, attempt)
+    {
+        if let forge::CopyLanding::Explained(_) | forge::CopyLanding::Moved | forge::CopyLanding::Failed =
+            outcome.as_ref()
+        {
+            // Reuse the copy's kept-news slot; a goal needs it only once a save fails.
+            crate::route::forge_route::subscribe_copy(domain, env, task);
+        }
+        let event = forge::Event::DocumentsAnswered { name, task, attempt, outcome: *outcome };
+        domain.work.push(Work::DocumentsAnswered(Box::new(event)));
     }
     if domain.forge.copy(task).is_some()
         && let Some(work) = copy
