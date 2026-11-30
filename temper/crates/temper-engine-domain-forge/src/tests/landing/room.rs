@@ -671,7 +671,8 @@ fn dispatch_failures_free_room_at_settlement_not_at_the_hold() {
             assert!(settled.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Outbox {
                 task: TASK,
                 entry: FRESH,
-                outcome: contract::effects::OutboxOutcome::NotMade
+                outcome: contract::effects::OutboxOutcome::NotMade,
+                account: None,
             }))));
             let out = outputs(&mut d, Event::ContinueRelease { task: TASK, entry: FRESH + 1 });
             assert!(out.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: TASK }))));

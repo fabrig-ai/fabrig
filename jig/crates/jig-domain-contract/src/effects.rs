@@ -467,7 +467,8 @@ pub enum Up {
     /// A requirement's verdict for the given state.
     Verdict { owner: Token, judge: Judge, verdict: Verdict, at: Wall, guarded: bool, state: [u8; 32] },
     /// An outbox entry's outcome, including the resolution of an uncertain entry.
-    Outbox { entry: u64, task: u64, outcome: OutboxOutcome },
+    /// `account` gives the connector's words for any hold the outcome brings.
+    Outbox { entry: u64, task: u64, outcome: OutboxOutcome, account: Option<Box<[u8]>> },
     /// A closing task's effects are settled.
     Closed { task: u64 },
     /// A closing task's holds are released.

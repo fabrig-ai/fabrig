@@ -48,7 +48,7 @@ fn failed_and_uncertain_outbox_parts_keep_the_actual_connector_and_entry() {
             &mut core,
             &Env { now: Time::ZERO, wall: Wall::from_nanos(9), limits },
             2,
-            contract::Up::Effects(contract::effects::Up::Outbox { task: 2, entry: 8, outcome }),
+            contract::Up::Effects(contract::effects::Up::Outbox { task: 2, entry: 8, outcome, account: None }),
         );
         let chip = chip_from_row(&limits, core.tasks.task(2).unwrap()).unwrap();
         assert_eq!(
@@ -104,6 +104,7 @@ fn failed_effect_task_document_names_the_held_task_account_and_preserves_the_act
             task: 2,
             entry: 8,
             outcome: connector::OutboxOutcome::Failed,
+            account: None,
         }),
     );
     let row = core.tasks.task(2).unwrap();
@@ -125,6 +126,107 @@ fn failed_effect_task_document_names_the_held_task_account_and_preserves_the_act
         panic!("escalation")
     };
     assert_eq!(escalation.task.hold.unwrap().account, hold.account);
+}
+
+const EFFECT_TASK: u64 = 2; // The first delegate in make_tree.
+const EFFECT_CONNECTOR: u16 = 2; // The connector declared by the tree fixture.
+const EFFECT_ENTRY: u64 = 8;
+const EFFECT_WORDS: &[u8] = b"The target refused the write";
+
+fn outbox_fixture() -> (Core, Env<Limits>) {
+    let (core, limits) = make_tree();
+    (core, Env { now: Time::ZERO, wall: Wall::EPOCH, limits })
+}
+
+fn report_outbox(core: &mut Core, env: &Env<Limits>, outcome: connector::OutboxOutcome, account: Option<&[u8]>) {
+    let _out = connector_step(
+        core,
+        env,
+        EFFECT_CONNECTOR,
+        contract::Up::Effects(contract::effects::Up::Outbox {
+            task: EFFECT_TASK,
+            entry: EFFECT_ENTRY,
+            outcome,
+            account: match account {
+                Some(words) => Some(Box::from(words)),
+                None => None,
+            },
+        }),
+    );
+}
+
+#[test]
+fn outbox_holds_use_the_reported_words_when_supplied() {
+    use connector::OutboxOutcome;
+    let account = tasks::HoldSource::Account {
+        connector: EFFECT_CONNECTOR,
+        entry: Some(EFFECT_ENTRY),
+        words: EFFECT_WORDS.into(),
+    };
+    for (outcome, words, reason, expected) in [
+        (OutboxOutcome::Failed, Some(EFFECT_WORDS), tasks::Hold::EffectFailed, account.clone()),
+        (
+            OutboxOutcome::Failed,
+            None,
+            tasks::Hold::EffectFailed,
+            tasks::HoldSource::Effect { connector: EFFECT_CONNECTOR, entry: EFFECT_ENTRY },
+        ),
+        (OutboxOutcome::Withdrawn, Some(EFFECT_WORDS), tasks::Hold::EffectFailed, account.clone()),
+        (
+            OutboxOutcome::Held { entry: EFFECT_ENTRY },
+            Some(EFFECT_WORDS),
+            tasks::Hold::Uncertain { entry: EFFECT_ENTRY },
+            account,
+        ),
+    ] {
+        let (mut core, env) = outbox_fixture();
+        report_outbox(&mut core, &env, outcome, words);
+        let tasks::Phase::Held { why, source, .. } = &core.tasks.task(EFFECT_TASK).unwrap().phase else {
+            panic!("the reported outcome holds the agent")
+        };
+        assert_eq!((*why, source.as_deref()), (reason, Some(&expected)), "{outcome:?}");
+    }
+}
+
+#[test]
+fn withdrawal_with_words_does_not_hold_a_cancelling_agent() {
+    const CANCEL_REPLY: Token = Token::new(1);
+    const OWNER: tasks::Party = tasks::Party::Person(1);
+    let (mut core, env) = outbox_fixture();
+    send_task(
+        &mut core,
+        &env.limits,
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(CANCEL_REPLY),
+            by: OWNER,
+            operation: tasks::Cancel {
+                task: EFFECT_TASK,
+                reason: b"Work stopped".as_slice().into(),
+                grace: None,
+                message: None,
+            },
+        },
+    );
+    report_outbox(&mut core, &env, connector::OutboxOutcome::Withdrawn, Some(EFFECT_WORDS));
+    let phase = &core.tasks.task(EFFECT_TASK).unwrap().phase;
+    let tasks::Phase::Closing(tasks::Closing { ending: tasks::Ending::Cancelled { .. }, .. }) = phase else {
+        panic!("the task should still be closing as cancelled: {phase:?}");
+    };
+}
+
+#[test]
+fn repeat_failure_words_leave_the_original_hold_revision_unchanged() {
+    const LATER_WORDS: &[u8] = b"The same write is still refused";
+    for first in [Some(EFFECT_WORDS), None] {
+        let (mut core, env) = outbox_fixture();
+        report_outbox(&mut core, &env, connector::OutboxOutcome::Failed, first);
+        let before = core.tasks.task(EFFECT_TASK).unwrap();
+        let revision = before.revisions.hold;
+        let phase = before.phase.clone();
+        report_outbox(&mut core, &env, connector::OutboxOutcome::Failed, Some(LATER_WORDS));
+        let row = core.tasks.task(EFFECT_TASK).unwrap();
+        assert_eq!((row.revisions.hold, &row.phase), (revision, &phase));
+    }
 }
 
 struct ProjectionWriterFixture {
@@ -299,7 +401,7 @@ fn ordinary_writer_outcomes_still_hold_agents_and_wake_procedures() {
             &mut core,
             &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             2,
-            contract::Up::Effects(contract::effects::Up::Outbox { task: 1, entry: entries[0], outcome }),
+            contract::Up::Effects(contract::effects::Up::Outbox { task: 1, entry: entries[0], outcome, account: None }),
         );
         if procedure && outcome == OutboxOutcome::Failed {
             assert!(core.tasks.procedure_due(1).is_some());

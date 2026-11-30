@@ -478,7 +478,8 @@ fn writer_and_flights_go_at_once() {
         assert!(sent.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Outbox {
             entry,
             task: 51,
-            outcome: contract::effects::OutboxOutcome::NotMade
+            outcome: contract::effects::OutboxOutcome::NotMade,
+            account: None,
         }))));
     }
 }

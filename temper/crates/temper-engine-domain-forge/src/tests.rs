@@ -1513,7 +1513,8 @@ fn a_held_effect_settled_as_not_made_is_erased_and_reported() {
             Request::Up(contract::Up::Effects(contract::effects::Up::Outbox {
                 entry: 11,
                 task: 7,
-                outcome: contract::effects::OutboxOutcome::NotMade
+                outcome: contract::effects::OutboxOutcome::NotMade,
+                account: None,
             }))
         ]
     );
@@ -1596,7 +1597,8 @@ fn closing_a_task_settles_its_held_effect_not_made_and_frees_its_room() {
             Request::Up(contract::Up::Effects(contract::effects::Up::Outbox {
                 entry: 11,
                 task: 7,
-                outcome: contract::effects::OutboxOutcome::NotMade
+                outcome: contract::effects::OutboxOutcome::NotMade,
+                account: None,
             })),
             Request::ContinueRelease { task: 7 },
         ]

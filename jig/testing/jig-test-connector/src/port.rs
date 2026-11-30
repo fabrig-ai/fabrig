@@ -1332,7 +1332,7 @@ fn outbox(domain: &mut Domain, entry: u64, outcome: crate::Outcome, out: &mut Qu
     if purpose == crate::Purpose::Projection {
         out.push(Out::Up(jig::Up::Projections(projections::Up::Outbox { entry, outcome })));
     } else {
-        say_effect(out, effects::Up::Outbox { entry, task, outcome });
+        say_effect(out, effects::Up::Outbox { entry, task, outcome, account: None });
     }
 }
 
