@@ -864,6 +864,12 @@ impl Domain {
         backlog(self)
     }
 
+    /// Whether an immediate output still needs a release pass, not a store answer.
+    #[must_use]
+    pub fn immediate_outputs_pending(&self) -> bool {
+        self.pending_now > 0 && !self.journal.stopped() && self.start_stop().is_none()
+    }
+
     /// Own values kept at stock numbers after start (jig/docs/design/domain/engine/settings-store.md, 1).
     #[must_use]
     pub fn settings_kept(&self) -> Box<[jig_domain_core::settings::Setting]> {

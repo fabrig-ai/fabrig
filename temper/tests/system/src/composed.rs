@@ -735,7 +735,8 @@ impl World {
                 } else {
                     temper_engine_domain_world::poll(&mut self.root, &self.env, &mut self.root_out);
                 }
-                if self.root_out.is_empty() && pass > 0 {
+                // A continuation can stage an immediate read without releasing it yet.
+                if self.root_out.is_empty() && pass > 0 && !self.root.immediate_outputs_pending() {
                     break;
                 }
                 while let Some(request) = self.root_out.pop() {
