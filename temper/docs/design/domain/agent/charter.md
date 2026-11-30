@@ -376,7 +376,12 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
   stock, against the brief's floor (`room.md`, 4.3), and no bound or
   floor moves for them: where they don't fit, charter 5's files give up
   words their tools or other lines already say, as for the headline
-  above, and drop no rule.
+  above, and drop no rule. They fit the floor but not the wakes' own
+  room and fixed-cost checks, so the question part gives up its list of
+  what the goal's rules reserve (*What needs your person* names those
+  rules), its second catch-up reminder (*Main into g*, read on the same
+  wake, holds it), and its closing reminder, which the new line and the
+  requester's rule say; it ends 2 bytes shorter.
 - **No security boundary:** an agent can change what a check runs
   (smith's `domain/run-delivery.md`, 1.1); the landing's CI and its authority's
   requirements guard what lands on main.
