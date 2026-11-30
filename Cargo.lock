@@ -3174,6 +3174,7 @@ dependencies = [
  "skein-lib",
  "skein-scratch",
  "skein-ui",
+ "skein-ui-css",
  "skein-ui-web",
  "skein-world",
 ]
@@ -4357,8 +4358,13 @@ dependencies = [
  "skein-fail-stop",
  "skein-lib",
  "skein-scratch",
+ "skein-ui-css",
  "wasm-bindgen-cli-support",
 ]
+
+[[package]]
+name = "skein-ui-css"
+version = "0.0.0"
 
 [[package]]
 name = "skein-ui-example-server"

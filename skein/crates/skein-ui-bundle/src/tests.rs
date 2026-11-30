@@ -153,7 +153,7 @@ fn references_go_under_the_prefix() {
 
 #[test]
 fn the_stylesheet_names_only_the_kits_flow_classes() {
-    let stylesheet = include_str!("../skein-ui.css");
+    let stylesheet = std::str::from_utf8(STYLESHEET).expect("stylesheet is UTF-8");
     let mut remaining = stylesheet;
     let mut without_comments = String::new();
     while let Some(start) = remaining.find("/*") {
@@ -189,7 +189,7 @@ fn the_stylesheet_names_only_the_kits_flow_classes() {
 
 #[test]
 fn programmatic_focus_targets_lose_the_outline_after_the_general_rule() {
-    let stylesheet = include_str!("../skein-ui.css");
+    let stylesheet = std::str::from_utf8(STYLESHEET).expect("stylesheet is UTF-8");
     let general = stylesheet.find(":focus-visible {").expect("general focus outline");
     let target = stylesheet
         .find("[tabindex=\"-1\"]:not([role=menuitem], [role=treeitem]):focus-visible {\n  outline: none;\n}")

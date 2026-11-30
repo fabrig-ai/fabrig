@@ -10,6 +10,7 @@ crates/skein-ui-screen          the full-screen shell's renderer (ui-screen.md):
 crates/skein-ui-screen-terminal the full-screen shell's keys, drawing and terminal (ui-screen.md): their step tests
 crates/skein-ui-web             the browser parts (ui-web.md): each part's pure half tested on the host in its step tests
 crates/skein-ui-bundle          the bundler, a tool built optimized (../ui/web/bundle.md, 2)
+crates/skein-ui-css             the kit's stylesheet, skein-ui.css, as bytes: a crate of the file alone, depending on nothing, which the bundler re-exports and a test takes without building the bundler (../ui/web/README.md, 10)
 crates/skein-fake-llm-*         the scripted LLM peer: its domain and its byte peer (fake-llm.md), a product the worlds and the real loop use
 crates/skein-fake-forge-domain  the fake forge's domain (fakes/forge.md, 2 and 3)
 crates/skein-fake-forge-http    what its two layers share (fakes/github.md, 3)

@@ -5,7 +5,6 @@ jig-protocol-store 4
 jig-protocol-transcript 1
 jig-worker-wire-world 2
 jig/tests/codec-families.rs 16
-skein-browser-world 1
 smith-agent-document 3
 smith-bench 45
 smith-bench-fixtures 10
