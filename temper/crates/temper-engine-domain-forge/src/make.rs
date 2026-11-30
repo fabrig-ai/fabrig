@@ -255,7 +255,13 @@ fn offered(d: &Domain) -> Result<(), SetUpRefusal> {
             };
         }
     }
-    if setup_busy(d) || !crate::forges::room(d) {
+    if setup_busy(d) {
+        return Err(SetUpRefusal::Busy);
+    }
+    if let Some(full) = crate::forges::full(d) {
+        return Err(SetUpRefusal::Full(full));
+    }
+    if !crate::forges::room(d) {
         return Err(SetUpRefusal::Busy);
     }
     Ok(())

@@ -158,6 +158,7 @@ pub enum SetupStopped {
     Stopped { plan: SetupPlan, step: SetupStep },
     Missing,
     Busy,
+    Full(temper_engine_domain_forge::ForgeFull),
     Removal { path: Box<[u8]>, errno: i32 },
     Unreadable { path: Box<[u8]>, why: HandoverUnread },
 }

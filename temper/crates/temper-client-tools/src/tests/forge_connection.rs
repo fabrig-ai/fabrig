@@ -150,15 +150,33 @@ fn connect_and_install_print_their_durable_outcomes() {
 }
 #[test]
 fn every_forge_refusal_prints_words_json_and_exit_two() {
-    for (why, name, text) in [
-        (w::ForgeRefusal::Role, "role", "not the deployment's owner"),
-        (w::ForgeRefusal::NoSuchForge, "no_such_forge", "no such forge"),
-        (w::ForgeRefusal::NotTaken, "not_taken", "not taken by this forge"),
-        (w::ForgeRefusal::Connected, "connected", "connected already: forge replace replaces its key or tokens"),
-        (w::ForgeRefusal::NotConnected, "not_connected", "not connected: connect it first"),
-        (w::ForgeRefusal::Busy, "busy", "busy"),
-        (w::ForgeRefusal::NoKey, "no_key", "no key"),
-        (w::ForgeRefusal::FirstIsBot, "first_is_bot", "the organization is the bot's login: name another organization"),
+    for (why, structured, text) in [
+        (w::ForgeRefusal::Role, r#"{"refused":{"why":"role"}}"#, "not the deployment's owner"),
+        (w::ForgeRefusal::NoSuchForge, r#"{"refused":{"why":"no_such_forge"}}"#, "no such forge"),
+        (w::ForgeRefusal::NotTaken, r#"{"refused":{"why":"not_taken"}}"#, "not taken by this forge"),
+        (
+            w::ForgeRefusal::Connected,
+            r#"{"refused":{"why":"connected"}}"#,
+            "connected already: forge replace replaces its key or tokens",
+        ),
+        (w::ForgeRefusal::NotConnected, r#"{"refused":{"why":"not_connected"}}"#, "not connected: connect it first"),
+        (w::ForgeRefusal::Busy, r#"{"refused":{"why":"busy"}}"#, "busy"),
+        (
+            w::ForgeRefusal::Full(w::ForgeFull { table: w::ForgeTable::Forges, figure: 4 }),
+            r#"{"refused":{"why":"full","table":"forges","figure":4}}"#,
+            "temper keeps at most 4 forges: remove one before adding another.",
+        ),
+        (
+            w::ForgeRefusal::Full(w::ForgeFull { table: w::ForgeTable::SetupRuns, figure: 2 }),
+            r#"{"refused":{"why":"full","table":"setup_runs","figure":2}}"#,
+            "temper is setting up at most 2 forges at once: try again when one ends.",
+        ),
+        (w::ForgeRefusal::NoKey, r#"{"refused":{"why":"no_key"}}"#, "no key"),
+        (
+            w::ForgeRefusal::FirstIsBot,
+            r#"{"refused":{"why":"first_is_bot"}}"#,
+            "the organization is the bot's login: name another organization",
+        ),
     ] {
         for json in [false, true] {
             for words in [CONNECT, ADMIN, MANIFEST, INSTALL, ACCEPT] {
@@ -177,22 +195,11 @@ fn every_forge_refusal_prints_words_json_and_exit_two() {
                 assert_eq!(printed.status, 2);
                 no_token(&printed);
                 assert!(printed.stdout.is_empty());
-                let parts = if json {
-                    [b"{\"refused\":{\"why\":\"".as_slice(), name.as_bytes(), b"\"}}"]
+                if json {
+                    assert_eq!(printed.stderr.as_ref(), structured.as_bytes());
                 } else {
-                    [b"".as_slice(), text.as_bytes(), b"\n"]
-                };
-                let length = parts[0]
-                    .len()
-                    .checked_add(parts[1].len())
-                    .expect("refusal length")
-                    .checked_add(parts[2].len())
-                    .expect("refusal length");
-                let mut expected = skein_lib::Writer::new(length);
-                for part in parts {
-                    expected.put(part).expect("refusal part");
+                    assert_eq!(printed.stderr.strip_suffix(b"\n"), Some(text.as_bytes()));
                 }
-                assert_eq!(printed.stderr.as_ref(), expected.finish().as_ref());
             }
         }
     }

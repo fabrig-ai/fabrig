@@ -1080,6 +1080,7 @@ fn local_stopped(engine: &mut crate::engine::Engine, forge: u16, why: crate::Set
                     }
                     crate::SetupStopped::Missing
                     | crate::SetupStopped::Busy
+                    | crate::SetupStopped::Full(_)
                     | crate::SetupStopped::NotPrepared
                     | crate::SetupStopped::Removal { .. }
                     | crate::SetupStopped::Unreadable { .. } => domain::Connection::NotConnected,
@@ -1138,8 +1139,12 @@ fn start_local(engine: &mut crate::engine::Engine, forge: u16) {
         state(engine, forge, domain::Connection::NotSetUp);
         return;
     }
-    if busy(engine, forge) || engine.setup.runs.len() == engine.setup.env.limits.runs {
+    if busy(engine, forge) {
         local_stopped(engine, forge, crate::SetupStopped::Busy);
+        return;
+    }
+    if let Some(full) = engine.setup.run_full() {
+        local_stopped(engine, forge, crate::SetupStopped::Full(full));
         return;
     }
     if !engine.setup.served.contains_key(&forge) || engine.forge.unreachable(forge).is_some() {
@@ -1466,6 +1471,7 @@ fn local_failure(forge: u16, why: &crate::SetupStopped) -> Box<[u8]> {
         crate::SetupStopped::NotPrepared => Box::from(b"the box's preparation left no handover".as_slice()),
         crate::SetupStopped::Missing => Box::from(b"taking the handover: setup host missing".as_slice()),
         crate::SetupStopped::Busy => Box::from(b"taking the handover: setup host busy".as_slice()),
+        crate::SetupStopped::Full(full) => super::run_full_words(full.figure),
         crate::SetupStopped::Stopped { plan, step } => {
             let action = match plan {
                 crate::SetupPlan::TakeOver => "taking the handover",

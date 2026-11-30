@@ -16,6 +16,7 @@ pub(crate) use settings::prepare;
 use skein_forge_setup::{host, reconcile};
 use skein_lib::{CryptoRng, Duration, Env, Map, Queue, Secret, Time, Token, Wall};
 use temper_engine_domain as root;
+use temper_engine_domain_forge::{ForgeFull, ForgeTable};
 use temper_protocol_records::Item;
 
 /// Plans are staged in the protocol layer: the root names them, never their credentials.
@@ -292,6 +293,10 @@ impl Layer {
         }
         false
     }
+    fn run_full(&self) -> Option<ForgeFull> {
+        let figure = self.env.limits.runs;
+        if self.runs.len() == figure { Some(ForgeFull { table: ForgeTable::SetupRuns, figure }) } else { None }
+    }
     /// The forge's one run: a live run of it, or its removal (protocol/setup/owned.md, 5).
     pub(crate) fn busy(&self, forge: u16) -> bool {
         if self.lifecycle.deleting.contains_key(&forge) {
@@ -526,17 +531,17 @@ pub(crate) fn request_plan(engine: &mut crate::engine::Engine, run: Token, plan:
         // An Install's link writes nothing: it waits for the engine's own run, never a person's.
         let until = engine.env.now.saturating_add(engine.setup.life);
         engine.setup.held.push(Held { run, forge: number, until });
-    } else if (if let host::Plan::Reachable { .. } = &plan {
-        engine.setup.reading(number)
-    } else {
-        lifecycle::busy(engine, number)
-    }) || engine.setup.runs.len() == engine.setup.env.limits.runs
-    {
+    } else if plan_busy(engine, number, &plan) {
         ended(
             engine,
             run,
             root::SetupEnd::Stopped { forge: number, reason: Box::from(b"setup host: busy".as_slice()) },
         );
+    } else if let Some(full) = engine.setup.run_full() {
+        let end = root::SetupEnd::Stopped { forge: number, reason: run_full_words(full.figure) };
+        if !public::ended(engine, run, &end, Some(full)) {
+            engine.events.push(root::Event::Setup { run, end });
+        }
     } else {
         let kind = lifecycle::kind(&plan);
         engine
@@ -583,6 +588,9 @@ fn release(engine: &mut crate::engine::Engine) {
         }
     }
 }
+fn plan_busy(engine: &crate::engine::Engine, forge: u16, plan: &host::Plan) -> bool {
+    if lifecycle::kind(plan) == Kind::Reachable { engine.setup.reading(forge) } else { engine.setup.busy(forge) }
+}
 fn is_install(plan: &host::Plan) -> bool {
     match plan {
         host::Plan::Install { .. } => true,
@@ -614,8 +622,22 @@ fn matches_app_plan(plan: &host::Plan) -> bool {
         | host::Plan::Reachable { .. } => false,
     }
 }
+pub(super) fn run_full_words(figure: u32) -> Box<[u8]> {
+    let digits = skein_lib::Decimal::of(u64::from(figure));
+    let parts =
+        [b"temper is setting up at most ".as_slice(), digits.as_bytes(), b" forges at once: try again when one ends."];
+    let mut length = 0_usize;
+    for part in parts {
+        length = length.checked_add(part.len()).expect("bounded setup refusal");
+    }
+    let mut writer = skein_lib::Writer::new(length);
+    for part in parts {
+        writer.put(part).expect("measured refusal");
+    }
+    writer.finish()
+}
 fn ended(engine: &mut crate::engine::Engine, run: Token, end: root::SetupEnd) {
-    if public::ended(engine, run, &end) {
+    if public::ended(engine, run, &end, None) {
         return;
     }
     engine.events.push(root::Event::Setup { run, end });
