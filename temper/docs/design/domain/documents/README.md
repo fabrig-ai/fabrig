@@ -159,8 +159,11 @@ the forges were checked for.
     the push's tries, as any.
 
   Each reaches the work: in a delivery's answer, or, as a run ends, as
-  news kept for its next run. The record keeps the outcome, and `task
-  show` says it (8). Edits since the last save are on that worker alone,
+  news kept for its next run, `Your documents weren't saved as run R
+  ended: WHY. They stay at COMMIT; the edits since weren't kept.`, WHY
+  the refusal's words, `their ref moved outside temper` or the push's
+  failure, COMMIT 12 hex digits, or `They stay empty` where none was
+  saved. The record keeps the outcome, and `task show` says it (8). Edits since the last save are on that worker alone,
   and the next run starts from the saved commit, as a copy's do
   (`../copies/README.md`, 3, *Saved*).
 - **Order with a delivery's other pushes:** the documents' push settles
