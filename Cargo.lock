@@ -4381,7 +4381,6 @@ version = "0.0.0"
 dependencies = [
  "skein-codec",
  "skein-codec-memory",
- "skein-codegen",
  "skein-fake-person",
  "skein-heap",
  "skein-http",
@@ -4396,7 +4395,9 @@ name = "skein-ui-example-view-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]

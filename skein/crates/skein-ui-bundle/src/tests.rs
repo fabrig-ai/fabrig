@@ -1,5 +1,5 @@
 use super::{Glue, Inputs, Refusal, STYLESHEET, bundle};
-use skein_scratch::Scratch;
+use skein_scratch::{Scratch, paths};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -466,9 +466,9 @@ fn a_placeholder_is_refused_where_it_cant_hold() {
 fn the_page_and_the_loader_hold_nothing_inline() {
     let scratch = Scratch::new("bundle-policy");
     let mut inputs = inputs(&scratch);
-    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/ui/shell-web");
+    let fixtures = paths::package().join("src/tests/fixtures");
     inputs.placeholder =
-        Some(super::Placeholder { markup: example.join("loading.html"), stylesheet: example.join("loading.css") });
+        Some(super::Placeholder { markup: fixtures.join("loading.html"), stylesheet: fixtures.join("loading.css") });
     let out = scratch.path().join("out");
     let digest = bundle(&inputs, &glue(), &out).expect("bundle");
     let page = fs::read_to_string(out.join("index.html")).expect("page");
