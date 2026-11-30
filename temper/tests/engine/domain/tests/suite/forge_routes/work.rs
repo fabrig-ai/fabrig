@@ -51,6 +51,7 @@ fn world() -> World {
 }
 
 fn adopted(mut world: World) -> World {
+    world.declare_settings_kinds();
     world.adopt();
     wait_home(&mut world);
     world.work_answers = Some(Vec::new());

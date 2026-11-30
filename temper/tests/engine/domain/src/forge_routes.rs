@@ -2116,6 +2116,18 @@ impl World {
         self
     }
 
+    /// Let Jig send the deployment's settings facts to the forge before catch-up.
+    pub fn declare_settings_kinds(&mut self) {
+        assert_eq!(self.env.now, Time::ZERO, "settings kinds precede startup");
+        assert!(!self.root.ready(), "settings kinds precede startup");
+        if self.restart_config.core.kinds.is_empty() {
+            self.restart_config.core.kinds =
+                temper_engine_service_stock::stock::kinds(&self.env.limits, self.restart_config.core.connectors[0]);
+            self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
+                .expect("valid settings kinds");
+        }
+    }
+
     /// Choose the settings owner's identity and admit settings kinds before the world's first input.
     #[must_use]
     pub fn with_settings_owner(self, identity: &people::IdentityKey) -> Self {
