@@ -296,6 +296,7 @@ fn outputs(
             | Request::BoxGroup { .. }
             | Request::BoxRemove { .. }
             | Request::LandingNews { .. }
+            | Request::WorkLanded { .. }
             | Request::AskDropped { .. }
             | Request::LandingReady { .. }
             | Request::LandingDecision { .. }

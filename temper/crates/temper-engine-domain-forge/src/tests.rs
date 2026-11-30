@@ -703,6 +703,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ProjectionFailed { .. }
         | Request::GoalUntopic { .. }
         | Request::LandingNews { .. }
+        | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
@@ -817,6 +818,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ProjectionFailed { .. }
         | Request::GoalUntopic { .. }
         | Request::LandingNews { .. }
+        | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
@@ -924,6 +926,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ProjectionFailed { .. }
         | Request::GoalUntopic { .. }
         | Request::LandingNews { .. }
+        | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }

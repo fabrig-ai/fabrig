@@ -6,6 +6,7 @@ pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
+mod copy_hearing;
 mod copy_read;
 mod diagnostics;
 pub(crate) mod documents_read;

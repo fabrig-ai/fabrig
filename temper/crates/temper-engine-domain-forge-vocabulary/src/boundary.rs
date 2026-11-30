@@ -3508,6 +3508,11 @@ pub enum Request {
         member: u16,
         step: LandingNews,
     },
+    /// A change newly logged into its repository's landing branch.
+    WorkLanded {
+        change: u64,
+        merge: skein_forge::api::Commit,
+    },
     AskDropped {
         change: u64,
         words: Box<[u8]>,

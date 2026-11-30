@@ -3,6 +3,9 @@ use super::super::super::work_documents::{edit, save};
 use super::{multiple::deliver_exit, *};
 use forge_top::{CopyOfferState as State, LandRefusal};
 
+#[path = "delegate/hearing.rs"]
+mod hearing;
+
 const HAND: &[u8] = b"hand-it-over";
 const LAND: &[u8] = b"land";
 const BUDGET: u64 = 3_000;

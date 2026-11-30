@@ -877,7 +877,7 @@ fn goal_topics(domain: &mut Domain, env: &Env<Limits>, feed: &jig_domain_core::P
     }
 }
 
-fn copy_closed(row: &tasks::TaskRecord) -> bool {
+pub(super) fn copy_closed(row: &tasks::TaskRecord) -> bool {
     match row.phase {
         tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => true,
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => false,
@@ -5589,6 +5589,7 @@ fn outputs_judging(
                 }
             }
             forge::Request::LandingNews { task, member, step } => landing_route::tell(domain, env, task, member, step),
+            forge::Request::WorkLanded { change, merge } => super::copy_hearing::landed(domain, env, change, merge),
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
             forge::Request::FileRedFinding { task, follow, mut finding } => {
                 if let Some(follow) = follow {

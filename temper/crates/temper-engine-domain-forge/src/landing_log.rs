@@ -64,7 +64,8 @@ pub(crate) fn landed(
     let branch = change.base.clone();
     let adopted = d.repositories.get(&repository).expect("adopted landing");
     // Read the retained history before adding the change or evicting earlier landings.
-    let counts_main = branch == adopted.landing
+    let into_base = branch == adopted.landing;
+    let counts_main = into_base
         && match logged.goal {
             Some(goal) => !goal_landed_on_main(d, adopted.project, goal, repository, commit),
             None => true,
@@ -120,6 +121,9 @@ pub(crate) fn landed(
         changed = true;
     }
     if changed {
+        if into_base {
+            out.push(Request::WorkLanded { change: task, merge: commit });
+        }
         crate::status::landed(d, now, repository, counts_main, out);
         if let Some(subject) = crate::views::changes_mark(d, repository) {
             out.push(Request::Marked { tasks: Box::new(subject) });
