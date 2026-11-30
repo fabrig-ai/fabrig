@@ -228,6 +228,7 @@ pub(super) fn charter_bindings(domain: &Domain, project: u32, revision: u64) -> 
 }
 
 /// Delivery and re-offering resolve the exit with the same current project inputs.
+#[expect(clippy::too_many_arguments, reason = "the admission's kept goals accompany the chosen exit")]
 pub(super) fn capture_exit(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -236,6 +237,7 @@ pub(super) fn capture_exit(
     person: u64,
     origin: Origin,
     way: Way,
+    goals: Box<[forge::OfferGoal]>,
 ) -> Result<forge::OfferExit, Refusal> {
     let offered_ways = match &origin.ways {
         Some(ways) => ways.offer.clone(),
@@ -258,7 +260,7 @@ pub(super) fn capture_exit(
         let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None };
         let resolved = resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)?;
         let StartRecipe::Way(way) = &selection.start else { unreachable!("a delegate exit is a way") };
-        temper_engine_domain_ways::capture_delegate_exit(way, &resolved)
+        temper_engine_domain_ways::capture_delegate_exit(way, &resolved, goals)
     };
     match exit {
         Ok(mut exit) => {

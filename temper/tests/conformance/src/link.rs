@@ -64,6 +64,7 @@ pub(crate) fn push(
             engine::Event::Worker(engine::WorkerInput::Ask {
                 asking,
                 decoded: Some(Box::new(engine::wire::Ask::Admit {
+                    goals: engine::wire::goals::Delivery::NotRead,
                     documents_parent: None,
                     documents: None,
                     tag: item.tag,

@@ -7103,6 +7103,7 @@ dependencies = [
  "temper-engine-domain-views",
  "temper-engine-domain-ways",
  "temper-engine-step-kit",
+ "temper-protocol-ways",
 ]
 
 [[package]]
@@ -9141,6 +9142,7 @@ version = "0.0.0"
 dependencies = [
  "skein-lib",
  "temper-protocol-member-message",
+ "temper-protocol-ways",
 ]
 
 [[package]]

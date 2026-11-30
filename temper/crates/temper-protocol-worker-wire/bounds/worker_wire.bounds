@@ -1,11 +1,12 @@
 Access: ceilings encoded=5145 decoded=5200; at_most(3) encoded=156 decoded=57
-Admit: ceilings encoded=42804 decoded=43872; at_most(3) encoded=190 decoded=99
+Admit: ceilings encoded=120537 decoded=125920; at_most(3) encoded=387 decoded=633
 Answer: ceilings encoded=141317 decoded=147456; at_most(3) encoded=47 decoded=114
-Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=191 decoded=234
+Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=388 decoded=633
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CheckResults: ceilings encoded=305382 decoded=311872; at_most(3) encoded=128 decoded=234
 Commit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Conflicted: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
+DeliveryGoals: ceilings encoded=77733 decoded=82048; at_most(3) encoded=197 decoded=534
 Diagnostic: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 DocumentEdit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DocumentsChange: ceilings encoded=24912 decoded=26112; at_most(3) encoded=43 decoded=84
@@ -20,11 +21,14 @@ FinishAnswer: ceilings encoded=4198405 decoded=4210688; at_most(3) encoded=34 de
 FinishHook: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FinishRequest: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 Flake: ceilings encoded=2568 decoded=2560; at_most(3) encoded=14 decoded=6
+Goal: ceilings encoded=4858 decoded=5016; at_most(3) encoded=64 decoded=66
+Goals: ceilings encoded=77732 decoded=82048; at_most(3) encoded=196 decoded=534
+GoalsFault: ceilings encoded=16520 decoded=16512; at_most(3) encoded=11 decoded=3
 Guide: ceilings encoded=817 decoded=768; at_most(3) encoded=58 decoded=9
 Guides: ceilings encoded=52292 decoded=54784; at_most(3) encoded=178 decoded=291
 Head: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Identity: ceilings encoded=1118993 decoded=1125120; at_most(3) encoded=92 decoded=147
-Items: ceilings encoded=996125 decoded=1020416; at_most(3) encoded=1059 decoded=1647
+Items: ceilings encoded=996126 decoded=1020416; at_most(3) encoded=1060 decoded=1647
 JobSpec: ceilings encoded=1056787 decoded=1056768; at_most(3) encoded=28 decoded=9
 Kind: ceilings encoded=1118213 decoded=1124352; at_most(3) encoded=71 decoded=138
 Landed: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
@@ -34,7 +38,7 @@ Merge: ceilings encoded=1060 decoded=1024; at_most(3) encoded=39 decoded=3
 Merged: ceilings encoded=3080 decoded=3072; at_most(3) encoded=107 decoded=99
 Missed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Missing: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-OfferFacts: ceilings encoded=16755 decoded=16736; at_most(3) encoded=31 decoded=12
+OfferFacts: ceilings encoded=94488 decoded=98784; at_most(3) encoded=228 decoded=546
 Prefixes: ceilings encoded=5144 decoded=5200; at_most(3) encoded=25 decoded=57
 Preparation: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
 PushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3
@@ -54,4 +58,4 @@ Token: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
 Unadmitted: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Verdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Writable: ceilings encoded=3218 decoded=3072; at_most(3) encoded=155 decoded=9
-family: ceilings encoded=272896906 decoded=273698304; at_most(3) encoded=1059 decoded=1647
+family: ceilings encoded=272896906 decoded=273698304; at_most(3) encoded=1060 decoded=1647

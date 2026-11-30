@@ -125,6 +125,7 @@ pub enum CopySaveOutcome {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOfferView {
+    pub goals: Box<[OfferGoal]>,
     pub number: u32,
     pub commit: Commit,
     pub documents: Option<Commit>,
@@ -341,6 +342,7 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub goals: Box<[OfferGoal]>,
     pub documents: Option<Commit>,
     pub number: u32,
     pub commit: Commit,
@@ -357,6 +359,18 @@ pub struct CopyOffer {
     pub spend: Option<u64>,
     pub prompt: Box<[u8]>,
     pub hook: Option<Box<[u8]>>,
+}
+
+/// A milestone's goal, with its budget resolved at offer admission.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OfferGoal {
+    pub name: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub after: Box<[Box<[u8]>]>,
+    pub budget: u64,
+    /// The file's budget line, or none for the way's `gathers` recipe.
+    pub budget_line: Option<u32>,
+    pub words: Box<[u8]>,
 }
 
 /// The admitted creation remembers the offer it judged, not the ref's later head.
@@ -433,6 +447,7 @@ pub struct CopyPush {
 /// The exit as read when the checked delivery's write was admitted.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OfferExit {
+    pub goals: Box<[OfferGoal]>,
     pub way: Box<[u8]>,
     pub revision: u64,
     pub recipe: Box<[u8]>,

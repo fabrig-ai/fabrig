@@ -159,6 +159,7 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
         Box::from([jig_protocol_worker_wire::Part {
             token: Token::new(1),
             bytes: payload::items(&v1::Items {
+                read_goals: false,
                 documents: None,
                 repositories,
                 rerun: None,

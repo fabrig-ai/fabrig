@@ -4,7 +4,7 @@ use super::{
     Asked, Hold, Holding, Push, PushStep, State, To, admission, complete_push, failed_landing, io, nth, place, tips,
 };
 use crate::git::{Done, Fault, Op};
-use crate::{Landing, Limits, Request};
+use crate::{Landing, Limits, Request, goals};
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue};
 
@@ -60,7 +60,7 @@ pub(super) fn after(
                     holding,
                     id,
                     push,
-                    admission::Target::Offer { repository, finish, hook },
+                    admission::Target::Offer { repository, finish, hook, goals: read_goals(holding) },
                     commit,
                     env,
                     out,
@@ -116,6 +116,21 @@ pub(super) fn after(
         | (Step::Push, Done::FinishHook { .. }) => unreachable!("each offer step has its own terminals"),
     };
     complete_push(holding, id, push, repository, landing, asked, env, out)
+}
+
+fn read_goals(holding: &Holding) -> goals::Delivery {
+    if let Some(documents) = &holding.documents {
+        // A delivery reaches the offer only after its documents save settles.
+        for file in &documents.files {
+            if file.name.as_ref() == goals::FILE {
+                return match goals::read(&file.bytes) {
+                    Ok(read) => goals::Delivery::Read(read),
+                    Err(fault) => goals::Delivery::Fault(fault),
+                };
+            }
+        }
+    }
+    goals::Delivery::None
 }
 
 fn landed(holding: &mut Holding, repository: u32, commit: crate::git::Commit) -> Landing {

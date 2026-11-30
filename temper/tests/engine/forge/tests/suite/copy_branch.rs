@@ -161,6 +161,14 @@ fn an_offer_whose_push_did_not_land_is_dropped_on_readback() {
 #[test]
 fn settled_deliveries_keep_the_other_exits_at_their_commits() {
     let mut world = held_world(World::new(HOLDER));
+    let goal = top::OfferGoal {
+        name: b"reads".as_slice().into(),
+        title: b"Read the store".as_slice().into(),
+        after: Box::default(),
+        budget: 105,
+        budget_line: Some(3),
+        words: b"The reads the pages draw.".as_slice().into(),
+    };
     let mut commits = Vec::new();
     for (attempt, way, digest) in [
         (1, b"land".as_slice(), None),
@@ -176,6 +184,7 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
             attempt,
             commit,
             Some(top::OfferExit {
+                goals: if way == b"milestone" { Box::new([goal.clone()]) } else { Box::default() },
                 way: way.into(),
                 revision: 3,
                 recipe: Box::default(),
@@ -201,6 +210,8 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
             (commits[index], top::CopyOfferState::Standing, digest, Some(105))
         );
     }
+    assert_eq!(row.offer(3).unwrap().goals.as_ref(), core::slice::from_ref(&goal));
+    assert!(row.offer(4).unwrap().goals.is_empty());
     assert!(row.offer(2).is_none());
     assert_eq!(
         row.older_offers.as_ref(),

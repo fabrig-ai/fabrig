@@ -195,6 +195,7 @@ fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -
     row.saved = Some(forge::CopySave { at: env.wall, outcome: forge::CopyLanding::Failed });
     row.next_offer = 3;
     row.offer = Some(forge::CopyOffer {
+        goals: Box::default(),
         documents: Some(DOCUMENTS),
         number: 2,
         commit: HEAD,

@@ -675,6 +675,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
                     let from = if rng.chance(750) { head } else { [0; 32] };
                     let next = [u8::try_from(step + 64).unwrap(); 32];
                     let offer = CopyOffer {
+                        goals: Box::default(),
                         documents: None,
                         number: step,
                         commit: next,

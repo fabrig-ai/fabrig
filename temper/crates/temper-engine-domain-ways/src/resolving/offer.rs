@@ -3,7 +3,7 @@ use super::{ChangeResolving, RECIPE_CHANGE, Resolved, Unresolved, landing};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::spend::SpendAmount;
 use skein_lib::{Decimal, Writer, usize_of};
-use temper_engine_domain_forge_vocabulary::OfferExit;
+use temper_engine_domain_forge_vocabulary::{OfferExit, OfferGoal};
 use temper_protocol_temper_dir::{Executor, Into, Recipe, Way, WayChange, read_change, stock_defaults, write_change};
 use temper_protocol_ways::judgement::find;
 
@@ -26,6 +26,7 @@ pub fn capture_landing_exit(
     }
     let spend = start.budget;
     Ok(OfferExit {
+        goals: Box::default(),
         way: way.name.clone(),
         revision,
         recipe,
@@ -43,27 +44,51 @@ pub fn capture_landing_exit(
 ///
 /// # Panics
 /// `way` and `work` must describe the same judged, resolved work.
-pub fn capture_delegate_exit(way: &Way, work: &Resolved) -> Result<OfferExit, Unresolved> {
+#[expect(clippy::manual_map, reason = "step code matches the optional budget without a callback")]
+pub fn capture_delegate_exit(way: &Way, work: &Resolved, goals: Box<[OfferGoal]>) -> Result<OfferExit, Unresolved> {
     let start = find(&way.tasks, &way.start).expect("a judged way names a start");
-    let spend = start.budget;
-    let prompt = delegate_offer_prompt(way, start, work, spend);
-    if prompt.len() > 512 {
+    let spend = if !goals.is_empty() {
+        Some(goal_spend(&goals))
+    } else if let Some(budget) = start.budget {
+        Some(u128::from(budget))
+    } else {
+        None
+    };
+    let prompt = delegate_offer_prompt(way, start, work, &goals, spend);
+    let prompt_bound = if goals.is_empty() { 512 } else { 8192 };
+    if prompt.len() > prompt_bound {
         return Err(Unresolved::TooLarge);
     }
     let recipes = &work.recipes;
     let recipe_digest = skein_lib::state_digest(&(&work.start, &recipes.parameters, &recipes.recipes));
     Ok(OfferExit {
+        goals,
         way: way.name.clone(),
         revision: recipes.revision,
         recipe: Box::default(),
         recipe_digest: Some(recipe_digest),
-        spend,
+        // Individual budgets retain the exact total even beyond one account's range.
+        spend: if let Some(total) = spend { u64::try_from(total).ok() } else { None },
         prompt,
         offered_ways: Box::default(),
     })
 }
 
-fn delegate_offer_prompt(way: &Way, start: &Recipe, work: &Resolved, spend: Option<u64>) -> Box<[u8]> {
+fn goal_spend(goals: &[OfferGoal]) -> u128 {
+    let mut total = 0_u128;
+    for goal in goals {
+        total = total.checked_add(u128::from(goal.budget)).expect("at most 16 bounded goal budgets");
+    }
+    total
+}
+
+fn delegate_offer_prompt(
+    way: &Way,
+    start: &Recipe,
+    work: &Resolved,
+    goals: &[OfferGoal],
+    spend: Option<u128>,
+) -> Box<[u8]> {
     let question =
         if start.executor == Executor::Gathering { b"Start this milestone?".as_slice() } else { b"Hand this over?" };
     let mut words = b" It lands ".as_slice();
@@ -85,7 +110,7 @@ fn delegate_offer_prompt(way: &Way, start: &Recipe, work: &Resolved, spend: Opti
             }
         }
     }
-    prompt(question, words, change.as_ref(), spend)
+    prompt(question, goals, words, change.as_ref(), spend)
 }
 
 fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
@@ -100,20 +125,38 @@ fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
 }
 
 #[must_use]
+#[expect(clippy::manual_map, reason = "step code matches the optional budget without a callback")]
 pub fn landing_offer_prompt(change: &WayChange, spend: Option<u64>) -> Box<[u8]> {
-    prompt(b"Land this?", b" It lands ", Some(change), spend)
+    let spend = if let Some(spend) = spend { Some(u128::from(spend)) } else { None };
+    prompt(b"Land this?", &[], b" It lands ", Some(change), spend)
 }
 
-fn prompt(question: &[u8], words: &[u8], change: Option<&WayChange>, spend: Option<u64>) -> Box<[u8]> {
+fn prompt(
+    question: &[u8],
+    goals: &[OfferGoal],
+    words: &[u8],
+    change: Option<&WayChange>,
+    spend: Option<u128>,
+) -> Box<[u8]> {
     let mut measure = Writer::measure(usize::MAX);
-    write_prompt(question, words, change, spend, &mut measure);
+    write_prompt(question, goals, words, change, spend, &mut measure);
     let mut out = Writer::new(measure.written());
-    write_prompt(question, words, change, spend, &mut out);
+    write_prompt(question, goals, words, change, spend, &mut out);
     out.finish()
 }
 
-fn write_prompt(question: &[u8], words: &[u8], change: Option<&WayChange>, spend: Option<u64>, out: &mut Writer) {
+fn write_prompt(
+    question: &[u8],
+    goals: &[OfferGoal],
+    words: &[u8],
+    change: Option<&WayChange>,
+    spend: Option<u128>,
+    out: &mut Writer,
+) {
     put(out, question);
+    if !goals.is_empty() {
+        write_goals(goals, out);
+    }
     if let Some(change) = change {
         put(out, words);
         write_waits(change, out);
@@ -123,10 +166,37 @@ fn write_prompt(question: &[u8], words: &[u8], change: Option<&WayChange>, spend
     put(out, b".");
     if let Some(spend) = spend {
         put(out, b" It may spend up to ");
-        for part in SpendAmount::of(spend).parts() {
-            put(out, part);
-        }
+        write_spend(spend, !goals.is_empty(), out);
         put(out, b".");
+    }
+}
+
+fn write_goals(goals: &[OfferGoal], out: &mut Writer) {
+    let mut separator = b" Its goals: ".as_slice();
+    for goal in goals {
+        put(out, separator);
+        put(out, &goal.name);
+        let mut wait_separator = b", after ".as_slice();
+        for name in &goal.after {
+            put(out, wait_separator);
+            put(out, name);
+            wait_separator = b" and ";
+        }
+        separator = b"; ";
+    }
+    put(out, b".");
+}
+
+fn write_spend(spend: u128, milestone: bool, out: &mut Writer) {
+    let whole = spend.checked_div(100).expect("nonzero divisor");
+    let whole = u64::try_from(whole).expect("at most 16 goals, each in hundredths of a unit");
+    let cents = spend.checked_rem(100).expect("nonzero divisor");
+    let cents = u64::try_from(cents).expect("under 100 hundredths");
+    put(out, Decimal::of(whole).as_bytes());
+    if !milestone || cents != 0 {
+        let amount = SpendAmount::of(cents);
+        let [_, fraction] = amount.parts();
+        put(out, fraction);
     }
 }
 

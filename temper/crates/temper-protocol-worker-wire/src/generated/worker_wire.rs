@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x11, 0x7b, 0xa6, 0x83, 0xa0, 0xba, 0x31, 0x98, 0x18, 0x7a, 0x7e, 0x65, 0x95, 0x42, 0x5f, 0xcc, 0x43, 0x45, 0xeb,
-    0x38, 0x08, 0x69, 0x15, 0x25, 0xc0, 0x7d, 0xe8, 0x71, 0x13, 0xdb, 0x01, 0xc3,
+    0x57, 0x4c, 0x41, 0x6a, 0x09, 0x45, 0xc8, 0x2f, 0x09, 0xc1, 0x7b, 0xb9, 0xc3, 0xad, 0xfe, 0xb9, 0x19, 0x0d, 0x5e,
+    0xb2, 0x49, 0x6a, 0xb9, 0xac, 0xc5, 0x72, 0xc2, 0xa0, 0x39, 0xd6, 0x7d, 0x7c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -66,6 +66,13 @@ pub struct Limits {
     pub check_results_failed: u32,
     pub check_results_failed_item: u32,
     pub check_results_flakes: u32,
+    pub goal_name: u32,
+    pub goal_title: u32,
+    pub goal_after: u32,
+    pub goal_after_item: u32,
+    pub goal_words: u32,
+    pub goals_goals: u32,
+    pub goals_fault_why: u32,
     pub offer_facts_title: u32,
     pub offer_facts_body: u32,
     pub offer_facts_way_some: u32,
@@ -130,6 +137,13 @@ pub const CEILINGS: Limits = Limits {
     check_results_failed: 256,
     check_results_failed_item: 512,
     check_results_flakes: 16,
+    goal_name: 32,
+    goal_title: 120,
+    goal_after: 16,
+    goal_after_item: 32,
+    goal_words: 4_096,
+    goals_goals: 16,
+    goals_fault_why: 16_512,
     offer_facts_title: 256,
     offer_facts_body: 16_384,
     offer_facts_way_some: 32,
@@ -194,6 +208,13 @@ pub const LIMIT_NAMES: &[&str] = &[
     "check_results_failed",
     "check_results_failed_item",
     "check_results_flakes",
+    "goal_name",
+    "goal_title",
+    "goal_after",
+    "goal_after_item",
+    "goal_words",
+    "goals_goals",
+    "goals_fault_why",
     "offer_facts_title",
     "offer_facts_body",
     "offer_facts_way_some",
@@ -261,6 +282,13 @@ impl Limits {
             self.check_results_failed,
             self.check_results_failed_item,
             self.check_results_flakes,
+            self.goal_name,
+            self.goal_title,
+            self.goal_after,
+            self.goal_after_item,
+            self.goal_words,
+            self.goals_goals,
+            self.goals_fault_why,
             self.offer_facts_title,
             self.offer_facts_body,
             self.offer_facts_way_some,
@@ -329,6 +357,13 @@ impl Limits {
             check_results_failed: self.check_results_failed.min(most),
             check_results_failed_item: self.check_results_failed_item.min(most),
             check_results_flakes: self.check_results_flakes.min(most),
+            goal_name: self.goal_name.min(most),
+            goal_title: self.goal_title.min(most),
+            goal_after: self.goal_after.min(most),
+            goal_after_item: self.goal_after_item.min(most),
+            goal_words: self.goal_words.min(most),
+            goals_goals: self.goals_goals.min(most),
+            goals_fault_why: self.goals_fault_why.min(most),
             offer_facts_title: self.offer_facts_title.min(most),
             offer_facts_body: self.offer_facts_body.min(most),
             offer_facts_way_some: self.offer_facts_way_some.min(most),
@@ -395,6 +430,13 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHECK_RESULTS_FAILED,
     paths::CHECK_RESULTS_FAILED,
     paths::CHECK_RESULTS_FLAKES,
+    paths::GOAL_NAME,
+    paths::GOAL_TITLE,
+    paths::GOAL_AFTER,
+    paths::GOAL_AFTER,
+    paths::GOAL_WORDS,
+    paths::GOALS_GOALS,
+    paths::GOALS_FAULT_WHY,
     paths::OFFER_FACTS_TITLE,
     paths::OFFER_FACTS_BODY,
     paths::OFFER_FACTS_WAY,
@@ -476,6 +518,7 @@ pub mod paths {
     pub const ITEMS_RERUN: Path = Path::new("Items.rerun");
     pub const ITEMS_HOOK_TIMEOUT_MAX_SECONDS: Path = Path::new("Items.hook_timeout_max_seconds");
     pub const ITEMS_DOCUMENTS: Path = Path::new("Items.documents");
+    pub const ITEMS_READ_GOALS: Path = Path::new("Items.read_goals");
     pub const ITEMS_VERSION: Path = Path::new("Items (version)");
     pub const ITEMS_TAIL: Path = Path::new("Items (tail)");
     pub const JOB_SPEC_COMMAND: Path = Path::new("JobSpec.command");
@@ -563,11 +606,26 @@ pub mod paths {
     pub const HEAD_HEAD: Path = Path::new("Head.head");
     pub const HEAD_TAIL: Path = Path::new("Head (tail)");
     pub const FINISH_HOOK_TAG: Path = Path::new("FinishHook (tag)");
+    pub const GOAL_NAME: Path = Path::new("Goal.name");
+    pub const GOAL_TITLE: Path = Path::new("Goal.title");
+    pub const GOAL_AFTER: Path = Path::new("Goal.after");
+    pub const GOAL_BUDGET: Path = Path::new("Goal.budget");
+    pub const GOAL_WORDS: Path = Path::new("Goal.words");
+    pub const GOAL_LINE: Path = Path::new("Goal.line");
+    pub const GOAL_BUDGET_LINE: Path = Path::new("Goal.budget_line");
+    pub const GOAL_TAIL: Path = Path::new("Goal (tail)");
+    pub const GOALS_GOALS: Path = Path::new("Goals.goals");
+    pub const GOALS_TAIL: Path = Path::new("Goals (tail)");
+    pub const GOALS_FAULT_LINE: Path = Path::new("GoalsFault.line");
+    pub const GOALS_FAULT_WHY: Path = Path::new("GoalsFault.why");
+    pub const GOALS_FAULT_TAIL: Path = Path::new("GoalsFault (tail)");
+    pub const DELIVERY_GOALS_TAG: Path = Path::new("DeliveryGoals (tag)");
     pub const OFFER_FACTS_TITLE: Path = Path::new("OfferFacts.title");
     pub const OFFER_FACTS_BODY: Path = Path::new("OfferFacts.body");
     pub const OFFER_FACTS_FINISH: Path = Path::new("OfferFacts.finish");
     pub const OFFER_FACTS_WAY: Path = Path::new("OfferFacts.way");
     pub const OFFER_FACTS_HOOK: Path = Path::new("OfferFacts.hook");
+    pub const OFFER_FACTS_GOALS: Path = Path::new("OfferFacts.goals");
     pub const OFFER_FACTS_TAIL: Path = Path::new("OfferFacts (tail)");
     pub const DOCUMENT_EDIT_TAG: Path = Path::new("DocumentEdit (tag)");
     pub const EDITED_DOCUMENT_NAME: Path = Path::new("EditedDocument.name");
@@ -1382,6 +1440,7 @@ pub struct Items {
     pub rerun: Option<u32>,
     pub hook_timeout_max_seconds: u32,
     pub documents: Option<DocumentsItem>,
+    pub read_goals: bool,
 }
 
 // Record: Items.
@@ -1394,11 +1453,12 @@ impl Items {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("DocumentsItem"),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 93;
+    pub const ENCODED_AT_ZERO: u64 = 94;
 }
 
 impl Record for Items {
@@ -1428,6 +1488,7 @@ impl Record for Items {
         field::write(field::Optional { item: field::U32 }, &self.rerun, limits, out, paths::ITEMS_RERUN)?;
         field::write(field::U32, &self.hook_timeout_max_seconds, limits, out, paths::ITEMS_HOOK_TIMEOUT_MAX_SECONDS)?;
         field::write(field::Optional { item: field::Nested }, &self.documents, limits, out, paths::ITEMS_DOCUMENTS)?;
+        field::write(field::Boolean, &self.read_goals, limits, out, paths::ITEMS_READ_GOALS)?;
         Ok(())
     }
 
@@ -1438,6 +1499,7 @@ impl Record for Items {
             rerun: field::read(field::Optional { item: field::U32 }, limits, reader, paths::ITEMS_RERUN)?,
             hook_timeout_max_seconds: field::read(field::U32, limits, reader, paths::ITEMS_HOOK_TIMEOUT_MAX_SECONDS)?,
             documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ITEMS_DOCUMENTS)?,
+            read_goals: field::read(field::Boolean, limits, reader, paths::ITEMS_READ_GOALS)?,
         })
     }
 }
@@ -3127,6 +3189,253 @@ impl Record for FinishHook {
     }
 }
 
+// Type: Goal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Goal {
+    pub name: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub after: List<Box<[u8]>>,
+    pub budget: Option<u64>,
+    pub words: Box<[u8]>,
+    pub line: u32,
+    pub budget_line: Option<u32>,
+}
+
+// Record: Goal.
+impl Goal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, goal_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, goal_title) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, goal_after_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, goal_after), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, goal_words) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 6, 7, 9] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 34;
+}
+
+impl Record for Goal {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOAL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Goal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Goal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.goal_name.min(CEILINGS.goal_name) }, &self.name, limits, out, paths::GOAL_NAME)?;
+        field::write(field::Bytes { limit: limits.goal_title.min(CEILINGS.goal_title) }, &self.title, limits, out, paths::GOAL_TITLE)?;
+        field::write(field::Sequence { limit: limits.goal_after.min(CEILINGS.goal_after), minimum: 4, item: field::Bytes { limit: limits.goal_after_item.min(CEILINGS.goal_after_item) } }, &self.after, limits, out, paths::GOAL_AFTER)?;
+        field::write(field::Optional { item: field::U64 }, &self.budget, limits, out, paths::GOAL_BUDGET)?;
+        field::write(field::Bytes { limit: limits.goal_words.min(CEILINGS.goal_words) }, &self.words, limits, out, paths::GOAL_WORDS)?;
+        field::write(field::U32, &self.line, limits, out, paths::GOAL_LINE)?;
+        field::write(field::Optional { item: field::U32 }, &self.budget_line, limits, out, paths::GOAL_BUDGET_LINE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.goal_name.min(CEILINGS.goal_name) }, limits, reader, paths::GOAL_NAME)?,
+            title: field::read(field::Bytes { limit: limits.goal_title.min(CEILINGS.goal_title) }, limits, reader, paths::GOAL_TITLE)?,
+            after: field::read(field::Sequence { limit: limits.goal_after.min(CEILINGS.goal_after), minimum: 4, item: field::Bytes { limit: limits.goal_after_item.min(CEILINGS.goal_after_item) } }, limits, reader, paths::GOAL_AFTER)?,
+            budget: field::read(field::Optional { item: field::U64 }, limits, reader, paths::GOAL_BUDGET)?,
+            words: field::read(field::Bytes { limit: limits.goal_words.min(CEILINGS.goal_words) }, limits, reader, paths::GOAL_WORDS)?,
+            line: field::read(field::U32, limits, reader, paths::GOAL_LINE)?,
+            budget_line: field::read(field::Optional { item: field::U32 }, limits, reader, paths::GOAL_BUDGET_LINE)?,
+        })
+    }
+}
+
+// Type: Goals.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Goals {
+    pub goals: List<Goal>,
+}
+
+// Record: Goals.
+impl Goals {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Goal"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, goals_goals), item: 0, size: size_of::<Goal>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for Goals {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOALS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Goals")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Goals")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.goals_goals.min(CEILINGS.goals_goals), minimum: 22, item: field::Nested }, &self.goals, limits, out, paths::GOALS_GOALS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            goals: field::read(field::Sequence { limit: limits.goals_goals.min(CEILINGS.goals_goals), minimum: 22, item: field::Nested }, limits, reader, paths::GOALS_GOALS)?,
+        })
+    }
+}
+
+// Type: GoalsFault.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct GoalsFault {
+    pub line: u32,
+    pub why: Box<[u8]>,
+}
+
+// Record: GoalsFault.
+impl GoalsFault {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, goals_fault_why) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for GoalsFault {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOALS_FAULT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalsFault")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalsFault")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.line, limits, out, paths::GOALS_FAULT_LINE)?;
+        field::write(field::Bytes { limit: limits.goals_fault_why.min(CEILINGS.goals_fault_why) }, &self.why, limits, out, paths::GOALS_FAULT_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            line: field::read(field::U32, limits, reader, paths::GOALS_FAULT_LINE)?,
+            why: field::read(field::Bytes { limit: limits.goals_fault_why.min(CEILINGS.goals_fault_why) }, limits, reader, paths::GOALS_FAULT_WHY)?,
+        })
+    }
+}
+
+// Type: DeliveryGoals.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DeliveryGoals {
+    NotRead,
+    None,
+    Read(Goals),
+    Fault(GoalsFault),
+}
+
+// Record: DeliveryGoals.
+impl DeliveryGoals {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("Goals"),
+        skein_codec::bounds::Node::Named("GoalsFault"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for DeliveryGoals {
+    type Limits = Limits;
+    const TAIL: Path = paths::DELIVERY_GOALS_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeliveryGoals")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeliveryGoals")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::NotRead => field::put(out, &[0], paths::DELIVERY_GOALS_TAG),
+            Self::None => field::put(out, &[1], paths::DELIVERY_GOALS_TAG),
+            Self::Read(value) => { field::put(out, &[2], paths::DELIVERY_GOALS_TAG)?; value.write(limits, out) },
+            Self::Fault(value) => { field::put(out, &[3], paths::DELIVERY_GOALS_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::DELIVERY_GOALS_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::NotRead),
+            1 => Ok(Self::None),
+            2 => Ok(Self::Read(Goals::read(limits, reader)?)),
+            3 => Ok(Self::Fault(GoalsFault::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::DELIVERY_GOALS_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: OfferFacts.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct OfferFacts {
@@ -3135,6 +3444,7 @@ pub struct OfferFacts {
     pub finish: FinishHook,
     pub way: Option<Box<[u8]>>,
     pub hook: Option<Box<[u8]>>,
+    pub goals: DeliveryGoals,
 }
 
 // Record: OfferFacts.
@@ -3147,11 +3457,12 @@ impl OfferFacts {
         skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_hook_some) },
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+        skein_codec::bounds::Node::Named("DeliveryGoals"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 19;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for OfferFacts {
@@ -3181,6 +3492,7 @@ impl Record for OfferFacts {
         field::write(field::Nested, &self.finish, limits, out, paths::OFFER_FACTS_FINISH)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, &self.way, limits, out, paths::OFFER_FACTS_WAY)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, &self.hook, limits, out, paths::OFFER_FACTS_HOOK)?;
+        field::write(field::Nested, &self.goals, limits, out, paths::OFFER_FACTS_GOALS)?;
         Ok(())
     }
 
@@ -3191,6 +3503,7 @@ impl Record for OfferFacts {
             finish: field::read(field::Nested, limits, reader, paths::OFFER_FACTS_FINISH)?,
             way: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, limits, reader, paths::OFFER_FACTS_WAY)?,
             hook: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, limits, reader, paths::OFFER_FACTS_HOOK)?,
+            goals: field::read(field::Nested, limits, reader, paths::OFFER_FACTS_GOALS)?,
         })
     }
 }
@@ -3401,7 +3714,7 @@ impl Admit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 148;
+    pub const ENCODED_AT_ZERO: u64 = 157;
 }
 
 impl Record for Admit {
@@ -3588,7 +3901,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 149;
+    pub const ENCODED_AT_ZERO: u64 = 158;
 }
 
 impl Record for Ask {
@@ -4043,6 +4356,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CheckResults", nodes: CheckResults::SHAPE },
     skein_codec::bounds::Declaration { name: "Commit", nodes: Commit::SHAPE },
     skein_codec::bounds::Declaration { name: "Conflicted", nodes: Conflicted::SHAPE },
+    skein_codec::bounds::Declaration { name: "DeliveryGoals", nodes: DeliveryGoals::SHAPE },
     skein_codec::bounds::Declaration { name: "Diagnostic", nodes: Diagnostic::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentEdit", nodes: DocumentEdit::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsChange", nodes: DocumentsChange::SHAPE },
@@ -4057,6 +4371,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FinishHook", nodes: FinishHook::SHAPE },
     skein_codec::bounds::Declaration { name: "FinishRequest", nodes: FinishRequest::SHAPE },
     skein_codec::bounds::Declaration { name: "Flake", nodes: Flake::SHAPE },
+    skein_codec::bounds::Declaration { name: "Goal", nodes: Goal::SHAPE },
+    skein_codec::bounds::Declaration { name: "Goals", nodes: Goals::SHAPE },
+    skein_codec::bounds::Declaration { name: "GoalsFault", nodes: GoalsFault::SHAPE },
     skein_codec::bounds::Declaration { name: "Guide", nodes: Guide::SHAPE },
     skein_codec::bounds::Declaration { name: "Guides", nodes: Guides::SHAPE },
     skein_codec::bounds::Declaration { name: "Head", nodes: Head::SHAPE },
@@ -4143,6 +4460,13 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.check_results_failed,
     CEILINGS.check_results_failed_item,
     CEILINGS.check_results_flakes,
+    CEILINGS.goal_name,
+    CEILINGS.goal_title,
+    CEILINGS.goal_after,
+    CEILINGS.goal_after_item,
+    CEILINGS.goal_words,
+    CEILINGS.goals_goals,
+    CEILINGS.goals_fault_why,
     CEILINGS.offer_facts_title,
     CEILINGS.offer_facts_body,
     CEILINGS.offer_facts_way_some,

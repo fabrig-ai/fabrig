@@ -5,6 +5,7 @@
 
 pub use crate::push::{PushDiagnostic, PushFailure, PushReason};
 use alloc::boxed::Box;
+pub use temper_worker_domain_checkout::goals;
 
 /// Workspace items whose channel bytes did not decode (protocol/channel.md, 7).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -60,6 +61,7 @@ pub enum Ask {
 
 #[derive(PartialEq, Eq, Debug)]
 pub struct OfferFacts {
+    pub goals: goals::Delivery,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
     pub finish: FinishHook,

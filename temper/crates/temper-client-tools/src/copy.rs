@@ -268,6 +268,25 @@ fn offer_json(offer: &w::StandingOffer, out: &mut Encoder) {
     optional_json(offer.prompt.as_deref(), out);
     out.key(b"documents");
     commit_json(offer.documents.as_ref(), out);
+    out.key(b"goals");
+    out.array_start();
+    for goal in &offer.goals {
+        out.object_start();
+        out.key(b"name");
+        out.string(&goal.name);
+        out.key(b"title");
+        out.string(&goal.title);
+        out.key(b"after");
+        out.array_start();
+        for wait in &goal.after {
+            out.string(wait);
+        }
+        out.array_end();
+        out.key(b"budget");
+        out.unsigned(goal.budget);
+        out.object_end();
+    }
+    out.array_end();
     out.object_end();
 }
 
@@ -383,6 +402,23 @@ fn offer_text(offer: &w::StandingOffer, out: &mut Text) {
         out.put(b"none");
     }
     out.put(b"\n");
+    for goal in &offer.goals {
+        out.put(b"  goal ");
+        line(&goal.name, out);
+        out.put(b": ");
+        line(&goal.title, out);
+        if !goal.after.is_empty() {
+            let mut separator = b", after ".as_slice();
+            for wait in &goal.after {
+                out.put(separator);
+                line(wait, out);
+                separator = b" and ";
+            }
+        }
+        out.put(b", budget ");
+        crate::jig::render::amount(goal.budget, out);
+        out.put(b"\n");
+    }
 }
 
 fn line(words: &[u8], out: &mut Text) {

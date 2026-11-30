@@ -27,6 +27,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
         saved: Some(w::CopySaved { at: AT, outcome }),
         conflicts: List::from_boxed(Box::new([b"src/button.rs".as_slice().into()])),
         offer: Some(w::StandingOffer {
+            goals: List::with_capacity(0),
             documents: Some([0x75; 32]),
             number: OFFER,
             commit: head,
@@ -50,6 +51,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
 
 fn handover() -> w::StandingOffer {
     w::StandingOffer {
+        goals: List::with_capacity(0),
         number: 3,
         way: Some(b"hand-it-over".as_slice().into()),
         commit: [0x12; 32],
@@ -64,6 +66,24 @@ fn handover() -> w::StandingOffer {
 fn task_show_renders_each_standing_offer_in_text_and_json() {
     let mut copy = copy_record(w::CopySaveOutcome::Landed);
     let milestone = w::StandingOffer {
+        goals: List::from_boxed(Box::new([
+            w::OfferGoal {
+                name: b"shape".as_slice().into(),
+                title: b"Shape the store".as_slice().into(),
+                after: List::with_capacity(0),
+                budget: 2_000,
+                budget_line: Some(2),
+                words: Box::default(),
+            },
+            w::OfferGoal {
+                name: b"reads".as_slice().into(),
+                title: b"Read the store".as_slice().into(),
+                after: List::from_boxed(Box::new([b"shape".as_slice().into()])),
+                budget: 2_005,
+                budget_line: None,
+                words: b"The reads the pages draw.".as_slice().into(),
+            },
+        ])),
         number: 4,
         way: Some(b"milestone".as_slice().into()),
         commit: [0x56; 32],
@@ -77,12 +97,12 @@ fn task_show_renders_each_standing_offer_in_text_and_json() {
         (false, [
             b"offer 2 for land: 1a2b3c4".as_slice(),
             b"offer 3 for hand-it-over: 1212121 \"Hand off receipts\", 0 saves after it, Hand this over? It lands after CI.; documents: 3434343434343434343434343434343434343434343434343434343434343434",
-            b"offer 4 for milestone: 5656565 \"Split the work\", 2 saves after it, Start this milestone? Each goal lands at once.",
+            b"offer 4 for milestone: 5656565 \"Split the work\", 2 saves after it, Start this milestone? Each goal lands at once.; documents: none\n  goal shape: Shape the store, budget 20.00\n  goal reads: Read the store, after shape, budget 20.05\n",
         ]),
         (true, [
             br#""number":2,"way":"land""#.as_slice(),
             br#""number":3,"way":"hand-it-over","commit":"1212121212121212121212121212121212121212121212121212121212121212","title":"Hand off receipts","saves_after":0,"prompt":"Hand this over? It lands after CI.","documents":"3434343434343434343434343434343434343434343434343434343434343434""#,
-            br#""number":4,"way":"milestone","commit":"5656565656565656565656565656565656565656565656565656565656565656","title":"Split the work","saves_after":2,"prompt":"Start this milestone? Each goal lands at once.","documents":null"#,
+            br#""number":4,"way":"milestone","commit":"5656565656565656565656565656565656565656565656565656565656565656","title":"Split the work","saves_after":2,"prompt":"Start this milestone? Each goal lands at once.","documents":null,"goals":[{"name":"shape","title":"Shape the store","after":[],"budget":2000},{"name":"reads","title":"Read the store","after":["shape"],"budget":2005}]"#,
         ]),
     ] {
         let mut root = task_show(page(Some(&copy)), json);

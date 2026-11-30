@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x67, 0x9f, 0x38, 0x3d, 0xa9, 0x17, 0xca, 0xd4, 0xdd, 0x17, 0xb4, 0xa0, 0x87, 0x30, 0x2c, 0xf7, 0xd5, 0x84, 0x2c,
-    0x9c, 0x51, 0x8c, 0x38, 0x91, 0x81, 0x32, 0x98, 0x82, 0x43, 0x4d, 0x11, 0x16,
+    0x74, 0x9a, 0x8b, 0x6c, 0xd9, 0x50, 0x9b, 0x04, 0xd3, 0x2b, 0x49, 0x05, 0x82, 0x36, 0x1b, 0xc8, 0xae, 0x8c, 0xfc,
+    0xf8, 0xf1, 0xa3, 0x4c, 0x46, 0xf9, 0xf5, 0xbf, 0xc5, 0x30, 0x10, 0xfe, 0x02,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -217,9 +217,15 @@ pub struct Limits {
     pub chat_exit_headline: u32,
     pub chat_exit_line_some: u32,
     pub chat_exit_takes: u32,
+    pub offer_goal_name: u32,
+    pub offer_goal_title: u32,
+    pub offer_goal_after: u32,
+    pub offer_goal_after_item: u32,
+    pub offer_goal_words: u32,
     pub standing_offer_title: u32,
     pub standing_offer_prompt_some: u32,
     pub standing_offer_way_some: u32,
+    pub standing_offer_goals: u32,
     pub copy_change_state: u32,
     pub copy_ask_words: u32,
     pub copy_answer_branch: u32,
@@ -606,9 +612,15 @@ pub const CEILINGS: Limits = Limits {
     chat_exit_headline: 120,
     chat_exit_line_some: 480,
     chat_exit_takes: 4,
+    offer_goal_name: 32,
+    offer_goal_title: 120,
+    offer_goal_after: 16,
+    offer_goal_after_item: 32,
+    offer_goal_words: 4_096,
     standing_offer_title: 240,
-    standing_offer_prompt_some: 1_024,
+    standing_offer_prompt_some: 8_192,
     standing_offer_way_some: 32,
+    standing_offer_goals: 16,
     copy_change_state: 16,
     copy_ask_words: 1_024,
     copy_answer_branch: 1_024,
@@ -995,9 +1007,15 @@ pub const LIMIT_NAMES: &[&str] = &[
     "chat_exit_headline",
     "chat_exit_line_some",
     "chat_exit_takes",
+    "offer_goal_name",
+    "offer_goal_title",
+    "offer_goal_after",
+    "offer_goal_after_item",
+    "offer_goal_words",
     "standing_offer_title",
     "standing_offer_prompt_some",
     "standing_offer_way_some",
+    "standing_offer_goals",
     "copy_change_state",
     "copy_ask_words",
     "copy_answer_branch",
@@ -1388,9 +1406,15 @@ impl Limits {
             self.chat_exit_headline,
             self.chat_exit_line_some,
             self.chat_exit_takes,
+            self.offer_goal_name,
+            self.offer_goal_title,
+            self.offer_goal_after,
+            self.offer_goal_after_item,
+            self.offer_goal_words,
             self.standing_offer_title,
             self.standing_offer_prompt_some,
             self.standing_offer_way_some,
+            self.standing_offer_goals,
             self.copy_change_state,
             self.copy_ask_words,
             self.copy_answer_branch,
@@ -1782,9 +1806,15 @@ impl Limits {
             chat_exit_headline: self.chat_exit_headline.min(most),
             chat_exit_line_some: self.chat_exit_line_some.min(most),
             chat_exit_takes: self.chat_exit_takes.min(most),
+            offer_goal_name: self.offer_goal_name.min(most),
+            offer_goal_title: self.offer_goal_title.min(most),
+            offer_goal_after: self.offer_goal_after.min(most),
+            offer_goal_after_item: self.offer_goal_after_item.min(most),
+            offer_goal_words: self.offer_goal_words.min(most),
             standing_offer_title: self.standing_offer_title.min(most),
             standing_offer_prompt_some: self.standing_offer_prompt_some.min(most),
             standing_offer_way_some: self.standing_offer_way_some.min(most),
+            standing_offer_goals: self.standing_offer_goals.min(most),
             copy_change_state: self.copy_change_state.min(most),
             copy_ask_words: self.copy_ask_words.min(most),
             copy_answer_branch: self.copy_answer_branch.min(most),
@@ -2173,9 +2203,15 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHAT_EXIT_HEADLINE,
     paths::CHAT_EXIT_LINE,
     paths::CHAT_EXIT_TAKES,
+    paths::OFFER_GOAL_NAME,
+    paths::OFFER_GOAL_TITLE,
+    paths::OFFER_GOAL_AFTER,
+    paths::OFFER_GOAL_AFTER,
+    paths::OFFER_GOAL_WORDS,
     paths::STANDING_OFFER_TITLE,
     paths::STANDING_OFFER_PROMPT,
     paths::STANDING_OFFER_WAY,
+    paths::STANDING_OFFER_GOALS,
     paths::COPY_CHANGE_STATE,
     paths::COPY_ASK_WORDS,
     paths::COPY_ANSWER_BRANCH,
@@ -3408,6 +3444,13 @@ pub mod paths {
     pub const CHAT_EXIT_LINE: Path = Path::new("ChatExit.line");
     pub const CHAT_EXIT_TAKES: Path = Path::new("ChatExit.takes");
     pub const CHAT_EXIT_TAIL: Path = Path::new("ChatExit (tail)");
+    pub const OFFER_GOAL_NAME: Path = Path::new("OfferGoal.name");
+    pub const OFFER_GOAL_TITLE: Path = Path::new("OfferGoal.title");
+    pub const OFFER_GOAL_AFTER: Path = Path::new("OfferGoal.after");
+    pub const OFFER_GOAL_BUDGET: Path = Path::new("OfferGoal.budget");
+    pub const OFFER_GOAL_BUDGET_LINE: Path = Path::new("OfferGoal.budget_line");
+    pub const OFFER_GOAL_WORDS: Path = Path::new("OfferGoal.words");
+    pub const OFFER_GOAL_TAIL: Path = Path::new("OfferGoal (tail)");
     pub const STANDING_OFFER_NUMBER: Path = Path::new("StandingOffer.number");
     pub const STANDING_OFFER_COMMIT: Path = Path::new("StandingOffer.commit");
     pub const STANDING_OFFER_TITLE: Path = Path::new("StandingOffer.title");
@@ -3415,6 +3458,7 @@ pub mod paths {
     pub const STANDING_OFFER_PROMPT: Path = Path::new("StandingOffer.prompt");
     pub const STANDING_OFFER_WAY: Path = Path::new("StandingOffer.way");
     pub const STANDING_OFFER_DOCUMENTS: Path = Path::new("StandingOffer.documents");
+    pub const STANDING_OFFER_GOALS: Path = Path::new("StandingOffer.goals");
     pub const STANDING_OFFER_TAIL: Path = Path::new("StandingOffer (tail)");
     pub const COPY_CHANGE_TASK: Path = Path::new("CopyChange.task");
     pub const COPY_CHANGE_STATE: Path = Path::new("CopyChange.state");
@@ -25647,6 +25691,78 @@ impl Record for ChatExit {
     }
 }
 
+// Type: OfferGoal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferGoal {
+    pub name: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub after: List<Box<[u8]>>,
+    pub budget: u64,
+    pub budget_line: Option<u32>,
+    pub words: Box<[u8]>,
+}
+
+// Record: OfferGoal.
+impl OfferGoal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_goal_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_goal_title) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_goal_after_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offer_goal_after), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_goal_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 29;
+}
+
+impl Record for OfferGoal {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFER_GOAL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferGoal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferGoal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.offer_goal_name.min(CEILINGS.offer_goal_name) }, &self.name, limits, out, paths::OFFER_GOAL_NAME)?;
+        field::write(field::Text { limit: limits.offer_goal_title.min(CEILINGS.offer_goal_title) }, &self.title, limits, out, paths::OFFER_GOAL_TITLE)?;
+        field::write(field::Sequence { limit: limits.offer_goal_after.min(CEILINGS.offer_goal_after), minimum: 4, item: field::Text { limit: limits.offer_goal_after_item.min(CEILINGS.offer_goal_after_item) } }, &self.after, limits, out, paths::OFFER_GOAL_AFTER)?;
+        field::write(field::U64, &self.budget, limits, out, paths::OFFER_GOAL_BUDGET)?;
+        field::write(field::Optional { item: field::U32 }, &self.budget_line, limits, out, paths::OFFER_GOAL_BUDGET_LINE)?;
+        field::write(field::Text { limit: limits.offer_goal_words.min(CEILINGS.offer_goal_words) }, &self.words, limits, out, paths::OFFER_GOAL_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Text { limit: limits.offer_goal_name.min(CEILINGS.offer_goal_name) }, limits, reader, paths::OFFER_GOAL_NAME)?,
+            title: field::read(field::Text { limit: limits.offer_goal_title.min(CEILINGS.offer_goal_title) }, limits, reader, paths::OFFER_GOAL_TITLE)?,
+            after: field::read(field::Sequence { limit: limits.offer_goal_after.min(CEILINGS.offer_goal_after), minimum: 4, item: field::Text { limit: limits.offer_goal_after_item.min(CEILINGS.offer_goal_after_item) } }, limits, reader, paths::OFFER_GOAL_AFTER)?,
+            budget: field::read(field::U64, limits, reader, paths::OFFER_GOAL_BUDGET)?,
+            budget_line: field::read(field::Optional { item: field::U32 }, limits, reader, paths::OFFER_GOAL_BUDGET_LINE)?,
+            words: field::read(field::Text { limit: limits.offer_goal_words.min(CEILINGS.offer_goal_words) }, limits, reader, paths::OFFER_GOAL_WORDS)?,
+        })
+    }
+}
+
 // Type: StandingOffer.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct StandingOffer {
@@ -25657,6 +25773,7 @@ pub struct StandingOffer {
     pub prompt: Option<Box<[u8]>>,
     pub way: Option<Box<[u8]>>,
     pub documents: Option<[u8; 32]>,
+    pub goals: List<OfferGoal>,
 }
 
 // Record: StandingOffer.
@@ -25672,11 +25789,13 @@ impl StandingOffer {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Named("OfferGoal"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, standing_offer_goals), item: 10, size: size_of::<OfferGoal>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 87;
+    pub const ENCODED_AT_ZERO: u64 = 91;
 }
 
 impl Record for StandingOffer {
@@ -25708,6 +25827,7 @@ impl Record for StandingOffer {
         field::write(field::Optional { item: field::Text { limit: limits.standing_offer_prompt_some.min(CEILINGS.standing_offer_prompt_some) } }, &self.prompt, limits, out, paths::STANDING_OFFER_PROMPT)?;
         field::write(field::Optional { item: field::Text { limit: limits.standing_offer_way_some.min(CEILINGS.standing_offer_way_some) } }, &self.way, limits, out, paths::STANDING_OFFER_WAY)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.documents, limits, out, paths::STANDING_OFFER_DOCUMENTS)?;
+        field::write(field::Sequence { limit: limits.standing_offer_goals.min(CEILINGS.standing_offer_goals), minimum: 25, item: field::Nested }, &self.goals, limits, out, paths::STANDING_OFFER_GOALS)?;
         Ok(())
     }
 
@@ -25720,6 +25840,7 @@ impl Record for StandingOffer {
             prompt: field::read(field::Optional { item: field::Text { limit: limits.standing_offer_prompt_some.min(CEILINGS.standing_offer_prompt_some) } }, limits, reader, paths::STANDING_OFFER_PROMPT)?,
             way: field::read(field::Optional { item: field::Text { limit: limits.standing_offer_way_some.min(CEILINGS.standing_offer_way_some) } }, limits, reader, paths::STANDING_OFFER_WAY)?,
             documents: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::STANDING_OFFER_DOCUMENTS)?,
+            goals: field::read(field::Sequence { limit: limits.standing_offer_goals.min(CEILINGS.standing_offer_goals), minimum: 25, item: field::Nested }, limits, reader, paths::STANDING_OFFER_GOALS)?,
         })
     }
 }
@@ -25877,7 +25998,7 @@ impl CopyAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 198;
+    pub const ENCODED_AT_ZERO: u64 = 202;
 }
 
 impl Record for CopyAnswer {
@@ -25913,7 +26034,7 @@ impl Record for CopyAnswer {
         field::write(field::Sequence { limit: limits.copy_answer_asks.min(CEILINGS.copy_answer_asks), minimum: 20, item: field::Nested }, &self.asks, limits, out, paths::COPY_ANSWER_ASKS)?;
         field::write(field::Nested, &self.state, limits, out, paths::COPY_ANSWER_STATE)?;
         field::write(field::Sequence { limit: limits.copy_answer_exits.min(CEILINGS.copy_answer_exits), minimum: 14, item: field::Nested }, &self.exits, limits, out, paths::COPY_ANSWER_EXITS)?;
-        field::write(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 47, item: field::Nested }, &self.offers, limits, out, paths::COPY_ANSWER_OFFERS)?;
+        field::write(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 51, item: field::Nested }, &self.offers, limits, out, paths::COPY_ANSWER_OFFERS)?;
         Ok(())
     }
 
@@ -25930,7 +26051,7 @@ impl Record for CopyAnswer {
             asks: field::read(field::Sequence { limit: limits.copy_answer_asks.min(CEILINGS.copy_answer_asks), minimum: 20, item: field::Nested }, limits, reader, paths::COPY_ANSWER_ASKS)?,
             state: field::read(field::Nested, limits, reader, paths::COPY_ANSWER_STATE)?,
             exits: field::read(field::Sequence { limit: limits.copy_answer_exits.min(CEILINGS.copy_answer_exits), minimum: 14, item: field::Nested }, limits, reader, paths::COPY_ANSWER_EXITS)?,
-            offers: field::read(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 47, item: field::Nested }, limits, reader, paths::COPY_ANSWER_OFFERS)?,
+            offers: field::read(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 51, item: field::Nested }, limits, reader, paths::COPY_ANSWER_OFFERS)?,
         })
     }
 }
@@ -26013,7 +26134,7 @@ impl TaskDetailsAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 249;
+    pub const ENCODED_AT_ZERO: u64 = 253;
 }
 
 impl Record for TaskDetailsAnswer {
@@ -40368,6 +40489,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "NewForge", nodes: NewForge::SHAPE },
     skein_codec::bounds::Declaration { name: "NotDrawn", nodes: NotDrawn::SHAPE },
     skein_codec::bounds::Declaration { name: "Offer", nodes: Offer::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferGoal", nodes: OfferGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferLanding", nodes: OfferLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferRequester", nodes: OfferRequester::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferedWay", nodes: OfferedWay::SHAPE },
@@ -40775,9 +40897,15 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.chat_exit_headline,
     CEILINGS.chat_exit_line_some,
     CEILINGS.chat_exit_takes,
+    CEILINGS.offer_goal_name,
+    CEILINGS.offer_goal_title,
+    CEILINGS.offer_goal_after,
+    CEILINGS.offer_goal_after_item,
+    CEILINGS.offer_goal_words,
     CEILINGS.standing_offer_title,
     CEILINGS.standing_offer_prompt_some,
     CEILINGS.standing_offer_way_some,
+    CEILINGS.standing_offer_goals,
     CEILINGS.copy_change_state,
     CEILINGS.copy_ask_words,
     CEILINGS.copy_answer_branch,

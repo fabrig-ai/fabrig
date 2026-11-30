@@ -325,7 +325,8 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     let mut repositories = List::with_capacity(1);
     let repository = original.repositories.get(0).unwrap().clone();
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
-    let items = wire::Items { documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 };
+    let items =
+        wire::Items { read_goals: false, documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 };
     let bytes = temper_protocol_worker_wire::items(&items);
     let decoded = wire::Items::decode(&limits, &mut skein_lib::Reader::new(&bytes)).unwrap();
     assert_eq!(translate::workspace(Some(&decoded)), expected);
@@ -563,6 +564,7 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
     assert_eq!(
         decoded,
         Some(root::wire::Ask::Admit {
+            goals: root::wire::goals::Delivery::NotRead,
             documents_parent: None,
             tag: 7,
             branch: branch.into(),

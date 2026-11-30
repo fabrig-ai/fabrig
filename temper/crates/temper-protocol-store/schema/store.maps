@@ -95,7 +95,8 @@ enum FinishHook = d::FinishHook
 record CopyRepair = d::CopyRepair
 enum CopyOfferState = d::CopyOfferState
 record Documents = d::Documents
-record CopyOffer = d::CopyOffer
+record OfferGoal = d::OfferGoal { after slice }
+record CopyOffer = d::CopyOffer { goals slice }
 record CopyExitOffer = d::CopyExitOffer
 record OlderOffer = d::OlderOffer
 record CopyChange = d::CopyChange
@@ -716,7 +717,7 @@ record WriteEntry
 enum WriteSender = wr::Sender
 enum WriteState = wr::WriteState
 record OfferFacts = d::OfferFacts
-record OfferExit = d::OfferExit { offered_ways slice }
+record OfferExit = d::OfferExit { offered_ways slice, goals slice }
 record CopyWriteOffer { exit boxed }
 enum CopyWrite = d::CopyWrite
 enum DocumentEdit = d::DocumentEdit

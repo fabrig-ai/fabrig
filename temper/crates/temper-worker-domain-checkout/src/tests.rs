@@ -146,6 +146,9 @@ impl Harness {
         let (hold, mut op) = self.prepare(client, spec);
         for _ in 0..16_u32 {
             let done = match &op {
+                Op::Documents { operation, .. } if **operation == crate::documents::Operation::Empty => {
+                    Done::DocumentFiles { files: Box::default() }
+                }
                 Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => {
                     panic!("not a checkout-owned operation")
                 }

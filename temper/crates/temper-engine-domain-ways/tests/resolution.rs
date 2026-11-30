@@ -256,7 +256,7 @@ contract = 'change'";
     ] {
         let way = read_way(b"fast", file).unwrap();
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
-        let offer = capture_delegate_exit(&way, &work).unwrap();
+        let offer = capture_delegate_exit(&way, &work, Box::default()).unwrap();
         assert_eq!((offer.spend, offer.prompt.as_ref()), (budget, prompt));
         assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
     }
@@ -268,7 +268,8 @@ fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
     let room = Room::new();
     let way = stock(b"hand-it-over");
     let mut inputs = room.input(&way.name, &WorkValues::EMPTY);
-    let captured = |inputs: &Resolving<'_>| capture_delegate_exit(&way, &resolve(inputs, &way).unwrap()).unwrap();
+    let captured =
+        |inputs: &Resolving<'_>| capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default()).unwrap();
     let before = captured(&inputs);
     assert!(before.recipe_digest.is_some());
     inputs.revision = 14;

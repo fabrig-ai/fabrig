@@ -15,6 +15,8 @@ temper/docs/charters/stock/design.md contracts.md # the goal's plan's file, at t
 temper/docs/charters/stock/designer.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/crates/temper-protocol-ways/src/goals.rs goals.md # a chat's documents' file, named as data
 temper/crates/temper-protocol-ways/tests/goals.rs goals.md # a chat's documents' file, named as data
+temper/tests/engine/domain/tests/suite/forge_routes/work/copies/multiple.rs goals.md # a chat's documents' file, named as data
+temper/crates/temper-worker-domain/src/tests/reds/admission.rs goals.md # a chat's documents' file, named as data
 # History kept on purpose.
 temper/docs/design/draft/stock-charters.md ../../examples/reference/README.md # the draft keeps the reference example's pre-move location
 temper/docs/design/draft/own-files.md common-env.md # the common page asked about in section 10 is gone (skein/docs/foundation/cli.md, 8)

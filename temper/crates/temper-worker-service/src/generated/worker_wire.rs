@@ -338,10 +338,77 @@ pub fn finish_hook_to_record(value: &temper_worker_domain::wire::FinishHook) -> 
     }
 }
 
+pub fn goal_to_record(value: &temper_worker_domain::wire::goals::Goal) -> Result<temper_protocol_worker_wire::v1::Goal, temper_protocol_worker_wire::v1::Problem> {
+    let temper_worker_domain::wire::goals::Goal { name: field_000000, title: field_000001, after: field_000002, budget: field_000003, words: field_000004, line: field_000005, budget_line: field_000006 } = value;
+    Ok(temper_protocol_worker_wire::v1::Goal {
+        name: field_000000.clone(),
+        title: field_000001.clone(),
+        after: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::GOAL_AFTER.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        budget: match field_000003 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000004.clone(),
+        line: *field_000005,
+        budget_line: match field_000006 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+pub fn goals_to_record(value: &temper_worker_domain::wire::goals::Goals) -> Result<temper_protocol_worker_wire::v1::Goals, temper_protocol_worker_wire::v1::Problem> {
+    let temper_worker_domain::wire::goals::Goals { goals: field_000000 } = value;
+    Ok(temper_protocol_worker_wire::v1::Goals {
+        goals: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::GOALS_GOALS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = goal_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 #[must_use]
-pub fn offer_facts_to_record(value: &temper_worker_domain::wire::OfferFacts) -> temper_protocol_worker_wire::v1::OfferFacts {
-    let temper_worker_domain::wire::OfferFacts { title: field_000000, body: field_000001, finish: field_000002, way: field_000003, hook: field_000004 } = value;
-    temper_protocol_worker_wire::v1::OfferFacts {
+pub fn goals_fault_to_record(value: &temper_worker_domain::wire::goals::GoalsFault) -> temper_protocol_worker_wire::v1::GoalsFault {
+    let temper_worker_domain::wire::goals::GoalsFault { line: field_000000, why: field_000001 } = value;
+    temper_protocol_worker_wire::v1::GoalsFault {
+        line: *field_000000,
+        why: field_000001.clone()
+    }
+}
+
+pub fn delivery_goals_to_record(value: &temper_worker_domain::wire::goals::Delivery) -> Result<temper_protocol_worker_wire::v1::DeliveryGoals, temper_protocol_worker_wire::v1::Problem> {
+    Ok(match value {
+        temper_worker_domain::wire::goals::Delivery::NotRead => temper_protocol_worker_wire::v1::DeliveryGoals::NotRead,
+        temper_worker_domain::wire::goals::Delivery::None => temper_protocol_worker_wire::v1::DeliveryGoals::None,
+        temper_worker_domain::wire::goals::Delivery::Read(held) => temper_protocol_worker_wire::v1::DeliveryGoals::Read(goals_to_record(held)?),
+        temper_worker_domain::wire::goals::Delivery::Fault(held) => temper_protocol_worker_wire::v1::DeliveryGoals::Fault(goals_fault_to_record(held)),
+    })
+}
+
+pub fn offer_facts_to_record(value: &temper_worker_domain::wire::OfferFacts) -> Result<temper_protocol_worker_wire::v1::OfferFacts, temper_protocol_worker_wire::v1::Problem> {
+    let temper_worker_domain::wire::OfferFacts { title: field_000000, body: field_000001, finish: field_000002, way: field_000003, hook: field_000004, goals: field_000005 } = value;
+    Ok(temper_protocol_worker_wire::v1::OfferFacts {
         title: crate::translate::offer_title_to_record(field_000000),
         body: crate::translate::offer_body_to_record(field_000001),
         finish: finish_hook_to_record(field_000002),
@@ -358,8 +425,9 @@ pub fn offer_facts_to_record(value: &temper_worker_domain::wire::OfferFacts) -> 
                 Some(converted)
             }
             None => None,
-        }
-    }
+        },
+        goals: delivery_goals_to_record(field_000005)?
+    })
 }
 
 #[must_use]
@@ -418,7 +486,7 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
             commit: *field_000003,
             offer: match field_000004 {
                 Some(item) => {
-                    let converted = offer_facts_to_record(item);
+                    let converted = offer_facts_to_record(item)?;
                     Some(converted)
                 }
                 None => None,

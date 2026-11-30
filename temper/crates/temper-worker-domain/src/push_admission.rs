@@ -77,8 +77,9 @@ pub(crate) fn start(
                 let parent = if let Some(parent) = parent { Some(parent.raw()) } else { None };
                 (None, false, Some(documents_change(change)), parent)
             }
-            checkout::Admission::Offer { message, finish, way, hook } => (
+            checkout::Admission::Offer { message, finish, way, hook, goals } => (
                 Some(wire::OfferFacts {
+                    goals,
                     title: message.title,
                     body: message.body,
                     way,

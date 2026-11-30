@@ -170,6 +170,7 @@ fn the_copy_read_and_its_complete_answer_round_trip() {
         saved: Some(w::CopySaved { at: 937, outcome: w::CopySaveOutcome::Refused }),
         conflicts: List::from_boxed(Box::new([b"filename".as_slice().into()])),
         offer: Some(w::StandingOffer {
+            goals: List::with_capacity(0),
             documents: Some([8; 32]),
             number: 2,
             commit: [4; 32],

@@ -156,6 +156,7 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
         characters = characters.saturating_add(1);
     }
     CopyOfferView {
+        goals: offer.goals.clone(),
         number: offer.number,
         commit: offer.commit,
         documents: offer.documents,
@@ -352,6 +353,7 @@ fn set_exit(offer: &mut CopyOffer, exit: OfferExit) -> Box<[Box<[u8]>]> {
     offer.recipe_digest = exit.recipe_digest;
     offer.spend = exit.spend;
     offer.prompt = exit.prompt;
+    offer.goals = exit.goals;
     exit.offered_ways
 }
 
@@ -719,6 +721,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
         match fact {
             CopyWrite::Offer { base, facts, repairs, exit } => {
                 let mut offer = CopyOffer {
+                    goals: Box::default(),
                     documents,
                     number: row.next_offer,
                     commit,
@@ -801,6 +804,7 @@ mod tests {
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
+            goals: Box::default(),
             documents: None,
             number: 1,
             commit: HEAD,

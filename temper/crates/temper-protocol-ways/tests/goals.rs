@@ -23,6 +23,7 @@ fn reads_the_examples_goals_in_order_with_heading_lines() {
                     title: b"The store's new shape".as_slice().into(),
                     after: Box::new([]),
                     budget: Some(2_000),
+                    budget_line: Some(4),
                     words: b"Rewrite the store to the shape the draft names.".as_slice().into(),
                     line: 3,
                 },
@@ -31,6 +32,7 @@ fn reads_the_examples_goals_in_order_with_heading_lines() {
                     title: b"Reads of the new shape".as_slice().into(),
                     after: Box::new([b"shape".as_slice().into()]),
                     budget: Some(2_000),
+                    budget_line: Some(10),
                     words: b"The reads the pages draw.".as_slice().into(),
                     line: 8,
                 },
@@ -50,6 +52,7 @@ fn treats_budget_and_after_lines_as_words_after_a_blank() {
                 title: b"Shape".as_slice().into(),
                 after: Box::new([]),
                 budget: None,
+                budget_line: None,
                 words: b"Budget: words\r\n\r\nAfter: words ".as_slice().into(),
                 line: 2,
             }]),
@@ -62,7 +65,7 @@ fn reports_only_the_first_fault_at_its_line() {
     const HEADING: &[u8] = b"a goal begins with a line `## NAME: TITLE`";
     const BUDGET: &[u8] = b"`Budget:` takes an amount with at most two decimals, as 130 or 1.25";
     const TITLE: &[u8] = b"a goal's title is 1 to 120 bytes with no control character";
-    let example = core::str::from_utf8(EXAMPLE).expect("the design's example is UTF-8");
+    let example = fixture_utf8(EXAMPLE).expect("the design's example is UTF-8");
     let unknown = example.replace("After: shape", "After: pages");
     let cases: &[(&[u8], u32, &[u8])] = &[
         (b"# Goals\n\nPreamble.", 1, b"holds no goal; a goal begins with a line `## NAME: TITLE`"),
@@ -95,13 +98,19 @@ fn reports_only_the_first_fault_at_its_line() {
 }
 
 #[test]
+#[expect(clippy::disallowed_types, reason = "the test writes a file at the bound into a string")]
 fn accepts_maximum_file_goal_title_and_words_sizes() {
+    use core::fmt::Write as _;
     let title = "é".repeat(TITLE_BYTES.checked_div("é".len()).expect("the character takes two bytes"));
     let words = "w".repeat(WORDS_BYTES);
     let name = "a".repeat(NAME_BYTES);
     let mut body = headings(MAX_GOALS.saturating_sub(1));
-    let after = (0..MAX_GOALS.saturating_sub(1)).map(|n| format!("g{n}")).collect::<Vec<_>>().join(", ");
-    body.push_str(&format!("## {name}: {title}\nBudget: 184467440737095516.15\nAfter: {after}\n\n{words}\n"));
+    let mut after = String::from("g0");
+    for n in 1..MAX_GOALS.saturating_sub(1) {
+        write!(after, ", g{n}").expect("writing to a string");
+    }
+    writeln!(body, "## {name}: {title}\nBudget: 184467440737095516.15\nAfter: {after}\n\n{words}")
+        .expect("writing to a string");
     let preamble_bytes = FILE_BYTES.checked_sub(body.len()).expect("the goals leave room for a preamble");
     let file = format!("{}\n{body}", "p".repeat(preamble_bytes.saturating_sub(1)));
     let got = read(file.as_bytes()).expect("the file fits at each bound");
@@ -147,8 +156,16 @@ fn headings(count: usize) -> String {
     body
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "test fixtures convert their known text and show invalid bytes on failure"
+)]
+fn fixture_utf8(bytes: &[u8]) -> Result<&str, core::str::Utf8Error> {
+    core::str::from_utf8(bytes)
+}
+
 fn assert_fault(bytes: &[u8], line: u32, why: &[u8]) {
-    assert_eq!(read(bytes), Err(GoalsFault { line, why: why.into() }), "{:?}", core::str::from_utf8(bytes));
+    assert_eq!(read(bytes), Err(GoalsFault { line, why: why.into() }), "{:?}", fixture_utf8(bytes));
 }
 
 #[expect(clippy::disallowed_types, reason = "fixtures compose goals files and their expected records")]
@@ -184,28 +201,41 @@ mod fuzzy {
             let title = "é".repeat(usize::try_from(rng.between(1, MAX_TITLE_LETTERS)).expect("title length fits"));
             writeln!(file, "## {name}: {title}").expect("writing to a string");
             let after = waits(rng, &goals);
-            let budget = match rng.below(4) {
+            let budget: Option<(u64, u64, u32)> = match rng.below(4) {
                 0 => None,
                 1 => Some((rng.below(100), 0, 0)),
                 2 => Some((rng.below(100), rng.below(10).saturating_mul(10), 1)),
                 _ => Some((rng.below(100), rng.below(100), 2)),
             };
-            let wait_line = if after.is_empty() {
-                String::new()
+            let mut wait_line = String::new();
+            let mut separator = "After: ";
+            for name in &after {
+                wait_line.push_str(separator);
+                wait_line.push_str(fixture_utf8(name).expect("written name"));
+                separator = ", ";
+            }
+            if !wait_line.is_empty() {
+                wait_line.push('\n');
+            }
+            let (budget_line, budget) = if let Some((whole, cents, digits)) = budget {
+                let line = match digits {
+                    0 => format!("Budget: {whole}\n"),
+                    1 => format!("Budget: {whole}.{}\n", cents.checked_div(10).expect("tenths")),
+                    _ => format!("Budget: {whole}.{cents:02}\n"),
+                };
+                (line, Some(whole.saturating_mul(100).saturating_add(cents)))
             } else {
-                let names = after
-                    .iter()
-                    .map(|name| core::str::from_utf8(name).expect("written name").to_owned())
-                    .collect::<Vec<_>>();
-                format!("After: {}\n", names.join(", "))
+                (String::new(), None)
             };
-            let budget_line = match budget {
-                None => String::new(),
-                Some((whole, _, 0)) => format!("Budget: {whole}\n"),
-                Some((whole, cents, 1)) => format!("Budget: {whole}.{}\n", cents.checked_div(10).expect("tenths")),
-                Some((whole, cents, _)) => format!("Budget: {whole}.{cents:02}\n"),
-            };
+            let mut metadata_line = line;
+            let mut source = None;
             for metadata in if rng.below(2) == 0 { [wait_line, budget_line] } else { [budget_line, wait_line] } {
+                if !metadata.is_empty() {
+                    metadata_line = metadata_line.saturating_add(1);
+                }
+                if metadata.starts_with("Budget:") {
+                    source = Some(metadata_line);
+                }
                 file.push_str(&metadata);
             }
             let words = words(rng);
@@ -214,7 +244,8 @@ mod fuzzy {
                 name: name.into_bytes().into_boxed_slice(),
                 title: title.into_bytes().into_boxed_slice(),
                 after: after.into_boxed_slice(),
-                budget: budget.map(|(whole, cents, _)| whole.saturating_mul(100).saturating_add(cents)),
+                budget,
+                budget_line: source,
                 words: words.into_bytes().into_boxed_slice(),
                 line,
             });

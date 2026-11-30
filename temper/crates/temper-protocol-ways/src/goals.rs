@@ -6,6 +6,9 @@ use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
 use skein_lib::{List, bytes};
 
+/// Name within a chat's documents directory.
+pub const FILE: &[u8] = b"goals.md";
+
 const FILE_BYTES: usize = 16_384;
 const MAX_GOALS: u32 = 16;
 const MAX_WAITS: u32 = 16;
@@ -13,25 +16,36 @@ const TITLE_BYTES: usize = 120;
 const WORDS_BYTES: usize = 4_096;
 const HEADING_FORM: &[u8] = b"a goal begins with a line `## NAME: TITLE`";
 
+/// The reading that accompanies an offer push. An older worker has not read it.
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub enum Delivery {
+    NotRead,
+    None,
+    Read(Goals),
+    Fault(GoalsFault),
+}
+
 /// A nonempty list of goals, in the order of their headings.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Goals {
     pub goals: Box<[Goal]>,
 }
 
 /// A goal as written; `line` is its heading and `budget` is in spend units.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Goal {
     pub name: Name,
     pub title: Box<[u8]>,
     pub after: Box<[Name]>,
     pub budget: Option<u64>,
+    /// Line of the budget, if the file sets it.
+    pub budget_line: Option<u32>,
     pub words: Box<[u8]>,
     pub line: u32,
 }
 
 /// The first fault, with a one-based line and no path.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct GoalsFault {
     pub line: u32,
     pub why: Box<[u8]>,
@@ -106,6 +120,7 @@ fn heading(body: &str, line: u32, earlier: &List<Goal>) -> Result<Draft, GoalsFa
             title: bytes::copy_of(title),
             after: Box::default(),
             budget: None,
+            budget_line: None,
             words: Box::default(),
             line,
         },
@@ -132,6 +147,7 @@ impl Draft {
                     return Err(fault(line, b"`Budget:` takes an amount with at most two decimals, as 130 or 1.25"));
                 };
                 self.goal.budget = Some(budget);
+                self.goal.budget_line = Some(line);
                 return Ok(());
             }
             self.metadata_open = false;

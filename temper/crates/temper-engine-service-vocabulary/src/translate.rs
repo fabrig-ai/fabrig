@@ -44,21 +44,25 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
             engine::wire::Ask::Documents(worker_wire::documents_landing_to_domain(landing))
         }
         v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
-            let offer = match offer {
-                Some(facts) => Some(forge::OfferFacts {
-                    title: facts.title,
-                    body: facts.body,
-                    way: facts.way,
-                    hook: facts.hook,
-                    finish: match facts.finish {
-                        v1::FinishHook::Same => forge::FinishHook::Same,
-                        v1::FinishHook::Other => forge::FinishHook::Other,
-                        v1::FinishHook::None => forge::FinishHook::None,
-                    },
-                }),
-                None => None,
+            let (offer, goals) = match offer {
+                Some(facts) => (
+                    Some(forge::OfferFacts {
+                        title: facts.title,
+                        body: facts.body,
+                        way: facts.way,
+                        hook: facts.hook,
+                        finish: match facts.finish {
+                            v1::FinishHook::Same => forge::FinishHook::Same,
+                            v1::FinishHook::Other => forge::FinishHook::Other,
+                            v1::FinishHook::None => forge::FinishHook::None,
+                        },
+                    }),
+                    worker_wire::delivery_goals_to_domain(facts.goals),
+                ),
+                None => (None, engine::wire::goals::Delivery::NotRead),
             };
             engine::wire::Ask::Admit {
+                goals,
                 tag,
                 branch,
                 expected,
@@ -148,11 +152,14 @@ pub(crate) fn workspace_items(
     }
     let mut repositories = List::with_capacity(limits.items_repositories);
     // Refuse at the first failing lookup, item conversion or list insertion, in assignment order.
+    let mut read_goals = false;
     for repository in &workspace.repositories {
+        read_goals |= repository.copy.is_some();
         let value = repository_item(repository, save, forges, tokens, limits)?;
         repositories.push(value).or(Err(problem(v1::paths::ITEMS_REPOSITORIES)))?;
     }
     Ok(Some(v1::Items {
+        read_goals,
         repositories,
         rerun: workspace.rerun,
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
@@ -478,6 +485,7 @@ mod tests {
             expected: Some([2; 32]),
             commit: [3; 32],
             offer: Some(v1::OfferFacts {
+                goals: v1::DeliveryGoals::NotRead,
                 title: b"Offer".as_slice().into(),
                 body: b"Checked".as_slice().into(),
                 finish: v1::FinishHook::Other,

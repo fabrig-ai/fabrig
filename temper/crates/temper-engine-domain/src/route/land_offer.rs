@@ -302,7 +302,9 @@ fn check_exit(
             let Ok(current) = select_exit(&catalog, Some(way)) else { return ExitCheck::Unread };
             let origin = catalog.origin();
             let revision = origin.revision;
-            let Ok(current) = work::capture_exit(domain, env, decision, project, person, origin, current) else {
+            let Ok(current) =
+                work::capture_exit(domain, env, decision, project, person, origin, current, Box::default())
+            else {
                 return ExitCheck::Unread;
             };
             if current.recipe == offer.recipe && current.spend == offer.spend {
@@ -323,7 +325,9 @@ fn check_exit(
     }
     let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
     let replacement = match select_exit(&catalog, None) {
-        Ok(current) => work::capture_exit(domain, env, decision, project, person, catalog.origin(), current).ok(),
+        Ok(current) => {
+            work::capture_exit(domain, env, decision, project, person, catalog.origin(), current, Box::default()).ok()
+        }
         Err(_) => None,
     };
     ExitCheck::Stale { reason, replacement }
@@ -366,6 +370,7 @@ mod tests {
             let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
             row.next_offer = 3;
             row.offer = Some(forge::CopyOffer {
+                goals: Box::default(),
                 documents: None,
                 number: 2,
                 commit: [2; 32],

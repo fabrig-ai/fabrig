@@ -151,6 +151,7 @@ const DELIVERY_TITLE: &[u8] = b"The chat's edit";
 
 fn offer_facts(finish: wire::FinishHook, way: Option<&[u8]>, hook: Option<&[u8]>) -> wire::OfferFacts {
     wire::OfferFacts {
+        goals: wire::DeliveryGoals::NotRead,
         way: way.map(Box::from),
         hook: hook.map(Box::from),
         title: DELIVERY_TITLE.into(),
@@ -225,6 +226,10 @@ fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: w
 }
 
 fn refuse_offer(world: &mut World, run: &engine::Assignment, commit: u64, way: Option<&[u8]>, words: &[u8]) {
+    refuse_facts(world, run, commit, offer_facts(wire::FinishHook::Same, way, None), words);
+}
+
+fn refuse_facts(world: &mut World, run: &engine::Assignment, commit: u64, facts: wire::OfferFacts, words: &[u8]) {
     let item = &run.workspace.repositories[0];
     let branch = item.copy.as_ref().expect("copy checkout").offer.as_ref();
     let name = forge_top::Name {
@@ -237,13 +242,16 @@ fn refuse_offer(world: &mut World, run: &engine::Assignment, commit: u64, way: O
     let branch_before = world.fake.branch(REPO_PATH, branch);
     let copy_before = copy(world, run.task).clone();
     assert_eq!(
-        ask_offer(world, run, commit, offer_facts(wire::FinishHook::Same, way, None)),
+        ask_offer(world, run, commit, facts),
         Some(wire::Answer::Unadmitted(wire::Unadmitted { words: words.into() }))
     );
     assert_eq!(world.store.rows.get(&writes), before.as_ref(), "no write admitted for the offer ref");
     assert_eq!(world.fake.branch(REPO_PATH, branch), branch_before);
     let kept = copy(world, run.task);
-    assert_eq!((&kept.offer, kept.next_offer), (&copy_before.offer, copy_before.next_offer));
+    assert_eq!(
+        (&kept.offer, &kept.offers, kept.next_offer),
+        (&copy_before.offer, &copy_before.offers, copy_before.next_offer)
+    );
     reply(world, run, engine::Parts::none());
 }
 
