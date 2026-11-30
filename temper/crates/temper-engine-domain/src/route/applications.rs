@@ -5,7 +5,7 @@ use crate::{Application, ApplicationAnswer, Decision, Delivery, Limits, PartyReq
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_people as people;
-use skein_lib::{Duration, Env, ReplyTo, Token};
+use skein_lib::{Duration, Env, Queue, ReplyTo, Token};
 
 /// The application's admission as the core decides it, before its owner is named.
 pub(super) struct Admission {
@@ -17,7 +17,13 @@ pub(super) struct Admission {
     pub(super) carried: Option<core::Carried>,
 }
 
-pub(super) fn start_client(domain: &mut Domain, env: &Env<Limits>, admission: Admission, request: Application) {
+pub(super) fn start_client(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    admission: Admission,
+    request: Application,
+    out: &mut Queue<Request>,
+) {
     if let Some((holder, start)) = pending_milestone(domain, env, admission.sign_in, admission.key) {
         let same = if let Application::AcceptOffer(call) = request {
             super::land_offer::milestone::same_request(holder, start, admission.digest, call)
@@ -25,8 +31,7 @@ pub(super) fn start_client(domain: &mut Domain, env: &Env<Limits>, admission: Ad
             false
         };
         if !same {
-            return_unused(domain, admission.carried);
-            key_conflict(domain, admission.reply_to);
+            key_conflict(out, admission.reply_to, admission.carried);
             return;
         }
     }
@@ -39,14 +44,19 @@ pub(super) fn pending_milestone<'a>(
     sign_in: u64,
     key: [u8; 16],
 ) -> Option<(u64, &'a forge::MilestoneStart)> {
+    if !domain.forge.has_milestone_accepts() {
+        return None;
+    }
     let person = super::kinds::read_party(domain, env, sign_in)?;
     domain.forge.milestone_accept(person, key)
 }
 
-pub(super) fn key_conflict(domain: &mut Domain, to: ReplyTo) {
+pub(super) fn key_conflict(out: &mut Queue<Request>, to: ReplyTo, carried: Option<core::Carried>) {
+    if let Some(carried) = carried {
+        out.push(unused_carried(carried));
+    }
     let reply = people::Reply::Refused(people::Refusal::KeyConflict);
-    let request = Request::Party(PartyRequest::Deliver(Delivery::WebReply { to, reply }));
-    assert!(super::now(domain, request), "key conflict output door reserved");
+    out.push(Request::Party(PartyRequest::Deliver(Delivery::WebReply { to, reply })));
 }
 
 pub(super) fn start(domain: &mut Domain, admission: Admission, request: Application) {
@@ -288,19 +298,19 @@ fn answer_finding(
     token: Token,
     answer: forge::Answered,
 ) {
-    let mut out = skein_lib::Queue::uncapped();
+    let mut out = Queue::uncapped();
     domain.forge.answer_finding(request, token, answer, &mut out);
     forge_route::outputs(domain, env, decision, &mut out);
 }
 
-pub(super) fn return_unused(domain: &mut Domain, carried: Option<core::Carried>) {
+fn return_unused(domain: &mut Domain, carried: Option<core::Carried>) {
     if let Some(carried) = carried {
-        let delivery = Delivery::CarriedUnused { number: carried.number };
-        assert!(
-            super::now(domain, Request::Party(PartyRequest::Deliver(delivery))),
-            "carried value output door reserved"
-        );
+        assert!(super::now(domain, unused_carried(carried)), "carried value output door reserved");
     }
+}
+
+fn unused_carried(carried: core::Carried) -> Request {
+    Request::Party(PartyRequest::Deliver(Delivery::CarriedUnused { number: carried.number }))
 }
 
 fn keep_trial_answer(

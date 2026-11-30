@@ -2,8 +2,6 @@ use super::*;
 use jig_client_protocol_wire::Record as _;
 /// The shared message's task, words and name establish the engine-key mapping.
 pub(crate) const MESSAGE_CALL: &[&str] = &["task", "message", "41", "Use port 8080", "--key", "port-answer"];
-/// Optional names can be omitted on stop, unlike a message's required name.
-pub(crate) const STOP_CALL: &[&str] = &["task", "stop", "41", "Parking", "the task"];
 /// Kept operations from another party must stay parked while this party is live.
 pub(crate) const OTHER_PARTY: u64 = PARTY + 1;
 pub(crate) fn offered(acts: &[c::ActKind]) -> c::Task {
@@ -81,11 +79,6 @@ pub(crate) const PROPOSAL: u64 = 17;
 pub(crate) const DECIDED_AT: Wall = Wall::from_nanos(50_520_000_000_000);
 /// The proposed recipient differs from both signed-in fixture parties.
 pub(crate) const RECIPIENT: u64 = 91;
-/// Shared keyed create form, with a project whose name is supplied in me.
-pub(crate) const CREATE_CHAT_CALL: &[&str] =
-    &["chat", "start", "--template", "chat", "hello", "--project", "shop", "--key", "start-chat"];
-/// Shared close form; its reason is absent, as the default promises.
-pub(crate) const CLOSE_CALL: &[&str] = &["chat", "close", "41", "--key", "close-chat"];
 /// Both live delegates must be covered to distinguish move from cancel.
 pub(crate) const DELEGATES: u32 = 2;
 /// The first delegate is moved; the second must still be cancelled.
@@ -96,8 +89,6 @@ const RESTORED: u32 = 1;
 /// Common explicit name for optional-key acts, independent of each process.
 pub(crate) const DECIDE_TASK_CALL: &[&str] = &["proposal", "decide", "t41/17", "accept", "--key", "act-name"];
 pub(crate) const DECIDE_PARTY_CALL: &[&str] = &["proposal", "decide", "p73/17", "accept", "--key", "act-name"];
-/// Withdrawal needs its printed project, not a proposal read.
-pub(crate) const WITHDRAW_CALL: &[&str] = &["proposal", "withdraw", "p73/17", "--project", "1", "--key", "withdraw"];
 pub(crate) const DECIDE_ESCALATION_CALL: &[&str] =
     &["task", "decide", "41", "release", "--hold", "2", "--key", "act-name"];
 /// A move needs a sibling delegate left to cancel; one would miss that distinction.

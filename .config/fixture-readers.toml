@@ -657,9 +657,9 @@ pair = "default"
 package = "temper-client-shell-terminal"
 filter = "kind(lib)"
 
-# temper/crates/temper-client-tools/src/tests.rs and its fixture helper modules; all unit callers.
+# temper-client-tools' fixture helpers and the shared argv examples; all unit callers.
 [[fixture]]
-paths = ["temper/crates/temper-client-tools/src/tests/fixtures/*.rs"]
+paths = ["temper/crates/temper-client-tools/src/tests/fixtures/*.rs", "temper/testing/temper-fixtures/src/tool_calls.rs"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-client-tools"

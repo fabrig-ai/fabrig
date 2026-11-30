@@ -247,8 +247,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                     | None => None,
                 };
                 let Actor::Party { reply, .. } = act.by else { unreachable!("party key conflict") };
-                applications::return_unused(domain, carried);
-                applications::key_conflict(domain, reply);
+                applications::key_conflict(out, reply, carried);
             } else {
                 party_act(domain, act, carrying, models, kinds);
             }
@@ -261,7 +260,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Party(crate::PartyInput::Application { reply_to, sign_in, key, digest, scope, request, carried }) => {
             let admission = applications::Admission { reply_to, sign_in, key, digest, scope, carried };
-            applications::start_client(domain, env, admission, request);
+            applications::start_client(domain, env, admission, request, out);
         }
         Event::Party(crate::PartyInput::ForgeRead { reply, sign_in, scope, query }) => {
             domain.work.push(Work::ForgeRead { reply, sign_in, scope, query });

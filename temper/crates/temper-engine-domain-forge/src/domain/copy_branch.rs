@@ -548,6 +548,12 @@ impl Domain {
         save(row, out);
     }
 
+    /// Whether a client's key might belong to an unfinished milestone accept.
+    #[must_use]
+    pub fn has_milestone_accepts(&self) -> bool {
+        !self.milestone_keys.is_empty()
+    }
+
     /// An unfinished accept owns its key even when the flight is not live after a restart.
     #[must_use]
     pub fn milestone_accept(&self, person: u64, key: [u8; 16]) -> Option<(u64, &crate::MilestoneStart)> {

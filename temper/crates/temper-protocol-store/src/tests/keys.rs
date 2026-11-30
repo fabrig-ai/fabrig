@@ -5,6 +5,18 @@ use temper_engine_domain_forge_vocabulary::Key;
 
 #[test]
 fn encoded_keys_sort_as_the_derived_order() {
+    // Pin boundaries between families absent from the random draw.
+    for (left, right) in [
+        (Key::Follow { project: 1, follow: 1 }, Key::Device { party: 1, number: 1 }),
+        (Key::PersonBrief { party: 1, project: 1 }, Key::LimitHold(1)),
+        (Key::Copy(1), Key::RepositoryRevision { forge: 1, repository: 1 }),
+    ] {
+        assert_eq!(
+            keys::encode(&left, u32::MAX).cmp(&keys::encode(&right, u32::MAX)),
+            left.cmp(&right),
+            "{left:?} against {right:?}"
+        );
+    }
     let mut random = Rng::new(0x0401);
     let mut previous = fixtures::key(&mut random);
     for _ in 0_u32..2_000 {

@@ -1035,10 +1035,10 @@ impl Domain {
     }
 
     pub(crate) fn has_milestone_restore(&self) -> bool {
-        self.ready()
+        !self.milestone_restores.is_empty()
+            && self.ready()
             && !self.settling.active()
             && !self.engine.core().stopping()
-            && !self.milestone_restores.is_empty()
             && self.milestone_replies.len() < self.milestone_replies.capacity()
     }
 
