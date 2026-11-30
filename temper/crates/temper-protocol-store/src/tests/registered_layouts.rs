@@ -1077,6 +1077,75 @@ fn a_previous_hold_keeps_its_waiting_head_and_rereading_writer() {
 }
 
 #[test]
+fn rows_written_before_main_counts_default_them_to_zero() {
+    use super::{dev_layouts::Dev, fixtures};
+    use skein_lib::Wall;
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let before = fixtures::layouts::BINARY
+        .replace(" main: u64 = 0", "")
+        .replace(" last_main: u64 = 0", "")
+        .replace(" seen_main: u64 = 0 next_seen_main: u64 = 0", "");
+    assert_ne!(before, fixtures::layouts::BINARY);
+    let mut previous = Dev::with_layout(&before);
+    let at = Wall::from_nanos(123);
+    let facts = d::ProjectFacts { project: 1, landed: 9, last_landed: at, main: 3, last_main: at };
+    let looked = d::Looked {
+        party: 7,
+        project: 1,
+        previous: Some(Wall::EPOCH),
+        latest: at,
+        seen: 5,
+        next_seen: 9,
+        seen_main: 1,
+        next_seen_main: 3,
+    };
+    let brief = d::Brief {
+        sentence: b"Earlier brief".as_slice().into(),
+        lede: Box::new([]),
+        at,
+        landed: 5,
+        findings: Some([2; 32]),
+        main: 1,
+    };
+    let running = d::StatusRunning { task: Some(11), landed: 9, since: at, findings: Some([3; 32]), main: 3 };
+    let person = d::PersonBrief {
+        party: 7,
+        project: 1,
+        brief: Some(brief.clone()),
+        running: Some(running.clone()),
+        unpaid: None,
+    };
+    let away = d::Away { party: 7, project: 1, since: at, until: None, landed: 9, off: None, main: 3 };
+
+    for (variant, row, expected) in [
+        (
+            "project_facts",
+            d::Stored::ProjectFacts(facts.clone()),
+            d::Stored::ProjectFacts(d::ProjectFacts { main: 0, last_main: Wall::EPOCH, ..facts }),
+        ),
+        (
+            "looked",
+            d::Stored::Looked(looked.clone()),
+            d::Stored::Looked(d::Looked { seen_main: 0, next_seen_main: 0, ..looked }),
+        ),
+        (
+            "person_brief",
+            d::Stored::PersonBrief(person.clone()),
+            d::Stored::PersonBrief(d::PersonBrief {
+                brief: Some(d::Brief { main: 0, ..brief }),
+                running: Some(d::StatusRunning { main: 0, ..running }),
+                ..person
+            }),
+        ),
+        ("away", d::Stored::Away(away), d::Stored::Away(d::Away { main: 0, ..away })),
+    ] {
+        let stored = previous.row(&row, variant);
+        assert_eq!(previous.read(&stored, variant), expected, "{variant}");
+    }
+}
+
+#[test]
 fn a_hold_written_without_dot_goal_defaults_to_unrecorded() {
     use super::{dev_layouts::Dev, fixtures};
     use temper_engine_domain_forge_vocabulary as d;

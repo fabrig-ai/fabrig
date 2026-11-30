@@ -2350,7 +2350,7 @@ impl World {
                 | top::Request::MakingAct { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::MarkedForges
-                | top::Request::MilestoneMarked { .. }
+                | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. } => {}
                 top::Request::Waits { task, waits } => {
                     if self.observe_waits {

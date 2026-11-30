@@ -47,9 +47,12 @@ fn status(
     Status::Shown(Box::new(w::ProjectStatus {
         project,
         landed,
+        main: landed,
         seen,
+        seen_main: seen,
         previous,
         last_landed: last,
+        last_main: last,
         queued: 0,
         red,
         branch: b"main".as_slice().into(),

@@ -1531,7 +1531,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::SaveTemperRevision { .. }
                 | top::Request::MarkedForges
                 | top::Request::Waits { .. }
-                | top::Request::MilestoneMarked { .. }
+                | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. }
                 | top::Request::Erase { .. }
                 | top::Request::Taken { .. }

@@ -212,10 +212,19 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             project: u32::try_from(n).unwrap(),
             landed: 0,
             last_landed: Wall::EPOCH,
+            main: 0,
+            last_main: Wall::EPOCH,
         }),
-        RecordKind::Looked => {
-            Stored::Looked(Looked { party: n, project: 0, previous: None, latest: Wall::EPOCH, seen: 0, next_seen: 0 })
-        }
+        RecordKind::Looked => Stored::Looked(Looked {
+            party: n,
+            project: 0,
+            previous: None,
+            latest: Wall::EPOCH,
+            seen: 0,
+            next_seen: 0,
+            seen_main: 0,
+            next_seen_main: 0,
+        }),
         RecordKind::LandedDraft => Stored::LandedDraft(LandedDraft {
             repository: REPO,
             path: format!("{n}.md").into_bytes().into(),
@@ -230,7 +239,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             ready: true,
         }),
         RecordKind::Away => {
-            Stored::Away(Away { party: 1, project: 1, since: Wall::EPOCH, until: None, landed: 0, off: None })
+            Stored::Away(Away { party: 1, project: 1, since: Wall::EPOCH, until: None, landed: 0, off: None, main: 0 })
         }
         RecordKind::Decided => Stored::Decided(Decided {
             project: 1,

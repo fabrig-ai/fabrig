@@ -6,18 +6,22 @@ pub fn document(landed: u64, seen: u64, brief: Option<u64>) -> w::ProjectStatus 
     w::ProjectStatus {
         project: f::PROJECT,
         landed,
+        main: landed,
         last_landed: Some(100),
+        last_main: Some(100),
         brief: match brief {
             Some(landed) => Some(w::StatusBrief {
                 sentence: b"A change landed.".as_slice().into(),
                 lede: b"The change is ready.".as_slice().into(),
                 at: 100,
                 landed,
+                main: landed,
             }),
             None => None,
         },
         previous: Some(50),
         seen,
+        seen_main: seen,
         queued: 2,
         red: true,
         branch: b"main".as_slice().into(),

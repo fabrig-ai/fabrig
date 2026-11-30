@@ -6955,6 +6955,7 @@ dependencies = [
  "temper-engine-domain-store",
  "temper-engine-domain-translate",
  "temper-engine-domain-trials",
+ "temper-engine-domain-views",
  "temper-engine-domain-ways",
  "temper-engine-step-kit",
  "temper-limits-fixtures",
@@ -7190,6 +7191,21 @@ name = "temper-engine-domain-trials"
 version = "0.0.0"
 dependencies = [
  "skein-lib",
+]
+
+[[package]]
+name = "temper-engine-domain-views"
+version = "0.0.0"
+dependencies = [
+ "jig-domain-core",
+ "jig-domain-notes",
+ "jig-domain-people",
+ "jig-domain-tasks",
+ "skein-lib",
+ "temper-client-protocol-wire",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
+ "temper-engine-domain-store",
 ]
 
 [[package]]

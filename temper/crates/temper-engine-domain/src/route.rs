@@ -27,7 +27,6 @@ mod goal;
 mod kinds;
 pub(crate) mod landing;
 mod limit_settings;
-mod milestones;
 pub(crate) mod now;
 mod panels;
 pub(crate) mod parts;
@@ -445,7 +444,7 @@ pub(crate) fn route_engine_requests(
                 {
                     domain.give_deployment_charters();
                 }
-                parts::saved(domain, &record);
+                temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
@@ -488,7 +487,7 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             core::Request::Write(core::Write::Erase(key)) => {
-                parts::erased(domain, &key, &note_projects);
+                temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
                 }
@@ -834,6 +833,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
+        temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {
             if let Some(row) = domain.engine.core().tasks.task(task) {

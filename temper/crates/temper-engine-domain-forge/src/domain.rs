@@ -1870,6 +1870,12 @@ impl Domain {
         Some(row.for_project(project)?.role)
     }
 
+    /// Whether any repository tag can resolve to an adoption.
+    #[must_use]
+    pub fn has_adopted_repositories(&self) -> bool {
+        !self.repositories.is_empty()
+    }
+
     /// Resolve a deployment-wide saved repository tag within its project.
     #[must_use]
     pub fn repository_tag(&self, project: u32, tag: u64) -> Option<Repository> {
@@ -1982,6 +1988,11 @@ impl Domain {
             emit(out, Request::WakeProcedure { task });
         }
         save_change(self, out, saved);
+    }
+
+    /// Retained change rows in task order (client/forge/parts.md, 4).
+    pub fn changes(&self) -> impl Iterator<Item = (&u64, &ChangeRow)> {
+        self.changes.iter()
     }
 
     /// Current durable change state used by the root's procedure route.

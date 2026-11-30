@@ -689,6 +689,7 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
             lede: temper_codecs_world::drawn(rng, 600).into_boxed_slice(),
             at: Wall::from_nanos(rng.next_u64()),
             landed: rng.next_u64(),
+            main: rng.next_u64(),
             findings: if rng.below(2) == 0 { None } else { Some([u8::try_from(rng.below(256)).expect("byte"); 32]) },
         })
     };
@@ -698,6 +699,7 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         Some(forge::StatusRunning {
             task: if rng.below(2) == 0 { None } else { Some(rng.next_u64()) },
             landed: rng.next_u64(),
+            main: rng.next_u64(),
             since: Wall::from_nanos(rng.next_u64()),
             findings: if rng.below(2) == 0 { None } else { Some([u8::try_from(rng.below(256)).expect("byte"); 32]) },
         })
@@ -705,7 +707,9 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
     let facts = forge::Stored::ProjectFacts(forge::ProjectFacts {
         project,
         landed: rng.next_u64(),
+        main: rng.next_u64(),
         last_landed: Wall::from_nanos(rng.next_u64()),
+        last_main: Wall::from_nanos(rng.next_u64()),
     });
     row_and_key(mutations, &facts, rng, bounds);
     let person = forge::Stored::PersonBrief(forge::PersonBrief {
@@ -722,7 +726,9 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         previous: if rng.below(2) == 0 { None } else { Some(Wall::from_nanos(rng.next_u64())) },
         latest: Wall::from_nanos(rng.next_u64()),
         seen: rng.next_u64(),
+        seen_main: rng.next_u64(),
         next_seen: rng.next_u64(),
+        next_seen_main: rng.next_u64(),
     });
     row_and_key(mutations, &looked, rng, bounds);
 }
@@ -736,6 +742,7 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         since: Wall::from_nanos(rng.next_u64()),
         until: if rng.below(2) == 0 { None } else { Some(Wall::from_nanos(rng.next_u64())) },
         landed: rng.next_u64(),
+        main: rng.next_u64(),
         off: if rng.below(2) == 0 { None } else { Some(Wall::from_nanos(rng.next_u64())) },
     });
     row_and_key(mutations, &row, rng, bounds);

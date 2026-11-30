@@ -62,10 +62,17 @@ pub(crate) fn landed(
         draft: change.draft.clone(),
     };
     let branch = change.base.clone();
+    let adopted = d.repositories.get(&repository).expect("adopted landing");
+    // Read the retained history before adding the change or evicting earlier landings.
+    let counts_main = branch == adopted.landing
+        && match logged.goal {
+            Some(goal) => !goal_landed_on_main(d, adopted.project, goal, repository, commit),
+            None => true,
+        };
     let mut tiers = List::with_capacity(d.landing.limits.tiers.tiers);
     for tier in crate::tiers::configured_all(d, repository) {
         let follows = match &tier.follows {
-            Follows::Landing => d.repositories.get(&repository).expect("adopted landing").landing == branch,
+            Follows::Landing => adopted.landing == branch,
             Follows::Branch(followed) => *followed == branch,
             Follows::Goals => false,
         };
@@ -92,10 +99,8 @@ pub(crate) fn landed(
             contains |= prior.task == task;
         }
         if !contains && landing.changes.len() < skein_lib::usize_of(limits.landing_members) {
-            let mut members = List::with_capacity(limits.landing_members);
-            for prior in &landing.changes {
-                members.push(prior.clone()).expect("retained members");
-            }
+            let mut members = List::from_boxed(core::mem::replace(&mut landing.changes, Box::new([])));
+            members.raise(limits.landing_members);
             members.push(logged.clone()).expect("member room checked");
             landing.changes = members.into_boxed();
             changed = true;
@@ -105,10 +110,8 @@ pub(crate) fn landed(
     if !found {
         out.push(Request::CatchUpLanding { repository, branch: branch.clone() });
         let count = limits.landings_kept.checked_add(limits.landings_pending).expect("checked landing count");
-        let mut landings = List::with_capacity(count.checked_add(1).expect("one new landing"));
-        for prior in &row.landings {
-            landings.push(prior.clone()).expect("retained ring");
-        }
+        let mut landings = List::from_boxed(core::mem::replace(&mut row.landings, Box::new([])));
+        landings.raise(count.checked_add(1).expect("one new landing"));
         landings
             .push(LoggedLanding { commit, branch, at: now, changes: Box::new([logged]), tiers: tiers.into_boxed() })
             .expect("ring room");
@@ -117,13 +120,34 @@ pub(crate) fn landed(
         changed = true;
     }
     if changed {
-        crate::status::landed(d, now, repository, out);
+        crate::status::landed(d, now, repository, counts_main, out);
         if let Some(subject) = crate::views::changes_mark(d, repository) {
             out.push(Request::Marked { tasks: Box::new(subject) });
         }
         out.push(Request::Save { read_afresh: None, release: None, record: Stored::LandingLog(row.clone()) });
     }
     d.landing_logs.insert(repository, row).expect("one log per adopted repository");
+}
+
+// A goal counts once across a project's landing branches (temper/docs/design/domain/forge/attention.md, 2).
+fn goal_landed_on_main(d: &Domain, project: u32, goal: u64, repository: Repository, commit: Commit) -> bool {
+    for (logged_repository, log) in &d.landing_logs {
+        let Some(adopted) = d.repositories.get(logged_repository) else { continue };
+        if adopted.project != project {
+            continue;
+        }
+        for landing in &log.landings {
+            if landing.branch != adopted.landing || (*logged_repository == repository && landing.commit == commit) {
+                continue;
+            }
+            for change in &landing.changes {
+                if change.goal == Some(goal) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Keep the first eight distinct exact body lines, sorted by finding number (red-findings.md, 6).
@@ -184,12 +208,12 @@ fn retain(row: &mut LandingLog, limits: &crate::Limits) {
         return;
     }
     let mut kept = List::with_capacity(limits.landings_kept.checked_add(limits.landings_pending).expect("checked log"));
-    for landing in &row.landings {
-        let drop = if pending(landing) { &mut pending_drop } else { &mut judged_drop };
+    for landing in core::mem::replace(&mut row.landings, Box::new([])) {
+        let drop = if pending(&landing) { &mut pending_drop } else { &mut judged_drop };
         if *drop > 0 {
             *drop = drop.checked_sub(1).expect("positive drop count");
         } else {
-            kept.push(landing.clone()).expect("bounded retained log");
+            kept.push(landing).expect("bounded retained log");
         }
     }
     row.landings = kept.into_boxed();

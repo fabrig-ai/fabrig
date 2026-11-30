@@ -163,7 +163,7 @@ fn ready_with(allowed: bool, funded: bool) -> World {
 fn opened_chat(allowed: bool, funded: bool) -> (World, engine::Assignment) {
     opened_chat_in(status_world(allowed, funded))
 }
-fn opened_chat_in(mut world: World) -> (World, engine::Assignment) {
+fn open_status_world(mut world: World) -> World {
     world.adopt_with_checks(false, Box::new([1]));
     let mut hello_event = protocol::hello_slots(CHANNEL, 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
@@ -175,6 +175,13 @@ fn opened_chat_in(mut world: World) -> (World, engine::Assignment) {
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(hello_event);
     looked(&mut world, 170);
+    world
+}
+fn opened_chat_in(world: World) -> (World, engine::Assignment) {
+    opened_requester(world, true)
+}
+fn opened_requester(world: World, track_goal: bool) -> (World, engine::Assignment) {
+    let mut world = open_status_world(world);
     let intent = world.chat(PROJECT, b"Make the widget fix");
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -183,8 +190,10 @@ fn opened_chat_in(mut world: World) -> (World, engine::Assignment) {
         panic!("chat request")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    batch[0].tracked = Some(3);
-    batch[0].label = 2;
+    if track_goal {
+        batch[0].tracked = Some(3);
+        batch[0].label = 2;
+    }
     let requester = assigned_chat(
         &mut world,
         92,
@@ -382,11 +391,80 @@ fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
     assert_brief(&mut world);
     world.close();
 }
+#[test]
+fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_the_brief() {
+    const CHILD_TITLE: &[u8] = b"Prepare the widget on the goal branch";
+    let mut world = open_status_world(status_world(true, true));
+    goal_landing::project_plan(&mut world);
+    let intent = goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal request")
+    };
+    batch[0].symbols[0].connector = 1; // The stock forge connector.
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
+    let branch = format!("temper/{}/g{}", goal.task, goal.task);
+    let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, branch.as_bytes(), 101, b"goal.txt");
+    let tasks::Contract::Change { connector, .. } = live_task(&world, producer.task).contract else {
+        panic!("producer's change contract")
+    };
+    answer(
+        &mut world,
+        &producer,
+        tasks::TaskResult::Change {
+            title: tasks::ChangeTitle::new(CHILD_TITLE.into()),
+            connector,
+            kind: 2,
+            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+            words: b"Pushed".as_slice().into(),
+        },
+    );
+    goal_landing::await_landed(&mut world, child);
+    assert_eq!((facts(&world).landed, facts(&world).main), (1, 0));
+
+    let Some(engine::CallAnswer::Delegated(made)) =
+        goal_landing::mine(&mut world, &goal, 102, br#"{"words":"Land the widget whole","branch":"mine"}"#)
+    else {
+        panic!("whole goal landing admitted")
+    };
+    let landing = made[0].task;
+    let head = goal_branch::branch_tip(&mut world, branch.as_bytes());
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    goal_landing::await_landed(&mut world, landing);
+
+    let document = world.oracle_document(world.signed_in.unwrap(), PROJECT, forge_top::status_subject(PROJECT));
+    let Some(forge_top::Document::Status(status)) = document else { panic!("status document") };
+    assert_eq!((status.landed, status.main), (2, 1));
+    next_sitting(&mut world, 171);
+    let words = status_words(&world);
+    let row = goal_landing::row(&world, landing);
+    let title = core::str::from_utf8(&row.title).unwrap();
+    assert_ne!(title, "");
+    assert_eq!(goal_landing::row(&world, child).title.as_ref(), CHILD_TITLE);
+    assert!(words.contains(&format!("\n- {title}\n")), "{words}");
+    assert!(!words.contains(core::str::from_utf8(CHILD_TITLE).unwrap()), "{words}");
+    let agent = run(&world);
+    finish(&mut world, &agent);
+    assert_eq!(own_brief(&world).brief.as_ref().unwrap().main, 1);
+    world.close();
+}
+
 fn roles_world() -> (World, engine::Assignment) {
     roles_world_with_spec(None)
 }
 fn roles_world_with_spec(spec_bytes: Option<u32>) -> (World, engine::Assignment) {
-    let (mut world, requester) = opened_chat_in(status_world_with_spec(true, true, spec_bytes));
+    roles_world_after_open(opened_chat_in(status_world_with_spec(true, true, spec_bytes)))
+}
+fn roles_world_after_open((mut world, requester): (World, engine::Assignment)) -> (World, engine::Assignment) {
     settle(&mut world);
     drain_api(&mut world);
     let mut header = world.store.header();
@@ -556,7 +634,8 @@ fn a_goals_status_line_counts_its_open_person_questions() {
 #[test]
 fn a_roles_status_counts_live_person_questions_not_its_unchanged_now() {
     const NOW: &[u8] = b"Waiting on my person's answers.";
-    let (mut world, requester) = roles_world();
+    // Each landing is separate work, not another change of the same goal.
+    let (mut world, requester) = roles_world_after_open(opened_requester(status_world(true, true), false));
     let role = start_standing_role(&mut world, 110);
     assert_eq!(role.task, 41);
     let first = person_question(&mut world, &role, 100);
@@ -1059,6 +1138,7 @@ fn status_names_milestone_goals_and_reports_live_and_recently_ended_milestones()
         lede: Box::new([]),
         at: minute(20, 0),
         landed: 0,
+        main: 0,
         findings: None,
     });
     saves.extend([

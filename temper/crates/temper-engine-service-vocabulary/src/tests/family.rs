@@ -3625,17 +3625,22 @@ fn looked_and_status_translate_both_ways() {
                 at: skein_lib::Wall::from_nanos(234),
                 landed: 5,
                 findings: Some([7; 32]),
+                main: 3,
             }),
             Some(skein_lib::Wall::from_nanos(345)),
             false,
         ),
     ] {
+        let last_main = last_landed.is_some().then_some(111);
         let value = forge::StatusView {
             project: PROJECT,
             landed: 6,
             last_landed,
             brief: brief.clone(),
             unpaid,
+            main: 4,
+            last_main: away_wall(last_main),
+            seen_main: 1,
             previous,
             seen: 2,
             queued: 3,
@@ -3645,6 +3650,7 @@ fn looked_and_status_translate_both_ways() {
         let bytes = family::document(forge::Document::Status(value), &forges, &w::CEILINGS).unwrap();
         let got = wire::decode_project_status(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.unpaid, unpaid);
+        assert_eq!((got.main, got.last_main, got.seen_main), (4, last_main, 1));
         assert_eq!(
             (got.project, got.landed, got.seen, got.queued, got.red, got.branch.as_ref()),
             (PROJECT, 6, 2, 3, true, b"main".as_slice())
@@ -3671,6 +3677,7 @@ fn looked_and_status_translate_both_ways() {
                     lede: brief.lede,
                     at: brief.at.as_nanos(),
                     landed: brief.landed,
+                    main: brief.main,
                 }),
                 None => None,
             }
@@ -4010,6 +4017,7 @@ fn their_documents_encode() {
             until: away_wall(until),
             landed: 4,
             off: away_wall(off),
+            main: 2,
         };
         let bytes = family::document(
             forge::Document::Aways(forge::AwaysView { rows: Box::new([row]) }),
@@ -4018,7 +4026,7 @@ fn their_documents_encode() {
         )
         .unwrap();
         let got = wire::decode_aways(&bytes, &w::CEILINGS).unwrap();
-        assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off }]);
+        assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off, main: 2 }]);
     }
     for overturned in [false, true] {
         let row = forge::DecisionView {

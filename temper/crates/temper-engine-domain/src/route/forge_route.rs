@@ -765,6 +765,9 @@ pub(crate) fn project_goal(
 
 /// Move live changes that follow their goal, independently of its issue projection (domain/forge/queues.md).
 fn goal_priorities(domain: &mut Domain, feed: &jig_domain_core::ProjectionFeed) {
+    if domain.forge.changes().next().is_none() {
+        return;
+    }
     let priority = i32::try_from(feed.goal.priority).unwrap_or(i32::MAX);
     for task in &feed.plan {
         let Some(row) = domain.forge.change(task.number) else { continue };
@@ -832,7 +835,7 @@ fn projection_failed(domain: &mut Domain, goal: u64, closing: bool) {
 
 // Translate the plan's forge procedure parameters before those tasks activate.
 fn goal_topics(domain: &mut Domain, env: &Env<Limits>, feed: &jig_domain_core::ProjectionFeed) {
-    if feed.closing {
+    if feed.closing || !domain.forge.has_adopted_repositories() {
         return;
     }
     for child in &feed.plan {
@@ -5307,7 +5310,7 @@ fn outputs_judging(
                 super::diagnostics::emit(domain, crate::Fact::ForgeTable { words });
             }
             forge::Request::MarkedForges => domain.mark_forges(),
-            forge::Request::MilestoneMarked { task } => super::parts::marked(domain, task),
+            forge::Request::PartMarked { task } => super::parts::marked(domain, task),
             forge::Request::Waits { task, waits } => {
                 domain.work.push(Work::Core(jig_domain_core::Event::Waits {
                     connector: domain.config.forge_connector,
@@ -5348,6 +5351,15 @@ fn outputs_judging(
                     domain.engine.core_mut().counters.keep_connector_candidate(entry.number);
                 }
                 if let forge::Stored::ChangeHot(hot) = &mut record {
+                    if let Some(tasks) = temper_engine_domain_views::parts::change_saved(
+                        &mut domain.parts,
+                        domain.engine.core(),
+                        &domain.forge,
+                        domain.limits.tasks.depth,
+                        hot,
+                    ) {
+                        super::parts::marked_tasks(domain, tasks);
+                    }
                     fill_hold_account(domain, env, hot, out);
                 }
                 if let forge::Stored::Copy(row) = &record {
@@ -5381,6 +5393,16 @@ fn outputs_judging(
             forge::Request::Erase { key } => {
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
+                }
+                if let forge::Key::ChangeHot(task) = &key
+                    && let Some(tasks) = temper_engine_domain_views::parts::change_erased(
+                        &mut domain.parts,
+                        domain.engine.core(),
+                        domain.limits.tasks.depth,
+                        *task,
+                    )
+                {
+                    super::parts::marked_tasks(domain, tasks);
                 }
                 super::ways::erased(domain, &key);
                 save(decision, &env.limits, Write::Erase(Key::Forge(key)));

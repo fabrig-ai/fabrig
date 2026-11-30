@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- The last change landed 2 hours ago. Two things need you.
+ The last piece of work landed 2 hours ago. Two things need you.
 
  Needs you
    ? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago

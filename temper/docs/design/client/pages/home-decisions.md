@@ -69,12 +69,14 @@ This document holds decided for you, split from [`home.md`](home.md).
     - *the kicker:* "While you were away · 23:10 to now", or "· 23:10 to
       08:03" once off, by `../view.md`, 6's *clock*: `since`, then `off`, or `until` once
       past;
-    - *the headline:* "57 changes landed." where `landed` less the row's
-      `landed` is above 0, "One change landed." for 1, nothing for 0; then
+    - *the headline:* "57 pieces of work landed." where the status
+      document's `main` less the row's `main`, the pieces of work landed
+      into main (`../forge/records.md`, 11), is above 0, "One piece of
+      work landed." for 1, nothing for 0; then
       "Four things were decided for you." in number words to "Nine", digits
       after, or "One thing was decided for you." in place of the needs
       sentence; with no row showing, the needs sentence keeps its place,
-      so "57 changes landed. Nothing needs you.", or the needs sentence
+      so "57 pieces of work landed. Nothing needs you.", or the needs sentence
       alone where nothing landed. The lede and the byline as *Home on any project* has them;
     - *Needs' head:* "Still needs you · 2", or "Still needs you" with none,
       and the rest of *Needs you* as it is.

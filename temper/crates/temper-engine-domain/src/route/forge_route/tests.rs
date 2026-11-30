@@ -1880,7 +1880,7 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
     use super::{Decision, Work, forge};
     let (mut domain, env) = two_forges();
     let mut out = skein_lib::Queue::uncapped();
-    out.push(forge::Request::MilestoneMarked { task: 812 });
+    out.push(forge::Request::PartMarked { task: 812 });
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
     let Some(Work::Connector(
@@ -1893,6 +1893,37 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
     assert_eq!(connector, domain.config.forge_connector);
     assert_eq!(tasks.as_slice(), &[812]);
     assert!(domain.work.is_empty());
+}
+
+#[test]
+fn a_forge_save_marks_the_changes_piece_when_repair_starts_or_clears() {
+    use super::{Decision, Work, forge, forge_change};
+    use jig_domain_contract::{Up, parts};
+    const GOAL: u64 = 21;
+    const MILESTONE: u64 = 22;
+    let mut row = change_row(None);
+    row.goal = Some(GOAL);
+    row.milestone = Some(MILESTONE);
+    let (mut domain, env, mut out) =
+        restored_change([forge::Stored::Repository(adopted(1)), forge::Stored::Change(Box::new(row.clone()))]);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    for state in [
+        forge_change::State::Repairing { why: forge_change::Repair::Ci, requested: true },
+        forge_change::State::Producing { requested: false },
+    ] {
+        row.change.state = state;
+        let (_, hot) = row.clone().split();
+        out.push(forge::Request::Save {
+            record: forge::Stored::ChangeHot(Box::new(hot)),
+            release: None,
+            read_afresh: None,
+        });
+        super::outputs(&mut domain, &env, &mut decision, &mut out);
+        let Some(Work::Connector(_, Up::Parts(parts::Up::Marked { tasks }))) = domain.work.pop() else {
+            panic!("the forge save marks the piece")
+        };
+        assert_eq!(tasks.as_slice(), &[row.task, GOAL, MILESTONE]);
+    }
 }
 
 #[test]
