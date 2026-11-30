@@ -16,7 +16,7 @@ use crate::forge_routes::{
 use skein_lib::List;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
-use temper_engine_domain_world::tier_runs::{LANDING_TICKS, until};
+use temper_engine_domain_world::tier_runs::{LANDING_TICKS, change_state, until};
 
 const MILESTONE: &[u8] = b"milestone";
 const OWNER_WAY: &[u8] = b"owner-approved-milestone";
@@ -163,15 +163,10 @@ fn one_landing_milestone_lands_its_branch_whole() {
     let head = branch_tip(&mut world, branch);
     status(&mut world, head, raw::Check::Passed);
     approve_review(&mut world, landing, at);
-    // The fake forge's queue merge brings in the catch-up's files, not its second parent.
-    // The final queue update records that ancestry and CI must check the new head.
-    until(&mut world, LANDING_TICKS, "the clean queue update", |world| {
-        world.fake.branch(REPO, branch).is_some_and(|tip| tip != head)
-    });
-    let updated = branch_tip(&mut world, branch);
-    status(&mut world, updated, raw::Check::Passed);
+    // The owner admits the change to the queue. A clean update carries that approval.
     assert_approval_wait(&mut world, landing, main, DEFAULT_SIGN_OFFS, None);
     approval_identity::post_approval_read(&mut world, landing, FIRST_OWNER);
+    check_after_clean_update(&mut world, landing, branch, head, main);
     ways::landed(&mut world, landing);
     goal_closer::wait_ended(&mut world, milestone);
     assert_eq!(change_row(&world, landing).signed.len(), 1);
@@ -198,6 +193,19 @@ fn one_landing_milestone_lands_its_branch_whole() {
         String::from_utf8_lossy(report)
     );
     world.close();
+}
+
+fn check_after_clean_update(world: &mut World, landing: u64, branch: &[u8], head: u64, main: u64) {
+    // The fake forge's queue merge brings in the catch-up's files, not its second parent.
+    // The final queue update records that ancestry and CI must check the new head.
+    until(world, LANDING_TICKS, "the clean queue update needs CI at its new head", |world| {
+        world.fake.branch(REPO, branch).is_some_and(|tip| {
+            tip != head && *change_state(world, landing) == (State::Checking { head: translate::commit(tip) })
+        })
+    });
+    let updated = branch_tip(world, branch);
+    assert_eq!(branch_tip(world, MAIN), main, "main still waits for CI on the updated head");
+    status(world, updated, raw::Check::Passed);
 }
 
 fn land_nested_goal(world: &mut World, milestone: u64, branch: &[u8], key: u8, call: u64, file: &[u8]) -> (u64, u64) {

@@ -281,21 +281,7 @@ fn a_milestones_landing_question_reaches_its_maker_and_the_answer_reaches_the_re
     let closer = conclude(&mut world, milestone);
     let landing = wait_landing(&mut world, closer);
     let repair = goal_closer::producer_for(&mut world, landing);
-    assert_eq!(live_task(&world, repair.task).requester, tasks::Party::Task(landing));
-    let answer = world.scripted_call(
-        &repair,
-        110,
-        engine::Tool::Message { target: landing, form: engine::MessageForm::Question, words: QUESTION.into() },
-    );
-    let engine::CallAnswer::Sent { message: down } = answer else {
-        let task = live_task(&world, repair.task);
-        panic!(
-            "repair's question refused: {answer:?}, charter {}, tools {:?}, authority {:?}",
-            repair.charter, repair.run.policy.tools, task.authority.tools
-        )
-    };
-    let turns = live_task(&world, repair.task).turn;
-    super::park_after_turn(&mut world, &repair, None, turns);
+    let down = ask_landing_question(&mut world, &repair, landing, QUESTION);
     let relayed = |world: &World| {
         let row = goal_closer::closer_row(world, closer)?;
         if let Stands::Asked { question, .. } = row.relay.open.as_ref()?.stands { Some(question) } else { None }
@@ -375,6 +361,25 @@ fn a_milestones_landing_question_reaches_its_maker_and_the_answer_reaches_the_re
     ways::landed(&mut world, landing);
     wait_ended(&mut world, milestone);
     world.close();
+}
+
+fn ask_landing_question(world: &mut World, repair: &engine::Assignment, landing: u64, question: &[u8]) -> u64 {
+    assert_eq!(live_task(world, repair.task).requester, tasks::Party::Task(landing));
+    let answer = world.scripted_call(
+        repair,
+        110,
+        engine::Tool::Message { target: landing, form: engine::MessageForm::Question, words: question.into() },
+    );
+    let engine::CallAnswer::Sent { message } = answer else {
+        let task = live_task(world, repair.task);
+        panic!(
+            "repair's question refused: {answer:?}, charter {}, tools {:?}, authority {:?}",
+            repair.charter, repair.run.policy.tools, task.authority.tools
+        )
+    };
+    let turns = live_task(world, repair.task).turn;
+    super::park_after_turn(world, repair, None, turns);
+    message
 }
 
 #[test]
