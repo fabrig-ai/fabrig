@@ -97,7 +97,10 @@ impl Typed {
         domain::commit_tree(&mut forge.domain, &config, parent, merging, files, message).expect("scenario commit room")
     }
     fn call(&mut self, remote: &[u8], operation: api::Git) -> Result<api::Answer, Fault> {
-        let user = self.user.ok_or(Fault::Refused)?;
+        self.call_raw(remote, operation).map_err(fault)
+    }
+    fn call_raw(&mut self, remote: &[u8], operation: api::Git) -> Result<api::Answer, api::Error> {
+        let user = self.user.ok_or(api::Error::Refused)?;
         let remote = repository(remote);
         let mut forge = self.forge.borrow_mut();
         let token = forge.next_reply();
@@ -122,7 +125,7 @@ impl Typed {
                     domain::Request::Reply { to, result } => {
                         let replied = to.into_token();
                         if replied == token {
-                            terminal = Some(result.map_err(fault));
+                            terminal = Some(result);
                         } else {
                             forge.pending.push(domain::Request::Reply { to: ReplyTo::new(replied), result });
                         }
@@ -292,6 +295,46 @@ pub(crate) fn fault(error: api::Error) -> Fault {
 }
 
 impl crate::counts::Remote for Typed {
+    fn fetch_documents(&mut self, remote: &[u8], reference: &[u8]) -> Result<u64, Fault> {
+        let api::Answer::Commit(commit) =
+            self.call(remote, api::Git::Fetch { want: api::Want::Ref(reference.into()) })?
+        else {
+            panic!("documents fetch answer");
+        };
+        Ok(commit)
+    }
+
+    fn push_documents(
+        &mut self,
+        remote: &[u8],
+        reference: &[u8],
+        commit: u64,
+        expected: Option<u64>,
+    ) -> Result<Pushed, Fault> {
+        let result = match self.call_raw(remote, api::Git::PushRef { reference: reference.into(), commit, expected }) {
+            Err(api::Error::Stale) => return Ok(Pushed::Rejected),
+            result => result.map_err(fault)?,
+        };
+        let api::Answer::Pushed(pushed) = result else {
+            panic!("documents push answer");
+        };
+        Ok(match pushed {
+            api::Pushed::Pushed => Pushed::Pushed,
+            api::Pushed::Rejected => Pushed::Rejected,
+        })
+    }
+
+    fn commit_documents(&mut self, parent: Option<u64>, tree: Tree, title: &[u8]) -> Option<u64> {
+        if let Some(parent) = parent {
+            return Some(self.commit_tree(parent, None, tree, title));
+        }
+        let files =
+            tree.into_iter().map(|(path, content)| api::File { path: path.into(), content: content.into() }).collect();
+        let mut forge = self.forge.borrow_mut();
+        let config = forge.config.clone();
+        domain::root_commit(&mut forge.domain, &config, files).ok()
+    }
+
     fn fetch_counts(&mut self, remote: &[u8]) -> Result<Option<u64>, Fault> {
         self.clone_default(remote)?;
         Ok(self.counts.tip(repository(remote)))

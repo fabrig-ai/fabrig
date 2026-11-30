@@ -102,6 +102,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
         let Some(row) = pending.pop() else { return rows.into_boxed() };
         if let Request::Io { owner, op, .. } = &row {
             let done = match op {
+                Op::Documents { .. } => unreachable!("not a documents fixture"),
                 Op::Fetch { .. } => Done::Fetched { commit: Commit::new([1; 32]) },
                 Op::Commit { title, body, at, .. } => {
                     assert_eq!(title.as_ref(), b"job 9");

@@ -171,13 +171,14 @@ fn assign(
             );
         }
     };
-    let checked = if !items.repositories.is_empty() && assignment.assignment.workspace.is_none() {
-        Err(&b"workstream"[..])
-    } else if crate::assignment::has_prefixes(&items) {
-        Err(b"prefixes require temper prepare".as_slice())
-    } else {
-        crate::assignment::check(&items, &env.limits)
-    };
+    let checked =
+        if (!items.repositories.is_empty() || items.documents.is_some()) && assignment.assignment.workspace.is_none() {
+            Err(&b"workstream"[..])
+        } else if crate::assignment::has_prefixes(&items) {
+            Err(b"prefixes require temper prepare".as_slice())
+        } else {
+            crate::assignment::check(&items, &env.limits)
+        };
     if let Err(why) = checked {
         let why = words(why, env.limits.host.detail_bytes);
         return refuse(
@@ -445,7 +446,8 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::FinishHook { .. }
         | Op::Commit { .. }
         | Op::Push { .. }
-        | Op::PushLeased { .. } => return,
+        | Op::PushLeased { .. }
+        | Op::Documents { .. } => return,
     };
     let Some(owner) = workspace::hold_owner(domain, hold) else { return };
     let Some(hosting) = domain.host.hosting(owner) else { return };
@@ -463,6 +465,9 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
             crate::push_admission::start(
                 domain, env, client, hold, repository, branch, expected, commit, admission, out,
             );
+        }
+        checkout::Request::TellDocuments { client, hold, outcome } => {
+            crate::push_admission::settled(domain, env, client, hold, *outcome, out);
         }
         checkout::Request::WithdrawAdmission { client } => crate::push_admission::withdraw(domain, client),
         checkout::Request::DependencyLanded { client, head } => {

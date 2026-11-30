@@ -34,6 +34,7 @@ extern crate alloc;
 
 mod boundary;
 mod cache;
+pub mod documents;
 mod domain;
 mod facts;
 pub mod git;

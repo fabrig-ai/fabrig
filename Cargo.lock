@@ -9150,6 +9150,8 @@ dependencies = [
  "smith-charter",
  "smith-domain-run",
  "smith-domain-session",
+ "smith-domain-tools",
+ "smith-domain-tools-fixtures",
  "smith-protocol-channel",
  "smith-protocol-translate",
  "smith-transcript",

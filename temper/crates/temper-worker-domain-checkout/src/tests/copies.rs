@@ -94,7 +94,7 @@ fn parking_a_changed_copy_saves_unchecked_under_its_lease() {
         end(&mut h, hold, Done::Succeeded),
         Request::Saved {
             client: CLIENT,
-            outcome: Outcome::Pushed { landings: Box::new([Landing::Landed { commit: NEXT }]) },
+            outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Landed { commit: NEXT }]) },
         }
     );
 }
@@ -106,7 +106,10 @@ fn an_unchanged_copy_parks_without_a_push() {
     h.one(Event::Save { hold, message: message() });
     assert_eq!(
         end(&mut h, hold, Done::Unchanged),
-        Request::Saved { client: CLIENT, outcome: Outcome::Pushed { landings: Box::new([Landing::Unchanged]) } }
+        Request::Saved {
+            client: CLIENT,
+            outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Unchanged]) }
+        }
     );
 }
 
@@ -129,7 +132,7 @@ fn to_offer(h: &mut Harness, hold: Token, op: Op, commit: Commit, way: Option<Bo
         end(h, hold, Done::Succeeded),
         Request::Pushed {
             client: CLIENT,
-            outcome: Outcome::Pushed { landings: Box::new([Landing::Landed { commit }]) },
+            outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Landed { commit }]) },
         }
     );
 }

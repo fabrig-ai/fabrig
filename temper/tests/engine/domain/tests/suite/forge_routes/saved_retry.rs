@@ -210,6 +210,7 @@ impl Workspace {
             }
         };
         let spec = checkout::Spec {
+            documents: None,
             rerun: None,
             key: run.workstream.to_be_bytes().into(),
             repositories: Box::new([checkout::Repository {
@@ -257,7 +258,7 @@ impl Workspace {
             checkout::Request::Saved { outcome, .. } | checkout::Request::Pushed { outcome, .. } => outcome,
             answer => panic!("write terminal: {answer:?}"),
         };
-        let checkout::Outcome::Pushed { landings } = outcome else { panic!("write admitted") };
+        let checkout::Outcome::Pushed { landings, .. } = outcome else { panic!("write admitted") };
         let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("file is pushed: {landings:?}") };
         let parts = if unfinished {
             engine::Parts {

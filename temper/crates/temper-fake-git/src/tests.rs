@@ -69,6 +69,7 @@ fn git_ids_and_counts_share_the_forge_codec() {
 }
 fn spawn(command: &Command) -> k::Spawn {
     let kind = match command {
+        Command::Documents(_) => panic!("documents use the typed fake boundary"),
         Command::CountObjects { .. } | Command::Repack { .. } => Some(temper_worker_domain_checkout::git::Kind::Pack),
         Command::ReadMessage { .. } => Some(temper_worker_domain_checkout::git::Kind::Message),
         Command::MergeBases { .. } | Command::BringsList { .. } => {

@@ -9,6 +9,7 @@ pub mod capped;
 mod component;
 pub mod contents;
 mod copies;
+pub mod documents;
 mod files;
 pub mod invocation;
 pub mod limits;

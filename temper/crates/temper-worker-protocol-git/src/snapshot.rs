@@ -33,6 +33,7 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Push { .. }
+        | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => false,
     }
 }
@@ -111,6 +112,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::SnapshotFetch { .. }
         | Command::SnapshotReachable { .. }
         | Command::SnapshotReset { .. }
+        | Command::Documents(_)
         | Command::Version
         | Command::Origin { .. }
         | Command::CountObjects { .. }
@@ -178,6 +180,7 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Push { .. }
+        | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => unreachable!("snapshot sequence belongs to a delivery"),
     }
 }

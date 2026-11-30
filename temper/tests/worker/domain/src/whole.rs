@@ -20,6 +20,7 @@ use temper_worker_domain::{
 use crate::protocol;
 
 pub mod close;
+pub mod documents;
 pub mod faults;
 pub mod head;
 pub mod jobs;
@@ -108,6 +109,12 @@ struct World {
     busy: Vec<(Token, Token)>,
     report: Report,
     opening: Option<Box<agent::Start>>,
+    documents: Option<bool>,
+    documents_admits: Vec<wire::Ask>,
+    documents_titles: Vec<Box<[u8]>>,
+    document_settlements: Vec<wire::Landing>,
+    document_tells: Vec<u64>,
+    document_reply: documents::Reply,
     parts: Vec<jig_domain_link::Part>,
     part_acks: Vec<u32>,
     turns: Vec<host::Turn>,
@@ -165,6 +172,12 @@ impl World {
             shutdown_notices: 0,
             busy: Vec::new(),
             opening: None,
+            documents: None,
+            documents_admits: Vec::new(),
+            documents_titles: Vec::new(),
+            document_settlements: Vec::new(),
+            document_tells: Vec::new(),
+            document_reply: documents::Reply::Keep,
             parts: Vec::new(),
             part_acks: Vec::new(),
             turns: Vec::new(),
@@ -239,14 +252,36 @@ impl World {
             Request::RedsAsk { owner, check, ask: wire::Ask::Reds } => {
                 self.owed.push_back(Event::RedsAsk { owner, check, bytes: b"reds".as_slice().into() });
             }
+            Request::AdmitAsk { client, cookie, ask } => {
+                assert_eq!(self.documents, Some(true));
+                let bytes: &[u8] = match ask {
+                    wire::Ask::Documents(outcome) => {
+                        self.document_settlements.push(outcome);
+                        b"tell documents"
+                    }
+                    ask @ wire::Ask::Admit { documents: Some(_), .. } => {
+                        self.documents_admits.push(ask);
+                        b"admit documents"
+                    }
+                    other => panic!("unexpected push ask: {other:?}"),
+                };
+                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes: bytes.into() });
+            }
+            Request::AdmitAnswer { client, cookie, bytes } => {
+                let answer = match &*bytes {
+                    b"admitted" => wire::Answer::Admitted,
+                    b"kept" => wire::Answer::Kept,
+                    b"unadmitted" => wire::Answer::Unadmitted { words: documents::UNADMITTED.into() },
+                    other => panic!("unexpected push answer: {other:?}"),
+                };
+                self.owed.push_back(Event::AdmitAnswer { client, cookie, answer: Some(answer) });
+            }
             Request::RedsAsk { .. } => panic!("this script only asks for inherited reds"),
             Request::ReadUsage { .. }
             | Request::ReadList { .. }
             | Request::CancelRead { .. }
             | Request::Source { .. }
             | Request::RedsAnswer { .. }
-            | Request::AdmitAsk { .. }
-            | Request::AdmitAnswer { .. }
             | Request::SourceFault => {
                 panic!("this fixture declares no program sources: {request:?}")
             }
@@ -337,13 +372,21 @@ impl World {
             }
             // The scripted engine has no inherited reds for these delivery checks.
             host::LinkUp::Ask { run, attempt, number, bytes } => {
-                assert_eq!(bytes.as_ref(), b"reds");
-                self.owed.push_back(Event::Link(host::LinkDown::Asked {
-                    run,
-                    attempt,
-                    number,
-                    answer: host::AskAnswer::Refused,
-                }));
+                let answer = if bytes.as_ref() == b"admit documents" {
+                    host::AskAnswer::Bytes(b"admitted".as_slice().into())
+                } else if bytes.as_ref() == b"tell documents" {
+                    self.document_tells.push(number);
+                    let reply: &[u8] = match self.document_reply {
+                        documents::Reply::LoseOnce if self.document_tells.len() == 1 => return,
+                        documents::Reply::Keep | documents::Reply::LoseOnce => b"kept",
+                        documents::Reply::Unadmitted => b"unadmitted",
+                    };
+                    host::AskAnswer::Bytes(reply.into())
+                } else {
+                    assert_eq!(bytes.as_ref(), b"reds");
+                    host::AskAnswer::Refused
+                };
+                self.owed.push_back(Event::Link(host::LinkDown::Asked { run, attempt, number, answer }));
             }
             host::LinkUp::Part { run, attempt, part } => {
                 assert_eq!((run, attempt), (self.run, self.attempt));
@@ -401,6 +444,11 @@ impl World {
                 assert_eq!(title.as_ref(), b"Delivery");
                 assert_eq!(body.as_ref(), b"Worker story");
             }
+        }
+        if let Op::Documents { operation, .. } = &op
+            && let temper_worker_domain::checkout::documents::Operation::Commit { title, .. } = operation.as_ref()
+        {
+            self.documents_titles.push(title.clone());
         }
         let push = matches!(op, Op::Push { .. });
         self.pushes += u32::from(push);
@@ -469,7 +517,14 @@ impl World {
                     observer.started(self.attempt);
                 }
                 assert_eq!(start.activation, self.attempt.raw());
-                assert_eq!(start.directories.len(), 1);
+                assert_eq!(start.directories.len(), 1 + usize::from(self.documents.is_some()));
+                if let Some(writable) = self.documents {
+                    let documents = &start.directories[1];
+                    assert_eq!(&*documents.name, b"documents");
+                    assert_eq!(documents.writable, writable);
+                    assert!(!documents.git && documents.conflicts.is_empty());
+                    assert!(documents.hooks.is_none() && documents.results.is_none());
+                }
                 assert_eq!(start.directories[0].name.as_ref(), b"app");
                 assert_eq!(start.workspace, Some(start.directories[0].root));
                 self.workspace = start.workspace;
@@ -484,8 +539,14 @@ impl World {
                 };
                 self.delivery_reply = Some(delivery.clone());
                 let agent::Delivery::Delivered(receipts) = delivery else { return true };
-                assert_eq!(receipts.receipts().len(), 1);
-                assert_eq!(receipts.receipts()[0].directory(), 0);
+                self.deliveries += 1;
+                if self.documents.is_none() {
+                    assert_eq!(receipts.receipts().len(), 1);
+                    assert_eq!(receipts.receipts()[0].directory(), 0);
+                }
+                let Some(receipt) = receipts.receipts().iter().find(|receipt| receipt.directory() == 0) else {
+                    return true; // A documents-only delivery has no repository receipt.
+                };
                 let landed = self.forge.branch(REMOTE, b"topic").expect("delivered branch");
                 let commit = translate::commit(landed).raw();
                 let width = if commit[20..] == [0; 12] { 20 } else { 32 };
@@ -500,12 +561,7 @@ impl World {
                 } else {
                     format!("pushed {encoded} to branch topic; your checkout stays detached, as expected")
                 };
-                assert_eq!(
-                    receipts.receipts()[0].text(),
-                    expected.as_bytes(),
-                    "the receipt identifies the pushed head"
-                );
-                self.deliveries += 1;
+                assert_eq!(receipt.text(), expected.as_bytes(), "the receipt identifies the pushed head");
             }
             agent::Down::Cancel => self.report.cancellations += 1,
             agent::Down::Drain { grace } => {

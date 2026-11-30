@@ -41,7 +41,9 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         git::set_directory(checkout, at, directory);
     }
     match &checked.command {
-        Command::Contents(_) | Command::TreeMerge(_) | Command::Copy(..) => Answer::local_failure(),
+        Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) | Command::Copy(..) => {
+            Answer::local_failure()
+        }
         Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
         Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
         Command::Project(step) => project(checkout, at, transport, step, &checked.message),

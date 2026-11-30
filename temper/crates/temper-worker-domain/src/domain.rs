@@ -448,7 +448,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         agent::fire(&mut domain.agent, &route::agent_env(env), &mut domain.agent_out);
     }
     crate::reds::fire(domain, env);
-    crate::push_admission::fire(domain, env);
+    crate::push_admission::fire(domain, env, out);
     host::fire_sources(&mut domain.host, &route::host_env(env), &mut domain.host_out);
     settle(domain, env, out);
     crate::stopping::fire(domain, env, out);

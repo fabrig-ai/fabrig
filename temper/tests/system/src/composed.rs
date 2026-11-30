@@ -2385,6 +2385,16 @@ fn signed_in_forge_party(words: &[u8], key: people::IdentityKey) -> parties::Par
 fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker::checkout::git::Op {
     use worker::checkout::git::Op;
     let remote = match &mut op {
+        Op::Documents { operation, .. } => {
+            use worker::checkout::documents::Operation;
+            match operation.as_mut() {
+                Operation::Prepare { remote, .. } | Operation::Push { remote, .. } | Operation::Tip { remote, .. } => {
+                    remote
+                }
+                Operation::Empty | Operation::Scan | Operation::Commit { .. } => return op,
+            }
+        }
+
         Op::Store { remote, .. }
         | Op::Clone { remote, .. }
         | Op::Fetch { remote, .. }

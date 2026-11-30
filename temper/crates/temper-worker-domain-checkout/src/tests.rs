@@ -38,7 +38,7 @@ fn merge_spec() -> Spec {
     let mut repo = repository(b"a", true);
     repo.start = Start::Merge { branch: bytes(b"main"), base: commit(7) };
     repo.expected = Some(commit(1));
-    Spec { rerun: None, key: bytes(b"merge"), repositories: Box::new([repo]) }
+    Spec { documents: None, rerun: None, key: bytes(b"merge"), repositories: Box::new([repo]) }
 }
 
 /// The domain, its environment and its output queue.
@@ -146,7 +146,9 @@ impl Harness {
         let (hold, mut op) = self.prepare(client, spec);
         for _ in 0..16_u32 {
             let done = match &op {
-                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => {
+                    panic!("not a checkout-owned operation")
+                }
                 Op::Look { .. } => Done::Looked { holds: false },
                 Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit: *commit },
                 Op::Fetch { at, .. } => Done::Fetched { commit: start_of(at) },
@@ -188,6 +190,7 @@ impl Harness {
                 | Request::DependencyLanded { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
+                | Request::TellDocuments { .. }
                 | Request::ResultsEnd { .. }
                 | Request::Held { .. }
                 | Request::Prepared { .. }
@@ -304,7 +307,7 @@ fn store_token(name: &[u8]) -> Token {
 }
 
 fn spec(key: &[u8], repositories: Box<[Repository]>) -> Spec {
-    Spec { rerun: None, key: bytes(key), repositories }
+    Spec { documents: None, rerun: None, key: bytes(key), repositories }
 }
 
 /// The workstream `key` with the writable `a` and the read-only `b`.
@@ -356,12 +359,13 @@ fn prepared(request: Request) -> Prepared {
 
 fn landings(request: Request) -> Box<[Landing]> {
     match request {
-        Request::Pushed { client: _, outcome: Outcome::Pushed { landings } }
-        | Request::Saved { client: _, outcome: Outcome::Pushed { landings } } => landings,
+        Request::Pushed { client: _, outcome: Outcome::Pushed { landings, .. } }
+        | Request::Saved { client: _, outcome: Outcome::Pushed { landings, .. } } => landings,
         other @ (Request::Results { .. }
         | Request::DependencyLanded { .. }
         | Request::AdmitPush { .. }
         | Request::WithdrawAdmission { .. }
+        | Request::TellDocuments { .. }
         | Request::ResultsEnd { .. }
         | Request::Held { .. }
         | Request::Prepared { .. }
@@ -384,6 +388,7 @@ fn refused(request: Request) -> Refusal {
         | Request::DependencyLanded { .. }
         | Request::AdmitPush { .. }
         | Request::WithdrawAdmission { .. }
+        | Request::TellDocuments { .. }
         | Request::ResultsEnd { .. }
         | Request::Held { .. }
         | Request::Prepared { .. }
@@ -400,7 +405,7 @@ fn refused(request: Request) -> Refusal {
 /// The workspace a held workspace's operations name.
 fn workspace_of(op: &Op) -> Token {
     match op {
-        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+        Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => panic!("not a checkout-owned operation"),
         Op::Store { .. } => panic!("a store has no workspace"),
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => *workspace,
         Op::Reds { at, .. }
@@ -1016,6 +1021,7 @@ fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
         Request::Pushed {
             client: Token::new(1),
             outcome: Outcome::Pushed {
+                documents: None,
                 landings: Box::new([Landing::Landed { commit: commit(11) }, Landing::Unchanged])
             },
         }
@@ -1301,7 +1307,9 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
     let mut seen = List::uncapped();
     for _ in 0..32_u32 {
         let done = match &op {
-            Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+            Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => {
+                panic!("not a checkout-owned operation")
+            }
             Op::Fetch { into: Into::Landing, .. } => Done::Fetched { commit: tip },
             Op::Counts { .. } => counts.clone(),
             Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit: *commit },
@@ -1337,6 +1345,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Request::DependencyLanded { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::TellDocuments { .. }
             | Request::ResultsEnd { .. }
             | Request::Held { .. }
             | Request::Prepared { .. }
@@ -1452,7 +1461,9 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
         let mut pointed = false;
         for op in &ops {
             match op {
-                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => {
+                    panic!("not a checkout-owned operation")
+                }
                 Op::Fetch { .. } => fetched = fetched.checked_add(1).expect("bounded prepare"),
                 Op::Point { into: Into::Landing, commit, .. } => {
                     assert_eq!(*commit, pin);
@@ -1498,7 +1509,9 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
         let mut pinned = false;
         for op in &ops {
             match op {
-                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => {
+                    panic!("not a checkout-owned operation")
+                }
                 Op::Fetch { into: Into::Landing, want: Want::Commit { commit: pin }, .. } => {
                     assert_eq!(*pin, commit(8));
                     pinned = true;
@@ -1660,7 +1673,9 @@ fn pin_count(ops: &List<Op>) -> usize {
     let mut fetched = false;
     for op in ops {
         match op {
-            Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+            Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => {
+                panic!("not a checkout-owned operation")
+            }
             Op::Fetch { into, .. } => {
                 if !fetched {
                     assert_eq!(*into, Into::Fetched, "start before pin");
@@ -1796,7 +1811,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     break;
                 }
                 let done = match op {
-                    Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+                    Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => panic!("not a checkout-owned operation"),
                     Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit },
                     Op::CheckOut { .. } | Op::Counts { .. } => Done::Succeeded,
                     Op::Message { .. } => panic!("this fixture has no commit messages"),
@@ -1975,7 +1990,10 @@ fn a_save_pushes_to_the_saved_work_branch_what_changed_since_the_start() {
     let end = h.one(Event::Done { owner: hold, done: Done::Unchanged });
     assert_eq!(
         end,
-        Request::Saved { client: Token::new(1), outcome: Outcome::Pushed { landings: Box::new([Landing::Unchanged]) } }
+        Request::Saved {
+            client: Token::new(1),
+            outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Unchanged]) }
+        }
     );
     h.one(Event::Save { hold, message: message() });
     let push = h.next(hold, Done::Committed { commit: commit(11) });
@@ -2228,7 +2246,7 @@ fn a_release_under_way_aborts_first_and_releases_once_settled() {
     let requests = h.step(Event::Done { owner: hold, done: Done::Succeeded });
     let landed = Box::new([Landing::Landed { commit: commit(11) }]);
     let expected = [
-        Request::Pushed { client: Token::new(2), outcome: Outcome::Pushed { landings: landed } },
+        Request::Pushed { client: Token::new(2), outcome: Outcome::Pushed { documents: None, landings: landed } },
         Request::Released { client: Token::new(2) },
     ];
     assert_eq!(requests.as_slice(), &expected);
@@ -2465,6 +2483,7 @@ fn merge_marker_refusal_preserves_second_parent_until_commit_and_verification_ad
         Request::Pushed {
             client: Token::new(1),
             outcome: Outcome::Pushed {
+                documents: None,
                 landings: Box::new([Landing::Conflicted { files: Box::new([bytes(b"src/a")]) }])
             }
         }
@@ -2483,7 +2502,7 @@ fn merge_marker_refusal_preserves_second_parent_until_commit_and_verification_ad
         landed,
         Request::Pushed {
             client: Token::new(1),
-            outcome: Outcome::Pushed { landings: Box::new([Landing::Landed { commit: commit(9) }]) }
+            outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Landed { commit: commit(9) }]) }
         }
     );
     let next = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
@@ -2526,7 +2545,7 @@ fn oversized_or_duplicate_terminal_paths_are_dropped_without_retention() {
         let hold = h.ready(1, merge_spec());
         h.one(Event::Push { way: None, hold, message: message() });
         let end = h.one(Event::Done { owner: hold, done: Done::Conflicted { files, cut: false } });
-        let Request::Pushed { outcome: Outcome::Pushed { landings }, .. } = end else { panic!("ended") };
+        let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = end else { panic!("ended") };
         let Landing::Explained { fault: Fault::Broken, .. } = &landings[0] else { panic!("broken terminal") };
     }
 }
@@ -2610,7 +2629,7 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
     assert_eq!(op.kind(), kind);
     match op {
         Op::Replay { .. } | Op::FinishHook { .. } => panic!("not a copy operation"),
-        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+        Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => panic!("not a checkout-owned operation"),
         Op::Fetch { account, .. }
         | Op::Counts { account, .. }
         | Op::Create { account, .. }
@@ -2738,7 +2757,7 @@ fn merged_spec(heads: &[Commit]) -> Spec {
     let mut repo = repository(b"a", true);
     repo.identity = 3;
     repo.start = Start::Merged { branch: bytes(b"main"), heads: heads.into() };
-    Spec { rerun: None, key: bytes(b"merged"), repositories: Box::new([repo]) }
+    Spec { documents: None, rerun: None, key: bytes(b"merged"), repositories: Box::new([repo]) }
 }
 
 /// Complete the fetches and clean checkout; the first ancestry query is in flight.
@@ -3533,7 +3552,9 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
         let mut ready = false;
         for _ in 0..16_u32 {
             let done = match &op {
-                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } => {
+                    panic!("not a checkout-owned operation")
+                }
                 Op::Store { .. } => panic!("exactly one Store per remote"),
                 Op::Fetch { at, .. } => Done::Fetched { commit: start_of(at) },
                 Op::Reds { .. }
@@ -3570,6 +3591,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Request::DependencyLanded { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
+                | Request::TellDocuments { .. }
                 | Request::ResultsEnd { .. }
                 | Request::Held { .. }
                 | Request::Prepared { .. }

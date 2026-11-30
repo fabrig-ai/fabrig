@@ -85,7 +85,9 @@ pub(super) fn pushed(
             return super::complete_push(holding, id, push, repository, landing, asked, env, out);
         }
         Done::ParentUnreachable { .. } => unreachable!("catch-up commits have no snapshot"),
-        Done::Results { .. }
+        Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
+        | Done::Results { .. }
         | Done::Paths { .. }
         | Done::Looked { .. }
         | Done::IsAncestor { .. }
@@ -106,7 +108,9 @@ pub(super) fn pushed(
             let commit = match done {
                 Done::Committed { commit } => commit,
                 Done::Unchanged => head,
-                Done::Results { .. }
+                Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
+                | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
@@ -133,7 +137,9 @@ pub(super) fn pushed(
         Step::KeepWork | Step::KeepMerge => {
             match done {
                 Done::Committed { .. } => {}
-                Done::Results { .. }
+                Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
+                | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
@@ -160,7 +166,9 @@ pub(super) fn pushed(
         Step::Fetch => {
             match done {
                 Done::Fetched { commit } => super::tips_mut(holding, repository).landing = Some(commit),
-                Done::Results { .. }
+                Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
+                | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
@@ -188,7 +196,9 @@ pub(super) fn pushed(
                 tips.merging = tips.landing;
                 Step::Merge
             }
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
@@ -210,7 +220,9 @@ pub(super) fn pushed(
         Step::Merge => {
             match done {
                 Done::Merged => {}
-                Done::Results { .. }
+                Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
+                | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
@@ -238,7 +250,9 @@ pub(super) fn pushed(
                     tips.head = commit;
                     tips.merging = None;
                 }
-                Done::Results { .. }
+                Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
+                | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }

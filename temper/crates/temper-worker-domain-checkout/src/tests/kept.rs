@@ -6,8 +6,10 @@ use crate::git::{Kept, KeptState};
 fn marked() -> (Harness, Token, Kept) {
     let mut h = Harness::new(LIMITS);
     h.observe_marks = true;
-    let (hold, mut op) =
-        h.prepare(1, Spec { rerun: None, key: bytes(b"run"), repositories: Box::new([repository(b"a", true)]) });
+    let (hold, mut op) = h.prepare(
+        1,
+        Spec { documents: None, rerun: None, key: bytes(b"run"), repositories: Box::new([repository(b"a", true)]) },
+    );
     for _ in 0..32_u32 {
         if let Op::Keep { mark: Some(mark), .. } = op {
             return (h, hold, mark);
@@ -78,6 +80,7 @@ fn a_held_mark_tracks_the_second_repository_without_rewriting_unchanged_tips() {
     let hold = h.ready(
         1,
         Spec {
+            documents: None,
             rerun: None,
             key: bytes(b"run"),
             repositories: Box::new([repository(b"a", true), repository(b"b", true)]),
@@ -157,7 +160,10 @@ fn a_cut_does_not_start_git_queued_behind_a_held_mark() {
     assert_eq!(h.one(Event::Cut { hold }), Request::Cancel { owner: hold });
     assert_eq!(
         h.one(Event::Done { owner: hold, done: Done::Failed { fault: Fault::Cancelled } }),
-        Request::Saved { client: Token::new(1), outcome: Outcome::Pushed { landings: Box::new([Landing::Aborted]) } }
+        Request::Saved {
+            client: Token::new(1),
+            outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Aborted]) }
+        }
     );
     let Op::Keep { mark: None, .. } = io(h.one(Event::Release { hold }), hold) else { panic!("remove held mark") };
     assert_eq!(h.one(Event::Done { owner: hold, done: Done::Succeeded }), Request::Released { client: Token::new(1) });
@@ -170,7 +176,8 @@ fn holds_without_saved_work_write_no_mark() {
         h.observe_marks = true;
         let mut repo = repository(b"a", writable);
         repo.save = None;
-        let hold = h.ready(1, Spec { rerun: None, key: bytes(b"job"), repositories: Box::new([repo]) });
+        let hold =
+            h.ready(1, Spec { documents: None, rerun: None, key: bytes(b"job"), repositories: Box::new([repo]) });
         for fact in h.facts().as_slice() {
             if let Fact::Started { op: Kind::Keep, .. } = fact {
                 panic!("no saved-work destination")
