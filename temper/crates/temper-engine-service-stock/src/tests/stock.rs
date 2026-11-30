@@ -1794,8 +1794,9 @@ fn the_coders_words_preserve_both_sides_in_repairs_and_resolutions() {
 #[expect(clippy::too_many_lines, reason = "each setting kind is checked against its admission bounds")]
 fn kinds_are_declared_with_their_bounds() {
     const CONNECTOR: u16 = 5;
-    // Two list lengths, twenty 127-byte items and six 553-byte path sets.
-    const CLASSES_BYTES: u32 = 8 + 20 * 127 + 6 * 553;
+    // Two list lengths, twenty 128-byte items (each with an act option tag),
+    // one extra byte for the Repair tag in the largest table, and six 553-byte path sets.
+    const CLASSES_BYTES: u32 = 8 + 20 * 128 + 1 + 6 * 553;
     use jig_domain_core::settings::{Kind, KindScope};
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
