@@ -93,21 +93,28 @@ impl Domain {
     }
 
     /// A duplicate outcome belongs only to the same attempt and its last admission.
-    fn documents_were_told(&self, name: &Name, sender: Sender, outcome: &CopyLanding) -> bool {
+    fn documents_were_told(&self, name: &Name, sender: Sender, outcome: &CopyLanding, repeated_ask: bool) -> bool {
         let Sender::Attempt { task, .. } = sender else { return false };
         let Some(entry) = self.documents_write(name, sender) else { return false };
+        let Operation::Push { after, .. } = entry.operation else { return false };
         match (&entry.state, outcome) {
-            (WriteState::Confirmed, CopyLanding::Landed { commit }) => {
-                let Operation::Push { after, .. } = entry.operation else {
-                    unreachable!("the documents entry is a push")
-                };
-                after == *commit
-            }
+            (WriteState::Confirmed, CopyLanding::Landed { commit }) => after == *commit,
+            (WriteState::Refused, CopyLanding::Moved) if repeated_ask => true,
             (WriteState::Refused, CopyLanding::Moved)
-            | (WriteState::Uncertain, CopyLanding::Explained(_) | CopyLanding::Failed) => {
+            | (
+                WriteState::Sent | WriteState::Refused | WriteState::Confirmed,
+                CopyLanding::Explained(_) | CopyLanding::Failed,
+            ) => {
                 if let Some(row) = self.documents.get(&task)
                     && let Some(saved) = &row.saved
                 {
+                    if repeated_ask
+                        && entry.state == WriteState::Confirmed
+                        && let CopyLanding::Landed { commit } = saved.outcome
+                    {
+                        // A fresh read can supersede the failure in the save record.
+                        return commit == after;
+                    }
                     &saved.outcome == outcome
                 } else {
                     false
@@ -121,7 +128,7 @@ impl Domain {
         self.documents.get(&task)?.head
     }
 
-    /// Confirm a reported push or retain its uncertainty for full-ref readback.
+    /// Confirm a reported push or schedule its full-ref readback.
     pub fn tell_documents_push(
         &mut self,
         at: Wall,
@@ -133,7 +140,7 @@ impl Domain {
         let Sender::Attempt { task, .. } = sender else { return Err(NO_PUSH) };
         let Some(entry) = self.documents_write(name, sender) else { return Err(NO_PUSH) };
         if entry.state != WriteState::Admitted {
-            return if self.documents_were_told(name, sender, &outcome) { Ok(()) } else { Err(NO_PUSH) };
+            return if self.documents_were_told(name, sender, &outcome, true) { Ok(()) } else { Err(NO_PUSH) };
         }
         let Operation::Push { before, after } = entry.operation else { unreachable!("the documents entry is a push") };
         let (state, head) = match &outcome {
@@ -142,7 +149,7 @@ impl Domain {
             }
             CopyLanding::Landed { .. } => return Err(b"the landed commit is not the admitted documents push"),
             CopyLanding::Moved => (WriteState::Refused, None),
-            CopyLanding::Explained(_) | CopyLanding::Failed => (WriteState::Uncertain, None),
+            CopyLanding::Explained(_) | CopyLanding::Failed => (WriteState::Sent, None),
             CopyLanding::Unchanged | CopyLanding::Conflicted { .. } | CopyLanding::Refused => return Err(NO_PUSH),
         };
         let order = entry.order;
@@ -160,6 +167,9 @@ impl Domain {
             row.head = Some(commit);
         }
         save(row, out);
+        if state == WriteState::Sent {
+            super::readback::finished(self, name, order, false);
+        }
         Ok(())
     }
 
@@ -174,7 +184,7 @@ impl Domain {
     ) {
         let Sender::Attempt { task, .. } = sender else { return };
         let absent_unchanged = outcome == CopyLanding::Unchanged && !self.documents.contains_key(&task);
-        if !(absent_unchanged || self.documents_were_told(name, sender, &outcome)) {
+        if !(absent_unchanged || self.documents_were_told(name, sender, &outcome, false)) {
             keep_save(self, name, task, at, outcome.clone(), None, out);
         }
         let Some(why) = failure_words(&outcome) else { return };
@@ -196,6 +206,44 @@ impl Domain {
         ]);
         super::super::copy_repair::news(self, task, Class::Kept, &words, out);
     }
+}
+
+pub(super) fn settle_readback(
+    d: &mut Domain,
+    name: &Name,
+    order: u64,
+    at: Wall,
+    state: WriteState,
+    out: &mut Queue<Request>,
+) -> bool {
+    let Some(written) = d.write_entry(name, order) else { return false };
+    let Sender::Attempt { task, .. } = written.sender else { return false };
+    let Operation::Push { before, after } = written.operation else {
+        return false;
+    };
+    // A later save at the same lease can already have moved the record.
+    // A late readback confirms this entry but cannot move the head back.
+    let head = if state == WriteState::Confirmed && d.documents_head(task) == before {
+        if !keep_save(d, name, task, at, CopyLanding::Landed { commit: after }, Some(after), out) {
+            return false;
+        }
+        Some(after)
+    } else {
+        None
+    };
+    let row = d.writes.get_mut(name).expect("documents readback found its record");
+    for entry in &mut row.entries {
+        if entry.order == order {
+            // Keep the end for the attempt's repeated ask, as for a told end.
+            entry.state = state;
+            break;
+        }
+    }
+    if let Some(head) = head {
+        row.head = Some(head);
+    }
+    save(row, out);
+    true
 }
 
 fn keep_save(
@@ -254,9 +302,8 @@ fn failure_words(outcome: &CopyLanding) -> Option<&[u8]> {
 }
 
 pub(in crate::domain) fn erase(d: &mut Domain, work: u64, out: &mut Queue<Request>) -> bool {
-    if d.documents.remove(&work).is_none() {
-        return false;
-    }
+    let Some(row) = d.documents.remove(&work) else { return false };
+    super::remove(d, &crate::tiers::name(row.repository, &row.reference), out);
     out.push(Request::Erase { key: Key::Documents { work } });
     true
 }

@@ -681,10 +681,12 @@ impl Domain {
             for entry in &row.entries {
                 if entry.sender == sender && entry.state.unsettled() {
                     let documents_ref = documents::is_ref(name);
-                    if !documents_ref {
-                        work.push((name.clone(), entry.order)).expect("uncapped readbacks");
-                    }
-                    if (lost || documents_ref) && entry.state != WriteState::Uncertain && changed.last() != Some(name) {
+                    work.push((name.clone(), entry.order)).expect("uncapped readbacks");
+                    if (lost || documents_ref)
+                        && entry.state != WriteState::Uncertain
+                        && !(documents_ref && entry.state == WriteState::Sent)
+                        && changed.last() != Some(name)
+                    {
                         changed.push(name.clone()).expect("one change per record");
                     }
                 }
@@ -692,8 +694,12 @@ impl Domain {
         }
         for name in changed.into_boxed() {
             let row = self.writes.get_mut(&name).expect("selected write record");
+            let documents_ref = documents::is_ref(&name);
             for entry in &mut row.entries {
-                if entry.sender == sender && entry.state.unsettled() {
+                if entry.sender == sender
+                    && entry.state.unsettled()
+                    && !(documents_ref && entry.state == WriteState::Sent)
+                {
                     entry.state = WriteState::Uncertain;
                 }
             }

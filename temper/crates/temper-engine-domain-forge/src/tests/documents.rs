@@ -1,5 +1,8 @@
-//! The documents entry and record agree at the worker's terminal (documents/README.md, 4).
+//! Documents push settlement (temper/docs/design/domain/documents/README.md, 4).
+use super::temper_revision::World;
 use super::*;
+use skein_fake_forge_domain::{api as raw, commit_count};
+use skein_forge::api::{Commit, Error, Read};
 
 const WORK: u64 = 7;
 const ATTEMPT: u64 = 2;
@@ -56,8 +59,8 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
 fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
     for (outcome, state) in [
         (CopyLanding::Moved, WriteState::Refused),
-        (explained(), WriteState::Uncertain),
-        (CopyLanding::Failed, WriteState::Uncertain),
+        (explained(), WriteState::Sent),
+        (CopyLanding::Failed, WriteState::Sent),
     ] {
         let mut d = domain();
         let name = reference();
@@ -70,6 +73,7 @@ fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
         assert_eq!(row.head, None);
         assert_eq!(row.saved, Some(CopySave { at, outcome }));
         assert!(!d.documents_push_waiting(&name, SENDER));
+        assert_eq!(d.inspection_write_readback(&name, 1), state == WriteState::Sent);
     }
     let mut d = domain();
     let name = reference();
@@ -77,8 +81,215 @@ fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
     d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, &mut out).unwrap();
     d.finished(WORK, ATTEMPT, true, &mut out);
     assert_eq!(d.nearest_write(&name).unwrap().state, WriteState::Uncertain);
-    assert!(!d.inspection_write_readback(&name, 1), "never read the full ref as a branch");
+    assert!(d.inspection_write_readback(&name, 1));
     assert!(d.documents(WORK).is_none());
+}
+
+#[expect(clippy::disallowed_types, reason = "the shared fake forge fixture takes its initial files as a Vec")]
+fn world() -> World {
+    const SEED: u64 = 1;
+    let mut w = World::new(SEED, Vec::new());
+    w.restart_rows(&[]);
+    w.settle();
+    w
+}
+
+fn ref_read() -> Read {
+    Read::Ref { name: REFERENCE.into() }
+}
+
+fn push_ref(w: &mut World, commit: Commit, expected: Option<Commit>) {
+    let expected = match expected {
+        Some(commit) => Some(commit_count(&commit).unwrap()),
+        None => None,
+    };
+    let git = raw::Git::PushRef { reference: REFERENCE.into(), commit: commit_count(&commit).unwrap(), expected };
+    assert_eq!(w.call(raw::Op::Git(git)), Ok(raw::Answer::Pushed(raw::Pushed::Pushed)));
+}
+
+fn take_read(w: &mut World, expected: &Read) -> Token {
+    w.tick(Duration::ZERO);
+    let Some((call, repository, read)) = w.next() else { panic!("documents readback owed: {expected:?}") };
+    assert_eq!(repository, REPO);
+    assert_eq!(&read, expected);
+    call
+}
+
+fn read(w: &mut World, expected: &Read) {
+    let call = take_read(w, expected);
+    let result = w.answer_for(REPO, expected);
+    w.answer(call, result);
+}
+
+fn read_back(w: &mut World, tip: Option<Commit>, pushed: Commit) {
+    read(w, &ref_read());
+    if let Some(tip) = tip
+        && tip != pushed
+    {
+        read(w, &Read::Commits { before: tip, after: pushed, page: 1 });
+    }
+}
+
+fn admit(w: &mut World, before: Option<Commit>, after: Commit) {
+    w.d.admit_documents_push(&LIMITS, &reference(), before, after, SENDER, &mut Queue::uncapped()).unwrap();
+}
+
+fn tell(w: &mut World, outcome: CopyLanding, out: &mut Queue<Request>) {
+    w.d.tell_documents_push(env().wall, &reference(), SENDER, outcome, out).unwrap();
+}
+
+fn repeated(w: &mut World, outcome: CopyLanding) {
+    let mut out = Queue::uncapped();
+    tell(w, outcome, &mut out);
+    assert!(out.is_empty(), "a duplicate end decides nothing");
+}
+
+fn landed(w: &World, commit: Commit) {
+    let row = w.d.documents(WORK).unwrap();
+    assert_eq!(row.head, Some(commit));
+    assert_eq!(row.saved, Some(CopySave { at: env().wall, outcome: CopyLanding::Landed { commit } }));
+    assert_eq!(w.d.nearest_write(&reference()).unwrap().state, WriteState::Confirmed);
+}
+
+fn restart(w: &mut World, out: &Queue<Request>) {
+    let mut rows = skein_lib::List::with_capacity(out.len());
+    for request in out {
+        if let Request::Save { record: record @ (Stored::Writes(_) | Stored::Documents(_)), .. } = request {
+            rows.push(record.clone()).unwrap();
+        }
+    }
+    w.restart_rows(rows.as_slice());
+    w.tick(Duration::ZERO);
+}
+
+const DRAFT: &[u8] = b"draft.md";
+
+#[test]
+fn told_documents_failures_confirm_the_commit_beneath_the_ref_tip() {
+    for outcome in [CopyLanding::Failed, explained()] {
+        let mut w = world();
+        let commit = w.advance(DRAFT, b"saved");
+        admit(&mut w, None, commit);
+        let tip = w.advance(DRAFT, b"another edit");
+        push_ref(&mut w, tip, None);
+        tell(&mut w, outcome.clone(), &mut Queue::uncapped());
+        w.tick(Duration::ZERO);
+        read_back(&mut w, Some(tip), commit);
+        landed(&w, commit);
+        repeated(&mut w, outcome);
+    }
+}
+
+fn first_save(w: &mut World) -> Commit {
+    let head = w.advance(DRAFT, b"first save");
+    admit(w, None, head);
+    push_ref(w, head, None);
+    tell(w, CopyLanding::Landed { commit: head }, &mut Queue::uncapped());
+    head
+}
+
+fn told_refusal(w: &mut World, before: Option<Commit>, tip: Option<Commit>, lost: bool, outcome: CopyLanding) {
+    let commit = w.advance(DRAFT, b"next save");
+    admit(w, before, commit);
+    let mut saved = Queue::uncapped();
+    tell(w, outcome.clone(), &mut saved);
+    w.d.finished(WORK, ATTEMPT, lost, &mut saved);
+    assert_eq!(w.d.nearest_write(&reference()).unwrap().state, WriteState::Sent);
+    restart(w, &saved);
+    assert_eq!(w.d.nearest_write(&reference()).unwrap().state, WriteState::Sent);
+    read_back(w, tip, commit);
+    assert_eq!(w.d.nearest_write(&reference()).unwrap().state, WriteState::Refused);
+    let row = w.d.documents(WORK).unwrap();
+    assert_eq!(row.head, before);
+    assert_eq!(row.saved, Some(CopySave { at: env().wall, outcome: outcome.clone() }));
+    repeated(w, outcome);
+}
+
+#[test]
+fn a_told_first_save_refuses_a_missing_ref_after_restart() {
+    told_refusal(&mut world(), None, None, true, explained());
+}
+
+#[test]
+fn a_told_documents_failure_refuses_a_tip_without_its_commit() {
+    let mut w = world();
+    let elsewhere = w.tip();
+    let head = first_save(&mut w);
+    push_ref(&mut w, elsewhere, Some(head));
+    told_refusal(&mut w, Some(head), Some(elsewhere), false, CopyLanding::Failed);
+}
+
+fn lost_before_restart(w: &mut World, before: Option<Commit>, commit: Commit) {
+    admit(w, before, commit);
+    let mut ending = Queue::uncapped();
+    if let Some(record) = w.d.documents(WORK) {
+        ending.push(Request::Save { record: Stored::Documents(record.clone()), read_afresh: None, release: None });
+    }
+    w.d.finished(WORK, ATTEMPT, true, &mut ending);
+    restart(w, &ending);
+}
+
+fn loose_lease_refused(w: &mut World, leased: Option<Commit>, elsewhere: Commit) {
+    let saved = w.d.documents(WORK).cloned();
+    let commit = w.advance(DRAFT, b"might land");
+    lost_before_restart(w, leased, commit);
+    read_back(w, leased, commit);
+    let write = w.d.nearest_write(&reference()).unwrap();
+    assert_eq!(write.state, WriteState::Uncertain);
+    assert_eq!(w.d.documents(WORK), saved.as_ref());
+    assert!(w.d.inspection_write_readback(&reference(), write.order));
+    w.settle(); // Finish the home's other reads from catch-up.
+
+    push_ref(w, elsewhere, leased);
+    w.tick(LIMITS.client.poll);
+    read_back(w, Some(elsewhere), commit);
+    assert_eq!(w.d.nearest_write(&reference()).unwrap().state, WriteState::Refused);
+    assert_eq!(w.d.documents(WORK), saved.as_ref());
+}
+
+#[test]
+fn a_lost_first_save_waits_for_a_tip_before_refusing() {
+    let mut w = world();
+    let elsewhere = w.tip();
+    loose_lease_refused(&mut w, None, elsewhere);
+}
+
+#[test]
+fn a_lost_documents_save_waits_at_its_leased_head() {
+    let mut w = world();
+    let elsewhere = w.tip();
+    let head = first_save(&mut w);
+    loose_lease_refused(&mut w, Some(head), elsewhere);
+}
+
+#[test]
+fn a_lost_documents_push_is_confirmed_beneath_the_ref_tip() {
+    let mut w = world();
+    let commit = w.advance(DRAFT, b"might land");
+    lost_before_restart(&mut w, None, commit);
+    let tip = w.advance(DRAFT, b"another edit");
+    push_ref(&mut w, tip, None);
+    read_back(&mut w, Some(tip), commit);
+    landed(&w, commit);
+}
+
+#[test]
+fn a_failed_documents_read_leaves_the_entry_and_retries_the_ref() {
+    let mut w = world();
+    let commit = w.advance(DRAFT, b"saved");
+    admit(&mut w, None, commit);
+    push_ref(&mut w, commit, None);
+    tell(&mut w, CopyLanding::Failed, &mut Queue::uncapped());
+    let expected = w.d.documents(WORK).cloned();
+    w.tick(Duration::ZERO);
+    let call = take_read(&mut w, &ref_read());
+    w.answer(call, Err(Error::Forbidden));
+    assert_eq!(w.d.nearest_write(&reference()).unwrap().state, WriteState::Sent);
+    assert_eq!(w.d.documents(WORK), expected.as_ref());
+    assert!(w.next().is_none(), "failed reads back off");
+    w.tick(LIMITS.client.poll);
+    read(&mut w, &ref_read());
+    landed(&w, commit);
 }
 
 #[test]

@@ -71,7 +71,7 @@ fn waiting_for_writer(d: &Domain, name: &Name, order: u64) -> bool {
 
 fn terminal(check: Check) -> bool {
     match check {
-        Check::Branch { .. }
+        Check::Tip { .. }
         | Check::Contains { then: Then::Writer { mode: WriterRead::Answered | WriterRead::Lost, .. }, .. } => true,
         Check::Contains { .. } | Check::Pull | Check::Order { .. } | Check::PreviousCompare { .. } => false,
     }
@@ -196,8 +196,8 @@ pub(super) fn progress(
     if super::super::known_head(d, name) != head {
         match mode {
             WriterRead::Observed => {}
-            WriterRead::Answered => schedule(d, name, order, Check::Branch { lost: false }),
-            WriterRead::Lost => schedule(d, name, order, Check::Branch { lost: true }),
+            WriterRead::Answered => schedule(d, name, order, Check::Tip { lost: false }),
+            WriterRead::Lost => schedule(d, name, order, Check::Tip { lost: true }),
         }
         return;
     }
