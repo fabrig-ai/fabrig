@@ -270,7 +270,7 @@ fn closer(world: &World) -> u64 {
 }
 
 fn close_step(world: &mut World, task: u64, result: TaskResult) -> Reply {
-    jig_tasks_world::step(world, task, t::ProcedureDecision::new(t::ProcedureEnd::Result(result)))
+    jig_tasks_world::step(world, task, t::ProcedureDecision::new(t::StepEnd::Result(result)))
 }
 
 fn words(text: &[u8]) -> TaskResult {
