@@ -5176,7 +5176,7 @@ fn changes_origin(
     if goal { (Some(from), None) } else { (None, Some(from)) }
 }
 
-fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
+pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
     use temper_client_protocol_wire::v1 as v;
     let mut queues = List::with_capacity(1);
     let mut changes = List::with_capacity(3);
@@ -5962,7 +5962,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                 }
                 .into(),
                 milestone: None,
-                ended: if name == "home-away-one" || (name == "home-away-overturned" && task == 101) {
+                ended: if name == "home-away-one" || (name == "home-away-overturned" && task == 103) {
                     Some(w::DecidedEnd { at: now - 292 * 60_000_000_000, done: true })
                 } else {
                     None
