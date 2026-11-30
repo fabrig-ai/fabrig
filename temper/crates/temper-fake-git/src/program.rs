@@ -6,7 +6,10 @@ use skein_io::kernel::{self as k, Complete, Done, Exit, Fd, Op, OpenHow, Submit}
 use skein_lib::{Queue, Time, Token, Wall};
 use skein_shell::Host;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use temper_worker_protocol_git::invocation::{Command, CopyCommand};
+use temper_worker_protocol_git::{
+    documents::Step as Documents,
+    invocation::{Command, CopyCommand},
+};
 
 #[derive(Debug)]
 enum Job {
@@ -105,13 +108,19 @@ impl<T: Transport> Git<T> {
                 checked.command,
                 Command::CommitTree { .. }
                     | Command::Project(temper_worker_protocol_git::invocation::Project::Make { .. })
+                    | Command::Documents(
+                        Documents::Hash { .. }
+                            | Documents::Tree { .. }
+                            | Documents::Blobs { .. }
+                            | Documents::Commit { .. }
+                    )
             ) {
                 jobs.push_back(Job::Input(*pipes.get(&0).expect("git stdin")));
             }
             match &checked.command {
                 Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
-                Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => {
+                Command::Contents(_) | Command::TreeMerge(_) => {
                     unreachable!("not admitted by fake git")
                 }
                 Command::Version
@@ -123,6 +132,7 @@ impl<T: Transport> Git<T> {
                     jobs.push_back(Job::Scan(path(&checked.root, directory)));
                 }
                 Command::Reds(_)
+                | Command::Documents(_)
                 | Command::Format
                 | Command::Remote { .. }
                 | Command::UpdateRef { .. }
@@ -212,7 +222,7 @@ impl<T: Transport> Git<T> {
         match &checked.command {
             Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
             Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
-            Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => {
+            Command::Contents(_) | Command::TreeMerge(_) => {
                 unreachable!("not admitted by fake git")
             }
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
@@ -243,7 +253,8 @@ impl<T: Transport> Git<T> {
             Command::UpdateRef { .. }
             | Command::Fetch { .. }
             | Command::FetchCounts { .. }
-            | Command::UpdateCounts { .. } => name == b"objects" || name == b"refs",
+            | Command::UpdateCounts { .. }
+            | Command::Documents(Documents::Fetch { .. }) => name == b"objects" || name == b"refs",
             Command::DeleteCounts => name == b"refs",
             Command::SnapshotReachable { .. } => name == b"temper-delivery-heads",
             Command::SnapshotFetch { .. } => name == b"objects" || name == b"temper-delivery-heads",
@@ -257,6 +268,15 @@ impl<T: Transport> Git<T> {
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
             | Command::Project(_)
+            | Command::Documents(
+                Documents::Ancestor { .. }
+                | Documents::Hash { .. }
+                | Documents::Tree { .. }
+                | Documents::Commit { .. }
+                | Documents::List { .. }
+                | Documents::Blobs { .. }
+                | Documents::Push { .. },
+            )
             | Command::Push { .. } => name == b"objects",
         }
     }
@@ -552,8 +572,13 @@ impl<T: Transport> Git<T> {
         let remote = crate::check::remote(&checked.command)
             .map(<[u8]>::to_vec)
             .or_else(|| {
+                let directory = checked.git_dir.as_deref().unwrap_or(&checked.at);
+                let work_metadata = path(&checked.at, b".git");
+                let metadata = if checked.git_dir.is_some() || self.bare { directory } else { &work_metadata };
+                let bare = self.bare || checked.git_dir.as_deref() == Some(checked.at.as_ref());
                 self.files
-                    .get(&path(checked.git_dir.as_deref().unwrap_or(&path(&checked.at, b".git")), b"temper-remote"))
+                    .get(&path(metadata, b"temper-remote"))
+                    .or_else(|| if bare { self.files.get(&path(metadata, b"remote")) } else { None })
                     .cloned()
             })
             .unwrap_or_default();

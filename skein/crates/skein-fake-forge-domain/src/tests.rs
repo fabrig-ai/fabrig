@@ -1545,7 +1545,7 @@ fn ci_follows_the_message_only_when_its_cue_is_chosen() {
         let commit = crate::commit_tree(
             &mut h.domain,
             &h.env.limits,
-            FIRST,
+            Some(FIRST),
             None,
             Box::new([File { path: copy_of(b"ci"), content: copy_of(b"red FAIL") }]),
             message,

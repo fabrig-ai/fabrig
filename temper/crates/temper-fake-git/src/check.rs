@@ -5,6 +5,7 @@ use skein_lib::{Secret, base64};
 use std::collections::BTreeMap;
 use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::{
+    documents::Step as Documents,
     invocation::{self, Command, CopyCommand, Source},
     reds::CheckCommand,
 };
@@ -96,7 +97,8 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Add
             | Command::DiffIndex { .. }
             | Command::WriteTree
-            | Command::CommitTree { .. } => {}
+            | Command::CommitTree { .. }
+            | Command::Documents(Documents::Commit { .. }) => {}
             Command::UpdateIndex { .. }
             | Command::Reds(_)
             | Command::Origin { .. }
@@ -119,7 +121,15 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
-            | Command::Documents(_)
+            | Command::Documents(
+                Documents::Fetch { .. }
+                | Documents::Ancestor { .. }
+                | Documents::List { .. }
+                | Documents::Blobs { .. }
+                | Documents::Hash { .. }
+                | Documents::Tree { .. }
+                | Documents::Push { .. },
+            )
             | Command::Contents(_)
             | Command::TreeMerge(_)
             | Command::DiffPaths { .. }
@@ -140,8 +150,14 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
     } else {
         None
     };
-    if matches!(command, Command::Add | Command::DiffIndex { .. } | Command::WriteTree | Command::CommitTree { .. })
-        && author.is_none()
+    if matches!(
+        command,
+        Command::Add
+            | Command::DiffIndex { .. }
+            | Command::WriteTree
+            | Command::CommitTree { .. }
+            | Command::Documents(Documents::Commit { .. })
+    ) && author.is_none()
     {
         return Err(Refusal::Broken("commit author"));
     }
@@ -251,7 +267,8 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::Fetch { remote, .. }
         | Command::FetchCounts { remote, .. }
         | Command::Create { remote, .. }
-        | Command::Push { remote, .. } => Some(remote),
+        | Command::Push { remote, .. }
+        | Command::Documents(Documents::Fetch { remote, .. } | Documents::Push { remote, .. }) => Some(remote),
         Command::Copy(..)
         | Command::Reds(_)
         | Command::SnapshotHead
@@ -271,7 +288,14 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
-        | Command::Documents(_)
+        | Command::Documents(
+            Documents::Ancestor { .. }
+            | Documents::List { .. }
+            | Documents::Blobs { .. }
+            | Documents::Hash { .. }
+            | Documents::Tree { .. }
+            | Documents::Commit { .. },
+        )
         | Command::Contents(_)
         | Command::TreeMerge(_)
         | Command::Unmerged
@@ -314,7 +338,9 @@ fn parse_directories(mut args: &[&[u8]]) -> Option<Directories> {
         words.extend([b"-c".as_slice(), b"remote.origin.promisor=true"]);
     }
     words.extend_from_slice(args);
-    Some((parse(&words)?, git_dir, work_tree))
+    let bare = git_dir.is_some() && work_tree.is_none();
+    let command = if bare { parse_documents(&words).or_else(|| parse(&words)) } else { parse(&words) };
+    Some((command?, git_dir, work_tree))
 }
 fn parse(args: &[&[u8]]) -> Option<Command> {
     use invocation::Project;
@@ -547,6 +573,67 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
         _ => return None,
     })
 }
+fn parse_documents(args: &[&[u8]]) -> Option<Command> {
+    Some(match args {
+        [
+            b"fetch",
+            b"--porcelain",
+            b"--verbose",
+            b"--no-filter",
+            b"--no-tags",
+            b"--no-write-fetch-head",
+            b"--no-recurse-submodules",
+            b"--",
+            remote,
+            spec,
+        ] => {
+            let (reference, target) = refspec(spec.strip_prefix(b"+")?)?;
+            let token = target.strip_prefix(b"refs/temper/")?.strip_suffix(b"/documents")?;
+            let workspace = skein_lib::Token::new(std::str::from_utf8(token).ok()?.parse().ok()?);
+            Command::Documents(Documents::Fetch {
+                workspace,
+                remote: (*remote).into(),
+                reference: full_ref(reference)?.into(),
+            })
+        }
+        [b"hash-object", b"-w", b"--stdin"] => Command::Documents(Documents::Hash { index: 0, tree: Box::new([]) }),
+        [b"mktree", b"-z"] => Command::Documents(Documents::Tree { input: Box::new([]) }),
+        [b"ls-tree", b"-lz", start] => Command::Documents(Documents::List { start: invocation::object(start)? }),
+        [b"cat-file", b"--batch"] => Command::Documents(Documents::Blobs { entries: Box::new([]) }),
+        [b"commit-tree", tree, b"-F", b"-"] => {
+            Command::Documents(Documents::Commit { tree: invocation::object(tree)?, parent: None })
+        }
+        [b"commit-tree", tree, b"-p", parent, b"-F", b"-"] => Command::Documents(Documents::Commit {
+            tree: invocation::object(tree)?,
+            parent: Some(invocation::object(parent)?),
+        }),
+        [b"merge-base", b"--is-ancestor", start, tip] => {
+            Command::Documents(Documents::Ancestor { start: invocation::object(start)?, tip: invocation::object(tip)? })
+        }
+        [b"push", b"--porcelain", lease, b"--", remote, spec] => {
+            let (commit, reference) = refspec(spec)?;
+            let reference = full_ref(reference)?;
+            let old = lease.strip_prefix(b"--force-with-lease=")?.strip_prefix(reference)?.strip_prefix(b":")?;
+            Command::Documents(Documents::Push {
+                reference: reference.into(),
+                remote: (*remote).into(),
+                commit: invocation::object(commit)?,
+                expected: if old.is_empty() { None } else { Some(invocation::object(old)?) },
+            })
+        }
+        _ => return None,
+    })
+}
+fn refspec(spec: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (from, to) = spec.split_at(spec.iter().position(|&byte| byte == b':')?);
+    Some((from, to.get(1..)?))
+}
+
+fn full_ref(reference: &[u8]) -> Option<&[u8]> {
+    let tail = reference.strip_prefix(b"refs/temper/")?;
+    (!tail.is_empty() && !tail.contains(&b':')).then_some(reference)
+}
+
 fn push(url: &[u8], spec: &[u8], lease: Option<&[u8]>) -> Option<Command> {
     let split = spec.windows(12).position(|part| part == b":refs/heads/")?;
     let commit = invocation::object(&spec[..split])?;

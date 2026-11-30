@@ -467,7 +467,7 @@ impl FakeForge {
             .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
             .collect();
         files.push(raw::File { path: b"file".as_slice().into(), content: body.into() });
-        fake::commit_tree(&mut self.domain, &self.config, parent, None, files.into_boxed_slice(), b"")
+        fake::commit_tree(&mut self.domain, &self.config, Some(parent), None, files.into_boxed_slice(), b"")
             .expect("scripted delivery commit")
     }
 

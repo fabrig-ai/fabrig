@@ -587,6 +587,27 @@ fn hosted_clone_creates_only_the_destination_without_checking_out_files() {
 }
 
 #[test]
+fn documents_save_and_prepare_over_the_typed_transport() {
+    use super::documents;
+    let mut scenario = fixtures::scenario();
+    let remote = scenario.remote.clone();
+    let first = scenario.topic + 1;
+    documents::story(&remote, first, |op, command, kind, stdin| {
+        let mut spawn = fixtures::spawn_of(&Command::Version);
+        spawn.dir = Box::new([]);
+        spawn.args = invocation::arguments_for(op, command);
+        spawn.env = invocation::environment(b"/worker/home", kind, Some(&fixtures::identity()));
+        let mut given = temper_fake_git::check(&spawn).expect("documents argv and environment admitted");
+        given.message = stdin.to_vec();
+        temper_fake_git::answer(&given, &mut scenario.checkout, &mut scenario.transport)
+    });
+    let forge = scenario.transport.forge.borrow();
+    documents::check_commits(&forge.domain, first);
+    assert_eq!(forge.domain.branch(b"acme/app", b"main"), Some(scenario.base));
+    assert_eq!(forge.domain.branches(b"acme/app").len(), 2);
+}
+
+#[test]
 fn hosted_commit_tree_stores_unchanged_trees_with_exactly_the_requested_parents() {
     let scenario = fixtures::scenario();
     let mut disk = Disk::new(&scenario);

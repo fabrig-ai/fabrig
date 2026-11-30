@@ -211,7 +211,45 @@ impl Remote for Route {
         }
     }
 }
-impl crate::counts::Remote for Route {}
+impl crate::counts::Remote for Route {
+    fn fetch_documents(&mut self, remote: &[u8], reference: &[u8]) -> Result<u64, Fault> {
+        let Answer::Commit(commit) =
+            self.faulting(Call::Fetch { repository: repository(remote), want: api::Want::Ref(reference.into()) })?
+        else {
+            panic!("documents fetch answer");
+        };
+        Ok(commit)
+    }
+
+    fn push_documents(
+        &mut self,
+        remote: &[u8],
+        reference: &[u8],
+        commit: u64,
+        expected: Option<u64>,
+    ) -> Result<Pushed, Fault> {
+        let call = Call::PushRef { repository: repository(remote), reference: reference.into(), commit, expected };
+        match self.logged(call).unwrap_or(Err(api::Error::Refused)) {
+            Ok(answer) => Ok(pushed(&answer)),
+            Err(api::Error::Stale) => Ok(Pushed::Rejected),
+            Err(error) => Err(super::transport::fault(error)),
+        }
+    }
+
+    fn commit_documents(&mut self, parent: Option<u64>, tree: Tree, message: &[u8]) -> Option<u64> {
+        self.store_tree(parent, None, tree, message)
+    }
+}
+
+impl Route {
+    fn store_tree(&mut self, parent: Option<u64>, merging: Option<u64>, tree: Tree, message: &[u8]) -> Option<u64> {
+        match self.logged(Call::CommitTree { parent, merging, tree: files(tree), message: message.into() }) {
+            Some(Ok(Answer::Stored(commit))) => commit,
+            None => None,
+            other => panic!("commit-tree decoded {other:?}"),
+        }
+    }
+}
 
 impl Transport for Route {
     fn authenticate(&mut self, credential: Option<&Credential>) {
@@ -239,11 +277,7 @@ impl Transport for Route {
         }
     }
     fn commit_tree(&mut self, parent: u64, merging: Option<u64>, tree: Tree, message: &[u8]) -> u64 {
-        match self.logged(Call::CommitTree { parent, merging, tree: files(tree), message: message.into() }) {
-            Some(Ok(Answer::Stored(Some(commit)))) => commit,
-            None => PLACEHOLDER,
-            other => panic!("commit-tree decoded {other:?}"),
-        }
+        self.store_tree(Some(parent), merging, tree, message).unwrap_or(PLACEHOLDER)
     }
     fn set_time(&mut self, _now: Time) {}
     fn finding(&self) -> Option<&str> {
