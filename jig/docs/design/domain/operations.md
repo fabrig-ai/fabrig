@@ -98,5 +98,4 @@
 - **One form per operation:** the people child's copies of a batch's member, an amendment and a note's place merged into the tasks' and the notes' values.
 - **One set of whys,** the party's facts and a run's merged, once both clients read the same.
 - **The scope's name:** an application's request names its scope by the name an act's scope keeps, `ApplicationScope`, until a sweep renames it for every act.
-- **The application's own reads** of notes and its own starts, a person's task in no project and a recurring procedure, as the deployment's reads and acts, with the application's port (draft 5.5 and 7.1).
-- **The parties' port:** a party's act and read arriving by it (draft 5.3), and the watch's refusal with it.
+- **The application's own starts,** a person's task in no project and a recurring procedure, as the deployment's acts, and its own reads of notes as the deployment's reads (draft 7.1 and 7.2): they cross the application's port as today's records (`engine/peers.md`, 3).

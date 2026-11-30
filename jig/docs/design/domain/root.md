@@ -116,15 +116,16 @@ iterate, after the step:
 - **The root holds the engine,** `jig-domain-core`'s `Engine`, and no
   `Core` (engine/vocabulary.md, 2). It builds it with `Engine::new`,
   from its configuration and one declaration per configured connector
-  (connectors.md, 2), steps it with an event as `In::Core` and fires its timers by the
+  (connectors.md, 2), steps it with each input by its peer's port and fires its timers by the
   engine's `step` and `fire`, and asks `due` and `next_deadline` under
-  its `Admit`. What comes back is `Out::Core`, a request whose mark the
-  root keeps as above, or `Out::Held(Peer::Store(..))`, a load, which it
-  holds as any held output and gives its store once released, or
-  `Out::Ask(connector, ask)`, which it hands to that connector within the
-  decision, or `Out::Held(Peer::Connector(..))`, which it gives that
-  connector as `Released` once released, each in the order the engine
-  made it; the store's answers go back to the engine as `In::Store`,
+  its `Admit`. What comes back is by mark, then peer: `Out::Write` into
+  the decision, `Out::Ask(connector, ask)`, which it hands to that
+  connector within the decision, and `Out::Held(peer)` and
+  `Out::Now(peer)`, which it holds or gives at once, then sends by its
+  peer, to its store, a connector as `Released`, a host, its own
+  renderer, the clients' or accounts' component, its service, or back to
+  the engine, each in the order the engine made it and reading none
+  (engine/peers.md); the store's answers go back to the engine as `In::Store`,
   always taken (engine/vocabulary.md, 2.4), and what a connector says up
   as `In::Connector`, in the same decision (engine/vocabulary.md, 2.5). What else it
   reads or calls of the core, its children's state and its methods, it
