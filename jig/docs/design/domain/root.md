@@ -404,18 +404,20 @@ own (model.md, section 5). The root puts each together in the step it is
 decided, in one function, `assemble`, through which every output that
 names a connector's parts goes on its way into the journal:
 
-- **An assignment:** the core's part, the claimed run (`Held::Claimed`:
-  the run, its attempt, its charter, its brief's sections in order with
-  the core's text, its transcript's current window, its settled calls,
-  the start's messages, or a job's spec and bounds), names the
-  connectors' sections and workspaces by connector and token; `assemble`
+- **An assignment:** the core's part is the claimed run, held as
+  `Peer::Hosting(Assemble::Claimed(..))` (engine/peers.md, 4): the run,
+  its attempt, its charter, its brief's sections in order with the
+  core's text, its transcript's current window, its settled calls and
+  the start's messages, or a job's spec and bounds. It names the
+  connectors' sections and workspaces by connector and token. `assemble`
   asks each connector to hand over what it keeps under those tokens, a
-  section no longer held going in as missing (engine/briefs.md, 1.4), and
-  gives the whole back to the engine, `In::Hosting`, which keeps it and
-  starts it on its fleet, `Held::Claimed` being released once the claim
-  is durable (engine/preparation.md, 5; engine/vocabulary.md, 2.7). The
-  root's protocol layer encodes it, with the parts the root keeps beside
-  it, when the engine says to which host it goes.
+  section no longer held going in as missing (engine/briefs.md, 1.4).
+  Once the claim is durable and the journal releases the output, the
+  root gives the whole back as `In::Hosting(Hosting::Assembled(..))`.
+  The engine keeps it and starts it on its fleet (engine/preparation.md,
+  5; engine/vocabulary.md, 2.7). The root's protocol layer encodes it,
+  with the parts the root keeps beside it, when the engine says to
+  which host it goes.
 - **A call's answer:** the core's part (status, the effect's key, why it
   was refused) and, for an effect made, the connector's part (what it
   made), kept under the call's key; the root asks again when the call is

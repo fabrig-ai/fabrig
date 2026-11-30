@@ -98,8 +98,9 @@ below. `NamedAction::PersonRead` is routed before replay and call
 admission (`routing/run/calls.rs`) to `reads/person.rs`, which checks the
 asking family, the run's current attempt and a person requester, admits
 the reads naming the run's project or a task of it and no other, and
-answers `Now::PersonAnswer`, unrecorded. A stored read's completion
-checks again the attempt, the requester, the person's role and each
+answers with `Peer::Hosting(Assemble::Read { .. })`, marked now and
+unrecorded, with `kind` set to `RunReadKind::Requester`. A stored read's
+completion checks again the attempt, the requester, the person's role and each
 loaded row's project (`reads/rows.rs`, `person_from_store`), and an
 application's read goes to its connector with the person and the
 project's scope. No frame is read for the person (`README.md`, section 10). The
@@ -257,10 +258,9 @@ try. A window's later pages keep its first page's slot there
   member that already says it, where the request has `revision`, so that one fact
   keeps one name and a call without `first` stays as it is.
 - **Design departs:** 10, from the request `ui-chat-draft` of 2026-11-05, decided by
-  its plan's cut: `core::Held::NotesWritten` keeps its owner, name and revision
-  (`jig-domain-core-vocabulary/src/vocabulary.rs`), where the request gives it `lines`, `added`,
-  `removed` and `first` too, because nothing makes it: a write's answer goes by the
-  call's own part, which has them.
+  its plan's cut: there is no separate notes-written output; a write's answer
+  goes by the call's own `CallPart::NoteWritten`, which carries `lines`, `added`,
+  `removed` and `first`.
 - **Design departs:** `settings-proposals.md`, 1, from the request `ui-walk-large`: the proposal-projects departure remains `settings-proposals.status.md`, 1.
 
 - **Not yet:** 7: the preparations waiting for notes are bounded by `brief.briefs`, not by live tasks (`briefs.md`, 2.2).

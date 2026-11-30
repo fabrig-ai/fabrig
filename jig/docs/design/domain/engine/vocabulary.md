@@ -575,8 +575,9 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   answers busy, and its host sends it again; an answer, a relayed answer and a message always
   have room, one per attempt or relay in flight. No root keeps a table for a host, translates
   its link, or steps the fleet.
-- **What a root gives back,** `In::Hosting`, always taken: a claimed run, `Held::Claimed`, once
-  it has put it together (`preparation.md`, 5); the answer to a call it renders, or finds busy;
+- **What a root gives back** as `In::Hosting`: the run it puts together as
+  `Hosting::Assembled`, from the held `Peer::Hosting(Assemble::Claimed(..))`
+  (`peers.md`, 4; `preparation.md`, 5); the answer to a call it renders, or finds busy;
   a recorded call's rendered bytes, which the engine keeps (`decoding.md`, 7); and an
   application's ask's answer (`../root.md`, 5).
 - **A run's answer arrives decoded** (`decoding.md`, 5). The engine reads the host's ending, the
@@ -587,8 +588,10 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   on or drops it. No answer is handed to the root to be read.
 - **The engine's own slots** are a worker of its process: their hello on their link admits the
   engine's kind of host (`fleet.md`, 1), and nothing else tells them apart.
-- **Admission keeps today's classes:** a host's call or ask is new work; every other input of
-  the port finishes admitted work.
+- **Admission:** a host's call or ask is new work. So are a root's run read,
+  subscription and act that makes work (`Hosting::new_work`). Other host inputs and
+  the root's assembled, answered, rendered, asked and decided cases finish admitted
+  work, as does a root's act that makes no new work.
 - **Why the engine:** the fleet's owner translates every link in `jig-domain-core`'s
   `engine::hosts` module. Each root routes one peer instead of carrying the fleet's vocabulary
   or stepping the fleet. Why the link's own values: they already cross every channel, so the
@@ -620,14 +623,5 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   grant's kind may be a read's. An effect kind's resource kinds, whether it is priced, and a
   resource kind's path shape wait for a check that reads them: the engine reads an effect's
   resources as names and its price as given.
-- **What still crosses outside the connectors' port** (2.5), each with its milestone of
-  `temper/docs/design/draft/jig-domain-api.execution.md`: the application's admission table,
-  providers and models' catalogue, with the application's port
-  (`temper/docs/design/draft/jig-domain-api.md`, 5.5); a connector's
-  restore and the start's defaults, with the start through the ports
-  (`temper/docs/design/draft/jig-domain-api.md`, 5.1); a connector's operations on jig's work,
-  the application's own acts and an application request's core part, with the operations
-  (`temper/docs/design/draft/jig-domain-api.md`, 7.1 to 7.4); and the asks of
-  `temper/docs/design/draft/jig-domain-api.md`, 6.3 that the core does not make today (a resource
-  named, held or released, a writer slot, a procedure made, activated, messaged or closing as
-  asks of their own, what a run left), each with the first connector that needs it.
+- **Asks the core does not make** (`temper/docs/design/draft/jig-domain-api.md`, 6.3):
+  each goes on the connectors' port (2.5) with the first connector that needs it.

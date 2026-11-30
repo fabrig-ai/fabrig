@@ -328,10 +328,11 @@ would. Project 0 names no project and has no policy (people/README.md, section
 3; model.md, 6.1), and this is the one kind of task it holds.
 
 - **Who makes it:** the application, for a person it has authenticated:
-  `Core::person_seed`, then `Event::PersonTask`. Its creator is
+  `Core::person_seed`, then `application::In::PersonTask` on the
+  application's port (`engine/peers.md`, 3). Its creator is
   `Party::Deployment { project: 0 }`, so what selects by a person
   requester (Chats, results, updates, the inbox) never selects it.
-- **Its LLM choice** is the application's, in `Event::PersonTask`'s
+- **Its LLM choice** is the application's, in `application::In::PersonTask`'s
   `llm`: none, so that it takes what a chat of theirs takes, or one from
   `Core::account_llm`, the seed's `models()` its models, which holds it to
   one account serving them (accounts-uses.md, 1.3).
@@ -364,8 +365,9 @@ work, paid as theirs, where a connector's repair is the project's
 
 - **Who makes it:** the application, for a party with a role in the
   project: `Core::pool_seed(project, person) -> Option<RepairSeed>`,
-  then `Event::ConnectorRepair` with that seed, as a project-funded
-  repair is made from `Core::repair_seed`. Its creator is
+  then `procedures::Up::Repair` with that seed on the connectors' port
+  (`engine/peers.md`, 5), as a project-funded repair is made from
+  `Core::repair_seed`. Its creator is
   `Party::Deployment { project }`, unlisted and untracked, so what
   selects by a person requester (Chats, results, updates, the inbox)
   never selects it.
