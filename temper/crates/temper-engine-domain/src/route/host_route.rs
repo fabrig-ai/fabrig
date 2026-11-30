@@ -278,7 +278,15 @@ pub(super) fn jig_call(
     // for that refusal and leave the earlier call's context alone.
     let mut relayed = false;
     for output in &outputs {
-        if let engine::Request::Now(Peer::Host(on, host::Down::Relayed { run, attempt, call, .. })) = output
+        // A stored replay is already rendered; the engine holds its relay for durability.
+        if let engine::Request::Held(Peer::Resume(_)) = output
+            && outputs.len() == 1
+        {
+            relayed = true;
+            break;
+        }
+        if let engine::Request::Now(Peer::Host(on, host::Down::Relayed { run, attempt, call, .. }))
+        | engine::Request::Held(Peer::Host(on, host::Down::Relayed { run, attempt, call, .. })) = output
             && *on == channel
             && run.raw() == key.task
             && attempt.raw() == key.attempt
@@ -338,12 +346,13 @@ fn stage(domain: &mut Domain, name: &[u8], tool: &[u8], body: Call) -> host::Dec
     let owner = domain.fresh_part();
     let completion = body.completion;
     let position = body.position;
+    let recorded = !crate::translate::is_core_read(&body.tool);
     let connector = jig_domain_contract::Connector(domain.config.forge_connector);
     domain
         .staged_calls
         .insert(owner, Staged { name: name.into(), tool: tool.into(), body })
         .expect("the staged call lives only through its fence");
-    host::Decoded::Staged { owner, connector, completion, position, read: None }
+    host::Decoded::Staged { owner, connector, completion, position, recorded, checks: Box::new([]) }
 }
 
 pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, to: ReplyTo, body: Call) {

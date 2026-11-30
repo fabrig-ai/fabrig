@@ -1675,6 +1675,11 @@ fn a_task_owned_follows_hold_is_admitted_only_for_a_project_owner() {
                 person: 1,
                 scope: ApplicationScope::Project(2),
                 role: Some(role),
+                facts: jig_domain_contract::requests::PartyFacts {
+                    login: Box::new([]),
+                    kind: jig_domain_contract::requests::PartyKind::Person,
+                    deployment_role: None,
+                },
                 retention: skein_lib::Duration::from_secs(60),
             }),
         ));
@@ -2021,6 +2026,11 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
                 person: 1,
                 scope: ApplicationScope::Own,
                 role: Some(role),
+                facts: jig_domain_contract::requests::PartyFacts {
+                    login: Box::new([]),
+                    kind: jig_domain_contract::requests::PartyKind::Person,
+                    deployment_role: None,
+                },
                 retention: skein_lib::Duration::from_secs(60),
             }),
         ));

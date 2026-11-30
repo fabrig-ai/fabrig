@@ -268,7 +268,7 @@ pub struct Move {
 }
 
 /// Authority and accounting view for a run's delegation call.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DelegationContext {
     pub project: u32,
     pub requester: Party,

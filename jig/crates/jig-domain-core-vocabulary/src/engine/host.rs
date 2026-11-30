@@ -100,11 +100,41 @@ pub enum Decoded {
         position: u32,
         connector: Connector,
         owner: Token,
-        /// A connector read's authority description, supplied by the decoder.
-        read: Option<authority::Effect>,
+        /// Whether this tool uses a named call record, rather than reading afresh.
+        recorded: bool,
+        /// The jig checks whose operands the decoder could name.
+        checks: Box<[CallCheck]>,
     },
     /// The protocol layer answered the call itself, including decode errors.
     Answered(SettledAnswer),
+}
+
+/// An engine judgement over a staged call, in jig's vocabulary rather than the connector's.
+#[derive(Hash, Debug)]
+pub enum CallCheck {
+    Tool(crate::ToolKind),
+    Note(ops::notes::Scope),
+    Read(Box<authority::Effect>),
+    RunWrite(Box<authority::Effect>),
+    Choice { charter: u32, choice: tasks::LlmChoice },
+    Delegate(Box<[authority::Delegate]>),
+}
+
+/// The check that stopped a call, including facts a renderer cannot recover from the verdict.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct AdmissionRefusal {
+    pub refused: ops::Refused,
+    pub detail: AdmissionDetail,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum AdmissionDetail {
+    Tool,
+    Note(ops::notes::Scope),
+    Read,
+    RunWrite,
+    Choice { charter: u32, speed: Option<skein_lib::Name<32>> },
+    Delegation(Box<[authority::ExecutorFinding]>),
 }
 
 /// A host application ask decoded on arrival, ready for the fleet's fence.
@@ -226,12 +256,14 @@ pub enum Assemble {
         key: CallKey,
         part: CallPart,
     },
-    /// A settled answer exceeded its bounded record or no retained call owns it.
+    /// The call failed admission, or its rendered answer could not be kept.
     Refused {
         to: ReplyTo,
         key: CallKey,
         name: Box<[u8]>,
         tool: Box<[u8]>,
+        /// Absent for a failure to keep a rendered answer.
+        admission: Option<Box<AdmissionRefusal>>,
     },
     /// The notes child could not serve this named call yet; the host retries its name.
     NoteBusy {

@@ -190,7 +190,7 @@ pub enum Carrying {
 }
 
 /// One engine-tool family and any condition the authority check needs.
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 pub enum ToolKind {
     Settings,
     /// An application's asking tool, decided by the asking family alone.

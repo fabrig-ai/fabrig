@@ -132,9 +132,11 @@ fn event_in(
         },
         Event::StagedCall { channel, call } => {
             let crate::StagedCall { key, name, tool, deadline, body } = *call;
-            let (connector, writes, read) = match &body {
-                CallBody::Read { description, .. } => (Connector::Observability, false, Some(description.clone())),
-                CallBody::Effect { .. } => (Connector::Infrastructure, true, None),
+            let (connector, writes, checks): (_, _, Box<[host::CallCheck]>) = match &body {
+                CallBody::Read { description, .. } => {
+                    (Connector::Observability, false, Box::new([host::CallCheck::Read(Box::new(description.clone()))]))
+                }
+                CallBody::Effect { .. } => (Connector::Infrastructure, true, Box::new([])),
             };
             let owner = domain.token();
             domain.staged_calls.insert(owner, (tool.clone(), body)).expect("one call staged for its fence");
@@ -152,7 +154,8 @@ fn event_in(
                         position: key.position,
                         connector: jig::Connector(jig_ops_domain_connectors::number(connector)),
                         owner,
-                        read,
+                        recorded: writes,
+                        checks,
                     },
                 })),
             )));
@@ -273,7 +276,7 @@ pub(crate) fn engine_out(
                 unreachable!("engine port output mark")
             }
             core::Request::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
-            core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline })) => {
+            core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline, .. })) => {
                 let (tool, body) = domain.staged_calls.remove(&owner).expect("the engine takes up one staged call");
                 if domain.stopping || domain.settling {
                     work.push(Work::Engine(core::Event::Hosting(Hosting::Answered { to, answer: None })));

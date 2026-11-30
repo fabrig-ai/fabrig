@@ -454,7 +454,7 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
         }
         jig::Ask::Settings(ask) => setting_ask(ask),
         jig::Ask::Requests(ask) => match ask {
-            requests::Ask::Decide { request, token, owner, person, scope, role, retention } => Event::Application {
+            requests::Ask::Decide { request, token, owner, person, scope, role, retention, .. } => Event::Application {
                 request,
                 token,
                 owner,

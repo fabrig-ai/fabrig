@@ -449,9 +449,17 @@ fn admit_application(core: &mut Core, env: &Env<Limits>, scope: requests::Applic
     );
     let mut admitted = None;
     while let Some(row) = out.pop() {
-        if let Output::Port(Request::Ask(_, contract::Ask::Requests(requests::Ask::Decide { request, token, .. }))) =
-            row
+        if let Output::Port(Request::Ask(
+            _,
+            contract::Ask::Requests(requests::Ask::Decide {
+                request, token, person, scope: actual_scope, facts, ..
+            }),
+        )) = row
         {
+            assert_eq!((person, actual_scope), (1, scope));
+            assert_eq!(facts.login, core.people.identity(person).unwrap().login);
+            assert_eq!(facts.kind, requests::PartyKind::Person);
+            assert_eq!(facts.deployment_role, core.people.role(person, people::DEPLOYMENT));
             admitted = Some((request, token));
         }
     }

@@ -22,7 +22,10 @@ fn claimed() -> (Domain, Env<Limits>, u64) {
 }
 
 pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
-    let (mut root, env, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
+    place_claim(phase, live_task(None, tasks::Executor::Agent { charter: 1 }))
+}
+
+fn place_claim(phase: link::Phase, (mut root, env, task): (Domain, Env<Limits>, u64)) -> (Domain, Env<Limits>, u64) {
     let mut tasks_out = Queue::uncapped();
     for event in [
         tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(task)), task },
@@ -271,4 +274,114 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
         }
         assert!(out.is_empty(), "only the ask's answer: {out:?}");
     }
+}
+
+#[test]
+fn a_held_jig_call_replay_needs_no_render_context() {
+    use crate::{Delivery, WorkerRequest};
+    use core::engine::host::{Decoded, Hosting};
+
+    use super::{projection_settled::make_task, resume_fixture as fixture};
+    let mut limits = fixture::limits();
+    limits.fleet.calls = 2;
+    let (mut root, env) = fixture::root_with_config_and_limits(fixture::config(7), &limits);
+    fixture::settle_runtime(&mut root, &env);
+    let task = make_task(
+        &mut root,
+        &env,
+        None,
+        tasks::Executor::Agent { charter: 1 },
+        tasks::Party::Deployment { project: 1 },
+    );
+    let (mut root, env, task) = place_claim(link::Phase::Active, (root, env, task));
+    let run = Token::new(task);
+    let attempt = Token::new(ATTEMPT);
+    let key = core::CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    let name = b"one call".as_slice();
+    let tool = b"mark_read".as_slice();
+    let words = b"the first rendered answer".as_slice();
+    let deployment = root.deployment();
+    let state = test_access::core_mut(&mut root.engine);
+    state.counters = core::Counters::new(deployment);
+    state.call_parts.insert(key, core::CallPart::Unavailable).unwrap();
+    let to =
+        fleet::admit_call(&mut state.fleet, &env.limits.fleet, CHANNEL, (run, attempt), name, false, true).unwrap();
+    let delivery = Delivery::Hosting(Box::new(Hosting::Rendered {
+        to,
+        key,
+        call: core::SettledCall {
+            serial: 0,
+            tool: tool.into(),
+            answer: core::SettledAnswer::Host { error: false, body: words.into() },
+        },
+    }));
+    let Request::ToChild(released) = temper_engine_domain_boundary::delivery_output(delivery) else {
+        panic!("settlement is a child continuation");
+    };
+    crate::try_step(&mut root, &env, Event::Released(released)).unwrap();
+
+    let arrive = Event::Worker(WorkerInput::Call {
+        channel: CHANNEL,
+        call: Box::new(crate::IncomingCall {
+            run,
+            attempt,
+            name: name.into(),
+            tool: tool.into(),
+            writes: false,
+            deadline: Duration::from_secs(1),
+            decoded: crate::CallInput::Jig {
+                from: 0,
+                decoded: Decoded::Act {
+                    completion: 1,
+                    position: 0,
+                    carrying: None,
+                    op: Box::new(jig_domain_contract::ops::Op::MarkRead { messages: Box::new([]) }),
+                },
+            },
+        }),
+    });
+    crate::try_step(&mut root, &env, arrive).unwrap();
+    assert!(root.jig_calls.is_empty(), "replay must not wait for a render that won't be requested");
+    assert!(root.call_renders.is_empty());
+
+    let mut out = Queue::uncapped();
+    crate::release(&mut root, &env, &mut out);
+    let Some(Request::Store(StoreRequest::Commit { number, .. })) = out.pop() else { panic!("settlement is written") };
+    assert!(out.is_empty(), "no reply before the first answer's commit");
+    crate::release(&mut root, &env, &mut out);
+    assert!(out.is_empty(), "the retry waits for durability too");
+    crate::try_step(&mut root, &env, Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
+    // A taken event can leave one empty door pass before a held output.
+    for _ in 0_u32..2 {
+        let Request::ToChild(resume) = release_replay(&mut root, &env) else {
+            panic!("each reply has an engine continuation");
+        };
+        crate::try_step(&mut root, &env, Event::Released(resume)).unwrap();
+        let Request::Worker(WorkerRequest::Deliver(Delivery::Link { channel, down })) = release_replay(&mut root, &env)
+        else {
+            panic!("the saved bytes go straight to the worker");
+        };
+        assert_eq!(channel, CHANNEL);
+        assert_eq!(
+            down,
+            host::LinkDown::Relayed {
+                run,
+                attempt,
+                call: name.into(),
+                answer: host::Relayed::Answer { error: false, text: words.into() },
+            }
+        );
+    }
+}
+
+fn release_replay(root: &mut Domain, env: &Env<Limits>) -> Request {
+    let mut out = Queue::uncapped();
+    for _ in 0_u32..2 {
+        crate::release(root, env, &mut out);
+        if let Some(request) = out.pop() {
+            assert!(out.is_empty(), "release one replay output");
+            return request;
+        }
+    }
+    panic!("the replay output is due");
 }
