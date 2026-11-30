@@ -1,6 +1,6 @@
 use crate::first_support::{effect_kind, with_effects};
 use jig::effects::EffectKind;
-use jig_core_world::test_support::answer_connector;
+use jig_core_world::test_support::{answer_connector, request_effect_owner};
 use jig_core_world::world::Setup;
 use jig_core_world::world::{World, fixture};
 use jig_domain_authority as authority;
@@ -55,7 +55,7 @@ fn begin(
     env: &Env<core::Limits>,
     origin: core::EffectOrigin,
 ) -> (Token, authority::Judge) {
-    let owner = core.core_mut().effect_owner();
+    let owner = request_effect_owner(core, env, 1);
     let _requests = answer_connector(core, env, 1, Up::Effects(effects::Up::Start { owner, origin }));
     let mut requests = answer_connector(
         core,
@@ -393,7 +393,7 @@ fn late_busy_or_refused_descriptions_cannot_answer_a_cancelled_run() {
     let key = world.call_key(1);
     for busy in [true, false] {
         let (mut core, env) = recovered(&world, 135, true);
-        let owner = core.core_mut().effect_owner();
+        let owner = request_effect_owner(&mut core, &env, 1);
         let _requests = answer_connector(
             &mut core,
             &env,
@@ -495,7 +495,7 @@ fn describe_effect(
     origin: core::EffectOrigin,
     description: core::effects::connector::EffectDescription,
 ) -> Vec<core::Request> {
-    let owner = core.core_mut().effect_owner();
+    let owner = request_effect_owner(core, env, 1);
     let _requests = answer_connector(core, env, 1, Up::Effects(effects::Up::Start { owner, origin }));
     let mut requests = answer_connector(
         core,

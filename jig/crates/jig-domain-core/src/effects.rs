@@ -374,6 +374,10 @@ pub(crate) fn up(
         contract::effects::Up::Closed { task } => {
             closed(core, &env.limits, work, task, source);
         }
+        contract::effects::Up::Owner { request } => {
+            let owner = core.effect_owner();
+            out.push(connector_ask(source, contract::Ask::Effects(contract::effects::Ask::Owner { request, owner })));
+        }
         contract::effects::Up::Start { owner, origin } => {
             return start(core, env, owner, source, origin);
         }

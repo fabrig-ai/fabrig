@@ -144,6 +144,7 @@ pub struct Domain {
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
     pub(crate) forge_effecting: Map<u64, (ReplyTo, CallKey)>,
     pub(crate) forge_effects: Map<Token, forge_route::EffectFlight>,
+    pub(crate) next_effect_request: u64,
     pub(crate) next_effect_owner: u64,
     pub(crate) follow_steps: Map<(u64, u64), forge_route::follow_route::Pending>,
     pub(crate) closer_reports: Map<u64, forge_route::goal_report::Observation>,
@@ -790,6 +791,7 @@ impl Domain {
             forge_effects: Map::with_capacity(
                 limits.call_records.checked_add(limits.tasks.tasks).expect("effect handoff capacity"),
             ),
+            next_effect_request: 1,
             next_effect_owner: 1,
             follow_steps: Map::with_capacity(
                 limits.forge.judge_projects.checked_mul(limits.forge.follows).expect("follow capacity"),

@@ -460,7 +460,8 @@ pub(super) fn connector_ask(
             forward(domain, ask);
         }
         Ask::Effects(
-            ask @ (effects::Ask::Describe { .. }
+            ask @ (effects::Ask::Owner { .. }
+            | effects::Ask::Describe { .. }
             | effects::Ask::DescribeProposal { .. }
             | effects::Ask::Keep { .. }
             | effects::Ask::KeepProposal { .. }

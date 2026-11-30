@@ -26,10 +26,6 @@ pub enum Out {
         context: Box<ops::RunContext>,
     },
     Projection(Box<projections::ProjectionFeed>),
-    EffectOwner {
-        effect: Effect,
-        origin: effects::EffectOrigin,
-    },
     ApplicationRelease {
         request: Token,
         project: u32,
@@ -54,6 +50,8 @@ pub(crate) struct Port {
     number: u16,
     settings_owner: bool,
     restoring: bool,
+    next_effect_request: u64,
+    pending_effects: Map<Token, (Effect, effects::EffectOrigin)>,
     inputs: Map<Token, Effect>,
     effect_tasks: Map<Token, u64>,
     outbox: Map<u64, (u64, crate::Purpose)>,
@@ -78,6 +76,8 @@ impl Port {
             number: 1,
             settings_owner: false,
             restoring: false,
+            next_effect_request: 1,
+            pending_effects: Map::with_capacity(limits.procedures),
             inputs: Map::with_capacity(limits.staged.saturating_add(1)),
             effect_tasks: Map::with_capacity(limits.procedures),
             outbox: Map::with_capacity(limits.entries.saturating_add(1)),
@@ -209,15 +209,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             jig::Released::Make { entry } => crate::step_system(domain, env, Event::Make { entry }, &mut raw),
             jig::Released::Answered { .. } => {} // the fake sends no deployment acts
         },
-        Event::StageEffect { owner, effect, start } => {
-            domain.port.inputs.insert(owner, effect).expect("admitted effect owner");
-            if let Some(origin) = start {
-                if let effects::EffectOrigin::Procedure { task, .. } = &origin {
-                    domain.port.effect_tasks.insert(owner, *task).expect("admitted procedure effect");
-                }
-                say_effect(out, effects::Up::Start { owner, origin });
-            }
-        }
+        Event::StageEffect { owner, effect, start } => stage_effect(domain, owner, effect, start, out),
         Event::ReleasePlan { task, attempt } => {
             if let Some(plan) = domain.port.plans.get(&task)
                 && plan.attempt == attempt
@@ -564,6 +556,28 @@ fn holdings(
     Some(holdings.into_boxed())
 }
 
+fn stage_effect(
+    domain: &mut Domain,
+    owner: Token,
+    effect: Effect,
+    start: Option<effects::EffectOrigin>,
+    out: &mut Queue<Out>,
+) {
+    domain.port.inputs.insert(owner, effect).expect("admitted effect owner");
+    if let Some(origin) = start {
+        match &origin {
+            effects::EffectOrigin::Procedure { task, .. } => {
+                domain.port.effect_tasks.insert(owner, *task).expect("admitted procedure effect");
+            }
+            effects::EffectOrigin::Projection { .. }
+            | effects::EffectOrigin::Call { .. }
+            | effects::EffectOrigin::Propose { .. }
+            | effects::EffectOrigin::Accept { .. } => {}
+        }
+        say_effect(out, effects::Up::Start { owner, origin });
+    }
+}
+
 fn effect_ask(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -573,6 +587,11 @@ fn effect_ask(
 ) {
     let mut release = None;
     let event = match ask {
+        effects::Ask::Owner { request, owner } => {
+            let (effect, origin) = domain.port.pending_effects.remove(&request).expect("pending procedure effect");
+            stage_effect(domain, owner, effect, Some(origin), out);
+            return;
+        }
         effects::Ask::Describe { owner } => {
             let Some(effect) = domain.port.inputs.remove(&owner) else {
                 say_effect(out, effects::Up::Refused { owner });
@@ -1052,10 +1071,12 @@ fn reported(domain: &mut Domain, raw: &mut Queue<Request>, out: &mut Queue<Out>)
             Request::Step { task, decision } => {
                 let (step, code, context) = domain.port.steps.get(&task).expect("one admitted procedure start");
                 if let crate::StepDecision::Effect(effect) = decision {
-                    out.push(Out::EffectOwner {
-                        effect,
-                        origin: effects::EffectOrigin::Procedure { task, step: *step, entry: None },
-                    });
+                    let request = Token::new(domain.port.next_effect_request);
+                    domain.port.next_effect_request =
+                        domain.port.next_effect_request.checked_add(1).expect("effect request names");
+                    let origin = effects::EffectOrigin::Procedure { task, step: *step, entry: None };
+                    domain.port.pending_effects.insert(request, (effect, origin)).expect("one effect per procedure");
+                    say_effect(out, effects::Up::Owner { request });
                     continue;
                 }
                 jig::Up::Procedures(procedures::Up::Step {

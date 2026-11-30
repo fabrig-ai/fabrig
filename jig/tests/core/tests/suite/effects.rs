@@ -1,5 +1,5 @@
 use crate::first_support::{effect_kind, with_effects};
-use jig_core_world::test_support::answer_connector;
+use jig_core_world::test_support::{answer_connector, request_effect_owner};
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
@@ -243,6 +243,11 @@ fn answer_deadline_outputs(
     jig_core_world::test_support::core_requests(out).into_boxed().into_vec()
 }
 
+fn owner_for_call(domain: &mut core::engine::Engine, limits: &core::Limits) -> skein_lib::Token {
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: *limits };
+    request_effect_owner(domain, &env, 1)
+}
+
 fn kept_effect(
     domain: &mut core::engine::Engine,
     limits: &core::Limits,
@@ -251,7 +256,7 @@ fn kept_effect(
     right: u64,
 ) -> core::CallPart {
     use skein_lib::{ReplyTo, Token, Wall};
-    let owner = domain.core_mut().effect_owner();
+    let owner = owner_for_call(domain, limits);
     let started = effect_outputs(
         domain,
         limits,
@@ -389,7 +394,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
     let second_key = core::CallKey { completion: 2, ..first_key };
     let first = kept_effect(&mut domain, &limits, first_key, Wall::from_nanos(20), 311);
     let second = kept_effect(&mut domain, &limits, second_key, Wall::from_nanos(10), 312);
-    let duplicate_owner = domain.core_mut().effect_owner();
+    let duplicate_owner = owner_for_call(&mut domain, &limits);
     let duplicate = effect_outputs(
         &mut domain,
         &limits,

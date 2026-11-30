@@ -232,7 +232,7 @@ fn effect(
             }
             return;
         }
-        effects::Ask::KeepProposal { .. } | effects::Ask::DropProposal { .. } => return,
+        effects::Ask::Owner { .. } | effects::Ask::KeepProposal { .. } | effects::Ask::DropProposal { .. } => return,
     };
     step_system(domain, env, event, system);
 }

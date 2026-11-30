@@ -6,7 +6,8 @@ use crate::{
 };
 use jig_domain_authority as authority;
 use jig_domain_contract::effects::{Ask, EffectRefusal};
-use jig_domain_contract::{Up, effects, procedures, resources};
+use jig_domain_contract::{Connector, Up, effects, procedures, resources};
+use jig_domain_core::engine::{In, Out};
 use skein_forge::api::{self, Answer, Error, Op};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -405,7 +406,20 @@ fn a_proposal_description_waits_for_room_and_reserves_its_acceptance() {
                 row: forge::ProposedEffect { number: 71, resource: forge::What::Issue(1), entry: entry(0, key.task) },
             },
         );
-        let owner = domain.engine.core_mut().effect_owner();
+        let request = RIGHT;
+        let connector = Connector(domain.config.forge_connector);
+        let mut out = crate::engine::step(
+            &mut domain.engine,
+            &env,
+            In::Connector(connector, Up::Effects(effects::Up::Owner { request })),
+        );
+        let Some(Out::Ask(number, jig_domain_contract::Ask::Effects(Ask::Owner { request: echoed, owner }))) =
+            out.pop()
+        else {
+            panic!("owner for the proposal fixture");
+        };
+        assert_eq!((number, echoed), (connector, request));
+        assert!(out.is_empty());
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         ask(&mut domain, &env, &mut decision, Ask::DescribeProposal { owner, proposal: 71 });
         if full {

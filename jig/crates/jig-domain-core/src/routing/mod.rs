@@ -419,39 +419,33 @@ pub(crate) fn step_connector(
     jig_domain_contract::Connector(connector): jig_domain_contract::Connector,
     up: jig_domain_contract::Up,
 ) -> Queue<Request> {
-    use jig_domain_contract::{Ask, Up, topics};
-    if let Up::Lifecycle(jig_domain_contract::lifecycle::Up::Done { stage }) = up {
-        use jig_domain_contract::lifecycle::RestartStage;
-        match stage {
-            RestartStage::Restored => {}
-            RestartStage::ReadAfresh | RestartStage::Settled => core.catch_up_done(connector, stage),
+    use jig_domain_contract::{Up, effects, lifecycle};
+    match up {
+        Up::Effects(request @ effects::Up::Owner { .. }) => {
+            // Giving a staging owner does not run the decision's other continuations.
+            crate::effects::up(core, env, &mut Queue::uncapped(), connector, request)
         }
-        return Queue::uncapped();
-    }
-    core.start_input();
-    if core.start_failure().is_some() {
-        return Queue::uncapped();
-    }
-    // These exchanges replace acquiring a number or a flight in place. They
-    // do not advance unrelated work before the connector preflights its row.
-    let answer = match up {
-        Up::Topics(topics::Up::NumberTopic { request, task }) => effect::topics::number_topic(core, request, task),
-        Up::Topics(topics::Up::NumberCall { request, reply, key }) => {
-            effect::topics::number_call(core, request, reply, key)
-        }
-        Up::Topics(topics::Up::ReserveCall { request, reply, key, subscription, topic }) => {
-            match core.reserve_connector_subscription(reply.into_token(), key, subscription, connector, topic) {
-                Some(reply) => topics::Ask::CallReserved { request, reply },
-                None => topics::Ask::Refused { request },
+        Up::Lifecycle(lifecycle::Up::Done { stage }) => {
+            match stage {
+                lifecycle::RestartStage::Restored => {}
+                lifecycle::RestartStage::ReadAfresh | lifecycle::RestartStage::Settled => {
+                    core.catch_up_done(connector, stage);
+                }
             }
+            Queue::uncapped()
         }
-        up @ (Up::Topics(
-            topics::Up::Subscribe { .. }
-            | topics::Up::Unsubscribe { .. }
-            | topics::Up::News { .. }
-            | topics::Up::Notice { .. },
+        Up::Topics(up) => {
+            if !take_connector_input(core) {
+                return Queue::uncapped();
+            }
+            step_topics(core, env, connector, up)
+        }
+        up @ (Up::Lifecycle(
+            lifecycle::Up::Released { .. }
+            | lifecycle::Up::Adopted { .. }
+            | lifecycle::Up::Decided { .. }
+            | lifecycle::Up::Collaborators { .. },
         )
-        | Up::Lifecycle(_)
         | Up::Resources(_)
         | Up::Effects(_)
         | Up::Parts(_)
@@ -459,7 +453,42 @@ pub(crate) fn step_connector(
         | Up::Projections(_)
         | Up::Settings(_)
         | Up::Requests(_)
-        | Up::Act { .. }) => return decide(core, env, Work::Connector(connector, up)),
+        | Up::Act { .. }) => {
+            if !take_connector_input(core) {
+                return Queue::uncapped();
+            }
+            decide(core, env, Work::Connector(connector, up))
+        }
+    }
+}
+
+fn take_connector_input(core: &mut Core) -> bool {
+    core.start_input();
+    core.start_failure().is_none()
+}
+
+fn step_topics(
+    core: &mut Core,
+    env: &Env<Limits>,
+    connector: u16,
+    up: jig_domain_contract::topics::Up,
+) -> Queue<Request> {
+    use jig_domain_contract::{Ask, Up, topics};
+    // These exchanges replace acquiring a number or a flight in place. They
+    // do not advance unrelated work before the connector preflights its row.
+    let answer = match up {
+        topics::Up::NumberTopic { request, task } => effect::topics::number_topic(core, request, task),
+        topics::Up::NumberCall { request, reply, key } => effect::topics::number_call(core, request, reply, key),
+        topics::Up::ReserveCall { request, reply, key, subscription, topic } => {
+            match core.reserve_connector_subscription(reply.into_token(), key, subscription, connector, topic) {
+                Some(reply) => topics::Ask::CallReserved { request, reply },
+                None => topics::Ask::Refused { request },
+            }
+        }
+        up @ (topics::Up::Subscribe { .. }
+        | topics::Up::Unsubscribe { .. }
+        | topics::Up::News { .. }
+        | topics::Up::Notice { .. }) => return decide(core, env, Work::Connector(connector, Up::Topics(up))),
     };
     let mut out = Queue::uncapped();
     out.push(crate::vocabulary::connector_ask(connector, Ask::Topics(answer)));

@@ -8,18 +8,37 @@ pub mod run_helpers;
 pub mod store_peer;
 pub mod switch_step;
 
-use jig_domain_contract::{Connector, Up};
+use jig_domain_contract::{Ask, Connector, Up, effects};
 use jig_domain_core::{
     self as core,
     engine::{Engine, In, Out, Peer},
 };
-use skein_lib::{Env, Queue};
+use skein_lib::{Env, Queue, Token};
 
 /// Answer a connector's ask and collect its continuations alongside direct core requests.
 pub fn answer_connector(engine: &mut Engine, env: &Env<core::Limits>, connector: u16, up: Up) -> Queue<core::Request> {
     let mut outputs = Queue::uncapped();
     core::engine::step(engine, env, In::Connector(Connector(connector), up), &mut outputs);
     core_requests(outputs)
+}
+
+/// Set up an effect as a connector, with only one owner request outstanding at a time.
+pub fn request_effect_owner(engine: &mut Engine, env: &Env<core::Limits>, number: u16) -> Token {
+    let request = Token::new(1);
+    let mut out = Queue::uncapped();
+    core::engine::step(
+        engine,
+        env,
+        In::Connector(Connector(number), Up::Effects(effects::Up::Owner { request })),
+        &mut out,
+    );
+    let Some(Out::Ask(Connector(connector), Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) = out.pop()
+    else {
+        panic!("owner notification from the engine");
+    };
+    assert_eq!((connector, echoed), (number, request));
+    assert!(out.is_empty());
+    owner
 }
 
 /// Collect engine requests in the direct-core fixture vocabulary.

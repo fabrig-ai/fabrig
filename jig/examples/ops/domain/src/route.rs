@@ -56,7 +56,7 @@ pub(crate) fn work(
             infrastructure::step(&mut domain.infrastructure, &env.with(env.limits.infrastructure), event, &mut out);
             for _ in 0..out.len() {
                 let request = out.pop().expect("connector output count");
-                infrastructure_out(domain, decision, request, work);
+                infrastructure_out(domain, env, decision, request, work);
             }
         }
         Work::Observability(event) => {
@@ -187,14 +187,22 @@ fn event_in(
             crate::assemble::connector_read(domain, env, to, task, tool, read, work);
         }
         Event::Effect { to, key, effect, deadline, proposal } => {
-            let owner = domain.engine.core_mut().effect_owner();
+            let request = domain.token();
+            let number = jig_ops_domain_connectors::number(Connector::Infrastructure);
+            let mut out = request_effect_owner(domain, env, number, request);
+            let Some(Out::Ask(connector, jig::Ask::Effects(jig::effects::Ask::Owner { request: echoed, owner }))) =
+                out.pop()
+            else {
+                unreachable!("the engine gives the effect owner within the step");
+            };
+            assert!(connector.0 == number && echoed == request && out.is_empty(), "one matching owner notification");
             let origin = match proposal {
                 Some(reason) => core::EffectOrigin::Propose { to, key, reason, as_holder: false },
                 None => core::EffectOrigin::Call { to, key, deadline },
             };
             work.push(Work::Infrastructure(infrastructure::Event::StageEffect { owner, effect }));
             work.push(Work::Engine(In::Connector(
-                jig::Connector(jig_ops_domain_connectors::number(Connector::Infrastructure)),
+                connector,
                 jig::Up::Effects(jig::effects::Up::Start { owner, origin }),
             )));
         }
@@ -208,7 +216,7 @@ fn event_in(
             infrastructure::fire(&mut domain.infrastructure, &env.with(env.limits.infrastructure), &mut out);
             for _ in 0..out.len() {
                 let request = out.pop().expect("connector output count");
-                infrastructure_out(domain, decision, request, work);
+                infrastructure_out(domain, env, decision, request, work);
             }
         }
         Event::ObservabilityTimer => {
@@ -408,8 +416,20 @@ fn party_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value
     held(decision, Output::Party(value));
 }
 
+// Take the owner inline so staging and Start keep their positions among the siblings.
+fn request_effect_owner(domain: &mut Domain, env: &Env<Limits>, number: u16, request: Token) -> Queue<Out> {
+    let mut out = Queue::uncapped();
+    domain.step_engine(
+        env,
+        In::Connector(jig::Connector(number), jig::Up::Effects(jig::effects::Up::Owner { request })),
+        &mut out,
+    );
+    out
+}
+
 fn infrastructure_out(
     domain: &mut Domain,
+    env: &Env<Limits>,
     decision: &mut Decision<Write, Output>,
     request: infrastructure::Out,
     work: &mut Queue<Work>,
@@ -418,6 +438,10 @@ fn infrastructure_out(
     let number = jig_ops_domain_connectors::number(Connector::Infrastructure);
     match request {
         I::LoadRestore => held(decision, Output::ConnectorLoad(crate::Range::Infrastructure)),
+        I::Up(jig::Up::Effects(jig::effects::Up::Owner { request })) => {
+            let out = request_effect_owner(domain, env, number, request);
+            engine_out(domain, env, decision, out, work);
+        }
         I::Up(up) => work.push(Work::Engine(In::Connector(jig::Connector(number), up))),
         I::Save { record } => write(domain, decision, Write::Save(Record::Infrastructure(record))),
         I::Erase { key } => write(domain, decision, Write::Erase(Key::Infrastructure(key))),
@@ -425,10 +449,6 @@ fn infrastructure_out(
         I::AfterCommit(event) => child(decision, Released::Infrastructure(*event)),
         I::Continue(event) => work.push(Work::Infrastructure(*event)),
         I::Changed { resource } => work.push(Work::Infrastructure(infrastructure::Event::ResourceChanged { resource })),
-        I::EffectOwner { task } => {
-            let owner = domain.engine.core_mut().effect_owner();
-            work.push(Work::Infrastructure(infrastructure::Event::EffectOwner { task, owner }));
-        }
         I::ClientRead { reply, answer } => {
             held(decision, Output::ApplicationRead { reply, answer: crate::client_documents::infrastructure(answer) });
         }

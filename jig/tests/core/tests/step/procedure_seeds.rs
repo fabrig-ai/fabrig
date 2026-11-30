@@ -2,7 +2,10 @@
 use crate::first_support::{effect_kind, open_first, with_effects};
 use core::effects::connector;
 use jig_core_world::fixtures::{CONNECTOR, PROJECT};
-use jig_core_world::{test_support::answer_connector, world::fixture};
+use jig_core_world::{
+    test_support::{answer_connector, request_effect_owner},
+    world::fixture,
+};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{Up, effects, procedures};
@@ -274,7 +277,7 @@ fn description() -> connector::EffectDescription {
 
 fn effect(domain: &mut core::engine::Engine, env: &Env<core::Limits>, task: u64) -> Vec<core::Request> {
     let (_, _, step) = domain.core().tasks.procedure_due(task).expect("effect's procedure is due");
-    let owner = domain.core_mut().effect_owner();
+    let owner = request_effect_owner(domain, env, CONNECTOR);
     drop(answer_connector(
         domain,
         env,

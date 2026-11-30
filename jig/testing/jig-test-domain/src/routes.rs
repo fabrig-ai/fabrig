@@ -8,7 +8,7 @@ use jig_domain_core as core;
 use jig_domain_core::engine::{In, Out, Peer, application, host::Assemble, party, store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
-use skein_lib::{Decision, Env, List, Queue};
+use skein_lib::{Decision, Env, List, Queue, Token};
 
 use crate::{Delivery, Domain, Key, Limits, Record, Work, Write, hold, write};
 
@@ -188,8 +188,31 @@ fn party_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, hel
     }
 }
 
+// The synchronous notification does not take a place ahead of staging or Start in the work queue.
+fn request_effect_owner(domain: &mut Domain, env: &Env<Limits>, number: u16, request: Token) -> Queue<Out> {
+    let mut out = Queue::uncapped();
+    domain.step_engine(
+        env,
+        In::Connector(jig::Connector(number), jig::Up::Effects(jig::effects::Up::Owner { request })),
+        &mut out,
+    );
+    out
+}
+
+pub(super) fn ask_effect_owner(domain: &mut Domain, env: &Env<Limits>, number: u16) -> Token {
+    let request = domain.fresh();
+    let mut out = request_effect_owner(domain, env, number, request);
+    let Some(Out::Ask(connector, jig::Ask::Effects(jig::effects::Ask::Owner { request: echoed, owner }))) = out.pop()
+    else {
+        unreachable!("the engine gives the effect owner within the step");
+    };
+    assert!(connector.0 == number && echoed == request && out.is_empty(), "one matching owner notification");
+    owner
+}
+
 pub(super) fn route_connector(
     domain: &mut Domain,
+    env: &Env<Limits>,
     decision: &mut Decision<Write, Delivery>,
     number: u16,
     requests: &mut Queue<connector::Out>,
@@ -197,6 +220,10 @@ pub(super) fn route_connector(
 ) {
     for _ in 0..requests.len() {
         match requests.pop().expect("connector output count") {
+            connector::Out::Up(jig::Up::Effects(jig::effects::Up::Owner { request })) => {
+                let out = request_effect_owner(domain, env, number, request);
+                route_engine(domain, decision, out, work);
+            }
             connector::Out::Up(up) => work.push(Work::Engine(In::Connector(jig::Connector(number), up))),
             connector::Out::Save(record) => write(domain, decision, Write::Save(Record::Connector { number, record })),
             connector::Out::Erase(key) => write(domain, decision, Write::Erase(Key::Connector { number, key })),
@@ -210,13 +237,6 @@ pub(super) fn route_connector(
             }
             connector::Out::ReadAnswered { reply, answer } => {
                 hold(decision, Delivery::ApplicationRead { reply, number, answer });
-            }
-            connector::Out::EffectOwner { effect, origin } => {
-                let owner = domain.engine.core_mut().effect_owner();
-                work.push(Work::Connector {
-                    number,
-                    event: connector::Event::StageEffect { owner, effect, start: Some(origin) },
-                });
             }
             connector::Out::ApplicationRelease { request, project, release } => {
                 let intent = jig::requests::PartyIntent::one(
@@ -344,7 +364,7 @@ mod tests {
             assert_eq!((item.kind, item.scope, &item.edit), (71, 0, &edit));
         }
         connector::step(&mut domain.first, &env.with(env.limits.connector), event, &mut requests);
-        route_connector(&mut domain, &mut decision, number, &mut requests, &mut work);
+        route_connector(&mut domain, &env, &mut decision, number, &mut requests, &mut work);
         let Some(Work::Engine(In::Connector(
             jig::Connector(1),
             jig::Up::Settings(jig::settings::Up::Restored { owner: returned, judged }),

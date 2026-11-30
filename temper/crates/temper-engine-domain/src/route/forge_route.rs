@@ -361,7 +361,7 @@ pub(crate) fn effect_call(
     write: skein_forge::api::Write,
     proposal: Option<(Box<[u8]>, bool)>,
 ) {
-    let (owner, flight) = match describe_agent(domain, env, None, key, repository, resource, write) {
+    let flight = match describe_agent(domain, env, key, repository, resource, write) {
         Ok(flight) => flight,
         Err(skein_forge::api::Error::Busy) => {
             super::relay_call(domain, &env.limits, decision, to, CallAnswer::Unavailable);
@@ -372,7 +372,6 @@ pub(crate) fn effect_call(
             return;
         }
     };
-    stage_call(domain, owner, key.task, flight);
     let deadline = skein_lib::Wall::from_nanos(
         // A call's timeout is its task's charter's (jig's `domain/engine/executors.md`, 1).
         env.wall.as_nanos().saturating_add(domain.engine.core().charter_of(key.task).policy.call_timeout.as_nanos()),
@@ -381,25 +380,28 @@ pub(crate) fn effect_call(
         Some((reason, as_holder)) => jig_domain_core::EffectOrigin::Propose { to, key, reason, as_holder },
         None => jig_domain_core::EffectOrigin::Call { to, key, deadline },
     };
-    super::forge_up(domain, Up::Effects(effects::Up::Start { owner, origin }));
+    let start = prepare_effect_start(domain, env, decision, Some(flight), origin);
+    super::forge_up(domain, start);
 }
 
-fn stage_call(domain: &mut Domain, owner: Token, task: u64, flight: EffectFlight) {
-    domain.forge.assert_call_reservation(owner, task);
-    assert!(!domain.forge_effects.contains_key(&owner), "fresh staged call flight {owner:?} of task {task}");
-    let inserted = domain.forge_effects.insert(owner, flight);
-    assert!(inserted.is_ok(), "staged call flight {owner:?} of task {task} fits the effect table");
+fn reserve_effect_call(domain: &mut Domain, env: &Env<Limits>, owner: Token, task: u64) {
+    let reserved = domain.forge.reserve_call(&super::environment_forge(env), owner, task);
+    assert!(reserved, "call flight {owner:?} of task {task} keeps room checked without an intervening write");
+}
+
+fn stage_effect(domain: &mut Domain, owner: Token, flight: EffectFlight) {
+    let prior = domain.forge_effects.insert(owner, flight).expect("admitted effect handoff fits the table");
+    assert!(prior.is_none(), "fresh effect owner {owner:?}");
 }
 
 fn describe_agent(
-    domain: &mut Domain,
+    domain: &Domain,
     env: &Env<Limits>,
-    owner: Option<Token>,
     key: CallKey,
     repository: skein_forge::api::Repository,
     resource: forge::What,
     write: skein_forge::api::Write,
-) -> Result<(Token, EffectFlight), skein_forge::api::Error> {
+) -> Result<EffectFlight, skein_forge::api::Error> {
     let adopted = domain.forge.repository(repository).ok_or(skein_forge::api::Error::Missing)?;
     if !domain.engine.core().connector_project(key.task, adopted.project) {
         return Err(skein_forge::api::Error::Forbidden);
@@ -436,16 +438,7 @@ fn describe_agent(
     if !domain.forge.effect_room(&env.limits.forge) {
         return Err(skein_forge::api::Error::Busy);
     }
-    let owner = match owner {
-        Some(owner) => owner,
-        None => effect_owner(domain),
-    };
-    let reserved = domain.forge.reserve_call(&super::environment_forge(env), owner, key.task);
-    assert!(reserved, "call flight {owner:?} of task {} keeps room checked without an intervening write", key.task);
-    Ok((
-        owner,
-        EffectFlight::Call { description: Box::new(description), repository, effect: described.effect, key, resource },
-    ))
+    Ok(EffectFlight::Call { description: Box::new(description), repository, effect: described.effect, key, resource })
 }
 
 /// Resolve project-scoped subscription selection before the existing typed admission.
@@ -5865,24 +5858,11 @@ fn outputs_judging(
                         guards: Box::new([]),
                     },
                 };
-                let owner = effect_owner(domain);
-                assert!(
-                    !domain.forge_effects.contains_key(&owner),
-                    "fresh flight {owner:?} for projection entry {number} of goal {goal}"
-                );
-                let inserted = domain.forge_effects.insert(
-                    owner,
-                    EffectFlight::Projection { description: Box::new(description), row: Box::new(row), entry },
-                );
-                assert!(inserted.is_ok(), "flight {owner:?} for projection entry {number} of goal {goal} fits");
+                let flight = EffectFlight::Projection { description: Box::new(description), row: Box::new(row), entry };
+                let origin = jig_domain_core::EffectOrigin::Projection { goal, entry: Some(number) };
+                let start = prepare_effect_start(domain, env, decision, Some(flight), origin);
                 domain.engine.core_mut().counters.keep_connector_candidate(number);
-                super::forge_up(
-                    domain,
-                    Up::Effects(effects::Up::Start {
-                        owner,
-                        origin: jig_domain_core::EffectOrigin::Projection { goal, entry: Some(number) },
-                    }),
-                );
+                super::forge_up(domain, start);
             }
             forge::Request::ProjectionFailed { goal } => {
                 projection_failed(domain, goal, domain.engine.core().tasks.task(goal).is_none());
@@ -5923,18 +5903,10 @@ fn outputs_judging(
                 if let Some(entry) = entry {
                     let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) else { continue };
                     if let Some(description) = describe_tier_effect(domain, env, task, entry) {
-                        let owner = effect_owner(domain);
-                        domain
-                            .forge_effects
-                            .insert(owner, EffectFlight::Tier { description: Box::new(description), entry, task })
-                            .expect("bounded tier effect handoff");
-                        super::forge_up(
-                            domain,
-                            Up::Effects(effects::Up::Start {
-                                owner,
-                                origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
-                            }),
-                        );
+                        let flight = EffectFlight::Tier { description: Box::new(description), entry, task };
+                        let origin = jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) };
+                        let start = prepare_effect_start(domain, env, decision, Some(flight), origin);
+                        super::forge_up(domain, start);
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoTier { task, entry }));
                         super::forge_up(
@@ -5962,21 +5934,11 @@ fn outputs_judging(
                         .procedure_due(task)
                         .expect("landing decision admitted before commit");
                     if let Some(description) = describe_landing_effect(domain, env, task, entry) {
-                        let owner = effect_owner(domain);
-                        domain
-                            .forge_effects
-                            .insert(
-                                owner,
-                                EffectFlight::Landing { description: Box::new(description), entry, task, evidence },
-                            )
-                            .expect("bounded landing effect handoff");
-                        super::forge_up(
-                            domain,
-                            Up::Effects(effects::Up::Start {
-                                owner,
-                                origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
-                            }),
-                        );
+                        let flight =
+                            EffectFlight::Landing { description: Box::new(description), entry, task, evidence };
+                        let origin = jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) };
+                        let start = prepare_effect_start(domain, env, decision, Some(flight), origin);
+                        super::forge_up(domain, start);
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoLanding { task, entry }));
                         super::forge_up(
@@ -6041,51 +6003,17 @@ fn outputs_judging(
                                         );
                                         continue;
                                     }
-                                    let owner = effect_owner(domain);
-                                    if let Some(resource) = &writer {
-                                        // Reserve before yielding to authority; another admission must see this slot.
-                                        let routed = crate::engine::step(
-                                            &mut domain.engine,
-                                            env,
-                                            jig_domain_core::engine::In::Connector(
-                                                Connector(domain.config.forge_connector),
-                                                Up::Resources(resources::Up::Writer {
-                                                    reply: ReplyTo::new(owner),
-                                                    task,
-                                                    resource: resource.clone(),
-                                                    entry,
-                                                }),
-                                            ),
-                                        );
-                                        super::route_engine_requests(domain, env, decision, routed);
-                                    }
-                                    assert!(
-                                        domain
-                                            .forge_effects
-                                            .insert(
-                                                owner,
-                                                EffectFlight::Procedure {
-                                                    description: Box::new(description),
-                                                    entry,
-                                                    task,
-                                                    evidence: Box::new(evidence),
-                                                    writer,
-                                                }
-                                            )
-                                            .is_ok(),
-                                        "admitted procedure effect handoff"
-                                    );
-                                    super::forge_up(
-                                        domain,
-                                        Up::Effects(effects::Up::Start {
-                                            owner,
-                                            origin: jig_domain_core::EffectOrigin::Procedure {
-                                                task,
-                                                step,
-                                                entry: Some(entry),
-                                            },
-                                        }),
-                                    );
+                                    let flight = EffectFlight::Procedure {
+                                        description: Box::new(description),
+                                        entry,
+                                        task,
+                                        evidence: Box::new(evidence),
+                                        writer,
+                                    };
+                                    let origin =
+                                        jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) };
+                                    let start = prepare_effect_start(domain, env, decision, Some(flight), origin);
+                                    super::forge_up(domain, start);
                                 }
                                 None => {
                                     domain.work.push(Work::Forge(forge::Event::VetoChange {
@@ -6223,8 +6151,60 @@ fn admission_refused(domain: &mut Domain, task: u64, claim: &mut Option<&mut Cla
     true
 }
 
-fn effect_owner(domain: &mut Domain) -> Token {
-    domain.engine.core_mut().effect_owner()
+/// The root translates the forge's owner notification inline. The payload waits here under the
+/// local request until the reply, so reservations and Start keep their places in the decision.
+pub(super) fn prepare_effect_start(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    flight: Option<EffectFlight>,
+    origin: jig_domain_core::EffectOrigin,
+) -> Up {
+    use jig_domain_core::engine::{In, Out};
+
+    let request = Token::new(domain.next_effect_request);
+    domain.next_effect_request = domain.next_effect_request.checked_add(1).expect("effect request names");
+    let connector = Connector(domain.config.forge_connector);
+    let mut out = crate::engine::step(
+        &mut domain.engine,
+        env,
+        In::Connector(connector, Up::Effects(effects::Up::Owner { request })),
+    );
+    let Some(Out::Ask(number, jig_domain_contract::Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) =
+        out.pop()
+    else {
+        unreachable!("the engine gives the effect owner within the step");
+    };
+    assert!(number == connector && echoed == request && out.is_empty(), "one matching owner notification");
+    if let Some(flight) = flight {
+        match &flight {
+            EffectFlight::Call { key, .. } => {
+                reserve_effect_call(domain, env, owner, key.task);
+            }
+            EffectFlight::Procedure { task, entry, writer, .. } => {
+                if let Some(resource) = writer {
+                    // Reserve before yielding to authority; another admission must see this slot.
+                    let routed = crate::engine::step(
+                        &mut domain.engine,
+                        env,
+                        In::Connector(
+                            connector,
+                            Up::Resources(resources::Up::Writer {
+                                reply: ReplyTo::new(owner),
+                                task: *task,
+                                resource: resource.clone(),
+                                entry: *entry,
+                            }),
+                        ),
+                    );
+                    super::route_engine_requests(domain, env, decision, routed);
+                }
+            }
+            EffectFlight::Projection { .. } | EffectFlight::Landing { .. } | EffectFlight::Tier { .. } => {}
+        }
+        stage_effect(domain, owner, flight);
+    }
+    Up::Effects(effects::Up::Start { owner, origin })
 }
 
 fn return_call_room(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, owner: Token, task: u64) {
@@ -6295,6 +6275,7 @@ pub(crate) fn effect_ask(
     ask: effects::Ask,
 ) {
     match ask {
+        effects::Ask::Owner { .. } => unreachable!("the owner notification is taken inline with the request"),
         effects::Ask::Describe { owner } => {
             let up = match domain.forge_effects.get(&owner) {
                 Some(
@@ -6320,25 +6301,23 @@ pub(crate) fn effect_ask(
                 && let tasks::ProposalAction::Effect { attempt, completion, position, .. } = pending.action
             {
                 let key = CallKey { task: pending.proposer, attempt, completion, position };
-                describe_agent(
-                    domain,
-                    env,
-                    Some(owner),
-                    key,
-                    row.entry.repository,
-                    row.resource,
-                    row.entry.effect.write,
-                )
+                describe_agent(domain, env, key, row.entry.repository, row.resource, row.entry.effect.write)
             } else {
                 Err(skein_forge::api::Error::Missing)
             };
             match flight {
-                Ok((owner, flight)) => {
-                    let EffectFlight::Call { key, .. } = &flight else {
-                        unreachable!("a described agent proposal stages call flight {owner:?} for proposal {proposal}");
-                    };
-                    stage_call(domain, owner, key.task, flight);
+                Ok(flight @ EffectFlight::Call { key, .. }) => {
+                    reserve_effect_call(domain, env, owner, key.task);
+                    stage_effect(domain, owner, flight);
                     effect_ask(domain, env, decision, number, effects::Ask::Describe { owner });
+                }
+                Ok(
+                    EffectFlight::Projection { .. }
+                    | EffectFlight::Landing { .. }
+                    | EffectFlight::Tier { .. }
+                    | EffectFlight::Procedure { .. },
+                ) => {
+                    unreachable!("a described agent proposal stages a call flight");
                 }
                 Err(why) => super::forge_up(
                     domain,

@@ -916,10 +916,10 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             Work::ConnectorFire { number } => {
                 let mut out = Queue::uncapped();
                 connector::fire(numbered(domain, number), &env.with(env.limits.connector), &mut out);
-                route_connector(domain, &mut decision, number, &mut out, &mut work);
+                route_connector(domain, env, &mut decision, number, &mut out, &mut work);
             }
             Work::ProjectionEffect { goal, number, effect } => {
-                let owner = domain.engine.core_mut().effect_owner();
+                let owner = routes::ask_effect_owner(domain, env, number);
                 work.push(Work::Connector {
                     number,
                     event: connector::Event::StageEffect {
@@ -931,7 +931,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::TopicCall { to, key, number, topic } => topics::start(domain, to, key, number, topic, &mut work),
             Work::EffectCall { to, key, number, effect, deadline, proposal } => {
-                let owner = domain.engine.core_mut().effect_owner();
+                let owner = routes::ask_effect_owner(domain, env, number);
                 work.push(Work::Connector {
                     number,
                     event: connector::Event::StageEffect { owner, effect, start: None },
@@ -965,12 +965,12 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 let mut requests = Queue::uncapped();
                 let connector = numbered(domain, number);
                 connector::step(connector, &env.with(env.limits.connector), event, &mut requests);
-                route_connector(domain, &mut decision, number, &mut requests, &mut work);
+                route_connector(domain, env, &mut decision, number, &mut requests, &mut work);
             }
             Work::ConnectorResume { number } => {
                 let mut requests = Queue::uncapped();
                 connector::resume(numbered(domain, number), &mut requests);
-                route_connector(domain, &mut decision, number, &mut requests, &mut work);
+                route_connector(domain, env, &mut decision, number, &mut requests, &mut work);
             }
             Work::Answer { channel, task, attempt, cumulative, end, read, refused } => {
                 let ended = host::Ended {

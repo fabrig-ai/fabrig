@@ -7,7 +7,6 @@ use super::{
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
-use jig_domain_contract::{Up, effects};
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 
@@ -68,11 +67,14 @@ pub(crate) fn relay_payload(
         && env.wall < *deadline
     {
         let deadline = *deadline;
-        let owner = domain.engine.core_mut().effect_owner();
-        crate::route::forge_up(
+        let start = forge_route::prepare_effect_start(
             domain,
-            Up::Effects(effects::Up::Start { owner, origin: core::EffectOrigin::Call { to: reply_to, key, deadline } }),
+            env,
+            decision,
+            None,
+            core::EffectOrigin::Call { to: reply_to, key, deadline },
         );
+        super::forge_up(domain, start);
         return;
     }
     let reading = crate::translate::is_core_read(&body.tool);

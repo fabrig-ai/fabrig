@@ -129,8 +129,7 @@ fn infrastructure_class(event: &infrastructure::Event) -> Class {
         | I::Restart
         | I::Ask(_)
         | I::Released(_)
-        | I::StageEffect { .. }
-        | I::EffectOwner { .. } => Class::Taken,
+        | I::StageEffect { .. } => Class::Taken,
     }
 }
 

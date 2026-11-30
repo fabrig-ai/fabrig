@@ -458,7 +458,7 @@ impl Core {
     }
     /// Name a connector payload before handing it to the core's effect route
     /// (`jig/docs/design/domain/engine/vocabulary.md`, section 1.4).
-    pub fn effect_owner(&mut self) -> Token {
+    pub(crate) fn effect_owner(&mut self) -> Token {
         self.fly(Flight::EffectStaging)
     }
 

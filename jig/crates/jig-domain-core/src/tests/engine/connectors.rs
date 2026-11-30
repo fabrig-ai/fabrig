@@ -234,7 +234,7 @@ fn open_period(core: &mut Core, env: &Env<Limits>, project: u32) -> tasks::Funde
 }
 
 #[test]
-fn a_description_is_outstanding_until_its_owner_answers() {
+fn an_effect_owner_is_given_before_its_description_is_asked() {
     use crate::judgements::Subject;
     let (_, mut engine, env) = port_twins();
     let core = engine.core_mut();
@@ -243,12 +243,30 @@ fn a_description_is_outstanding_until_its_owner_answers() {
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(1), Box::new([goal]));
     assert!(core.projections.contains_key(&TASK));
     drop(crate::finish_decision(core, &env));
-    let owner = core.effect_owner();
+    let mut out = Queue::uncapped();
+    let request = OWNER;
+    let input = In::Connector(DECLARER, Up::Effects(effects::Up::Owner { request }));
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) = out.pop()
+    else {
+        panic!("the owner is given within the step")
+    };
+    assert_eq!(echoed, request);
+    assert!(out.is_empty(), "only the owner notification");
+    assert!(engine.core().judgements.outstanding().is_none(), "the owner is not a judgement");
+
+    let start = Up::Effects(effects::Up::Start {
+        owner: Token::new(u64::MAX),
+        origin: effects::EffectOrigin::Projection { goal: TASK, entry: None },
+    });
+    engine::step(&mut engine, &env, In::Connector(DECLARER, start), &mut out);
+    assert!(out.is_empty(), "starting with an unknown owner is ignored");
+
     let start = Up::Effects(effects::Up::Start {
         owner,
         origin: effects::EffectOrigin::Projection { goal: TASK, entry: None },
     });
-    let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, In::Connector(DECLARER, start), &mut out);
     let Some(Out::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Describe { owner: asked }))) = out.pop() else {
         panic!("effect owner asked")

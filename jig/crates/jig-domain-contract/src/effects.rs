@@ -384,6 +384,8 @@ pub struct Write {
 /// What the engine asks of an effect connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
+    /// Notification: the owner under which to stage the requested effect; no answer.
+    Owner { request: Token, owner: Token },
     /// Judgement: describe this effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
     Describe { owner: Token },
     /// Judgement: describe the kept proposal's effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
@@ -423,6 +425,8 @@ pub enum Up {
     Closed { task: u64 },
     /// A closing task's holds are released.
     Released { task: u64 },
+    /// Unasked: obtain an owner before staging an effect.
+    Owner { request: Token },
     /// Unasked: start an effect for a procedure step or projection.
     Start { owner: Token, origin: EffectOrigin },
 }
