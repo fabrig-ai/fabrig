@@ -429,6 +429,7 @@ fn task_with_specification(
     out.put(b"\n");
     unread::text(task, me, out);
     waits::text(task, me, vocabulary, out);
+    waits::received_text(task, me, vocabulary, out);
     task_details(task, me, book, vocabulary, out);
 }
 fn task_details(

@@ -7,6 +7,6 @@ resource: src/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 acts:
   task stop 41 REASON --key KEY
   task cancel 41 REASON --key KEY
-digest: task 101ee030815ceb31
+digest: task c02983266da741a6
 
 57 bytes left

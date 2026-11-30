@@ -31,7 +31,8 @@ pub(super) fn page_text(
             bound @ Bound::At { at, .. } if overdue(bound, page.now) => Some(at),
             Bound::At { .. } | Bound::None(_) => None,
         };
-        line(&row.wait, overdue_since, me, vocabulary, out);
+        object_text(&row.wait, me, vocabulary, out);
+        timing(&row.wait, overdue_since, out);
         hearer(&row.wait, me, out);
         deferred(&row.wait, out);
         out.put(b"\n");
@@ -102,12 +103,43 @@ pub(super) fn text(task: &c::Task, me: Option<&Me>, vocabulary: &dyn Parts, out:
     out.put(b"\n");
     for wait in &task.waits {
         out.put(b"  ");
-        line(wait, None, me, vocabulary, out);
-        hearer(wait, me, out);
-        deferred(wait, out);
-        out.put(b"\n");
+        object_text(wait, me, vocabulary, out);
+        document_row_end(wait, me, out);
     }
-    let more = task.wait_count.saturating_sub(task.waits.len());
+    more_text(task.wait_count, task.waits.len(), out);
+}
+
+pub(super) fn received_text(task: &c::Task, me: Option<&Me>, vocabulary: &dyn Parts, out: &mut Text) {
+    if task.received.is_empty() {
+        return;
+    }
+    out.put(b"received: ");
+    out.number(u64::from(task.received_count));
+    out.put(b"\n");
+    for wait in &task.received {
+        out.put(b"  ");
+        if let c::WaitObject::Question { number, .. } = &wait.object {
+            out.put(b"question ");
+            out.number(*number);
+            out.put(b" from ");
+            task_text(wait.task, out);
+        } else {
+            object_text(wait, me, vocabulary, out);
+        }
+        document_row_end(wait, me, out);
+    }
+    more_text(task.received_count, task.received.len(), out);
+}
+
+fn document_row_end(wait: &c::Wait, me: Option<&Me>, out: &mut Text) {
+    timing(wait, None, out);
+    hearer(wait, me, out);
+    deferred(wait, out);
+    out.put(b"\n");
+}
+
+fn more_text(count: u32, shown: u32, out: &mut Text) {
+    let more = count.saturating_sub(shown);
     if more != 0 {
         out.put(b"  \xe2\x80\xa6 ");
         out.number(u64::from(more));
@@ -141,7 +173,8 @@ pub(super) fn overdue(bound: Bound, wall: Wall) -> bool {
 
 /// One wait with its own bound and deferral, without the document's hearer suffix.
 pub fn wait_text(wait: &c::Wait, me: Option<&Me>, vocabulary: &dyn Parts, out: &mut Text) {
-    line(wait, None, me, vocabulary, out);
+    object_text(wait, me, vocabulary, out);
+    timing(wait, None, out);
     deferred(wait, out);
 }
 
@@ -176,8 +209,7 @@ pub fn deferral_text(deferral: &c::WaitDeferral, out: &mut Text) {
     out.put(&super::inline_words(deferral.words.bytes()));
 }
 
-fn line(wait: &c::Wait, overdue_since: Option<Wall>, me: Option<&Me>, vocabulary: &dyn Parts, out: &mut Text) {
-    object_text(wait, me, vocabulary, out);
+fn timing(wait: &c::Wait, overdue_since: Option<Wall>, out: &mut Text) {
     since(wait.since, out);
     out.put(b" \xc2\xb7 ");
     if let Some(at) = overdue_since {
@@ -338,13 +370,21 @@ fn procedure(step: u32, things: &skein_lib::List<c::Thing>, vocabulary: &dyn Par
 pub(super) fn encode_task(task: &c::Task, out: &mut Encoder, budget: &mut Cut) {
     encode_summary(task.wait.as_ref(), task.nearest, out, budget);
     out.key(b"waits");
+    encode_list(&task.waits, out, budget);
+    out.key(b"wait_count");
+    out.unsigned(u64::from(task.wait_count));
+    out.key(b"received");
+    encode_list(&task.received, out, budget);
+    out.key(b"received_count");
+    out.unsigned(u64::from(task.received_count));
+}
+
+fn encode_list(waits: &skein_lib::List<c::Wait>, out: &mut Encoder, budget: &mut Cut) {
     out.array_start();
-    for wait in &task.waits {
+    for wait in waits {
         encode_wait(wait, out, budget);
     }
     out.array_end();
-    out.key(b"wait_count");
-    out.unsigned(u64::from(task.wait_count));
 }
 pub(super) fn encode_summary(wait: Option<&c::Wait>, nearest: Option<c::Nearest>, out: &mut Encoder, budget: &mut Cut) {
     out.key(b"wait");

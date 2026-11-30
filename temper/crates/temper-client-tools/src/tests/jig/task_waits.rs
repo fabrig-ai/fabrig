@@ -73,6 +73,77 @@ fn a_task_waits_block_prints_waits_in_document_order() {
     assert!(f::has(&json, expected), "{json:?}");
 }
 
+// The holder, asker and walls from the received example in client/ctl/results.md, 1.
+const RECEIVER: u64 = 21_405;
+const ASKER: u64 = 24_170;
+const RECEIVED_QUESTION: u64 = 248_985;
+const OTHER_QUESTION: u64 = 248_984;
+const RECEIVED_TOTAL: u32 = 4; // Two rows fit; two more are outside the document's lines.
+
+#[test]
+fn held_questions_follow_own_waits_in_document_order() {
+    let mut task = task_with_received_questions();
+    let own = f::question_to_task(RECEIVER);
+    task.waits_on = c::WaitsOn::Question { number: f::OWN_QUESTION };
+    task.wait = Some(own.clone());
+    task.nearest = Some(c::Nearest { at: f::OWN_QUESTION_BOUND, then: AtBound::PassUp, kind: Kind::Question });
+    task.waits = list([own]);
+    task.wait_count = task.waits.len();
+    let text = read_receiver(task, false);
+    let received = concat!(
+        "\nreceived: 2\n",
+        "  question 248985 from task 24170 · since 2026-11-29 09:02 UTC · passes up at 2026-11-29 11:02 UTC · hears task 21405 · deferred since 2026-11-29 09:20 UTC: waiting for the answer to question 248962, because the user rules on the budget\n",
+        "  question 248984 from task 41 · since 2026-11-29 09:12 UTC · passes up at 2026-11-29 11:12 UTC · hears task 21405\n",
+    );
+    let expected = skein_lib::bytes::concat(&[b"\nwaits: 1\n", OWN_QUESTION_ROW.as_bytes(), received.as_bytes()]);
+    assert!(f::has(&text, &expected), "{text:?}");
+}
+
+#[test]
+fn held_questions_end_with_the_number_not_listed() {
+    let mut task = task_with_received_questions();
+    task.received_count = RECEIVED_TOTAL;
+    let text = read_receiver(task, false);
+    assert!(f::has(&text, b"\nwaiting on: Nothing awaited\nreceived: 4\n"), "{text:?}");
+    assert!(f::has(&text, " · hears task 21405\n  … 2 more\n".as_bytes()), "{text:?}");
+}
+
+#[test]
+fn held_questions_are_json_waits_with_the_total_count() {
+    let mut task = task_with_received_questions();
+    task.received_count = RECEIVED_TOTAL;
+    let json = read_receiver(task, true);
+    f::unique_keys(&json.stdout).expect("valid task JSON");
+    let expected = br#""wait":null,"nearest":null,"waits":[],"wait_count":0,"received":[{"task":24170,"kind":"question","object":{"question":{"number":248985,"answerer":21405}},"since":1795942920000000000,"bound":{"at":1795950120000000000,"then":"pass_up"},"hears":{"task":21405},"deferral":{"until":{"answer":248962},"words":"the user rules on the budget","since":1795944000000000000}},{"task":41,"kind":"question","object":{"question":{"number":248984,"answerer":21405}},"since":1795943520000000000,"bound":{"at":1795950720000000000,"then":"pass_up"},"hears":{"task":21405}}],"received_count":4"#;
+    assert!(f::has(&json, expected), "{json:?}");
+}
+
+fn task_with_received_questions() -> c::Task {
+    let mut task = f::goal(RECEIVER, c::WaitsOn::Nothing);
+    let ask = |task, number, since, at| c::Wait {
+        task,
+        kind: Kind::Question,
+        object: Object::Question { number, answerer: RECEIVER },
+        since: Wall::from_nanos(since),
+        bound: Bound::At { at: Wall::from_nanos(at), then: AtBound::PassUp },
+        hears: Some(Holder::Task(RECEIVER)),
+        deferral: None,
+    };
+    let mut deferred = ask(ASKER, RECEIVED_QUESTION, 1_795_942_920_000_000_000, 1_795_950_120_000_000_000);
+    let mut deferral = f::budget_deferral(c::DeferUntil::Answer { question: f::BUDGET_QUESTION });
+    deferral.since = Wall::from_nanos(1_795_944_000_000_000_000);
+    deferred.deferral = Some(deferral);
+    let other = ask(f::TASK, OTHER_QUESTION, 1_795_943_520_000_000_000, 1_795_950_720_000_000_000);
+    task.received = list([deferred, other]);
+    task.received_count = task.received.len();
+    task
+}
+
+fn read_receiver(task: c::Task, json: bool) -> crate::jig::Printed {
+    let argv = f::extended(&["task", "show", "21405"], if json { &["--json"] } else { &[] });
+    f::read_answer(argv.as_slice(), f::task_result(task))
+}
+
 const FIRST_QUESTION: &str = "waiting on: Waiting for an answer to its question 228316 · since 2026-11-24 06:07 UTC · passes up at 2026-11-24 08:07 UTC";
 const OWN_QUESTION_ROW: &str =
     "  question 228316 to task 34 · since 2026-11-24 06:07 UTC · passes up at 2026-11-24 08:07 UTC · hears task 34";
