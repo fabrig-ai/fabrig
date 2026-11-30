@@ -67,6 +67,8 @@ mod temper_revision;
 mod workflows;
 pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
 mod ci;
+mod ci_checks;
+pub(crate) use ci_checks::ci_checks;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod closer;
 mod execution;

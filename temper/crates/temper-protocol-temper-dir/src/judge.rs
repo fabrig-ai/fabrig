@@ -1,6 +1,6 @@
 //! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
 use crate::reading::{Format, Held, Kept, Reading};
-use crate::{DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Verdict, charter, way_judgement};
+use crate::{CI_TOML, DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Verdict, charter, read_ci, way_judgement};
 use alloc::boxed::Box;
 use skein_lib::bytes;
 use temper_protocol_hooks as hooks;
@@ -16,6 +16,24 @@ impl Reading {
     /// Keep any caller-supplied faults just after their way's file, in the same report bound.
     #[must_use]
     pub fn judge_with_way_faults(&self, home: Home, deployment: &DeploymentCharters, faults: &[Fault]) -> Verdict {
+        let ci_faults = match self.ci() {
+            Some(bytes) => read_ci(bytes).err().unwrap_or_default(),
+            None => Box::default(),
+        };
+        self.judge_with_ci_faults(home, deployment, faults, ci_faults)
+    }
+
+    /// Judge with CI faults already gathered by the caller: either the file's
+    /// form faults or, when it reads, the faults of the forge's checks.
+    #[must_use]
+    pub fn judge_with_ci_faults(
+        &self,
+        home: Home,
+        deployment: &DeploymentCharters,
+        faults: &[Fault],
+        ci_faults: Box<[Fault]>,
+    ) -> Verdict {
+        let mut ci_faults = ci_faults.into_iter();
         let mut report = Report::bounded();
         if self.root_cut {
             report.add(ROOT, 0, cut_words());
@@ -47,6 +65,11 @@ impl Reading {
                     }
                     Format::Charter => charter::check(path, body, deployment, &mut report),
                     Format::Hooks => hooks_config(path, body, &mut report),
+                    Format::Ci => {
+                        for fault in &mut ci_faults {
+                            report.add(path, fault.line, fault.why);
+                        }
+                    }
                 },
                 Kept::File { held: Held::Pending | Held::OverBudget, .. } | Kept::Directory { .. } | Kept::Fault(_) => {
                 }
@@ -62,7 +85,7 @@ impl Reading {
             }
         }
         let (faults, more) = report.into_parts();
-        Verdict { method: self.has_method(), faults, more }
+        Verdict { method: self.has_method(), ci: self.entries.contains_key(CI_TOML), faults, more }
     }
 }
 

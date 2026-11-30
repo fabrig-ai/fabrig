@@ -1,20 +1,34 @@
-//! The nested-path fault shared by both .temper/ judgements (temper/docs/design/protocol/way-file.md, 9).
-use crate::{Domain, Repository};
+//! Forge settings and nested-path checks in the shared `.temper/` judgement
+//! (temper/docs/design/protocol/ci-file.md, 5; temper/docs/design/protocol/way-file.md, 9).
+use crate::{Domain, Limits, Repository, ci_checks};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharter;
 use skein_forge::api;
 use skein_lib::{Decimal, List, bytes, len_u64};
 use temper_engine_domain_ways::{self as ways, Inputs, NESTED_STOPS, Start, candidate_start, stop_count};
-use temper_protocol_temper_dir::{Fault, Holding, Into, MethodFile, Reading, Verdict, read_way, read_ways_toml};
+use temper_protocol_temper_dir::{
+    Fault, Holding, Into, MethodFile, Reading, Verdict, read_ci, read_way, read_ways_toml,
+};
 
-pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) -> Verdict {
-    let home = super::home(d, provider);
+pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading, limits: &Limits) -> Verdict {
+    let faults = way_faults(d, provider, reading);
+    let ci_faults = match reading.ci() {
+        Some(body) => match read_ci(body) {
+            Ok(file) => ci_checks(&file, provider, limits).err().unwrap_or_default(),
+            Err(faults) => faults,
+        },
+        None => Box::default(),
+    };
+    reading.judge_with_ci_faults(super::home(d, provider), d.deployment_charters(), &faults, ci_faults)
+}
+
+fn way_faults(d: &Domain, provider: api::Repository, reading: &Reading) -> Box<[Fault]> {
     let deployment = d.deployment_charters();
     let Some(defaults) = reading.method_file(ways::work::offers::WAYS_TOML) else {
-        return reading.judge(home, deployment);
+        return Box::default();
     };
     let Ok(defaults) = read_ways_toml(defaults) else {
-        return reading.judge(home, deployment);
+        return Box::default();
     };
     let repository = d.repository(provider).expect("the reader reads an adopted repository");
     let files = reading.method_files();
@@ -47,7 +61,7 @@ pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) ->
             }
         }
     }
-    reading.judge_with_way_faults(home, deployment, faults.as_slice())
+    faults.into_boxed()
 }
 
 fn has_nested(way: &temper_protocol_temper_dir::Way) -> bool {

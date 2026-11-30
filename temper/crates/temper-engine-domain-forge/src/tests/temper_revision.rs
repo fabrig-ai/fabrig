@@ -481,6 +481,30 @@ fn revision_keeps_last_good_and_retries_only_unread_trees() {
 }
 
 #[test]
+fn too_many_ci_gates_leave_the_last_good_home_revision() {
+    use super::ci_checks::{GATE_A, GATE_B};
+    use temper_protocol_temper_dir::CI_TOML;
+
+    let mut env = env();
+    env.limits.gates = 1;
+    let mut w = World::with_env(23, vec![file(WAYS, GOOD), file(CI_TOML, GATE_A.as_bytes())], env);
+    w.restore_home();
+    let good = w.tip();
+    w.trigger(Some(good));
+    w.settle();
+
+    let too_many = w.advance(CI_TOML, [GATE_A, GATE_B].concat().as_bytes());
+    w.trigger(Some(too_many));
+    w.settle();
+    let row = w.revision();
+    assert_eq!((row.number, row.commit, row.method), (1, Some(good), true));
+    assert_eq!(row.files.as_ref(), [DotTemperFile { path: WAYS.into(), bytes: GOOD.into() }]);
+    let refusal = row.refused.as_ref().unwrap();
+    assert_eq!(refusal.commit, Some(too_many));
+    assert_eq!(refusal.words.as_ref(), b".temper/ci.toml:5: gates: passes forge.gates");
+}
+
+#[test]
 fn a_charter_settings_change_waits_for_the_next_home_read() {
     const CHARTER: &[u8] = b".temper/charters/careful.md";
     let mut w = World::new(17, vec![file(CHARTER, b"+++\nsettings = 'careful-impl'\n+++\nFollow the brief.\n")]);

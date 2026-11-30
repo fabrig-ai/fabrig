@@ -106,7 +106,10 @@ fn stock_deployment() -> DeploymentCharters {
 }
 
 fn judge_ways(reading: &Reading) {
-    assert_eq!(reading.judge(Home::Here, &stock_deployment()), Verdict { method: true, faults: Box::new([]), more: 0 });
+    assert_eq!(
+        reading.judge(Home::Here, &stock_deployment()),
+        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+    );
 }
 
 fn check_stock(root: &Path, name: &[u8]) {

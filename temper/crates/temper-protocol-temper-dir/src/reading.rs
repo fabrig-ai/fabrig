@@ -1,5 +1,5 @@
 //! The reads of one immutable tree (temper/docs/design/domain/forge/temper-dir.md, 2).
-use crate::{CHARTERS, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES};
+use crate::{CHARTERS, CI_TOML, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
@@ -50,12 +50,13 @@ pub(crate) enum Format {
     Way,
     Charter,
     Hooks,
+    Ci,
 }
 
 impl Format {
     pub(crate) fn bound(self) -> u32 {
         match self {
-            Self::Offers | Self::Way | Self::Charter => FILE_BYTES,
+            Self::Offers | Self::Way | Self::Charter | Self::Ci => FILE_BYTES,
             Self::Hooks => u32::try_from(hooks::CONFIG_BYTES).expect("hook config limit fits a request"),
         }
     }
@@ -224,8 +225,17 @@ impl Reading {
         }
     }
 
+    /// The bytes of `.temper/ci.toml` if it was read whole as a regular file.
+    #[must_use]
+    pub fn ci(&self) -> Option<&[u8]> {
+        match self.entries.get(CI_TOML) {
+            Some(Kept::File { kind: Format::Ci, held: Held::Bytes(body) }) => Some(body),
+            Some(Kept::File { .. } | Kept::Directory { .. } | Kept::Fault(_)) | None => None,
+        }
+    }
+
     /// The complete method files read, in byte order of path. Cut files and
-    /// the hook config are not part of the revision's method files.
+    /// the repository's own hooks and CI are not part of the revision's method files.
     #[must_use]
     pub fn method_files(&self) -> Box<[MethodFile]> {
         let mut kept = List::with_capacity(FILES);
@@ -237,7 +247,7 @@ impl Reading {
                 }
                 Kept::Directory { .. }
                 | Kept::Fault(_)
-                | Kept::File { kind: Format::Hooks, held: Held::Bytes(_) }
+                | Kept::File { kind: Format::Hooks | Format::Ci, held: Held::Bytes(_) }
                 | Kept::File { held: Held::Pending | Held::Cut | Held::OverBudget, .. } => {}
             }
         }
@@ -342,6 +352,7 @@ fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
                 wrong_kind(entry.kind, b"temper reads a directory here")
             }),
             b"ways.toml" => Some(regular(entry.kind, Format::Offers)),
+            b"ci.toml" => Some(regular(entry.kind, Format::Ci)),
             _ => None,
         };
     }

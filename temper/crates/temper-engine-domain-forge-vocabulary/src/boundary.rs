@@ -1752,6 +1752,22 @@ pub struct RepositoryGates {
     pub gates: Box<[landing::Gate]>,
     pub tiers: Box<[Tier]>,
 }
+/// What a repository's CI file sets of kind 4's tries, by position.
+/// `None` takes the project's setting (temper/docs/design/domain/landing-settings.md, 1.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Tries {
+    /// One per gate of its `RepositoryGates`, in order.
+    pub gates: Box<[GateTries]>,
+    /// `tier_retries`, one per tier, in order.
+    pub tiers: Box<[Option<u8>]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GateTries {
+    pub retries: Option<u8>,
+    pub timeout_ms: Option<u64>,
+}
+
 /// A tier description's byte bound (temper/docs/design/protocol/configuration/engine.md).
 pub const DESCRIPTION_BYTES: usize = 120;
 

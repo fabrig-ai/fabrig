@@ -7,11 +7,13 @@ use alloc::boxed::Box;
 use temper_protocol_ways::judgement::{FILE_BYTES, WAYS, WAYS_TOML};
 
 mod charter;
+mod ci;
 mod judge;
 mod reading;
 mod way_judgement;
 
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_project_charter};
+pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, read_ci, write_ci};
 pub use reading::{MethodFile, Reading, Unread};
 pub use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet,
@@ -38,10 +40,11 @@ pub enum Home {
     None,
 }
 
-/// A tree's method and the first sixteen faults, with the count past them.
+/// A tree's method and CI presence, and its first sixteen faults with the count past them.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Verdict {
     pub method: bool,
+    pub ci: bool,
     pub faults: Box<[Fault]>,
     pub more: u32,
 }

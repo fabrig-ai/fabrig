@@ -30,6 +30,7 @@ const UNKNOWN_FRONT_KEY: &str =
 const IMPLEMENTER_WORDS: u64 = 52_000;
 const BAD_NAME: &str = "is no name: 1 to 32 lowercase letters, digits and `-`, from a letter";
 const CHARTER: &str = ".temper/charters/pair.md";
+const CI: &str = ".temper/ci.toml";
 
 fn deployment() -> DeploymentCharters {
     DeploymentCharters {
@@ -254,6 +255,64 @@ fn faults_name_the_entry_or_file_and_line() {
 }
 
 #[test]
+fn a_non_home_ci_file_at_the_bound_is_not_method() {
+    let body = ci_comment(0);
+    let (reading, paths) = tree(&[At::File(CI, &body)]).read(FILE_BYTES);
+    let verdict = reading.judge(Home::Elsewhere { name: b"org/home".as_slice().into() }, &deployment());
+    assert_eq!(verdict, Verdict { method: false, ci: true, faults: Box::new([]), more: 0 });
+    assert_eq!(paths, [ROOT, CI]);
+    assert_eq!(reading.ci(), Some(body.as_slice()));
+    assert!(reading.method_files().is_empty());
+}
+
+#[test]
+fn ci_of_the_wrong_entry_kind_is_present_but_not_read() {
+    for (kind, words) in [(EntryKind::Directory, "a directory"), (EntryKind::Link, "a symbolic link")] {
+        let (reading, paths) = tree(&[At::Entry(CI, kind)]).read(FILE_BYTES);
+        let verdict = reading.judge(Home::None, &deployment());
+        let why = format!("{words}; temper reads a regular file here");
+        let faults =
+            Box::new([Fault { path: CI.as_bytes().into(), line: 0, why: why.into_bytes().into_boxed_slice() }]);
+        assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0 });
+        assert_eq!(paths, [ROOT]);
+        assert_eq!(reading.ci(), None);
+    }
+}
+
+#[test]
+fn ci_form_faults_join_file_faults_in_path_order() {
+    let (reading, _) = tree(&[
+        At::Listing(CHARTERS),
+        At::File(CHARTER, b"+++\nformat = 0\n+++\n"),
+        At::File(CI, b"unknown = true\n\nformat = 0\n"),
+        At::File(OFFERS, b"format = 0\n"),
+    ])
+    .read(FILE_BYTES);
+    let verdict = reading.judge(Home::Here, &deployment());
+    let faults = Box::new([(CHARTER, 2), (CI, 3), (OFFERS, 1)].map(|(path, line)| Fault {
+        path: path.as_bytes().into(),
+        line,
+        why: BAD_FORMAT.as_bytes().into(),
+    }));
+    assert_eq!(verdict, Verdict { method: true, ci: true, faults, more: 0 });
+}
+
+#[test]
+fn a_ci_file_past_the_byte_bound_is_cut() {
+    let (reading, _) = tree(&[At::File(CI, &ci_comment(1))]).read(FILE_BYTES);
+    let verdict = reading.judge(Home::Here, &deployment());
+    let faults = Box::new([Fault { path: CI.as_bytes().into(), line: 0, why: CUT.as_bytes().into() }]);
+    assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0 });
+    assert_eq!(reading.ci(), None);
+}
+
+fn ci_comment(past: usize) -> Vec<u8> {
+    // A whole comment at the bound, or that many bytes past it.
+    let bytes = usize::try_from(FILE_BYTES).expect("file limit fits usize");
+    vec![b'#'; bytes.checked_add(past).expect("bounded fixture")]
+}
+
+#[test]
 fn charter_faults_follow_format_lines_settings_room_count_and_home() {
     const CAREFUL: &str = ".temper/charters/careful.md";
     const IMPLEMENTER: &str = ".temper/charters/implementer.md";
@@ -310,7 +369,7 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
         At::File(REVIEWER, b"+++\nsettings = 'reviewer'\nformat = 1\n+++\n## part, on: first, result\nOne\n"),
     ])
     .read(FILE_BYTES);
-    assert_eq!(at.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
+    assert_eq!(at.judge(Home::Here, &deployment), Verdict { method: true, ci: false, faults: Box::new([]), more: 0 });
     let (reading, _) = tree(&[
         At::Listing(CHARTERS),
         At::File(REVIEWER, reviewers_parts),
@@ -341,7 +400,10 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
 fn accepts_pre_merge_hook_times_in_format_one() {
     const CONFIG_WITH_PRE_MERGE: &[u8] = b"format = 1\n[pre-merge]\ntimeout_seconds = 300\n";
     let (reading, _) = tree(&[At::Listing(HOOKS), At::File(CONFIG, CONFIG_WITH_PRE_MERGE)]).read(FILE_BYTES);
-    assert_eq!(reading.judge(Home::Here, &deployment()), Verdict { method: false, faults: Box::new([]), more: 0 });
+    assert_eq!(
+        reading.judge(Home::Here, &deployment()),
+        Verdict { method: false, ci: false, faults: Box::new([]), more: 0 }
+    );
 }
 
 #[test]
@@ -758,7 +820,7 @@ mod fuzzy {
             let (reading, _) = good.read(FILE_BYTES);
             assert_eq!(
                 reading.judge(Home::Here, &deployment()),
-                Verdict { method: true, faults: Box::new([]), more: 0 }
+                Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
             );
 
             let (kind, why) = pick(
@@ -813,7 +875,7 @@ mod fuzzy {
             let deployment = deployment();
             let (before, _) = ways::project(format!("{base}{good}\n").as_bytes()).read(FILE_BYTES);
             let verdict = before.judge(Home::Here, &deployment);
-            assert_eq!(verdict, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}");
+            assert_eq!(verdict, Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }, "seed {seed}");
             assert_eq!(verdict, before.judge(Home::Here, &deployment), "seed {seed}");
             let (after, _) = ways::project(format!("{base}{changed}\n").as_bytes()).read(FILE_BYTES);
             let verdict = after.judge(Home::Here, &deployment);
@@ -926,7 +988,11 @@ mod fuzzy {
             ] {
                 let (reading, _) = project_with_defaults(way, defaults).read(FILE_BYTES);
                 let judged = reading.judge(Home::Here, &deployment);
-                assert_eq!(judged, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}: original");
+                assert_eq!(
+                    judged,
+                    Verdict { method: true, ci: false, faults: Box::new([]), more: 0 },
+                    "seed {seed}: original"
+                );
                 assert_eq!(judged, reading.judge(Home::Here, &deployment), "seed {seed}: replay");
 
                 let changed = way.replace(from, to);
