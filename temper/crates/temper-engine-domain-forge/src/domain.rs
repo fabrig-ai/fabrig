@@ -2300,11 +2300,11 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::InstallAnswered { forge, request, answer, stopped } => {
             crate::connect::installed(d, forge, request, answer, stopped, out);
         }
-        Event::LinkStarted { forge, .. } => {
-            out.push(Request::LinkNoted { forge, note: crate::LinkNote::StartUnclaimed });
+        Event::LinkStarted { forge, request, answer } => {
+            crate::link_account::started(d, forge, request, answer, out);
         }
-        Event::LinkFinished { forge, .. } => {
-            out.push(Request::LinkNoted { forge, note: crate::LinkNote::FinishUnclaimed });
+        Event::LinkFinished { forge, request, answer } => {
+            crate::link_account::finished(d, env.wall, forge, request, answer, out);
         }
         Event::WayEnded { forge, why } => crate::connect::way_ended(d, forge, &why, out),
         Event::Owner { party } => crate::link::owner(d, party, out),
@@ -2441,7 +2441,16 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             d.owned_people.insert(forge, login).expect("kept owned person");
         }
         Event::PlaceChosen { request, place, git_program } => make::chosen(d, env, request, place, git_program, out),
+        Event::LinkAccount { request, token, person, call } => {
+            crate::link_account::asked(d, request, token, person, call, out);
+        }
         Event::Application { request, token, retention, ask, role, carried } => match ask {
+            crate::Ask::LinkClient { forge, client } => {
+                if let Some(value) = carried {
+                    out.push(Request::CarriedUnused { number: value.number });
+                }
+                crate::link_account::keep(d, request, token, role, forge, client, out);
+            }
             crate::Ask::RemoveForge { forge } => {
                 if let Some(value) = carried {
                     out.push(Request::CarriedUnused { number: value.number });

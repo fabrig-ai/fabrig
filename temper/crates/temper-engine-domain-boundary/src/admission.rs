@@ -101,6 +101,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::StatusRefused { .. }
             | forge::Event::StatusHeard { .. }
             | forge::Event::AddDevice { .. }
+            | forge::Event::LinkAccount { .. }
             | forge::Event::RemoveDevice { .. }
             | forge::Event::Pushed { .. }
             | forge::Event::SetDraft { .. }

@@ -796,7 +796,7 @@ pub(crate) fn tag(mut request: skein_io::Request) -> skein_io::Request {
 mod scopes_tests;
 #[cfg(test)]
 #[path = "tests/setup.rs"]
-mod tests;
+pub(crate) mod tests;
 
 /// Every setup path, including internal follow-ups, crosses the same unresolved-host gate.
 pub(crate) fn run_plan(engine: &mut crate::engine::Engine, run: Token, plan: host::Plan) {

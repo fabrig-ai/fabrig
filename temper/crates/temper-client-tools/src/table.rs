@@ -203,6 +203,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::documents::VERSIONS,
     &crate::documents::CHANGE,
     &rows::PROJECT_ROLE,
+    &crate::forges::LINK_CLIENT,
+    &crate::forges::LINK,
 ];
 
 /// Local copy command (temper/docs/design/client/ctl/ways.md, 3).

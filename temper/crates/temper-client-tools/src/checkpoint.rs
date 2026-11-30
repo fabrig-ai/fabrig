@@ -94,6 +94,9 @@ pub(crate) fn print(answer: w::Outcome, json: bool, limits: &crate::root::Limits
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::Accepted(_) => return render::failure(b"checkpoint answer decoding failed", json, 1),
     };

@@ -213,7 +213,6 @@ impl Domain {
 }
 
 /// Record the latest evidence of a person's own account, apart from any box's link.
-#[cfg_attr(not(test), expect(dead_code, reason = "the link exchange wiring calls this decision"))]
 pub(crate) fn person_link(
     d: &mut Domain,
     forge: u16,

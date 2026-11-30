@@ -14,7 +14,7 @@ use skein_world::stream::Wire;
 use temper_engine_domain as root;
 use temper_engine_domain_forge::{self as forge, LinkEvidence, LinkStart};
 
-const FORGE: u16 = 2;
+const FORGE: u16 = 1;
 const PERSON: u64 = 81;
 const USER: u64 = 42;
 const API: &[u8] = b"http://127.0.0.1:3000";
@@ -23,7 +23,7 @@ const PUBLIC: &str = "temper.example";
 const WEB: &[u8] = b"https://git.example";
 const ISSUER: &[u8] = b"https://git.example/";
 const AUTHORIZE: &[u8] = b"https://git.example/login/oauth/authorize";
-const REDIRECT: &[u8] = b"https://temper.example/forges/2/link";
+const REDIRECT: &[u8] = b"https://temper.example/forges/1/link";
 const DISCOVERY: &str = "/.well-known/openid-configuration";
 const KEYS: &str = "/login/oauth/keys";
 const EXCHANGE: &str = "/login/oauth/access_token";
@@ -53,11 +53,14 @@ struct World {
 
 impl World {
     fn new(states: u32, fault: Option<fake::Fault>) -> Self {
+        Self::with_service(fixtures::ready(), states, fault)
+    }
+
+    fn with_service(mut service: crate::Service, states: u32, fault: Option<fake::Fault>) -> Self {
         let mut config = fixtures::engine();
         config.clients.public = crate::startup::application::Origin::parse(b"https://temper.example");
         config.limits.setup.states = states;
         config.limits.setup.state_life = LIFE;
-        let mut service = fixtures::ready();
         let engine = service.engine.as_mut().unwrap();
         *engine.clients = Clients::new(
             &jig_protocol_config::Directories::working(),
@@ -379,7 +382,7 @@ fn state(address: &[u8]) -> &str {
 }
 
 fn printed_code(page: &[u8]) -> &[u8] {
-    let bytes = text(page).split_once("<code>forge link 2 ").unwrap().1.split_once("</code>").unwrap().0.as_bytes();
+    let bytes = text(page).split_once("<code>forge link 1 ").unwrap().1.split_once("</code>").unwrap().0.as_bytes();
     assert_eq!(bytes.len(), 11);
     assert_eq!(bytes.get(5), Some(&b'-'));
     for byte in bytes.iter().take(5).chain(bytes.iter().skip(6)) {
@@ -393,7 +396,7 @@ fn the_start_names_the_browser_place_and_public_return_within_its_own_bound() {
     let mut world = World::new(1, None);
     assert_eq!(world.start(None), LinkStart::NoWeb);
     let address = world.address();
-    assert!(address.starts_with(b"https://git.example/login/oauth/authorize?client_id=abc&redirect_uri=https%3A%2F%2Ftemper.example%2Fforges%2F2%2Flink&response_type=code&scope=openid%20profile&state="));
+    assert!(address.starts_with(b"https://git.example/login/oauth/authorize?client_id=abc&redirect_uri=https%3A%2F%2Ftemper.example%2Fforges%2F1%2Flink&response_type=code&scope=openid%20profile&state="));
     assert!(address.len() <= 2048);
     let (_, tail) = text(&address).split_once("&code_challenge=").unwrap();
     let (challenge, nonce) = tail.split_once("&code_challenge_method=S256&nonce=").unwrap();
@@ -446,10 +449,10 @@ fn an_unknown_malformed_or_expired_state_does_not_trade_a_code_but_a_denial_spen
     let mut world = World::new(1, None);
     let address = world.address();
     let state = state(&address);
-    ending(&world.visit("/forges/2/link?code=unused&state=unrelated"), UNKNOWN);
+    ending(&world.visit("/forges/1/link?code=unused&state=unrelated"), UNKNOWN);
     ending(&world.visit(&format!("/forges/3/link?error=access_denied&state={state}")), UNKNOWN);
-    ending(&world.visit(&format!("/forges/2/link?error=access_denied&state={state}&state={state}")), UNKNOWN);
-    let denied = format!("/forges/2/link?error=access_denied&state={state}");
+    ending(&world.visit(&format!("/forges/1/link?error=access_denied&state={state}&state={state}")), UNKNOWN);
+    let denied = format!("/forges/1/link?error=access_denied&state={state}");
     assert!(world.call("POST", PUBLIC, &denied).starts_with(b"HTTP/1.1 405"));
     assert!(world.call("GET", "127.0.0.1:7100", &denied).starts_with(b"HTTP/1.1 404"));
     let page = world.visit(&denied);
@@ -481,7 +484,7 @@ fn invalid_forge_tokens_and_exchanges_give_only_a_bounded_reason_page() {
         ending(&page, FAILURE);
         ending(&page, reason);
         assert!(bytes::find(&page, b"One step left").is_none());
-        assert!(bytes::find(&page, b"forge link 2 ").is_none());
+        assert!(bytes::find(&page, b"forge link 1 ").is_none());
         assert!(bytes::find(&page, b"private-forge-diagnostic").is_none());
         ending(&world.visit(&target), UNKNOWN);
     }
@@ -501,7 +504,69 @@ fn codes_have_their_own_capacity_and_lifetime_and_neither_table_survives_restart
     let start = world.address();
     let mut restarted = World::new(1, None);
     restarted.now = world.now;
-    ending(&restarted.visit(&format!("/forges/2/link?code=unused&state={}", state(&start))), UNKNOWN);
+    ending(&restarted.visit(&format!("/forges/1/link?code=unused&state={}", state(&start))), UNKNOWN);
     assert_eq!(restarted.finish(FORGE, PERSON, &code), LinkEvidence::Unknown);
     assert!(restarted.requests.is_empty());
+}
+
+#[test]
+fn the_wire_link_through_forgejo_makes_the_owner_eligible_to_approve() {
+    use crate::setup::tests::{create_tests, lifecycle_tests::github_tests};
+    use jig_domain_people::{ApplicationScope, Outcome, ProposalChoice, Reply};
+    use temper_client_protocol_wire::v1 as w;
+
+    let (mut forgejo, mut service) = create_tests::set_up_owner();
+    create_tests::adopt_first(&mut forgejo, &mut service);
+    let engine = service.engine.as_mut().expect("a ready root");
+    let mut record = engine.domain.forge_record(FORGE).expect("kept Forgejo").clone();
+    // The person is initially unknown to this forge. Its OAuth endpoints live
+    // at the exchange fake's separate API and browser places.
+    record.person = None;
+    record.place.api = forge::Address { host: b"127.0.0.1".as_slice().into(), port: 3000, tls: None };
+    record.place.web = Some(WEB.into());
+    engine.step(root::Event::Forge(Box::new(forge::Event::Restore { record: forge::Stored::Forge(record) })));
+
+    let mut world = World::with_service(service, 1, None);
+    let kept = github_tests::request(
+        &mut world.service,
+        51,
+        ApplicationScope::Deployment,
+        w::Request::LinkClient(w::LinkClient { forge: FORGE, client: Some(CLIENT.into()) }),
+    );
+    assert_eq!(kept, Some(w::Outcome::LinkClientKept));
+    let Some(w::Outcome::Link(link)) = github_tests::request(
+        &mut world.service,
+        52,
+        ApplicationScope::Own,
+        w::Request::LinkAccount(w::LinkAccount { forge: FORGE, code: None }),
+    ) else {
+        panic!("the wire start gives the browser address")
+    };
+    let target = world.authorize(link.address, false);
+    let page = world.visit(&target);
+    let code = printed_code(&page);
+    let linked = github_tests::request(
+        &mut world.service,
+        53,
+        ApplicationScope::Own,
+        w::Request::LinkAccount(w::LinkAccount { forge: FORGE, code: Some(code.into()) }),
+    );
+    assert_eq!(
+        linked,
+        Some(w::Outcome::Linked(w::Linked {
+            forge: FORGE,
+            user: USER,
+            login: LOGIN.into(),
+            host: b"git.example".as_slice().into(),
+            was: None,
+            from: None
+        }))
+    );
+
+    let proposal = create_tests::pending_approval(&mut world.service, 54, 1, 1);
+    let reply = create_tests::accept_approval(&mut world.service, 55, proposal);
+    let Reply::Outcome(Outcome::ProposalDecided { choice, .. }) = reply else {
+        panic!("the linked owner counts toward the forge's approval rule: {reply:?}");
+    };
+    assert_eq!(choice, ProposalChoice::Accepted);
 }

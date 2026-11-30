@@ -72,6 +72,7 @@ mod fuzzy {
     mod landing_shares;
     mod member_message;
     mod opened;
+    mod person_links;
     mod pull_cutoff;
     mod queue_history;
     mod refusing;

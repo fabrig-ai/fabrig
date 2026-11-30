@@ -149,7 +149,7 @@ fn pump(service: &mut crate::Service) -> Option<w::Outcome> {
     answer
 }
 
-fn request(
+pub(crate) fn request(
     service: &mut crate::Service,
     key: u8,
     scope: people::ApplicationScope,

@@ -765,7 +765,7 @@ fn configured(runs: u32, states: u32, tls: bool) -> (fixtures::ConfiguredEngine,
 mod reachable_tests;
 
 #[path = "setup_lifecycle.rs"]
-mod lifecycle_tests;
+pub(crate) mod lifecycle_tests;
 
 #[path = "setup_adoption.rs"]
 mod adoption_tests;
@@ -1760,7 +1760,7 @@ mod admin_tests;
 mod tokens_tests;
 
 #[path = "setup_create.rs"]
-mod create_tests;
+pub(crate) mod create_tests;
 
 fn ended_config() -> fixtures::ConfiguredEngine {
     local_config(true, true)

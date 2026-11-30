@@ -31,6 +31,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             | forge::Ask::Connect { .. }
             | forge::Ask::Replace { .. }
             | forge::Ask::Install { .. }
+            | forge::Ask::LinkClient { .. }
             | forge::Ask::Accept { .. }
             | forge::Ask::Reachable { .. }
             | forge::Ask::MakeRepository { into: None, .. }
@@ -50,6 +51,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::Tier(_)
         | Application::Try { .. }
         | Application::AddDevice(_)
+        | Application::LinkAccount(_)
         | Application::RemoveDevice { .. } => people::ApplicationScope::Own,
         Application::Dismiss {
             what:
@@ -86,6 +88,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::SetAway { .. }
         | Application::Overturn { .. }
         | Application::AddDevice(_)
+        | Application::LinkAccount(_)
         | Application::RemoveDevice { .. }
         | Application::FileFinding(_)
         | Application::HandFinding(_)
@@ -158,22 +161,22 @@ pub(super) fn admitted(
                 && domain.engine.core().people.role(person, people::DEPLOYMENT) != Some(people::Role::Owner)
             {
                 let refused = forge::ApplicationOutcome::CoreRefused(people::Refusal::Role { held: role });
-                answer_finding(domain, env, decision, request, token, forge::Answered::Adopt(refused));
+                answer_application(domain, env, decision, request, token, forge::Answered::Adopt(refused));
             } else {
                 domain.work.push(Work::Forge(forge::Event::TierAct { request, token, party: person, call }));
             }
         }
         Application::FileFinding(call) => {
             let answer = super::findings::file_finding(domain, env, decision, forge::Filer::Party(person), call);
-            answer_finding(domain, env, decision, request, token, forge::Answered::FileFinding(answer));
+            answer_application(domain, env, decision, request, token, forge::Answered::FileFinding(answer));
         }
         Application::HandFinding(call) => {
             let answer = super::findings::hand_finding(domain, env, decision, forge::Filer::Party(person), call);
-            answer_finding(domain, env, decision, request, token, forge::Answered::HandFinding(answer));
+            answer_application(domain, env, decision, request, token, forge::Answered::HandFinding(answer));
         }
         Application::TriageFinding(call) => {
             let answer = super::findings::triage_finding(domain, env, decision, forge::Filer::Party(person), call);
-            answer_finding(domain, env, decision, request, token, forge::Answered::TriageFinding(answer));
+            answer_application(domain, env, decision, request, token, forge::Answered::TriageFinding(answer));
         }
         Application::Follow { project, follow, act } => {
             let authorized = match domain.forge.follow(project, follow) {
@@ -200,6 +203,15 @@ pub(super) fn admitted(
             finished(domain, request, Ok(token));
         }
         Application::AddDevice(call) => add_device(domain, request, token, person, call),
+        Application::LinkAccount(call) => {
+            return_unused(domain, carried);
+            if domain.engine.core().people.kind(person) == Some(people::Kind::Person) {
+                domain.work.push(Work::Forge(forge::Event::LinkAccount { request, token, person: Some(person), call }));
+            } else {
+                let answer = forge::LinkAccountAnswer::Refused(forge::LinkRefusal::NotAPerson);
+                answer_application(domain, env, decision, request, token, forge::Answered::LinkAccount(answer));
+            }
+        }
         Application::RemoveDevice { number } => {
             domain.work.push(Work::Forge(forge::Event::RemoveDevice { request, token, party: person, number }));
         }
@@ -237,7 +249,7 @@ pub(super) fn admitted(
     }
 }
 
-fn answer_finding(
+fn answer_application(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
@@ -246,7 +258,7 @@ fn answer_finding(
     answer: forge::Answered,
 ) {
     let mut out = skein_lib::Queue::uncapped();
-    domain.forge.answer_finding(request, token, answer, &mut out);
+    domain.forge.answer_application(request, token, answer, &mut out);
     forge_route::outputs(domain, env, decision, &mut out);
 }
 
@@ -343,6 +355,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Reachable(answer)) => Some(ApplicationAnswer::Reachable(answer)),
         Some(forge::Answered::Accept(answer)) => Some(ApplicationAnswer::Accept(answer)),
         Some(forge::Answered::Install(answer)) => Some(ApplicationAnswer::Install(answer)),
+        Some(forge::Answered::LinkAccount(answer)) => Some(ApplicationAnswer::LinkAccount(answer)),
         Some(forge::Answered::Dismiss(answer)) => Some(ApplicationAnswer::Dismiss(answer)),
         Some(forge::Answered::Looked(answer)) => Some(ApplicationAnswer::Looked(answer)),
         Some(forge::Answered::SetDraft(answer)) => Some(ApplicationAnswer::SetDraft(answer)),

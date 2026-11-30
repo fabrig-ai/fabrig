@@ -6,7 +6,7 @@ use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds};
 
 const ASK_CHARTER: u32 = 11;
 
-fn box_owner() -> people::IdentityKey {
+pub(super) fn box_owner() -> people::IdentityKey {
     people::IdentityKey { provider: 3, subject: b"owner-a".as_slice().into() }
 }
 
@@ -40,7 +40,7 @@ fn defaults() -> s::Defaults {
     defaults
 }
 
-fn world_with_owner(identity: people::IdentityKey) -> World {
+pub(super) fn world_with_owner(identity: people::IdentityKey) -> World {
     let defaults = defaults();
     let mut world = World::configured_stock_limits_with(
         &defaults,
@@ -112,7 +112,7 @@ pub(super) fn forge_with_only_temper(world: &mut World) {
     fake::grant(&mut world.fake, b"org/repo", 1, raw::Permission::Admin);
 }
 
-fn approval_rule(role: u32, people: u32) -> settings::Value {
+pub(super) fn approval_rule(role: u32, people: u32) -> settings::Value {
     settings::Value::Rule(settings::LandingRule {
         sets: Box::new([]),
         pattern: forge_top::GatePattern {
@@ -135,7 +135,7 @@ fn asking_proposal(world: &mut World, role: u32, key: u8) -> engine::Assignment 
     proposal(world, role, key, ASK_CHARTER)
 }
 
-fn hello_approval_worker(world: &mut World) {
+pub(super) fn hello_approval_worker(world: &mut World) {
     let mut hello_event = protocol::hello_slots(Token::new(7), 2, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
         &mut hello_event
@@ -316,7 +316,7 @@ pub(super) fn approval_identity_world(
     world
 }
 
-fn approval_forge(mode: forge_top::Mode, person: Option<forge_top::Link>) -> forge_top::ForgeRecord {
+pub(super) fn approval_forge(mode: forge_top::Mode, person: Option<forge_top::Link>) -> forge_top::ForgeRecord {
     forge_top::ForgeRecord {
         link_client: None,
         number: 1,
@@ -1512,7 +1512,7 @@ fn promoting_a_seeded_maintainer_makes_owner_approval_and_sign_off_possible() {
     world.close();
 }
 
-fn stock_waiting_change(world: &mut World) -> u64 {
+pub(super) fn stock_waiting_change(world: &mut World) -> u64 {
     let ask = world.chat(1, b"Make a small fix.");
     let chat = assigned_chat(world, 106, ask);
     let index = world.assigned.len();

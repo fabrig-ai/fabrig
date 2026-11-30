@@ -598,6 +598,9 @@ fn answered(
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::Dismissed
@@ -660,6 +663,8 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         w::Request::Adopt(_)
         | w::Request::SetUp(_)
         | w::Request::Connect(_)
+        | w::Request::LinkClient(_)
+        | w::Request::LinkAccount(_)
         | w::Request::Install(_)
         | w::Request::Reachable(_)
         | w::Request::Accept(_)

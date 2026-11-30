@@ -10,7 +10,7 @@ use skein_forge_kit::{
 use skein_lib::ReplyTo;
 use skein_lib::stream::Down;
 
-pub(super) struct Forge {
+pub(crate) struct Forge {
     pub(super) service: fake::Service,
     env: Env<fake::Limits>,
     pub(super) git: git::Domain,
@@ -818,7 +818,7 @@ fn start_owned(service: &mut crate::Service, forge: &Forge) {
     service.handover_read(1, read.run, Ok(Some(Secret::new(b"test-admin".as_slice().into()))));
 }
 
-fn set_up_owner() -> (Forge, crate::Service) {
+pub(crate) fn set_up_owner() -> (Forge, crate::Service) {
     let mut forge = Forge::new(false);
     let mut service = fresh_owned();
     sign_owner(&mut service);
@@ -863,7 +863,7 @@ fn assert_owner_link(service: &mut crate::Service, forge: &Forge) {
     );
 }
 
-fn adopt_first(forge: &mut Forge, service: &mut crate::Service) {
+pub(crate) fn adopt_first(forge: &mut Forge, service: &mut crate::Service) {
     // Hold the connector's idle stream while the setup host probes adoption access.
     let parked =
         (forge.socket.take(), forge.server.take(), core::mem::replace(&mut forge.pipe, Pipe::new(7, Cut::Never)));
@@ -969,7 +969,7 @@ fn propose_approval(service: &mut crate::Service, key: u8, against: u32, people:
     })
 }
 
-fn pending_approval(service: &mut crate::Service, key: u8, against: u32, required: u32) -> u64 {
+pub(crate) fn pending_approval(service: &mut crate::Service, key: u8, against: u32, required: u32) -> u64 {
     let reply = propose_approval(service, key, against, required);
     let people::Reply::Outcome(people::Outcome::Proposed { proposal, .. }) = reply else {
         panic!("linked owner can propose approval: {reply:?}");
@@ -981,7 +981,7 @@ fn pending_approval(service: &mut crate::Service, key: u8, against: u32, require
     proposal
 }
 
-fn accept_approval(service: &mut crate::Service, key: u8, proposal: u64) -> people::Reply {
+pub(crate) fn accept_approval(service: &mut crate::Service, key: u8, proposal: u64) -> people::Reply {
     owner_reply(
         service,
         root::PartyInput::Act {
