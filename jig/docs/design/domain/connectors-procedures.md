@@ -228,11 +228,15 @@ tells it finds it:
   core makes them, within the decision that makes them;
 - **its delegates' moves:** a delegate of a procedure task moving from
   one phase to another (waiting, active, held with the phase it held,
-  closing, ended), told once per move with the procedure task's
-  context, which carries that delegate's phase, within the decision
-  that moves it; a move inside a phase (an active run parked or
-  running) is not told, so what the context's delegates say of their
-  phases stays current;
+  closing, ended), told within the decision that moves it with the
+  procedure task's context as the decision leaves it: once per
+  procedure and decision however many of its delegates moved, and not
+  at all where that decision's lifecycle notice or step outcome already
+  carries the final context. The context carries each live delegate's
+  phase; an ended one is gone from it and counted among its ended
+  delegates. A move inside a phase (an active run parked or running) is
+  not told, so what the context's delegates say of their phases stays
+  current;
 - **each step's outcome:** made, with what it made (the tasks and their
   numbers, each question's credit, the spec revisions), or refused, with
   why (1.3);
