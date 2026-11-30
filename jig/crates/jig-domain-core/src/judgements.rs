@@ -102,6 +102,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             settings::Ask::Judge { owner, .. } => Some(Subject::SettingsJudge(*owner)),
             settings::Ask::Restore { owner, .. } => Some(Subject::SettingsRestore(*owner)),
             settings::Ask::Keep { .. }
+            | settings::Ask::Revision { .. }
             | settings::Ask::KeepProposal { .. }
             | settings::Ask::DropProposal { .. }
             | settings::Ask::ForgetReplaced { .. }

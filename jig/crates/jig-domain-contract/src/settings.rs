@@ -109,15 +109,17 @@ pub enum RestoredEdit {
 /// (jig/docs/design/domain/engine/peers.md, 5.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Facts {
-    /// The current revision against which the items were judged.
+    /// The revision the current values represent; the base revision for a judgement.
     pub against: u32,
     pub projects: Box<[Project]>,
-    /// Only scopes named by the connector's edits; scope zero is the deployment.
+    /// The rosters in scope. Scope zero includes the deployment and every project.
     pub rosters: Box<[Roster]>,
+    /// Live tasks in scope, including unlabelled tasks an edit can name.
+    pub tasks: Box<[Task]>,
     pub current: Values,
     /// The result of applying the jig edits, or `None` when the decision leaves these values alone.
     pub staged: Option<Box<Values>>,
-    /// The connector's entries at judgement, or at the kept revision for `Keep`.
+    /// The connector's entries at judgement, or the committed entries for `Keep` and `Revision`.
     pub applications: Box<[Application]>,
 }
 
@@ -137,6 +139,7 @@ impl Facts {
             staged: None,
             projects: Box::default(),
             rosters: Box::default(),
+            tasks: Box::default(),
             applications: Box::default(),
         }
     }
@@ -160,11 +163,23 @@ pub struct Roster {
     pub members: Box<[Member]>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Member {
     pub number: u64,
     pub kind: PartyKind,
     pub role: crate::ops::Role,
+    /// The authenticated provider and stable subject, without display fields.
+    pub identity: crate::lifecycle::IdentityKey,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Task {
+    pub number: u64,
+    pub project: u32,
+    pub label: u32,
+    pub phase: crate::ops::Phase,
+    /// Names the executor charter for standing tasks.
+    pub executor: crate::ops::Executor,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -210,6 +225,9 @@ pub enum Ask {
     Restore { owner: Token, proposal: u64, items: Box<[Restored]>, facts: Box<Facts> },
     /// Notification: keep committed values, using a proposal's kept values when named; no answer.
     Keep { revision: u64, proposal: Option<u64>, items: Box<[Item]>, facts: Box<Facts> },
+    /// Notification: the current revision at the end of startup and with each committed revision.
+    /// Carries deployment-wide facts, with only this connector's application entries; no answer.
+    Revision { facts: Box<Facts> },
     /// Notification: keep a proposal's values, checked against the kinds' bounds alone; no answer.
     KeepProposal { proposal: u64, items: Box<[Item]> },
     /// Notification: erase a terminal proposal's values; no answer.

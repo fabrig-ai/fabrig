@@ -285,6 +285,29 @@ impl Domain {
         }
         rows.into_boxed()
     }
+    /// Live task facts a settings edit can name, in task-number order.
+    /// Deployment scope includes every project.
+    #[must_use]
+    pub fn settings_tasks(&self, scopes: &skein_lib::Set<u32>) -> Box<[jig_domain_contract::settings::Task]> {
+        use jig_domain_contract::settings::Task;
+        let all = scopes.contains(&0);
+        let mut rows = List::with_capacity(self.names.len());
+        for (&number, &id) in &self.names {
+            let row = &self.tasks.get(id).expect("name indexes live task").record;
+            if all || scopes.contains(&row.project) {
+                rows.push(Task {
+                    number,
+                    project: row.project,
+                    label: row.label,
+                    phase: row.phase.clone(),
+                    executor: row.executor,
+                })
+                .expect("one row per live name");
+            }
+        }
+        rows.into_boxed()
+    }
+
     /// Create restoring state from validated `limits`, deterministic `seed`, unique configured
     /// charter versions bounded by `limits.charters * 2 + kept.versions`, and `efforts`, each
     /// configured model's count of declared efforts in configuration's order, at most

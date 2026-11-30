@@ -1,10 +1,12 @@
 //! Facts taken at the settings decision (jig/docs/design/domain/engine/peers.md, 5.2).
 use super::application::{self, Kept};
 use super::{Edit, Item, Setting, Value, catalogue, charters, check};
-use crate::{Core, Limits};
+use crate::engine::Request;
+use crate::{Core, Limits, Output};
 use alloc::boxed::Box;
+use jig_domain_contract as contract;
 use jig_domain_contract::settings::{Application, CharterFacts, Facts, Follows, Member, Project, Roster, Values};
-use skein_lib::{List, Map, Set};
+use skein_lib::{List, Map, Queue, Set};
 
 /// The jig-owned settings an edit is judged against, and what its jig items would leave.
 /// A project charter set is independent of settings revisions and is the same in both views.
@@ -49,6 +51,7 @@ pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
         against: core.current.newest(),
         projects: projects.into_boxed(),
         rosters: Box::default(),
+        tasks: Box::default(),
         current: values(core, &[], limits),
         staged: if staged_values(items) { Some(Box::new(values(core, items, limits))) } else { None },
         applications: Box::default(),
@@ -127,12 +130,58 @@ fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
 }
 
 pub(crate) fn scoped(core: &Core, connector: u16, scopes: &Set<u32>, kept: &[Kept], facts: &mut Facts) {
-    let mut rosters = List::with_capacity(scopes.len());
-    for &scope in scopes {
-        rosters.push(roster(core, scope)).expect("one roster per scope");
-    }
-    facts.rosters = rosters.into_boxed();
+    scope_facts(core, scopes, facts);
     facts.applications = follows(core, connector, kept);
+}
+
+fn scope_facts(core: &Core, scopes: &Set<u32>, facts: &mut Facts) {
+    let rosters = if scopes.contains(&0) {
+        let mut rosters = List::with_capacity(core.projects.len().checked_add(1).expect("deployment and projects"));
+        rosters.push(roster(core, 0)).expect("deployment roster");
+        for &project in &core.projects {
+            rosters.push(roster(core, project)).expect("one roster per project");
+        }
+        rosters
+    } else {
+        let mut rosters = List::with_capacity(scopes.len());
+        for &scope in scopes {
+            rosters.push(roster(core, scope)).expect("one roster per scope");
+        }
+        rosters
+    };
+    facts.rosters = rosters.into_boxed();
+    facts.tasks = core.tasks.settings_tasks(scopes);
+}
+
+/// Tell every kind owner once, including those whose items did not change.
+pub(crate) fn revision(core: &Core, limits: &Limits, out: &mut Queue<Output>) {
+    if core.kinds.is_empty() {
+        return;
+    }
+    let mut connectors = Set::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
+    for kind in &core.kinds {
+        connectors.insert(kind.connector).expect("one connector per kind");
+    }
+    let mut scopes = Set::with_capacity(1);
+    scopes.insert(0).expect("deployment scope");
+    let mut facts = settings(core, &[], limits);
+    scope_facts(core, &scopes, &mut facts);
+    let last = connectors.len().checked_sub(1).expect("a kind has an owner");
+    for (index, &connector) in connectors.iter().enumerate() {
+        if u32::try_from(index).expect("bounded kind owners") == last {
+            tell(core, connector, facts, out);
+            break;
+        }
+        tell(core, connector, facts.clone(), out);
+    }
+}
+
+fn tell(core: &Core, connector: u16, mut facts: Facts, out: &mut Queue<Output>) {
+    facts.applications = follows(core, connector, &[]);
+    out.push(Output::Port(Request::Ask(
+        contract::Connector(connector),
+        contract::Ask::Settings(contract::settings::Ask::Revision { facts: Box::new(facts) }),
+    )));
 }
 
 fn roster(core: &Core, scope: u32) -> Roster {
@@ -140,7 +189,10 @@ fn roster(core: &Core, scope: u32) -> Roster {
     let mut members = List::with_capacity(u32::try_from(holders.len()).expect("bounded roster"));
     for holder in holders {
         let kind = core.people.kind(holder.person).expect("each kept role belongs to a party");
-        members.push(Member { number: holder.person, kind, role: holder.role }).expect("one entry per member");
+        let identity = &core.people.identity(holder.person).expect("each kept role has an identity").key;
+        members
+            .push(Member { number: holder.person, kind, role: holder.role, identity: identity.clone() })
+            .expect("one entry per member");
     }
     Roster { scope, members: members.into_boxed() }
 }

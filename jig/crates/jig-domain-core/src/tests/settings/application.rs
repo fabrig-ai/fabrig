@@ -8,7 +8,8 @@ use jig_domain_contract as contract;
 #[test]
 #[expect(
     clippy::disallowed_macros,
-    reason = "ordinary unit proof compares complete Debug outputs because Output does not derive equality"
+    clippy::wildcard_enum_match_arm,
+    reason = "unit proof skips the two settings notifications and compares the other Debug outputs"
 )]
 fn declared_kinds_with_defaults_preserve_start_outputs_and_save_each_connector() {
     for seed in [0, 1, u64::MAX] {
@@ -41,24 +42,33 @@ fn declared_kinds_with_defaults_preserve_start_outputs_and_save_each_connector()
             .is_empty()
         );
         let mut declared_outputs = finish_started(&mut declared, &env, action);
-        let mut without_save = Queue::uncapped();
+        let mut without_settings_asks = Queue::uncapped();
         let mut saves = 0_u32;
+        let mut notifications = 0_u32;
         while let Some(request) = declared_outputs.pop() {
-            if let Output::Port(Request::Ask(
-                contract::Connector(2),
-                contract::Ask::Settings(contract::settings::Ask::SaveDefaults { revision }),
-            )) = request
-            {
-                assert_eq!(revision, Some(1));
-                saves += 1;
-            } else {
-                without_save.push(request);
+            match request {
+                Output::Port(Request::Ask(
+                    contract::Connector(2),
+                    contract::Ask::Settings(contract::settings::Ask::SaveDefaults { revision }),
+                )) => {
+                    assert_eq!(revision, Some(1));
+                    saves += 1;
+                }
+                Output::Port(Request::Ask(
+                    contract::Connector(2),
+                    contract::Ask::Settings(contract::settings::Ask::Revision { facts }),
+                )) => {
+                    assert_eq!(saves, 1, "notification follows saving defaults");
+                    assert_eq!(facts.against, declared.current.newest());
+                    notifications += 1;
+                }
+                other => without_settings_asks.push(other),
             }
         }
-        assert_eq!(saves, 1);
+        assert_eq!((saves, notifications), (1, 1));
         let empty_outputs = finish_start(&mut empty, &env);
         assert!(!empty_outputs.is_empty(), "the start emits its writes and asks");
-        assert_eq!(format!("{without_save:?}"), format!("{empty_outputs:?}"), "seed {seed}");
+        assert_eq!(format!("{without_settings_asks:?}"), format!("{empty_outputs:?}"), "seed {seed}");
     }
 }
 
@@ -206,6 +216,32 @@ fn kept(output: &[Output]) -> Box<[app::Item]> {
     }
     items.into_boxed()
 }
+pub(super) fn committed_facts(output: &[Output], connector: u16, head: u32) -> &contract::settings::Facts {
+    let mut saved = false;
+    let mut told = None;
+    for request in output {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+            revision,
+            history: false,
+        }))))) = request
+        {
+            saved = revision.head.number == head;
+        }
+        if let Output::Port(Request::Ask(
+            contract::Connector(owner),
+            contract::Ask::Settings(contract::settings::Ask::Revision { facts }),
+        )) = request
+            && *owner == connector
+        {
+            assert!(saved, "notification follows the revision write");
+            assert_eq!(facts.against, head);
+            assert_eq!(facts.staged, None);
+            assert!(told.replace(facts.as_ref()).is_none(), "one notification per connector");
+        }
+    }
+    told.expect("connector was told the committed revision")
+}
+
 fn application_writes(output: &[Output]) -> u32 {
     let mut count = 0_u32;
     for request in output {
@@ -271,9 +307,44 @@ fn application_set_is_judged_kept_and_recorded_without_its_bytes() {
             replaced: app::Replaced::NotOffered
         }]
     );
-    assert!(core.judgements.outstanding().is_none(), "keeps do not need an answer");
+    let facts = committed_facts(&out, 2, 2);
+    assert_eq!(
+        facts.applications.as_ref(),
+        &[contract::settings::Application {
+            kind: 1,
+            scope: 0,
+            number: 1,
+            follows: app::Follows::Changed { revision: 2 }
+        }]
+    );
+    assert!(
+        committed_facts(&out, 3, 2).applications.is_empty(),
+        "an unedited owner is also told, without foreign entries"
+    );
+    assert!(core.judgements.outstanding().is_none(), "keeps and revision notifications do not need an answer");
     drop(finish_decision(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }));
 }
+#[test]
+fn rules_save_tells_each_settings_connector_the_new_revision() {
+    let (mut core, limits) = application_core();
+    let mut rules = core.current.rules().clone();
+    rules.minimum_run_spend += 1;
+    let out = change(
+        &mut core,
+        &limits,
+        Box::new([s::Item {
+            setting: s::Setting::Rules,
+            edit: s::Edit::Set(s::Value::Rules(Box::new(rules.clone()))),
+        }]),
+        Box::new([]),
+    );
+    assert_eq!(outcome(&out), people::Outcome::SettingsChanged { revision: 2 });
+    assert!(kept(&out).is_empty(), "no application values to keep");
+    for connector in [2, 3] {
+        assert_eq!(committed_facts(&out, connector, 2).current.rules, rules);
+    }
+}
+
 #[test]
 fn application_refusal_keeps_its_words_and_commits_nothing() {
     let (mut core, limits) = application_core();

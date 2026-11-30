@@ -193,6 +193,7 @@ fn setting(d: &mut Domain, env: &Env<Limits>, ask: settings::Ask, out: &mut Queu
             }
             out.push(Request::Up(Up::Settings(settings::Up::Judged { owner, judged: judged.into_boxed() })));
         }
+        settings::Ask::Revision { .. } => {}
         settings::Ask::ForgetReplaced { before } => d.forget_replaced(before, out),
         settings::Ask::DropProposal { proposal } => d.drop_proposal_settings(proposal, out),
         settings::Ask::SaveDefaults { revision } => {

@@ -460,7 +460,13 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
             }
             return;
         }
-        jig::Ask::Settings(ask) => setting_ask(ask),
+        jig::Ask::Settings(ask) => {
+            if let Some(event) = setting_ask(ask) {
+                event
+            } else {
+                return;
+            }
+        }
         jig::Ask::Requests(ask) => match ask {
             requests::Ask::Decide { request, token, owner, person, scope, role, retention, .. } => Event::Application {
                 request,
@@ -946,8 +952,8 @@ fn plan_items(
     })
 }
 
-fn setting_ask(ask: settings::Ask) -> Event {
-    match ask {
+fn setting_ask(ask: settings::Ask) -> Option<Event> {
+    Some(match ask {
         settings::Ask::Judge { owner, revision, proposal, items, .. } => {
             Event::JudgeSettings { token: owner, revision, proposal, items: setting_items(items) }
         }
@@ -974,7 +980,8 @@ fn setting_ask(ask: settings::Ask) -> Event {
         settings::Ask::DropProposal { proposal } => Event::DropProposalSettings { proposal },
         settings::Ask::ForgetReplaced { before } => Event::ForgetReplaced { before },
         settings::Ask::SaveDefaults { revision } => Event::SaveSettingsDefaults { revision },
-    }
+        settings::Ask::Revision { .. } => return None,
+    })
 }
 
 fn setting_items(items: Box<[settings::Item]>) -> Box<[crate::SettingItem]> {
