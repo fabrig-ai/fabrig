@@ -858,13 +858,13 @@ filter = "kind(lib)"
 # Floor's whole deployment, kept once; the focused reader starts this build on it.
 [[fixture]]
 paths = [
-    "temper/tests/one-process/golden/floor/state/**",
-    "temper/tests/one-process/golden/floor/worker/**",
-    "temper/tests/one-process/golden/floor/client/**",
-    "temper/tests/one-process/golden/floor/setup/**",
-    "temper/tests/one-process/golden/floor/configuration.json",
-    "temper/tests/one-process/golden/floor/modes.txt",
-    "temper/tests/one-process/golden/floor/upgraded.txt",
+    "temper/testing/temper-deployment-fixtures/floor/state/**",
+    "temper/testing/temper-deployment-fixtures/floor/worker/**",
+    "temper/testing/temper-deployment-fixtures/floor/client/**",
+    "temper/testing/temper-deployment-fixtures/floor/setup/**",
+    "temper/testing/temper-deployment-fixtures/floor/configuration.json",
+    "temper/testing/temper-deployment-fixtures/floor/modes.txt",
+    "temper/testing/temper-deployment-fixtures/floor/upgraded.txt",
 ]
 [[fixture.reader]]
 pair = "default"
@@ -908,7 +908,7 @@ package = "temper-engine-shell"
 filter = "kind(lib) & test(=upgrade::tests::deployment_back_with_accounts_workers_and_forge_reports_no_previous_generation)"
 
 [[fixture]]
-paths = ["temper/tests/one-process/golden/floor/README.md"]
+paths = ["temper/testing/temper-deployment-fixtures/floor/README.md"]
 disposition = "provenance"
 reason = "Floor commit, making story and once-only export provenance."
 

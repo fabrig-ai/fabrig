@@ -155,8 +155,8 @@ start afresh. Staging is made again at dev's build for each drill
 
 ## 5. The golden store at the floor
 
-- **What:** `temper/tests/one-process/golden/floor/`, the whole
-  deployment left by
+- **What:** `temper/testing/temper-deployment-fixtures/floor/`, the
+  whole deployment left by
   `golden::floor_making_story_stops_a_whole_deployment` with production
   crates. Its `README.md` names the making build and story. The person
   signs in, adds an account, adopts the fake repository and lands a

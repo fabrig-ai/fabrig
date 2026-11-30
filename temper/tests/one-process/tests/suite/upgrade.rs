@@ -1,6 +1,8 @@
 //! Baseline owner admission, coverage and a registry and job upgrade.
 mod live_opening;
 
+use temper_deployment_fixtures::floor;
+
 #[test]
 fn an_opened_worker_may_stay_after_its_deployment_stops() {
     temper_one_process_world::upgrade::check::opened_worker_rehearsal();
@@ -51,23 +53,17 @@ fn a_stopped_deployments_project_forge_settings_and_landings_read_the_same_on_it
 }
 #[test]
 fn golden_rehearsal_decodes_every_record_and_restores_without_pending_work() {
-    temper_one_process_world::upgrade::rehearsal::golden_check(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/floor"),
-    );
+    temper_one_process_world::upgrade::rehearsal::golden_check(&floor());
 }
 
 #[test]
 fn deployment_rehearsal_with_remote_workers_and_forge_starts_only_the_store() {
-    temper_one_process_world::upgrade::rehearsal::deployment_check(
-        &skein_scratch::paths::tree().join("tests/one-process/golden/floor"),
-    );
+    temper_one_process_world::upgrade::rehearsal::deployment_check(&floor());
 }
 
 #[test]
 fn configured_accounts_rehearsal_starts_only_the_store_and_reaches_its_report() {
-    temper_one_process_world::upgrade::rehearsal::accounts_check(
-        &skein_scratch::paths::tree().join("tests/one-process/golden/floor"),
-    );
+    temper_one_process_world::upgrade::rehearsal::accounts_check(&floor());
 }
 
 #[test]
@@ -82,9 +78,7 @@ fn a_configured_floor_goes_back_to_no_previous_generation() {
 
 #[test]
 fn every_golden_key_has_exactly_one_owner_family_or_a_reserved_component_row() {
-    temper_one_process_world::upgrade::golden_ranges(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/floor"),
-    );
+    temper_one_process_world::upgrade::golden_ranges(&floor());
 }
 
 #[test]
@@ -94,15 +88,11 @@ fn a_killed_services_in_flight_write_recovers_through_the_upgrade_once() {
 
 #[test]
 fn golden_rehearsal_names_the_broken_record() {
-    temper_one_process_world::upgrade::rehearsal::broken_check(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/floor"),
-    );
+    temper_one_process_world::upgrade::rehearsal::broken_check(&floor());
 }
 #[test]
 fn floorless_golden_rehearsal_refuses_before_decoding() {
-    temper_one_process_world::upgrade::rehearsal::floorless_check(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/floor"),
-    );
+    temper_one_process_world::upgrade::rehearsal::floorless_check(&floor());
 }
 
 #[test]
