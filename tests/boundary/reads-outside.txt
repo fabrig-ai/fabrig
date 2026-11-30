@@ -10,11 +10,7 @@ jig/tests/codec-families.rs 16
 skein-browser-world 1
 skein-codec 1
 skein-codegen 1
-skein-fake-forge-forgejo 2
 skein-fake-peers 5
-skein-forge 2
-skein-forge-kit 1
-skein-forge-machine-world 1
 skein-tls-kit 9
 skein-ui 5
 skein-ui-bundle 1

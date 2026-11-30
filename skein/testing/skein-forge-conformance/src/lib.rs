@@ -1,4 +1,5 @@
 //! Shared transcript vocabulary, masking and leak refusal for forge conformance tools.
+pub mod corpus;
 pub mod facts;
 pub mod json;
 pub mod mask;

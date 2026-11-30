@@ -194,7 +194,6 @@ dependencies = [
  "skein-io",
  "skein-json",
  "skein-lib",
- "skein-scratch",
  "skein-shell",
  "skein-throwaway-forgejo",
  "skein-tls",
@@ -3402,6 +3401,7 @@ dependencies = [
  "skein-fake-forge-domain",
  "skein-fake-forge-http",
  "skein-forge",
+ "skein-forge-conformance",
  "skein-heap",
  "skein-http",
  "skein-json",
@@ -3603,6 +3603,7 @@ name = "skein-forge"
 version = "0.0.0"
 dependencies = [
  "skein-deflate",
+ "skein-forge-conformance",
  "skein-json",
  "skein-lib",
  "skein-rows",
@@ -3672,9 +3673,9 @@ version = "0.0.0"
 dependencies = [
  "skein-checks",
  "skein-forge",
+ "skein-forge-conformance",
  "skein-json",
  "skein-lib",
- "skein-scratch",
  "skein-world",
 ]
 
@@ -3687,6 +3688,7 @@ dependencies = [
  "skein-fake-forge-github",
  "skein-forge",
  "skein-forge-client",
+ "skein-forge-conformance",
  "skein-forge-connection",
  "skein-http",
  "skein-io",
@@ -3706,6 +3708,7 @@ dependencies = [
  "skein-fake-forge-forgejo",
  "skein-fake-forge-github",
  "skein-forge",
+ "skein-forge-conformance",
  "skein-forge-connection",
  "skein-forge-connection-fixtures",
  "skein-forge-kit",

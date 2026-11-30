@@ -670,6 +670,7 @@ fn a_migration_request_capture_frames_its_masked_source_address() {
 #[cfg(test)]
 mod tests {
     use super::refused_and_left_empty;
+    use skein_forge_conformance::corpus::Corpus;
     use skein_throwaway_forgejo::Exchange;
 
     fn exchange(status: u16, body: &str) -> Exchange {
@@ -677,8 +678,7 @@ mod tests {
     }
 
     fn recorded(name: &str) -> Exchange {
-        let out = skein_scratch::paths::package();
-        let bytes = std::fs::read(out.join("transcripts").join(name).join("response")).expect("recorded response");
+        let bytes = Corpus::Transcripts.response(name).expect("recorded response");
         let end = bytes.windows(4).position(|w| w == b"\r\n\r\n").expect("case head");
         let head = bytes[..end].to_vec();
         let status = std::str::from_utf8(&head)
