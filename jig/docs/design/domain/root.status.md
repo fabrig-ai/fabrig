@@ -2,6 +2,12 @@
 
 2026-11-30. Where jig's code lags or departs from [root.md](root.md).
 
+- **Not yet:**
+  3: `ops`'s root and the test root ending each decision by `finish`
+  and `seal`, making the owed one by `advance`, reclaiming by
+  `reclaim`, and knowing their stopping, settling, start refusal and
+  clocks themselves. [in flight: change 26201]
+  3: temper's root the same. [in flight: change 26203]
 - **Departs:** 3, 5, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers` and `busy` beside
   the journal between steps, its `release` steps released callbacks

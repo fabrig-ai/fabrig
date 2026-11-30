@@ -1,7 +1,11 @@
 # testing: status
 
-2026-11-26. Where jig's code lags or departs from [testing.md](testing.md).
+2026-11-30. Where jig's code lags or departs from [testing.md](testing.md).
 
+- **Not yet:** 4: the core world and its kits giving the engine its
+  ports' inputs alone, the start from the store's open, and calling no
+  entrance of the core's. [in flight: change 26211]
+  4: jig's other kits and worlds the same. [in flight: change 26212]
 
 Section 5's keyed durable-row evidence and exhaustive forked cuts are
 present. Section 9's seven store sweeps run in fuzzy, sharing their

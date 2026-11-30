@@ -2,6 +2,25 @@
 
 2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
+- **Not yet:**
+  2.1: `finish`, `seal`, `advance` and `reclaim`, `reclaim` discarding
+  the children's unread facts; `ops`'s root and the test root ending
+  their decisions, making the owed decision and reclaiming by them.
+  [in flight: change 26201]
+  2.1: temper's root on the same functions, its header reaching the
+  journal as `seal`'s write. [in flight: change 26203]
+  2.3, 2.6: the core world and its kits giving the engine its ports'
+  inputs alone, the start from the store's open. [in flight: change 26211]
+  2.3, 2.6: jig's other kits and worlds, and `ops`'s root's tests, the
+  same. [in flight: change 26212]
+  2.3, 2.6: temper's tests the same. [in flight: change 26213]
+  2.2, 2.3: the core's routes making the engine's outputs themselves,
+  host work translated at its place once the outputs are final; the
+  core's own `Request`, `Ask`, `Held` and `Now` gone, and its own event,
+  step, fire and entrances private. [in flight: change 26217]
+  2.1, 2.2: `In` and `Out` named `Event` and `Request`, the core's
+  crate root re-exporting the engine's functions and enums.
+  [in flight: change 26219]
 - **Design departs:** 2.1: the engine has `finish`, `seal`, `advance`
   and `reclaim` beside the draft's five functions
   (`temper/docs/design/draft/jig-domain-api.md`, 4.1 and 4.5). Why: a
