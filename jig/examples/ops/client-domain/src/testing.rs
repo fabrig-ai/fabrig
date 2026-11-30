@@ -113,7 +113,7 @@ fn observed(row: d::Request, watches: &mut alloc::collections::BTreeMap<Token, u
                 },
             },
             Down::Read { read, what: jig_client::Readable::Jig(what) } => Request::Jig(JigOut::Read { read, what }),
-            Down::Open { watch, subject: jig_client::Watchable::Jig(subject) } => {
+            Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. } => {
                 Request::Jig(JigOut::Open { watch, subject })
             }
             Down::Continue { watch, subject } => Request::Jig(JigOut::Continue { watch, subject }),
@@ -133,7 +133,7 @@ fn observed(row: d::Request, watches: &mut alloc::collections::BTreeMap<Token, u
                 }),
                 _ => panic!("declared family"),
             },
-            Down::Open { watch, subject: jig_client::Watchable::Family { scope, record, .. } } => {
+            Down::Open { watch, subject: jig_client::Watchable::Family { scope, record, .. }, .. } => {
                 watches.insert(watch, record.family);
                 match record.family {
                     1 => Request::Observability(obs::Out::Open {
@@ -210,6 +210,7 @@ fn callbacks(event: d::Event) -> Vec<d::Event> {
                     version: 1,
                     bytes: d::wire::infrastructure::document(&value).expect("whole environment"),
                 },
+                digest: [0; 32],
             })])
         }
         d::Event::Observability(obs::Event::Watch { watch, event: obs::WatchEvent::Delivered(value) }) => {
@@ -220,6 +221,7 @@ fn callbacks(event: d::Event) -> Vec<d::Event> {
                     version: 1,
                     bytes: d::wire::observability::document(&value).expect("whole incident"),
                 },
+                digest: [0; 32],
             })])
         }
         event => Vec::from([event]),

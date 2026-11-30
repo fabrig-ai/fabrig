@@ -1,5 +1,9 @@
 //! Client-owned handles over shared engine watches (client/domain/client/watches.md, 1).
-use crate::{Document, Down, Event, Handle, Latest, Limits, Request, State, Told, Watchable, Why, watches::Watch};
+use crate::{
+    Document, Down, Event, Handle, Limits, Request, State, Told, Watchable, Why,
+    watches::{Held, Previous, Watch},
+};
+use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue, RequestTable, Rng, Time, Token};
 #[derive(Debug)]
 pub(crate) struct Owner {
@@ -10,7 +14,18 @@ pub(crate) struct Owner {
 pub(crate) struct HandleState {
     pub watch: Option<u64>,
     pub state: State,
-    pub previous: Option<Latest>,
+    pub previous: Option<Previous>,
+}
+impl HandleState {
+    pub(crate) fn terminal(&mut self, document: Option<Previous>) {
+        if document.is_some() {
+            self.previous = document;
+        }
+        // Kept for display, never sent back on an opening after a terminal.
+        if let Some(previous) = &mut self.previous {
+            previous.held.digest = None;
+        }
+    }
 }
 #[derive(Debug)]
 pub struct Domain {
@@ -67,14 +82,24 @@ impl Domain {
     #[must_use]
     pub fn document(&self, handle: Handle) -> Option<Document<'_>> {
         let held = self.handles.get(&handle)?;
+        let previous = match &held.previous {
+            Some(previous) => Some(&previous.held.value),
+            None => None,
+        };
         let latest = match held.watch {
             Some(id) => match self.watches.get(&id) {
-                Some(w) => w.latest.as_ref().or(held.previous.as_ref()),
-                None => held.previous.as_ref(),
+                Some(w) => w.latest().or(previous),
+                None => previous,
             },
-            None => held.previous.as_ref(),
+            None => previous,
         };
         Some(Document { state: held.state, latest })
+    }
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn inspection_watch_digest(&self, handle: Handle) -> Option<[u8; 32]> {
+        let id = self.handles.get(&handle)?.watch?;
+        self.watches.get(&id)?.latest.as_ref()?.digest
     }
     pub(crate) fn token(&mut self) -> Token {
         let name = self.next;
@@ -138,14 +163,21 @@ impl Domain {
             }
         }
     }
+    fn previous(&self, handle: Handle) -> Option<Previous> {
+        let held = self.handles.get(&handle)?;
+        if let Some(id) = held.watch
+            && let Some(watch) = self.watches.get(&id)
+            && let Some(previous) = watch.previous()
+        {
+            return Some(previous);
+        }
+        held.previous.clone()
+    }
     pub(crate) fn watch(&mut self, env: &Env<Limits>, handle: Handle, subject: Watchable, out: &mut Queue<Request>) {
         if let Watchable::Family { record, .. } = &subject {
             self.family(record);
         }
-        let previous = match self.document(handle) {
-            Some(d) => d.latest.cloned(),
-            None => None,
-        };
+        let mut previous = self.previous(handle);
         if !self.handles.contains_key(&handle) && self.handles.len() == env.limits.handles {
             tell(out, Told::Ended { handle, why: Why::Limit });
             return;
@@ -170,9 +202,9 @@ impl Domain {
         if let Watchable::Family { record, .. } = &subject
             && !self.family(record).served
         {
-            self.handles
-                .insert(handle, HandleState { watch: None, state: State::Ended, previous })
-                .expect("handle admitted");
+            let mut held = HandleState { watch: None, state: State::Ended, previous };
+            held.terminal(None);
+            self.handles.insert(handle, held).expect("handle admitted");
             tell(out, Told::Ended { handle, why: Why::NotServed });
             return;
         }
@@ -184,7 +216,15 @@ impl Domain {
                     return;
                 }
                 let own = subject == Watchable::Jig(crate::contract::Subject::Me);
-                self.open(subject, own, out)
+                let initial = if let Some(document) = &previous
+                    && document.subject == subject
+                    && document.held.digest.is_some()
+                {
+                    Some(previous.take().expect("matching held document").held)
+                } else {
+                    None
+                };
+                self.open(subject, own, initial, out)
             }
         };
         let w = self.watches.get(&id).expect("watch exists");
@@ -200,7 +240,13 @@ impl Domain {
             tell(out, Told::Changed { handle });
         }
     }
-    pub(crate) fn open(&mut self, subject: Watchable, own: bool, out: &mut Queue<Request>) -> u64 {
+    pub(crate) fn open(
+        &mut self,
+        subject: Watchable,
+        own: bool,
+        latest: Option<Box<Held>>,
+        out: &mut Queue<Request>,
+    ) -> u64 {
         let name = self.token();
         let id = name.raw();
         let name = if self.link == crate::Link::SignedOut {
@@ -208,17 +254,22 @@ impl Domain {
         } else if own {
             Some(Token::new(0))
         } else {
-            down(out, Down::Open { watch: name, subject: subject.clone() });
+            let holds = match &latest {
+                Some(held) => held.digest,
+                None => None,
+            };
+            down(out, Down::Open { watch: name, subject: subject.clone(), holds });
             Some(name)
         };
+        let state = if latest.is_some() { State::Behind } else { State::Opening };
         self.watches
             .insert(
                 id,
                 Watch {
                     subject,
                     name,
-                    latest: None,
-                    state: State::Opening,
+                    latest,
+                    state,
                     closing: false,
                     answered: false,
                     busy: false,

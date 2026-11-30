@@ -123,7 +123,9 @@ out   bytes on stdout and stderr, in chunks over the world's time: progress;
 
 ## 5. Recordings
 
-- **Where:** `testing/recordings/<tool>/<version>/`, each with its
+- **Where:** `testing/hearth-recordings/recordings/<tool>/<version>/`,
+  the recordings kit's own directory, read and written only through its
+  API (`README.md`, 2.9), each with its
   argument vector, its environment (no terminal), its working directory,
   its stdin where the tool reads one (`git cat-file --batch`), its
   stdout, its stderr and its exit. A tool whose lines another prints is

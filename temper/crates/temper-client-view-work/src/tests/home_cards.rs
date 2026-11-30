@@ -616,7 +616,9 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
     for request in &out {
         if let d::Request::Unlinked {
             request:
-                jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { record, .. } } },
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
+                },
         } = request
             && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
             && let w::Watch::Findings(subject) = &watching.watch
@@ -658,6 +660,7 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                                 version: wire::CLIENT_VERSION,
                                 bytes: wire::findings(&document),
                             },
+                            digest: [0; 32],
                         },
                     },
                 },
@@ -908,7 +911,7 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
         if let d::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                 },
         } = request
             && let Some(watching) =

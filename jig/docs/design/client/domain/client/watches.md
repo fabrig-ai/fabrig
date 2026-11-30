@@ -17,6 +17,19 @@
 - **Handles share the engine's watches.** Several handles naming one
   subject and one window share one watch on the engine and one document.
   It opens with the first handle and closes with the last.
+- **What it holds, named:** the client keeps each delivery's digest with
+  its document (../contract/watches.md, 1.2). An opening of a subject and
+  window whose document it holds, a watch opened again after a drop or a
+  busy refusal among them, names that digest; a first opening names none.
+  Answered `unchanged`, the watch's document is the one held, and its
+  handles are live again, told `Changed` as for a delivery.
+- **A part refused busy keeps the one held:** on a delivery, a row's part
+  `failed: busy` is replaced by the part the document held for the same row
+  and kind, where it held one that was not busy, and stays busy otherwise
+  (../contract/parts.md, 3): the engine compares it so, and sends the part
+  once its load frees. A row is the same row by its task's number, an
+  inbox's by its `cursor` (../contract/cards.md, 4). A read's answer is
+  kept as it comes.
 - **A watch waits for a sign-in.** A `Watch` while no sign-in is live
   (the link signed out, 2) is admitted, its handle opening, and
   nothing leaves for the transport: a stream opened with no credential
@@ -51,8 +64,9 @@
   application reads both with `client.document(handle)`.
 - **Dropped is not ended.** A watch the stream lost, one the engine let
   go as it stopped, or one it refused as busy, is opened again after a
-  backoff, under a fresh name; its handle stays, behind, and is live
-  again at its next delivery. Busy is the party's room full for now
+  backoff, under a fresh name, naming the digest of what it holds; its
+  handle stays, behind, and is live again at its next delivery or
+  `unchanged`. Busy is the party's room full for now
   (../contract/watches.md, 1.2): the party's other clients, or a stream this client
   dropped, or its predecessor's (`../../../protocol/client/wire.md`, section 2),
   whose watches the engine has not yet ended, hold the rest, and it

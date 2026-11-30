@@ -33,6 +33,8 @@ pub enum Actor {
     Party { sign_in: u64, key: [u8; 16], reply: ReplyTo },
     /// A tool call's key and the reply address given to the call.
     Run { call: CallKey, reply: ReplyTo },
+    /// A connector acts by the due step of its procedure task.
+    Procedure { task: u64, step: u64 },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

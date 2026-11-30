@@ -27,7 +27,6 @@ refuses crate::translate::client::result_document_to_record
 refuses crate::translate::client::retained_action_to_record
 refuses crate::translate::client::run_text_to_record
 refuses crate::translate::client::specification_document_to_record
-refuses crate::translate::client::task_line_to_record
 refuses crate::translate::client::waited_for_to_record
 with context crate::translate::client::authority_document_to_record
 with context crate::translate::client::chip_to_record
@@ -35,7 +34,6 @@ with context crate::translate::client::chip_ending_to_record
 with context crate::translate::client::history_amendment_to_record
 with context crate::translate::client::result_document_to_record
 with context crate::translate::client::retained_action_to_record
-with context crate::translate::client::task_line_to_record
 
 refuses crate::translate::client::charter_to_record
 refuses crate::translate::client::catalogue_entry_to_record
@@ -480,8 +478,6 @@ record InboxCursorNumber
 record InboxCursorInbox
 enum InboxCursor = d::Cursor { inbox { at via s::wall } }
 record InboxSelection = d::InboxSelection
-record InboxEntry = d::InboxEntry { reply boxed, at via s::wall }
-record InboxPage by hand
 record PoolLedger = d::Ledger { began via s::wall, next via s::wall }
 record MeParty by hand
 record Needs = p::Needs
@@ -529,6 +525,9 @@ record Escalation by hand
 record Question by hand
 record ShownResult = d::ShownResult
 record PersonTask by hand
+enum Card by hand
+record InboxEntry by hand
+record InboxPage by hand
 enum RecurringOverlap = t::RecurringOverlap
 record Recurring by hand
 enum ProjectResourceRole = d::ResourceRole

@@ -99,7 +99,10 @@ fn a_delegates_closer_must_be_named_by_its_own_delegation() {
     );
     assert_eq!(
         world.domain.core_mut().procedure_batch_admit(&limits, key.task, &[member], skein_lib::Wall::EPOCH),
-        Err(jig_domain_core::StepRefusal::Denied { answer: jig_domain_authority::Answer::Refuse, findings }),
+        Err(jig_domain_contract::ops::Refused {
+            at: None,
+            why: jig_domain_contract::ops::Why::Denied { answer: jig_domain_authority::Answer::Refuse, findings }
+        }),
     );
 }
 
@@ -184,7 +187,7 @@ fn result_step(world: &mut World, closer: u64, words: &[u8]) -> Reply {
     jig_tasks_world::step(
         world,
         closer,
-        tasks::ProcedureDecision::new(tasks::ProcedureEnd::Result(tasks::TaskResult::Report { words: words.into() })),
+        tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report { words: words.into() })),
     )
 }
 
@@ -507,7 +510,7 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
             jig_tasks_world::step(
                 &mut world,
                 closer,
-                tasks::ProcedureDecision::new(tasks::ProcedureEnd::Result(tasks::TaskResult::Failure {
+                tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Failure {
                     reason: b"boom".as_slice().into(),
                 }))
             ),

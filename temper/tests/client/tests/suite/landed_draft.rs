@@ -179,10 +179,10 @@ fn a_ready_landed_draft_starts_a_goal_and_names_it_in_its_row() {
     };
     let task = world.front().engine.task(goal).expect("created goal");
     assert!(task.tracked.is_some());
-    let words = std::str::from_utf8(&task.spec.words).expect("goal words");
-    assert!(words.contains("Build docs/design/draft/catch-up.md."), "{words}");
-    assert!(words.contains("Draft: docs/design/draft/catch-up.md"), "{words}");
-    assert!(!words.contains("Chat:"), "a landed file is not a chat snapshot: {words}");
+    assert_eq!(
+        task.spec.words.as_ref(),
+        b"catch-up\nDraft: docs/design/draft/catch-up.md\n\nBuild docs/design/draft/catch-up.md."
+    );
     world.go(person, work());
     run(
         &mut world,

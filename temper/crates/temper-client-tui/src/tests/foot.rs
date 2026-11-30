@@ -158,6 +158,7 @@ pub(super) fn root_state(
                             jig_client::Down::Open {
                                 watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Task { task: 9 }),
+                                ..
                             },
                     },
             }) = out.pop()
@@ -2143,7 +2144,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(c::Inbox {
@@ -2166,6 +2167,8 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                         [(9, c::InboxObject::Question { message: 1 }), (10, c::InboxObject::Escalation { revision: 1 })]
                     {
                         rows.push(c::InboxEntry {
+                            parts: List::with_capacity(0),
+                            card: None,
                             reply: None,
                             task: c::TaskLink::Stored { number, status: None },
                             project: Some(1),
@@ -2187,7 +2190,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     )))),
                 }
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::status::watch(1, &f::limits().forge).as_ref() =>
             {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -2196,12 +2199,16 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     lede: Box::default(),
                     at: 0,
                     landed: 1,
+                    main: 1,
                 };
                 let status = w::ProjectStatus {
                     project: 1,
                     landed: 1,
+                    main: 1,
                     seen: 0,
+                    seen_main: 0,
                     last_landed: Some(0),
+                    last_main: Some(0),
                     previous: Some(0),
                     queued: 0,
                     red: false,
@@ -2216,6 +2223,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::project_status(&status),
                     },
+                    digest: [0; 32],
                 }
             }
             jig_client::Down::Send { attempt, request, .. }
@@ -2284,7 +2292,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     )))),
                 }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }), .. } => {
                 Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
@@ -2303,7 +2311,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     ended: c::EndedGroup::None,
                 })))),
             },
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::decided::watch(1, &f::limits().forge).as_ref() =>
             {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -2332,6 +2340,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::decisions(&document),
                     },
+                    digest: [0; 32],
                 }
             }
             jig_client::Down::Open { subject, .. }

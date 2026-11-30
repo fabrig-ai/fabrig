@@ -275,7 +275,7 @@ fn deployment_watch(out: &Queue<d::Request>) -> Option<Token> {
         if let d::Request::Unlinked {
             request:
                 UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Deployment) },
+                    down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Deployment), .. },
                 },
         } = r
         {

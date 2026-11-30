@@ -338,6 +338,7 @@ fn checked_valid(limits: &Limits) -> Option<()> {
     limits.people.people.checked_mul(limits.people.inbox_entries)?.checked_add(1)?;
     limits.settings.versions.checked_add(crate::settings::capacity(limits)?.checked_mul(4)?)?;
     limits.tasks.charters.checked_mul(2)?.checked_add(limits.settings.versions)?;
+    crate::documents::inbox_task_capacity(limits, crate::documents::inbox_rows(limits)?)?;
     crate::documents::document_with_context_bound(limits, &[])?;
     crate::settings::current_bound(limits)?;
     crate::settings::revision_bound(limits)?;

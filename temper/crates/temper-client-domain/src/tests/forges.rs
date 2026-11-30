@@ -741,6 +741,7 @@ fn connection_steps_replace_settings_with_the_open_row_but_keep_welcome() {
                                 version: wire::CLIENT_VERSION,
                                 bytes: wire::forges(&record),
                             },
+                            digest: [0; 32],
                         },
                     },
                 },
@@ -803,7 +804,9 @@ pub(super) fn deliver_forges(root: &mut crate::Domain, watch: skein_lib::Token, 
     crate::step(
         root,
         &fixtures::env(&fixtures::limits()),
-        crate::Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } } },
+        crate::Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+        },
         &mut skein_lib::Queue::uncapped(),
     );
 }

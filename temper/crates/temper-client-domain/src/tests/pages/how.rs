@@ -38,8 +38,9 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
 fn opened(out: &Queue<Request>) -> Token {
     let wanted = crate::pages::stock_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
     for request in out {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && *subject == wanted
         {
             return *watch;
@@ -222,6 +223,7 @@ fn deliver_ways(root: &mut Domain, watch: Token, current: Option<u32>, rows: Lis
                 version: wire::CLIENT_VERSION,
                 bytes: wire::ways_panel(&panel),
             },
+            digest: [0; 32],
         },
     );
 }

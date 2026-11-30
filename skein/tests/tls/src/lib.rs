@@ -4,7 +4,7 @@
 //! What the test binaries share:
 //!
 //! - [`pki`]: the test root, an intermediate, the server's certificates and
-//!   key, kept in `fixtures/`, and the configurations made of them.
+//!   key, from `skein-tls-fixtures`, and the configurations made of them.
 //! - [`server`]: a rustls server in memory, over byte slices.
 //! - [`drive`]: a prompt side below, that server's ciphertext delivered as
 //!   soon as it meets a demand, room granted at once: for tests that aim at

@@ -1,5 +1,5 @@
 //! The recipe schema (temper/docs/design/protocol/way-file.md, 3–4).
-use crate::way_landing::{freshness, into, landing, lens, questions};
+use crate::way_landing::{catch_up, freshness, into, landing, lens, questions};
 use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
 use crate::way_share::{self, Source};
@@ -44,11 +44,11 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
     let executor = read_executor(file, table, line(value.line), default_name)?;
     let class = executor_name(&executor);
     let mut holding = None;
-    if class == b"agent"
+    if (class == b"agent" || class == b"gathering")
         && !defaults
         && let Some(raw) = file.value(table, b"holds")
     {
-        holding = holds(file, raw);
+        holding = holds(file, raw, class == b"gathering");
     }
     let contract = read_contract(file, table, class);
     let mut row = Recipe {
@@ -75,14 +75,13 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
         landing: Landing::EMPTY,
         questions: None,
         share: None,
+        catch_up: None,
     };
     for index in file.entries(table) {
         let entry = file.entry(table, index);
         let key = bytes::copy_of(file.key(entry));
         let raw = entry.value;
-        if let Some(why) = refused_later(&key) {
-            file.bad(raw, &key, why);
-        } else if !recipe_key(&key) {
+        if !recipe_key(&key) {
             file.faults.add(line(raw.line), unknown(&key));
         } else if key.as_ref() == b"executor" {
             // The discriminator was read before the other members.
@@ -152,22 +151,21 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
         b"budget" | b"deadline" | b"priority" => return true,
         b"labels" if person && row.contract != Some(ContractKind::Report) => return true,
         b"labels" => b"only a person's verdict names labels",
-        b"holds" | b"conversation" | b"delegates" | b"wakes" if agent => return true,
-        b"holds" if gathering => {
-            file.bad(raw, key, b"this temper-engine reads no holding on a gathering");
-            return false;
-        }
-        b"holds" | b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
+        b"holds" if agent || gathering => return true,
+        b"holds" => b"only an agent or a gathering holds",
+        b"conversation" | b"delegates" | b"wakes" if agent => return true,
+        b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
         b"offers" if row.holds == Some(Holding::Copy) => return true,
         b"offers" => b"only an agent holding a copy offers",
         b"tracked" if agent || person => return true,
         b"tracked" => b"only an agent or a person can set tracking",
         b"lens" | b"advisory" | b"freshness" if agent && row.contract == Some(ContractKind::Verdict) => return true,
         b"lens" | b"advisory" | b"freshness" => b"only an agent with `contract = \"verdict\"` can set this member",
-        b"lands" if branch => return true,
-        b"lands" => b"only an agent holding a branch lands",
+        b"lands" | b"catch_up" if branch => return true,
+        b"lands" => b"only a branch holder lands",
+        b"catch_up" => b"only a branch holder sets how it catches up",
         b"into" | b"landing" | b"gates" | b"share" if change || branch => return true,
-        b"into" | b"landing" | b"gates" | b"share" => b"only a change or an agent holding a branch has this member",
+        b"into" | b"landing" | b"gates" | b"share" => b"only a change or a branch holder has this member",
         b"producer" | b"questions" if change => return true,
         b"producer" | b"questions" => b"only a change has this member",
         b"gathers" if gathering => return true,
@@ -216,6 +214,7 @@ fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw
         b"landing" => row.landing = landing(file, raw, key).unwrap_or(Landing::EMPTY),
         b"questions" => row.questions = questions(file, raw),
         b"share" => row.share = way_share::read_share(file, raw, Source::Recipe),
+        b"catch_up" => row.catch_up = catch_up(file, raw),
         _ => unreachable!("only the recipe's permitted members are read"),
     }
 }
@@ -226,13 +225,6 @@ pub(crate) fn gate_names(file: &mut File, raw: Value, key: &[u8]) -> Option<Box<
 
 pub(crate) fn priority(file: &mut File, raw: Value) -> Option<u32> {
     file.whole(raw, b"priority", 0, u32::MAX, b"a whole number from 0 to 4,294,967,295")
-}
-
-fn refused_later(key: &[u8]) -> Option<&'static [u8]> {
-    match key {
-        b"catch_up" => Some(b"this temper-engine reads no `catch_up` in a way"),
-        _ => None,
-    }
 }
 
 fn read_executor(file: &mut File, table: Table, at: u32, default_name: Option<&[u8]>) -> Option<Executor> {
@@ -376,8 +368,12 @@ fn read_contract(file: &mut File, table: Table, class: &[u8]) -> Option<Contract
     }
 }
 
-fn holds(file: &mut File, raw: Value) -> Option<Holding> {
-    let why = b"`[]`, `[\"branch\"]` or `[\"copy\"]`";
+fn holds(file: &mut File, raw: Value, gathering: bool) -> Option<Holding> {
+    let why = if gathering {
+        b"`[]` or `[\"branch\"]` for a gathering".as_slice()
+    } else {
+        b"`[]`, `[\"branch\"]` or `[\"copy\"]`"
+    };
     let array = file.bounded(raw, b"holds", why, 0, 1, false)?;
     if file.elements(array).is_empty() {
         return Some(Holding::None);
@@ -385,7 +381,7 @@ fn holds(file: &mut File, raw: Value) -> Option<Holding> {
     let value = file.element(array, 0);
     match file.string(value) {
         Some(b"branch") => Some(Holding::Branch),
-        Some(b"copy") => Some(Holding::Copy),
+        Some(b"copy") if !gathering => Some(Holding::Copy),
         Some(_) | None => {
             file.bad(value, b"holds", why);
             None

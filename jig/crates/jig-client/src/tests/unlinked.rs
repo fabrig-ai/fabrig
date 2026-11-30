@@ -87,7 +87,7 @@ fn an_unlinked_client_gives_its_watch_as_the_domain_s_opening() {
     let mut c = client();
     assert_eq!(c.requests(), &[UnlinkedRequest::Told { told: Told::Link { link: Link::Starting } }]);
     c.step(Event::Watch { handle: TASK, subject: fixtures::task() });
-    let [UnlinkedRequest::Down { down: Down::Open { watch, subject } }] = c.requests() else {
+    let [UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } }] = c.requests() else {
         panic!("one application opening");
     };
     assert_ne!(*watch, ME_WATCH);
@@ -169,7 +169,7 @@ fn an_unlinked_client_fires_a_dropped_watch_s_backoff() {
     c.fire(Time::from_nanos(until.as_nanos() - 1));
     assert_eq!((c.requests()).len(), 0);
     c.fire(until);
-    let [UnlinkedRequest::Down { down: Down::Open { watch, subject } }] = c.requests() else {
+    let [UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } }] = c.requests() else {
         panic!("one reopening: {:?}", c.requests());
     };
     assert_ne!(*watch, original);

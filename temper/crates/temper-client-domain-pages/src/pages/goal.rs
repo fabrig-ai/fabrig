@@ -349,22 +349,11 @@ pub(super) fn own_line_keys(task: &c::Task) -> c::TaskQuery {
 /// The draft's path and chat's number, each by a line's start alone.
 #[must_use]
 pub fn draft_of(words: &[u8]) -> (Option<Box<[u8]>>, Option<u64>) {
-    let mut draft = None;
-    let mut chat = None;
-    let mut start = 0;
-    for end in 0..=words.len() {
-        if end != words.len() && words.get(end) != Some(&b'\n') {
-            continue;
-        }
-        let line = words.get(start..end).expect("line boundaries are within the words");
-        start = end.saturating_add(1);
-        if let Some(path) = line.strip_prefix(b"Draft: ") {
-            draft = Some(bytes::copy_of(path.trim_ascii_end()));
-        } else if let Some(number) = line.strip_prefix(b"Chat: T") {
-            chat = decimal(number.trim_ascii_end());
-        }
-    }
-    (draft, chat)
+    let draft = match temper_client_protocol_wire::goal_draft(words) {
+        Some(path) => Some(bytes::copy_of(path)),
+        None => None,
+    };
+    (draft, temper_client_protocol_wire::goal_chat(words))
 }
 /// Whether the goal's words hold the exact asking line (client/pages/goal.md, 2).
 #[must_use]
@@ -392,19 +381,6 @@ pub fn file_of(path: &[u8]) -> &[u8] {
         }
     }
     path.get(start..).expect("the last segment starts within the path")
-}
-fn decimal(words: &[u8]) -> Option<u64> {
-    if words.is_empty() || (words.len() > 1 && words.first() == Some(&b'0')) {
-        return None;
-    }
-    let mut value = 0_u64;
-    for byte in words {
-        if !byte.is_ascii_digit() {
-            return None;
-        }
-        value = value.checked_mul(10)?.checked_add(u64::from(byte.checked_sub(b'0')?))?;
-    }
-    Some(value)
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line {

@@ -282,7 +282,7 @@ pub fn opened(out: &skein_lib::Queue<d::Request>, subject: &c::Subject) -> skein
             d::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(found) },
+                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(found), .. },
                     },
             } if found == subject => Some(*watch),
             d::Request::Screen { .. }

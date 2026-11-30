@@ -134,7 +134,7 @@ impl Stand {
             version: jig_client_protocol_wire::VERSION,
             record: subject.finish(),
         };
-        let value = wire::Open { stream, watch: WATCH, subject };
+        let value = wire::Open { stream, watch: WATCH, subject, holds: None };
         let mut bytes = Writer::new(
             usize::try_from(value.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
         );

@@ -1310,7 +1310,7 @@ pub(crate) fn procedure_proposed(
         task: route.task,
         step: route.step,
         read: core.tasks.procedure_offered(route.task),
-        decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+        decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
     }
 }
 
@@ -1321,7 +1321,7 @@ fn procedure_wait(core: &mut Core, work: &mut Queue<Work>, task: u64, step: u64)
         task,
         step,
         read: core.tasks.procedure_offered(task),
-        decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+        decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
     })));
 }
 

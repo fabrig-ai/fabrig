@@ -14,7 +14,7 @@ fn stream_receipts_join_data_lines_and_keep_the_unfinished_event() {
     );
     value.write(&jig_client_protocol_wire::CEILINGS, &mut record).expect("delivery record");
     let document = wire::Owned { owner: wire::Owner::Jig, version: wire::VERSION, record: record.finish() };
-    let event = wire::StreamEvent::Delivery(wire::Delivery { watch: 1, document });
+    let event = wire::StreamEvent::Delivery(wire::Delivery { watch: 1, document, digest: [0; 32] });
     let mut record = Writer::new(
         usize::try_from(event.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
             .expect("event size"),

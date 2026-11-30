@@ -722,7 +722,7 @@ impl Protocol {
                 | top::Request::MakingAct { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::MarkedForges
-                | top::Request::MilestoneMarked { .. }
+                | top::Request::PartMarked { .. }
                 | top::Request::Waits { .. }
                 | top::Request::Marked { .. } => {}
                 top::Request::ApplicationAgain { .. } => panic!("application capacity available"),
@@ -805,6 +805,8 @@ impl Protocol {
                 | top::Request::ResourceRefused { .. }
                 | top::Request::HeadRefused { .. }
                 | top::Request::FullTableFact { .. }
+                | top::Request::CatchUpLanding { .. }
+                | top::Request::CatchUpMade { .. }
                 | top::Request::LostReadFailed { .. }
                 | top::Request::MakeFailed { .. }
                 | top::Request::Outcome { .. }

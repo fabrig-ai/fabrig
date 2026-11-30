@@ -106,7 +106,7 @@ pub enum Up {
     FamilyServed { family: u16, served: bool },
     Answer { attempt: Token, envelope: RequestEnvelope, answer: Option<Answered>, why: Option<Retry> },
     Watched { watch: Token, event: contract::WatchEvent },
-    FamilyDelivered { watch: Token, record: Family },
+    FamilyDelivered { watch: Token, record: Family, digest: [u8; 32] },
     WatchEnded { watch: Token, end: contract::WatchEnd },
     ReadDone { read: Token, result: Readout },
 }
@@ -121,7 +121,7 @@ pub enum Down {
     Erase { key: RequestKey },
     // `value` only for a request carrying one, sent once (client/domain/client/requests.md).
     Send { attempt: Token, key: RequestKey, request: Ask, value: Option<Secret> },
-    Open { watch: Token, subject: Watchable },
+    Open { watch: Token, subject: Watchable, holds: Option<[u8; 32]> },
     Continue { watch: Token, subject: contract::Subject },
     Close { watch: Token },
     Read { read: Token, what: Readable },

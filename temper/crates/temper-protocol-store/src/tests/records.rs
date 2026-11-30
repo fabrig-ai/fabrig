@@ -116,6 +116,7 @@ fn a_holds_head_beside_and_waiting_write_round_trip() {
             name: name.clone(),
             task: 7,
             writer: None,
+            caught_up: None,
             dot_goal: forge::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             drift: None,
@@ -203,6 +204,7 @@ fn a_holds_design_writers_round_trip_the_previous_reread_flag() {
         task: 1,
         writer: None,
         beside: None,
+        caught_up: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([writer]),
         drift: None,
@@ -234,6 +236,7 @@ fn a_branch_past_name_bytes_fails_to_decode() {
     }
     let row = forge::Stored::Hold(forge::Hold {
         beside: None,
+        caught_up: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         name: forge::Name { forge: 1, repository: 2, what: forge::What::Branch(Box::new([segments.into_boxed()])) },
@@ -3308,6 +3311,7 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
                 lede: Box::from([b'l'; forge::BRIEF_LEDE_BYTES]),
                 at: Wall::from_nanos(count),
                 landed: count,
+                main: count,
                 findings: None,
             });
             for running in [
@@ -3315,12 +3319,14 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
                 Some(forge::StatusRunning {
                     task: None,
                     landed: count,
+                    main: count,
                     since: Wall::from_nanos(count),
                     findings: None,
                 }),
                 Some(forge::StatusRunning {
                     task: Some(u64::MAX),
                     landed: count,
+                    main: count,
                     since: Wall::from_nanos(count),
                     findings: None,
                 }),
@@ -3328,7 +3334,9 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
                 let facts = forge::Stored::ProjectFacts(forge::ProjectFacts {
                     project,
                     landed: count,
+                    main: count,
                     last_landed: Wall::from_nanos(count),
+                    last_main: Wall::from_nanos(count),
                 });
                 let looked = forge::Stored::Looked(forge::Looked {
                     party,
@@ -3336,7 +3344,9 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
                     previous: present.then_some(Wall::from_nanos(count)),
                     latest: Wall::from_nanos(count),
                     seen: count,
+                    seen_main: count,
                     next_seen: count,
+                    next_seen_main: count,
                 });
                 let person = forge::Stored::PersonBrief(forge::PersonBrief {
                     party,
@@ -3365,9 +3375,16 @@ fn status_findings_row(brief: Option<[u8; 32]>, running: Option<[u8; 32]>) -> fo
             lede: Box::new([]),
             at: Wall::EPOCH,
             landed: 0,
+            main: 0,
             findings: brief,
         }),
-        running: Some(forge::StatusRunning { task: Some(7), landed: 0, since: Wall::EPOCH, findings: running }),
+        running: Some(forge::StatusRunning {
+            task: Some(7),
+            landed: 0,
+            since: Wall::EPOCH,
+            findings: running,
+            main: 0,
+        }),
     })
 }
 
@@ -3424,6 +3441,7 @@ fn away_row(present: bool, party: u64, project: u32, at: u64) -> forge::Away {
         since: Wall::from_nanos(at),
         until: present.then_some(Wall::from_nanos(at)),
         landed: at,
+        main: at,
         off: None,
     }
 }
@@ -3765,7 +3783,10 @@ fn an_older_closer_defaults_its_waiting_questions_to_empty() {
 fn an_older_closers_held_answer_gets_a_since_but_no_notices() {
     use super::dev_layouts::Dev;
     use skein_lib::Wall;
-    use temper_engine_domain_forge_closer::relay::{self, Form, Held, Message, Room, Stands};
+    use temper_engine_domain_forge_closer::{
+        Subject,
+        relay::{self, Form, Held, Message, Room, Stands},
+    };
     const SINCE: Wall = Wall::from_nanos(3_000_000_000);
     const ANSWER: &[u8] = b"Use known reds.";
     const BOUND: u32 = 512;
@@ -3777,7 +3798,8 @@ fn an_older_closers_held_answer_gets_a_since_but_no_notices() {
     let forge::Stored::Closer(restored) = dev.read(&stored, "closer") else { panic!("closer row") };
     assert_eq!(restored.relay.open.as_ref().expect("held legacy answer").stands, legacy);
 
-    let held = relay::relay(&restored.relay, CLOSER_GOAL, false, Room { left: 0, batch: 1 }, BOUND, SINCE, false);
+    let subject = Subject::Goal(CLOSER_GOAL);
+    let held = relay::relay(&restored.relay, subject, false, Room { left: 0, batch: 1 }, BOUND, SINCE, false);
     assert!(held.notice.is_none());
     assert!(held.messages.is_empty());
     assert!(held.more);
@@ -3795,8 +3817,7 @@ fn an_older_closers_held_answer_gets_a_since_but_no_notices() {
     let persisted = records::decode(&records::encode(&row), &bounds).expect("current row reads");
     assert_eq!(persisted, row);
     let forge::Stored::Closer(persisted) = persisted else { panic!("closer row") };
-    let next =
-        relay::relay(&persisted.relay, CLOSER_GOAL, false, Room { left: 1, batch: 1 }, BOUND, Wall::EPOCH, false);
+    let next = relay::relay(&persisted.relay, subject, false, Room { left: 1, batch: 1 }, BOUND, Wall::EPOCH, false);
     assert!(next.notice.is_none());
     assert_eq!(
         next.messages.as_ref(),
@@ -4714,7 +4735,7 @@ fn project_facts_written_with_a_brief_and_run_decode_with_both_dropped() {
     }
     let family = family.unwrap();
     let before = family.current.replace(
-        "record ProjectFacts { project: u32 landed: u64 last_landed: u64 }",
+        "record ProjectFacts { project: u32 landed: u64 last_landed: u64 main: u64 = 0 last_main: u64 = 0 }",
         "record ProjectFacts { project: u32 landed: u64 last_landed: u64 brief: option StatusBrief running: option StatusRunning }",
     );
     assert_ne!(before, family.current);
@@ -4723,23 +4744,28 @@ fn project_facts_written_with_a_brief_and_run_decode_with_both_dropped() {
     let facts = forge::Stored::ProjectFacts(forge::ProjectFacts {
         project: u32::MAX,
         landed: u64::MAX,
+        main: 0,
         last_landed: Wall::from_nanos(u64::MAX),
+        last_main: Wall::EPOCH,
     });
     let brief = v25::StatusBrief {
         sentence: b"Project's old brief".as_slice().into(),
         lede: b"Not any person's".as_slice().into(),
         at: 11,
         landed: 7,
+        main: 7,
         findings: Some([3; 32]),
     };
-    let run = v25::StatusRunning { task: Some(19), landed: 9, since: 13, findings: Some([5; 32]) };
+    let run = v25::StatusRunning { task: Some(19), landed: 9, since: 13, findings: Some([5; 32]), main: 9 };
     let facts_bytes = records::encode(&facts);
+    // The earlier record's prefix ends before main and last_main.
+    let prefix = &facts_bytes[..facts_bytes.len() - 2 * size_of::<u64>()];
     let mut bytes = skein_lib::Writer::new(
-        facts_bytes.len()
+        prefix.len()
             + usize::try_from(brief.measure(&v25::CEILINGS).unwrap() + run.measure(&v25::CEILINGS).unwrap()).unwrap()
             + 2,
     );
-    bytes.put(&facts_bytes).unwrap();
+    bytes.put(prefix).unwrap();
     bytes.put(&[1]).unwrap();
     brief.write(&v25::CEILINGS, &mut bytes).unwrap();
     bytes.put(&[1]).unwrap();

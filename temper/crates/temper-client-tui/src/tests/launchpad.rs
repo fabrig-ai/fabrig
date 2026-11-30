@@ -37,9 +37,12 @@ const LEDE: &str = "csv-export is two of three tasks in; one waits on you.";
 fn status(brief: bool) -> w::ProjectStatus {
     w::ProjectStatus {
         project: PROJECT,
-        landed: 3,
-        seen: if brief { 0 } else { 3 },
-        last_landed: Some(BRIEF_AT),
+        landed: 9,
+        main: 3,
+        seen: 4,
+        seen_main: if brief { 0 } else { 3 },
+        last_landed: Some(BRIEF_AT + MINUTE),
+        last_main: Some(BRIEF_AT),
         previous: Some(0),
         queued: 0,
         red: false,
@@ -52,6 +55,7 @@ fn status(brief: bool) -> w::ProjectStatus {
                     lede: LEDE.as_bytes().into(),
                     at: BRIEF_AT,
                     landed: 3,
+                    main: 3,
                 }
             })
         } else {
@@ -208,9 +212,11 @@ fn home_team(
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }) }
-                if query.label == Some(3) =>
-            {
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } if query.label == Some(3) => {
                 let Some(team) = &team else { continue };
                 let Some(roles) = team.roles else { continue };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(team::roles(roles)))) }
@@ -225,11 +231,15 @@ fn home_team(
                     )))),
                 }
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if team.is_some()
                     && Some(&subject) == d::forge::findings::watch(PROJECT, &f::limits().forge).as_ref() =>
             {
-                Up::FamilyDelivered { watch, record: family(wire::findings(&team::findings(team.as_ref().unwrap()))) }
+                Up::FamilyDelivered {
+                    watch,
+                    record: family(wire::findings(&team::findings(team.as_ref().unwrap()))),
+                    digest: [0; 32],
+                }
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) }
                 if team.is_some() =>
@@ -241,7 +251,11 @@ fn home_team(
                     ))))),
                 }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }) } => {
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } => {
                 let mut rows = List::with_capacity(u32::try_from(chats.len().max(goals.len())).unwrap());
                 for row in if query.tracked == Some(true) { goals } else { chats } {
                     if query.project.is_none() || query.project == Some(row.project) {
@@ -257,7 +271,9 @@ fn home_team(
                     }))),
                 }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task }) } => {
+            jig_client::Down::Open {
+                watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task }), ..
+            } => {
                 let mut document = task_document();
                 document.chip.task = task;
                 document.project = PROJECT;
@@ -268,7 +284,7 @@ fn home_team(
                     c::WaitsOn::Party { whom: c::Whom::Person(PARTY), task, kind: c::WaitedFor::Question, entries: 1 };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(document))) }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 if brief.is_none() && !chat {
                     continue;
                 }
@@ -286,7 +302,7 @@ fn home_team(
                 }
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))) }
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::status::watch(PROJECT, &f::limits().forge).as_ref()
                     || (across
                         && Some(&subject) == d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).as_ref()) =>
@@ -297,8 +313,11 @@ fn home_team(
                 let other = Some(&subject) == d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).as_ref();
                 if other {
                     parts.project = OTHER_PROJECT;
-                    parts.landed = 1;
-                    parts.seen = u64::from(!brief);
+                    parts.landed = 5;
+                    parts.seen = 2;
+                    parts.main = 1;
+                    parts.seen_main = u64::from(!brief);
+                    parts.last_main = Some(NOW.as_nanos().saturating_sub(MINUTE));
                 }
                 if let Some(brief) = parts.brief {
                     let mut brief = brief;
@@ -307,13 +326,14 @@ fn home_team(
                     if other {
                         brief.sentence = b"One change landed in shop.".as_slice().into();
                         brief.at = 480 * MINUTE;
-                        brief.landed = 1;
+                        brief.landed = 4;
+                        brief.main = 1;
                     }
                     parts.brief = Some(brief);
                 }
                 let record = family(wire::project_status(&parts));
                 assert!(d::forge::status::document(&record, f::limits().forge).is_some(), "status decodes");
-                Up::FamilyDelivered { watch, record }
+                Up::FamilyDelivered { watch, record, digest: [0; 32] }
             }
             jig_client::Down::Open { watch, .. } => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
             jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
@@ -459,6 +479,8 @@ fn entries() -> List<c::InboxEntry> {
     {
         entries
             .push(c::InboxEntry {
+                parts: List::with_capacity(0),
+                card: None,
                 reply: None,
                 task: c::TaskLink::Stored { number, status: None },
                 project: Some(PROJECT),
@@ -602,7 +624,7 @@ fn the_launchpad_says_each_state() {
             &other_playground,
             &ordinary,
             &[
-                "3 changes landed in Hello. Nothing needs you.",
+                "3 pieces of work landed in Hello. Nothing needs you.",
                 "Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 07:42 · /brief",
             ][..],
@@ -613,7 +635,7 @@ fn the_launchpad_says_each_state() {
             &starting_playground,
             &ordinary,
             &[
-                "3 changes landed in Hello. Nothing needs you.",
+                "3 pieces of work landed in Hello. Nothing needs you.",
                 "Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 07:42 · /brief",
             ][..],
@@ -624,7 +646,7 @@ fn the_launchpad_says_each_state() {
             &needs,
             &ordinary,
             &[
-                "The last change landed 2 hours ago. Two things need you.",
+                "The last piece of work landed 2 hours ago. Two things need you.",
                 "Needs you",
                 "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago",
                 "• Hello   Held task: Held task  /needs walks them",
@@ -644,7 +666,7 @@ fn the_launchpad_says_each_state() {
             &brief,
             &ordinary,
             &[
-                "3 changes landed in Hello. Nothing needs you.",
+                "3 pieces of work landed in Hello. Nothing needs you.",
                 "Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 07:42 · /brief",
             ][..],
@@ -654,7 +676,7 @@ fn the_launchpad_says_each_state() {
             "no brief",
             &headline,
             &ordinary,
-            &["The last change landed 2 hours ago. Nothing needs you."][..],
+            &["The last piece of work landed 2 hours ago. Nothing needs you."][..],
             Some(Wall::from_nanos(583 * MINUTE)),
         ),
         ("unanswered", &unanswered, &ordinary, &[][..], None),
@@ -1654,12 +1676,12 @@ fn the_header_joins_new_briefs_across_projects() {
         (
             Some(true),
             &[
-                "4 changes landed across two projects. Nothing needs you.",
+                "4 pieces of work landed across two projects. Nothing needs you.",
                 "shop: Coupons are two of three in. Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 08:00 · /brief",
             ][..],
         ),
-        (Some(false), &["The last change landed 2 hours ago. Nothing needs you."][..]),
+        (Some(false), &["The last piece of work landed a minute ago. Nothing needs you."][..]),
         (None, &[][..]),
     ] {
         let root =

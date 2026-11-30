@@ -194,7 +194,6 @@ dependencies = [
  "skein-io",
  "skein-json",
  "skein-lib",
- "skein-scratch",
  "skein-shell",
  "skein-throwaway-forgejo",
  "skein-tls",
@@ -2000,6 +1999,7 @@ dependencies = [
  "skein-oauth",
  "skein-oauth-accounts",
  "skein-tls",
+ "skein-tls-fixtures",
  "skein-tls-kit",
 ]
 
@@ -3205,6 +3205,7 @@ dependencies = [
  "skein-lib",
  "skein-scratch",
  "skein-ui",
+ "skein-ui-css",
  "skein-ui-web",
  "skein-world",
 ]
@@ -3433,6 +3434,7 @@ dependencies = [
  "skein-fake-forge-domain",
  "skein-fake-forge-http",
  "skein-forge",
+ "skein-forge-conformance",
  "skein-heap",
  "skein-http",
  "skein-json",
@@ -3537,6 +3539,7 @@ dependencies = [
  "skein-llm",
  "skein-oauth",
  "skein-shell",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -3634,6 +3637,7 @@ name = "skein-forge"
 version = "0.0.0"
 dependencies = [
  "skein-deflate",
+ "skein-forge-conformance",
  "skein-json",
  "skein-lib",
  "skein-rows",
@@ -3682,6 +3686,7 @@ dependencies = [
  "skein-link",
  "skein-rows",
  "skein-tls",
+ "skein-tls-fixtures",
  "skein-world",
 ]
 
@@ -3703,9 +3708,9 @@ version = "0.0.0"
 dependencies = [
  "skein-checks",
  "skein-forge",
+ "skein-forge-conformance",
  "skein-json",
  "skein-lib",
- "skein-scratch",
  "skein-world",
 ]
 
@@ -3718,6 +3723,7 @@ dependencies = [
  "skein-fake-forge-github",
  "skein-forge",
  "skein-forge-client",
+ "skein-forge-conformance",
  "skein-forge-connection",
  "skein-http",
  "skein-io",
@@ -3737,6 +3743,7 @@ dependencies = [
  "skein-fake-forge-forgejo",
  "skein-fake-forge-github",
  "skein-forge",
+ "skein-forge-conformance",
  "skein-forge-connection",
  "skein-forge-connection-fixtures",
  "skein-forge-kit",
@@ -3781,6 +3788,7 @@ dependencies = [
  "skein-link",
  "skein-rows",
  "skein-tls",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -3989,6 +3997,7 @@ dependencies = [
  "skein-llm",
  "skein-rows",
  "skein-tls",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -4306,7 +4315,12 @@ dependencies = [
  "skein-lib",
  "skein-rows",
  "skein-rustls-std",
+ "skein-tls-fixtures",
 ]
+
+[[package]]
+name = "skein-tls-fixtures"
+version = "0.0.0"
 
 [[package]]
 name = "skein-tls-kit"
@@ -4316,6 +4330,7 @@ dependencies = [
  "skein-heap",
  "skein-lib",
  "skein-tls",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -4363,6 +4378,7 @@ name = "skein-ui"
 version = "0.0.0"
 dependencies = [
  "skein-lib",
+ "skein-ui-fixtures",
 ]
 
 [[package]]
@@ -4373,8 +4389,13 @@ dependencies = [
  "skein-fail-stop",
  "skein-lib",
  "skein-scratch",
+ "skein-ui-css",
  "wasm-bindgen-cli-support",
 ]
+
+[[package]]
+name = "skein-ui-css"
+version = "0.0.0"
 
 [[package]]
 name = "skein-ui-example-server"
@@ -4409,7 +4430,6 @@ version = "0.0.0"
 dependencies = [
  "skein-codec",
  "skein-codec-memory",
- "skein-codegen",
  "skein-fake-person",
  "skein-heap",
  "skein-http",
@@ -4424,8 +4444,14 @@ name = "skein-ui-example-view-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
+
+[[package]]
+name = "skein-ui-fixtures"
+version = "0.0.0"
 
 [[package]]
 name = "skein-ui-screen"
@@ -4474,6 +4500,7 @@ dependencies = [
  "skein-io",
  "skein-lib",
  "skein-ui",
+ "skein-ui-fixtures",
 ]
 
 [[package]]
@@ -4495,6 +4522,7 @@ dependencies = [
  "js-sys",
  "skein-lib",
  "skein-ui",
+ "skein-ui-fixtures",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -6406,6 +6434,7 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-client-shell-native",
  "jig-client-test-records",
+ "jig-protocol-config",
  "skein-http",
  "skein-io",
  "skein-lib",
@@ -6440,6 +6469,7 @@ dependencies = [
  "skein-shell",
  "skein-sim",
  "skein-tls",
+ "skein-tls-fixtures",
  "skein-ui",
  "skein-ui-screen",
  "skein-ui-screen-terminal",
@@ -6463,10 +6493,12 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-client-shell-web",
  "jig-client-test-records",
+ "jig-protocol-config",
  "js-sys",
  "skein-lib",
  "skein-scratch",
  "skein-ui",
+ "skein-ui-fixtures",
  "skein-ui-web",
  "skein-world",
  "temper-client-domain",
@@ -6986,6 +7018,7 @@ dependencies = [
  "temper-engine-domain-store",
  "temper-engine-domain-translate",
  "temper-engine-domain-trials",
+ "temper-engine-domain-views",
  "temper-engine-domain-ways",
  "temper-engine-step-kit",
  "temper-limits-fixtures",
@@ -7224,6 +7257,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "temper-engine-domain-views"
+version = "0.0.0"
+dependencies = [
+ "jig-domain-core",
+ "jig-domain-notes",
+ "jig-domain-people",
+ "jig-domain-tasks",
+ "skein-lib",
+ "temper-client-protocol-wire",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
+ "temper-engine-domain-store",
+]
+
+[[package]]
 name = "temper-engine-domain-ways"
 version = "0.0.0"
 dependencies = [
@@ -7296,6 +7344,7 @@ dependencies = [
  "temper-config-shell",
  "temper-docs",
  "temper-engine-domain",
+ "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",
@@ -7331,9 +7380,11 @@ version = "0.0.0"
 dependencies = [
  "jig-conformance",
  "jig-domain-contract",
+ "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-people",
  "jig-domain-tasks",
+ "jig-inspect",
  "jig-tasks-kit",
  "skein-fake-forge-domain",
  "skein-forge",

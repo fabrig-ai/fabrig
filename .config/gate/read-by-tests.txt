@@ -5,6 +5,7 @@
 temper/docs/design/testing/qa/setups.md
 temper/crates/temper-docs/help/**
 temper/docs/design/draft/reference-code-production.md
+temper/docs/design/draft/ways-gallery.md
 temper/docs/design/protocol/setup/owned.md
 temper/crates/temper-docs/reference/README.md
 temper/docs/examples/formats/charters/1/*.md
@@ -17,9 +18,12 @@ smith/benchmarks/README.md
 smith/benchmarks/tasks/**
 smith/benchmarks/tests/recorded/**
 skein/crates/skein-ui/src/tests/markdown/**
+skein/crates/skein-ui/src/tests/flow/*.md
+skein/testing/skein-ui-fixtures/src/markdown/*.md
+skein/testing/skein-ui-fixtures/src/flow/*.md
 skein/docs/design/forge/github.md
-skein/docs/design/draft/diagrams/**
 temper/docs/design/client/web/journeys/**
 temper/docs/design/client/tui/journeys/**
 temper/docs/charters/stock/**
+temper/docs/charters/fabrig/**
 temper/docs/development/qa/setups/**

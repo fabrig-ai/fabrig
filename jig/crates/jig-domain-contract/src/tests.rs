@@ -46,13 +46,16 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
         Ask::Procedures(procedures::Ask::StepRefused {
             task: TASK,
             step: STEP,
-            why: procedures::StepRefusal::Refused(ops::Problem {
-                task: Some(TASK),
-                why: ops::Refusal::NotStanding,
-                blocked_by: None,
-                recipe: None,
-                capacity: None,
-            }),
+            why: ops::Refused {
+                at: None,
+                why: ops::Why::Problem(ops::Problem {
+                    task: Some(TASK),
+                    why: ops::Refusal::NotStanding,
+                    blocked_by: None,
+                    recipe: None,
+                    capacity: None,
+                }),
+            },
         }),
         Ask::Projections(projections::Ask::Forget { goal: GOAL }),
         Ask::Settings(settings::Ask::SaveDefaults { revision: None }),

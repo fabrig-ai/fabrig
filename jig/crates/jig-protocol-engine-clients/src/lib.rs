@@ -8,6 +8,7 @@ pub use jig_protocol_engine_clients_codec::{SCHEMA, cursor_v2};
 pub use jig_protocol_transcript::Private;
 pub mod boundary;
 mod component;
+mod digest;
 mod exchange;
 mod generated;
 pub mod host;

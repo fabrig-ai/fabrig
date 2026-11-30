@@ -74,6 +74,7 @@ fn chat_project() -> List<MeProject> {
     projects
         .push(MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             models: List::with_capacity(0),

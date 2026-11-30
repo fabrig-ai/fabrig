@@ -492,13 +492,16 @@ fn client_event(event: Event) -> Event {
             },
         },
         Event::First(first::Event::Watch { watch, event: domain::family::WatchEvent::Delivered(value) }) => {
+            let bytes = domain::family::wire::encode_document(&value);
+            let digest = skein_lib::sha256::digest(&bytes);
             jig_client::Up::FamilyDelivered {
                 watch,
                 record: jig_client::Family {
                     family: domain::FIRST,
                     version: jig_client_test_protocol_wire::VERSION,
-                    bytes: domain::family::wire::encode_document(&value),
+                    bytes,
                 },
+                digest,
             }
         }
         Event::First(first::Event::Watch { watch, event: domain::family::WatchEvent::Opened }) => {

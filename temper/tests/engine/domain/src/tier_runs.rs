@@ -333,13 +333,17 @@ pub fn tier(world: &World) -> &forge_top::TierRow {
 
 #[must_use]
 pub fn named_tier<'a>(world: &'a World, name: &[u8]) -> &'a forge_top::TierRow {
-    let Some(Record::Forge { row }) =
-        world.store.rows.get(&Key::Forge(forge_top::Key::Tier { repository: forge_world::REPO, tier: name.into() }))
+    find_tier(world, name).unwrap_or_else(|| panic!("tier {:?}", std::str::from_utf8(name)))
+}
+
+fn find_tier<'a>(world: &'a World, name: &[u8]) -> Option<&'a forge_top::TierRow> {
+    let Record::Forge { row } =
+        world.store.rows.get(&Key::Forge(forge_top::Key::Tier { repository: forge_world::REPO, tier: name.into() }))?
     else {
-        panic!("tier {:?}", std::str::from_utf8(name))
+        panic!("forge row")
     };
     let forge_top::Stored::Tier(row) = row.as_ref() else { panic!("tier row") };
-    row
+    Some(row)
 }
 
 pub fn until(world: &mut World, ticks: u32, description: &str, met: impl Fn(&World) -> bool) {
@@ -353,7 +357,7 @@ pub fn until(world: &mut World, ticks: u32, description: &str, met: impl Fn(&Wor
         met(world),
         "{description}: seed={SEED}, time={:?}, tier={:?}, changes={:?}, tasks={:?}",
         world.env.now,
-        tier(world),
+        find_tier(world, b"slow"),
         world
             .store
             .rows

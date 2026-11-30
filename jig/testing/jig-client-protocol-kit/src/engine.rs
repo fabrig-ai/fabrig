@@ -353,6 +353,7 @@ impl Engine {
                     }));
                 }
                 root::Delivery::ApplicationDocument { watcher, number, document } => {
+                    *self.offered.entry(watcher).or_default() += 1;
                     self.event(Event::Application(clients::FromApplication::Delivery {
                         watcher,
                         family: number,
@@ -468,7 +469,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::Fleet(_)
         | core::Event::NamedAnswer { .. }
         | core::Event::SubscribeTopic { .. }
-        | core::Event::ProcedureStep { .. }
         | core::Event::Account(_)
         | core::Event::View(_)
         | core::Event::Notes(_) => None,

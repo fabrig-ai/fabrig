@@ -637,7 +637,7 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
         1,
         1,
         read,
-        tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+        tasks::ProcedureDecision::new(StepEnd::Wait),
     );
     let mut saved = false;
     let mut acknowledged = false;
@@ -708,7 +708,7 @@ fn a_procedure_is_offered_the_words_that_arrive_before_its_timer() {
         1,
         1,
         Some(1),
-        tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+        tasks::ProcedureDecision::new(StepEnd::Wait),
     ));
     assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Idle));
     assert!(core.tasks.task(1).unwrap().inbox.is_empty());

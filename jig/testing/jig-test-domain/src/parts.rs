@@ -1,5 +1,5 @@
 //! The testing application's row-part connector (domain/engine/views.md, 2).
-//! Owner 7: task number, a deliberately small kind, busy, and requested version.
+//! Owner 7: task number, a deliberately small kind, busy, requested version and nothing.
 
 use alloc::boxed::Box;
 use jig_domain_core::PartInputs;
@@ -16,5 +16,6 @@ pub fn kinds() -> Box<[PartKind]> {
         PartKind { owner: 7, kind: 2, connector: 1, bytes: 4, inputs: line },
         PartKind { owner: 7, kind: 3, connector: 2, bytes: 8, inputs: line },
         PartKind { owner: 7, kind: 4, connector: 2, bytes: 8, inputs: line },
+        PartKind { owner: 7, kind: 5, connector: 2, bytes: 8, inputs: line },
     ])
 }

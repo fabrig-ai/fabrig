@@ -46,7 +46,7 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
         let Some(request) = out.pop() else { break };
         let Some(down) = crate::driver::down(request) else { continue };
         match down {
-            Down::Open { watch, subject: Watchable::Jig(subject) } => {
+            Down::Open { watch, subject: Watchable::Jig(subject), .. } => {
                 let value = match subject {
                     c::Subject::Tasks { query, window } => {
                         let mut rows = rows(work, &query, false);
@@ -72,7 +72,7 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
                     deliver(root, watch, value, out);
                 }
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let decoded = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("gallery watch");
                 if let w::Watch::Changes(_) = &decoded.watch {
                     family(root, watch, wire::changes_panel(&changes(work)), out);
@@ -175,6 +175,7 @@ fn family(root: &mut Domain, watch: Token, bytes: Box<[u8]>, out: &mut Queue<Req
         Up::FamilyDelivered {
             watch,
             record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest: [0; 32],
         },
     ] {
         step(root, Event::Client { event: jig_client::Event::Up { up } }, out);

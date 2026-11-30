@@ -668,7 +668,7 @@ record ConversationRead { seen: u64 unread: Count }
 record PhaseCounts { waiting: u32 idle: u32 starting: u32 running: u32 backing_off: u32 closing: u32 held: u32 done: u32 failed: u32 cancelled: u32 }
 enum PartFailure { busy, too_large, unreadable }
 record PartFailed { why: PartFailure }
-enum RowPart { value: Owned, not_served: NotServed, unknown, failed: PartFailed }
+enum RowPart { value: Owned, not_served: NotServed, unknown, failed: PartFailed, nothing }
 record TaskSourceStateUntil { until: option u64 }
 enum TaskSourcePlace { directory, file }
 enum TaskSourceUnread { unreadable, refused, failed, stalled, too_large }
@@ -743,8 +743,6 @@ record InboxCursorNumber { number: u64 }
 record InboxCursorInbox { task: u64 object: InboxObject at: option u64 }
 enum InboxCursor { number: InboxCursorNumber, inbox: InboxCursorInbox }
 record InboxSelection { cursor: InboxCursor goals: list 64 u64 }
-record InboxEntry { reply: option TaskLine task: TaskLink project: option u32 object: InboxObject activity: option u64 at: option u64 unread: option bool cursor: InboxCursor projects: list 32 u32 bound: option WaitBound = none }
-record InboxPage { selection: option bytes 16777216 cut: bool rows: bytes 16777216 before: option Cursor after: option Cursor }
 record PoolLedger { source: Funder parent: option Funder numbers: Numbers left: u64 closed: bool began: option u64 next: option u64 }
 record MeParty { number: u64 kind: PartyKind login: DocumentText name: DocumentText }
 record Needs { questions: u32 proposals: u32 escalations: u32 person_tasks: u32 }
@@ -811,6 +809,9 @@ record PersonContractChoice { options: bytes 16777216 }
 enum PersonContract { choice: PersonContractChoice, words }
 record ShownResult { task: TaskLink result: option ResultDocument }
 record PersonTask { task: Chip revision: Revision requester: Requester spec: SpecificationDocument address: PersonAddress taken_by: option u64 since: option u64 stall: option duration deadline: option u64 contract: TaskContractDocument results: bytes 16777216 cut: bool acts: bytes 16777216 }
+enum Card { question: boxed Question, proposal: boxed Proposal, escalation: boxed Escalation, person_task: boxed PersonTask, result: boxed ResultDocument, left_off }
+record InboxEntry { reply: option TaskLine task: TaskLink project: option u32 object: InboxObject activity: option u64 at: option u64 unread: option bool cursor: InboxCursor projects: list 32 u32 bound: option WaitBound = none card: option Card = none parts: list 4 RowPart = [] }
+record InboxPage { selection: option bytes 16777216 cut: bool rows: bytes 16777216 before: option Cursor after: option Cursor }
 enum RecurringOverlap { skip, wait }
 record Recurring { chip: Chip key: u32 batch: bytes 16777216 budget: u64 overlap: RecurringOverlap current_period: u64 began: option u64 next: option u64 last_period: u64 pending_period: option u64 last_batch: list 32 u64 cut: bool }
 enum ProjectResourceRole { owned, participant, unavailable, context, fork }
@@ -848,7 +849,7 @@ record Tree { root: Chip rows: bytes 16777216 folded: list 32 TreeFold held_belo
 record SubjectTask { task: u64 }
 record SubjectTree { task: u64 window: u32 }
 record SubjectChips { tasks: list 32 u64 }
-record SubjectInbox { window: u32 }
+record SubjectInbox { window: u32 project: option u32 = none parts: list 4 PartAsk = [] }
 record SubjectTasks { query: TaskQuery window: u32 }
 record SubjectRun { task: u64 turn: option ProvisionalTurnName offset: u32 }
 record SubjectTerminal { terminal: u64 }
@@ -944,7 +945,8 @@ record TaskCapacityRequest { project: option u32 by: Requester action: TaskCapac
 record TaskCapacityRefusal { request: TaskCapacityRequest at: u64 }
 enum WatchEnd { not_served: NotServed, closed, unknown, not_allowed, busy, subject_ended, signed_out, stopping }
 enum WatchRefusal { unknown, not_allowed, busy, signed_out }
-record Open { stream: fixed 16 watch: u64 subject: Owned }
+record Digest { bytes: fixed 32 }
+record Open { stream: fixed 16 watch: u64 subject: Owned holds: option Digest = none }
 record OpenAnswerRefused { why: WatchRefusal }
 enum OpenAnswer { not_served: NotServed, admitted, refused: OpenAnswerRefused }
 record WatchClose { stream: fixed 16 watch: u64 }
@@ -956,12 +958,13 @@ record Batch { members: list 64 Member }
 record BatchReply { member: u16 reply: option bytes 16777228 }
 record Gone { stream: fixed 16 }
 record Hello { stream: fixed 16 served: list 16 Served heartbeat: duration }
-record Delivery { watch: u64 document: Owned }
+record Delivery { watch: u64 document: Owned digest: fixed 32 = 0x0000000000000000000000000000000000000000000000000000000000000000 }
 record Layout { owner: Owner layout: fixed 32 }
 record Opened { hello: Hello layouts: list 16 Layout me: Owned }
 record WatchEnded { watch: u64 why: WatchEnd }
 record StreamText { watch: u64 value: RunText }
-enum StreamEvent { hello: Hello, delivery: Delivery, text: StreamText, ended: WatchEnded, opened: Opened }
+record Unchanged { watch: u64 }
+enum StreamEvent { hello: Hello, delivery: Delivery, text: StreamText, ended: WatchEnded, opened: Opened, unchanged: Unchanged }
 record AccountStateLater { until: option u64 }
 enum AccountPlace { directory, file }
 enum AccountUnread { unreadable, refused, failed, stalled, too_large }
@@ -1158,7 +1161,7 @@ record AdmissionRefused { value: Refusal }
 enum Admission { allowed, proposed: AdmissionProposed, bounded: boxed AdmissionBounded, refused: AdmissionRefused }
 record Offered { act: ActKind admission: Admission effect: option Effect }
 record CreatingBounds { within: BoundsCreate beyond: Beyond }
-record MeProject { left_out: u32 project: u32 name: DocumentText role: HeldRole pool: option PoolLedger templates: bytes 16777216 creating: option CreatingBounds models: list 64 MeModel defaults: list 64 MeDefault public: option u64 }
+record MeProject { left_out: u32 project: u32 name: DocumentText role: HeldRole pool: option PoolLedger templates: bytes 16777216 creating: option CreatingBounds models: list 64 MeModel defaults: list 64 MeDefault public: option u64 members: u64 = 0 }
 record EntranceRefusal { refusal: Refusal }
 record MoveToNewest { revision: u32 }
 record Lift { hold: u64 revision: u64 with_tasks: bool }

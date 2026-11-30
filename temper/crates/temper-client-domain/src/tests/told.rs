@@ -32,8 +32,9 @@ fn devices_are_own_scope_watched_only_while_the_page_is_open() {
     let watch: Token = out
         .iter()
         .find_map(|request| {
-            if let crate::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-                request
+            if let crate::Request::Unlinked {
+                request: UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+            } = request
                 && *subject == devices::watch(f::limits().forge).unwrap()
             {
                 Some(*watch)
@@ -57,6 +58,7 @@ fn devices_are_own_scope_watched_only_while_the_page_is_open() {
         Up::FamilyDelivered {
             watch,
             record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::devices(&document) },
+            digest: [0; 32],
         },
     );
     assert_eq!(root.pages().told().unwrap().rows(), Some([row()].as_slice()));

@@ -80,16 +80,34 @@ pub(super) fn delegate(
     origin: &ChangeOrigin,
     repository: &forge::Repository,
     close: &forge::ChangeRow,
-    goal: u64,
+    subject: c::Subject,
     spend: u64,
 ) -> Result<super::super::super::Delegate, ChangeBuildRefused> {
     let at = close.close_at.expect("an outdated close read its landing tip");
-    let mut change = super::questions_up(closer_words::catch_up(goal, &at.landing));
+    let mut change =
+        super::questions_up(closer_words::catch_up(subject, &source(domain, &env.limits, close), &at.landing));
     change.merge = Some(at.landing);
     chat_change(domain, env, origin, &change, repository, close.base.clone(), None, spend)
 }
 
-pub(super) fn hold_words(domain: &Domain, closer: &forge::CloserRow, step: c::Step, change: u64) -> Option<Box<[u8]>> {
+fn source(domain: &Domain, limits: &Limits, close: &forge::ChangeRow) -> Box<[u8]> {
+    if let Some(base) = domain.forge.close_base(close.repository, &close.base, &limits.forge)
+        && let Some(repository) = domain.forge.repository(close.repository)
+        && base != repository.landing
+    {
+        return base;
+    }
+    // Keep the existing wording for a close into the repository's landing branch.
+    b"main".as_slice().into()
+}
+
+pub(super) fn hold_words(
+    domain: &Domain,
+    limits: &Limits,
+    closer: &forge::CloserRow,
+    step: c::Step,
+    change: u64,
+) -> Option<Box<[u8]>> {
     match step {
         c::Step::Land => None,
         c::Step::Close => {
@@ -98,6 +116,7 @@ pub(super) fn hold_words(domain: &Domain, closer: &forge::CloserRow, step: c::St
                 return None;
             }
             let (at, finding) = finding(close)?;
+            let base = source(domain, limits, close);
             let update = match closer.catch_up_changes.last() {
                 Some(task) => domain.forge.change(*task),
                 None => None,
@@ -107,18 +126,19 @@ pub(super) fn hold_words(domain: &Domain, closer: &forge::CloserRow, step: c::St
                 && closer.closer.caught_up.as_deref() == Some(request_tasks(close).as_ref())
             {
                 let commit = update.catch_up.expect("the catch-up keeps its merge commit");
-                return Some(closer_words::outdated(change, at, finding, Ok((update.task, commit))));
+                return Some(closer_words::outdated(change, &base, at, finding, Ok((update.task, commit))));
             }
             let task = domain.engine.core().tasks.task(closer.task).expect("held closer");
             let why = lack(domain.config.merge_kind.is_some(), &task.authority.delegation.kinds)
                 .unwrap_or(b"no catch-up was admitted");
-            Some(closer_words::outdated(change, at, finding, Err(why)))
+            Some(closer_words::outdated(change, &base, at, finding, Err(why)))
         }
         c::Step::CatchUp => {
             let close = last_close(domain, closer).expect("a catch-up follows an outdated close");
             let (at, finding) = finding(close).expect("a catch-up follows an outdated finding");
             let update = domain.forge.change(change).expect("the closer retains its catch-up");
-            Some(closer_words::catch_up_ended(change, super::ending(update), close.task, at, finding))
+            let base = source(domain, limits, close);
+            Some(closer_words::catch_up_ended(change, super::ending(update), close.task, &base, at, finding))
         }
     }
 }

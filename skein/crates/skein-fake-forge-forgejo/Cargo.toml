@@ -17,6 +17,7 @@ skein-json.workspace = true
 skein-fake-forge-domain.workspace = true
 
 [dev-dependencies]
+skein-forge-conformance.workspace = true
 skein-rows.workspace = true
 skein-heap.workspace = true
 

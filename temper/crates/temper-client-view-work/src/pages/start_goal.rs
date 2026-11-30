@@ -1,4 +1,4 @@
-//! The draft's start sheet (temper/docs/design/client/pages/goal.md, 3).
+//! The start goal sheet (temper/docs/design/client/pages/goal.md, 3).
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
@@ -35,6 +35,9 @@ pub fn sheet(b: &mut Builder, root: &Domain, start: &StartGoal, words: &Words, b
         b.close();
     }
     b.close();
+    if start.chat.is_none() {
+        request(b, root, start, words, bindings);
+    }
     if start.given.is_none() {
         b.open(Role::Slot);
         b.style(look::GOAL_FIELD);
@@ -95,15 +98,27 @@ pub fn sheet(b: &mut Builder, root: &Domain, start: &StartGoal, words: &Words, b
     b.style(look::GOAL_PRIMARY);
     b.name(&words.say(Word::StartGoalRun, &[]));
     b.bind(bindings.insert(Act::StartGoal));
-    if start.name.trim_ascii().is_empty()
-        || start.draft.trim_ascii().is_empty()
-        || start.pending.is_some()
-        || unfunded.is_some()
-    {
+    if !start.ready() || unfunded.is_some() {
         b.state(State::Disabled);
     }
     b.close();
     b.close();
+    b.close();
+    b.close();
+}
+
+fn request(b: &mut Builder, root: &Domain, start: &StartGoal, words: &Words, bindings: &mut Bindings) {
+    b.open(Role::Slot);
+    b.style(look::GOAL_FIELD);
+    b.open(Role::TextArea);
+    b.style(look::GOAL_TEXT);
+    b.name(&words.say(Word::StartGoalRequest, &[]));
+    b.placeholder(&words.say(Word::StartGoalRequestHint, &[]));
+    b.value(&start.request, temper_client_domain::pages::shown(root.pages()));
+    b.bind(bindings.insert(Act::StartRequest { words: Box::default() }));
+    if start.pending.is_some() {
+        b.state(State::Disabled);
+    }
     b.close();
     b.close();
 }
@@ -193,6 +208,7 @@ fn failure(b: &mut Builder, words: &Words, failure: &Failure) {
         Failure::Refused(refusal) => words.refusal(b, refusal, words.name_bytes),
         Failure::NotOffered(_) => words.refusal(b, &c::Refusal::NotOffered, words.name_bytes),
         Failure::Outcome(outcome) => crate::confirm::outcome_words(b, words, outcome),
+        Failure::TypedProvenance => words.text(b, Word::StartGoalTypedProvenance, &[]),
         Failure::TooLong => words.refusal(
             b,
             &c::Refusal::Limit { which: c::Limit::Words { limit: words.name_bytes } },

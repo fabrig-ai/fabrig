@@ -1,73 +1,77 @@
 //! Archive and joined-query continuations (temper/docs/design/client/forge/parts.md, 4).
 use super::{
-    Box, CoreRange, Decision, Delivery, Domain, Ended, Env, Flight, Id, Key, Limits, List, MadePart, Making, Map,
-    MilestoneTotals, NoteLoad, PartFailure, Phase, Range, Read, Record, TaskLine, Token, core, d, delegates, drive,
-    emit, loads, notes, push, tasks,
+    Box, Core, CoreRange, Ended, Flight, Full, Limits, List, MadePart, Map, Memory, MilestoneTotals, Next, NoteLoad,
+    PartFailure, Phase, Range, TaskLine, core, d, drive, forge, notes, push, tasks,
 };
 use ::core::cmp::Reverse;
 use jig_domain_core::engine::store as engine_store;
+use temper_engine_domain_store::{Key, Record, loads};
 
-pub(crate) fn failed(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, waiter: Token, why: PartFailure) {
-    let Some(Read::Parts(mut flight)) = crate::archive::take_read(domain, waiter) else { return };
+pub fn failed(
+    memory: &mut Memory,
+    core: &Core,
+    forge: &forge::Domain,
+    limits: &Limits,
+    forge_connector: u16,
+    mut flight: Box<Flight>,
+    why: PartFailure,
+) -> Next {
     flight.phase = Phase::Making;
+    flight.refused.loads |= why == PartFailure::Busy;
     push(&mut flight, MadePart::Failed(why));
-    drive(domain, env, decision, Some(waiter), flight);
+    drive(memory, core, forge, limits, forge_connector, Full::NONE, flight)
 }
 
-pub(crate) fn loaded(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    waiter: Token,
+#[expect(clippy::too_many_arguments, reason = "an ordinary page supplies its rows, cursor and cut status")]
+pub fn loaded(
+    memory: &mut Memory,
+    core: &Core,
+    forge: &forge::Domain,
+    limits: &Limits,
+    forge_connector: u16,
+    note_limits: &notes::Limits,
+    mut flight: Box<Flight>,
     rows: Box<[Record]>,
     next: Option<Key>,
     cut: Option<loads::Cut>,
-) {
-    let Some(Read::Parts(mut flight)) = crate::archive::take_read(domain, waiter) else { return };
+) -> Next {
     let phase = ::core::mem::replace(&mut flight.phase, Phase::Making);
-    let result = if cut.is_some() { Err(PartFailure::Unreadable) } else { ordinary(domain, phase, rows, next) };
-    continue_read(domain, env, decision, waiter, flight, result);
-}
-fn continue_read(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    waiter: Token,
-    mut flight: Box<Flight>,
-    result: Result<Option<(Phase, Range)>, PartFailure>,
-) {
+    let result = if cut.is_some() { unread() } else { ordinary(memory, note_limits, phase, rows, next) };
     match result {
         Ok(Some((phase, range))) => {
             flight.phase = phase;
-            *domain.archive_reads.get_mut(Id::from_token(waiter)).expect("part slot") = Some(Read::Parts(flight));
-            emit(decision, &env.limits, Delivery::Load { waiter, range, after: None });
+            return Next::Load { flight, range };
         }
-        Ok(None) => drive(domain, env, decision, Some(waiter), flight),
-        Err(why) => {
-            push(&mut flight, MadePart::Failed(why));
-            drive(domain, env, decision, Some(waiter), flight);
-        }
+        Ok(None) => {}
+        Err(part) => push(&mut flight, part),
     }
+    drive(memory, core, forge, limits, forge_connector, Full::NONE, flight)
 }
 
+fn unread() -> Result<Option<(Phase, Range)>, MadePart> {
+    Err(MadePart::Failed(PartFailure::Unreadable))
+}
+
+#[expect(clippy::manual_map, reason = "step code matches the optional conclusion without closures")]
 fn ordinary(
-    domain: &mut Domain,
+    memory: &mut Memory,
+    note_limits: &notes::Limits,
     phase: Phase,
     rows: Box<[Record]>,
     next: Option<Key>,
-) -> Result<Option<(Phase, Range)>, PartFailure> {
+) -> Result<Option<(Phase, Range)>, MadePart> {
     match phase {
         Phase::Index(mut read) => {
             let mut last = read.after;
             for row in rows {
                 let Record::Core(core::Record::Notes(notes::Record::Line(line))) = row else {
-                    return Err(PartFailure::Unreadable);
+                    return unread();
                 };
                 if line.scope != (notes::Scope::Goal { project: read.project, goal: read.task })
                     || Some(line.name) <= last
-                    || !notes::valid_line(&line, &domain.limits.notes)
+                    || !notes::valid_line(&line, note_limits)
                 {
-                    return Err(PartFailure::Unreadable);
+                    return unread();
                 }
                 last = Some(line.name);
                 if read.kept.document.is_none() && !line.description.starts_with(b"work:") {
@@ -78,24 +82,24 @@ fn ordinary(
                 }
             }
             if next.is_some() && last == read.after {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             read.after = last;
             read.next = next.is_some();
-            Ok(notes_next(domain, read))
+            Ok(notes_next(memory, read))
         }
         Phase::Note(mut read, name) => {
             if next.is_some() || rows.len() != 1 {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             let Some(Record::Core(core::Record::Notes(notes::Record::Entry(entry)))) = rows.into_iter().next() else {
-                return Err(PartFailure::Unreadable);
+                return unread();
             };
             if entry.name != name
                 || entry.scope != (notes::Scope::Goal { project: read.project, goal: read.task })
-                || !notes::valid_entry(&entry, &domain.limits.notes)
+                || !notes::valid_entry(&entry, note_limits)
             {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             if let Some(headline) = entry.description.strip_prefix(b"report: ") {
                 let key = (entry.changed, entry.name);
@@ -107,17 +111,23 @@ fn ordinary(
                     read.best = Some(key);
                 }
             }
-            Ok(notes_next(domain, read))
+            Ok(notes_next(memory, read))
         }
         Phase::Milestone { project, task } => {
+            if next.is_none() && rows.is_empty() {
+                return Err(MadePart::Nothing);
+            }
             if next.is_some() || rows.len() != 1 {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             let Some(Record::Core(core::Record::Tasks(tasks::Stored::Ended(row)))) = rows.into_iter().next() else {
-                return Err(PartFailure::Unreadable);
+                return unread();
             };
-            if row.project != project || row.number != task || !tasks::gathering::executor(row.executor) {
-                return Err(PartFailure::Unreadable);
+            if row.project != project || row.number != task {
+                return unread();
+            }
+            if !tasks::gathering::executor(row.executor) {
+                return Err(MadePart::Nothing);
             }
             let totals = MilestoneTotals {
                 task,
@@ -130,7 +140,7 @@ fn ordinary(
                 spent: row.numbers.spent.checked_add(row.numbers.spent_below).expect("task accounting"),
                 reds: 0,
             };
-            domain.parts.entry(project, task).ended = Some(Ended {
+            memory.entry(project, task).ended = Some(Ended {
                 count: totals.done.saturating_add(totals.failed).saturating_add(totals.closed),
                 loaded: totals.done == 0 && totals.failed == 0 && totals.closed == 0,
                 whole: match row.concluded {
@@ -139,14 +149,15 @@ fn ordinary(
                 },
                 totals: Some(totals),
                 lines: List::with_capacity(16),
+                oldest_failed: None,
             });
             Ok(None)
         }
-        Phase::Making | Phase::Delegates { .. } => Err(PartFailure::Unreadable),
+        Phase::Making | Phase::Delegates { .. } => unread(),
     }
 }
-fn notes_next(domain: &mut Domain, mut read: NoteLoad) -> Option<(Phase, Range)> {
-    if read.epoch != domain.parts.epoch {
+fn notes_next(memory: &mut Memory, mut read: NoteLoad) -> Option<(Phase, Range)> {
+    if read.epoch != memory.epoch {
         return None;
     }
     if let Some(name) = read.names.pop() {
@@ -159,18 +170,19 @@ fn notes_next(domain: &mut Domain, mut read: NoteLoad) -> Option<(Phase, Range)>
         }));
         return Some((Phase::Index(read), range));
     }
-    domain.parts.entry(read.project, read.task).notes = Some(read.kept);
+    memory.entry(read.project, read.task).notes = Some(read.kept);
     None
 }
 
-pub(crate) fn joined(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    waiter: Token,
+pub fn joined(
+    memory: &mut Memory,
+    core: &Core,
+    forge: &forge::Domain,
+    limits: &Limits,
+    forge_connector: u16,
+    mut flight: Box<Flight>,
     result: engine_store::Answer,
-) {
-    let Some(Read::Parts(mut flight)) = crate::archive::take_read(domain, waiter) else { return };
+) -> Next {
     let Phase::Delegates { project, task, mut ended, page } = ::core::mem::replace(&mut flight.phase, Phase::Making)
     else {
         unreachable!("joined part load")
@@ -180,9 +192,14 @@ pub(crate) fn joined(
             let mut ordered = Map::uncapped();
             let mut valid = true;
             for row in rows {
-                let line = joined_line(domain, env, flight.ask.party, project, task, &row);
+                let line = joined_line(core, limits, flight.ask.party, project, task, &row);
                 match line {
                     Ok(line) => {
+                        if let Some(failed) = super::attention::failed(&line)
+                            && (ended.oldest_failed.is_none() || Some(failed) < ended.oldest_failed)
+                        {
+                            ended.oldest_failed = Some(failed);
+                        }
                         ordered.insert((Reverse(line.ended_at), line.chip.number), line).expect("ended page");
                     }
                     Err(_) => {
@@ -205,47 +222,45 @@ pub(crate) fn joined(
                 if let Some(after) = next
                     && page < 3
                 {
-                    let Making::Joined(phase, range) = delegates(
-                        env,
+                    let (phase, range) = super::milestones::delegate_read(
+                        limits,
                         flight.ask.party,
                         project,
                         task,
                         ended,
                         page.checked_add(1).expect("four pages"),
                         Some(after),
-                    ) else {
-                        unreachable!("joined request")
-                    };
+                    );
                     flight.phase = phase;
-                    *domain.archive_reads.get_mut(Id::from_token(waiter)).expect("part slot") =
-                        Some(Read::Parts(flight));
-                    emit(decision, &env.limits, Delivery::PartLoad { waiter, range });
-                    return;
+                    return Next::Joined { flight, range };
                 }
                 ended.loaded = true;
-                domain.parts.entry(project, task).ended = Some(ended);
-                Ok(None)
+                memory.entry(project, task).ended = Some(ended);
+                Ok(())
             } else {
                 Err(PartFailure::Unreadable)
             }
         }
-        engine_store::Answer::Failed(engine_store::Failure::Busy) => Err(PartFailure::Busy),
+        // A joined-store terminal is a failed load, not a refusal by either
+        // admission pool that this connector can track for Freed.
         engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => {
             Err(PartFailure::Unreadable)
         }
     };
-    continue_read(domain, env, decision, waiter, flight, result);
+    match result {
+        Ok(()) => drive(memory, core, forge, limits, forge_connector, Full::NONE, flight),
+        Err(why) => failed(memory, core, forge, limits, forge_connector, flight, why),
+    }
 }
 
 fn joined_line(
-    domain: &Domain,
-    env: &Env<Limits>,
+    core: &Core,
+    limits: &Limits,
     party: u64,
     project: u32,
     task: u64,
     row: &core::reads::Row,
 ) -> Result<TaskLine, d::Missing> {
-    let limits = crate::limits::environment_core(env).limits;
     let owner = if let core::Record::Tasks(tasks::Stored::Ended(owner)) = &row.value {
         Some(owner.as_ref())
     } else {
@@ -255,12 +270,12 @@ fn joined_line(
         Some(owner)
             if owner.project == project && owner.requester == tasks::Party::Task(task) && owner.ended_at.is_some() =>
         {
-            d::task_line(domain.engine.core(), &limits, party, owner, row.ended_read)
+            d::task_line(core, limits, party, owner, row.ended_read)
         }
         Some(_) => Err(d::Missing::Unknown),
         None => match &row.summary {
             Some(summary) if summary.project == project && summary.requester == tasks::Party::Task(task) => {
-                d::task_line_from_summary(domain.engine.core(), &limits, party, summary)
+                d::task_line_from_summary(core, limits, party, summary)
             }
             Some(_) | None => Err(d::Missing::Unknown),
         },

@@ -22,7 +22,8 @@ it is temper's `temper/docs/design/domain/ways/README.md`.
   root while any task of the work lives.
 - **Admitted along an edge** (4): a creation in a work names the recipe
   its creator's edges reach, within `at_most`, and is made from it; or it
-  is a leaf, or a procedure's own child.
+  is a leaf, or a procedure's own child, or the application's own
+  delegate.
 - **Moved to newer recipes** (5) by the application, refused where a
   live task's recipe is gone.
 - **The work's charters** (6): every task of the work binds from the
@@ -121,6 +122,17 @@ Each recipe:
 - **A procedure's own children,** the tasks its steps make
   (`README.md`, 5), are the procedure's: no edge is checked, and they
   record the work and no recipe, so each is a leaf of the work's.
+- **The application's own delegate,** a procedure task its root makes
+  beneath a task of the work in a decision of its own, with no party as
+  its maker and no run asking it (the connector's root-made procedure
+  delegate), is admitted as a procedure's own child is: no edge is
+  checked, it names no recipe and carries none, it records the work and
+  no recipe, and it may delegate within its authority, its own children
+  then a procedure's. temper's catch-up by way is one
+  (`temper/docs/design/domain/forge/updates.md`, 1). The making tells it
+  apart, never its executor: a run's delegation, which has no party as
+  maker either, is checked along an edge as ever, a procedure it
+  delegates included.
 - **Every path:** a party's create and delegate, a run's delegation, an
   accepted proposal at its acceptance, and each member of a batch, which
   is admitted whole or refused whole. A recurring occurrence makes no

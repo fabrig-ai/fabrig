@@ -135,6 +135,7 @@ fn read_as(panel: &w::FollowsPanel, show: bool, json: bool, me: c::Me) -> jig::P
                 version: wire::CLIENT_VERSION,
                 bytes: wire::follows_panel(panel),
             },
+            digest: [0; 32],
         },
     });
     assert_eq!(root.watches.len(), 0, "one-shot read retires its watch");

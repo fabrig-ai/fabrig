@@ -178,6 +178,7 @@ fn a_public_identifier_in_me_reaches_the_contract() {
     for public in [Some(u64::MAX), Some(0), None] {
         let project = w::MeProject {
             left_out: 0,
+            members: 0,
             defaults: skein_lib::List::with_capacity(0),
             project: u32::MAX,
             name: w::DocumentText { bytes: Box::default(), cut: false },

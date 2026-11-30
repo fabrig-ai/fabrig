@@ -212,6 +212,18 @@ impl Reading {
         false
     }
 
+    /// The bytes of a complete method file, if read.
+    #[must_use]
+    pub fn method_file(&self, path: &[u8]) -> Option<&[u8]> {
+        if let Some(Kept::File { kind: Format::Offers | Format::Way | Format::Charter, held: Held::Bytes(body) }) =
+            self.entries.get(path)
+        {
+            Some(body)
+        } else {
+            None
+        }
+    }
+
     /// The complete method files read, in byte order of path. Cut files and
     /// the hook config are not part of the revision's method files.
     #[must_use]

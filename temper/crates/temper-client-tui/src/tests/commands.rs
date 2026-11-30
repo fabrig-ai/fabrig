@@ -115,6 +115,7 @@ fn root(project: bool, picker: bool, chat: bool, delegate: bool, draft: bool, ef
                             jig_client::Down::Open {
                                 watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Task { task: 9 }),
+                                ..
                             },
                     },
             }) = out.pop()

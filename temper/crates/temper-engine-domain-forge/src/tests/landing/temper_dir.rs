@@ -6,7 +6,7 @@
     reason = "ordinary Rust world and assertions"
 )]
 use super::*;
-use crate::tests::temper_revision::{GOOD, World};
+use crate::tests::temper_revision::{GOOD, PROJECT, World, file};
 use skein_fake_forge_domain::{api as raw, commit_bytes, commit_count};
 use skein_forge::api::{self, Answer, Commit, Error, Op, Read, Write};
 use temper_engine_domain_forge_change as change;
@@ -31,12 +31,19 @@ struct Turn {
 
 impl Turn {
     fn new(single: bool, covered: bool, fault: bool) -> Self {
+        Self::with_method(single, covered, fault, &[])
+    }
+
+    fn with_method(single: bool, covered: bool, fault: bool, files: &[raw::File]) -> Self {
         let mut forge = World::new(33, Vec::new());
         let base = forge.tip();
         fork(&mut forge, MAIN, base);
         fork(&mut forge, b"temper/51", base);
         let path = if covered { METHOD } else { b"src/first" };
-        let head = forge.push(b"temper/51", path, GOOD);
+        let mut head = forge.push(b"temper/51", path, GOOD);
+        for file in files {
+            head = forge.push(b"temper/51", &file.path, &file.content);
+        }
         let first = open(&mut forge, b"temper/51");
         let mut d = landing_fixture();
         install_change(&mut d, FIRST, b"temper/51", first, head);
@@ -425,4 +432,132 @@ fn a_tip_moving_after_the_file_read_makes_the_round_stale() {
     assert!(!turn.d.entries.contains_key(&91));
     let row = turn.d.landing(TASK).unwrap();
     assert_eq!(row.landing.round.ending, Some(policy::RoundEnd::Stale));
+}
+
+const REVIEW_TEXT: &[u8] = b"Read the result critically.";
+const REVIEW_CHARTER: &[u8] = b"reviewer";
+const REVIEW_FILE: &[u8] = b".temper/charters/reviewer.md";
+const RECIPE_OVERRUN: &[u8] =
+    b".temper/ways/x.toml: `goal`'s path into its parent's branch takes 33 stops; a nested path holds at most 32";
+const KEPT_ENTRY: u64 = 91;
+const NESTED_FLOOR_GATES: u32 = 3;
+// Two segments, each adding two more reviews than at three gates: the ordinary path takes 25 stops.
+const ORDINARY_FLOOR_GATES: u32 = 5;
+const OFFERS: &[u8] = br#"offer = ["x"]
+
+[[defaults.sets]]
+name = "code"
+patterns = ["src/**"]
+
+[[defaults.rules]]
+sets = ["code"]
+approvals = [{ role = 1, people = 1 }]
+"#;
+const MILESTONE: &str = r#"
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+holds = ["branch"]
+into = "base"
+gates = []
+catch_up = "after-each-landing"
+landing = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1 }] }
+"#;
+
+fn path_bound_turn(nested: bool, floor_gates: u32, review_words: &[u8]) -> Turn {
+    use crate::settings::{LandingRule, RuleGate};
+    let (start, into, outer) = if nested { ("milestone", "parent", MILESTONE) } else { ("goal", "base", "") };
+    let way = format!(
+        r#"headline = "Build and land the work"
+start = "{start}"
+{outer}
+[tasks.goal]
+executor = {{ agent = "reviewer" }}
+holds = ["branch"]
+into = "{into}"
+gates = ["review"]
+landing = {{ ci = true, up_to_date = true, approvals = [{{ role = 2, people = 1 }}] }}
+delegates = {{ change = {{ at_most = 2 }} }}
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+gates = []
+landing = {{ ci = false, up_to_date = true }}
+
+[tasks.build]
+executor = {{ agent = "reviewer" }}
+contract = "change"
+
+[tasks.review]
+executor = {{ agent = "reviewer" }}
+contract = "verdict"
+"#
+    );
+    let files = [file(METHOD, way.as_bytes()), file(b".temper/ways.toml", OFFERS), file(REVIEW_FILE, REVIEW_TEXT)];
+    let mut turn = Turn::with_method(true, true, false, &files);
+    // Three segments with three reviews each, and the tree's one default approval per segment.
+    // The goal's recipe review shares the floor's review exactly when its charter's words match.
+    let mut rule = standing::rule();
+    rule.pattern.last = GateLast::Open(Box::default());
+    let gates = (1..=floor_gates)
+        .map(|number| RuleGate { number, blocking: false, freshness: JudgeFreshness::Clean })
+        .collect();
+    standing::keep(&mut turn.d, PROJECT, 1, LandingRule { enforce: false, gates, ..rule });
+    turn.d.give_deployment_charters(DeploymentCharters {
+        reviewer: Some(FloorReviewer {
+            name: Some(REVIEW_CHARTER.into()),
+            instructions: review_words.into(),
+            parts: Box::default(),
+        }),
+        offered: Box::new([CharterRoom { name: REVIEW_CHARTER.into(), bytes: Some(512), parts: 0 }]),
+        limit: 1,
+    });
+    turn
+}
+
+#[test]
+fn a_shared_review_keeps_a_nested_landing_at_thirty_two() {
+    let mut turn = path_bound_turn(true, NESTED_FLOOR_GATES, REVIEW_TEXT);
+    let requests = turn.step(KEPT_ENTRY, ReadFault::None);
+    assert_eq!(evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir, TemperDirEvidence::Passed { tree: turn.candidate });
+}
+
+fn overrun() -> Turn {
+    path_bound_turn(true, NESTED_FLOOR_GATES, b"Read the result, then look for gaps.")
+}
+
+#[test]
+fn a_nested_landing_at_thirty_three_names_one_fault() {
+    let mut turn = overrun();
+    turn.step(KEPT_ENTRY, ReadFault::None);
+    let change::State::Held { hold, .. } = &turn.d.change(FIRST).unwrap().change.state else {
+        panic!("the nested path should hold the change");
+    };
+    let commit = commit_text(&turn.candidate);
+    let expected = [b"temper's check of .temper/ at ", commit.as_ref(), b":\n", RECIPE_OVERRUN].concat();
+    assert_eq!(core::str::from_utf8(&hold.words), core::str::from_utf8(&expected));
+}
+
+#[test]
+fn the_home_read_refuses_the_same_thirty_three_stop_tree() {
+    let turn = overrun();
+    let mut forge = turn.forge;
+    forge.d = turn.d;
+    forge.settle();
+    forge.trigger_on(MAIN, Some(turn.candidate));
+    forge.settle();
+    let kept = forge.revision();
+    assert_eq!(kept.commit, Some(turn.base), "keep the preceding good revision");
+    let refusal = kept.refused.as_ref().expect("the overrun was refused");
+    assert_eq!(refusal.commit, Some(turn.candidate));
+    assert_eq!(core::str::from_utf8(&refusal.words), core::str::from_utf8(RECIPE_OVERRUN));
+}
+
+#[test]
+fn an_ordinary_way_may_take_more_than_twenty_four_stops() {
+    let mut turn = path_bound_turn(false, ORDINARY_FLOOR_GATES, REVIEW_TEXT);
+    let requests = turn.step(KEPT_ENTRY, ReadFault::None);
+    assert_eq!(evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir, TemperDirEvidence::Passed { tree: turn.candidate });
 }

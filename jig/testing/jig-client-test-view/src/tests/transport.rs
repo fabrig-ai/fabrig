@@ -26,6 +26,7 @@ pub(super) fn drive(root: &mut Domain, event: Event, limits: &jig_client_test_do
             Up::FamilyDelivered {
                 watch,
                 record: jig_client::Family { family: 1, version: 2, bytes: family::wire::encode_document(&value) },
+                digest: [0; 32],
             }
         }
         event => return step(root, event, limits),
@@ -46,7 +47,7 @@ fn step(root: &mut Domain, event: Event, limits: &jig_client_test_domain::Limits
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: Watchable::Family { record, .. } },
+                        down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
                     },
             } => Request::First(first::Out::Open { watch, subject: subject(&record, false) }),
             Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } => {

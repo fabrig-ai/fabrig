@@ -62,13 +62,13 @@ record ForgeRow by hand
 record Forges by hand
 record ProposalItem by hand
 record ProposalItemsAnswer by hand
-record MilestoneGoal by hand
-record MilestonePart by hand
 enum Read by hand
 enum PlaygroundState = f::PlaygroundState
 record PlaygroundAnswer = f::Playground { cues slice }
 record DeploymentAnswer = f::deployment::Answer
 record ChangeSubject by hand
+record MilestoneGoal by hand
+record MilestonePart by hand
 record Kinds = f::Kinds
 record Rule = f::Rule { contexts slice }
 enum Protection = f::Protection { rule tuple }

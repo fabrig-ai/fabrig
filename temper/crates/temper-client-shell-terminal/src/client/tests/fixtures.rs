@@ -389,7 +389,8 @@ pub(super) fn page_work(host: &mut NativeClient) -> (Vec<skein_lib::Token>, Vec<
         } else if let domain::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Jig(jig_client::contract::Subject::Task { task }) },
+                    down:
+                        Down::Open { watch, subject: Watchable::Jig(jig_client::contract::Subject::Task { task }), .. },
                 },
         } = request
         {
@@ -498,7 +499,11 @@ pub(super) fn committed_chat() -> (NativeClient, ActivityExchange) {
     );
     value.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("task fits");
     let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: bytes.finish() };
-    let delivery = w::StreamEvent::Delivery(w::Delivery { watch: task_watch.expect("chat task watch"), document });
+    let delivery = w::StreamEvent::Delivery(w::Delivery {
+        watch: task_watch.expect("chat task watch"),
+        document,
+        digest: [0; 32],
+    });
     host.transport(jig_client::Event::Streamed { message: jig_client::Streamed::Record(stream_event(&delivery)) });
     (host, activity)
 }

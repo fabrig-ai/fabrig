@@ -138,6 +138,7 @@ fn root_chat_with_reads(
                             jig_client::Down::Open {
                                 watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Task { task: number }),
+                                ..
                             },
                     },
             } if number == chat_number => {
@@ -162,6 +163,7 @@ fn root_chat_with_reads(
                             jig_client::Down::Open {
                                 watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Task { task: number }),
+                                ..
                             },
                     },
             } => {

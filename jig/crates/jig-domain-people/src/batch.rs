@@ -86,7 +86,11 @@ pub fn shaped(member: &Member) -> bool {
         TaskExecutor::Agent { .. } | TaskExecutor::Person(_) => false,
     };
     if gathering {
-        return member.flags.ended_by == EndedBy::Requester
+        let ending = match member.flags.ended_by {
+            EndedBy::Requester | EndedBy::Closer(_) => true,
+            EndedBy::Result | EndedBy::Standing => false,
+        };
+        return ending
             && !member.flags.conversation
             && member.dependencies.is_empty()
             && match member.contract {

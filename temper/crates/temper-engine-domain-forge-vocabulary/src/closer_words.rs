@@ -7,14 +7,23 @@ use skein_forge::api::Commit;
 use skein_lib::List;
 use temper_engine_domain_forge_change::{Cause, CloseAt, CloseOutdated};
 
-const UPDATE: &[u8] =
-    b". Catch the goal up from main with a change naming main's tip and release the closer, or release it to ";
+fn update_words(words: &mut List<u8>, base: &[u8]) {
+    append(words, b". Catch the goal up from ");
+    append(words, base);
+    append(words, b" with a change naming ");
+    append(words, base);
+    append(words, b"'s tip and release the closer, or release it to ");
+}
 
-pub fn catch_up(goal: u64, commit: &Commit) -> Box<[u8]> {
+pub fn catch_up(subject: temper_engine_domain_forge_closer::Subject, base: &[u8], commit: &Commit) -> Box<[u8]> {
     let mut words = List::uncapped();
-    append(&mut words, b"Catch goal ");
-    append(&mut words, &decimal(goal));
-    append(&mut words, b" up from main at ");
+    append(&mut words, b"Catch ");
+    append(&mut words, subject.noun());
+    append(&mut words, b" ");
+    append(&mut words, &decimal(subject.task()));
+    append(&mut words, b" up from ");
+    append(&mut words, base);
+    append(&mut words, b" at ");
     short_commit(&mut words, commit);
     append(&mut words, b".");
     words.into_boxed()
@@ -24,11 +33,14 @@ pub fn catch_up_ended(
     change: u64,
     ended: Option<Ending>,
     close: u64,
+    base: &[u8],
     at: CloseAt,
     finding: CloseOutdated,
 ) -> Box<[u8]> {
     let mut words = List::uncapped();
-    append(&mut words, b"the catch-up from main at ");
+    append(&mut words, b"the catch-up from ");
+    append(&mut words, base);
+    append(&mut words, b" at ");
     short_commit(&mut words, &at.landing);
     append(&mut words, b", change T");
     append(&mut words, &decimal(change));
@@ -38,31 +50,43 @@ pub fn catch_up_ended(
     close_words(&mut words, close, &at.branch);
     append(&mut words, b" outdated: ");
     append(&mut words, finding_words(finding));
-    append(&mut words, UPDATE);
+    update_words(&mut words, base);
     append(&mut words, b"catch up again.");
     fit(&words)
 }
 
-pub fn outdated(close: u64, at: CloseAt, finding: CloseOutdated, update: Result<(u64, Commit), &[u8]>) -> Box<[u8]> {
+pub fn outdated(
+    close: u64,
+    base: &[u8],
+    at: CloseAt,
+    finding: CloseOutdated,
+    update: Result<(u64, Commit), &[u8]>,
+) -> Box<[u8]> {
     let mut words = List::uncapped();
     close_words(&mut words, close, &at.branch);
     match update {
         Ok((change, commit)) => {
-            append(&mut words, b" outdated again, after its catch-up from main at ");
+            append(&mut words, b" outdated again, after its catch-up from ");
+            append(&mut words, base);
+            append(&mut words, b" at ");
             short_commit(&mut words, &commit);
             append(&mut words, b", change T");
             append(&mut words, &decimal(change));
             append(&mut words, b", landed: ");
             append(&mut words, finding_words(finding));
-            append(&mut words, UPDATE);
+            update_words(&mut words, base);
             append(&mut words, b"close again as it stands.");
         }
         Err(why) => {
             append(&mut words, b" outdated: ");
             append(&mut words, finding_words(finding));
-            append(&mut words, b"; the closer can't catch it up from main: ");
+            append(&mut words, b"; the closer can't catch it up from ");
+            append(&mut words, base);
+            append(&mut words, b": ");
             append(&mut words, why);
-            append(&mut words, b". Merge main into the goal's branch and release the closer to close again.");
+            append(&mut words, b". Merge ");
+            append(&mut words, base);
+            append(&mut words, b" into the goal's branch and release the closer to close again.");
         }
     }
     fit(&words)

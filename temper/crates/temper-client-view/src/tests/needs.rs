@@ -170,6 +170,7 @@ fn deliver_decided(root: &mut d::Domain, watch: skein_lib::Token) {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::decisions(&document),
                     },
+                    digest: [0; 32],
                 },
             },
         },

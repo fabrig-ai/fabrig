@@ -10,8 +10,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
 
 pub(crate) fn closer_due(core: &mut Core, env: &Env<Limits>, task: u64, pending: &mut Queue<tasks::Request>) {
-    let Some(row) = core.tasks.task(task) else { return };
-    if row.closer.is_some() || row.phase != tasks::Phase::Active(tasks::Active::Idle) {
+    if !core.tasks.closer_due(task) {
         return;
     }
     let number = crate::fresh(&mut core.counters, crate::Family::Task).expect("closer task number admitted");

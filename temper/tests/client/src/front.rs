@@ -121,6 +121,12 @@ pub enum HostAnswer {
     See(Box<engine::SeeAnswer>),
     Tool(engine::CallAnswer),
 }
+#[derive(Clone, Copy)]
+enum LandingMode {
+    Change,
+    Settings,
+    Goal,
+}
 enum ReplyScript {
     AtOnce(&'static [u8]),
     Pieces(&'static [&'static [u8]]),
@@ -1358,27 +1364,27 @@ impl Joint {
     /// client/engine.md and client/testing.md: a pushed change lands through CI and an agent gate.
     #[must_use]
     pub fn with_change_landing(seed: u64, limits: &client::Limits) -> Self {
-        Self::change_landing(seed, limits, None, false, false, None, None)
+        Self::change_landing(seed, limits, None, LandingMode::Change, false, None, None)
     }
     /// Hold-card stories can shorten execution's unknown grace below the fixture's sign-in lifetime.
     #[must_use]
     pub fn with_change_grace(seed: u64, limits: &client::Limits, grace: Duration) -> Self {
-        Self::change_landing(seed, limits, None, false, false, None, Some(grace))
+        Self::change_landing(seed, limits, None, LandingMode::Change, false, None, Some(grace))
     }
     /// testing/checks.md, 3: the deployment also waits for the project's owner's review.
     #[must_use]
     pub fn with_change_approval(seed: u64, limits: &client::Limits) -> Self {
-        Self::change_landing(seed, limits, None, false, true, None, None)
+        Self::change_landing(seed, limits, None, LandingMode::Change, true, None, None)
     }
     /// Settings and a following change through the same joined engine.
     #[must_use]
     pub fn with_settings_changes(seed: u64, limits: &client::Limits) -> Self {
-        Self::change_landing(seed, limits, None, true, false, None, None)
+        Self::change_landing(seed, limits, None, LandingMode::Settings, false, None, None)
     }
     /// One Change record's room, so a settled row can be evicted while its history stays.
     #[must_use]
     pub fn with_change_eviction(seed: u64, limits: &client::Limits) -> Self {
-        Self::change_landing(seed, limits, None, false, false, Some(1), None)
+        Self::change_landing(seed, limits, None, LandingMode::Change, false, Some(1), None)
     }
     #[expect(
         clippy::too_many_lines,
@@ -1388,7 +1394,7 @@ impl Joint {
         seed: u64,
         limits: &client::Limits,
         session: Option<Duration>,
-        settings: bool,
+        mode: LandingMode,
         approval: bool,
         changes: Option<u32>,
         unknown_grace: Option<Duration>,
@@ -1398,11 +1404,13 @@ impl Joint {
         const SETTINGS_EXECUTORS: u32 = 4;
         const SETTINGS_DEPTH: u32 = 3;
         const SETTINGS_OWNERS: u32 = 2;
-        const SLOTS: u32 = 1;
         // domain/forge/change/repairs.md: six descendants, plus the change itself.
         const CHANGE_DESCENDANTS: u32 = 6;
-        const TREE_TASKS: u32 = CHANGE_DESCENDANTS + 1;
         use jig_domain_authority as a;
+        let settings = matches!(mode, LandingMode::Settings);
+        let goal = matches!(mode, LandingMode::Goal);
+        let slots = if goal { 2 } else { 1 };
+        let tree_tasks = CHANGE_DESCENDANTS + if goal { 2 } else { 1 };
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
             let (mut config, mut limits) = Self::procedure_config(seed);
             if let Some(grace) = unknown_grace {
@@ -1446,10 +1454,12 @@ impl Joint {
                 Box::new([a::Executor::Charter(1), a::Executor::Charter(4), a::Executor::Procedure(2)]);
             // The requesting chat, its change and the review gate each consume a level.
             rules.ceiling.delegation.depth = 3;
-            rules.ceiling.delegation.tasks = TREE_TASKS;
+            rules.ceiling.delegation.tasks = tree_tasks;
             // This pushed-branch path needs read, push, open, land and its goal's issue.
-            let grants: Box<[a::Grant]> = [1, 2, 3, 4, 8]
-                .map(|kind| a::Grant {
+            let grant_kinds = if goal { &[1, 2, 3, 4, 8, 10, 11, 12, 17][..] } else { &[1, 2, 3, 4, 8][..] };
+            let grants: Box<[a::Grant]> = grant_kinds
+                .iter()
+                .map(|&kind| a::Grant {
                     connector,
                     kind,
                     pattern: a::Pattern {
@@ -1457,7 +1467,7 @@ impl Joint {
                         last: a::Last::Open(b"shop".as_slice().into()),
                     },
                 })
-                .into();
+                .collect();
             // As in configured_policy, goal projections can write their issue and comments.
             let projections = [7, 13].map(|kind| a::Grant { kind, ..grants[0].clone() });
             rules.ceiling.grants = grants.iter().cloned().chain(projections).collect();
@@ -1475,16 +1485,16 @@ impl Joint {
             limits.authority.requirements = 8;
             limits.authority.facts = 8;
             limits.authority.executors = 3;
-            limits.authority.grants = 7;
+            limits.authority.grants = if goal { 11 } else { 7 };
             limits.authority.segments = 8;
             limits.authority.segment_bytes = 64;
             limits.documents.grants = limits.authority.grants;
             limits.documents.executors = limits.authority.executors;
             // Task offers name all three roles; this joint serves the person's page.
             limits.documents.lines = 3;
-            limits.tasks.tasks = 3;
-            limits.tasks.project_tasks = 3;
-            limits.tasks.tree_tasks = TREE_TASKS;
+            limits.tasks.tasks = if goal { 4 } else { 3 };
+            limits.tasks.project_tasks = limits.tasks.tasks;
+            limits.tasks.tree_tasks = tree_tasks;
             limits.tasks.depth = 3;
             limits.tasks.parameters = 5;
             // A gate names its pull and head and keeps the required change context.
@@ -1493,11 +1503,11 @@ impl Joint {
             limits.tasks.executor_kinds = 3;
             limits.tasks.charters = 4;
             Self::landing_reviewer(&mut config);
-            limits.tasks.authority_grants = 5;
+            limits.tasks.authority_grants = if goal { 9 } else { 5 };
             limits.tasks.authority_segments = 9;
-            limits.tasks.authority_bytes = 512;
+            limits.tasks.authority_bytes = if goal { 1024 } else { 512 };
             limits.tasks.inbox_bytes = 1024;
-            limits.people.inbox_tasks = 6;
+            limits.people.inbox_tasks = if goal { 8 } else { 6 };
             // configured_policy uses jig's Small profile's creation-request bound.
             limits.people.amendment_bytes = 8_192;
             // The core prices deployment, project, task and every grant's note scope.
@@ -1519,6 +1529,15 @@ impl Joint {
             limits.brief.read_bytes = 512;
             limits.brief.budgets.pull = 384;
             limits.brief.budgets.ci = 384;
+            if goal {
+                limits.fleet.slots = slots;
+                limits.fleet.workstreams = slots;
+                limits.fleet.attempts = 4;
+                rules.maximum_run_spend = 60;
+                if let Some(worker) = config.core.defaults.workers.first_mut() {
+                    worker.places = slots;
+                }
+            }
             if settings {
                 config.core.kinds = temper_engine_service_stock::stock::kinds(&limits, connector);
                 let owner = config.core.owners[0].clone();
@@ -1556,7 +1575,7 @@ impl Joint {
                 Box::new([]),
             );
             let restart = temper_engine_domain_world::oracle::config::copy(&config);
-            Self::with_engine(seed, limits, store, [config, restart], &engine_limits, SLOTS)
+            Self::with_engine(seed, limits, store, [config, restart], &engine_limits, slots)
         } else {
             Self::with_engine(
                 seed,
@@ -1564,7 +1583,7 @@ impl Joint {
                 Store::with_limits(&engine_limits),
                 [bootstrap, config],
                 &engine_limits,
-                SLOTS,
+                slots,
             )
         }
     }
@@ -2830,7 +2849,10 @@ impl Front<Temper> for Joint {
             Event::Root(RootEvent::Client {
                 event: jig_client::Event::Up {
                     up: jig_client::Up::Watched {
-                        event: jig_client::contract::WatchEvent::Delivered(jig_client::contract::Delivery::Me(_)),
+                        event: jig_client::contract::WatchEvent::Document {
+                            value: jig_client::contract::Delivery::Me(_),
+                            ..
+                        },
                         ..
                     }
                 }

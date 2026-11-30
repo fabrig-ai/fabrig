@@ -51,6 +51,7 @@ fn opened(owner: bool, step: Step) -> (Domain, Token, Token, Option<Token>) {
         .projects
         .push(c::MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             project: f::PROJECT,
@@ -86,8 +87,9 @@ fn opened(owner: bool, step: Step) -> (Domain, Token, Token, Option<Token>) {
     go(&mut root, step);
     let mut forges = None;
     while let Some(request) = out.pop() {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && subject == forge::forges::watch(&f::limits().forge).unwrap()
         {
             forges = Some(watch);
@@ -153,6 +155,7 @@ fn forge_rows(root: &mut Domain, watch: Token, number: Option<u16>, adopted: boo
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
             },
+            digest: [0; 32],
         },
     )
 }
@@ -468,7 +471,8 @@ fn an_invalid_forges_document_counts_as_no_forge() {
                     family: wire::FORGE,
                     version: wire::CLIENT_VERSION,
                     bytes: Box::new([255])
-                }
+                },
+                digest: [0; 32],
             }
         ),
         true
@@ -513,6 +517,7 @@ fn strip_forges(root: &mut Domain, watch: Token, connection: Option<w::Connectio
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
             },
+            digest: [0; 32],
         },
     );
 }
@@ -1246,7 +1251,7 @@ fn signed_in_reads_linked_the_decision_and_me() {
                 *parts.forges.get_mut(0).unwrap() = forge;
                 record.bytes = wire::forges(&parts);
             }
-            up(&mut root, Up::FamilyDelivered { watch: watch.unwrap(), record });
+            up(&mut root, Up::FamilyDelivered { watch: watch.unwrap(), record, digest: [0; 32] });
         }
         if facts {
             let expected_decision = if kept && model && project {

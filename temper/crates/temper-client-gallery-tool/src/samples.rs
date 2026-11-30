@@ -2986,7 +2986,7 @@ fn home_domain(name: &str) -> Domain {
         let Some(request) = out.pop() else { break };
         let Some(request) = down(request) else { continue };
         match request {
-            Down::Open { watch, subject: Watchable::Jig(subject) } => {
+            Down::Open { watch, subject: Watchable::Jig(subject), .. } => {
                 let value = match subject {
                     c::Subject::Accounts => c::Delivery::Accounts(Box::new(accounts.clone())),
                     c::Subject::Settings => {
@@ -3049,7 +3049,7 @@ fn home_domain(name: &str) -> Domain {
                 };
                 deliver(&mut root, watch, value, &mut out);
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let rows = home_forges(name, in_project);
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).expect("Home watch").watch {
                     w::Watch::Dismissed => {
@@ -3134,6 +3134,7 @@ fn home_domain(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes,
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
@@ -3609,15 +3610,19 @@ fn morning_status() -> temper_client_protocol_wire::v1::ProjectStatus {
     w::ProjectStatus {
         project: 1,
         landed: 41,
+        main: 41,
         last_landed: Some(now - 6 * minute),
+        last_main: Some(now - 6 * minute),
         brief: Some(w::StatusBrief {
             sentence: b"41 changes landed overnight.".as_slice().into(),
             lede: b"first-run-projects is six of nine tasks in. Its store task hit the wasm size limit twice and was split in two.".as_slice().into(),
             at: now - 22 * minute,
             landed: 41,
+            main: 41,
         }),
         previous: Some(now - 9 * 60 * minute),
         seen: 0,
+        seen_main: 0,
         queued: 3,
         red: false,
         branch: b"main".as_slice().into(),

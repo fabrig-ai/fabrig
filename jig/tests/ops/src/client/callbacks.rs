@@ -49,6 +49,7 @@ macro_rules! side {
                     $d::WatchEvent::Delivered(value) => Up::FamilyDelivered {
                         watch,
                         record: family($number, d::wire::$wire::document(&value).expect("whole family delivery")),
+                        digest: [0; 32],
                     },
                 },
                 $d::Event::Ended { watch, end } => Up::WatchEnded {

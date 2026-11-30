@@ -146,7 +146,7 @@ impl World {
         self.event(Event::Client(skein_forge_client::Event::Answered { call, cost: 1, free: 0, rate: None, result }));
     }
 
-    pub(super) fn settle(&mut self) {
+    pub(crate) fn settle(&mut self) {
         for _ in 0..240_u32 {
             let Some((call, repository, read)) = self.next() else { return };
             let answer = self.answer_for(repository, &read);
@@ -277,10 +277,14 @@ impl World {
     }
 
     pub(crate) fn trigger(&mut self, tip: Option<Commit>) {
-        crate::temper_revision::landed(&mut self.d, &self.env, REPO, BRANCH, tip);
+        self.trigger_on(BRANCH, tip);
     }
 
-    fn revision(&self) -> &DotTemperRevision {
+    pub(crate) fn trigger_on(&mut self, branch: &[u8], tip: Option<Commit>) {
+        crate::temper_revision::landed(&mut self.d, &self.env, REPO, branch, tip);
+    }
+
+    pub(crate) fn revision(&self) -> &DotTemperRevision {
         self.d.temper_revision(PROJECT).unwrap()
     }
 
@@ -481,6 +485,7 @@ fn a_charter_settings_change_waits_for_the_next_home_read() {
     const CHARTER: &[u8] = b".temper/charters/careful.md";
     let mut w = World::new(17, vec![file(CHARTER, b"+++\nsettings = 'careful-impl'\n+++\nFollow the brief.\n")]);
     w.d.give_deployment_charters(DeploymentCharters {
+        reviewer: None,
         offered: Box::new([CharterRoom { name: b"careful-impl".as_slice().into(), bytes: Some(100), parts: 8 }]),
         limit: 32,
     });
@@ -492,6 +497,7 @@ fn a_charter_settings_change_waits_for_the_next_home_read() {
     let reads = w.root_reads();
     let saves = w.saved.len();
     w.d.give_deployment_charters(DeploymentCharters {
+        reviewer: None,
         offered: Box::new([CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(100), parts: 8 }]),
         limit: 32,
     });

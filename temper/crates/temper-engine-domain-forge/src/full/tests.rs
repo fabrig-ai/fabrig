@@ -95,6 +95,7 @@ fn waiting_making(d: &mut Domain, env: &Env<Limits>, task: u64, order: u64) -> T
                 name: name.clone(),
                 task,
                 writer: None,
+                caught_up: None,
                 dot_goal: crate::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 beside: None,

@@ -375,8 +375,9 @@
     Standing roles.
   - *Its reads:* `me`, for the party and the project's name; jig's
     `Read::Project { project }` on opening, and again on each `me`
-    delivery while none is pending, since a change of members moves `me`
-    (jig's `client/domain/contract/watches.md`, 1.1); the standing inbox watch
+    delivery while none is pending, since a change of members moves its
+    project's `members` mark in `me` (jig's `client/domain/contract/watches.md`,
+    1.1); the standing inbox watch
     and the person's approvals, as Needs you's; one `tasks{query}` watch
     for each other person read, and the subject `changes`, as Work
     watches it (`work.md`, 1, *Its reads*), and the project's `follows`

@@ -21,11 +21,15 @@ mod follows;
 fn name(project: u32) -> Box<[u8]> {
     bytes::concat(&[b"Project ", Decimal::of(u64::from(project)).as_bytes()])
 }
-fn shown(project: u32, landed: u64, seen: u64, previous: Option<u64>, last: Option<u64>) -> Project {
-    let mut document = crate::tests::fixtures::status::document(landed, seen, None);
+fn shown(project: u32, main: u64, seen_main: u64, previous: Option<u64>, last: Option<u64>) -> Project {
+    let mut document =
+        crate::tests::fixtures::status::document(main.saturating_add(10), seen_main.saturating_add(4), None);
     document.project = project;
+    document.main = main;
+    document.seen_main = seen_main;
     document.previous = previous;
-    document.last_landed = last;
+    document.last_landed = Some(110);
+    document.last_main = last;
     project_status(document)
 }
 fn project_status(document: w::ProjectStatus) -> Project {
@@ -69,7 +73,7 @@ fn intro_counts_only_shown_projects_since_their_looks() {
         ),
         (
             "two projects",
-            Box::new([shown(FIRST, 2, 1, None, None), shown(SECOND, 3, 1, None, None)]),
+            Box::new([shown(FIRST, 2, 1, None, None), shown(SECOND, 3, 1, None, None), shown(THIRD, 3, 3, None, None)]),
             expected_intro(Landed::Across { count: 3, projects: 2 }, None),
         ),
         (
@@ -86,7 +90,7 @@ fn intro_counts_only_shown_projects_since_their_looks() {
             Box::new([
                 shown(FIRST, 4, 4, Some(80), Some(70)),
                 shown(SECOND, 3, 3, Some(90), Some(75)),
-                shown(THIRD, 0, 0, Some(100), Some(110)),
+                shown(THIRD, 0, 0, Some(100), None),
             ]),
             expected_intro(Landed::Last { at: Wall::from_nanos(75) }, Some(100)),
         ),
@@ -272,7 +276,7 @@ impl Across {
         crate::step(&mut self.root, &f::env(&self.limits), event, &mut out);
         for request in &out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 self.opened.push((*watch, subject.clone())).unwrap();
@@ -329,6 +333,7 @@ impl Across {
         self.up(Up::FamilyDelivered {
             watch,
             record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest: [0; 32],
         })
     }
     pub(super) fn ack(&mut self) {
@@ -739,7 +744,7 @@ fn away_uses_the_newest_finished_spell_after_the_latest_look() {
         }
         let mut values = List::with_capacity(w::CEILINGS.aways_rows);
         for &(project, since, off, until) in rows {
-            values.push(w::AwayRow { project, since, off, until, landed: 0 }).unwrap();
+            values.push(w::AwayRow { project, since, off, until, landed: 0, main: 0 }).unwrap();
         }
         let away = fixture.watch(forge::away::watch(&fixture.limits.forge).unwrap());
         fixture.family(away, wire::aways(&w::Aways { rows: values }));
@@ -757,8 +762,11 @@ fn away_uses_the_newest_finished_spell_after_the_latest_look() {
 fn all_home_counts_unfiltered_cards_and_every_approval() {
     for (case, inbox_cut, more) in [("whole", false, 0), ("inbox cut", true, 0), ("approvals cut", false, 1)] {
         let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::AllHome);
-        let inbox =
-            fixture.watch(Watchable::Jig(c::Subject::Inbox { window: fixture.root.pages().inbox().unwrap().window }));
+        let inbox = fixture.watch(Watchable::Jig(c::Subject::Inbox {
+            window: fixture.root.pages().inbox().unwrap().window,
+            project: None,
+            parts: List::with_capacity(0),
+        }));
         let mut rows = List::with_capacity(1);
         rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, FIRST, 0)).unwrap();
         let document =

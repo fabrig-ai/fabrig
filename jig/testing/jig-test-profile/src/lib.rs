@@ -178,6 +178,8 @@ fn profile() -> root::Limits {
                 roles: authority_limits().roles,
                 segments: 4,
                 rows: 32,
+                card_bytes: 65_536,
+                inbox_bytes: 1_048_576,
                 text_bytes: 256,
                 chips: 32,
                 lines: 32,

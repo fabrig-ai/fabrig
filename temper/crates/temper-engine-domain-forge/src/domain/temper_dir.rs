@@ -6,6 +6,9 @@ use skein_lib::{Decimal, Env, Overflow, Queue, Token, Writer};
 use temper_engine_domain_forge_change as change;
 use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
 
+mod path_bound;
+pub(crate) use path_bound::judge as judge_tree;
+
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{
     ChangeRow, Criterion, Domain, DotGoal, Limits, Repository, Request, Reviewer, Role, TemperDirEvidence, dot_goal,
@@ -241,6 +244,9 @@ fn probe_root(
     base: bool,
     out: &mut Queue<Request>,
 ) {
+    // The earlier gather has finished; this probe still owes its reads.
+    // Refresh retains the count when probing the next endpoint of the pair.
+    super::arm_gather(d, env, &pending, out);
     let root = Reading::new(commit, env.limits.client.answer_bytes);
     let read = root.next().expect("new reader lists the root");
     pending.temper_dir.probe = Some(Box::new(Probe::Temper { root, base }));
@@ -584,7 +590,7 @@ fn next(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingSte
     }
     let pair = Pair::at(&pending).expect("judgement has endpoints");
     let root_known = reader.method_present().is_some();
-    let verdict = reader.judge(home(d, row.repository), d.deployment_charters());
+    let verdict = judge_tree(d, row.repository, reader);
     pending.temper_dir.reading = None;
     if (verdict.method || !root_known) && !verdict.faults.is_empty() {
         pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };

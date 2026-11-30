@@ -1,6 +1,7 @@
 //! The procedure refusal and its durable room condition leave the core together.
 use crate::tests::*;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops::{Refused, Why};
 
 #[test]
 fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
@@ -36,7 +37,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
             read,
             decision: tasks::ProcedureDecision {
                 batch: Box::new([child]),
-                ..tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+                ..tasks::ProcedureDecision::new(StepEnd::Wait)
             },
         }),
     );
@@ -56,7 +57,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
                     Ask::Connector(contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step, why })),
             } => {
                 assert_eq!(step, step_number);
-                let StepRefusal::Refused(problem) = why else { panic!("task refusal") };
+                let Refused { at: None, why: Why::Problem(problem) } = why else { panic!("task refusal") };
                 assert_eq!(tasks::freeing_count(&problem), Some(tasks::LiveRoom::Deployment));
                 refused = refused.checked_add(1).unwrap();
             }

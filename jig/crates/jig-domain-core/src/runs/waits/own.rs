@@ -146,8 +146,9 @@ impl Own {
                 if let Some(report) = core.reported_waits.get(&row.number) {
                     for wait in report {
                         let since = core.wait_since(wait.kind, wait.since);
-                        let bound = super::reports::bound(limits, tasks::deadline(row, core.run_wall), wait, since);
-                        self.push(row.number, wait.kind, wait.object.clone(), since, bound);
+                        let deadline = tasks::deadline(row, core.run_wall);
+                        let record = super::reports::reported_wait(row.number, wait, since, limits.waits, deadline);
+                        self.records.insert(record);
                     }
                 } else if row.delegates.is_empty() {
                     self.news(core, limits, row, since);
@@ -557,7 +558,7 @@ fn proposal_passes(core: &Core, limits: &Limits, row: &TaskRecord, holder: tasks
 
 // A deadline already passed when the wait begins is due immediately. Keep the
 // episode's since intact, including any upgrade floor.
-fn not_before(bound: Bound, since: Wall) -> Bound {
+pub(super) fn not_before(bound: Bound, since: Wall) -> Bound {
     match bound {
         Bound::At { at, then } => Bound::At { at: at.max(since), then },
         Bound::None(why) => Bound::None(why),

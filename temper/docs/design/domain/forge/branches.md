@@ -119,16 +119,23 @@ own, never a change's:
   `temper/<task>/g<task>`; no lookup finds it, so its changes land into the
   base and its branch is kept as it closes, for a person to read. A goal
   cannot take a hold once active (jig's `domain/tasks/holds.md`, 2), so the
-  choice is made with the goal.
+  choice is made with the goal. A milestone of a way whose gathering
+  holds a branch, tracked as a goal is, names it at its making too, its
+  number its root's (`../milestones.md`, 12).
 - **Held by its goal for its whole life,** an exclusive hold that
-  refuses, and made at the tip of the home's landing branch, the one its
-  adoption names (`adoption.md`, 12), as the hold is taken, as the
-  taking's effect. A new branch hold past `forge.holds` is refused,
-  naming the limit and the configured and required counts. Before it
-  writes, the making reads whether that commit holds `.goal`, and the
-  hold keeps whose `.goal/` it is (`goal-plan.md`, 2). A making that
-  fails for good holds the goal, its words naming the branch and what
-  the forge answered.
+  refuses, and made at the tip of its base as the hold is taken, as the
+  taking's effect: the home's landing branch, the one its adoption names
+  (`adoption.md`, 12); or, for a way's branch landing into its parent's
+  (`../../protocol/way-file.md`, 4.2), the branch its parent holds, its
+  making waiting for that branch's as a change into a branch does. Its
+  base's tip is read and the making waits as below either way, and the
+  commit it is made at is the base's tip it starts caught up to
+  (`updates.md`, 1). Before it writes, the making reads whether that
+  commit holds `.goal`, and the hold keeps whose `.goal/` it is
+  (`goal-plan.md`, 2). A new branch hold past `forge.holds` is refused,
+  naming the limit and
+  the configured and required counts. A making that fails for good holds
+  the goal, its words naming the branch and what the forge answered.
   A making waits for the outbox's room and never fails for it: with the
   outbox full (`forge.entries`), it holds nothing and polls nothing, as a
   read answered `Busy` waits for the client's room. Its reads, the
@@ -225,7 +232,9 @@ own, never a change's:
   (`updates.md`, section 1) for one of its changes that needs what the
   base gained since its branch was made, or by its closer's for a close
   found outdated (`branches-closer.md`, 1, *A close found outdated*), never to stay current
-  (`../../draft/squash-in.md`, 4): its landing takes the base at the
+  (`../../draft/squash-in.md`, 4), unless its way's recipe asks
+  `catch_up = "after-each-landing"`, for which temper catches it up
+  after each landing into its base (`updates.md`, 1): its landing takes the base at the
   front of the base's queue, as any change does (`change/README.md`,
   2), and a conflict goes to the merge job and a resolution
   (`change/repairs.md`). A landing into the base that touches its open
@@ -298,8 +307,9 @@ fast-forward never forced. Its repository's other writes are as before.
   head, checked again, never "branch moved".
 - **Its brief says so**: one line, that `deliver` pushes the
   checkout's Markdown straight to the goal branch, merging its moved tip
-  first, and that code goes through `change`; and a second where the
-  goal holds no `.goal/` of its own (`goal-plan.md`, 2). A delivery
+  first, and that code goes through `change`; and a second naming the
+  goal's plan, or saying the goal holds none, where g's hold records
+  whose `.goal/` is (`goal-plan.md`, 2). A delivery
   under `.goal/` meets that directory's bounds (`goal-plan.md`, 3).
 - **The goal's own runs alone.** A designer the goal makes besides
   itself stays a change (`../../draft/goal-as-designer.md`, section 2): its

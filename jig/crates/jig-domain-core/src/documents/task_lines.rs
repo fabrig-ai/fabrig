@@ -100,8 +100,9 @@ pub fn task_line(
         nearest: projection.waits.nearest,
         phases,
         delegates_done: row.ended_delegates.done,
-        delegates_total: u32::try_from(row.delegates.len())
-            .expect("live delegates bounded by u32")
+        delegates_total: core
+            .tasks
+            .live_delegate_count(row)
             .saturating_add(row.ended_delegates.done)
             .saturating_add(row.ended_delegates.failed),
         held_below,

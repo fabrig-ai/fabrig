@@ -28,7 +28,7 @@ impl Domain {
     pub fn party(&self) -> Option<u64> {
         for (_, watch) in &self.watches {
             if watch.own
-                && let Some(crate::Latest::Jig(contract::Delivery::Me(frame))) = &watch.latest
+                && let Some(crate::Latest::Jig(contract::Delivery::Me(frame))) = watch.latest()
             {
                 return Some(frame.party.number);
             }
@@ -56,8 +56,9 @@ impl Domain {
             let held = self.handles.get_mut(&handle).expect("selected handle exists");
             held.state = crate::State::Ended;
             if let Some(watch) = held.watch.take() {
-                held.previous.clone_from(&self.watches.get(&watch).expect("handle's watch").latest);
+                held.previous = self.watches.get(&watch).expect("handle's watch").previous();
             }
+            held.terminal(None);
             tell(out, Told::Ended { handle, why: crate::Why::SignedOut });
         }
         self.scratch.clear();
@@ -91,7 +92,7 @@ impl Domain {
             watch.own = true;
             watch.name = Some(skein_lib::Token::new(0));
         } else {
-            self.open(Watchable::Jig(contract::Subject::Me), true, out);
+            self.open(Watchable::Jig(contract::Subject::Me), true, None, out);
         }
         for index in 0..self.due.len() {
             let id = *self.due.get(index).expect("held watch index");

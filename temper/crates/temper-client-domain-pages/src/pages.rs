@@ -205,6 +205,9 @@ pub enum Act {
         draft: work::LandedDraft,
         start: bool,
     },
+    StartRequest {
+        words: Box<[u8]>,
+    },
     StartDraft {
         words: Box<[u8]>,
     },
@@ -809,6 +812,11 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
         Event::Act { act: Act::OpenStart { draft, chat } } => start_goal::open(pages, client, draft, chat),
         Event::Act { act: Act::OpenLanded { draft, start } } => {
             start_goal::open_landed(pages, env, client, draft, start, out);
+        }
+        Event::Act { act: Act::StartRequest { words } } => {
+            if let Some(start) = &mut pages.start {
+                start.request_field(words, env.limits.client.domain.long_text);
+            }
         }
         Event::Act { act: Act::StartDraft { words } } => {
             if let Some(start) = &mut pages.start {
@@ -2754,6 +2762,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         }
         Act::OpenStart { .. }
         | Act::OpenLanded { .. }
+        | Act::StartRequest { .. }
         | Act::StartDraft { .. }
         | Act::StartName { .. }
         | Act::StartWay { .. }

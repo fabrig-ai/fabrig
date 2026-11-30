@@ -144,7 +144,8 @@ pub struct World {
     iteration: u64,
     pub ends: crate::ends::Ends,
     idle_revision: Option<(u64, Option<Time>)>,
-    checked_quiet: Option<(u64, Time, u64, bool)>,
+    // Root revision, last valid time (no bound if None), and landing hold.
+    checked_quiet: Option<(u64, Option<Time>, bool)>,
     auto_prepare: bool,
     restart_config: engine::Config,
     /// Delivered forge documents, including updates to a live watch.
@@ -3750,10 +3751,14 @@ impl World {
     }
 
     fn check_quiet(&mut self) {
-        // A checked point has no more work here unless the saturation ledger
-        // needs another sample. The landing hold can change without a revision.
-        let point = (self.root.revision(), self.env.now, self.iteration, self.root.forge().landing_held());
-        let checked = self.checked_quiet == Some(point);
+        // A frozen root has the same inspection and core wall reading on each
+        // tick. Its verdict stands through the first time-sensitive bound.
+        // The landing hold can change without a root revision.
+        let revision = self.root.revision();
+        let held = self.root.forge().landing_held();
+        let checked = self.checked_quiet.is_some_and(|(last_revision, through, last_held)| {
+            last_revision == revision && last_held == held && through.is_none_or(|bound| self.env.now <= bound)
+        });
         if (checked && self.bounds.is_none()) || !self.quiet() {
             return;
         }
@@ -3761,15 +3766,18 @@ impl World {
             self.checks
                 .quiet_reusing(&self.root, self.env.now, self.iteration, &mut self.inspection, &[])
                 .unwrap_or_else(|finding| panic!("{finding}"));
-            self.checked_quiet = Some(point);
+            let through = self
+                .inspection
+                .tables()
+                .iter()
+                .flat_map(|table| &table.refused)
+                .filter_map(|refused| refused.bound)
+                .chain(self.checks.next_bound())
+                .min();
+            self.checked_quiet = Some((revision, through, held));
         }
         if let Some((kinds, ledger)) = &mut self.bounds {
-            // A just-checked snapshot has the tables the saturation ledger reads.
-            // A previously checked point still takes a fresh saturation sample.
-            if checked {
-                self.inspection.reset();
-                temper_engine_inspect::inspect(&self.root, &mut self.inspection);
-            }
+            // Take each saturation sample, reusing the tables on a frozen root.
             ledger.saturation(kinds, &[&self.inspection], self.env.now).expect("monotonic quiet points");
         }
     }
@@ -3927,12 +3935,16 @@ impl World {
         self.checks.step(self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
         // An idle shell has no input, output or owner continuation to run.
         // Keep the tick's observation instant, including both timer boundaries.
-        if !self.oracle_running
-            && self.idle_until_timer()
+        if self.idle_until_timer()
             && self.idle_revision.expect("idle root revision").1.is_none_or(|due| due > self.env.now)
             && !self.fake.is_due(self.fake_env.now)
         {
             self.fake.reclaim();
+            if self.oracle_running {
+                // Cold readback takes the same quiet-point sample even when
+                // neither machine has an input or a timer at this instant.
+                self.check_quiet();
+            }
             return false;
         }
         self.tick_at_now(target, resume, retry.is_some()) || lost
@@ -4760,13 +4772,7 @@ impl World {
             self.tick();
             // A hosted attempt may keep a future fleet deadline armed. No
             // timer is fired merely to close a story; all immediate terminals drain.
-            let retry = self.store.has_due_change()
-                && self
-                    .root
-                    .next_deadline(&self.env)
-                    .is_some_and(|due| due <= self.env.now.saturating_add(Duration::from_secs(1)));
             if self.root.ready()
-                && !retry
                 && !self.root.forge_work_ready()
                 && self.root.held_bytes() == 0
                 && self.events.is_empty()
@@ -4775,6 +4781,11 @@ impl World {
                 && self.store.idle()
                 && self.store.held.is_empty()
                 && self.store.applied == commit
+                && !(self.store.has_due_change()
+                    && self
+                        .root
+                        .next_deadline(&self.env)
+                        .is_some_and(|due| due <= self.env.now.saturating_add(Duration::from_secs(1))))
             {
                 quiet += 1;
                 if quiet == 2 {

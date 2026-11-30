@@ -287,7 +287,63 @@ fn milestone_parts_join_live_and_ended_goals_and_keep_their_totals() {
     let jig_domain_core::reads::EndedGroup::Rows { rows, .. } = &page.ended else { panic!("goals") };
     assert_eq!(
         rows.get(0).expect("milestone part fixture").parts.get(0),
-        Some(&jig_domain_core::documents::RowPart::Failed(jig_domain_core::PartFailure::Unreadable))
+        Some(&jig_domain_core::documents::RowPart::Nothing)
+    );
+}
+
+#[test]
+fn milestone_attention_orders_two_holds_by_start_then_task() {
+    use temper_client_protocol_wire::v1 as w;
+    const LOWER: u64 = 2;
+    const HIGHER: u64 = 3;
+    const EARLIER: Wall = Wall::from_nanos(101);
+    const LATER: Wall = Wall::from_nanos(102);
+    for (lower_at, expected) in [(LATER, HIGHER), (EARLIER, LOWER)] {
+        let mut driver = fixture();
+        for (key, task, at) in [(83, HIGHER, EARLIER), (84, LOWER, lower_at)] {
+            driver.env.wall = at;
+            ask(
+                &mut driver,
+                key,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Stop { task, reason: b"Wait".as_slice().into() },
+                ),
+            );
+            if let Some(attempt) = tasks::run_attempt(&driver.task(task).expect("live goal").phase) {
+                driver.answer(Token::new(7), task, attempt, 0, tasks::End::Parked, engine::Parts::none());
+                advance(&mut driver);
+            }
+        }
+        let category = jig_client_protocol_wire::HoldCategory::Placed(jig_client_protocol_wire::HoldCategoryPlaced {
+            hold: driver.task(expected).expect("live goal").placed.expect("placed hold"),
+        });
+        assert_eq!(
+            part(&mut driver).attention,
+            Some(w::Attention::Held(w::AttentionHeld {
+                task: expected,
+                since: EARLIER.as_nanos(),
+                hold: category.encode(&jig_client_protocol_wire::CEILINGS).expect("hold category"),
+            }))
+        );
+    }
+}
+
+#[test]
+fn milestone_attention_chooses_the_oldest_failed_goal() {
+    use temper_client_protocol_wire::v1 as w;
+    const FIRST_GOAL: u64 = 2;
+    const SECOND_GOAL: u64 = 3;
+    const FIRST_END: Wall = Wall::from_nanos(101);
+    const SECOND_END: Wall = Wall::from_nanos(102);
+    let mut driver = fixture();
+    for (task, at) in [(FIRST_GOAL, FIRST_END), (SECOND_GOAL, SECOND_END)] {
+        driver.env.wall = at;
+        finish(&mut driver, task, 1, tasks::TaskResult::Failure { reason: b"failed".as_slice().into() });
+    }
+    assert_eq!(
+        part(&mut driver).attention,
+        Some(w::Attention::Failed(w::AttentionFailed { at: Some(FIRST_END.as_nanos()) }))
     );
 }
 

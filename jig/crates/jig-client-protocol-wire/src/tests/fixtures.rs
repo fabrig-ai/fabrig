@@ -261,6 +261,7 @@ pub fn held_role_policy() -> HeldRolePolicy {
 pub fn project_role(limits: &Limits) -> MeProject {
     MeProject {
         left_out: 0,
+        members: 0,
         defaults: List::with_capacity(0),
         public: None,
         models: List::with_capacity(0),

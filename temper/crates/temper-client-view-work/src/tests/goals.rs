@@ -491,6 +491,7 @@ impl Page {
                             jig_client::Down::Open {
                                 watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                                ..
                             },
                     },
             } = request
@@ -839,10 +840,10 @@ fn the_lede_names_the_projects_ways() {
     let mut page = Page::new();
     let mut me = page.root.pages().me(page.root.client()).unwrap().clone();
     for (templates, expected) in [
-        ([].as_slice(), "A goal turns a draft into landed work."),
+        ([].as_slice(), "A goal turns a request or a draft into landed work."),
         (
             [named_template(TASK_WAY, b"goal", b"goal", true)].as_slice(),
-            "A goal turns a draft into landed work, its own way: task by task.",
+            "A goal turns a request or a draft into landed work, its own way: task by task.",
         ),
         (
             [
@@ -852,7 +853,7 @@ fn the_lede_names_the_projects_ways() {
                 template(UNTRACKED_WAY, b"unused", false),
             ]
             .as_slice(),
-            "A goal turns a draft into landed work, its own way: task by task, plan, tasks, land whole, étapes.",
+            "A goal turns a request or a draft into landed work, its own way: task by task, plan, tasks, land whole, étapes.",
         ),
         (
             [
@@ -861,7 +862,7 @@ fn the_lede_names_the_projects_ways() {
                 template(OTHER_WAY, LONG_WAY, true),
             ]
             .as_slice(),
-            "A goal turns a draft into landed work, its own way: abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz, abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz, abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz.",
+            "A goal turns a request or a draft into landed work, its own way: abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz, abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz, abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz.",
         ),
     ] {
         me.projects.get_mut(EMPTY).unwrap().templates = List::from_boxed(templates.into());
@@ -1144,7 +1145,7 @@ fn the_link_shows_with_a_tracked_template() {
             if node.styles.as_slice().contains(&look::GOALS_SECTION_HEAD) {
                 end = index + usize::try_from(node.size).unwrap();
             }
-            if node.role == Role::Button && node.name.as_deref() == Some(b"Start one from a draft") {
+            if node.role == Role::Button && node.name.as_deref() == Some(b"Start one") {
                 assert!(index < end);
                 assert!(node.styles.as_slice().contains(&look::SHEET_LINK));
                 assert_eq!(
@@ -1169,7 +1170,7 @@ fn none_with_none() {
     fixtures::deliver_me(&mut page.root, page.me, me);
     for words in [fixtures::words(), fixtures::browser_words()] {
         let (tree, _) = page.tree(&words);
-        assert!(fixtures::find(&tree, Role::Button, b"Start one from a draft").is_none());
+        assert!(fixtures::find(&tree, Role::Button, b"Start one").is_none());
     }
 }
 

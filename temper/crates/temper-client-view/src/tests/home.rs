@@ -1672,6 +1672,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
                         jig_client::Down::Open {
                             watch,
                             subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                            ..
                         },
                 },
         } = request
@@ -1776,15 +1777,22 @@ fn under_a_minute_says_nothing() {
 }
 #[test]
 fn the_headline_counts_what_landed() {
-    for (landed, seen, headline) in [
-        (0, 0, "Nothing needs you."),
-        (3, 3, "The last change landed 6 minutes ago. Nothing needs you."),
-        (3, 2, "One change landed since you last looked. Nothing needs you."),
-        (5, 2, "3 changes landed since you last looked. Nothing needs you."),
+    for (landed, seen, main, seen_main, headline) in [
+        (5, 0, 0, 0, "Nothing needs you."),
+        (9, 2, 3, 3, "The last piece of work landed 6 minutes ago. Nothing needs you."),
+        (9, 2, 3, 2, "One piece of work landed since you last looked. Nothing needs you."),
+        (9, 2, 3, 1, "Two pieces of work landed since you last looked. Nothing needs you."),
+        (15, 2, 12, 2, "10 pieces of work landed since you last looked. Nothing needs you."),
     ] {
         let mut parts = status_parts();
         parts.landed = landed;
         parts.seen = seen;
+        parts.main = main;
+        parts.seen_main = seen_main;
+        parts.last_landed = Some(STATUS_NOW - STATUS_MINUTE);
+        if main == 0 {
+            parts.last_main = None;
+        }
         let root = status_home(parts, true, false, false);
         for browser in [false, true] {
             let view = status_view(&root, browser);
@@ -1830,7 +1838,9 @@ fn the_foot_says_what_is_queued() {
     ] {
         let mut parts = status_parts();
         parts.queued = queued;
-        parts.last_landed = last;
+        parts.main = u64::from(last.is_some());
+        parts.last_landed = Some(STATUS_NOW - STATUS_MINUTE);
+        parts.last_main = last;
         parts.red = red;
         parts.branch = branch.into();
         let root = status_home(parts, true, false, false);
@@ -2604,7 +2614,8 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
     let objects: Box<[_]> = (1..=4).map(|message| c::ObjectKey::Question { task: f::INBOX_TASK, message }).collect();
     let needs = NeedsFixture { objects: &objects, cut: false, read: true, decided: true };
     let mut parts = status_parts();
-    parts.landed = parts.seen + 15;
+    parts.main = parts.seen_main.saturating_add(15);
+    parts.landed = parts.main;
     let status =
         StatusFixture { document: parts, answered: true, goals: true, shown: true, goal_rows: None, away: None };
     settle_home(&mut root, &mut rest, Some(&needs), Some(&chat_fixture(0, 0, false, false)), Some(&status));
@@ -2617,7 +2628,7 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
     for browser in [false, true] {
         let view = status_view(&root, browser);
         let text = printed(&view);
-        contains(&text, "15 changes landed since you last looked. Four things need you.");
+        contains(&text, "15 pieces of work landed since you last looked. Four things need you.");
         contains(&text, "Needs you · 4");
         contains(&text, "Codec shape");
         contains(&text, "2 / 6 done");
@@ -2822,8 +2833,13 @@ const BRIEF_LEDE: &str =
 
 fn brief_parts(landed: u64, lede: &str, at: u64) -> w::ProjectStatus {
     let mut parts = status_parts();
-    parts.brief =
-        Some(w::StatusBrief { sentence: BRIEF_SENTENCE.as_bytes().into(), lede: lede.as_bytes().into(), at, landed });
+    parts.brief = Some(w::StatusBrief {
+        sentence: BRIEF_SENTENCE.as_bytes().into(),
+        lede: lede.as_bytes().into(),
+        at,
+        landed,
+        main: landed,
+    });
     parts
 }
 
@@ -2875,7 +2891,7 @@ fn a_brief_above_seen_says_its_words() {
         let lede = skein_lib::bytes::find(&print, BRIEF_LEDE.as_bytes()).unwrap();
         let byline = skein_lib::bytes::find(&print, b"Written by the status agent").unwrap();
         assert!(kicker <= headline && headline < lede && lede < byline);
-        absent(&print, "2 changes landed since");
+        absent(&print, "2 pieces of work landed since");
     }
 }
 
@@ -2889,7 +2905,7 @@ fn an_old_brief_with_new_landings_uses_the_computed_words() {
             main_find(
                 view.tree(),
                 Role::Heading { level: 1 },
-                b"2 changes landed since you last looked. Nothing needs you.",
+                b"Two pieces of work landed since you last looked. Nothing needs you.",
             );
             no_brief_prose(&view);
         }
@@ -2906,7 +2922,7 @@ fn unpaid_without_a_new_brief_links_accounts_in_the_lede() {
             main_find(
                 view.tree(),
                 Role::Heading { level: 1 },
-                b"2 changes landed since you last looked. Nothing needs you.",
+                b"Two pieces of work landed since you last looked. Nothing needs you.",
             );
             let lede = styled(view.tree(), crate::look::HOME_LEDE);
             assert_eq!(lede.name.as_deref(), Some(b"No brief: no account pays for your work here.".as_slice()));
@@ -3341,11 +3357,12 @@ fn the_everyday_kicker_with_rows_and_no_spell() {
 #[test]
 fn the_headline_says_landed_then_decided() {
     for (count, landed, headline) in [
-        (4, 58, "57 changes landed. Four things were decided for you."),
-        (10, 2, "One change landed. 10 things were decided for you."),
+        (4, 58, "57 pieces of work landed. Four things were decided for you."),
+        (10, 2, "One piece of work landed. 10 things were decided for you."),
     ] {
         let mut parts = status_parts();
-        parts.landed = landed;
+        parts.main = landed;
+        parts.landed = landed.saturating_add(12);
         let root = away_home(away_fixture(count), false, &[], parts);
         for browser in [false, true] {
             main_find(status_view(&root, browser).tree(), Role::Heading { level: 1 }, headline.as_bytes());
@@ -3360,7 +3377,8 @@ fn none_for_no_changes() {
             away.spell = None;
         }
         let mut parts = status_parts();
-        parts.landed = 1;
+        parts.landed = 5;
+        parts.main = 1;
         let root = away_home(away, false, &[], parts);
         main_find(
             status_view(&root, true).tree(),
@@ -3368,7 +3386,7 @@ fn none_for_no_changes() {
             if delivered {
                 b"Four things were decided for you."
             } else {
-                b"The last change landed 6 minutes ago. Nothing needs you."
+                b"The last piece of work landed 6 minutes ago. Nothing needs you."
             },
         );
     }
@@ -3380,7 +3398,7 @@ fn one_thing_was_decided() {
         main_find(
             status_view(&root, browser).tree(),
             Role::Heading { level: 1 },
-            b"2 changes landed. One thing was decided for you.",
+            b"2 pieces of work landed. One thing was decided for you.",
         );
     }
 }
@@ -3403,14 +3421,14 @@ fn spell_intro_without_decisions_uses_the_needs_sentence() {
             58,
             &QUESTIONS[..1],
             false,
-            "57 changes landed. One thing needs you.",
+            "57 pieces of work landed. One thing needs you.",
             "While you were away · Sun 23:10 to now",
         ),
         (
             58,
             &QUESTIONS[..0],
             true,
-            "57 changes landed. Nothing needs you.",
+            "57 pieces of work landed. Nothing needs you.",
             "While you were away · Sun 23:10 to Sun 23:50",
         ),
         (1, &QUESTIONS[..1], false, "One thing needs you.", "While you were away · Sun 23:10 to now"),
@@ -3423,7 +3441,8 @@ fn spell_intro_without_decisions_uses_the_needs_sentence() {
             away.spell = Some(spell);
         }
         let mut parts = status_parts();
-        parts.landed = landed;
+        parts.main = landed;
+        parts.landed = landed.saturating_add(12);
         let root = away_home(away, false, objects, parts);
         for browser in [false, true] {
             let view = status_view(&root, browser);
@@ -3543,7 +3562,9 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
     for request in &opening {
         if let d::Request::Unlinked {
             request:
-                jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { record, .. } } },
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
+                },
         } = request
             && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
             && let w::Watch::Findings(subject) = &watching.watch
@@ -3598,6 +3619,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
                                 version: wire::CLIENT_VERSION,
                                 bytes: wire::findings(&document),
                             },
+                            digest: [0; 32],
                         },
                     },
                 },
@@ -3974,8 +3996,8 @@ fn another_overturn_disables_the_button() {
 #[test]
 fn a_brief_written_since_the_last_look_shows_with_nothing_new_landed() {
     let mut parts = brief_parts(1, BRIEF_LEDE, STATUS_NOW);
-    parts.landed = 1;
-    parts.seen = 1;
+    parts.brief.as_mut().unwrap().main = 0;
+    parts.main = parts.seen_main;
     let root = status_home(parts, true, false, false);
     for browser in [false, true] {
         let view = status_view(&root, browser);
@@ -3989,16 +4011,31 @@ fn a_brief_written_since_the_last_look_shows_with_nothing_new_landed() {
 }
 
 #[test]
+fn a_brief_covering_unseen_main_work_shows_even_if_written_before_the_look() {
+    let mut parts = brief_parts(4, BRIEF_LEDE, STATUS_NOW - 10 * 60 * STATUS_MINUTE);
+    parts.main = 4;
+    parts.seen_main = 3;
+    parts.landed = 9;
+    parts.seen = 5;
+    let root = status_home(parts, true, false, false);
+    for browser in [false, true] {
+        let view = status_view(&root, browser);
+        contains(&f::main_text(view.tree()), BRIEF_SENTENCE);
+        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(BRIEF_LEDE.as_bytes()));
+    }
+}
+
+#[test]
 fn an_old_brief_gives_way_to_the_last_landing() {
     for previous in [STATUS_NOW - STATUS_MINUTE, STATUS_NOW] {
-        let mut parts = brief_parts(1, BRIEF_LEDE, STATUS_NOW - STATUS_MINUTE);
-        parts.landed = 1;
-        parts.seen = 1;
+        let mut parts = brief_parts(3, BRIEF_LEDE, STATUS_NOW - STATUS_MINUTE);
+        parts.brief.as_mut().unwrap().main = 0;
+        parts.main = parts.seen_main;
         parts.previous = Some(previous);
         let root = status_home(parts, true, false, false);
         for browser in [false, true] {
             let view = status_view(&root, browser);
-            contains(&f::main_text(view.tree()), "The last change landed 6 minutes ago. Nothing needs you.");
+            contains(&f::main_text(view.tree()), "The last piece of work landed 6 minutes ago. Nothing needs you.");
             no_brief_prose(&view);
         }
     }
@@ -4007,16 +4044,21 @@ fn an_old_brief_gives_way_to_the_last_landing() {
 #[test]
 fn a_landing_never_stands_under_nothing_needs_you_alone() {
     for (landed, last, beginning, expected) in [
-        (1, Some(STATUS_NOW - 6 * STATUS_MINUTE), false, "The last change landed 6 minutes ago. Nothing needs you."),
-        (1, Some(STATUS_NOW - STATUS_MINUTE), false, "The last change landed a minute ago. Nothing needs you."),
-        (1, Some(STATUS_NOW - 1), false, "The last change landed just now. Nothing needs you."),
+        (
+            1,
+            Some(STATUS_NOW - 6 * STATUS_MINUTE),
+            false,
+            "The last piece of work landed 6 minutes ago. Nothing needs you.",
+        ),
+        (1, Some(STATUS_NOW - STATUS_MINUTE), false, "The last piece of work landed a minute ago. Nothing needs you."),
+        (1, Some(STATUS_NOW - 1), false, "The last piece of work landed just now. Nothing needs you."),
         (0, None, false, "Nothing needs you."),
         (1, Some(STATUS_NOW), true, "Shop is ready."),
     ] {
         let mut parts = status_parts();
-        parts.landed = landed;
-        parts.seen = landed;
-        parts.last_landed = last;
+        parts.main = landed;
+        parts.seen_main = landed;
+        parts.last_main = last;
         let root = status_home(parts, true, beginning, false);
         for browser in [false, true] {
             let mut view = status_view(&root, browser);
@@ -4035,7 +4077,7 @@ fn a_landing_never_stands_under_nothing_needs_you_alone() {
                 );
                 let text = f::main_text(view.tree());
                 if last == Some(STATUS_NOW - 6 * STATUS_MINUTE) {
-                    contains(&text, "The last change landed 7 minutes ago.");
+                    contains(&text, "The last piece of work landed 7 minutes ago.");
                 }
             }
         }

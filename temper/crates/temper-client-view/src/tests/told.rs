@@ -45,7 +45,7 @@ fn root(push: bool, browser: Browser, count: u32) -> d::Domain {
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         match down {
-            Down::Open { watch, subject: jig_client::Watchable::Family { record, scope, .. } }
+            Down::Open { watch, subject: jig_client::Watchable::Family { record, scope, .. }, .. }
                 if wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch == w::Watch::Devices =>
             {
                 assert_eq!(scope, c::Scope::Own);
@@ -79,6 +79,7 @@ fn root(push: bool, browser: Browser, count: u32) -> d::Domain {
                                 version: wire::CLIENT_VERSION,
                                 bytes: wire::devices(&document),
                             },
+                            digest: [0; 32],
                         },
                     ),
                 );

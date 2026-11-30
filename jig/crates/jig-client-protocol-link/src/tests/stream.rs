@@ -13,23 +13,27 @@ fn opening_a_stream_names_the_clients_wire_version() {
     }));
 }
 
+fn opened_me_digest(opened: &w::Opened) -> [u8; 32] {
+    let mut input = skein_lib::Writer::new(w::LAYOUT.len().checked_add(opened.me.record.len()).unwrap());
+    input.put(&w::LAYOUT).unwrap();
+    input.put(&opened.me.record).unwrap();
+    skein_lib::sha256::digest(&input.finish())
+}
+
 #[test]
-fn the_opened_stream_delivers_me_and_watch_zero_delivers_its_later_value() {
+fn the_opened_stream_delivers_me_with_its_digest_and_watch_zero_delivers_its_later_value() {
     let mut h = fixtures::Harness::new(&fixtures::limits());
     h.link.step(Time::ZERO, Event::OpenStream, &mut h.out);
     h.clear();
-    h.stream_record(&fixtures::hello_event(fixtures::HEARTBEAT));
+    let opened = fixtures::opened(fixtures::HEARTBEAT);
+    let digest = opened_me_digest(&opened);
+    h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Opened(opened.clone())));
     assert!(h.has(&Request::Hello { family: None, served: true }));
-    let delivered = Request::Watch {
+    assert!(h.has(&Request::Watch {
         watch: Token::new(0),
-        event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(fixtures::frame()))),
-    };
-    assert!(h.has(&delivered));
+        event: c::WatchEvent::Document { value: c::Delivery::Me(Box::new(fixtures::frame())), digest },
+    }));
     h.assert_no_watch_exchange();
-    let bytes = fixtures::hello_event(fixtures::HEARTBEAT);
-    let w::StreamEvent::Opened(opened) = w::StreamEvent::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap() else {
-        panic!("opened fixture");
-    };
     let mut document = opened.me;
     let mut me = fixtures::frame_record();
     me.needs_total = 8;
@@ -40,12 +44,17 @@ fn the_opened_stream_delivers_me_and_watch_zero_delivers_its_later_value() {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut record).unwrap();
     document.record = record.finish();
     h.clear();
-    h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch: 0, document })));
+    h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Delivery(w::Delivery {
+        watch: 0,
+        document,
+        digest: [0; 32],
+    })));
     let mut me = fixtures::frame();
     me.needs_total = 8;
-    assert!(
-        h.has(&Request::Watch { watch: Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) })
-    );
+    assert!(h.has(&Request::Watch {
+        watch: Token::new(0),
+        event: c::WatchEvent::Document { value: c::Delivery::Me(Box::new(me)), digest: [0; 32] }
+    }));
     h.assert_no_watch_exchange();
 }
 
@@ -98,7 +107,8 @@ fn task_deliveries_return_the_asked_parts_and_the_ended_mark() {
     h.stream_record(&fixtures::part_delivery(name, fixtures::row_parts()));
     let mut delivered = None;
     for request in &h.out {
-        if let Request::Watch { event: c::WatchEvent::Delivered(c::Delivery::Tasks(tasks)), .. } = request {
+        if let Request::Watch { event: c::WatchEvent::Document { value: c::Delivery::Tasks(tasks), .. }, .. } = request
+        {
             delivered = Some(tasks);
         }
     }
@@ -121,7 +131,7 @@ fn mismatched_row_parts_drop_deliveries_as_malformed_records() {
         assert!(h.has(&Request::Fact { fact: Fact::UndecodableEvent }));
         assert!(h.has(&Request::CloseStream));
         for request in &h.out {
-            if let Request::Watch { event: c::WatchEvent::Delivered(_), .. } = request {
+            if let Request::Watch { event: c::WatchEvent::Document { .. }, .. } = request {
                 panic!("malformed delivery reached the domain");
             }
         }
@@ -145,12 +155,13 @@ fn matching_layouts_serve_jig_and_the_family_regardless_of_hello_ranges() {
         h.clear();
         let mut opened = fixtures::opened(fixtures::HEARTBEAT);
         opened.hello.served = skein_lib::List::from_boxed(Box::from(ranges));
+        let digest = opened_me_digest(&opened);
         h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Opened(opened)));
         assert!(h.has(&Request::Hello { family: None, served: true }), "{ranges:?}");
         assert!(h.has(&Request::Hello { family: Some(fixtures::OWNER.family), served: true }), "{ranges:?}");
         assert!(h.has(&Request::Watch {
             watch: Token::new(0),
-            event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(fixtures::frame()))),
+            event: c::WatchEvent::Document { value: c::Delivery::Me(Box::new(fixtures::frame())), digest },
         }));
         assert!(!h.has(&Request::CloseStream));
     }
@@ -649,7 +660,11 @@ fn a_new_opening_never_takes_the_old_wire_name() {
     let (_, new) = harness.opening();
     assert_ne!(old, new);
     harness.stream_record(&fixtures::family_delivery(old));
-    assert!(!harness.has(&Request::FamilyDelivery { watch: fixtures::WATCH, record: fixtures::family_read() }));
+    assert!(!harness.has(&Request::FamilyDelivery {
+        watch: fixtures::WATCH,
+        record: fixtures::family_read(),
+        digest: [0; 32]
+    }));
 }
 #[test]
 fn a_stream_end_drops_all_watches_once() {
@@ -946,6 +961,7 @@ fn a_family_watch_past_the_envelope_bound_is_dropped() {
         Event::Open {
             watch: fixtures::WATCH,
             subject: Watchable::Family { scope: c::Scope::Own, window: c::Window { rows: 2, after: None }, record },
+            holds: None,
         },
         &mut h.out,
     );

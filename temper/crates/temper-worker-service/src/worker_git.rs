@@ -121,6 +121,7 @@ pub(crate) fn pick(
         git::Op::Store { remote, account, .. } => (remote.as_ref(), account),
         git::Op::CheckOut { at, account, .. }
         | git::Op::Contents { at, account, .. }
+        | git::Op::ProjectHead { at, account, .. }
         | git::Op::Merge { at, account, .. }
         | git::Op::Replay { at, account, .. }
         | git::Op::Fetch { at, account, .. }
@@ -129,7 +130,7 @@ pub(crate) fn pick(
         | git::Op::Push { at, account, .. }
         | git::Op::PushLeased { at, account, .. } => (at.repository.as_ref(), account),
         git::Op::Commit { at, snapshot: Some(snapshot), .. } => (at.repository.as_ref(), &snapshot.account),
-        git::Op::Commit { snapshot: None, .. } | git::Op::ProjectHead { .. } => {
+        git::Op::Commit { snapshot: None, .. } => {
             return Ok(Some(component::Identity {
                 token: skein_lib::Secret::new(Box::default()),
                 login: login.clone(),

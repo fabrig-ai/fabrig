@@ -86,7 +86,7 @@ fn a_refused_or_ended_watch_is_no_rows() {
         let mut watch = None;
         for request in &out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch: token, subject: found } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch: token, subject: found, .. } },
             } = request
                 && found == &subject
             {
@@ -100,7 +100,9 @@ fn a_refused_or_ended_watch_is_no_rows() {
                 &mut root,
                 &env,
                 Event::Client {
-                    event: jig_client::Event::Up { up: Up::FamilyDelivered { watch, record: record.clone() } },
+                    event: jig_client::Event::Up {
+                        up: Up::FamilyDelivered { watch, record: record.clone(), digest: [0; 32] },
+                    },
                 },
                 &mut Queue::uncapped(),
             );
@@ -116,7 +118,9 @@ fn a_refused_or_ended_watch_is_no_rows() {
         crate::step(
             &mut root,
             &env,
-            Event::Client { event: jig_client::Event::Up { up: Up::FamilyDelivered { watch, record } } },
+            Event::Client {
+                event: jig_client::Event::Up { up: Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+            },
             &mut Queue::uncapped(),
         );
         assert!(

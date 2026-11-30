@@ -60,7 +60,7 @@ pub fn opened() -> Fixture {
 
     while let Some(request) = emitted.pop() {
         if let jig_client::UnlinkedRequest::Down {
-            down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Task { .. }) },
+            down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Task { .. }), .. },
         } = request
         {
             watch = Some(token);

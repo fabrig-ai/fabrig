@@ -79,7 +79,7 @@ fn proposal_inbox(world: &mut World) -> documents::Inbox {
         world.domain.core_mut(),
         &env.limits.core,
         OWNER,
-        &documents::Subject::Inbox { party: OWNER },
+        &documents::Subject::Inbox { party: OWNER, project: None, parts: skein_lib::List::with_capacity(0) },
         &documents::Window { rows: 32, after: None },
         env.wall,
     )
@@ -100,6 +100,26 @@ fn assert_proposal_projects(world: &mut World, signed: u64, proposer: people::Pr
     assert_eq!(row.projects.as_slice(), projects);
     assert_eq!(inbox.needs.len(), 1);
     assert_eq!(inbox.cached_needs, 1);
+    for &project in projects {
+        let env = world.env();
+        let documents::Document::Inbox(project_inbox) = documents::make(
+            world.domain.core_mut(),
+            &env.limits.core,
+            OWNER,
+            &documents::Subject::Inbox {
+                party: OWNER,
+                project: Some(project),
+                parts: skein_lib::List::with_capacity(0),
+            },
+            &documents::Window { rows: 1, after: None },
+            env.wall,
+        )
+        .expect("visible project inbox") else {
+            panic!("project inbox")
+        };
+        assert_eq!(project_inbox.cached_needs, 1);
+        assert_eq!(project_inbox.needs.get(0), Some(row));
+    }
     for project in [None, Some(0), Some(1), Some(2), Some(3)] {
         let filter = reads::Filter { project, goal: None };
         let reads::Answer::Page(page) =

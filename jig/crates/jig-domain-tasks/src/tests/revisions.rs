@@ -1202,7 +1202,7 @@ fn a_task_records_the_newest_revision_whatever_its_parents() {
     step_task.funder = Funder::Task(2);
     let decision = crate::ProcedureDecision {
         batch: Box::new([step_task]),
-        ..crate::ProcedureDecision::new(crate::ProcedureEnd::Wait)
+        ..crate::ProcedureDecision::new(crate::StepEnd::Wait)
     };
     let out = h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 2, step: 1, read: None, decision });
     assert!(

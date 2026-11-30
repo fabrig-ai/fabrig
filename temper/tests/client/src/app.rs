@@ -449,7 +449,11 @@ impl App for Temper {
                     ..
                 }
                 | jig_client::Up::Watched {
-                    event: jig_client::contract::WatchEvent::Delivered(jig_client::contract::Delivery::Task(task)),
+                    event:
+                        jig_client::contract::WatchEvent::Document {
+                            value: jig_client::contract::Delivery::Task(task), ..
+                        }
+                        | jig_client::contract::WatchEvent::Delivered(jig_client::contract::Delivery::Task(task)),
                     ..
                 } = up
                     && let Some(hold) = &task.hold

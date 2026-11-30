@@ -1,0 +1,46 @@
+== temper == Live
+demo:
+  [1] temper
+  [2] demo · no repository (pressed)
+  New project:
+    [3] New project: (empty) (enter sends)
+    [4] Create
+  [5] How work runs for demo
+  [6] Deployment
+  [7] Home
+  [8] Needs you
+  [9] Work (current)
+  [10] How work runs
+  New draft or change:
+    [11] Draft
+      A design session that ends in a goal, best had in the terminal.
+    [12] Change
+      Ask for one change.
+  [13] Away
+  [14] Deployment
+  * Pat
+demo · Work
+Everything on demo, in the words of the agent doing it. A goal opens to its tasks and changes; a chat that started work sits with what it started; a draft waits for its goal.
+Work's filters:
+  [15] All
+  [16] Goals (current)
+  [17] Waits
+A goal turns a request or a draft into landed work, its own way: chat.
+Start a goal:
+  ## Start a goal
+  [18] Request: (empty)
+  [19] Draft: (empty)
+  [20] Name: (empty)
+  How it runs:
+    ### How it runs
+    [21] (*) Chat
+     demo’s default.
+    [22] The project’s ways of working
+  When it needs you:
+    ### When it needs you
+    [23] (*) As the project says
+    Decides what the project’s settings let agents decide, Away included, and tells you; asks you the rest.
+    [24] ( ) Always ask
+    Asks you every question it can’t answer from the plan, even while you’re away.
+  [25] Cancel
+  [-] Start goal (disabled)

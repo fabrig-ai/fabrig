@@ -22,7 +22,7 @@ const ANSWER: &[u8] = b"Use the design.";
 const HELD_AT: Wall = Wall::from_nanos(951_827_696_999_999_999); // 2000-02-29T12:34:56Z
 
 fn step(state: &Relay, ended: bool, left: u32, bound: u32, took_answer: bool) -> Relayed {
-    relay(state, GOAL, ended, Room { left, batch: 2 }, bound, HELD_AT, took_answer)
+    relay(state, crate::Subject::Goal(GOAL), ended, Room { left, batch: 2 }, bound, HELD_AT, took_answer)
 }
 
 fn tell(state: &mut Relay, from: u64, number: u64, form: Form, words: &[u8]) -> bool {
@@ -287,13 +287,15 @@ fn a_held_answer_and_its_delivery_notice_wait_for_two_slots() {
     assert!(notice.words.len() <= 256);
     assert!(held.more);
 
-    let waiting = relay(&held.relay, GOAL, false, Room { left: 1, batch: 2 }, BOUND, Wall::EPOCH, false);
+    let waiting =
+        relay(&held.relay, crate::Subject::Goal(GOAL), false, Room { left: 1, batch: 2 }, BOUND, Wall::EPOCH, false);
     assert!(waiting.messages.is_empty(), "one slot sends neither the answer nor its delivery notice");
     assert!(waiting.notice.is_none());
     assert_eq!(waiting.relay, held.relay);
     assert!(waiting.more);
 
-    let delivered = relay(&waiting.relay, GOAL, false, Room { left: 2, batch: 2 }, BOUND, Wall::EPOCH, false);
+    let delivered =
+        relay(&waiting.relay, crate::Subject::Goal(GOAL), false, Room { left: 2, batch: 2 }, BOUND, Wall::EPOCH, false);
     assert!(delivered.notice.is_none());
     assert_eq!(
         delivered.messages.as_ref(),

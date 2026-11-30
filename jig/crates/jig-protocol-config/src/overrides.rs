@@ -565,6 +565,8 @@ fn set_documents(
         roles: _,
         rows,
         text_bytes,
+        card_bytes,
+        inbox_bytes,
         chips,
         lines,
         versions,
@@ -577,6 +579,8 @@ fn set_documents(
     match name {
         b"rows" => *rows = count(value)?,
         b"text_bytes" => *text_bytes = count(value)?,
+        b"card_bytes" => *card_bytes = value,
+        b"inbox_bytes" => *inbox_bytes = value,
         b"chips" => *chips = count(value)?,
         b"lines" => *lines = count(value)?,
         b"versions.minimum" => *minimum = count(value)?,

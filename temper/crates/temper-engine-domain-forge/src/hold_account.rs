@@ -434,3 +434,18 @@ fn waiting(words: &mut List<u8>, state: &change::State, row: &forge::ChangeRow) 
         change::State::Held { was, .. } => waiting(words, was, row),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{change, replay};
+
+    #[test]
+    fn a_replayed_rejection_keeps_the_account_without_old_replay_lines() {
+        let judgement = change::Replay::Rejected { head: [0xab; 32] };
+        let prior = b"not measured again: its rejection at 000000000000 stood.\n\nThe original account.";
+        assert_eq!(
+            replay(judgement, b"Fallback account.", prior).as_ref(),
+            b"not measured again: its rejection at abababababab stands; it goes on once the person answers their gate again.\n\nThe original account."
+        );
+    }
+}

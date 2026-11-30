@@ -186,6 +186,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::ClosedChats => unreachable!("chat acts routed to chats"),
         Act::OpenStart { .. }
         | Act::OpenLanded { .. }
+        | Act::StartRequest { .. }
         | Act::StartDraft { .. }
         | Act::StartName { .. }
         | Act::StartWay { .. }

@@ -139,7 +139,7 @@ fn a_procedure_step_proposing_what_nobody_may_accept_is_refused() {
     let Some(Work::Event(Event::Tasks(tasks::Event::Procedure {
         task: 1,
         step: 1,
-        decision: tasks::ProcedureDecision { end: tasks::ProcedureEnd::Wait, .. },
+        decision: tasks::ProcedureDecision { end: StepEnd::Wait, .. },
         ..
     }))) = work.pop()
     else {

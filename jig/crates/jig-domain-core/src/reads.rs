@@ -188,7 +188,7 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         Read::Result { task } => Some(Subject::Result { task: *task }),
         Read::Project { project } => Some(Subject::Project { project: *project }),
         Read::Deployment => Some(Subject::Deployment),
-        Read::Inbox { .. } => Some(Subject::Inbox { party }),
+        Read::Inbox { .. } => Some(Subject::Inbox { party, project: None, parts: List::with_capacity(0) }),
         Read::Tasks { query, .. } => Some(Subject::Query { query: query.clone() }),
         Read::RelatedTaskText { .. }
         | Read::Recall { .. }
@@ -677,14 +677,19 @@ fn start_jig(
         && let Some(subject) = subject(&read, party)
     {
         let window = Window { rows: env.limits.documents.rows, after: after_live };
-        match documents::make_with_clock(
-            core,
-            &env.limits,
-            party,
-            &subject,
-            &window,
-            DocumentClock { now: env.now, wall: env.wall },
-        ) {
+        let document = if let Subject::Inbox { .. } = subject {
+            documents::inbox_read(core, &env.limits, party, &window)
+        } else {
+            documents::make_with_clock(
+                core,
+                &env.limits,
+                party,
+                &subject,
+                &window,
+                DocumentClock { now: env.now, wall: env.wall },
+            )
+        };
+        match document {
             Ok(document) => {
                 if !rows::needs_store(&read, &document) {
                     let answer = rows::live_page(core, &env.limits, party, &read, document);

@@ -69,7 +69,7 @@ fn deliver_forges(host: &mut Host, forges: &temper_client_protocol_wire::v1::For
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. } },
+                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. }, .. },
                     },
             } => Some(*watch),
             Request::Client { .. }
@@ -95,6 +95,7 @@ fn deliver_forges(host: &mut Host, forges: &temper_client_protocol_wire::v1::For
                 version: temper_client_protocol_wire::CLIENT_VERSION,
                 bytes: temper_client_protocol_wire::forges(forges),
             },
+            digest: [0; 32],
         },
     });
 }
@@ -446,6 +447,7 @@ fn the_first_task_activity_answer_survives_transport_sign_in() {
         &w::StreamEvent::Delivery(w::Delivery {
             watch,
             document: owned(document.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+            digest: [0; 32],
         }),
     );
     let event =
@@ -465,6 +467,7 @@ fn the_first_task_activity_answer_survives_transport_sign_in() {
         &w::StreamEvent::Delivery(w::Delivery {
             watch: me,
             document: owned(document.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+            digest: [0; 32],
         }),
     );
     build(&mut host);
@@ -512,9 +515,8 @@ fn the_patch_queue_is_reserved_once_at_start() {
 
 #[test]
 fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
+    use skein_ui_fixtures::{HOW_HELLO_WORKS, HOW_HELLO_WORKS_640_SVG};
     use temper_client_view::paths::{self, Mark, Stop};
-    const CASE: &[u8] = include_bytes!("../../../../skein/docs/design/draft/diagrams/how-hello-works.md");
-    const SVG: &str = include_str!("../../../../skein/docs/design/draft/diagrams/how-hello-works.640.svg");
     const FALLBACK: &str = "Design draft, you write it; then Goal, you start it; then Checked changes, CI and a review; then main, the merge queue.";
     let stops = [
         Stop { mark: Mark::Person, words: b"you ask", needed: false, over: b"" },
@@ -535,7 +537,7 @@ fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
         builder.open(Role::Page);
         builder.open(Role::Main);
         if flow {
-            skein_ui::markdown::read(CASE, 1, &mut builder);
+            skein_ui::markdown::read(HOW_HELLO_WORKS, 1, &mut builder);
         } else {
             paths::path(&mut builder, b"The way a change goes", &stops, None).expect("bounded path");
         }
@@ -559,7 +561,10 @@ fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
             assert_eq!(html.contains("data-drawn="), !flow || width == 640);
             if flow {
                 if width == 640 {
-                    assert!(html.contains(SVG.strip_suffix('\n').expect("case's final newline")), "{html}");
+                    assert!(
+                        html.contains(HOW_HELLO_WORKS_640_SVG.strip_suffix('\n').expect("case's final newline")),
+                        "{html}"
+                    );
                 }
                 assert!(html.contains(FALLBACK), "flow fallback at width {width}: {html}");
             } else {
@@ -660,6 +665,12 @@ fn the_small_window_setting_names_a_valid_narrower_window() {
     assert_eq!(client.client.domain.long_text, 32_768);
     assert_eq!(client.client.domain.turn_text, 32_768);
     assert!(limits::valid(&client));
+}
+
+#[test]
+fn the_client_holds_a_standard_inbox() {
+    let inbox_bytes = jig_protocol_config::stock().core.documents.inbox_bytes;
+    assert!(limits::client().client.domain.document_bytes >= inbox_bytes);
 }
 
 #[test]
@@ -866,6 +877,7 @@ fn playground_me(client: &jig_client::DomainLimits) -> w::Me {
     }
     let project = w::MeProject {
         left_out: 0,
+        members: 0,
         project: PLAYGROUND_PROJECT,
         name: jig_client_test_records::wire_text(PLAYGROUND_NAME),
         role: w::HeldRole::Owner,
@@ -951,6 +963,7 @@ fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
     let delivered = w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: owned(document.encode(&w::CEILINGS).expect("chat list")),
+        digest: [0; 32],
     });
     fresh_chats_report(&mut host, Report::Heard(Heard::Piece { bytes: stream_bytes(&delivered) }), true);
     assert!(

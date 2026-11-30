@@ -4,6 +4,8 @@ use std::fmt::Write as _;
 use skein_llm::{Cap, Declared, Endpoint, Error, Limits, Provider, Rule, Violation, client};
 use skein_llm_world::{TINY_DECL, World, call, limits_for};
 
+use super::archives::read_capture;
+
 #[test]
 fn declared_quantities_price_the_retained_event_and_leave_transport_to_the_owner() {
     let derived = Limits::derive(&TINY_DECL).expect("declaration");
@@ -64,15 +66,8 @@ fn only_the_messages_endpoint_requires_a_nonzero_native_output_cap() {
     );
 }
 
-fn capture(scenario: &str, file: &str) -> Vec<u8> {
-    std::fs::read(
-        skein_scratch::paths::package().join("../../crates/skein-llm/src/anthropic/fixtures").join(scenario).join(file),
-    )
-    .expect("historical capture")
-}
-
 fn captured_head(scenario: &str) -> (Vec<u8>, u32) {
-    let source = capture(scenario, "response.headers");
+    let source = read_capture(scenario, "response.headers");
     // Admission for the inert fixture wrapper, independent of client limits.
     let parsed = skein_llm::Json::from_bytes(
         &source,
@@ -118,7 +113,7 @@ fn archived_heads_fit_with_headroom_and_complete_with_derived_limits() {
             let (mut wire, fields) = captured_head(scenario);
             maximum = maximum.max(u32::try_from(wire.len()).expect("capture length"));
             maximum_fields = maximum_fields.max(fields);
-            wire.extend_from_slice(&capture(scenario, "response.sse"));
+            wire.extend_from_slice(&read_capture(scenario, "response.sse"));
             let mut input = call(1);
             input.endpoint = Endpoint::anthropic();
             input.credential = Some(skein_llm::Credential::key(b"archive-test".as_slice().into()));

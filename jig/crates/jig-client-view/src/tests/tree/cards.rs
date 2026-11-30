@@ -63,6 +63,7 @@ pub(in crate::tests) fn document() -> Me {
         2,
         [MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             models: List::with_capacity(0),

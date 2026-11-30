@@ -1,6 +1,6 @@
 [package]
 name = "skein-tls-kit"
-description = "The TLS world's certificates, in-memory server, byte driver and step meter, over tests/tls/fixtures"
+description = "The TLS world's certificates, in-memory server, byte driver and step meter, over skein-tls-fixtures"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+skein-tls-fixtures.workspace = true
 skein-heap.workspace = true
 skein-lib.workspace = true
 skein-tls.workspace = true

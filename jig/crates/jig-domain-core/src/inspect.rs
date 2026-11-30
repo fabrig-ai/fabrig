@@ -5,6 +5,12 @@ use jig_domain_tasks::New;
 use skein_lib::{Map, ReplyTo, Time, Token, Wall};
 
 impl Core {
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn inspection_read_loads(&self) -> u32 {
+        self.loads.reads()
+    }
+
     /// For the inspection adapter: timers held for the next start (domain/testing-fakes.md, 1.1).
     #[must_use]
     pub fn inspection_timer_withheld(&self, timer: Timer) -> bool {
@@ -14,13 +20,19 @@ impl Core {
     /// The armed core bound of a task, separate from the tasks child's clocks.
     #[must_use]
     pub fn inspection_wait_bound(&self, task: u64) -> Option<Time> {
-        self.wait_alarms.at(task)
+        self.wait_alarms.at(task, self.run_now, self.run_wall)
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn inspection_now(&self) -> Time {
         self.run_now
+    }
+
+    /// The bound alarm has decided a hold and awaits the run's end (domain/testing-fakes.md, 1.1).
+    #[must_use]
+    pub fn inspection_wait_hold_pending(&self, task: u64) -> bool {
+        self.wait_alarms.hold_pending(task)
     }
 
     /// The wall time sampled by the core when it last stepped.

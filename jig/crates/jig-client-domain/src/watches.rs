@@ -1,17 +1,31 @@
 //! One engine watch per subject, held through its closing terminal.
 use crate::{
     Domain, Latest, Limits, Request, State, Told, Up, Watchable, Why,
-    contract::{WatchEnd, WatchEvent},
+    contract::{Delivery, Inbox, PartFailure, RowPart, Tasks, WatchEnd, WatchEvent},
     domain::tell,
 };
 use alloc::boxed::Box;
-use skein_lib::{Duration, Env, Queue, Time, Token, length::len_u64};
+use skein_lib::{Duration, Env, Map, Queue, Time, Token, length::len_u64};
+
+#[derive(Clone, Debug)]
+pub(crate) struct Held {
+    pub value: Latest,
+    pub digest: Option<[u8; 32]>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Previous {
+    pub subject: Watchable,
+    pub held: Box<Held>,
+}
+
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "busy records the last refusal independently of lifecycle")]
 pub(crate) struct Watch {
     pub subject: Watchable,
     pub name: Option<Token>,
-    pub latest: Option<Latest>,
+    // Allocate the document and its digest only once the watch holds them.
+    pub latest: Option<Box<Held>>,
     pub state: State,
     pub closing: bool,
     pub answered: bool,
@@ -20,6 +34,17 @@ pub(crate) struct Watch {
     pub until: Option<Time>,
     pub span: Option<Duration>,
 }
+impl Watch {
+    pub(crate) fn latest(&self) -> Option<&Latest> {
+        Some(&self.latest.as_ref()?.value)
+    }
+
+    pub(crate) fn previous(&self) -> Option<Previous> {
+        let held = self.latest.clone()?;
+        Some(Previous { held, subject: self.subject.clone() })
+    }
+}
+
 impl Domain {
     pub(crate) fn up(&mut self, env: &Env<Limits>, up: Up, out: &mut Queue<Request>) {
         let name = match &up {
@@ -60,14 +85,25 @@ impl Domain {
             Up::Watched { event, .. } => match event {
                 WatchEvent::Delivered(value) => {
                     self.opened(id, name, out);
-                    self.deliver(env, id, Latest::Jig(value), out);
+                    self.deliver(env, id, Latest::Jig(value), None, out);
+                }
+                WatchEvent::Document { value, digest } => {
+                    self.opened(id, name, out);
+                    self.deliver(env, id, Latest::Jig(value), Some(digest), out);
+                }
+                WatchEvent::Unchanged => {
+                    self.opened(id, name, out);
+                    let watch = self.watches.get(&id).expect("unchanged watch");
+                    if !watch.closing && watch.latest.is_some() {
+                        self.live(id, false, out);
+                    }
                 }
                 WatchEvent::Opened => self.opened(id, name, out),
                 WatchEvent::Alive | WatchEvent::Behind => {}
             },
-            Up::FamilyDelivered { record, .. } => {
+            Up::FamilyDelivered { record, digest, .. } => {
                 self.opened(id, name, out);
-                self.deliver(env, id, Latest::Family(record), out);
+                self.deliver(env, id, Latest::Family(record), Some(digest), out);
             }
             Up::WatchEnded { end, .. } => self.ended(env, id, end, out),
         }
@@ -90,7 +126,14 @@ impl Domain {
             }
         }
     }
-    fn deliver(&mut self, env: &Env<Limits>, id: u64, latest: Latest, out: &mut Queue<Request>) {
+    fn deliver(
+        &mut self,
+        env: &Env<Limits>,
+        id: u64,
+        latest: Latest,
+        digest: Option<[u8; 32]>,
+        out: &mut Queue<Request>,
+    ) {
         if let Latest::Family(record) = &latest
             && len_u64(record.bytes.len()) > env.limits.document_bytes
         {
@@ -102,24 +145,39 @@ impl Domain {
             return;
         }
         let (latest, streamed) = match latest {
-            Latest::Jig(crate::contract::Delivery::Run(value)) => {
+            Latest::Jig(Delivery::Run(value)) => {
                 let Some(text) = crate::text::merge(w, *value, env.limits.turn_bytes) else {
                     return;
                 };
-                (Latest::Jig(crate::contract::Delivery::Run(Box::new(text))), true)
+                (Latest::Jig(Delivery::Run(Box::new(text))), true)
             }
-            Latest::Jig(crate::contract::Delivery::RunState(mut state)) => {
+            Latest::Jig(Delivery::RunState(mut state)) => {
                 if let Some(value) = state.writing.take() {
                     let Some(text) = crate::text::merge(w, value, env.limits.turn_bytes) else {
                         return;
                     };
                     state.writing = Some(text);
                 }
-                (Latest::Jig(crate::contract::Delivery::RunState(state)), true)
+                (Latest::Jig(Delivery::RunState(state)), true)
+            }
+            Latest::Jig(Delivery::Tasks(mut tasks)) => {
+                keep_parts(&mut tasks, w.latest.take());
+                (Latest::Jig(Delivery::Tasks(tasks)), false)
+            }
+            Latest::Jig(Delivery::Inbox(mut inbox)) => {
+                keep_need_parts(&mut inbox, w.latest.take());
+                (Latest::Jig(Delivery::Inbox(inbox)), false)
             }
             latest @ (Latest::Jig(_) | Latest::Family(_)) => (latest, false),
         };
-        w.latest = Some(latest);
+        match &mut w.latest {
+            Some(held) => **held = Held { value: latest, digest },
+            None => w.latest = Some(Box::new(Held { value: latest, digest })),
+        }
+        self.live(id, streamed, out);
+    }
+    fn live(&mut self, id: u64, streamed: bool, out: &mut Queue<Request>) {
+        let w = self.watches.get_mut(&id).expect("live watch");
         w.state = State::Live;
         w.span = None;
         let own = w.own;
@@ -149,7 +207,7 @@ impl Domain {
             let held = self.handles.get_mut(&handle).expect("selected handle exists");
             held.state = State::Ended;
             held.watch = None;
-            held.previous = self.watches.get(&id).expect("refused watch").latest.clone().or(held.previous.take());
+            held.terminal(self.watches.get(&id).expect("refused watch").previous());
             tell(out, Told::Ended { handle, why });
         }
         self.scratch.clear();
@@ -230,8 +288,7 @@ impl Domain {
                 Some(why) => {
                     held.state = State::Ended;
                     held.watch = None;
-                    held.previous =
-                        self.watches.get(&id).expect("ending watch").latest.clone().or(held.previous.take());
+                    held.terminal(self.watches.get(&id).expect("ending watch").previous());
                     tell(out, Told::Ended { handle, why });
                 }
             }
@@ -240,5 +297,51 @@ impl Domain {
         if why.is_some() && !keep {
             self.watches.remove(&id);
         }
+    }
+}
+
+fn keep_parts(tasks: &mut Tasks, held: Option<Box<Held>>) {
+    let Some(held) = held else { return };
+    let Latest::Jig(Delivery::Tasks(previous)) = held.value else { return };
+    let mut parts = Map::with_capacity(previous.rows.len());
+    for row in previous.rows.into_boxed() {
+        if !row.parts.is_empty() {
+            parts.insert(row.chip.task, row.parts).expect("one entry for each held row");
+        }
+    }
+    // Both documents have the same query, including the order of its part kinds.
+    for row in tasks.rows.iter_mut() {
+        let Some(held) = parts.remove(&row.chip.task) else { continue };
+        keep_busy(&mut row.parts, held);
+    }
+}
+
+fn keep_need_parts(inbox: &mut Inbox, held: Option<Box<Held>>) {
+    let Some(held) = held else { return };
+    let Latest::Jig(Delivery::Inbox(previous)) = held.value else { return };
+    let mut parts = Map::with_capacity(previous.needs.len());
+    for row in previous.needs.into_boxed() {
+        if !row.parts.is_empty() {
+            parts.insert(row.cursor, row.parts).expect("one entry per held need");
+        }
+    }
+    for row in inbox.needs.iter_mut() {
+        let Some(held) = parts.remove(&row.cursor) else { continue };
+        keep_busy(&mut row.parts, held);
+    }
+}
+
+fn keep_busy(parts: &mut skein_lib::List<RowPart>, held: skein_lib::List<RowPart>) {
+    for (part, previous) in parts.iter_mut().zip(held.into_boxed()) {
+        if busy(part) && !busy(&previous) {
+            *part = previous;
+        }
+    }
+}
+
+fn busy(part: &RowPart) -> bool {
+    match part {
+        RowPart::Failed(why) => *why == PartFailure::Busy,
+        RowPart::Value(_) | RowPart::NotServed(_) | RowPart::Unknown | RowPart::Nothing => false,
     }
 }

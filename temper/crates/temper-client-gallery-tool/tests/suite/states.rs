@@ -1850,7 +1850,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-away",
-        heading: "57 changes landed. Four things were decided for you.",
+        heading: "57 pieces of work landed. Four things were decided for you.",
         parts: &[
             Part::Named { role: Role::Region, name: "Decided for you · 4" },
             Part::Named { role: Role::Button, name: "Limits" },
@@ -1858,7 +1858,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-away-quiet",
-        heading: "57 changes landed. One thing needs you.",
+        heading: "57 pieces of work landed. One thing needs you.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "While you were away · Mon 23:10 to now" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Still needs you · 1" },
@@ -1867,7 +1867,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-away-overturned",
-        heading: "57 changes landed. Four things were decided for you.",
+        heading: "57 pieces of work landed. Four things were decided for you.",
         parts: &[
             Part::Named { role: Role::Region, name: "Decided for you · 4" },
             Part::Named { role: Role::Button, name: "Overturn" },
@@ -1875,7 +1875,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-away-one",
-        heading: "57 changes landed. One thing was decided for you.",
+        heading: "57 pieces of work landed. One thing was decided for you.",
         parts: &[
             Part::Named { role: Role::Region, name: "Decided for you · 1" },
             Part::Named { role: Role::Button, name: "Limits" },
@@ -1884,7 +1884,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-away-off",
-        heading: "41 changes landed. Three things need you.",
+        heading: "41 pieces of work landed. Three things need you.",
         parts: &[
             Part::Named { role: Role::Button, name: "Away: off" },
             Part::Text { text: "Away is off: questions wait for you again." },
@@ -1892,7 +1892,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-away-on",
-        heading: "41 changes landed. Three things need you.",
+        heading: "41 pieces of work landed. Three things need you.",
         parts: &[
             Part::Named { role: Role::Button, name: "Away until 08:00" },
             Part::Text { text: "Away until 08:00: agents decide within Hello’s limits." },
@@ -2590,7 +2590,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "all-home",
-        heading: "31 changes landed across three projects. Two things need you.",
+        heading: "31 pieces of work landed across three projects. Two things need you.",
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
@@ -2613,7 +2613,7 @@ static HOLDS: [Holds; samples::N] = [
                 role: Role::Paragraph,
                 name: "Each project's brief, its first line · the newest, vsr's, by the status agent at 07:52",
             },
-            Part::Named { role: Role::Heading { level: 1 }, name: "31 changes landed. Two things need you." },
+            Part::Named { role: Role::Heading { level: 1 }, name: "31 pieces of work landed. Two things need you." },
             Part::Text { text: "The status agent, 07:52" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 2" },
             Part::HomeCards { primary: &["Only once caught up", "Release"], projects: &["vsr", "vsr-rs"] },
@@ -2657,7 +2657,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "all-home-nothing-new",
-        heading: "The last change landed 10 hours ago. Nothing needs you.",
+        heading: "The last piece of work landed 10 hours ago. Nothing needs you.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Sunday, 08:04 · you last looked 9 hours ago" },
             Part::NoStyle { style: temper_client_view::look::HOME_LEDE },
@@ -2670,7 +2670,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "all-home-one-project",
-        heading: "12 changes landed in vsr. One thing needs you.",
+        heading: "12 pieces of work landed in vsr. One thing needs you.",
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
@@ -2684,7 +2684,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "all-home-away",
-        heading: "31 changes landed across three projects. Two things need you.",
+        heading: "31 pieces of work landed across three projects. Two things need you.",
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
@@ -2696,7 +2696,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "all-home-away-on",
-        heading: "31 changes landed across three projects. Two things need you.",
+        heading: "31 pieces of work landed across three projects. Two things need you.",
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
@@ -2708,7 +2708,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-all-home",
-        heading: "31 changes landed across three projects. Two things need you.",
+        heading: "31 pieces of work landed across three projects. Two things need you.",
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
@@ -2795,7 +2795,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-last-landed",
-        heading: "The last change landed 6 minutes ago. Nothing needs you.",
+        heading: "The last piece of work landed 6 minutes ago. Nothing needs you.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Thursday, 21:19 · you last looked 9 hours ago" },
             Part::Text { text: "main last moved 6 min ago" },
@@ -2804,7 +2804,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-computed",
-        heading: "2 changes landed since you last looked. Nothing needs you.",
+        heading: "Two pieces of work landed since you last looked. Nothing needs you.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Thursday, 21:19 · you last looked 9 hours ago" },
             Part::Text { text: "3 queued" },
@@ -2814,7 +2814,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-last-looked-none",
-        heading: "2 changes landed since you last looked. Nothing needs you.",
+        heading: "Two pieces of work landed since you last looked. Nothing needs you.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Thursday, 21:19" },
             Part::Text { text: "3 queued" },
@@ -2828,7 +2828,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-landing-red",
-        heading: "2 changes landed since you last looked. Nothing needs you.",
+        heading: "Two pieces of work landed since you last looked. Nothing needs you.",
         parts: &[
             Part::Text { text: "main last moved 1 h ago" },
             Part::Text { text: "nothing queued" },

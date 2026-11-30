@@ -16,6 +16,11 @@ receives `Inherited.roots`, pairing these names with fresh child-owned
 `Fd`s, beside its pipes and signal source. It must copy any names it keeps
 inside its construction call, so per-process memory remains accounted.
 
+In a real world, `require_hosted` refuses spawns without a hosted factory
+unless the world names the exact program bytes with `allow_native`. A hosted
+factory still takes precedence. Only the host that owns a child handle can
+wait on it or signal it, whether the child is hosted or native.
+
 A simulated scenario implements `Machine::open_root(path)` to issue a fresh
 directory `Handle` in its filesystem namespace and `Machine::close_root` to
 roll back a partially successful startup. Normal child closes go through the

@@ -3,6 +3,12 @@
 2026-11-30. Where the tree's code lags or departs from [testing-fakes.md](testing-fakes.md).
 
 - **Not yet:**
+  1.1: `jig_inspect::check_outcomes` and `Taking`, the judge of one
+  task's records past their bound. [in flight: change 24527]
+  1.1, 1.2: `jig_inspect::records` judges every live task's outcomes in
+  its walk, so every world over jig's core does at its quiet points; the
+  timer loop's case. [in flight: change 24529]
+- **Not yet:**
   1: the core kit's `World` keeps one commit per run, rehearsed in
   `World::finish`, and its rehearsal pays for its store and start alone.
   [in flight: change 13093]

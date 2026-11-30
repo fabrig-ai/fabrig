@@ -131,7 +131,7 @@
       ]
     },
     {
-      "cue": "farewell-line\n\nImplement this draft.",
+      "cue": "farewell-line\nDraft: docs/design/draft/farewell-line.md",
       "turns": [
         {
           "lines": [

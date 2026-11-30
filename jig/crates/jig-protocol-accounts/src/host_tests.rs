@@ -133,7 +133,7 @@ fn a_restored_secret_of_the_wrong_kind_is_reported() {
 #[test]
 fn a_tls_provider_with_empty_trust_bounds_is_refused() {
     let config = fixtures::sign_in_engine();
-    let roots = [bytes::copy_of(skein_tls_kit::pki::ROOT)];
+    let roots = [bytes::copy_of(skein_tls_fixtures::ROOT)];
     let (trust, _) = skein_tls::Config::from_der(&roots, &[]).expect("test root");
     let server_name = skein_tls::Name::new("issuer.test").unwrap();
     for (bounds, expected) in [
