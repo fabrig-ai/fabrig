@@ -3,7 +3,8 @@
 Provisional, 2026-11-28, revised 2026-11-29, from `../draft/ways-temper-dir.md`, sections 1,
 6 and 8 (`../draft/ways.execution.md`, W2), and `../draft/one-door.md`,
 7 (`../draft/one-door.execution.md`, C1), and revised 2026-11-30 from
-the draft temper-dir-settings, for its plan's goal S1, for `ci.toml`. What temper reads of a
+`../draft/temper-dir-settings.md`, sections 3, 4.1, 6 and 8
+(`../draft/temper-dir-settings.execution.md`, S1), for `ci.toml`. What temper reads of a
 repository's `.temper/` and the one judgement it makes of it: its
 entries, each file's form and format, names, links and home. The forge
 makes it of the files it reads at one commit, both for the project's

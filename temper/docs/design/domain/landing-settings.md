@@ -156,8 +156,8 @@ kinds 4 and 5 does (`../draft/config.execution.md`, N5).
 
 ### 1.4 Held by a repository's file
 
-From the draft temper-dir-settings, for its plan's goal S1: a
-repository whose
+From `../draft/temper-dir-settings.md`, sections 3.2, 3.3 and 4.1
+(`../draft/temper-dir-settings.execution.md`, S1): a repository whose
 own `.temper/ci.toml` holds its gates and tiers (`../protocol/ci-file.md`)
 runs by the file alone, while kinds 4 and 5 stay.
 

@@ -5,7 +5,8 @@ Provisional, 2026-11-28, from `../../draft/ways-temper-dir.md`, sections
 the home repository's `.temper/` at its landing branch's tip and keeps
 it as the project's repository revision, how it checks `.temper/`
 before a change lands, and the owners' sign-off. Revised 2026-11-30
-from the draft temper-dir-settings, for its plan's goal S1: each of a
+from `../../draft/temper-dir-settings.md`, sections 3.1, 3.4 and 6
+(`../../draft/temper-dir-settings.execution.md`, S1): each of a
 project's writable repositories' own revision, which keeps its
 `.temper/ci.toml`, and an owner's approval of every change of that
 file. What is read of the files, and the judgement made of them, is

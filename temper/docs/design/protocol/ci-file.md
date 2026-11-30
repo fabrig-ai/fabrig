@@ -1,7 +1,7 @@
 # `.temper/ci.toml`, a repository's gates and tiers
 
-Provisional, 2026-11-30, from the draft temper-dir-settings, for its plan's
-goal S1. What a repository's `.temper/ci.toml` says: which of its own CI
+Provisional, 2026-11-30, from `../draft/temper-dir-settings.md`, sections
+3, 4.1, 6 and 8 (`../draft/temper-dir-settings.execution.md`, S1). What a repository's `.temper/ci.toml` says: which of its own CI
 workflows temper runs as its test gates and its tiers after landing, how
 it reads their reports, and how often and how long it tries them. Its
 form is read here, and the checks it adds to the judgement of `.temper/`
@@ -179,5 +179,5 @@ the forge's (`../domain/forge/temper-dir.md`, 7).
 
 ## 10. Later
 
-- **`areas.toml`** and the other files of the draft
-  temper-dir-settings, section 4, each its own design.
+- **`areas.toml`** and the other files of
+  `../draft/temper-dir-settings.md`, section 4, each its own design.
