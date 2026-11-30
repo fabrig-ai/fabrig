@@ -160,7 +160,7 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
                         },
                         reply: skein_lib::ReplyTo::new(Token::new(9_900)),
                     },
-                    jig_domain_contract::requests::ApplicationScope::Project(DOCUMENT_PROJECT),
+                    jig_domain_people::ApplicationScope::Project(DOCUMENT_PROJECT),
                     note(DOCUMENT_PROJECT, chat, assignment.attempt, b"Draft", body.clone(), 0),
                 )),
                 carrying: None,
@@ -263,7 +263,7 @@ pub(super) fn action(
                         },
                         reply: skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
                     },
-                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_people::ApplicationScope::Project(1),
                     action,
                 )),
                 carrying: None,
@@ -430,7 +430,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
                     },
                     reply: skein_lib::ReplyTo::new(Token::new(9801)),
                 },
-                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_people::ApplicationScope::Project(1),
                 ops::Op::Create {
                     batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
                         recipe: None,

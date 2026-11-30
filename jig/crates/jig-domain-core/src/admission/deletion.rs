@@ -139,9 +139,39 @@ pub(crate) fn restore_project(core: &mut Core, project: u32, step: people::Delet
     core.deletions.resume = true;
 }
 
+fn may_advance(core: &Core) -> bool {
+    !core.deletions.routing && core.start_phase().is_none() && core.start_failure().is_none()
+}
+
+/// Whether a deletion can take another step without a peer or a timer.
+pub(crate) fn ready(core: &Core) -> bool {
+    if !may_advance(core) {
+        return false;
+    }
+    for (&project, state) in &core.deletions.live {
+        let ready = match state.step {
+            people::DeletionStep::Tasks => {
+                state.compound.is_none()
+                    && core.deletions.walk != Some(project)
+                    && if live_tasks(core, project) {
+                        has_cancellable_root(core, project)
+                    } else {
+                        core.deletions.walk.is_none()
+                    }
+            }
+            people::DeletionStep::Rows => state.notes.is_none() && !core.notes.busy(),
+            people::DeletionStep::Release => core.deletions.resume,
+        };
+        if ready {
+            return true;
+        }
+    }
+    false
+}
+
 /// One bounded cancellation per deletion, or one whole-task walk at a time.
 pub(crate) fn advance(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>) {
-    if core.deletions.routing || core.start_phase().is_some() || core.start_failure().is_some() {
+    if !may_advance(core) {
         return;
     }
     let resume = core.deletions.resume;
@@ -227,6 +257,27 @@ fn live_tasks(core: &Core, project: u32) -> bool {
     false
 }
 
+fn cancellable_root(core: &Core, row: &tasks::TaskRecord) -> bool {
+    if core.tasks.root(row.number) != Some(row.number) || row.grace.is_some() {
+        return false;
+    }
+    match row.phase {
+        tasks::Phase::Ended(_) | tasks::Phase::Closing(_) => false,
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => true,
+    }
+}
+
+fn has_cancellable_root(core: &Core, project: u32) -> bool {
+    for task in core.tasks.view_tasks() {
+        if task.project == project
+            && cancellable_root(core, core.tasks.task(task.number).expect("live task projection"))
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, project: u32) {
     let grace = match core.deletions.live.get(&project).expect("kept deletion").grace {
         Some(grace) => Some(core::cmp::min(grace, env.limits.tasks.grace)),
@@ -238,12 +289,8 @@ fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, project:
             continue;
         }
         let row = core.tasks.task(task.number).expect("live task projection");
-        if core.tasks.root(task.number) != Some(task.number) || row.grace.is_some() {
+        if !cancellable_root(core, row) {
             continue;
-        }
-        match row.phase {
-            tasks::Phase::Ended(_) | tasks::Phase::Closing(_) => continue,
-            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
         }
         let conversation = row.flags.conversation && grace.is_some();
         let group = if conversation {

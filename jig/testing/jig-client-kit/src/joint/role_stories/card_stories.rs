@@ -47,7 +47,7 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
                         },
                         reply: skein_lib::ReplyTo::new(Token::new(9850)),
                     },
-                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_people::ApplicationScope::Project(1),
                     ops::Op::Create {
                         batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
                             recipe: None,

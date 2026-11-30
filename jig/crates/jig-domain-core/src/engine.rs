@@ -290,7 +290,9 @@ pub fn next_deadline(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Op
 #[must_use]
 pub fn idle(engine: &Engine) -> bool {
     let core = &engine.core;
-    !(core.finish_owed() || !core.stopping() && core.fleet.ready_to_resume(!core.settling()))
+    !(core.finish_owed()
+        || !core.stopping()
+            && (core.fleet.ready_to_resume(!core.settling()) || crate::admission::deletion::ready(core)))
 }
 
 /// Append requests from a direct core entrance, keeping every output at its place.

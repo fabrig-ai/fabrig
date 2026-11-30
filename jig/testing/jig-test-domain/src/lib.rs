@@ -332,6 +332,12 @@ impl Event {
     pub fn connector_up(number: u16, up: jig::Up) -> Self {
         Self::Engine(In::Connector(Connector(number), up))
     }
+
+    /// A test connector reports a hold without a resource source.
+    #[must_use]
+    pub fn connector_hold(number: u16, task: u64, why: tasks::Hold) -> Self {
+        Self::connector_up(number, jig::Up::Resources(jig::resources::Up::Hold { task, why, source: None }))
+    }
 }
 
 /// The journal's sizes (`domain/root.md` 4, 10).
