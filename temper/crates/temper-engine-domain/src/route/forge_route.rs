@@ -644,7 +644,7 @@ pub(crate) fn task_holdings(
     holdings
 }
 
-/// The connector cannot read the task's way; give it the parent base with the hold.
+/// The connector cannot read the task's way; resolve its start and base with the hold.
 pub(super) fn hold_goal_at_base(
     domain: &mut Domain,
     env: &Env<Limits>,

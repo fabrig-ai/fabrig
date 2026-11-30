@@ -2563,10 +2563,12 @@ pub struct ChangeDependencies {
     pub pending: Box<[u64]>,
 }
 
-/// The root's interpretation of a held branch's parent destination
-/// (temper/docs/design/protocol/way-file.md, 4.2).
+/// A held branch's making when it does not start at the landing branch's tip
+/// (temper/docs/design/protocol/way-file.md, 4.2 and 4.4).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum GoalBase {
+    /// Start from this commit, with the repository's landing branch as the base.
+    Offered(skein_forge::api::Commit),
     Parent(Name),
     Refused(Box<[u8]>),
 }
@@ -2993,7 +2995,7 @@ pub enum Event {
         resource: Name,
         from: Option<u64>,
     },
-    /// Take a goal branch whose recipe supplies its base rather than the adoption.
+    /// Take a goal branch with a resolved start commit or non-default base.
     HoldGoal {
         entry: u64,
         task: u64,

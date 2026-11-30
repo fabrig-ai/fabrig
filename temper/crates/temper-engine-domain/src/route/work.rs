@@ -291,8 +291,13 @@ pub(super) fn delegate_exit_member(
     person: u64,
     call: &Start,
     repository: &forge::Repository,
-    resolved: Resolved,
+    exit: DelegateExit,
+    offered: skein_forge::api::Commit,
 ) -> Result<Member, Refusal> {
+    let DelegateExit { mut resolved, takes } = exit;
+    if takes.contains(&method::Take::Branch) {
+        pin_branch(&mut resolved.recipes, offered);
+    }
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     // A gathering takes no task parameters; an agent or a change takes the copy's repository.
     let place =
@@ -300,6 +305,35 @@ pub(super) fn delegate_exit_member(
     let mut member = members::fill(domain, wall, Requester::Person(person), place, &resolved.recipes, recipe, call)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
+}
+
+// Only acceptance adds this work parameter. The start's task spec stays unchanged,
+// including the empty task parameters required of a gathering.
+const WORK_START_COMMIT: u32 = 3;
+
+fn pin_branch(recipes: &mut tasks::Recipes, commit: skein_forge::api::Commit) {
+    let mut parameters = List::uncapped();
+    for parameter in ::core::mem::replace(&mut recipes.parameters, Box::new([])) {
+        parameters.push(parameter).expect("the resolved work parameters");
+    }
+    parameters
+        .push(tasks::Parameter::Bytes { name: WORK_START_COMMIT, value: forge::commit_text(&commit) })
+        .expect("one offered start commit");
+    recipes.parameters = parameters.into_boxed();
+}
+
+/// The pin comes from the application's work record, never from a task spec.
+pub(super) fn offered_branch(domain: &Domain, row: &tasks::TaskRecord) -> Option<skein_forge::api::Commit> {
+    if row.work != row.number {
+        return None;
+    }
+    let work = domain.tasks().work(row.number)?;
+    for parameter in &work.parameters {
+        if let tasks::Parameter::Bytes { name: WORK_START_COMMIT, value } = parameter {
+            return forge::routing::catch_up_commit(value);
+        }
+    }
+    None
 }
 
 pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {
@@ -441,7 +475,11 @@ fn moving(
     let values = landing_values(&held.parameters)?;
     let origin = catalog.origin();
     let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None };
-    let resolved = resolution(domain, env, decision, project, &selection, &values)?;
+    let pin = offered_branch(domain, row);
+    let mut resolved = resolution(domain, env, decision, project, &selection, &values)?;
+    if let Some(commit) = pin {
+        pin_branch(&mut resolved.recipes, commit);
+    }
     Ok(Box::new(resolved.recipes))
 }
 

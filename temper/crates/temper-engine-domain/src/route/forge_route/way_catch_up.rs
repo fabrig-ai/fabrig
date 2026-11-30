@@ -101,11 +101,7 @@ fn target(domain: &Domain, env: &Env<Limits>, name: forge::Name) -> Option<Targe
         }
     }
     let repository = Repository { forge: name.forge, repository: name.repository };
-    let parent = match holder.requester {
-        tasks::Party::Task(task) => Some(task),
-        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
-    };
-    let base = work_change::destination(domain, env, parent, domain.forge.repository(repository)?, change.into).ok()?;
+    let base = work_change::held_into(domain, env, holder, domain.forge.repository(repository)?, change.into).ok()?;
     let branch = domain.forge.made_branch(&name, &env.limits.forge)?;
     Some(Target { name, holder: hold.task, repository, branch, base })
 }

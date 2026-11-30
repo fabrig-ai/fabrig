@@ -60,8 +60,7 @@ fn prepare(
     after: Option<u64>,
     exit: work::DelegateExit,
 ) -> Result<(people::Member, Option<skein_forge::api::Commit>), forge::ApplicationOutcome> {
-    let work::DelegateExit { resolved, takes } = exit;
-    let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
+    let recipe = exit.resolved.recipes.named(&exit.resolved.start).expect("the resolution includes its start recipe");
     let command = match recipe.template.executor {
         tasks::RecipeExecutor::Procedure { connector, code }
             if connector == domain.config.forge_connector && code == super::forge_route::CHANGE_CODE =>
@@ -77,7 +76,7 @@ fn prepare(
         .forge
         .repository_tag(call.project, offer.repository)
         .ok_or(forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown))?;
-    let words = if takes.contains(&Take::Words) {
+    let words = if exit.takes.contains(&Take::Words) {
         bytes::concat(&[&offer.offer.title, b"\n\n", &offer.offer.body])
     } else {
         offer.offer.title.clone()
@@ -100,12 +99,12 @@ fn prepare(
         values: WorkValues { budget: Some(budget), ..WorkValues::EMPTY },
         llm: None,
     };
+    let mut documents = if exit.takes.contains(&Take::Documents) { offer.offer.documents } else { None };
     let work::Member { mut delegate, symbols, .. } =
-        match work::delegate_exit_member(domain, env.wall, person, &start, &repository, resolved) {
+        match work::delegate_exit_member(domain, env.wall, person, &start, &repository, exit, offer.offer.commit) {
             Ok(member) => member,
             Err(why) => return Err(refusal(why)),
         };
-    let mut documents = if takes.contains(&Take::Documents) { offer.offer.documents } else { None };
     if command == Command::Change
         && let Some(commit) = documents.take()
     {

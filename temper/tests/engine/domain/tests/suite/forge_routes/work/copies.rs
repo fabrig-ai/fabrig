@@ -9,6 +9,8 @@ use temper_protocol_worker_wire::v1 as wire;
 
 #[path = "copies/attention.rs"]
 mod attention;
+#[path = "copies/branches.rs"]
+mod branches;
 #[path = "copies/delegate.rs"]
 mod delegate;
 #[path = "copies/exits.rs"]

@@ -82,7 +82,8 @@ pub(super) fn start(
     };
     let words = bytes::concat(&[&offer.offer.title, b"\n\n", &offer.offer.body]);
     let call_start = work_start(call.project, Command::Milestone, None, words);
-    let member = work::delegate_exit_member(domain, env.wall, person, &call_start, &repository, exit.resolved);
+    let member =
+        work::delegate_exit_member(domain, env.wall, person, &call_start, &repository, exit, offer.offer.commit);
     let member = match member {
         Ok(work::Member { mut delegate, symbols, .. }) => {
             // The offer's acceptance, not the recipe's default, supplies the gathering's funding.
