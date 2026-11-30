@@ -23,10 +23,10 @@ pub(super) fn read(
         requested: None,
         asked: None,
     };
-    domain.work.push(Work::Core(core::Event::Read {
+    domain.work.push(Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Read {
         reader: core::reads::Reader::Run { to: ReplyTo::new(right), key, standing: core::reads::Standing::Itself },
         read: core::reads::Read::Proposal { proposer, proposal: number },
-    }));
+    })));
 }
 
 pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Box<core::ProposalRead>) {

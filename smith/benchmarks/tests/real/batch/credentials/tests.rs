@@ -120,7 +120,8 @@ fn two_attempt_processes_meet_before_either_can_finish() {
         .expect("control executable alias");
     std::fs::write(&program, PEER).expect("fake attempt executable");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).expect("executable");
-    let pair = run(&guard, &machine, &state, &program, &request, HANG_GUARD.as_nanos()).expect("two settled processes");
+    let pair =
+        run(&guard, &machine, &state, &program, &root, &request, HANG_GUARD.as_nanos()).expect("two settled processes");
     assert_eq!(pair.len(), 2);
     assert!(pair.iter().all(|result| result.outcome.checks[0].passed == Measure::Observed { value: true }));
     assert_eq!(record_generation(&token).expect("shared record generation"), Some(2));

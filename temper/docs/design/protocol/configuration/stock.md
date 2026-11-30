@@ -24,7 +24,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   | 10, a trial's | answers one word, so that a new model is known to run |
   | 11, Ask temper's | explains how work runs here, and proposes changes to it |
   | 12, the drafter's | writes a draft with you, one question at a time, and starts nothing |
-  | 17, a pair's | works with you in a copy of its own, and offers what it delivers for you to land |
+  | 17, the chat's | works with you on the code in a copy of its own, and offers what you make through the project's exits |
 
   A charter a deployment adds has none, so Roles says it by its
   instructions' first sentence.
@@ -114,10 +114,10 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   stock's standing roles, take charter 13's policy, its models, hosts,
   run and tools, so that they differ by their instructions alone; the
   rules' and policy 1's delegation reach them as they reach charter 13.
-- **Charter 17, a pair's** (`../../domain/copies/README.md`, 4), named
-  `pair`, takes charter 2's models, hosts and tools, its `shell`
+- **Charter 17, the chat's** (`../../domain/copies/README.md`, 4), named
+  `chat`, takes charter 2's models, hosts and tools, its `shell`
   included, wherever they are read, so that a deployment sets them on
-  the implementer alone and a pair holds nothing an implementer doesn't:
+  the implementer alone and a chat holds nothing an implementer doesn't:
   its host families charter 2's, 514, read and message; smith's
   `deliver` and `save`, `modify`, and `shell` where charter 2 has it.
   Its own are its instructions (`../../domain/copies/README.md`, 4), a
@@ -125,6 +125,15 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   resumes, and jig's default wake policy, which wakes it on its person's
   words. A deployment that sets one of charter 2's members on charter 17
   sets it there, as on any charter.
+- **The names of charters 1 and 17:** charter 17 is `chat`, the name the
+  stock `[chat]` runs by (`../way-file.md`, 8), and charter 1, the chat
+  today's pages start from template 1, holding no copy and delegating
+  with `goal` and `change`, is `delegating-chat`, until those pages go
+  (`../../draft/one-door.execution.md`, C5). Each keeps its number and
+  settings, and a stored setting naming either by number is unchanged;
+  `charter copy chat` writes charter 17's words, and a project's
+  `.temper/charters/chat.md` is the chat's (`../../domain/copies/README.md`,
+  4), no longer bound to a chat of template 1.
 
 ## 4. Ask temper and its template
 
@@ -150,7 +159,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
 - **Built at each start** by `temper-service`'s `stock` module, as
   typed values, the instructions held in the binary, charters 5 and
-  2's compiled in from `temper/docs/charters/stock/` and assembled by
+  2's compiled in from `temper/crates/temper-engine-service-stock/charters/` and assembled by
   `temper-charter-set` (`../../domain/agent/charter.md`, 1). Those
   files are code to every gate: compiled in and read by tests, a change
   to them lands through a goal like code, never by hand as

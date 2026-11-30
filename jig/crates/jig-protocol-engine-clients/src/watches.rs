@@ -86,7 +86,9 @@ impl Component {
                     watch.closing = Some(exchange);
                     if !watch.unwatch {
                         watch.unwatch = true;
-                        out.push(Request::Core(Box::new(core::Event::Unwatch { watcher })));
+                        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Unwatch {
+                            watcher,
+                        })));
                     }
                     self.pending
                         .exchanges
@@ -434,7 +436,9 @@ impl Component {
     ) {
         let Some(owner) = self.watcher_owner(watcher) else {
             if self.issued_name(watcher) {
-                out.push(Request::Core(Box::new(core::Event::Delivered { watcher })));
+                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
+                    watcher,
+                })));
             }
             return;
         };
@@ -457,7 +461,9 @@ impl Component {
     ) {
         let Some(owner) = self.watcher_owner(watcher) else {
             if self.issued_name(watcher) {
-                out.push(Request::Core(Box::new(core::Event::Delivered { watcher })));
+                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
+                    watcher,
+                })));
             }
             return;
         };
@@ -492,7 +498,9 @@ impl Component {
                     Compare::Equal => {
                         watch.digest.taken(made);
                         watch.delivery_pending = false;
-                        out.push(Request::Core(Box::new(core::Event::Delivered { watcher })));
+                        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
+                            watcher,
+                        })));
                         return;
                     }
                     Compare::Unchanged => w::StreamEvent::Unchanged(w::Unchanged { watch: watch.name }),
@@ -516,7 +524,9 @@ impl Component {
     ) {
         let Some(owner) = self.watcher_owner(watcher) else {
             if self.issued_name(watcher) {
-                out.push(Request::Core(Box::new(core::Event::StreamDelivered { watcher })));
+                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::StreamDelivered {
+                    watcher,
+                })));
             }
             return;
         };
@@ -620,16 +630,22 @@ impl Component {
                 let watch = stream.watches.get_mut(&watcher).expect("closing watch");
                 if !watch.unwatch {
                     watch.unwatch = true;
-                    out.push(Request::Core(Box::new(core::Event::Unwatch { watcher })));
+                    out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Unwatch {
+                        watcher,
+                    })));
                 } else if watch.delivery_pending {
                     watch.delivery_pending = false;
                     watch.delivery = None;
                     watch.digest.discard();
-                    out.push(Request::Core(Box::new(core::Event::Delivered { watcher })));
+                    out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
+                        watcher,
+                    })));
                 } else if watch.text_pending {
                     watch.text_pending = false;
                     watch.text = None;
-                    out.push(Request::Core(Box::new(core::Event::StreamDelivered { watcher })));
+                    out.push(Request::Party(Box::new(
+                        jig_domain_core_vocabulary::engine::party::In::StreamDelivered { watcher },
+                    )));
                 } else {
                     let watch = stream.watches.remove(&watcher).expect("ended watch");
                     if let Some(exchange) = watch.closing {

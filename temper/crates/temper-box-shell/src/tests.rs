@@ -8,9 +8,6 @@ mod init_clients;
 mod limits;
 mod reference_settings;
 mod settings_fields;
-#[path = "../../../testing/stock_counts.rs"]
-mod stock_counts;
-use temper_service::stock;
 
 fn write_reference(name: &str, rendered: &str) {
     let path = skein_scratch::paths::tree().join("crates/temper-docs/help/reference").join(name).with_extension("md");

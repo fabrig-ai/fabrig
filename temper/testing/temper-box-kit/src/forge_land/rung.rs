@@ -855,9 +855,7 @@ fn twin_peer() -> super::super::llm::Listening {
 }
 
 fn twin_document() -> Value {
-    let mut document: Value =
-        serde_json::from_slice(include_bytes!("../../../../tests/real-loop/tests/fixtures/b0/llm.json"))
-            .expect("checked-in B0 twin");
+    let mut document: Value = serde_json::from_slice(temper_recordings::b0::LLM).expect("checked-in B0 twin");
     let scripts = document["cued"].as_array_mut().expect("twin scripts");
     let mut review = None;
     for (index, script) in scripts.iter().enumerate() {
@@ -1288,6 +1286,8 @@ fn walk(driver: &mut Driver, paths: &[PathBuf; 3], account: &Path, probe: Option
         &[
             "chat",
             "start",
+            "--template",
+            "chat",
             "--project",
             &project,
             "--model",

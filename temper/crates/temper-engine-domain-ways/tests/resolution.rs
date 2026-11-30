@@ -23,8 +23,8 @@ use jig_domain_tasks::{
 use skein_lib::Duration;
 use temper_engine_domain_forge_vocabulary::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING,
-    WorkDeadline, WorkValues, resolve,
+    RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
+    resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
@@ -41,7 +41,7 @@ const RECIPE_TEXT_BYTES: u32 = 160_000;
 const IMPLEMENTER: u32 = 21;
 const REVIEWER: u32 = 35;
 const GOAL: u32 = 13;
-const PAIR: u32 = 17;
+const CHAT: u32 = 17;
 const GOAL_LABEL: u32 = 102;
 const RESULT_BYTES: u32 = 987;
 const OWNER: Approval = Approval { role: 0, people: 1, freshness: Freshness::Clean };
@@ -112,18 +112,17 @@ impl Room {
                 (name(b"implementer"), IMPLEMENTER),
                 (name(b"reviewer"), REVIEWER),
                 (name(b"goal"), GOAL),
-                (name(b"pair"), PAIR),
+                (name(b"chat"), CHAT),
             ],
             classes: Classes::stock(ReachWay::AgentsReview),
         }
     }
 
-    fn input<'a>(&'a self, way: &'a Way, values: &'a WorkValues) -> Resolving<'a> {
+    fn input<'a>(&'a self, record: &[u8], values: &'a WorkValues) -> Resolving<'a> {
         Resolving {
-            way,
             ways: None,
             stock: true,
-            name: way.name.clone(),
+            name: name(record),
             source: name(b"stock at temper-engine VERSION"),
             revision: 0,
             questions: Questions::Up,
@@ -199,8 +198,9 @@ executor = {{ agent = "draft" }}
         "b".repeat(128),
     );
     let way = read_way(b"modeled", file.as_bytes()).expect("the way reads");
-    let mut input = Resolving { stock: false, charters: &[name(b"draft")], ..room.input(&way, &WorkValues::EMPTY) };
-    let resolved = resolve(&input).unwrap();
+    let mut input =
+        Resolving { stock: false, charters: &[name(b"draft")], ..room.input(&way.name, &WorkValues::EMPTY) };
+    let resolved = resolve(&input, &way).unwrap();
     let goal = recipe(&resolved, b"goal");
     assert_eq!(goal.template.llm, None);
     assert!(recipe(&resolved, b"plain").parameters.is_empty());
@@ -216,9 +216,9 @@ executor = {{ agent = "draft" }}
     let bound = u32::try_from(models.len()).unwrap();
     assert!(models.len() > text(&resolved.recipes.parameters, WORK_CLASSES).len());
     input.text_bytes = bound;
-    assert_eq!(resolve(&input), Ok(resolved));
+    assert_eq!(resolve(&input, &way), Ok(resolved));
     input.text_bytes = bound - 1;
-    assert_eq!(resolve(&input), Err(Unresolved::TooLarge));
+    assert_eq!(resolve(&input, &way), Err(Unresolved::TooLarge));
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     let room = Room::new();
     let hand = stock(b"hand-it-over");
     let values = WorkValues { ci: Some(true), approvals: Some(Box::new([])), ..WorkValues::EMPTY };
-    let work = resolve(&room.input(&hand, &values)).unwrap();
+    let work = resolve(&room.input(&hand.name, &values), &hand).unwrap();
     assert_eq!(work.start.as_ref(), b"change");
     assert_eq!(work.recipes.name.as_ref(), b"hand-it-over");
     assert_eq!(work.recipes.source.as_ref(), b"stock at temper-engine VERSION");
@@ -293,7 +293,7 @@ freshness = "clean"
     assert_eq!(text(&work.recipes.parameters, WORK_LANDING), b"[landing]\nci = true\napprovals = []\n");
 
     let milestone = stock(b"milestone");
-    let work = resolve(&room.input(&milestone, &WorkValues::EMPTY)).unwrap();
+    let work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
     assert_eq!(work.recipes.recipes.len(), 4);
     let gathering = recipe(&work, b"milestone");
     assert_eq!(gathering.template.executor, RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING });
@@ -343,12 +343,15 @@ fn gathering_branch_uses_the_milestone_shape_and_landing_recipe() {
         );
         let file = file.replace("holds = [\"branch\"]", &format!("holds = ['branch']\ninto = '{destination}'"));
         let way = read_way(b"release", file.as_bytes()).expect("milestone way reads");
-        let work = resolve(&Resolving {
-            stock: false,
-            charters: &project_charters(),
-            composed: &composed(),
-            ..room.input(&way, &WorkValues::EMPTY)
-        })
+        let work = resolve(
+            &Resolving {
+                stock: false,
+                charters: &project_charters(),
+                composed: &composed(),
+                ..room.input(&way.name, &WorkValues::EMPTY)
+            },
+            &way,
+        )
         .expect("milestone way resolves");
         let gathering = recipe(&work, b"milestone");
         let template = &gathering.template;
@@ -388,12 +391,15 @@ fn branch_recipe_records_catch_up_without_changing_its_child() {
     ] {
         let file = PROJECT.replace("[tasks.goal]\n", &format!("[tasks.goal]\n{member}"));
         let way = read_way(b"release", file.as_bytes()).expect("way with a branch holder");
-        let work = resolve(&Resolving {
-            stock: false,
-            charters: &charters,
-            composed: &composed,
-            ..room.input(&way, &WorkValues::EMPTY)
-        })
+        let work = resolve(
+            &Resolving {
+                stock: false,
+                charters: &charters,
+                composed: &composed,
+                ..room.input(&way.name, &WorkValues::EMPTY)
+            },
+            &way,
+        )
         .expect("resolved way");
         assert_eq!(
             (change(&work, b"goal").catch_up, change(&work, b"change").catch_up),
@@ -428,51 +434,63 @@ fn change_text_records_only_the_recipe_share_and_own_priority() {
     ] {
         let way = read_way(b"release", file.as_bytes()).expect("way with a landing recipe");
         let values = WorkValues { priority: asked, ..WorkValues::EMPTY };
-        let work =
-            resolve(&Resolving { stock: false, charters: &charters, composed: &composed, ..room.input(&way, &values) })
-                .expect("resolved recipe");
+        let work = resolve(
+            &Resolving { stock: false, charters: &charters, composed: &composed, ..room.input(&way.name, &values) },
+            &way,
+        )
+        .expect("resolved recipe");
         let recorded = change(&work, row);
         assert_eq!((recorded.priority, recorded.share), (priority, share), "{row:?}, requested {asked:?}");
     }
 }
 
 #[test]
-fn named_pair_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
+fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     use jig_domain_tasks as tasks;
     use temper_engine_domain_forge_vocabulary::COPY_SYMBOL;
-    use temper_engine_domain_ways::work::{
-        Refusal, budget,
-        offers::{Catalog, offerings, select},
+    use temper_engine_domain_ways::{
+        ChangeResolving, CharterNames, capture_landing_exit, resolve_chat,
+        work::{
+            budget,
+            offers::{Catalog, select_chat},
+        },
     };
-    use temper_protocol_temper_dir::Command;
-    let limits = jig_test_profile::limits().core;
-    let core = jig_test_profile::new_core(jig_test_profile::config(1).core, &limits).expect("stock ways core");
-    let ways = offerings(Ok(Catalog::Stock), None, 480, &core);
-    let pair = ways.offered.iter().find(|way| way.name.as_ref() == b"pair").expect("Pair is offered");
-    assert_eq!(pair.command, Some(Command::Chat));
-    assert!(!pair.default);
-    assert!(matches!(select(b"test", &Catalog::Stock, None, Command::Chat), Err(Refusal::NotOffered(_))));
-    for command in [Command::Goal, Command::Change] {
-        assert!(matches!(select(b"test", &Catalog::Stock, Some(b"pair"), command), Err(Refusal::NotFitting(_))));
-    }
-    let way = select(b"test", &Catalog::Stock, Some(b"pair"), Command::Chat).expect("Pair fits a named chat");
+    let catalog = Catalog::Stock;
+    let chat = select_chat(b"test", &catalog).expect("the stock chat is available");
+    let origin = catalog.origin();
     let room = Room::new();
-    let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
-    assert_eq!(work.start.as_ref(), b"pair");
-    let copy = recipe(&work, b"pair");
-    assert_eq!(copy.template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(PAIR)));
+    let input = Resolving {
+        source: origin.source.clone(),
+        revision: origin.revision,
+        ..room.input(b"chat", &WorkValues::EMPTY)
+    };
+    let work = resolve_chat(&input, &chat).unwrap();
+    assert_eq!(work.start.as_ref(), b"chat");
+    assert_eq!(work.recipes.name, work.start);
+    assert_eq!(work.recipes.source, origin.source);
+    assert_eq!(work.recipes.revision, 0);
+    let classes = text(&work.recipes.parameters, WORK_CLASSES);
+    let empty = Classes { items: Box::default(), sets: Box::default() };
+    assert_eq!(classes, write_classes(&empty).as_ref());
+    assert!(
+        read_classes(classes).unwrap().items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty())
+    );
+    let copy = recipe(&work, b"chat");
+    assert_eq!(copy.template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(CHAT)));
+    assert!(copy.delegates.is_empty() && copy.gathers.is_none());
     assert_eq!(copy.template.flags.ended_by, EndedBy::Result);
     assert!(copy.template.flags.conversation && copy.template.flags.listed);
     assert_eq!(copy.template.tracked, None);
     assert_eq!(copy.template.resources.as_ref(), [Symbol { connector: FORGE, symbol: COPY_SYMBOL }]);
     assert_eq!(copy.template.contract, Contract::Report { words: RESULT_BYTES });
-    assert_eq!(text(&copy.parameters, RECIPE_OFFERS), b"land");
+    assert_eq!(work.recipes.recipes.len(), 1);
+    assert!(copy.parameters.is_empty());
     let mut authority = tasks::Authority {
         tools: tasks::Tools(514),
         models: tasks::Models::ALL,
         grants: Box::default(),
         delegation: tasks::Delegation {
-            kinds: Box::new([tasks::AuthorityExecutor::Charter(PAIR)]),
+            kinds: Box::new([tasks::AuthorityExecutor::Charter(CHAT)]),
             tasks: 20,
             depth: u32::MAX,
         },
@@ -482,10 +500,21 @@ fn named_pair_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     };
     let _budget = budget(&mut authority, copy, None);
     assert_eq!(authority.delegation.depth, 0, "even a leaf needs one level");
-    let land = recipe(&work, b"land");
-    assert_eq!(land.template.executor, RecipeExecutor::Procedure { connector: FORGE, code: 2 });
+    let land = capture_landing_exit(
+        &ChangeResolving {
+            ways: None,
+            stock: true,
+            questions: input.questions,
+            values: &WorkValues::EMPTY,
+            charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
+        },
+        &stock(b"land"),
+        origin.revision,
+        input.text_bytes,
+    )
+    .expect("stock landing resolves apart from the chat");
     assert_eq!(
-        change(&work, b"land"),
+        read_change(&land.recipe).expect("kept change reads"),
         WayChange {
             into: Into::Base,
             handed: true,
@@ -503,6 +532,65 @@ fn named_pair_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
 }
 
 #[test]
+fn a_chat_and_its_same_named_landing_resolve_separately() {
+    use temper_engine_domain_ways::{ChangeResolving, capture_landing_exit};
+    let room = Room::new();
+    let ways = read_ways_toml(b"offer = ['ship']\n").expect("offer ship");
+    let landing = read_way(
+        b"ship",
+        br"headline = 'Ship'
+start = 'chat'
+takes = ['diff']
+[tasks.chat]
+executor = 'change'
+into = 'base'
+producer = 'handed'
+gates = ['review']
+landing = { ci = false }
+[tasks.review]
+executor = { agent = { instructions = ['guide'] } }
+contract = 'verdict'
+",
+    )
+    .expect("a landing may call its recipe chat");
+    let input = Resolving {
+        stock: false,
+        ways: Some(&ways),
+        revision: 8,
+        charters: &[name(b"chat")],
+        ..room.input(b"chat", &WorkValues::EMPTY)
+    };
+    let work = temper_engine_domain_ways::resolve_chat(&input, &ways.chat)
+        .expect("the unbound review does not stop chat start");
+    assert_eq!(work.recipes.revision, 8);
+    assert_eq!(work.recipes.recipes.len(), 1);
+    let holder = recipe(&work, b"chat");
+    assert_eq!(holder.template.executor, RecipeExecutor::Agent(RecipeCharter::Project(name(b"chat"))));
+    assert!(holder.parameters.is_empty());
+    let offer = capture_landing_exit(
+        &ChangeResolving {
+            ways: input.ways,
+            stock: false,
+            questions: input.questions,
+            values: &WorkValues::EMPTY,
+            charters: temper_engine_domain_ways::CharterNames {
+                project: input.charters,
+                composed: &[(name(b"ship"), name(b"review"))],
+                deployment: input.deployment,
+            },
+        },
+        &landing,
+        input.revision,
+        input.text_bytes,
+    )
+    .expect("the exit resolves with its review charter");
+    let handed = read_change(&offer.recipe).expect("kept change text reads");
+    assert!(handed.handed && !handed.landing.ci);
+    assert_eq!(handed.gates[0].charter.scope, CharterScope::Composed);
+    assert_eq!(handed.gates[0].charter.name.as_ref(), b"review");
+}
+
+#[test]
 fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
     let room = Room::new();
     let way = PROJECT
@@ -515,13 +603,16 @@ fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
         "[tasks.paths]\nexecutor = { agent = \"project-reviewer\", model = \"path-lens\", effort = \"low\" }",
     );
     let ways = read_ways_toml(defaults.as_bytes()).unwrap();
-    let work = resolve(&Resolving {
-        stock: false,
-        ways: Some(&ways),
-        charters: &project_charters(),
-        composed: &composed(),
-        ..room.input(&way, &WorkValues::EMPTY)
-    })
+    let work = resolve(
+        &Resolving {
+            stock: false,
+            ways: Some(&ways),
+            charters: &project_charters(),
+            composed: &composed(),
+            ..room.input(&way.name, &WorkValues::EMPTY)
+        },
+        &way,
+    )
     .unwrap();
     let change = change(&work, b"change");
     let models = read_llm;
@@ -561,14 +652,17 @@ fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
         ("[reaches]\nwording = \"decide\"\n", true, Class::Decide),
     ] {
         let way = read_way(b"release", [PROJECT, way_classes].concat().as_bytes()).unwrap();
-        let work = resolve(&Resolving {
-            ways: use_defaults.then_some(&defaults),
-            stock: false,
-            classes: &input_classes,
-            charters: &charter_names,
-            composed: &composed_keys,
-            ..room.input(&way, &WorkValues::EMPTY)
-        })
+        let work = resolve(
+            &Resolving {
+                ways: use_defaults.then_some(&defaults),
+                stock: false,
+                classes: &input_classes,
+                charters: &charter_names,
+                composed: &composed_keys,
+                ..room.input(&way.name, &WorkValues::EMPTY)
+            },
+            &way,
+        )
         .unwrap();
         let classes = read_classes(text(&work.recipes.parameters, WORK_CLASSES)).unwrap();
         assert_eq!(classes.class_of(Subject::Kind(Kind::Wording)), expected, "{way_classes:?}, {use_defaults}");
@@ -594,13 +688,16 @@ fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
             .collect(),
         sets: Box::default(),
     };
-    let work = resolve(&Resolving {
-        stock: false,
-        classes: &classes,
-        charters: &charters,
-        composed: &keys,
-        ..room.input(&way, &WorkValues::EMPTY)
-    })
+    let work = resolve(
+        &Resolving {
+            stock: false,
+            classes: &classes,
+            charters: &charters,
+            composed: &keys,
+            ..room.input(&way.name, &WorkValues::EMPTY)
+        },
+        &way,
+    )
     .unwrap();
     let text = text(&work.recipes.parameters, WORK_CLASSES);
     let resolved = read_classes(text).unwrap();
@@ -632,7 +729,7 @@ fn a_held_goal_takes_its_project_shape_unless_the_way_sets_values() {
         [("", week, 3), ("deadline = 600\npriority = 9\n", TemplateDeadline::Span(Duration::from_secs(600)), 9)]
     {
         let way = read_way(b"release", [body, members].concat().as_bytes()).unwrap();
-        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
         let template = &recipe(&work, b"goal").template;
         assert_eq!((template.deadline, template.tracked), (deadline, Some(priority)));
     }
@@ -648,7 +745,7 @@ fn a_tracked_conversation_uses_its_shape_deadline_and_the_goal_priority() {
     .unwrap();
     for (tracked, expected) in [(Some(7), 7), (None, 1)] {
         room.shapes[2].tracked = tracked;
-        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
         let template = &recipe(&work, b"chat").template;
         assert_eq!((template.deadline, template.tracked), (TemplateDeadline::Given, Some(expected)));
     }
@@ -691,7 +788,8 @@ wakes = []
         (&WorkValues::EMPTY, TemplateBudget::Amount(275), 300, 8),
         (&explicit, TemplateBudget::AsAllowed { cap: Some(500) }, 600, 0),
     ] {
-        let work = resolve(&Resolving { stock: false, charters: &charters, ..room.input(&way, values) }).unwrap();
+        let work =
+            resolve(&Resolving { stock: false, charters: &charters, ..room.input(&way.name, values) }, &way).unwrap();
         let chat = recipe(&work, b"chat");
         assert_eq!(chat.template.executor, RecipeExecutor::Agent(RecipeCharter::Project(name(b"draft"))));
         assert_eq!(chat.template.label, 101);
@@ -754,18 +852,18 @@ wakes = []
 fn missing_charters_and_oversize_change_text_are_refused() {
     let room = Room::new();
     let way = read_way(b"release", PROJECT.as_bytes()).unwrap();
-    let mut input = Resolving { stock: false, ..room.input(&way, &WorkValues::EMPTY) };
-    assert_eq!(resolve(&input), Err(Unresolved::NoCharter(name(b"draft"))));
+    let mut input = Resolving { stock: false, ..room.input(&way.name, &WorkValues::EMPTY) };
+    assert_eq!(resolve(&input, &way), Err(Unresolved::NoCharter(name(b"draft"))));
     let charters = project_charters();
     input.charters = &charters;
-    assert_eq!(resolve(&input), Err(Unresolved::NoCharter(name(b"build"))));
+    assert_eq!(resolve(&input, &way), Err(Unresolved::NoCharter(name(b"build"))));
     let composed_keys = composed();
     input.composed = &composed_keys;
-    let work = resolve(&input).unwrap();
+    let work = resolve(&input, &way).unwrap();
     // Additional patterns make a change text larger than either work text.
     let defaults = read_ways_toml(landing::DEFAULTS.as_bytes()).unwrap();
     input.ways = Some(&defaults);
-    let with_rules = resolve(&input).unwrap();
+    let with_rules = resolve(&input, &way).unwrap();
     let size = [b"goal".as_slice(), b"change"]
         .iter()
         .map(|row| text(&recipe(&with_rules, row).parameters, RECIPE_CHANGE).len())
@@ -773,7 +871,7 @@ fn missing_charters_and_oversize_change_text_are_refused() {
         .unwrap();
     assert!(size > text(&work.recipes.parameters, WORK_CLASSES).len());
     input.text_bytes = u32::try_from(size).unwrap();
-    assert_eq!(resolve(&input), Ok(with_rules));
+    assert_eq!(resolve(&input, &way), Ok(with_rules));
     input.text_bytes = input.text_bytes.saturating_sub(1);
-    assert_eq!(resolve(&input), Err(Unresolved::TooLarge));
+    assert_eq!(resolve(&input, &way), Err(Unresolved::TooLarge));
 }

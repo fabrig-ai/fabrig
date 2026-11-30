@@ -34,10 +34,6 @@ pub mod recipe;
 pub mod repository;
 pub mod tui;
 mod tui_driver;
-/// Where the TUI journeys live (temper/docs/design/client/tui/journeys.md, 6.1).
-pub const TUI_JOURNEYS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/client/tui/journeys");
-/// Where the journeys live, by the manifest's path (client/web/journeys.md, 5.1).
-pub const JOURNEYS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/client/web/journeys");
 
 #[derive(Debug)]
 pub enum Refusal {
@@ -72,8 +68,6 @@ pub struct Build {
     pub wire: u32,
     pub temper: String,
 }
-
-const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
 
 /// Resolve OUT without writing, refusing the checkout's writer-owned roots.
 /// # Errors

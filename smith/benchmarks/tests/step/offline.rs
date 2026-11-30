@@ -2,7 +2,7 @@
 
 use skein_fake_machine::Item;
 use smith_bench::files::{Files, Kind};
-use smith_bench::testing::task::validate_suite_with;
+use smith_bench::testing::task::{stage_authored_design, validate_suite_with};
 use smith_bench::{self as bench, check_task};
 use smith_bench_fixtures::files::Tree;
 use std::os::unix::{ffi::OsStrExt, fs::PermissionsExt};
@@ -16,7 +16,7 @@ fn fixtures_freeze_their_seeds_and_keep_graders_outside_them() {
     let root = crate::common::repository().join("tasks/fixtures");
     for name in ["01-backoff", "02-line-decoder"] {
         let directory = root.join(name);
-        let task = check_task(&directory.join("task.toml"), &design()).expect("frozen fixture");
+        let task = crate::common::task(&format!("fixtures/{name}"));
         assert_eq!(task.kind, smith_bench::Kind::Fixture);
         assert_eq!(task.tier, "working");
         assert_eq!(task.setup, [vec!["cargo", "build", "--offline", "--tests"]]);
@@ -325,23 +325,26 @@ fn a_comparison_deadline_at_the_run_defaults_is_refused() {
 pub(super) const BENCHMARK_TREE: &str = "/benchmarks";
 pub(super) const DESIGN_TREE: &str = "/docs/design";
 
-/// Lay the authored inputs, not a saved inventory that could omit a new manifest.
-/// All harness reads below run against the resulting tree, never the checkout.
+/// Lay the package's task, pin and recording inputs, then make a design for the authored catalogue.
+/// All harness reads below run against this scratch tree.
 pub(super) fn catalogue_tree(paths: &[&str]) -> Tree {
-    let smith = crate::common::repository().parent().expect("smith root").to_path_buf();
+    let benchmark = crate::common::repository();
     let mut parents = std::collections::BTreeSet::new();
     for path in paths.iter().map(Path::new) {
         parents.extend(path.ancestors().skip(1).filter(|parent| !parent.as_os_str().is_empty()));
     }
     let mut items: Vec<_> = parents.into_iter().map(|path| Item::directory(path.as_os_str().as_bytes())).collect();
     for path in paths.iter().map(Path::new) {
-        lay_input(&smith, path, &mut items);
+        lay_input(&benchmark, path, &mut items);
     }
-    Tree::new(&items)
+    let tree = Tree::new(&items);
+    stage_authored_design(&tree, &Path::new(BENCHMARK_TREE).join("tasks"), Path::new(DESIGN_TREE))
+        .expect("authored guard headings");
+    tree
 }
 
-fn lay_input(smith: &Path, path: &Path, items: &mut Vec<Item>) {
-    let source = smith.join(path);
+fn lay_input(benchmark: &Path, path: &Path, items: &mut Vec<Item>) {
+    let source = benchmark.join(path.strip_prefix("benchmarks").expect("package input"));
     let metadata = std::fs::symlink_metadata(&source).unwrap_or_else(|error| panic!("{}: {error}", source.display()));
     let name = path.as_os_str().as_bytes();
     let item = if metadata.is_dir() {
@@ -365,7 +368,7 @@ fn lay_input(smith: &Path, path: &Path, items: &mut Vec<Item>) {
     items.push(item.mode(metadata.permissions().mode() & 0o7777));
     if metadata.is_dir() && descend_fixture_directory(path) {
         for child in std::fs::read_dir(&source).expect("authored input directory") {
-            lay_input(smith, &path.join(child.expect("directory entry").file_name()), items);
+            lay_input(benchmark, &path.join(child.expect("directory entry").file_name()), items);
         }
     }
 }
@@ -419,11 +422,11 @@ fn recorded_catalogues_and_results() {
         "benchmarks/tests/recorded/tasks/valid",
         "benchmarks/tests/recorded/suites/sample.toml",
         "benchmarks/tests/recorded/results/attempt.json",
-        "docs/design",
+        "benchmarks/tests/recorded/design",
     ]);
     let root = Path::new(BENCHMARK_TREE);
-    let design = Path::new(DESIGN_TREE);
     let recorded = root.join("tests/recorded");
+    let design = &recorded.join("design");
     let bundles = recorded.join("bundles");
     let task_directory = recorded.join("tasks/repository-seed");
     let mut manifest =
@@ -454,7 +457,7 @@ fn recorded_catalogues_and_results() {
     }
     assert!(!tree.try_exists(&planner.join("seed/tests/hidden.rs")).expect("seed path"));
     let counts =
-        bench::check_benchmark_tree_with(&tree, root, design, &bundles).expect("all benchmark manifests validate");
+        bench::check_benchmark_tree_with(&tree, Path::new("/"), &bundles).expect("all benchmark manifests validate");
     assert!(counts.configurations > 0, "committed pins are checked");
 
     let suite_file = recorded.join("suites/sample.toml");

@@ -151,7 +151,7 @@ delivered, which the assignment names as the task's own delivery
 pushes that head again and answers delivered
 (../worker/checkouts.md, *A task's own delivery outlives its hold*). So
 the stock charter's `finish` as a change
-(`../../../charters/stock/implementer.md`), which runs the delivery
+(`../../../../crates/temper-engine-service-stock/charters/implementer.md`), which runs the delivery
 checks and pushes (smith's `domain/run-delivery.md`, 1.1 and 1.4), holds
 across a question, whether the run before it delivered or saved (below).
 smith still refuses a genuine nothing, a clean tree with no delivery of

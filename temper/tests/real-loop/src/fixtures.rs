@@ -1,6 +1,4 @@
 //! Real-loop fixtures on kernel-assigned ports (temper/docs/design/protocol/forge/engine.md, 1).
-#[path = "../../../testing/stock_counts.rs"]
-mod stock_counts;
 use temper_service::stock;
 
 pub(crate) mod file;
@@ -327,7 +325,10 @@ pub fn signed_chat(key: &'static str) -> Vec<crate::calls::Step> {
         calls::{D1, call, sign_in},
         scripts,
     };
-    vec![sign_in(D1), call(D1, argv!["chat", "start", "--project", PROJECT, "--key", key, scripts::WORDS])]
+    vec![
+        sign_in(D1),
+        call(D1, argv!["chat", "start", "--template", "chat", "--project", PROJECT, "--key", key, scripts::WORDS]),
+    ]
 }
 
 /// The key smoke uses the standard `OpenAI` route rather than the Codex account route.
@@ -396,7 +397,7 @@ pub(crate) fn take_settings() -> SettingsFiles {
 }
 
 fn stock_document(value: &mut temper_playground::documents::Configuration) {
-    let (charters, executors) = stock_counts::stock_counts();
+    let (charters, executors) = stock::counts();
     let value_own_policy = value["world_settings"]["own_policy"] == true;
     for member in ["charters", "templates", "policies", "rules"] {
         value["engine"].as_object_mut().expect("engine").remove(member);

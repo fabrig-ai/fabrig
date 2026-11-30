@@ -12,8 +12,7 @@ Run a whole deployment on one machine, on loopback, from its configuration to a 
   as `node` for JavaScript `uses:` actions: `actions/checkout@v4`,
   `actions/upload-artifact@v3`. Put it on
   `--runner-path` at forge preparation (default
-  `/usr/local/bin:/usr/bin:/bin`); restart after edits.
-  A shell's PATH alone is insufficient.
+  `/usr/local/bin:/usr/bin:/bin`); restart after edits. Your shell's PATH alone is insufficient.
 - **Host delivery checks:** `.temper/hooks/` and `.temper/pre-pr` tools
   inherit the box's startup `PATH` (its unit's `PATH` in a service).
   Install there before step 2.
@@ -30,7 +29,7 @@ Run a whole deployment on one machine, on loopback, from its configuration to a 
   Count concurrent jobs in multi-job workflows and other repositories
   too (temper help tier). Stop real backends with Ctrl-C or SIGTERM;
   closing the terminal stops the box too. Wait for exit.
-  A forge's place is chosen when it is set up, and kept with the forge.
+  Forge setup sets its place; the forge keeps it.
   Existing prepared runners keep their registration and secrets in the same directories;
   this is not a `temper.toml` key.
 - **Backends:** choose before step 2; never mix. Real: account required,
@@ -259,7 +258,7 @@ is `127.0.0.1:1455` here; give the person the address and
 ## 6. Ask for a change
 
 ```
-temper ctl DIR chat start --project PROJECT - --key KEY < REQUEST
+temper ctl DIR chat start --project PROJECT --template chat - --key KEY < REQUEST
 temper ctl DIR task show TASK --until replied
 temper ctl DIR chat show TASK
 temper ctl DIR task show TASK --tree

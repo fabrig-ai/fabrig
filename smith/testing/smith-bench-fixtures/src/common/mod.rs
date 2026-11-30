@@ -1,5 +1,7 @@
 //! Shared benchmark observations and recorded inputs (smith/docs/design/testing.md, 7).
 
+use std::path::{Path, PathBuf};
+
 pub use crate::events;
 
 #[must_use]
@@ -22,20 +24,18 @@ pub fn calibration(task: &smith_bench::Task) -> smith_bench::Calibration {
 }
 
 #[must_use]
-pub fn task(name: &str) -> smith_bench::Task {
-    let root = repository();
-    smith_bench::check_task(&root.join("tasks").join(name).join("task.toml"), &root.join("../docs/design"))
-        .expect("authored task and frozen seed")
+pub fn task(root: &Path, name: &str) -> smith_bench::Task {
+    let directory = root.join("tasks").join(name);
+    let scratch = skein_scratch::Scratch::new("bench-design");
+    let design = scratch.path().join("design");
+    smith_bench::testing::task::stage_authored_design(&smith_bench::files::Native, &directory, &design)
+        .expect("authored guard headings");
+    smith_bench::check_task(&directory.join("task.toml"), &design).expect("authored task and frozen seed")
 }
 
 #[must_use]
-pub fn repository() -> std::path::PathBuf {
-    skein_scratch::paths::tree().join("benchmarks")
-}
-
-#[must_use]
-pub fn attempt() -> smith_bench::AttemptResult {
-    smith_bench::read_result(&repository().join("tests/recorded/results/attempt.json")).expect("recorded attempt")
+pub fn attempt(root: &Path) -> smith_bench::AttemptResult {
+    smith_bench::read_result(&root.join("tests/recorded/results/attempt.json")).expect("recorded attempt")
 }
 
 mod observe;
@@ -51,18 +51,18 @@ mod tool;
 pub use tool::tool_pair;
 
 #[must_use]
-pub fn design() -> std::path::PathBuf {
-    crate::common::repository().join("../docs/design")
+pub fn design(root: &Path) -> PathBuf {
+    root.join("tests/recorded/design")
 }
 
 #[must_use]
-pub fn offline_recorded(name: &str) -> std::path::PathBuf {
-    crate::common::repository().join("tests/recorded/tasks").join(name).join("task.toml")
+pub fn offline_recorded(root: &Path, name: &str) -> PathBuf {
+    root.join("tests/recorded/tasks").join(name).join("task.toml")
 }
 
 #[must_use]
-pub fn recorded_passes() -> Vec<smith_bench::AttemptResult> {
-    let result = crate::common::attempt();
+pub fn recorded_passes(root: &Path) -> Vec<smith_bench::AttemptResult> {
+    let result = attempt(root);
     (1..=10)
         .map(|index| {
             let mut result = result.clone();
@@ -73,7 +73,6 @@ pub fn recorded_passes() -> Vec<smith_bench::AttemptResult> {
 }
 
 #[must_use]
-pub fn probe_result() -> smith_bench::AttemptResult {
-    smith_bench::read_result(&crate::common::repository().join("tests/recorded/results/attempt.json"))
-        .expect("unchanged recorded result")
+pub fn probe_result(root: &Path) -> smith_bench::AttemptResult {
+    attempt(root)
 }

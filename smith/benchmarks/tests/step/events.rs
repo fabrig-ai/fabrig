@@ -1,6 +1,7 @@
 use smith_bench::agent::smith::events::Observer;
 use smith_bench::{Convention, End, Exit, Forced, Measure, ScopeKind};
 use smith_events::{Event, Limits, Record};
+use smith_events_fixtures::golden;
 
 use crate::common;
 
@@ -108,7 +109,7 @@ fn repeated_usage_is_immutable_but_duplicate_terminals_break_pairing() {
 fn agent_exit_tracks_the_sent_answer_and_forced_pending_stays_unknown() {
     let mut values = balanced();
     crate::common::edit::session_started(&mut values[0]).mode = smith_events::Mode::Agent;
-    let failed = record(include_str!("../../../crates/smith-events/golden/v4/status_failed.jsonl"));
+    let failed = record(golden::v4("status_failed"));
     if let Event::RunCompleted(source) = failed.event
         && let Event::RunCompleted(value) = &mut values[6].event
     {
@@ -135,7 +136,7 @@ fn agent_exit_tracks_the_sent_answer_and_forced_pending_stays_unknown() {
         health.passive_checks.iter().find(|check| check.check == "exit-agrees").expect("exit check").passed,
         Measure::Unavailable { .. }
     ));
-    let failure = record(include_str!("../../../crates/smith-events/golden/v4/failure_class_limit.jsonl"));
+    let failure = record(golden::v4("failure_class_limit"));
     if let Event::RunCompleted(source) = failure.event
         && let Event::ResponseCompleted(value) = &mut values[4].event
     {
@@ -292,7 +293,7 @@ fn observed_passive_contradictions_survive_loss_but_missing_records_do_not() {
     values.remove(5);
     values.remove(5);
     assert!(matches!(passed(&observe(&values), "paired"), Measure::Unavailable { .. }));
-    let failed = record(include_str!("../../../crates/smith-events/golden/v4/failure_class_limit.jsonl"));
+    let failed = record(golden::v4("failure_class_limit"));
     if let Event::RunCompleted(source) = failed.event
         && let Event::RunCompleted(value) = &mut values[5].event
     {
@@ -304,24 +305,17 @@ fn observed_passive_contradictions_survive_loss_but_missing_records_do_not() {
 }
 
 fn every_codec_golden_remains_readable_as_outside_recorded_bytes() {
-    let directory = crate::common::repository().join("../crates/smith-events/golden/v4");
-    let mut files: Vec<_> =
-        std::fs::read_dir(directory).expect("codec goldens").map(|entry| entry.expect("entry").path()).collect();
-    files.sort();
     // The codec's independent maximum records have unrelated timestamps and
     // cannot form one native process stream. Read each unchanged line through
     // the adapter's bounded Reader; ordered native Observer behavior is
     // covered by the coherent exchanges below.
     let mut reader = smith_events::Reader::new(&LIMITS).expect("bounded receiving");
-    for file in files {
-        if file.extension().is_none_or(|extension| extension != "jsonl") {
-            continue;
-        }
-        let captured = std::fs::read(&file).expect("golden bytes");
-        let line = reader.feed(&captured).unwrap_or_else(|error| panic!("{}: {error:?}", file.display()));
-        assert!(line.complete, "{}", file.display());
-        assert_eq!(line.consumed, captured.len(), "{}", file.display());
-        assert!(line.record.is_some(), "{}", file.display());
+    for (stem, text) in golden::V4 {
+        let captured = text.as_bytes();
+        let line = reader.feed(captured).unwrap_or_else(|error| panic!("{stem}: {error:?}"));
+        assert!(line.complete, "{stem}");
+        assert_eq!(line.consumed, captured.len(), "{stem}");
+        assert!(line.record.is_some(), "{stem}");
         reader.finish().expect("golden framing");
     }
 }
@@ -527,7 +521,7 @@ fn child_run() -> Vec<Record> {
         value.call = Some(Box::from(&b"child-call"[..]));
         value.share = Some(smith_events::Share { turns: 2, time_ms: 1000, spend: 10 });
     }
-    let mut returned = record(include_str!("../../../crates/smith-events/golden/v4/tool_completed_everything.jsonl"));
+    let mut returned = record(golden::v4("tool_completed_everything"));
     {
         let value = crate::common::edit::tool_completed(&mut returned);
         value.run = 0;
@@ -744,7 +738,7 @@ fn spend_ceiling_uses_exact_currency_and_never_charges_terminals_again() {
 fn spend_ceiling_retains_over_budget_snapshots_and_multiple_run_totals() {
     let check = smith_bench::EventCheck::SpendWithin { ceiling_usd: 3.0 };
     let mut values = balanced();
-    let mut budget = record(include_str!("../../../crates/smith-events/golden/v4/budget_ordinary.jsonl"));
+    let mut budget = record(golden::v4("budget_ordinary"));
     {
         let value = crate::common::edit::budget(&mut budget);
         value.run = 0;
@@ -914,7 +908,7 @@ fn build_visible_child() -> Vec<Record> {
         value.turns.used = 2;
         value.time_ms.used = 8;
     }
-    let mut returned = record(include_str!("../../../crates/smith-events/golden/v4/tool_completed_everything.jsonl"));
+    let mut returned = record(golden::v4("tool_completed_everything"));
     {
         let value = crate::common::edit::tool_completed(&mut returned);
         value.run = 0;

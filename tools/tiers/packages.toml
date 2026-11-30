@@ -45,6 +45,7 @@ campaign-jig = [
     "jig-ops-world",
     "jig-people-world",
     "jig-protocol-accounts-world",
+    "jig-protocol-worker-wire",
     "jig-store-codecs-world",
     "jig-store-world",
     "jig-tasks-world",

@@ -1,6 +1,8 @@
 //! Party note edits and run note requests translated through the notes child
 //! (`domain/engine/vocabulary.md`, section 1.4; `domain/people/acts.md`, section 1).
 
+use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::{
     CallPart, Core, Event, Key, Limits, Now, Record, Request, RoutedCall, Write,
     engine::store,
@@ -262,7 +264,11 @@ pub(crate) fn tag_notes(
                     unreachable!("a run owns this recall")
                 }
                 Some(NoteRoute::AbandonedPreparation) => {}
-                None => out.push(Request::Now(Box::new(Now::NotesRecalled { owner, entries, more }))),
+                None => out.push(Request::Now(Box::new(Now::Application(application::Out::Recalled {
+                    owner,
+                    entries,
+                    more,
+                })))),
             },
             notes::Request::Indexed { owner, lines, more } => match core.take_note(owner) {
                 Some(NoteRoute::Brief { task }) => work.push(Work::BriefNotes { task, lines, more }),
@@ -274,14 +280,20 @@ pub(crate) fn tag_notes(
                     unreachable!("brief preparation owns note index")
                 }
                 Some(NoteRoute::AbandonedPreparation) => {}
-                None => out.push(Request::Now(Box::new(Now::NotesIndexed { owner, lines, more }))),
+                None => {
+                    out.push(Request::Now(Box::new(Now::Application(application::Out::Indexed {
+                        owner,
+                        lines,
+                        more,
+                    }))));
+                }
             },
             notes::Request::Refused { owner, why } => match core.take_note(owner) {
                 Some(NoteRoute::Call { to, key, .. }) => match why {
                     notes::Refusal::Busy => {
                         core.release_pending_call(key);
                         if core.current_proof(key.task, key.attempt) {
-                            out.push(Request::Now(Box::new(Now::NoteBusy { to, key })));
+                            out.push(Request::Now(Box::new(Now::Hosting(Assemble::NoteBusy { to, key }))));
                         }
                     }
                     notes::Refusal::Oversized
@@ -340,7 +352,9 @@ pub(crate) fn tag_notes(
                 Some(NoteRoute::Now { task }) => crate::routing::run::now::refused(core, work, task, why),
                 Some(NoteRoute::Deletion { project }) => crate::admission::deletion::notes_refused(core, project),
                 Some(NoteRoute::AbandonedPreparation) => {}
-                None => out.push(Request::Now(Box::new(Now::NotesRefused { owner, why }))),
+                None => {
+                    out.push(Request::Now(Box::new(Now::Application(application::Out::NotesRefused { owner, why }))));
+                }
             },
         }
     }
@@ -491,7 +505,9 @@ mod tests {
         let mut out =
             tag_notes(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, &mut Queue::uncapped(), child);
         let Some(Request::Now(answer)) = out.pop() else { panic!("root index answer") };
-        let Now::NotesIndexed { owner: echoed, lines: got, more } = *answer else { panic!("index answer") };
+        let Now::Application(application::Out::Indexed { owner: echoed, lines: got, more }) = *answer else {
+            panic!("index answer")
+        };
         assert_eq!(echoed, owner);
         assert_eq!(got, lines);
         assert_eq!(more, 3);
@@ -520,7 +536,9 @@ mod tests {
         let mut out =
             tag_notes(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, &mut Queue::uncapped(), child);
         let Some(Request::Now(answer)) = out.pop() else { panic!("root recall answer") };
-        let Now::NotesRecalled { owner: echoed, entries: got, more } = *answer else { panic!("recall answer") };
+        let Now::Application(application::Out::Recalled { owner: echoed, entries: got, more }) = *answer else {
+            panic!("recall answer")
+        };
         assert_eq!(echoed, owner);
         assert_eq!(got, entries);
         assert!(more);

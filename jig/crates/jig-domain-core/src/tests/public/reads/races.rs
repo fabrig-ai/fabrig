@@ -90,7 +90,7 @@ fn race(revocation: Change) {
             };
             finish_changes(&mut core, &limits);
             // The writing decision extends the callback's commit barrier.
-            let token = wait(crate::step(&mut core, &environment(&limits), Event::PublicDurable { read: token }));
+            let token = wait(resume(&mut core, &environment(&limits), token));
             finish(&mut core, &limits, token, 94, PublicAnswer::Unknown, Time::from_nanos(99));
         }
     }
@@ -144,7 +144,10 @@ fn a_read_of_a_project_not_yet_built_is_busy() {
         crate::step(
             &mut core,
             &environment(&limits),
-            Event::PublicRead { reply: ReplyTo::new(Token::new(95)), read: read(3, Some(1)) },
+            Event::Party(crate::engine::party::In::PublicRead {
+                reply: ReplyTo::new(Token::new(95)),
+                read: read(3, Some(1)),
+            }),
         ),
         &[terminal(95, PublicAnswer::Busy)],
     );
@@ -152,10 +155,10 @@ fn a_read_of_a_project_not_yet_built_is_busy() {
     let token = wait(crate::step(
         &mut core,
         &environment(&limits),
-        Event::PublicRead { reply: ReplyTo::new(Token::new(96)), read },
+        Event::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(96)), read }),
     ));
     outputs(
-        crate::step(&mut core, &environment(&limits), Event::PublicDurable { read: token }),
+        resume(&mut core, &environment(&limits), token),
         &[terminal(96, document(PublicDocument::Projects(PublicProjects { projects: Box::new([]) }), Time::ZERO))],
     );
 }
@@ -167,7 +170,7 @@ fn projects_rechecks_each_project_after_the_wait() {
     let read = PublicRead { project: None, ..read(1, None) };
     let token = wait(start(&mut core, &limits, 97, read));
     visibility(&mut core, &limits, false);
-    let token = wait(crate::step(&mut core, &environment(&limits), Event::PublicDurable { read: token }));
+    let token = wait(resume(&mut core, &environment(&limits), token));
     finish(&mut core, &limits, token, 97, PublicAnswer::Unknown, Time::ZERO);
 }
 
@@ -207,8 +210,10 @@ fn a_newer_commit_extends_the_wait_before_completion() {
     visibility(&mut core, &limits, true);
     let token = wait(start(&mut core, &limits, 102, read(2, None)));
     let _header = core.counters.commit_header();
-    let out = crate::step(&mut core, &environment(&limits), Event::PublicDurable { read: token });
-    assert_eq!(wait(out), token, "the older barrier does not complete the read");
+    let out = resume(&mut core, &environment(&limits), token);
+    let next = wait(out);
+    assert_ne!(next, token, "the older barrier does not complete the read and is not reusable");
+    outputs(resume(&mut core, &environment(&limits), token), &[]);
     assert_eq!(core.public_reads.len(), 1);
     let board = PublicDocument::Board(PublicBoard {
         project: 1,
@@ -218,5 +223,5 @@ fn a_newer_commit_extends_the_wait_before_completion() {
         ended: Box::new([]),
     });
     let at = Time::from_nanos(200);
-    finish(&mut core, &limits, token, 102, document(board, at), at);
+    finish(&mut core, &limits, next, 102, document(board, at), at);
 }

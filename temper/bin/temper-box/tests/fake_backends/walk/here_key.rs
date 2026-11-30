@@ -58,6 +58,8 @@ fn forgejo_here_and_a_key_reach_a_first_chat_on_the_fake_box() {
             Call::new(&[
                 "chat",
                 "start",
+                "--template",
+                "chat",
                 "--project",
                 "hello",
                 "--model",

@@ -15,7 +15,7 @@ pub enum Command {
     Abort { files: Box<[Box<[u8]>]>, cut: bool },
     HookDirectory { commit: git::Commit },
     HookEntries { tree: git::Commit },
-    HookLink { blob: git::Commit },
+    HookLink { blob: git::Commit, hook: Box<[u8]> },
 }
 
 impl Command {
@@ -80,7 +80,7 @@ impl Command {
             Self::Abort { .. } => words(out, &[b"rebase", b"--abort"]),
             Self::HookDirectory { commit } => words(out, &[b"ls-tree", b"-z", &hex(*commit), b"--", b".temper/hooks"]),
             Self::HookEntries { tree } => words(out, &[b"ls-tree", b"-z", &hex(*tree), b"--", b"deliver", b"finish"]),
-            Self::HookLink { blob } => words(out, &[b"cat-file", b"blob", &hex(*blob)]),
+            Self::HookLink { blob, .. } => words(out, &[b"cat-file", b"blob", &hex(*blob)]),
         }
     }
 }
@@ -105,18 +105,24 @@ pub(crate) fn after(op: &git::Op, ran: &invocation::Command, code: u8, stdout: &
             Next::End(git::Done::Conflicted { files: files.clone(), cut: *cut })
         }
         Command::HookDirectory { .. } if code == 0 => match entry(stdout, b".temper/hooks")? {
-            Entry::Present { kind: b"040000 tree", object: tree } => run(Command::HookEntries { tree }),
-            Entry::Present { .. } | Entry::Missing => relation(FinishHook::Same),
+            Entry::Present { kind: b"040000 tree", object: tree, .. } => run(Command::HookEntries { tree }),
+            Entry::Present { .. } | Entry::Missing => relation(FinishHook::Same, None),
         },
-        Command::HookEntries { .. } if code == 0 => match entry(stdout, b"finish")? {
-            Entry::Missing => relation(FinishHook::None),
-            Entry::Present { kind: b"120000 blob", object: blob } if regular_deliver(stdout)? => {
-                run(Command::HookLink { blob })
+        Command::HookEntries { .. } if code == 0 => {
+            let deliver = entry(stdout, b"deliver")?;
+            match entry(stdout, b"finish")? {
+                Entry::Missing => relation(FinishHook::None, deliver.identity()),
+                Entry::Present { kind: b"120000 blob", object: blob, .. } => match deliver {
+                    Entry::Present { kind: b"100644 blob" | b"100755 blob", digits, .. } => {
+                        run(Command::HookLink { blob, hook: Box::from(digits) })
+                    }
+                    Entry::Present { .. } | Entry::Missing => relation(FinishHook::Other, deliver.identity()),
+                },
+                Entry::Present { .. } => relation(FinishHook::Other, deliver.identity()),
             }
-            Entry::Present { .. } => relation(FinishHook::Other),
-        },
-        Command::HookLink { .. } if code == 0 => {
-            relation(if stdout == b"deliver" { FinishHook::Same } else { FinishHook::Other })
+        }
+        Command::HookLink { hook, .. } if code == 0 => {
+            relation(if stdout == b"deliver" { FinishHook::Same } else { FinishHook::Other }, Some(hook.clone()))
         }
         Command::Clean
         | Command::Quit
@@ -154,20 +160,22 @@ fn run(command: Command) -> Next {
     Next::Run(invocation::Command::Copy(command))
 }
 
-fn relation(finish: FinishHook) -> Next {
-    Next::End(git::Done::FinishHook { finish })
-}
-
-fn regular_deliver(stdout: &[u8]) -> Option<bool> {
-    Some(match entry(stdout, b"deliver")? {
-        Entry::Present { kind: b"100644 blob" | b"100755 blob", .. } => true,
-        Entry::Present { .. } | Entry::Missing => false,
-    })
+fn relation(finish: FinishHook, hook: Option<Box<[u8]>>) -> Next {
+    Next::End(git::Done::FinishHook { finish, hook })
 }
 
 enum Entry<'a> {
     Missing,
-    Present { kind: &'a [u8], object: git::Commit },
+    Present { kind: &'a [u8], object: git::Commit, digits: &'a [u8] },
+}
+
+impl Entry<'_> {
+    fn identity(&self) -> Option<Box<[u8]>> {
+        match self {
+            Self::Present { digits, .. } => Some(Box::from(*digits)),
+            Self::Missing => None,
+        }
+    }
 }
 
 /// `ls-tree -z` prints mode, type and object id, a tab and the literal path.
@@ -186,7 +194,7 @@ fn entry<'a>(stdout: &'a [u8], path: &[u8]) -> Option<Entry<'a>> {
             let width = mode.checked_add(skein_lib::bytes::find(header.get(mode..)?, b" ")?)?;
             let kind = header.get(..width)?;
             let object = header.get(width..)?.strip_prefix(b" ")?;
-            return Some(Entry::Present { kind, object: invocation::object(object)? });
+            return Some(Entry::Present { kind, object: invocation::object(object)?, digits: object });
         }
     }
     if start == stdout.len() { Some(Entry::Missing) } else { None }

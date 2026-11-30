@@ -9,6 +9,7 @@ pub(in crate::tests) mod rows;
 pub(in crate::tests) mod runs;
 pub(in crate::tests) mod settings;
 
+use crate::engine::application;
 use crate::tests::new_core;
 use crate::{
     Key, Request, Write, people,
@@ -641,8 +642,9 @@ fn first_failure_is_sticky() {
 
 pub(super) fn worker_table(request: &Request) {
     match request {
-        Request::Ask { ask: crate::Ask::Workers(_) | crate::Ask::Providers(_), .. } => {}
-        Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask { .. } | Request::ProjectMade { .. } => {
+        Request::Now(now)
+            if let crate::Now::Application(application::Out::Workers(_) | application::Out::Providers(_)) = **now => {}
+        Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask { .. } => {
             panic!("only startup settings tables precede the startup commit: {request:?}")
         }
     }
@@ -653,12 +655,14 @@ fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<R
         Action::Commit(token) => {
             while let Some(request) = out.pop() {
                 match request {
-                    Request::Write(_)
-                    | Request::Ask {
-                        ask: crate::Ask::Catalogue { .. } | crate::Ask::Workers(_) | crate::Ask::Providers(_),
-                        ..
-                    } => {}
-                    Request::Now(_) | Request::Ask { .. } | Request::Held(_) | Request::ProjectMade { .. } => {
+                    Request::Write(_) => {}
+                    Request::Now(now)
+                        if let crate::Now::Application(
+                            application::Out::Catalogue { .. }
+                            | application::Out::Workers(_)
+                            | application::Out::Providers(_),
+                        ) = *now => {}
+                    Request::Now(_) | Request::Ask { .. } | Request::Held(_) => {
                         panic!("seed commit contains only writes and startup snapshots")
                     }
                 }

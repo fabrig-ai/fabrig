@@ -6,9 +6,11 @@ Following skein/docs/foundation/testing-strategy.md, and skein's `net/channel.md
 within jig's suites' budgets: focused tests in the default suite, randomized
 ones in the fuzzy suite.
 
-- **Records' drift** in `jig-worker-wire-world`: the generated records
-  match the committed module,
-  as skein's `data/codec/golden.md`, section 1 has it. No generated tests
+- **Drift** in each crate holding generated code: the records in
+  `jig-protocol-worker-wire`, and the translations in
+  `jig-protocol-engine-workers`, `jig-protocol-worker-link`,
+  `jig-protocol-charter` and `jig-protocol-worker-agents`, match their
+  schemas and maps, as skein's `data/codec/golden.md`, section 1 has it. No generated tests
   or records' golden bytes are kept. Step tests in `jig-protocol-worker-wire`
   check the sizes against bodies measured by hand. No patch golden is
   kept: conversion between layouts is tested from derived texts

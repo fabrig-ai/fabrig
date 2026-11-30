@@ -450,24 +450,18 @@ fn due_windows(checks: Option<&StoreChecks>) {
 }
 
 fn ended_dependency(driver: &mut Driver, key: u8) -> u64 {
-    let intent = driver.chat_ask(PROJECT, b"result producer");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat template creates a task")
-    };
-    batch[0].flags.ended_by = people::EndedBy::Result;
+    let ask = walking::as_report(driver.chat_ask(PROJECT, b"result producer"));
     driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(1001)),
                 sign_in: driver.session(),
                 key: [key + 60; 16],
             },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
+            scope: ask.scope,
+            ops: ask.ops,
+            compound: ask.compound,
+        }),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),

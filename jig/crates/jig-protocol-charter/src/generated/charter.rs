@@ -41,10 +41,11 @@ pub fn host_tool_to_record(value: &smith_domain_run::HostTool) -> smith_charter:
 
 #[must_use]
 pub fn field_rule_to_record(value: &smith_domain_run::outcome::FieldRule) -> smith_charter::v5::FieldRule {
-    let smith_domain_run::outcome::FieldRule { name: field_000000, max: field_000001 } = value;
+    let smith_domain_run::outcome::FieldRule { name: field_000000, max: field_000001, optional: field_000002 } = value;
     smith_charter::v5::FieldRule {
         name: field_000000.clone(),
-        max: *field_000001
+        max: *field_000001,
+        optional: *field_000002
     }
 }
 

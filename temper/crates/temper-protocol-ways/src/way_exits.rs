@@ -1,0 +1,125 @@
+//! Offer inputs and the kinds of chat exits (temper/docs/design/protocol/way-file.md, 4.4).
+use crate::way_checks::{find, is_handed_change};
+use crate::way_names::Place;
+use crate::way_recipe::executor_name;
+use crate::way_toml::{File, line, repeated};
+use crate::{Executor, Exit, ExitKind, Holding, Take, Way};
+use alloc::boxed::Box;
+use skein_lib::{List, bytes};
+
+/// Classify an exit by its starting recipe and inputs, not its name.
+#[must_use]
+pub fn exit_kind(way: &Way) -> Option<ExitKind> {
+    if way.takes.is_empty() {
+        return None;
+    }
+    if way.takes.as_ref() == [Take::Diff]
+        && let Some(start) = find(&way.tasks, &way.start)
+        && is_handed_change(start)
+    {
+        return Some(ExitKind::Landing);
+    }
+    Some(ExitKind::Delegate)
+}
+
+/// The chat's exits from a catalogue of ways in `offer` order.
+#[must_use]
+pub fn exits(offered: &[Way]) -> Box<[Exit]> {
+    let mut result = List::uncapped();
+    for way in offered {
+        if let Some(kind) = exit_kind(way) {
+            let exit = Exit {
+                name: way.name.clone(),
+                headline: way.headline.clone(),
+                line: way.line.clone(),
+                kind,
+                takes: way.takes.clone(),
+            };
+            result.push(exit).expect("at most one exit per offered way");
+        }
+    }
+    result.into_boxed()
+}
+
+pub(crate) fn read_takes(file: &mut File, way: &Way) -> Box<[Take]> {
+    let Some(raw) = file.value(file.root(), b"takes") else { return Box::default() };
+    let why = b"an array of distinct offer input names";
+    let Some(array) = file.array(raw, b"takes", why, false) else { return Box::default() };
+    let before = file.faults.count();
+    let mut values = List::with_capacity(4);
+    for i in file.elements(array) {
+        let item = file.element(array, i);
+        let Some(name) = file.string(item) else {
+            file.bad(item, b"takes", why);
+            continue;
+        };
+        let Some(take) = named(name) else {
+            let why = bytes::concat(&[b"`takes`: unknown offer input `", name, b"`"]);
+            file.faults.add(line(item.line), why);
+            continue;
+        };
+        if values.as_slice().contains(&take) {
+            repeated(&mut file.faults, line(item.line), b"takes", take.name());
+            continue;
+        }
+        values.push(take).expect("a slot per distinct input");
+    }
+
+    let has_diff = values.as_slice().contains(&Take::Diff);
+    let start = find(&way.tasks, &way.start);
+    for &take in values.as_slice() {
+        let at = file.name_line(file.root(), b"takes", take.name());
+        if has_diff && take != Take::Diff {
+            let why =
+                bytes::concat(&[b"`takes`: `diff` takes nothing beside it, so `", take.name(), b"` can't join it"]);
+            file.faults.add(at, why);
+        }
+        if let Some(start) = start {
+            placement(file, at, take, start);
+        }
+        match take {
+            Take::Diff => {}
+            Take::Branch | Take::Words | Take::Documents => {
+                let why = bytes::concat(&[b"`takes`: this temper-engine takes no `", take.name(), b"` from an offer"]);
+                file.faults.add(at, why);
+            }
+        }
+    }
+    if has_diff && before == file.faults.count() { Box::new([Take::Diff]) } else { Box::default() }
+}
+
+fn named(name: &[u8]) -> Option<Take> {
+    // Later builds' names get their own refusal rather than an unknown-input fault.
+    match name {
+        b"branch" => Some(Take::Branch),
+        b"words" => Some(Take::Words),
+        b"documents" => Some(Take::Documents),
+        b"diff" if Place::Takes.recognizes(name) => Some(Take::Diff),
+        _ => None,
+    }
+}
+
+fn placement(file: &mut File, at: u32, take: Take, start: &crate::Recipe) {
+    let needs: &[u8] = match take {
+        Take::Diff if !is_handed_change(start) => b"is a handed change",
+        Take::Branch if start.holds != Some(Holding::Branch) => b"holds a branch",
+        Take::Documents if start.executor == Executor::Person || start.executor == Executor::Change => {
+            b"is an agent or a gathering"
+        }
+        Take::Diff | Take::Branch | Take::Documents | Take::Words => return,
+    };
+    let class = executor_name(&start.executor);
+    let article = if class == b"agent" { b"an ".as_slice() } else { b"a " };
+    let why = bytes::concat(&[
+        b"`takes`: `",
+        take.name(),
+        b"` needs a start that ",
+        needs,
+        b"; `",
+        &start.name,
+        b"` is ",
+        article,
+        class,
+    ]);
+    file.faults.add(at, why);
+}

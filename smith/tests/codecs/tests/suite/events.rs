@@ -1,6 +1,8 @@
 //! The event vocabulary round trips exact integers and filters capture as specified.
 
-use crate::support::{events as fixtures, wire};
+use crate::support::wire;
+
+use smith_events_fixtures::{golden, samples as fixtures};
 
 use smith_events::{Capture, Error, Event, Limits, read, write};
 
@@ -18,10 +20,8 @@ fn unanswering_end_goldens_keep_the_first_cause_under_every_capture_policy() {
         ("agent_code", AnswerClass::Agent, None, Some(AgentExit::Code(7)), None),
         ("agent_signal", AnswerClass::Agent, None, Some(AgentExit::Signal(15)), None),
     ] {
-        let path =
-            skein_scratch::paths::package().join(format!("../../crates/smith-events/golden/v4/end_{name}.jsonl"));
-        let frozen = std::fs::read(path).expect("frozen end golden");
-        let record = read(&frozen, &limits()).expect(name).expect("completed run");
+        let frozen = golden::v4(&format!("end_{name}")).as_bytes();
+        let record = read(frozen, &limits()).expect(name).expect("completed run");
         let Event::RunCompleted(completed) = &record.event else { panic!("completed run") };
         let failure = completed.failure.as_ref().expect("first cause");
         assert_eq!(completed.status, smith_events::Status::Failed);
@@ -210,9 +210,7 @@ fn a_chunked_stream_checks_each_version_and_rejects_an_unterminated_tail() {
 
 #[test]
 fn a_frozen_line_of_another_version_is_refused_by_name() {
-    let path = skein_scratch::paths::tree().join("crates/smith-events/golden/unsupported-v5.jsonl");
-    let line = std::fs::read(path).expect("unsupported golden");
-    assert_eq!(read(&line, &limits()), Err(Error::Version(5)));
+    assert_eq!(read(golden::UNSUPPORTED_V5.as_bytes(), &limits()), Err(Error::Version(5)));
 }
 
 #[test]
@@ -265,7 +263,7 @@ fn configured_boundaries_and_unknown_content_kinds_are_checked() {
 
 #[test]
 fn a_reasoning_drop_notice_keeps_its_size_under_every_capture() {
-    let frozen = include_bytes!("../../../../crates/smith-events/golden/v4/notice_kind_reasoning_dropped.jsonl");
+    let frozen = golden::v4("notice_kind_reasoning_dropped").as_bytes();
     let record = read(frozen, &limits()).expect("drop notice").expect("known event");
     for capture in [Capture::None, Capture::Calls, Capture::Everything] {
         assert_eq!(write(&record, &capture, &limits()).expect("write").expect("notice").as_ref(), frozen);
@@ -835,7 +833,7 @@ fn check_exit_tags_values_and_unknown_kinds_are_bounded() {
 
 #[test]
 fn failure_metadata_is_typed_and_detail_remains_capture_selected_and_bounded() {
-    let source = include_bytes!("../../../../crates/smith-events/golden/v4/failure_phase_head.jsonl");
+    let source = golden::v4("failure_phase_head").as_bytes();
     let record = read(source, &limits()).expect("bounded failure fixture").expect("bounded failure fixture");
     for capture in [Capture::None, Capture::Calls, Capture::Everything] {
         let line =
@@ -872,9 +870,8 @@ fn failure_metadata_is_typed_and_detail_remains_capture_selected_and_bounded() {
 #[test]
 fn budget_goldens_keep_the_usage_lines_call_under_every_capture() {
     for (name, call) in [("budget_ordinary", None), ("budget_told", Some(b"child-7".as_slice()))] {
-        let path = skein_scratch::paths::package().join(format!("../../crates/smith-events/golden/v4/{name}.jsonl"));
-        let frozen = std::fs::read(path).expect("budget golden");
-        let record = read(&frozen, &limits()).expect("bounded budget record").expect("budget event");
+        let frozen = golden::v4(name).as_bytes();
+        let record = read(frozen, &limits()).expect("bounded budget record").expect("budget event");
         let Event::Budget(value) = &record.event else { panic!("budget") };
         assert_eq!(value.call.as_deref(), call);
         for capture in [Capture::None, Capture::Calls, Capture::Everything] {
@@ -888,7 +885,7 @@ fn budget_goldens_keep_the_usage_lines_call_under_every_capture() {
 
 #[test]
 fn a_budget_call_is_bounded_like_a_tool_call() {
-    let frozen = include_bytes!("../../../../crates/smith-events/golden/v4/budget_told.jsonl");
+    let frozen = golden::v4("budget_told").as_bytes();
     let mut record = read(frozen, &limits()).expect("bounded budget record").expect("budget event");
     let Event::Budget(value) = &mut record.event else { panic!("budget") };
     value.call = Some(b"provider-child-7".as_slice().into());
@@ -919,7 +916,7 @@ fn session_started_chat_round_trips() {
 
 #[test]
 fn a_forced_exit_notice_keeps_the_kits_evidence_under_every_capture() {
-    let frozen = include_bytes!("../../../../crates/smith-events/golden/v4/notice_forced_exit.jsonl");
+    let frozen = golden::v4("notice_forced_exit").as_bytes();
     let record = read(frozen, &limits()).expect("forced exit golden").expect("notice");
     let Event::Notice(notice) = &record.event else { panic!("notice") };
     assert_eq!(notice.kind, smith_events::NoticeKind::ForcedExit);

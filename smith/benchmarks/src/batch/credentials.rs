@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use smith_local_shell::credentials::record_generation;
 
-use super::{AttemptResult, Clock, End, Guard, Machine, Measure, Request, dispatch_command, dispatch_result};
+use super::{AttemptResult, Clock, Dispatcher, End, Measure, Request, dispatch_result};
 
 pub(super) fn selected(request: &Request) -> bool {
     request.identity.task == "probes/credentials"
@@ -42,20 +42,14 @@ fn proof(
     }
 }
 
-pub(super) fn run(
-    guard: &Guard,
-    machine: &Machine,
-    state: &Path,
-    executable: &Path,
-    request: &Request,
-    remaining: u64,
-) -> Result<Vec<AttemptResult>, Fault> {
+pub(super) fn run(dispatcher: &Dispatcher<'_>, request: &Request, remaining: u64) -> Result<Vec<AttemptResult>, Fault> {
+    let Dispatcher { guard, machine, state, executable, repository } = *dispatcher;
     let path = record_path(request)?;
     let before = record_generation(&path).map_err(credential);
     let mut peer = request.clone();
     peer.identity.attempt.push_str("-peer");
-    let (left, left_existed) = dispatch_command(guard, machine, state, executable, request)?;
-    let (right, right_existed) = dispatch_command(guard, machine, state, executable, &peer)?;
+    let (left, left_existed) = dispatcher.command(request)?;
+    let (right, right_existed) = dispatcher.command(&peer)?;
     let command = skein_world::end_to_end::Command {
         program: crate::isolate::program(machine, state, Path::new("sh"))?,
         arguments: vec![
@@ -65,6 +59,7 @@ pub(super) fn run(
             executable.as_os_str().into(),
             left.arguments[1].clone(),
             right.arguments[1].clone(),
+            repository.as_os_str().into(),
         ],
         environment: left.environment,
         directory: left.directory,
@@ -111,9 +106,9 @@ pub(super) fn run(
 
 // Each attempt owns its supervisor in a separate harness process. The shell
 // waits for both, including a nonzero first exit, under one outer tree owner.
-const PAIR: &str = r#""$1" attempt "$2" &
+const PAIR: &str = r#""$1" attempt "$2" --repository "$4" &
 left_pid=$!
-"$1" attempt "$3" &
+"$1" attempt "$3" --repository "$4" &
 right_pid=$!
 wait "$left_pid"
 left_status=$?
@@ -156,16 +151,18 @@ pub(super) fn validate(task: &crate::Task) -> Result<(), Fault> {
 mod tests;
 
 pub(super) mod testing {
-    use super::{AttemptResult, Fault, Guard, Machine, Path, Request};
+    use super::{AttemptResult, Dispatcher, Fault, Path, Request};
+    use crate::{guard::Guard, isolate::Machine};
 
     pub fn run(
         guard: &Guard,
         machine: &Machine,
         state: &Path,
         executable: &Path,
+        repository: &Path,
         request: &Request,
         remaining: u64,
     ) -> Result<Vec<AttemptResult>, Fault> {
-        super::run(guard, machine, state, executable, request, remaining)
+        super::run(&Dispatcher { guard, machine, state, executable, repository }, request, remaining)
     }
 }

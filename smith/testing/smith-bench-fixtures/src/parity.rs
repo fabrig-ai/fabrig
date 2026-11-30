@@ -1,5 +1,7 @@
 //! Parity row fixtures (smith/docs/design/testing.md, 7).
 
+use std::path::Path;
+
 use smith_bench::{Measure, RunSummary};
 
 /// Recorded arm walls and smith priced spend, supplied to the fixture.
@@ -18,8 +20,8 @@ impl Rows {
 }
 
 #[must_use]
-pub fn parity_summary(rows: Rows) -> RunSummary {
-    let file = crate::common::repository().join("tests/recorded/parity/on-par.json");
+pub fn parity_summary(root: &Path, rows: Rows) -> RunSummary {
+    let file = root.join("tests/recorded/parity/on-par.json");
     let mut summary = smith_bench::read_summary(&file).expect("recorded parity");
     for row in &mut summary.attempts {
         row.task_wall_ms =
@@ -33,14 +35,14 @@ pub const CHANGE_COMMIT: &str = "0000000000000000000000000000000000000000";
 pub const PARENT_COMMIT: &str = "1111111111111111111111111111111111111111";
 
 #[must_use]
-pub fn change_summary() -> RunSummary {
-    let file = crate::common::repository().join("tests/recorded/parity/change.json");
+pub fn change_summary(root: &Path) -> RunSummary {
+    let file = root.join("tests/recorded/parity/change.json");
     smith_bench::read_summary(&file).expect("recorded change")
 }
 
 #[must_use]
-pub fn change_baseline() -> RunSummary {
-    let mut summary = parity_summary(Rows::equal());
+pub fn change_baseline(root: &Path) -> RunSummary {
+    let mut summary = parity_summary(root, Rows::equal());
     summary.attempts.clear();
     summary.groups.clear();
     for criterion in &mut summary.parity.as_mut().expect("recorded parity").criteria {

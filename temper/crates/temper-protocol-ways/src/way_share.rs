@@ -1,4 +1,4 @@
-//! Sharing a landing, in recipes and work texts (temper/docs/design/protocol/way-file.md, 4.4 and 7.1).
+//! Sharing a landing, in recipes and work texts (temper/docs/design/protocol/way-file.md, 4.5 and 7.1).
 use crate::way_names::Place;
 use crate::way_toml::File;
 use crate::{Combine, Share};

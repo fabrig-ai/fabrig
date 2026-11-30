@@ -186,7 +186,8 @@ fn outcome(output: &[Request]) -> people::Outcome {
     let mut result = None;
     for request in output {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                held.as_ref()
         {
             assert!(result.is_none(), "one keyed answer");
             result = Some(outcome.clone());

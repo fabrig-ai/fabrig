@@ -1674,12 +1674,10 @@ impl World {
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }
             | Delivery::Hosting(_)
-            | Delivery::Fleet(_)
             | Delivery::PartLoad { .. }
             | Delivery::PartBusy { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Restarting { .. }
             | Delivery::LimitSettingsCommitted { .. }
             | Delivery::Drained
@@ -2142,11 +2140,9 @@ impl World {
                     &temper_protocol_worker_wire::v1::CEILINGS,
                 )
                 .expect("the mock link receives a whole guide report");
-                self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Guides {
+                self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Link {
                     channel,
-                    run,
-                    attempt,
-                    guides,
+                    link: engine::Link::Decoded(jig_domain_core::engine::host::In::Guides { run, attempt, guides }),
                 }));
             } else {
                 self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Link { channel, link }));

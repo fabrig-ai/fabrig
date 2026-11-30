@@ -27,7 +27,7 @@ fn piece(bytes: &[u8]) -> Box<[u8]> {
 pub fn chat_me() -> w::Me {
     let text = jig_client_test_records::wire_text;
     let template = w::Template {
-        name: None,
+        name: Some(b"chat".as_slice().into()),
         resources: List::with_capacity(0),
         number: jig_client::shapes::CHAT,
         shown: text(b"chat"),
@@ -362,7 +362,7 @@ impl Frame {
             return;
         }
         assert_eq!(reading.read, f::Read::Ways(f::WaysRead { project: PROJECT }));
-        // The project has no ways.toml; a default chat start still uses Jig.
+        // The project has no ways.toml.
         let ways = f::Ways {
             state: f::WaysState::Stock,
             refused: None,

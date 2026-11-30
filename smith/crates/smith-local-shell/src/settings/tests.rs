@@ -1,7 +1,7 @@
 use super::{Layer, Origin, Source, layers::merge};
 use crate::command::Shared;
 use std::fmt::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub(super) fn source(layer: Layer, text: &str) -> Source {
     Source { layer, path: PathBuf::from("fixture.toml"), text: text.into() }
@@ -292,7 +292,8 @@ fn choosing_another_preset_replaces_only_the_endpoints_default_values() {
 }
 
 fn composed(extra: &str) -> Result<super::resolve::Resolved, super::Refusal> {
-    let certificate = crate::fixture::trust().display().to_string();
+    let scratch = skein_scratch::Scratch::new("smith-settings-trust");
+    let certificate = crate::fixture::trust(scratch.path()).display().to_string();
     let text = format!(
         "model='openai/gpt-6-luna'\n{extra}\n[accounts.openai]\nprovider='openai'\nsource='env'\nvariable='SMITH_FIXTURE_TOKEN'\n[endpoints.openai]\naddress='127.0.0.1:443'\ntrust.system=false\ntrust.der=['{certificate}']\n[endpoints.anthropic]\naddress='127.0.0.1:443'\ntrust.system=false\ntrust.der=['{certificate}']\n"
     );
@@ -335,7 +336,8 @@ fn composition_reports_an_account_without_a_source_outside_the_run() {
 
 #[test]
 fn composition_reports_another_program_accounts_models_outside_the_run() {
-    let certificate = crate::fixture::trust().display().to_string();
+    let scratch = skein_scratch::Scratch::new("smith-settings-trust");
+    let certificate = crate::fixture::trust(scratch.path()).display().to_string();
     let decoded = crate::fixture::ready(settings(&[source(
         Layer::User,
         &format!(
@@ -446,8 +448,10 @@ fn cancellation_grace_refusal_names_the_profile_durations() {
 
 #[test]
 fn trust_paths_are_resolved_from_the_settings_workspace() {
-    let decoded = merge(&Shared::default(), skein_scratch::paths::package(), &[
-        source(Layer::User,"model='openai/gpt-6-luna'\n[accounts.openai]\nprovider='openai'\nsource='env'\nvariable='SMITH_FIXTURE_TOKEN'\n[endpoints.openai]\naddress='127.0.0.1:443'\ntrust.system=false\ntrust.der=['../../tests/protocol-llm/fixtures/root.der']\n")
+    let workspace = skein_scratch::Scratch::new("smith-settings-workspace");
+    crate::fixture::trust(workspace.path());
+    let decoded = merge(&Shared::default(), workspace.path().to_path_buf(), &[
+        source(Layer::User,"model='openai/gpt-6-luna'\n[accounts.openai]\nprovider='openai'\nsource='env'\nvariable='SMITH_FIXTURE_TOKEN'\n[endpoints.openai]\naddress='127.0.0.1:443'\ntrust.system=false\ntrust.der=['root.der']\n")
     ]).expect("relative root");
     let resolved = crate::fixture::ready(super::resolve::resolve(&decoded));
     assert_eq!(resolved.local.models.len(), 3);
@@ -516,12 +520,13 @@ fn effort_settings(extra: &str) -> Result<super::resolve::Resolved, super::Refus
 }
 
 fn effort_settings_shared(extra: &str, shared: &Shared) -> Result<super::resolve::Resolved, super::Refusal> {
-    let decoded = effort_settings_input(extra, shared)?;
+    let scratch = skein_scratch::Scratch::new("smith-effort-trust");
+    let decoded = effort_settings_input(extra, shared, scratch.path())?;
     super::resolve::resolve(&decoded)
 }
 
-fn effort_settings_input(extra: &str, shared: &Shared) -> Result<super::Settings, super::Refusal> {
-    let certificate = crate::fixture::trust().display().to_string();
+fn effort_settings_input(extra: &str, shared: &Shared, directory: &Path) -> Result<super::Settings, super::Refusal> {
+    let certificate = crate::fixture::trust(directory).display().to_string();
     let base = format!(
         "model='test/model'\n[accounts.test]\nsource='env'\nvariable='SYNTHETIC'\n[endpoints.test]\ndialect='openai'\nconnect=10\nhandshake=10\naccount='test'\naddress='127.0.0.1:443'\nserver_name='example.test'\ntrust.system=false\ntrust.der=['{certificate}']\n[models.\"test/model\"]\nwindow=262144\noutput=32768\ninput_price=1.0\ncached_price=1.0\noutput_price=1.0\n"
     );
@@ -672,7 +677,8 @@ fn an_openai_endpoint_is_written_with_its_number() {
         dialect: Option<u64>,
         idle: Option<u64>,
     }
-    let input = effort_settings_input("[endpoints.test]\ndialect='openai'\n", &Shared::default())
+    let scratch = skein_scratch::Scratch::new("smith-effort-trust");
+    let input = effort_settings_input("[endpoints.test]\ndialect='openai'\n", &Shared::default(), scratch.path())
         .expect("public endpoint settings");
     let super::resolve::Selection { models, accounts: _, mut settings } =
         super::resolve::select(&input).expect("selected public endpoint");
@@ -701,11 +707,11 @@ fn dir(name: &str, path: PathBuf, writable: bool) -> crate::command::Dir {
 }
 
 fn with_dirs(
-    root: &std::path::Path,
+    root: &Path,
     extra: &str,
     dirs: Vec<crate::command::Dir>,
 ) -> Result<super::resolve::Resolved, super::Refusal> {
-    let certificate = crate::fixture::trust().display().to_string();
+    let certificate = crate::fixture::trust(root).display().to_string();
     let text = format!(
         "model='openai/gpt-6-luna'\n{extra}\n[accounts.openai]\nprovider='openai'\nsource='env'\nvariable='SMITH_FIXTURE_TOKEN'\n[endpoints.openai]\naddress='127.0.0.1:443'\ntrust.system=false\ntrust.der=['{certificate}']\n"
     );
@@ -856,7 +862,8 @@ fn a_dir_the_workspace_cannot_hold_is_refused_at_the_flag() {
 
 #[test]
 fn local_choices_write_the_largest_limits_for_each_endpoint() {
-    let input = effort_settings_input("", &Shared::default()).expect("local catalogue");
+    let scratch = skein_scratch::Scratch::new("smith-effort-trust");
+    let input = effort_settings_input("", &Shared::default(), scratch.path()).expect("local catalogue");
     let super::resolve::Selection { models, accounts: _, mut settings } =
         super::resolve::select(&input).expect("selected endpoint");
     let mut models = super::resolve::models::resolve(&mut settings, &models).expect("local model quantities");

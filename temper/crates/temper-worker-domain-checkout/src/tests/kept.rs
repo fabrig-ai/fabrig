@@ -53,7 +53,7 @@ fn a_run_marks_its_start_save_delivery_and_release() {
     let saved = save(&mut h, hold, commit(4));
     assert_eq!(saved.state, KeptState::Held);
     assert_eq!(saved.repositories.first().expect("one repository").commit, commit(4));
-    let Op::Commit { parent, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+    let Op::Commit { parent, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold) else {
         panic!("commit delivery")
     };
     assert_eq!(parent, commit(4));

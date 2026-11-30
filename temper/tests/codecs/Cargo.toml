@@ -23,9 +23,7 @@ temper-engine-service-vocabulary.workspace = true
 jig-domain-tasks.workspace = true
 jig-protocol-store.workspace = true
 skein-heap.workspace = true
-skein-scratch.workspace = true
 skein-codec.workspace = true
-temper-test-env.workspace = true
 temper-engine-domain-forge-tiers.workspace = true
 skein-io.workspace = true
 skein-forge.workspace = true
@@ -43,7 +41,6 @@ jig-client-protocol-wire.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-protocol-store.workspace = true
 skein-codegen.workspace = true
-smith-channel.workspace = true
 temper-protocol-worker-wire.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2

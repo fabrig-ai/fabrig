@@ -1,21 +1,25 @@
 //! The loop's pass step over commits, recorded agent actions and movable time (qa/passes.md, 9).
 use std::{io::Write, path::Path};
 use temper_qa_tool::{
-    BuildState, CaseState, Exit, PassState,
+    BuildState, CaseState, Exit, PassState, SETUPS,
     faces::{DirectoryMode, FilesFace, Mode, PathKind, RemoveMode, Signal, WriteMode, WriteOptions},
     testing::{Agent, FileOp, Lock, Loop, Tree, World, baseline, id, land},
 };
 
-const SETUPS: &str = "temper/docs/development/qa/setups";
+const OLD_SETUPS: &str = "temper/docs/development/qa/setups";
 
 fn recipe(run: &mut Loop, commit: u64, name: &str, readme: &str) {
+    recipe_at(run, commit, SETUPS, name, readme);
+}
+
+fn recipe_at(run: &mut Loop, commit: u64, catalogue: &str, name: &str, readme: &str) {
     for (file, bytes) in [
         ("recipe", b"recipe 1\nweb see Ready\n".as_slice()),
         ("README.md", readme.as_bytes()),
         ("scripts.json", b"{}".as_slice()),
         ("assets/note", b"asset".as_slice()),
     ] {
-        run.git.file_at(commit, &format!("{SETUPS}/{name}/{file}"), bytes);
+        run.git.file_at(commit, &format!("{catalogue}/{name}/{file}"), bytes);
     }
 }
 
@@ -29,6 +33,51 @@ fn ready(world: &World, agent: Agent) -> Loop {
     run.tick();
     assert_eq!(world.ledger().passes.len(), 1, "the pass started");
     run
+}
+
+fn pass_catalogue(rows: &[(&str, &str, &str)]) -> (World, String) {
+    let world = World::new();
+    let mut run = world.start(baseline(), &[Agent::Case, Agent::Never]);
+    run.tick();
+    land(&mut run, 2, 7);
+    for &(root, name, readme) in rows {
+        recipe_at(&mut run, 2, root, name, readme);
+    }
+    world.installable_build(2);
+    run.tick();
+    run.tick();
+    let brief = world.files().read_to_string(&run.processes.commands[1].stdin).expect("pass brief");
+    (world, brief)
+}
+
+#[test]
+fn a_pass_reads_a_pre_move_builds_catalogue_as_it_reads_the_new_one() {
+    let (old, old_brief) = pass_catalogue(&[(OLD_SETUPS, "project", "A ready project.")]);
+    let (new, new_brief) = pass_catalogue(&[(SETUPS, "project", "A ready project.")]);
+    assert!(old_brief.contains("- project: A ready project."));
+    assert_eq!(old_brief, new_brief);
+    for file in ["README.md", "recipe", "scripts.json", "assets/note"] {
+        let path = format!("passes/1/setups/project/{file}");
+        assert_eq!(
+            old.files().read(&old.home.directory.join(&path)).expect("old catalogue copied"),
+            new.files().read(&new.home.directory.join(&path)).expect("new catalogue copied"),
+        );
+    }
+}
+
+#[test]
+fn a_pass_with_both_catalogues_uses_only_the_new_one() {
+    let (world, brief) = pass_catalogue(&[
+        (SETUPS, "project", "A ready project."),
+        (OLD_SETUPS, "project", "A stale project."),
+        (OLD_SETUPS, "old-only", "An old setup."),
+    ]);
+    let mut files = world.files();
+    let setups = world.home.directory.join("passes/1/setups");
+    assert!(brief.contains("- project: A ready project."));
+    assert!(!brief.contains("old-only"));
+    assert_eq!(files.read_to_string(&setups.join("project/README.md")).expect("current setup"), "A ready project.");
+    assert!(!files.exists(setups.join("old-only")));
 }
 
 fn hold(files: &mut Tree, place: &Path) -> Lock {
@@ -560,7 +609,7 @@ fn changed_recipes_on_the_request_compare_the_three_files_to_the_build_commit() 
     run.tick();
     land(&mut run, 2, 7);
     for name in ["recipe", "readme", "scripts", "missing", "unchanged"] {
-        recipe(&mut run, 2, name, "A state.");
+        recipe_at(&mut run, 2, OLD_SETUPS, name, "A state.");
     }
     world.installable_build(2);
     run.tick();

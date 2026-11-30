@@ -166,7 +166,7 @@ fn dependency_amendment(dependencies: &[u64]) -> people::Amendment {
     edit
 }
 
-fn members_dependency_world(seed: u64) -> (World, u64, u64, u64, u64, u64) {
+fn members_dependency_world(seed: u64, outside_report: bool) -> (World, u64, u64, u64, u64, u64) {
     let mut world = member_world(seed);
     let parent = world.assignments[0];
     let kept = member(&world, tasks::Executor::Agent { charter: 1 }, b"report");
@@ -207,6 +207,7 @@ fn members_dependency_world(seed: u64) -> (World, u64, u64, u64, u64, u64) {
         jig_domain_contract::requests::ApplicationScope::Project(project),
         jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
     );
+    let outside = if outside_report { crate::parking::as_report(outside) } else { outside };
     ask_as(&mut world, owner_sign_in, 202, outside);
     let Some(people::Reply::Outcome(people::Outcome::Created { first: outside, .. })) = world.people_answers.last()
     else {
@@ -238,7 +239,7 @@ fn person_amend(world: &mut World, sign_in: u64, request: u8, task: u64, depende
 
 #[test]
 fn a_members_added_dependencies_must_be_within_their_tree() {
-    let (mut world, kept, inside, outside, member_sign_in, owner_sign_in) = members_dependency_world(876);
+    let (mut world, kept, inside, outside, member_sign_in, owner_sign_in) = members_dependency_world(876, false);
     person_amend(&mut world, member_sign_in, 203, kept, &[outside]);
     jig_core_world::fixtures::refusal(&world, people::Refusal::Unknown);
     assert!(live_row(&world, kept).dependencies.is_empty());
@@ -261,7 +262,7 @@ fn a_members_added_dependencies_must_be_within_their_tree() {
 
 #[test]
 fn an_earlier_compound_move_brings_an_added_dependency_within_reach() {
-    let (mut world, kept, _, outside, member_sign_in, _) = members_dependency_world(877);
+    let (mut world, kept, _, outside, member_sign_in, _) = members_dependency_world(877, false);
     let mut operations = List::with_capacity(2); // One move, followed by one amendment.
     operations
         .push(jig_domain_contract::ops::Op::Move { task: outside, reason: b"continue in my tree".as_slice().into() })
@@ -342,7 +343,7 @@ fn wait_for_dependency(
     let mut amendment = unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
     let before = world.store.rows.clone();
-    let mut event = root::Event::Core(core::Event::run_act(
+    let mut event = root::Event::CoreForTest(core::Event::run_act(
         core::CallKey { task: parent.0, attempt: parent.1, completion: 99, position: 0 },
         ReplyTo::new(Token::new(9199)),
         1,
@@ -513,7 +514,7 @@ fn a_person_adds_an_ended_dependency_from_its_stored_row() {
 
 #[test]
 fn a_members_ended_dependency_outside_their_tree_is_refused_unchanged() {
-    let (mut world, kept, inside, outside, member_sign_in, owner_sign_in) = members_dependency_world(886);
+    let (mut world, kept, inside, outside, member_sign_in, owner_sign_in) = members_dependency_world(886, true);
     // The fleet's three slots hold the parent, kept and inside: inside's end lets the owner's task run.
     let run = running(&world, inside);
     finish(&mut world, run, b"inside done");

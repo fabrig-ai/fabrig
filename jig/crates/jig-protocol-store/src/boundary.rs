@@ -464,7 +464,7 @@ impl Family {
 
 impl OpenRefusal {
     /// The refusal's text in pieces, in order: the deployment's directory goes
-    /// between each two consecutive pieces, wherever protocol/store/README.md has `<deployment>`.
+    /// between each two consecutive pieces, wherever the crate's `refusals.md` has `<deployment>`.
     /// No allocation, no formatting.
     #[must_use]
     #[expect(clippy::too_many_lines, reason = "one match keeps every open refusal's operator instructions together")]

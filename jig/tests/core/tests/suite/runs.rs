@@ -49,13 +49,7 @@ fn a_chat_answers_parks_and_resumes() {
     let task = third.task;
     assert!(matches!(activity(&world).last(), Some(tasks::Line::RunBegan { resumed: true, fresh: None, .. })));
     assert_eq!(world.spent(), 5, "each attempt's accepted spend is charged once");
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
 }
 
@@ -85,11 +79,11 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
     assert_eq!(world.host_calls[0].3.tool.as_ref(), b"deliver");
     assert_eq!(world.host_calls[0].3.input.as_ref(), b"opaque-input");
     assert!(world.host_calls[0].3.writes);
-    world.send(root::Event::Core(core::Event::NamedAnswer {
+    world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
         to: ReplyTo::new(right),
         key,
         part: core::CallPart::Unavailable,
-    }));
+    })));
     let evidence = Box::<[u8]>::from(&b"\x01opaque delivery evidence\x00"[..]);
     let settled = core::SettledCall {
         serial: 0,
@@ -102,7 +96,7 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
     assert_ne!(saved.serial, 0);
     world.park_for_message(1);
     world.restart(103, false);
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -293,11 +287,11 @@ fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
     for (completion, name) in [(4, &b"first"[..]), (2, &b"second"[..])] {
         let right = world.host_call(name, b"read", b"{}", false);
         let key = world.call_key(completion);
-        world.send(root::Event::Core(core::Event::NamedAnswer {
+        world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
             to: ReplyTo::new(right),
             key,
             part: core::CallPart::Unavailable,
-        }));
+        })));
         world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
             to: ReplyTo::new(right),
             key,
@@ -478,14 +472,14 @@ fn quiet_news_left_unread_waits_for_the_next_activation() {
     let task = assigned_chat(&world).task;
     subscribe_topic(&mut world, task, 10);
     subscribe_topic(&mut world, task, 11);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Notice {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Notice {
         task,
         word: inbox_notice(9001, tasks::MessageKind::News { subscription: 10, class: tasks::NewsClass::Kept }),
     })));
     let assigned = world.assignments.len();
     park_chat(&mut world, 0);
     assert_eq!(world.assignments.len(), assigned, "quiet news does not wake a parked chat");
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Notice {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Notice {
         task,
         word: inbox_notice(9002, tasks::MessageKind::News { subscription: 11, class: tasks::NewsClass::Wakes }),
     })));
@@ -506,7 +500,7 @@ fn inbox_notice(number: u64, kind: tasks::MessageKind) -> tasks::Word {
 }
 
 fn subscribe_topic(world: &mut World, task: u64, number: u64) {
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::SubscribeTopic {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::SubscribeTopic {
         reply_to: ReplyTo::new(Token::new(9000 + number)),
         task,
         subscription: tasks::Subscription {
@@ -701,7 +695,7 @@ fn untooled_on(world: &mut World, channel: Token) {
 }
 
 fn untooled_hello(world: &mut World, channel: Token, worker: u32) {
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker,
         channel,
         hello: Hello {
@@ -779,11 +773,11 @@ fn an_untooled_program_leaves_each_place_until_a_worker_reopens() {
             })
         );
         let channel = if reopen {
-            world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+            world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
             untooled_hello(&mut world, Token::new(9), 0);
             Token::new(9)
         } else {
-            world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Check {
+            world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Check {
                 channel: Token::new(7),
                 name: SourceName::new(b"claude-alice").expect("fixture source"),
             })));
@@ -934,12 +928,12 @@ fn a_fresh_start_after_a_transient_failure_names_its_own() {
 }
 
 fn account_failed(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Failed { account: 1, failure: jig_domain_accounts::Failure::SignInAgain },
     ))));
 }
 fn account_granted(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
@@ -1127,7 +1121,7 @@ fn raise_run_funding(world: &mut World) {
     use jig_domain_core::settings;
     let mut rules = world.domain.settings().rules().clone();
     rules.period_spend *= 2;
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change = Box::new(settings::Change {
             against: world.domain.settings().newest(),
             running: settings::Running::Stays,

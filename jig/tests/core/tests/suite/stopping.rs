@@ -3,6 +3,7 @@ use jig_core_world::reads;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
+use jig_domain_core::engine::application;
 use jig_domain_core::engine::{self, Admit};
 use jig_domain_core::{self as core, documents};
 use jig_domain_fleet as fleet;
@@ -11,6 +12,14 @@ use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use jig_test_domain as root;
 use skein_lib::{Duration, Token};
+
+fn drains(world: &World) -> usize {
+    world
+        .stop_deliveries
+        .iter()
+        .filter(|held| matches!(held, root::Delivery::EngineApplication(application::Out::Drained)))
+        .count()
+}
 
 #[test]
 fn a_partys_request_after_the_stop_is_answered_not_ready() {
@@ -62,14 +71,14 @@ fn a_call_after_the_stop_is_answered_busy() {
 fn a_new_watch_after_the_stop_is_ended_as_stopping() {
     let mut world = World::new(Setup { seed: 164, ..Setup::default() });
     world.stop();
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(801),
         sign_in: world.sign_in.expect("signed in"),
         subject: documents::Watched::Task { task: world.task() },
         window: documents::Window { rows: 1, after: None },
-    }));
+    })));
     assert!(world.stop_deliveries.iter().any(
-        |held| matches!(held, root::Delivery::Core(core::Held::WatchEnded { watcher, why: views::End::Stopping }) if watcher.raw() == 801)
+        |held| matches!(held, root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, why: views::End::Stopping }) if watcher.raw() == 801)
     ));
 }
 
@@ -138,20 +147,19 @@ fn drained_is_released_once_after_the_last_commit_is_durable() {
         ),
     );
     world.stop();
-    assert!(!world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Core(core::Held::Drained))));
+    assert!(
+        !world
+            .stop_deliveries
+            .iter()
+            .any(|held| matches!(held, root::Delivery::EngineApplication(application::Out::Drained)))
+    );
     let number = world.store.release_held().expect("the pending commit");
     assert!(number > commits);
     world.send(root::Event::Committed { number, fill: 0 });
-    assert_eq!(
-        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
-        1
-    );
+    assert_eq!(drains(&world), 1);
     world.drain();
     assert_eq!(world.store.applied, number);
-    assert_eq!(
-        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
-        1
-    );
+    assert_eq!(drains(&world), 1);
 }
 
 #[test]
@@ -159,10 +167,7 @@ fn a_second_stop_says_drained_no_second_time() {
     let mut world = World::new(Setup { seed: 170, ..Setup::default() });
     world.stop();
     world.stop();
-    assert_eq!(
-        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
-        1
-    );
+    assert_eq!(drains(&world), 1);
 }
 
 #[test]
@@ -185,7 +190,7 @@ fn settling_commits_turns_and_answers_but_leaves_a_waiting_task_due() {
     assert_eq!(world.assignments.len(), 1, "the worker has one slot");
     let commits = world.store.applied;
     for _ in 0..2 {
-        world.send(root::Event::Core(core::Event::Settling));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
         assert!(world.domain.core().settling());
         assert!(!world.domain.core().stopping());
         assert_eq!(world.store.applied, commits, "settling is idempotent and writes nothing");
@@ -207,10 +212,7 @@ fn settling_commits_turns_and_answers_but_leaves_a_waiting_task_due() {
     );
     world.stop();
     world.stop();
-    assert_eq!(
-        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
-        1
-    );
+    assert_eq!(drains(&world), 1);
 }
 
 #[test]
@@ -248,8 +250,8 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     let procedure = world.procedure_inputs.last().expect("independent procedure").3.task;
     assert_ne!(procedure, previous);
     let first = (world.task(), world.attempt());
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(8),
         hello: Hello {
@@ -292,7 +294,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     assert_eq!(phase, tasks::Phase::Active(tasks::Active::Due), "the host's only slot is busy");
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert!(world.jobs.is_empty(), "the job is queued behind the hosted run");
-    world.send(root::Event::Core(core::Event::Settling));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
     world.send(root::Event::Answer {
         channel: Token::new(8),
         task: first.0,
@@ -313,10 +315,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     assert!(world.jobs.is_empty(), "settling assigns no queued job");
     assert_eq!(live_row(&world, task).phase, phase, "the job stays due after the slot frees");
     world.stop();
-    assert_eq!(
-        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
-        1
-    );
+    assert_eq!(drains(&world), 1);
 }
 
 #[test]
@@ -327,7 +326,7 @@ fn settling_does_not_activate_a_backoff_that_passes() {
     let phase = world.domain.core().tasks.task(task).expect("backing off").phase.clone();
     assert!(matches!(phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     let deadline = world.domain.core().tasks.next_deadline().expect("backoff timer");
-    world.send(root::Event::Core(core::Event::Settling));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
     world.advance(Duration::from_secs(60));
     world.send(root::Event::Timer(core::Timer::Tasks));
     assert_eq!(world.assignments.len(), 1);
@@ -366,7 +365,7 @@ fn settling_holds_a_procedure_wake_until_the_next_start() {
         }),
     ));
     let steps = world.procedure_inputs.len();
-    world.send(root::Event::Core(core::Event::Settling));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
     world.send(root::Event::connector_up(1, jig::Up::Procedures(jig::procedures::Up::Wake { task })));
     assert_eq!(world.procedure_inputs.len(), steps);
     assert_eq!(
@@ -406,7 +405,7 @@ fn a_placement_decided_before_settling_is_still_delivered() {
     }
     assert!(placed, "the new run's placement decision is held");
     assert_eq!(world.assignments.len(), assigned, "the decision is not yet released");
-    world.offer(root::Event::Core(core::Event::Settling));
+    world.offer(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
     let number = world.store.release_held().expect("the placement decision");
     world.send(root::Event::Committed { number, fill: 0 });
     assert_eq!(world.assignments.len(), assigned + 1, "a durable placement is delivered even while settling");

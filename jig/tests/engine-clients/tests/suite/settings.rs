@@ -32,7 +32,8 @@ fn every_settings_read_waits_for_the_core_answer() {
         let mut peer = Peer::started(&fixtures::settings());
         let bearer = fixtures::signed_in(&mut peer);
         let socket = peer.post(b"/jig/v1/read", encoded(&request), Some(&bearer));
-        let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, read, .. }) = peer.take_core()
+        let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, .. }, read, .. }) =
+            peer.take_party()
         else {
             panic!("authenticated settings read")
         };

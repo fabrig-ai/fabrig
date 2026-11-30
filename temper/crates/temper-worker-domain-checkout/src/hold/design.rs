@@ -30,14 +30,14 @@ pub(super) fn repository(spec: &Repository) -> bool {
 
 pub(super) fn checked(spec: &Repository, to: &To) -> bool {
     match to {
-        To::Branches => repository(spec),
+        To::Branches { .. } => repository(spec),
         To::Unchecked | To::Saved => false,
     }
 }
 
 pub(super) fn landed(tips: &Tips, to: &To) -> Landing {
     match to {
-        To::Branches => match tips.design_merged {
+        To::Branches { .. } => match tips.design_merged {
             Some(tip) => Landing::DesignMerged { commit: tips.head, tip },
             None => Landing::Landed { commit: tips.head },
         },
@@ -382,6 +382,7 @@ fn run(
             branch: super::branch_of(spec, &push.to),
             expected: delivery.tip,
             rewind: false,
+            lazy_blobs: false,
             identity: spec.identity,
             account: spec.account,
         },

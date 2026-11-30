@@ -818,5 +818,4 @@ mod owned_tests;
 pub(crate) mod command_tests;
 
 #[cfg(test)]
-#[path = "../../../testing/forge_setup.rs"]
-pub(crate) mod test_fixtures;
+pub(crate) use temper_forge_setup_shell::testing::forge_setup as test_fixtures;

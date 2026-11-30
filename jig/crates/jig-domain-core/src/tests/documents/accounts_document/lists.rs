@@ -161,7 +161,11 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
             while let Some(request) = out.pop() {
                 match request {
                     Request::Held(held) => {
-                        if let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = *held {
+                        if let Held::Party(crate::engine::party::Out::Reply {
+                            reply: people::Reply::Outcome(outcome),
+                            ..
+                        }) = *held
+                        {
                             assert_eq!(outcome, expected);
                             answered += 1;
                         }
@@ -175,7 +179,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                         assert_eq!(outcome, expected);
                         saved += 1;
                     }
-                    Request::Write(_) | Request::Now(_) | Request::Ask { .. } | Request::ProjectMade { .. } => {}
+                    Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
                 }
             }
             assert_eq!(answered, 1);

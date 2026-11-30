@@ -310,7 +310,9 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
     let needs_identity = at_cutoff
         && match pending.source {
             BriefSource::Ci { .. } | BriefSource::Reviews { .. } | BriefSource::Request { .. } => true,
-            BriefSource::Pull { .. } | BriefSource::Document | BriefSource::Home { .. } => false,
+            BriefSource::Pull { .. } | BriefSource::Document | BriefSource::Home { .. } | BriefSource::Exits { .. } => {
+                false
+            }
         };
     let readable = match domain.brief_pending.get(&partner) {
         Some(pending) => {
@@ -329,7 +331,7 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
 
 fn source_repository(d: &Domain, source: BriefSource, repository: skein_forge::api::Repository) -> bool {
     match source {
-        BriefSource::Document => false,
+        BriefSource::Document | BriefSource::Exits { .. } => false,
         BriefSource::Home { repository: owner, .. } => owner == repository,
         BriefSource::Ci { item, .. }
         | BriefSource::Reviews { item, .. }

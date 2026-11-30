@@ -32,7 +32,7 @@ fn without_a_provider_authorization_is_refused_before_credential_checking() {
         };
         let w::AuthorizeAnswer::Refused(refused) = answer(&peer, exchange) else { panic!("no provider") };
         assert_eq!((&refused.why), &w::AuthorizeWhy::NoProvider);
-        assert!(peer.take_core().is_none(), "no people read or mutation");
+        assert!(peer.take_party().is_none(), "no people read or mutation");
     }
 }
 #[test]
@@ -41,7 +41,7 @@ fn authorization_while_stopping_is_not_ready() {
     let exchange = peer.accepted_post(b"/jig/v1/authorize", record());
     peer.event(Event::Stop);
     assert_eq!(answer(&peer, exchange), w::AuthorizeAnswer::NotReady);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]
@@ -50,6 +50,6 @@ fn malformed_authorization_records_reach_nothing_and_are_http_400() {
         let mut peer = Peer::started(&fixtures::settings());
         let exchange = peer.post(b"/jig/v1/authorize", body, None);
         assert_eq!(peer.status(exchange), Some(400));
-        assert!(peer.take_core().is_none());
+        assert!(peer.take_party().is_none());
     }
 }

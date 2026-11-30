@@ -14,6 +14,17 @@ pub fn chat(seed: u64) -> World {
     configured_chat(jig_test_profile::config(seed), &jig_test_profile::limits())
 }
 
+/// A Finite report for ordering stories that check the result delivery.
+pub fn report(seed: u64) -> World {
+    let setup = Setup {
+        seed,
+        configuration: Some(jig_test_profile::config(seed)),
+        limits: jig_test_profile::limits(),
+        ..Setup::default()
+    };
+    prepare_world(World::new(crate::parking::report_setup(setup)))
+}
+
 /// A live chat whose worker can reconnect listing its run and one stray.
 #[must_use]
 pub fn reconnecting_chat(seed: u64) -> World {
@@ -117,7 +128,7 @@ pub fn lost_resource_writer(seed: u64) -> (World, u64) {
         }),
     });
     world.hold_lost_reads = true;
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: WORKER })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: WORKER })));
     world.advance(Duration::from_secs(6));
     // Fleet fires one expired attempt at a time: the caller, then its writer.
     world.send(root::Event::Timer(core::Timer::Fleet));
@@ -145,7 +156,10 @@ pub fn lost_resource_writer(seed: u64) -> (World, u64) {
 }
 
 fn configured_chat(configuration: root::Config, limits: &root::Limits) -> World {
-    let mut world = World::new(Setup { configuration: Some(configuration), limits: *limits, ..Setup::default() });
+    prepare_world(World::new(Setup { configuration: Some(configuration), limits: *limits, ..Setup::default() }))
+}
+
+fn prepare_world(mut world: World) -> World {
     let (now, wall) = world.clocks();
     world.set_clock(now, wall);
     world.manual = true;

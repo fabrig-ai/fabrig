@@ -8,6 +8,7 @@ use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_contract::{Up, effects};
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token};
@@ -55,7 +56,7 @@ fn begin(
     origin: core::EffectOrigin,
 ) -> (Token, authority::Judge) {
     let owner = core.core_mut().effect_owner();
-    let _requests = core::step(core.core_mut(), env, core::Event::EffectStart { owner, connector: 1, origin });
+    let _requests = answer_connector(core, env, 1, Up::Effects(effects::Up::Start { owner, origin }));
     let mut requests = answer_connector(
         core,
         env,
@@ -393,14 +394,14 @@ fn late_busy_or_refused_descriptions_cannot_answer_a_cancelled_run() {
     for busy in [true, false] {
         let (mut core, env) = recovered(&world, 135, true);
         let owner = core.core_mut().effect_owner();
-        let _requests = core::step(
-            core.core_mut(),
+        let _requests = answer_connector(
+            &mut core,
             &env,
-            core::Event::EffectStart {
+            1,
+            Up::Effects(effects::Up::Start {
                 owner,
-                connector: 1,
                 origin: core::EffectOrigin::Call { to: ReplyTo::new(Token::new(9951)), key, deadline: env.wall },
-            },
+            }),
         );
         let _requests = core::step(
             core.core_mut(),
@@ -464,7 +465,7 @@ fn dependency_world(seed: u64, executor: tasks::Executor) -> (World, u64, u64) {
 
 fn add_dependency(world: &mut World, target: u64, dependency: u64) {
     let parent = world.assignments[0];
-    world.send(root::Event::Core(dependency_edit(parent, target, dependency)));
+    world.send(root::Event::CoreForTest(dependency_edit(parent, target, dependency)));
 }
 
 fn dependency_edit(parent: (u64, u64), target: u64, dependency: u64) -> core::Event {
@@ -495,7 +496,7 @@ fn describe_effect(
     description: core::effects::connector::EffectDescription,
 ) -> Vec<core::Request> {
     let owner = core.core_mut().effect_owner();
-    let _requests = core::step(core.core_mut(), env, core::Event::EffectStart { owner, connector: 1, origin });
+    let _requests = answer_connector(core, env, 1, Up::Effects(effects::Up::Start { owner, origin }));
     let mut requests = answer_connector(
         core,
         env,
@@ -728,7 +729,7 @@ fn a_kept_agent_effect_call_is_answered_with_its_pending_dependency() {
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        core::Request::Held(held) if matches!(held.as_ref(), core::Held::CallAnswer { key: named, part: core::CallPart::EffectRefused(why), .. } if *named == key && *why == problem)
+        core::Request::Held(held) if matches!(held.as_ref(), core::Held::Hosting(Assemble::Answer { key: named, part: core::CallPart::EffectRefused(why), .. }) if *named == key && *why == problem)
     )));
     assert_eq!(core.core().call_parts.get(&key), Some(&core::CallPart::EffectRefused(problem)));
 }
@@ -783,18 +784,16 @@ fn a_dependency_added_while_judges_answer_refuses_a_waiting_effect() {
                 ask: core::Ask::Connector(jig::Ask::Effects(jig::effects::Ask::Judge { owner, judge, .. })),
                 ..
             } => Some((owner, judge)),
-            core::Request::Write(_)
-            | core::Request::Ask { .. }
-            | core::Request::Held(_)
-            | core::Request::Now(_)
-            | core::Request::ProjectMade { .. } => None,
+            core::Request::Write(_) | core::Request::Ask { .. } | core::Request::Held(_) | core::Request::Now(_) => {
+                None
+            }
         })
         .expect("judge outstanding");
     let _requests = core::step(core.core_mut(), &env, dependency_edit(parent, task, dependency));
     let outputs = verdict(&mut core, &env, judge);
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        core::Request::Held(held) if matches!(held.as_ref(), core::Held::CallAnswer { part: core::CallPart::EffectRefused(why), .. } if *why == problem)
+        core::Request::Held(held) if matches!(held.as_ref(), core::Held::Hosting(Assemble::Answer { part: core::CallPart::EffectRefused(why), .. }) if *why == problem)
     )));
     assert!(!outputs.iter().any(|request| matches!(
         request,

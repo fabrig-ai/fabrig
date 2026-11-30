@@ -324,7 +324,7 @@ fn an_unoffered_result_starts_a_fresh_session_with_its_part() {
 fn closed_work_ends_at_the_park_despite_a_timer_and_subscription() {
     let (mut world, run) = start(true);
     story::turn(&mut world, run, None);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Subscribe {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
         reads_project: false,
         reply_to: ReplyTo::new(Token::new(985)),
         task: run.0,
@@ -378,7 +378,7 @@ fn retries_and_an_interrupted_attempt_are_not_judged_as_wakes() {
 
 pub(super) fn restart(world: &mut World, child: (u64, u64)) {
     world.restart_with(setup().configuration.expect("same configuration"));
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: jig_domain_link::Hello {
@@ -450,7 +450,7 @@ fn moving_to_new_settings_ends_rules_and_the_next_run_is_fresh() {
     story::park(&mut world, run, None);
     let mut charter = setup().configuration.unwrap().core.defaults.charters[1].clone();
     charter.policy.instructions = b"T".as_slice().into();
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change = Box::new(core::settings::Change {
             against: 1,
             items: Box::new([core::settings::Item {
@@ -550,7 +550,7 @@ fn an_engine_stop_preserves_the_activation_and_session() {
     assert!(live_row(&world, run.0).activation_open);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.restart_with(config);
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: jig_domain_link::Hello {
@@ -669,7 +669,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
 
     let mut charter = setup().configuration.unwrap().core.defaults.charters[1].clone();
     charter.policy.instructions = b"T".as_slice().into();
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change = Box::new(core::settings::Change {
             against: 1,
             items: Box::new([core::settings::Item {

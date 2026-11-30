@@ -2319,7 +2319,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
             deliver: if matches!(settings.job, Job::MidReport | Job::MidChange | Job::MarkerReport) {
                 Some(ChangeSpec {
                     checks_must_pass: true,
-                    fields: Box::new([FieldRule { name: b"ticket".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule { optional: false, name: b"ticket".as_slice().into(), max: 128 }]),
                 })
             } else {
                 None
@@ -2345,8 +2345,16 @@ pub fn charter(settings: &Settings) -> run::Charter {
                 Some(ChangeSpec {
                     checks_must_pass: true,
                     fields: Box::new([
-                        smith_domain::run::outcome::FieldRule { name: b"title".as_slice().into(), max: 1024 },
-                        smith_domain::run::outcome::FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                        smith_domain::run::outcome::FieldRule {
+                            optional: false,
+                            name: b"title".as_slice().into(),
+                            max: 1024,
+                        },
+                        smith_domain::run::outcome::FieldRule {
+                            optional: false,
+                            name: b"body".as_slice().into(),
+                            max: 1024,
+                        },
                     ]),
                 })
             } else {
@@ -2356,7 +2364,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
             report: if !change && !review && settings.job != Job::Failing {
                 Some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { name: b"source".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 128 }]),
                 })
             } else {
                 None
@@ -2364,7 +2372,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
             failure: if settings.job == Job::Failing {
                 Some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { name: b"cause".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule { optional: false, name: b"cause".as_slice().into(), max: 128 }]),
                 })
             } else {
                 None
@@ -2395,8 +2403,8 @@ fn review_rule() -> run::outcome::VerdictRule {
             kinds: Box::new([ItemRule {
                 kind: b"blocking".as_slice().into(),
                 fields: Box::new([
-                    FieldRule { name: b"path".as_slice().into(), max: 1024 },
-                    FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                    FieldRule { optional: false, name: b"path".as_slice().into(), max: 1024 },
+                    FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
                 ]),
             }]),
         },

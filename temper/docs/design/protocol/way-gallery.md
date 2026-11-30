@@ -16,8 +16,8 @@ is tested. A way's file is `way-file.md`; how a way runs is
 - **Four kinds** (2): a way; a default of `ways.toml`; the floor's
   settings; a standing role's grant.
 - **No offer:** none runs anywhere until a project takes it. A project
-  without `ways.toml` is offered the stock ways alone, Hand it over and
-  Milestone (`../domain/ways/README.md`, 2), the gallery's first
+  without `ways.toml` is offered the stock ways alone, `land`, Hand it
+  over and Milestone (`../domain/ways/README.md`, 2), the gallery's first
   entries, so a project that takes nothing runs as before.
 - **Built or held:** an entry whose needs this build doesn't read is
   held, named with what it needs, and holds no file.
@@ -34,7 +34,7 @@ In this order, the stock three first:
 
 | Entry | Kind | What it shows | Here |
 |---|---|---|---|
-| `pair` | a way | you and one agent in its own copy, "Land this" by code, no review since you're there | held: a pair's own copy and its "Land this" ([`../draft/archive/pair.md`](../draft/archive/pair.md)) |
+| `land` | a way, a chat's landing exit | what you and your chat made lands by code when you accept it, after CI, with no review since you were there | the stock's file (`way-file.md`, 8) |
 | `hand-it-over` | a way | you describe it, an agent builds it, review and CI land it | the stock's file (`way-file.md`, 8) |
 | `milestone` | a way | design first, each goal built on its own branch, landing when it's done | the stock's file |
 | `owner-approved-milestone` | a way | as Milestone, each goal's branch landing on an owner's approval; one milestone stricter, set at its start | built |
@@ -88,14 +88,12 @@ In this order, the stock three first:
 - **Models** an entry names are judged by their form (`way-file.md`,
   3.1): a deployment lacking one runs the entry by its charter's
   choice.
-- **Hand it over's and Milestone's** files are the stock's, one text
-  each, never a copy.
+- **`land`'s, Hand it over's and Milestone's** files are the stock's,
+  one text each, never a copy; `land`'s takes the place Pair's held
+  entry had (`../draft/one-door.md`, 11).
 - **A held entry joins** the built ones, its files with it, with the
   goal that lands what it needs, as one-landing-milestone joined with
-  W13 and hotfix and night-batch with W12. Pair stays held whatever `pair.md`'s
-  goal lands: it becomes the stock landing exit `land`, built by the
-  one-door draft's C1 (its section 11, main, 2026-11-29), and no
-  gallery adds it.
+  W13 and hotfix and night-batch with W12.
 - **Names** are `temper-dir.md`, 4's, unique among the entries.
 
 ## 3. Known to Ask temper

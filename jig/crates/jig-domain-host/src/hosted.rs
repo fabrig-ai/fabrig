@@ -1203,13 +1203,14 @@ fn serve(
                 workspace: workspace.expect("a save has a workspace"),
             });
         }
-        Ask::Deliver { title, body } => {
+        Ask::Deliver { title, body, context } => {
             entry.delivery = Some(call_id);
             out.push(Request::Deliver {
                 owner: call_id.token(),
                 workspace: workspace.expect("a delivery has a workspace"),
                 title,
                 body,
+                context,
             });
         }
         Ask::Relay { tool, writes, input, deadline } => {

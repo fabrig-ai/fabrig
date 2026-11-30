@@ -51,10 +51,10 @@ pub(crate) fn start(
     if closed && core.people.person(sign_in, env.now, env.wall).is_some() {
         let Actor::Party { reply: reply_to, .. } = act.by else { unreachable!("party application input") };
         let mut out = Queue::uncapped();
-        out.push(Request::Held(Box::new(Held::PeopleReply {
+        out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply {
             to: reply_to,
             reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
-        })));
+        }))));
         if core.connectors.contains(&input.connector) {
             out.push(connector_ask(
                 input.connector,
@@ -93,7 +93,7 @@ pub(crate) fn number(carried: Option<crate::Carried>) -> Option<u64> {
 
 /// The output naming a carried value the core left unused.
 pub(crate) fn unused(number: u64) -> Request {
-    Request::Held(Box::new(Held::CarriedUnused { number }))
+    Request::Held(Box::new(Held::Party(crate::engine::party::Out::CarriedUnused { number })))
 }
 
 /// Puts the carried value's unused output before every other output, so

@@ -2,7 +2,7 @@
 use crate::boundary::{Request, Unsettled, Work};
 use crate::domain::{Domain, now};
 use alloc::boxed::Box;
-use jig_domain_core as core;
+use jig_domain_core::engine::{In as EngineIn, application};
 use temper_engine_domain_forge as forge;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -21,11 +21,11 @@ pub(crate) fn start(domain: &mut Domain) {
         return;
     }
     if !domain.start_runtime() {
-        domain.work.push(Work::Core(core::Event::Stopping));
+        domain.work.push(Work::Engine(EngineIn::Application(application::In::Stopping)));
         return;
     }
     domain.settling = Phase::Waiting;
-    domain.work.push(Work::Core(core::Event::Settling));
+    domain.work.push(Work::Engine(EngineIn::Application(application::In::Settling)));
     domain.work.push(Work::Forge(forge::Event::Settle));
 }
 pub(crate) fn finished(domain: &mut Domain, unfinished: Box<[forge::Unfinished]>) {
@@ -39,5 +39,5 @@ pub(crate) fn finished(domain: &mut Domain, unfinished: Box<[forge::Unfinished]>
         );
     }
     domain.settling = Phase::Running;
-    domain.work.push(Work::Core(core::Event::Stopping));
+    domain.work.push(Work::Engine(EngineIn::Application(application::In::Stopping)));
 }

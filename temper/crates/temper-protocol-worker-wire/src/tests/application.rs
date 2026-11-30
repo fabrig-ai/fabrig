@@ -346,7 +346,7 @@ fn before_copies() -> String {
         .replace("record Replayed { tag: u64 conflicts: Files }\n", "")
         .replace(" replayed: list 64 Replayed = []", "")
         .replace("enum FinishHook { same, other, none }\n", "")
-        .replace("record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook }\n", "")
+        .replace("record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none }\n", "")
         .replace(" offer: option OfferFacts = none rewind: bool = false", "")
 }
 
@@ -388,9 +388,42 @@ fn an_older_worker_cannot_drop_copy_marks_targets_or_replay_starts() {
 }
 
 #[test]
+fn an_older_offer_ask_reads_without_a_way_or_hook() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let older = wire::TEXT.replace(" way: option bytes 32 = none hook: option bytes 64 = none", "");
+    let worker = parse(older.as_bytes()).unwrap();
+    let mut peer = peer(&worker);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let ask = v1::Ask::Admit(v1::Admit {
+        tag: 4,
+        branch: b"offer".as_slice().into(),
+        expected: Some([2; 32]),
+        commit: [3; 32],
+        offer: Some(v1::OfferFacts {
+            title: b"Offer".as_slice().into(),
+            body: b"Checked".as_slice().into(),
+            finish: v1::FinishHook::Same,
+            way: None,
+            hook: None,
+        }),
+        rewind: false,
+    });
+    let bytes = crate::ask(&ask);
+    let old = transcode(Mode::Keep, &engine, &worker, "Ask", &bytes);
+    assert_ne!(old, bytes, "the old layout does not carry the two fields");
+    peer.up(Nested::Carried(Carried::Ask), &old, &mut out).expect("the old offer converts");
+    let decoded = v1::Ask::decode(&fixtures::limits(), &mut skein_lib::Reader::new(out.as_slice())).expect("offer ask");
+    assert_eq!(decoded, ask);
+}
+
+#[test]
 fn admission_ask_and_answers_round_trip() {
     let limits = fixtures::limits();
     let facts = v1::OfferFacts {
+        way: Some(b"land".as_slice().into()),
+        hook: Some(Box::from([b'd'; 40])),
         title: b"Offer".as_slice().into(),
         body: b"Checked".as_slice().into(),
         finish: v1::FinishHook::Same,

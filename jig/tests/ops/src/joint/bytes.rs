@@ -517,9 +517,9 @@ impl Bytes {
                 };
                 self.event(clients::Event::Secrets(answer));
             }
-            clients::Request::Core(event) => {
+            clients::Request::Party(event) => {
                 let watcher = jig_client_protocol_kit::watcher(&event);
-                joint.send_event(root::Event::Core(*event));
+                joint.send_event(root::Event::Party(*event));
                 if let Some(watcher) = watcher {
                     self.pending_admissions.push(watcher);
                 }
@@ -571,8 +571,8 @@ impl Bytes {
     }
     fn packet(&mut self, joint: &mut Joint, packet: root::Output) {
         match packet {
-            root::Output::Core(held) => {
-                if let core::Held::ApplicationWatchEnded { watcher, why, .. } = held {
+            root::Output::Party(held) => {
+                if let core::engine::party::Out::ApplicationWatchEnded { watcher, why, .. } = held {
                     self.subjects.remove(&watcher);
                     self.event(clients::Event::WatchEnded { watcher, why });
                 } else if let Some(event) = jig_client_protocol_kit::held_event(held) {
@@ -586,7 +586,7 @@ impl Bytes {
                     self.event(event);
                 }
             }
-            root::Output::Now(now) => {
+            root::Output::PartyNow(now) => {
                 if let Some(event) = jig_client_protocol_kit::now_event(now) {
                     self.event(event);
                 }
@@ -651,16 +651,18 @@ impl Bytes {
                 self.event(clients::Event::Application(FromApplication::Read { reply, family, record: Some(record) }));
             }
             root::Output::IncidentAssociationRefused { .. }
+            | root::Output::Account(_)
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
             | root::Output::Host { .. }
             | root::Output::ToChild(_)
+            | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }
+            | root::Output::Assemble(_)
             | root::Output::Stop => panic!("only public client packets enter the byte face"),
         }
     }

@@ -652,6 +652,9 @@ impl jig::render::Parts for Parts {
     fn task_details_text(&self, page: &jig_client::Readout, out: &mut jig::render::Text) {
         crate::copy::text(page, out);
     }
+    fn task_details_json(&self, page: &jig_client::Readout, out: &mut skein_json::writer::Encoder) {
+        crate::copy::json(page, out);
+    }
     fn extra_read(&self, reading: &runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         match crate::settings::inventory_next(reading) {
             Some(read) => Some(read),

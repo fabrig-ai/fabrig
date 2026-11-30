@@ -54,7 +54,7 @@ fn read(kind: u16, ids: &[u64]) -> PublicRead {
     PublicRead { owner: 0, layout: wire::PUBLIC_LAYOUT, kind, ids: Box::from(ids) }
 }
 fn admitted(peer: &mut Peer) -> (ReplyTo, core::PublicRead) {
-    let Some(core::Event::PublicRead { reply, read }) = peer.take_core() else {
+    let Some(core::engine::party::In::PublicRead { reply, read }) = peer.take_party() else {
         panic!("public read to engine");
     };
     (reply, read)
@@ -100,9 +100,10 @@ fn public_reads_past_the_room_rate_and_bytes_are_busy_while_signed_in_reads_are_
         let (held, _) = admitted(&mut peer);
         let refused = peer.public_read(read(1, &[]));
         assert!(matches!(peer.public_reply(refused), Some(PublicReply::Busy)), "{label}");
-        assert!(peer.take_core().is_none(), "{label}");
+        assert!(peer.take_party().is_none(), "{label}");
         let socket = peer.post(b"/jig/v1/read", signed_in_read(), Some(&bearer));
-        let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, .. }) = peer.take_core()
+        let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, .. }) =
+            peer.take_party()
         else {
             panic!("signed-in read alongside {label}");
         };
@@ -151,7 +152,7 @@ fn an_unknown_kind_a_private_project_an_identifier_naming_nothing_and_a_task_not
     let mut peer = peer(limits());
     let unknown = peer.public_read(read(99, &[]));
     assert!(matches!(peer.public_reply(unknown), Some(PublicReply::Unknown)));
-    assert!(peer.take_core().is_none(), "an undeclared kind reaches no engine");
+    assert!(peer.take_party().is_none(), "an undeclared kind reaches no engine");
     let names = names();
     for (project, task) in [(PRIVATE_PROJECT, PRIVATE_TASK), (u32::MAX, u64::MAX), (PUBLIC_PROJECT, PRIVATE_TASK)] {
         let exchange = peer.public_read(read(3, &[names.project(project), names.task(task)]));
@@ -219,7 +220,9 @@ fn public_reads_with_no_credential_cookie_bearer_and_both_are_answered_alike() {
     let token = bearer.strip_prefix(b"Bearer ").expect("fixture bearer");
     let cookie = [b"jig-sign-in=".as_slice(), token].concat();
     let me = peer.http(Method::Post, b"/jig/v1/read", signed_in_read(), headers(Some(&cookie), None));
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, .. }) =
+        peer.take_party()
+    else {
         panic!("the cookie belongs to a signed-in person");
     };
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
@@ -244,7 +247,7 @@ fn public_reads_with_no_credential_cookie_bearer_and_both_are_answered_alike() {
             core::PublicRead { owner: 0, version: wire::PUBLIC_VERSION, kind: 1, project: None, task: None }
         );
         peer.public_answer(reply, projects());
-        assert!(peer.take_core().is_none(), "only the public read reaches the core");
+        assert!(peer.take_party().is_none(), "only the public read reaches the core");
         assert_eq!(peer.response(socket).0, Some(200));
         let bytes = peer.public_http_bytes(socket);
         if let Some(baseline) = &baseline {
@@ -261,7 +264,7 @@ fn only_a_well_formed_unserved_layout_gets_not_served() {
     let other = projects_target([0; 32]);
     for (target, expected) in [(other.as_bytes(), 200), (b"/jig/v1/public/0/1/1", 404)] {
         let socket = peer.http(Method::Get, target, Box::new([]), headers(None, None));
-        assert!(peer.take_core().is_none(), "neither request reaches the core");
+        assert!(peer.take_party().is_none(), "neither request reaches the core");
         let (status, body) = peer.response(socket);
         assert_eq!(status, Some(expected));
         assert!(peer.response_headers(socket).iter().any(|header| {
@@ -388,7 +391,7 @@ fn every_other_exchange_without_a_credential_or_with_an_unknown_cookie_is_signed
                 "stream" => {}
                 other => panic!("route {other}"),
             }
-            assert!(peer.take_core().is_none(), "{route}: no engine work for a signed-out visitor");
+            assert!(peer.take_party().is_none(), "{route}: no engine work for a signed-out visitor");
         }
     }
 }

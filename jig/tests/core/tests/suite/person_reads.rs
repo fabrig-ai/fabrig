@@ -4,7 +4,9 @@ use jig_core_world::fixtures;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
-use jig_domain_core::engine::{self, In, Out};
+use jig_domain_core::engine::Out;
+use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::{self as core, reads};
 use jig_domain_people as people;
 
@@ -174,14 +176,19 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
     let mut world = World::new(Setup { configuration: Some(config), limits, boot: Boot::Empty, ..Setup::default() });
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     let signed = support::sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: OTHER_PROJECT,
         holdings: Box::new([people::Holding { person: PERSON, role: people::Role::Owner }]),
     })));
     for project in [PROJECT, OTHER_PROJECT] {
-        world.send(root::Event::Core(core::Event::Period { project, period: 1, budget: 100, next: None }));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+            project,
+            period: 1,
+            budget: 100,
+            next: None,
+        })));
     }
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: jig_domain_link::Hello {
@@ -352,10 +359,10 @@ fn person_application_reads_reach_the_connector_as_the_person() {
         let stored = world.store.rows.clone();
         let env = world.env();
         let mut out = Queue::uncapped();
-        engine::step(
+        jig_test_domain::test_support::step_core_for_test(
             world.domain.engine_mut(),
             &env.with(env.limits.core),
-            In::Core(core::Event::Read {
+            core::Event::Read {
                 reader: reads::Reader::Run { to: ReplyTo::new(token), key, standing: reads::Standing::Requester },
                 read: reads::Read::Application {
                     scope: people::ApplicationScope::Project(project),
@@ -363,7 +370,7 @@ fn person_application_reads_reach_the_connector_as_the_person() {
                     read: name,
                     window,
                 },
-            }),
+            },
             &mut out,
         );
         let output = out.pop().expect("connector read or unknown");
@@ -382,8 +389,12 @@ fn person_application_reads_reach_the_connector_as_the_person() {
             assert_eq!(party, PERSON);
             assert_eq!(received, window);
         } else {
-            let Out::Core(core::Request::Now(now)) = output else { panic!("unknown") };
-            let core::Now::Read { kind: reads::RunReadKind::Requester, answer, .. } = *now else {
+            let Out::Now(core::engine::Peer::Hosting(Assemble::Read {
+                kind: reads::RunReadKind::Requester,
+                answer,
+                ..
+            })) = output
+            else {
                 panic!("person answer")
             };
             assert_eq!(*answer, reads::Answer::None(reads::Why::Unknown));
@@ -407,7 +418,7 @@ fn stored_person_reads_recheck_the_role_and_share_load_limits() {
     world.person_read_at(501, read);
     assert_eq!(world.person_answers.pop().expect("busy").2, reads::Answer::None(reads::Why::Busy));
     assert!(world.store.rows == stored, "loading and busy change no durable row");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([]),
     })));

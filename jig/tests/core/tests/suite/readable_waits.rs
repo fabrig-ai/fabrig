@@ -34,7 +34,8 @@ fn request_root(world: &mut World, sign_in: u64, request: jig_domain_people::Par
 }
 
 fn other_root(world: &mut World, project: u32) -> u64 {
-    root_task(world, project, world.sign_in.expect("signed in"), people::Role::Owner, b"other root")
+    let ask = chat_for(world, project, people::Role::Owner.number(), b"other root".as_slice().into());
+    request_root(world, world.sign_in.expect("signed in"), crate::parking::as_report(ask))
 }
 
 fn key(run: (u64, u64), completion: u32) -> core::CallKey {
@@ -82,7 +83,12 @@ fn a_task_waits_on_another_tree_its_requester_reads() {
     let mut member = roles[0].clone();
     member.number = people::Role::Member.number();
     *roles = Box::new([roles[0].clone(), member]);
-    let mut world = World::new(Setup { seed: 12_201, configuration: Some(configuration), limits, ..Setup::default() });
+    let mut world = World::new(crate::parking::report_setup(Setup {
+        seed: 12_201,
+        configuration: Some(configuration),
+        limits,
+        ..Setup::default()
+    }));
     let prerequisite = world.assignments[0].0;
     let signed = second_party(&mut world, b"member who delegates", people::Role::Member);
     let task = root_task(&mut world, PROJECT, signed, people::Role::Member, b"wait on the other root");
@@ -163,8 +169,12 @@ fn watch_word(row: &tasks::TaskRecord, subscription: u64) -> &tasks::Word {
 #[test]
 fn losing_project_reading_ends_only_the_reading_watch_and_its_last_notice_survives_restart() {
     let (configuration, limits) = watch_fixture();
-    let mut world =
-        World::new(Setup { seed: LOST_READING_SEED, configuration: Some(configuration), limits, ..Setup::default() });
+    let mut world = World::new(crate::parking::report_setup(Setup {
+        seed: LOST_READING_SEED,
+        configuration: Some(configuration),
+        limits,
+        ..Setup::default()
+    }));
     let target = world.assignments[0].0;
     let owner = world.sign_in.expect("owner signed in");
     let signed = second_party(&mut world, b"member who watches", people::Role::Member);
@@ -200,7 +210,7 @@ fn losing_project_reading_ends_only_the_reading_watch_and_its_last_notice_surviv
     let previous_state = tasks::NoticeState::Held { revision: 1 };
     let at = world.wall_time();
     let previous = world.domain.core_mut().notice(task, by_reading, target, previous_state, Box::new([]), at);
-    world.send(root::Event::Core(core::Event::Tasks(previous)));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(previous)));
     let first = watch_word(live_row(&world, task), by_reading).clone();
     assert_eq!(first.kind, tasks::MessageKind::Notice { subscription: by_reading, target, state: previous_state });
     assert_eq!((first.hits, first.eligible), (1, false));
@@ -289,7 +299,7 @@ fn deployment_root(world: &mut World, source: u64) -> u64 {
         tracked: None,
     }]);
     let creator = tasks::Party::Deployment { project: PROJECT };
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),

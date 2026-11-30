@@ -1,7 +1,11 @@
 //! Saved recordings are proved and printed without placeholders (temper/docs/design/client/web/journeys.md, 6).
 use super::{Memory, OUT, build, print_at, print_fixture, snapshot};
 use crate as tool;
-use std::path::{Component, Path, PathBuf};
+use skein_scratch::Scratch;
+use std::{
+    fs,
+    path::{Component, Path, PathBuf},
+};
 use temper_client_journeys_kit::{
     self as fixtures, TuiWorld, absent, fixture_with_marks_and_secret, tui_approval_recording, tui_recording,
     tui_written,
@@ -15,10 +19,11 @@ use temper_client_walk_lines::{
 #[test]
 fn a_refused_tui_print_writes_nothing_even_over_an_existing_print() {
     use temper_client_shell_tui::journey as tj;
+    let checkout = Scratch::new("recording-admission");
     let mut output = Memory::default();
     let out = Path::new(OUT);
     let recording = tui_recording();
-    print_fixture(&mut output, "kept", &recording, &[]).expect("previous good print");
+    print_fixture(checkout.path(), &mut output, "kept", &recording, &[]).expect("previous good print");
     let mut lines = tj::lines(&recording).expect("fixture");
     let mut changed = 0;
     for line in &mut lines {
@@ -35,7 +40,7 @@ fn a_refused_tui_print_writes_nothing_even_over_an_existing_print() {
     ] {
         for name in ["new", "kept"] {
             let before = snapshot(&output);
-            let refused = print_fixture(&mut output, name, &recording, &given);
+            let refused = print_fixture(checkout.path(), &mut output, name, &recording, &given);
             let refused_place = match refused {
                 Err(tool::Refusal::TuiProof { refusal: tj::Refusal::Differs { .. }, .. }) => "proof",
                 Err(tool::Refusal::TuiFound {
@@ -65,6 +70,12 @@ fn tui_frame_original() -> Vec<u8> {
 
 #[test]
 fn browser_pages_are_the_redacted_replays_print_with_resolving_assets() {
+    let checkout = Scratch::new("recording-admission");
+    let shell = checkout.path().join("temper/crates/temper-client-shell-web");
+    fs::create_dir_all(shell.join("files")).expect("stylesheet tree");
+    fs::write(shell.join("temper.css"), "body { background: url('files/paper.svg'); }\n").expect("css");
+    fs::write(shell.join("task-pages.css"), "p {}\n").expect("css");
+    fs::write(shell.join("files/paper.svg"), "<svg/>\n").expect("picture");
     let mut output = Memory::default();
     let out = Path::new(OUT);
     let secret = ["private", "-link"].concat().into_bytes();
@@ -79,8 +90,8 @@ fn browser_pages_are_the_redacted_replays_print_with_resolving_assets() {
     for line in lines {
         line.write(&mut recording);
     }
-    let printed =
-        print_fixture(&mut output, "journey.recording", &recording, &[given.clone().into()]).expect("print browser");
+    let printed = print_fixture(checkout.path(), &mut output, "journey.recording", &recording, &[given.clone().into()])
+        .expect("print browser");
     assert_eq!(printed.name, "journey");
     assert_eq!((printed.link, printed.given), (1, 1));
     let root = out.join(WEB);
@@ -128,7 +139,8 @@ fn browser_pages_are_the_redacted_replays_print_with_resolving_assets() {
     output.put(&directory.join("99.html"), b"old mark");
     output.put(&directory.join("99.txt"), "person’s text");
     output.directory(&directory.join("98.html"));
-    print_fixture(&mut output, "journey.recording", &recording, &[given.into()]).expect("replace pages");
+    print_fixture(checkout.path(), &mut output, "journey.recording", &recording, &[given.into()])
+        .expect("replace pages");
     assert!(!output.nodes.contains_key(&directory.join("99.html")), "pages replaced whole");
     assert_eq!(output.read(&directory.join("99.txt")), "person’s text".as_bytes(), "web output keeps non-HTML files");
     assert_eq!(output.nodes.get(&directory.join("98.html")), Some(&None), "only regular numbered pages are removed");
@@ -150,10 +162,12 @@ fn relative_file(directory: &Path, reference: &str) -> PathBuf {
 #[test]
 fn tui_print_keeps_the_recorded_build_ports_and_approval_code() {
     use temper_client_shell_tui::journey as tj;
+    let checkout = Scratch::new("recording-admission");
     let mut output = Memory::default();
     let out = Path::new(OUT);
     let recording = tui_approval_recording();
-    let printed = print_fixture(&mut output, "approval.recording", &recording, &[]).expect("print TUI");
+    let printed =
+        print_fixture(checkout.path(), &mut output, "approval.recording", &recording, &[]).expect("print TUI");
     assert_eq!((printed.approval, printed.credential, printed.bearer), (1, 1, 1));
     let root = out.join(TUI);
     let directory = root.join("approval");
@@ -186,12 +200,14 @@ fn tui_print_keeps_the_recorded_build_ports_and_approval_code() {
 
 #[test]
 fn layouts_are_refused_before_proof_and_leave_output_untouched() {
+    let checkout = Scratch::new("recording-admission");
     let mut output = Memory::default();
     let out = Path::new(OUT);
     let recording = fixtures::fixture_recording();
     let mut build = build();
     build.wire -= 1;
-    let refusal = print_at(&mut output, out, "browser.recording", &recording, &[], &build).expect_err("wire mismatch");
+    let refusal = print_at(checkout.path(), &mut output, out, "browser.recording", &recording, &[], &build)
+        .expect_err("wire mismatch");
     assert!(matches!(refusal, tool::Refusal::Layout { file, recorded, read }
         if file == "browser.recording" && recorded == format!("at jig-client-wire {}", build.wire + 1)
         && read == format!("this build reads jig-client-wire {}", build.wire)));
@@ -199,7 +215,8 @@ fn layouts_are_refused_before_proof_and_leave_output_untouched() {
     output.put(&out.join("kept"), b"person's file");
     let before = snapshot(&output);
     build.temper = "0.0.0 (aaaaaaaaaaaa)".into();
-    let refusal = print_at(&mut output, out, "terminal", &tui_recording(), &[], &build).expect_err("build mismatch");
+    let refusal = print_at(checkout.path(), &mut output, out, "terminal", &tui_recording(), &[], &build)
+        .expect_err("build mismatch");
     assert!(matches!(refusal, tool::Refusal::Layout { file, recorded, read }
         if file == "terminal" && recorded == "by temper 1.2.3 (abcdef123456-dirty)"
         && read == "this is temper 0.0.0 (aaaaaaaaaaaa)"));
@@ -216,9 +233,10 @@ fn capture_recording() -> Box<[u8]> {
 
 #[test]
 fn a_capture_keeps_its_start_through_print() {
+    let checkout = Scratch::new("recording-admission");
     let recording = capture_recording();
     let mut output = Memory::default();
-    print_fixture(&mut output, "capture", &recording, &[]).expect("redact, prove and scan");
+    print_fixture(checkout.path(), &mut output, "capture", &recording, &[]).expect("redact, prove and scan");
     let header = b"journey 2\nseed 11\nclocks 0 0\nprimary control\n";
     assert!(recording.starts_with(header), "capture keeps the start facts");
     let redacted = journey::redact(&recording, &[]).expect("redact capture");
@@ -234,12 +252,13 @@ fn a_capture_keeps_its_start_through_print() {
 
 #[test]
 fn two_captures_and_their_printed_pages_are_identical() {
+    let checkout = Scratch::new("recording-admission");
     let first = capture_recording();
     let second = capture_recording();
     assert!(first == second, "fresh captures of the same scripted walk have identical bytes");
     let mut first_output = Memory::default();
     let mut second_output = Memory::default();
-    print_fixture(&mut first_output, "capture", &first, &[]).expect("first print");
-    print_fixture(&mut second_output, "capture", &second, &[]).expect("second print");
+    print_fixture(checkout.path(), &mut first_output, "capture", &first, &[]).expect("first print");
+    print_fixture(checkout.path(), &mut second_output, "capture", &second, &[]).expect("second print");
     assert_eq!(snapshot(&first_output), snapshot(&second_output), "identical printed pages");
 }

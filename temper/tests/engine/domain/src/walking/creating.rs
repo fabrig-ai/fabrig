@@ -10,6 +10,19 @@ pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
     jig_test_profile::fixtures::create_chat(&creating, project, 0, words.into())
 }
 
+/// Keep the caller's authority and report contract without opening a conversation.
+#[must_use]
+pub fn as_report(mut ask: people::PartyIntent) -> people::PartyIntent {
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        unreachable!("report creation")
+    };
+    batch[0].flags.ended_by = people::EndedBy::Result;
+    batch[0].flags.conversation = false;
+    ask
+}
+
 /// Fill the goal template with its supplied tracked terms.
 #[must_use]
 pub fn goal(

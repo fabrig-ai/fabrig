@@ -81,7 +81,7 @@ it. A checkpoint inside it, laid out as a stopped deployment's directory
 
 `checkpoint`, written by io's durable replace (`Store`, expecting no
 file), a versioned record of the component's own schema, added to
-`component-v3.schema` in place beside `Manifest`, as `Manifest` was
+`jig/crates/jig-protocol-store-families/schema/component-v3.schema` in place beside `Manifest`, as `Manifest` was
 (`records.md`, 1):
 
 ```
@@ -362,13 +362,8 @@ one always among them:
     its registry to seed, a layout to register, a job pending),
     `Unready::Upgrade`.
 
-  Their words, as `OpenRefusal::words` gives them:
-  - `Empty`: "`<deployment>` holds no deployment to take a checkpoint
-    of: no `active` names a generation, and nothing in it has changed."
-  - `Upgrade`: "The store in `<deployment>` needs an upgrade before it
-    serves, so this build takes no checkpoint of it, and nothing in it
-    has changed. Take it with the build that served it, or start this
-    build, which upgrades it, and take one while it serves."
+  Their words, as `OpenRefusal::words` gives them, are in
+  `jig/crates/jig-protocol-store/refusals.md`, section 4.
 - **Then the request,** as 4 says, with nothing else asking: the
   barrier's turn comes at once. skein-kv's recovery has started a new
   segment, so every segment `Held` names is sealed and linked. Then

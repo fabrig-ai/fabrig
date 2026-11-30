@@ -45,7 +45,7 @@ pub(crate) fn check_finish(
     let cancel = match old.phase {
         Phase::Waiting | Phase::Held { .. } => true,
         Phase::Active(_) => {
-            !crate::run::ends::pending(old.waiting_on, old.flags.ended_by)
+            !crate::run::ends::pending(old.waiting_on, old.flags)
                 .with_question(old.question)
                 .with_owing(old.spec.asks && !old.asked_requester)
                 .finishes_alone()

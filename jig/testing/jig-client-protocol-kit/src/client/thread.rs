@@ -105,7 +105,7 @@ impl Story {
         (single, row.owned_bytes().expect("activity row cost"))
     }
     pub fn hide_turn_task(&mut self) {
-        self.engine.driver.world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(
+        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(
             jig_domain_people::Event::Roles { project: 1, holdings: Box::new([]) },
         )));
         self.advance();

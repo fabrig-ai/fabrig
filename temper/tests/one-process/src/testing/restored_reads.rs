@@ -18,8 +18,6 @@ use temper_playground::{
     programs::{self, Harness},
 };
 
-const LANDING_SETTINGS: &[u8] =
-    include_bytes!("../../../../docs/development/qa/setups/turn-landing/files/landing.json");
 const SETUP: &[&str] = &[
     "project make Hello --key qa-hello-project",
     "forge connect forgejo-admin /setup/admin.token --first work/hello --project Hello \
@@ -326,7 +324,7 @@ pub fn restored_deployment_reads() {
     let deployment = Rc::new(deployment);
     let mut disk = machine::fresh();
     machine::setup(&mut disk);
-    machine::lay_handover(&mut disk, b"/setup/landing.json", LANDING_SETTINGS);
+    machine::lay_handover(&mut disk, b"/setup/landing.json", temper_qa_tool::TURN_LANDING_SETTINGS);
     let mut place = Place { disk, forge: None, clock: skein_sim::Config::calm() };
     let setup = place.start(deployment.clone(), Opening::Make);
     assert_eq!(setup[0]["met"], true, "first repository adopted: {}", setup[0]);

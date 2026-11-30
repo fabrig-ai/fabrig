@@ -265,7 +265,7 @@ fn joined_answer(
     engine::step(
         stand.domain.engine_mut(),
         &env,
-        In::Core(core::Event::Read {
+        In::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: skein_lib::ReplyTo::new(Token::new(900)), sign_in },
             read,
         }),
@@ -282,8 +282,9 @@ fn joined_answer(
     let Some(jig_protocol_store::Event::Read { result, .. }) = events.next() else { panic!("store read") };
     assert!(events.next().is_none());
     engine::step(stand.domain.engine_mut(), &env, In::Store(engine_store::In::Loaded { load, result }), &mut output);
-    let Some(Out::Core(core::Request::Held(held))) = output.pop() else { panic!("one answer") };
+    let Some(Out::Held(Peer::Party(core::engine::party::Out::Read { answer, .. }))) = output.pop() else {
+        panic!("one read answer")
+    };
     assert!(output.is_empty());
-    let core::Held::Read { answer, .. } = *held else { panic!("read answer") };
     answer
 }

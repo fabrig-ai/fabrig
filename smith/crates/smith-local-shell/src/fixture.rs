@@ -3,7 +3,11 @@
 
 use crate::settings::{self, Layer, Source};
 use skein_scratch::Scratch;
-use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+};
 
 /// Commands find the test process's rg beside the system shell and git.
 pub(crate) fn commands_path() -> String {
@@ -11,14 +15,10 @@ pub(crate) fn commands_path() -> String {
     let path = std::env::var_os("PATH");
     let rg = smith_agent_shell::config::find_rg(path.as_ref().map(|path| path.as_bytes()))
         .expect("check fixtures require rg on the test process's PATH");
-    std::env::join_paths([
-        rg.parent().expect("rg directory"),
-        std::path::Path::new("/usr/bin"),
-        std::path::Path::new("/bin"),
-    ])
-    .expect("fixture PATH")
-    .into_string()
-    .expect("fixture PATH is UTF-8")
+    std::env::join_paths([rg.parent().expect("rg directory"), Path::new("/usr/bin"), Path::new("/bin")])
+        .expect("fixture PATH")
+        .into_string()
+        .expect("fixture PATH is UTF-8")
 }
 
 /// Writes a stand-in for tests that check the program's path but do not run it.
@@ -40,8 +40,11 @@ fn the_stand_in_is_an_executable_script_inside_its_scratch() {
     assert_eq!(fs::read(&path).expect("scratch program bytes"), b"#!/bin/sh\nexit 0\n", "no-op shell script");
 }
 
-pub(crate) fn trust() -> PathBuf {
-    skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der")
+/// Stages the public test root in a caller's scratch directory.
+pub(crate) fn trust(directory: &Path) -> PathBuf {
+    let path = directory.join("root.der");
+    fs::write(&path, skein_tls_kit::pki::ROOT).expect("DER fixture");
+    path
 }
 
 pub(crate) fn ready<T>(result: Result<T, settings::Refusal>) -> T {

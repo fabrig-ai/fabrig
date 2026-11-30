@@ -1,7 +1,8 @@
 //! Route archive reads and marks for Changes provenance
 //! (temper/docs/design/client/forge/records.md, Where each row came from).
-use crate::{Decision, Domain, Limits, archive, boundary::Work};
+use crate::{Decision, Domain, Limits, archive};
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, requests};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue};
 use temper_engine_domain_forge as forge;
@@ -31,9 +32,7 @@ pub(crate) fn loaded(
     );
     request(domain, env, decision, reads);
     if !subjects.is_empty() {
-        domain
-            .work
-            .push(Work::Core(jig_domain_core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+        crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
     }
 }
 

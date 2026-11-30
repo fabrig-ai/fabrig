@@ -135,7 +135,7 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
             Some(named.clone())
         );
         peer.post(b"/jig/v1/request", keyed(key, &create(named)), Some(&bearer));
-        let Some(jig_domain_core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
+        let Some(jig_domain_core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
             panic!("core ask")
         };
         let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("core ask") };

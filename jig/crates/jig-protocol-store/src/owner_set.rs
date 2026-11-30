@@ -18,14 +18,10 @@ pub const JIG_STORE_SET: OwnerSet = OwnerSet {
 pub(crate) const CHANGED_SETTINGS: u16 = 1;
 
 /// Every store-owned family, in owner-set order.
-#[expect(
-    clippy::disallowed_macros,
-    reason = "value types name the binary's generated schema texts (protocol/store/layouts.md, 2)"
-)]
 pub const STORE_FAMILIES: [KeptFamily; 10] = [
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/component-v3.schema"),
+        current: jig_protocol_store_families::COMPONENT_SCHEMA,
         types: &[],
         name: "jig-store-component",
         map: KeptMap::Store,
@@ -37,7 +33,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/openings-v3.schema"),
+        current: jig_protocol_store_families::OPENINGS_SCHEMA,
         types: &[],
         name: "jig-store-openings",
         map: KeptMap::Store,
@@ -46,7 +42,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/registry-v1.schema"),
+        current: jig_protocol_store_families::REGISTRY_SCHEMA,
         types: &[],
         name: "jig-store-registry",
         map: KeptMap::Store,
@@ -59,7 +55,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
         frames: None,
     },
     {
-        let core = include_str!("../schema/core-v6.schema");
+        let core = jig_protocol_store_core::SCHEMA;
         KeptFamily {
             retired: &[],
             current: core,
@@ -130,7 +126,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/tasks-v13.schema"),
+        current: jig_protocol_store_tasks::SCHEMA,
         types: &[
             ValueType { number: 0, root: "Row", variant: None, keys: &[KeyRange { from: &[1, 1], to: &[1, 1, 1] }] },
             ValueType {
@@ -271,7 +267,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/people-v17.schema"),
+        current: jig_protocol_store_people::SCHEMA,
         types: &[
             ValueType {
                 number: 0,
@@ -353,7 +349,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/notes-v1.schema"),
+        current: jig_protocol_store_families::NOTES_SCHEMA,
         types: &[
             ValueType {
                 number: 0,
@@ -375,7 +371,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/accounts-v2.schema"),
+        current: jig_protocol_store_families::ACCOUNTS_SCHEMA,
         types: &[
             ValueType {
                 number: 0,
@@ -418,7 +414,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/settings-v3.schema"),
+        current: jig_protocol_store_settings::SCHEMA,
         types: &[
             ValueType {
                 number: 0,
@@ -493,7 +489,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
     },
     KeptFamily {
         retired: &[],
-        current: include_str!("../schema/secrets-v1.schema"),
+        current: jig_protocol_store_families::SECRETS_SCHEMA,
         types: &[],
         name: "jig-store-secrets",
         map: KeptMap::Secrets,

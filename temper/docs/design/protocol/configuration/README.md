@@ -548,7 +548,7 @@ for the tests that start from it.
   owner and name of its adoption; Forgejo redirects the old path, and
   git follows the redirect (skein's conformance, `skein/docs/design/testing/fakes/throwaway.md`,
   section 2: `moved-repository-is-a-redirect`;
-  `crates/temper-git-transcripts-tool/facts.txt`,
+  `temper/tests/worker/protocol-git/facts.txt`,
   `git-follows-a-renamed-repository-redirect`).
 - Profiles' numbers: `limits.md`, section 8.
 - **A configuration's format version** (jig's `protocol/configuration.md`,

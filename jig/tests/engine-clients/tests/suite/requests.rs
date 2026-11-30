@@ -46,7 +46,7 @@ fn a_native_keyed_request_reaches_the_core_after_its_bearer_is_checked() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     peer.post(b"/jig/v1/request", request(), Some(&bearer));
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
         panic!("authenticated ask");
     };
     let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = act.by else {
@@ -73,7 +73,7 @@ fn a_native_request_waits_for_the_released_reply_and_takes_its_task() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/request", request(), Some(&bearer));
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
         panic!("ask");
     };
     let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else {
@@ -109,7 +109,7 @@ fn a_parked_act_holds_no_exchange() {
     let mut peer =
         Peer::signed_in_with_bounds(&fixtures::settings(), fixtures::FIRST_SIGN_IN, limits, fixtures::http_limits());
     let parked = peer.post_signed(b"/jig/v1/request", request());
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
         panic!("parked act reaches the core");
     };
     let jig_domain_contract::ops::Actor::Party { reply: parked_reply, sign_in, key, .. } = act.by else {
@@ -122,7 +122,7 @@ fn a_parked_act_holds_no_exchange() {
 
     peer.cut_exchange(parked);
     let resend = peer.post_signed(b"/jig/v1/request", request());
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
         panic!("resend reaches the core");
     };
     let jig_domain_contract::ops::Actor::Party {
@@ -144,7 +144,7 @@ fn a_parked_act_holds_no_exchange() {
             w::KeyedAnswer::decode(&fixtures::limits().wire, &mut skein_lib::Reader::new(bytes)).expect("wire answer");
         assert_ne!(answer, w::KeyedAnswer::Busy, "a parked act and its resend must leave room on the sign-in");
     }
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
         panic!("another request reaches the core while the act is parked");
     };
     let jig_domain_contract::ops::Actor::Party { reply: other_reply, sign_in: other_sign_in, key, .. } = act.by else {
@@ -224,15 +224,17 @@ fn keyed(key: [u8; 16], ask: &w::Ask) -> Box<[u8]> {
 }
 fn route_real_core(peer: &mut Peer, world: &mut jig_core_kit::world::World) -> Vec<[u8; 16]> {
     let mut keys = Vec::new();
-    while let Some(event) = peer.take_core() {
-        let core::Event::Act { act, carrying: None, models, .. } = event else { panic!("authenticated ask") };
+    while let Some(event) = peer.take_party() {
+        let core::engine::party::In::Act { act, carrying: None, models, .. } = event else {
+            panic!("authenticated ask")
+        };
         let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
             panic!("authenticated ask")
         };
         let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
         let token = reply_to.into_token();
         keys.push(key);
-        world.send(jig_test_domain::Event::Core(core::Event::Act {
+        world.send(jig_test_domain::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = ask;
                 jig_domain_contract::ops::Act {
@@ -244,7 +246,7 @@ fn route_real_core(peer: &mut Peer, world: &mut jig_core_kit::world::World) -> V
             }),
             carrying: None,
             models,
-        }));
+        })));
         peer.answer_request(
             skein_lib::ReplyTo::new(token),
             world.people_answers.last().expect("real core reply").clone(),
@@ -484,8 +486,8 @@ fn settings_proposals_and_running_choices_reach_the_core() {
     let bearer = fixtures::signed_in(&mut peer);
     for ask in asks {
         let socket = peer.post(b"/jig/v1/request", keyed([71; 16], &ask), Some(&bearer));
-        let event = peer.take_core().expect("settings requests reach the core");
-        let core::Event::Act { act, carrying: None | Some(core::Carrying::Proposed(_)), .. } = event else {
+        let event = peer.take_party().expect("settings requests reach the core");
+        let core::engine::party::In::Act { act, carrying: None | Some(core::Carrying::Proposed(_)), .. } = event else {
             panic!("settings decision")
         };
         let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else {
@@ -508,7 +510,8 @@ fn assert_login_routed(
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/request", keyed([83; 16], &ask), Some(&bearer));
-    let core::Event::Act { act, carrying: None, .. } = peer.take_core().expect("login reaches core") else {
+    let core::engine::party::In::Act { act, carrying: None, .. } = peer.take_party().expect("login reaches core")
+    else {
         panic!("account change")
     };
     let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("party actor") };

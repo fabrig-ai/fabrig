@@ -7,13 +7,23 @@ fn resumed(
     turn: Option<views::TurnName>,
     offset: u32,
 ) -> Box<[Request]> {
-    watch_outputs(core, limits, Event::WatchRun { watcher: Token::new(watcher), sign_in: 10, task: 1, turn, offset })
+    watch_outputs(
+        core,
+        limits,
+        Event::Party(crate::engine::party::In::WatchRun {
+            watcher: Token::new(watcher),
+            sign_in: 10,
+            task: 1,
+            turn,
+            offset,
+        }),
+    )
 }
 
 fn stream(out: &[Request]) -> &Request {
     for request in out {
         if let Request::Now(now) = request
-            && let Now::RunText { .. } = now.as_ref()
+            && let Now::Party(crate::engine::party::Out::RunText { .. }) = now.as_ref()
         {
             return request;
         }
@@ -33,7 +43,7 @@ fn newly_opened_run_watches_resume_at_independent_named_offsets() {
         let mut delivered = false;
         for request in &out {
             if let Request::Held(held) = request
-                && let Held::Delivery { .. } = held.as_ref()
+                && let Held::Party(crate::engine::party::Out::Delivery { .. }) = held.as_ref()
             {
                 delivered = true;
             }
@@ -88,7 +98,13 @@ fn run_position_admission_keeps_signin_visibility_and_watch_bounds() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::WatchRun { watcher: Token::new(31), sign_in, task, turn: None, offset: u32::MAX },
+            Event::Party(crate::engine::party::In::WatchRun {
+                watcher: Token::new(31),
+                sign_in,
+                task,
+                turn: None,
+                offset: u32::MAX,
+            }),
         );
         assert_watch_refusal(&out[0], refusal);
     }

@@ -242,7 +242,17 @@ impl skein_world::Referee<Proc> for Judge {
                     b"park-account",
                 ]),
                 Command::new(&[b"account", b"rank", b"1", b"1"]),
-                Command::new(&[b"chat", b"start", b"--project", b"1", CHAT, b"--key", b"park-chat"]),
+                Command::new(&[
+                    b"chat",
+                    b"start",
+                    b"--template",
+                    b"chat",
+                    b"--project",
+                    b"1",
+                    CHAT,
+                    b"--key",
+                    b"park-chat",
+                ]),
             ]);
             self.submitted = true;
         }
@@ -281,7 +291,14 @@ impl skein_world::Referee<Proc> for Judge {
         for commit in observer.commits.drain(..) {
             self.driver.jig(&commit, now);
         }
-        if matches!(chat.phase, Phase::Ended(_)) && caller.answers.len() == 4 {
+        // The chat's wait can park too; stop only after its finish leaves it idle.
+        if chat.phase == Phase::Active(Active::Idle)
+            && matches!(
+                observer.wire.run_frames(chat.number, chat.attempt).and_then(<[_]>::last),
+                Some(RunFrame::Answer(RunResult::Accepted(_)))
+            )
+            && caller.answers.len() == 4
+        {
             assert!(
                 matches!(&delegate.phase, Phase::Ended(Ending::Done(TaskResult::Report { words }))
                 if words.as_ref() == b"Nothing left to do"),

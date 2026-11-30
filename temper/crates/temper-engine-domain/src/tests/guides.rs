@@ -157,11 +157,13 @@ fn send_guides(root: &mut Domain, env: &Env<Limits>, task: u64, channel: Token) 
     crate::try_step(
         root,
         env,
-        Event::Worker(WorkerInput::Guides {
+        Event::Worker(WorkerInput::Link {
             channel,
-            run: Token::new(task),
-            attempt: Token::new(ATTEMPT),
-            guides: guides(),
+            link: crate::Link::Decoded(core::engine::host::In::Guides {
+                run: Token::new(task),
+                attempt: Token::new(ATTEMPT),
+                guides: guides(),
+            }),
         }),
     )
     .unwrap();

@@ -148,10 +148,12 @@ record UnderPrefix
 record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
-record LandOffer = f::LandOffer to domain
+record AcceptOffer = f::AcceptOffer to domain
 record OfferRequester
 record SupersededOffer
 record CopyBusy
+record WayNotExit { exits slice }
+record RecipeChanged
 enum LandRefusal = f::LandRefusal
 enum Request by hand
 record Requesting by hand
@@ -294,10 +296,13 @@ enum Read by hand
 enum CopyState = f::CopyState
 enum CopySaveOutcome = f::CopySaveOutcome
 record CopySaved = f::CopySaveView { at via s::wall }
+enum ExitKind = f::CopyExitKind
+enum ExitTake = f::CopyExitTake
+record ChatExit = f::CopyExitView { takes slice }
 record StandingOffer = f::CopyOfferView
 record CopyChange = f::CopyChangeView
 record CopyAsk = f::CopyAsk
-record CopyAnswer = f::CopyView { conflicts slice, asks slice }
+record CopyAnswer = f::CopyView { conflicts slice, asks slice, exits slice }
 
 enum PlaygroundState by hand
 record PlaygroundAnswer by hand

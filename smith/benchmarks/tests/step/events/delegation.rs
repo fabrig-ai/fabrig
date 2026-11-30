@@ -2,6 +2,7 @@
 
 use smith_bench::{ChildStop, Measure, Share, ShareBound, SharePart};
 use smith_events::{Event, Record};
+use smith_events_fixtures::golden;
 
 use super::{balanced, child_run, observe, record};
 
@@ -32,9 +33,9 @@ pub(super) fn a_clamped_share_names_its_part_and_bound() {
 
 fn span(call: &str, time: u64, started: bool) -> Record {
     let mut record = if started {
-        record(include_str!("../../../../crates/smith-events/golden/v4/tool_started_everything.jsonl"))
+        record(golden::v4("tool_started_everything"))
     } else {
-        record(include_str!("../../../../crates/smith-events/golden/v4/tool_completed_everything.jsonl"))
+        record(golden::v4("tool_completed_everything"))
     };
     record.t_ms = time;
     if let Event::ToolStarted(value) = &mut record.event {

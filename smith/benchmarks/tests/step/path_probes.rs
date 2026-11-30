@@ -153,8 +153,7 @@ fn a_path_requires_captured_input_and_its_exact_successful_terminal() {
 #[test]
 fn the_frozen_path_tasks_keep_namespace_authority_and_two_completion_bounds() {
     let project = crate::common::repository();
-    let task = smith_bench::check_task(&project.join("tasks/probes/paths/task.toml"), &project.join("../docs/design"))
-        .expect("task validation");
+    let task = crate::common::task("probes/paths");
     let suite = smith_bench::read_suite(&project.join("suites/probes.toml")).expect("native suite");
     let agent =
         suite.agents.iter().find(|agent| agent.tasks.iter().any(|name| name == "probes/paths")).expect("probe pin");

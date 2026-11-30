@@ -288,6 +288,8 @@ pub fn csv_task_steps(root: &Path) -> Vec<Step> {
     steps[2] = Step::Run(Call::new(&[
         "chat",
         "start",
+        "--template",
+        "chat",
         "--project",
         "1",
         "--key",
@@ -381,6 +383,8 @@ fn task_steps_in(root: &Path, task: Task, repository: &str) -> Vec<Step> {
         Step::Run(Call::new(&[
             "chat",
             "start",
+            "--template",
+            "chat",
             "--project",
             &project,
             "--key",

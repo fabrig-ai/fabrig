@@ -733,7 +733,7 @@ fn settings_agent_config(allowed: bool) -> engine::Config {
     settings.policy.modify = false;
     settings.policy.agents = false;
     config.core.defaults.charters = Box::new([config.core.defaults.charters[0].clone(), settings]);
-    let mut template = config.core.defaults.templates[0].clone();
+    let mut template = config.core.defaults.templates[1].clone();
     template.number = SETTINGS_TEMPLATE;
     template.shown = b"settings".as_slice().into();
     template.executor = people::TemplateExecutor::Charter(SETTINGS_CHARTER);

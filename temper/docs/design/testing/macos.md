@@ -639,7 +639,7 @@ built by a workflow of its own, which tests nothing (`../release.md`, 5.1).
   in.
 - **temper's story,**
   `a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge`,
-  as `temper/scripts/proof-live.sh forge-land-claude-key` runs it: the
+  as `temper/bin/temper-box/proof-live.sh forge-land-claude-key` runs it: the
   script's nextest command, under the profile `live-temper`,
   `--ignore-default-filter --run-ignored only` and the story by its
   binary and name, through `tools/tiers/run temper live`, with the

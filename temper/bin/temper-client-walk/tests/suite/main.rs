@@ -1,5 +1,10 @@
 //! The binary's table (temper/docs/design/testing/tools.md, 6).
-use std::process::{Command, Stdio};
+use skein_scratch::{Scratch, paths};
+use std::{
+    fs,
+    process::{Command, Stdio},
+};
+use temper_client_walk_tool::{TUI, WEB};
 fn opening(text: &str) -> String {
     text.lines().take_while(|line| !line.is_empty()).collect::<Vec<_>>().join(" ")
 }
@@ -66,5 +71,69 @@ fn the_binary_answers_its_table_and_refuses_unknown_commands() {
             }
         }
     }
-    assert_eq!(std::fs::read_dir(scratch.path()).expect("scratch").count(), 0);
+    assert_eq!(fs::read_dir(scratch.path()).expect("scratch").count(), 0);
+}
+
+#[test]
+fn print_and_pages_refuse_a_working_directory_outside_a_checkout() {
+    let scratch = Scratch::new("walk-no-checkout");
+    for (command, form) in [("print", "print [--out DIR] [NAME]..."), ("pages", "pages")] {
+        let output = Command::new(paths::binary("temper-client-walk"))
+            .arg(command)
+            .env_clear()
+            .env("GIT_CEILING_DIRECTORIES", scratch.path().parent().expect("scratch parent"))
+            .current_dir(scratch.path())
+            .output()
+            .expect("run binary");
+        assert_eq!(output.status.code(), Some(2), "{command}");
+        assert_eq!(output.stdout, b"", "{command}");
+        assert_eq!(
+            String::from_utf8(output.stderr).expect("stderr"),
+            format!(
+                "temper-client-walk {command}: {} is not in a Git checkout\nusage:\n  temper-client-walk {command} {form}\n",
+                scratch.path().display()
+            ),
+        );
+    }
+    assert_eq!(fs::read_dir(scratch.path()).expect("scratch").count(), 0);
+}
+
+#[test]
+fn print_uses_the_checkout_above_its_working_directory() {
+    let checkout = Scratch::new("walk-checkout");
+    let root = checkout.path();
+    let init = Command::new("git").args(["init", "--quiet"]).env_clear().current_dir(root).output().expect("git init");
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let journey = root.join(WEB).join("scratch-welcome");
+    fs::create_dir_all(&journey).expect("web journey");
+    fs::write(journey.join("walk"), "walk 2\nweb see \"Try the playground\"\nweb mark\n").expect("walk");
+    fs::create_dir_all(root.join(TUI)).expect("TUI root");
+    let shell = "temper/crates/temper-client-shell-web";
+    fs::create_dir_all(root.join(shell).join("files")).expect("stylesheet tree");
+    let assets = [
+        ("temper.css", "body { background: url('files/paper.svg'); }\n"),
+        ("task-pages.css", "p {}\n"),
+        ("files/paper.svg", "<svg/>\n"),
+    ];
+    for (file, contents) in assets {
+        fs::write(root.join(shell).join(file), contents).expect("asset");
+    }
+    let cwd = root.join("nested");
+    fs::create_dir(&cwd).expect("working directory");
+    let output = Command::new(paths::binary("temper-client-walk"))
+        .args(["print", "--out", "printed"])
+        .env_clear()
+        .current_dir(&cwd)
+        .output()
+        .expect("print");
+    let out = cwd.join("printed");
+    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(output.stdout, format!("printed scratch-welcome\nprinted into {}\n", out.display()).as_bytes());
+    assert_eq!(output.stderr, b"");
+    let page = out.join(WEB).join("scratch-welcome/01.html");
+    assert!(fs::read_to_string(page).expect("page").contains("Try the playground"));
+    for (file, contents) in assets {
+        assert_eq!(fs::read(out.join(shell).join(file)).expect("copied asset"), contents.as_bytes());
+    }
+    assert!(!journey.join("01.html").exists(), "print leaves the source alone");
 }

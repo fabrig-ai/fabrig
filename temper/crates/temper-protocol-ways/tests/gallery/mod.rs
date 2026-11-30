@@ -14,7 +14,7 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
     // The public order, availability and paths (way-gallery.md, 2).
     type Entry = (&'static str, GalleryKind, Option<&'static str>, &'static [&'static str]);
     const EXPECTED: &[Entry] = &[
-        ("pair", Way, Some("a pair's own copy and its Land this"), &[]),
+        ("land", Way, None, &[".temper/ways/land.toml"]),
         ("hand-it-over", Way, None, &[".temper/ways/hand-it-over.toml"]),
         ("milestone", Way, None, &[".temper/ways/milestone.toml"]),
         ("owner-approved-milestone", Way, None, &[".temper/ways/owner-approved-milestone.toml"]),
@@ -51,12 +51,11 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
 
 #[test]
 fn built_gallery_entries_use_the_stock_texts_for_stock_ways() {
-    for stock in stock_ways() {
-        let entry = gallery().iter().find(|entry| entry.name == stock.name).expect("stock way in gallery");
-        if stock.name == b"pair" {
-            assert!(entry.needs.is_some() && entry.files.is_empty(), "Pair is stock, not a built gallery entry");
-            continue;
-        }
+    for entry in gallery().iter().take(3) {
+        let stock = stock_ways()
+            .iter()
+            .find(|way| way.name == entry.name)
+            .expect("the gallery begins with the three stock entries");
         let file = entry.files.first().expect("stock way file");
         let name = str::from_utf8(stock.name).expect("stock name is UTF-8");
         assert_eq!(file.text, stock.text, "stock way {name}");

@@ -41,7 +41,7 @@ fn fixture(configuration: [engine::Config; 2], bounds: &engine::Limits) -> (Driv
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
+    create_report(&mut driver, 12);
     driver.settle();
     let run = driver.last_assignment();
     (driver, run)

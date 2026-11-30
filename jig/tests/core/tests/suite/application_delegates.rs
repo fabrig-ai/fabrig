@@ -42,37 +42,40 @@ fn work(world: &mut World) -> u64 {
             parameters: Box::new([]),
         }]),
     };
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        creator: tasks::Party::Deployment { project: PROJECT },
-        reply_to: ReplyTo::new(Token::new(number)),
-        batch: Box::new([tasks::New {
-            recipe: Some(START.into()),
-            recipes: Some(Box::new(recipes)),
-            symbols: Box::new([]),
-            charter: None,
-            charter_scope: agent.charter_scope,
-            number,
-            project: PROJECT,
-            executor: AGENT,
-            spec: agent.spec,
-            contract: agent.contract,
-            numbers: tasks::Numbers { budget: seed.budget, spent: 0, spent_below: 0, reserved: 0 },
-            authority: seed.authority,
-            funder: seed.funder,
-            deadline: agent.deadline,
-            label: agent.label,
-            flags: agent.flags,
-            llm: None,
-            dependencies: Box::new([]),
-            holdings: Box::new([]),
-            wake: agent.wake.expect("fixture wake"),
-            recurring: None,
-            tracked: None,
-        }]),
-    })));
+    world.send(root::Event::connector_up(
+        CONNECTOR,
+        jig::Up::Procedures(jig::procedures::Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            creator: tasks::Party::Deployment { project: PROJECT },
+            reply: ReplyTo::new(Token::new(number)),
+            batch: Box::new([tasks::New {
+                recipe: Some(START.into()),
+                recipes: Some(Box::new(recipes)),
+                symbols: Box::new([]),
+                charter: None,
+                charter_scope: agent.charter_scope,
+                number,
+                project: PROJECT,
+                executor: AGENT,
+                spec: agent.spec,
+                contract: agent.contract,
+                numbers: tasks::Numbers { budget: seed.budget, spent: 0, spent_below: 0, reserved: 0 },
+                authority: seed.authority,
+                funder: seed.funder,
+                deadline: agent.deadline,
+                label: agent.label,
+                flags: agent.flags,
+                llm: None,
+                dependencies: Box::new([]),
+                holdings: Box::new([]),
+                wake: agent.wake.expect("fixture wake"),
+                recurring: None,
+                tracked: None,
+            }]),
+        }),
+    ));
     assert_eq!(live_row(world, number).work, number);
     number
 }
@@ -127,7 +130,7 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let limits = world.env().limits.core;
     assert_eq!(world.domain.core().check_make(&limits, &make), Ok(()));
     let make = world.domain.core_mut().bind_seeded_goal(make);
-    world.send(root::Event::Core(core::Event::Tasks(make)));
+    world.send(root::Event::connector_up(CONNECTOR, jig::Up::Procedures(make)));
     let row = live_row(&world, number);
     assert_eq!((row.work, row.recipe.as_deref(), row.application_delegate), (parent, None, true));
     assert_eq!(row.executor, PROCEDURE);

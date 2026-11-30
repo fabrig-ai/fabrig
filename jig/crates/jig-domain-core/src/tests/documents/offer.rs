@@ -473,9 +473,14 @@ fn watching() -> (Core, Limits) {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: WATCHER, sign_in: 10, subject: Watched::Frame, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: WATCHER,
+            sign_in: 10,
+            subject: Watched::Frame,
+            window: window(),
+        }),
     ));
-    drop(watch_outputs(&mut core, &limits, Event::Delivered { watcher: WATCHER }));
+    drop(watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER })));
     drop(finish_watch_outputs(&mut core, &limits));
     (core, limits)
 }
@@ -569,7 +574,9 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
         let mut deliveries = finish_decision(&mut core, &env);
         if due {
             let Some(Request::Held(held)) = deliveries.pop() else { panic!("{name}: a due firing delivers me") };
-            let Held::Delivery { watcher, document } = *held else { panic!("{name}: a Frame delivery") };
+            let Held::Party(crate::engine::party::Out::Delivery { watcher, document }) = *held else {
+                panic!("{name}: a Frame delivery")
+            };
             assert_eq!(watcher, WATCHER, "{name}");
             assert_eq!(*document, Document::Frame(after), "{name}: the changed offer reaches the client");
         }

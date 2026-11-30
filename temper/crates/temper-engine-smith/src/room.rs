@@ -200,6 +200,7 @@ fn measurement_charter() -> run::Charter {
     // Optional model fields are present, effort empty: absent fields in stock models
     // make this encoded sum conservative (room.md, 4.4), never an underestimate.
     let mut measured = jig_protocol_charter::charter(charter).expect("measurement charter's bounded contract");
+    crate::start::offer_way(&mut measured);
     measured.grants.contract = crate::wire::VERSION;
     // The project may supply a delivery-check bound, whose optional payload also belongs to the frame.
     measured.check_timeout = Some(Duration::from_secs(86_400));

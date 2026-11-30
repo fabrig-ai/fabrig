@@ -448,7 +448,11 @@ fn every_charter_inventory_serves_only_object_input_schemas() {
     let contract = OutcomeSpec {
         change: Some(ChangeSpec {
             checks_must_pass: true,
-            fields: Box::new([FieldRule { name: b"title".as_slice().into(), max: CONTRACT_VALUE_BYTES }]),
+            fields: Box::new([FieldRule {
+                optional: false,
+                name: b"title".as_slice().into(),
+                max: CONTRACT_VALUE_BYTES,
+            }]),
         }),
         verdicts: Box::new([VerdictRule {
             name: b"approved".as_slice().into(),

@@ -242,8 +242,10 @@ fn model_acts_cross_link_and_wire_with_their_keyed_digest() {
         let mut exchange = fixtures::Exchange::new();
         exchange.send(Message::Request(bytes.finish()));
         exchange.authenticate();
-        let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core entrance") };
-        let jig_domain_core_vocabulary::Event::Act { act, carrying, models } = *event else { panic!("party act") };
+        let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core entrance") };
+        let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying, models } = *event else {
+            panic!("party act")
+        };
         let Actor::Party { sign_in, key, .. } = act.by else { panic!("party actor") };
         assert!(!act.compound);
         assert!(models.is_empty());

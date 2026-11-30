@@ -4,6 +4,7 @@
 //! current escalation revisions before ended records. Other families select
 //! disjoint variants.
 
+use crate::engine::application;
 use crate::loads::point::{self, Point};
 use crate::{
     Core, Event, Held, Key, Limits, Now, Record, Request, Write,
@@ -108,15 +109,15 @@ pub(crate) fn sign_in(
 ) -> Queue<Request> {
     let mut out = Queue::uncapped();
     if !core.people.ready() {
-        out.push(Request::Held(Box::new(Held::PeopleReply {
+        out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply {
             to: reply_to,
             reply: people::Reply::Again(people::Again::NotReady),
-        })));
+        }))));
     } else if core.fill >= env.limits.fill_mark
         || core.counters.deployment().people == u64::MAX
         || core.counters.deployment().sign_ins == u64::MAX
     {
-        out.push(Request::Now(Box::new(Now::SignInRefused { to: reply_to })));
+        out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::SignInRefused { to: reply_to }))));
     } else {
         let person = crate::fresh(&mut core.counters, crate::Family::Person).expect("person counter available");
         let sign_in = crate::fresh(&mut core.counters, crate::Family::SignIn).expect("sign-in counter available");
@@ -168,7 +169,12 @@ pub(crate) fn tag_people_part(
                 continue;
             }
             people::Request::NeedArrived { party, project, task, needs } => {
-                Request::Held(Box::new(Held::NeedArrived { party, project, task, needs }))
+                Request::Held(Box::new(Held::Party(crate::engine::party::Out::NeedArrived {
+                    party,
+                    project,
+                    task,
+                    needs,
+                })))
             }
             people::Request::ConnectorActed { key, outcome } => {
                 if outcome == people::Outcome::Again(people::Again::Busy) {
@@ -180,7 +186,7 @@ pub(crate) fn tag_people_part(
                 if outcome == people::Outcome::Again(people::Again::Busy) {
                     core.touch_deployment();
                 }
-                Request::Held(Box::new(Held::Acted { to, outcome }))
+                Request::Held(Box::new(Held::Application(application::Out::Acted { to, outcome })))
             }
             people::Request::ServiceMade { request, outcome } => {
                 routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
@@ -208,16 +214,16 @@ pub(crate) fn tag_people_part(
             }
             people::Request::Reply { to, reply } => match reply {
                 people::Reply::Outcome(people::Outcome::Restored { .. }) => {
-                    Request::Held(Box::new(Held::PeopleReply { to, reply }))
+                    Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply { to, reply })))
                 }
                 reply @ (people::Reply::Full { .. }
                 | people::Reply::Again(people::Again::Busy)
                 | people::Reply::Outcome(people::Outcome::Again(people::Again::Busy))) => {
                     core.touch_deployment();
-                    Request::Held(Box::new(Held::PeopleReply { to, reply }))
+                    Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply { to, reply })))
                 }
                 people::Reply::Outcome(people::Outcome::Applied { connector, token }) => {
-                    Request::Held(Box::new(Held::Applied { to, connector, token }))
+                    Request::Held(Box::new(Held::Party(crate::engine::party::Out::Applied { to, connector, token })))
                 }
                 reply @ (people::Reply::Signer(_)
                 | people::Reply::SignedIn { .. }
@@ -273,7 +279,7 @@ pub(crate) fn tag_people_part(
                     | people::Outcome::AccountRemoved { .. }
                     | people::Outcome::AccountSignedOut { .. }
                     | people::Outcome::Refused(_),
-                )) => Request::Held(Box::new(Held::PeopleReply { to, reply })),
+                )) => Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply { to, reply }))),
             },
             people::Request::ReadingLost { project, parties } => {
                 routed.work.push(Work::Event(Event::Tasks(jig_domain_tasks::Event::ReadingLost { project, parties })));

@@ -135,6 +135,78 @@ impl Domain {
         finish(self, env, request, pending, outcome, out);
     }
 
+    /// Retain the refusal and (if possible) replace the standing offer in the same decision.
+    #[expect(clippy::too_many_arguments, reason = "the keyed application envelope accompanies the refusal")]
+    pub fn refuse_stale_offer(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        call: crate::AcceptOffer,
+        mut reason: crate::LandRefusal,
+        replacement: Option<crate::OfferExit>,
+        out: &mut Queue<Request>,
+    ) {
+        if !room(self, env, request, out) {
+            return;
+        }
+        let again = match replacement {
+            Some(exit) => super::domain::copy_branch::reoffer(self, call.task, exit, out),
+            None => None,
+        };
+        let number = Decimal::of(u64::from(call.offer));
+        let words = match &mut reason {
+            crate::LandRefusal::WayNotExit { way, again: kept, .. } => {
+                *kept = again;
+                bytes::concat(&[
+                    b"Accept of offer ",
+                    number.as_bytes(),
+                    b" refused: way `",
+                    way,
+                    b"` is no longer an exit",
+                ])
+            }
+            crate::LandRefusal::RecipeChanged { way, offered_revision, current_revision, again: kept } => {
+                *kept = again;
+                bytes::concat(&[
+                    b"Accept of offer ",
+                    number.as_bytes(),
+                    b" refused: way `",
+                    way,
+                    b"` changed at revision ",
+                    Decimal::of(*current_revision).as_bytes(),
+                    b" since revision ",
+                    Decimal::of(*offered_revision).as_bytes(),
+                ])
+            }
+            crate::LandRefusal::NoCopy
+            | crate::LandRefusal::Ended
+            | crate::LandRefusal::NotRequester { .. }
+            | crate::LandRefusal::NoOffer
+            | crate::LandRefusal::Superseded { .. }
+            | crate::LandRefusal::Retired
+            | crate::LandRefusal::Landed
+            | crate::LandRefusal::Busy { .. }
+            | crate::LandRefusal::HeadMoved { .. } => {
+                unreachable!("only a stale exit can be offered again")
+            }
+        };
+        let words = match again {
+            Some(number) => bytes::concat(&[
+                &words,
+                b"; offer ",
+                Decimal::of(u64::from(number)).as_bytes(),
+                b" stands for the same commit",
+            ]),
+            None => words,
+        };
+        super::domain::copy_repair::news(self, call.task, crate::Class::Kept, &words, out);
+        let pending = Pending { token, retention, observed: None, opening: None };
+        let outcome = ApplicationOutcome::LandRefused { task: call.task, offer: call.offer, reason };
+        finish(self, env, request, pending, outcome, out);
+    }
+
     #[must_use]
     pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
         match self.application.pending.get(&request)?.opening.as_ref()? {

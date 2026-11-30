@@ -2,6 +2,7 @@
 
 use smith_bench::{EventCheck, Measure};
 use smith_events::{Event, Record};
+use smith_events_fixtures::golden;
 
 use crate::common;
 
@@ -34,8 +35,7 @@ fn build_records() -> Vec<Record> {
         value.call = Some(b"child0".as_slice().into());
         value.share = Some(smith_events::Share { turns: 2, time_ms: 1000, spend: 10 });
     }
-    let mut returned =
-        common::events::record(include_str!("../../../crates/smith-events/golden/v4/tool_completed_everything.jsonl"));
+    let mut returned = common::events::record(golden::v4("tool_completed_everything"));
     {
         let value = crate::common::edit::tool_completed(&mut returned);
         value.run = 0;

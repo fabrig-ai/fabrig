@@ -3,6 +3,7 @@ use crate::conformance::store;
 use crate::worker::{self, AgentEvent, Worker};
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_host as host;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
@@ -80,19 +81,26 @@ impl Driver {
         world.send(root::Event::Restart { pending: false });
         world.settle();
         for event in [
-            core::Event::Period { project: 1, period: 1, budget: 1000, next: None },
-            core::Event::Account(accounts::Event::Want),
-            core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
-                form: Form::Credential(Scheme::Bearer),
-                account: 1,
-                generation: 1,
-                valid: Duration::from_secs(60),
+            root::Event::Engine(core::engine::In::Application(application::In::Period {
+                project: 1,
+                period: 1,
+                budget: 1000,
+                next: None,
             })),
+            root::Event::Engine(core::engine::In::Account(accounts::Event::Want)),
+            root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+                accounts::FromComponent::Granted {
+                    form: Form::Credential(Scheme::Bearer),
+                    account: 1,
+                    generation: 1,
+                    valid: Duration::from_secs(60),
+                },
+            ))),
         ] {
-            world.send(root::Event::Core(event));
+            world.send(event);
             world.settle();
         }
-        world.send(root::Event::Core(core::Event::SignIn {
+        world.send(root::Event::Party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(101)),
@@ -107,7 +115,7 @@ impl Driver {
             .released
             .iter()
             .find_map(|output| {
-                if let root::Output::Core(core::Held::PeopleReply {
+                if let root::Output::Party(core::engine::party::Out::Reply {
                     reply: people::Reply::SignedIn { sign_in, .. },
                     ..
                 }) = output
@@ -125,7 +133,7 @@ impl Driver {
 
     /// Start a chat with the configured project and account.
     pub fn chat(&mut self) {
-        self.send(root::Event::Core(core::Event::Act {
+        self.send(root::Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = crate::conformance::config::chat(b"order story");
                 jig_domain_contract::ops::Act {
@@ -273,14 +281,16 @@ impl Driver {
                 | root::Output::ApplicationRead { .. }
                 | root::Output::IncidentAssociationRefused { .. }
                 | root::Output::Application { .. }
-                | root::Output::CoreLoad(_)
                 | root::Output::Store(_)
-                | root::Output::Core(_)
-                | root::Output::Now(_)
+                | root::Output::Party(_)
+                | root::Output::PartyNow(_)
+                | root::Output::Account(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
                 | root::Output::Read { .. }
+                | root::Output::EngineApplication(_)
                 | root::Output::ProjectMade { .. }
+                | root::Output::Assemble(_)
                 | root::Output::Stop) => self.released.push(other),
             }
         }

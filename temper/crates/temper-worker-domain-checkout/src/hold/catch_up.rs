@@ -22,7 +22,7 @@ pub(super) enum Step {
 pub(super) fn eligible(holding: &Holding, to: &To, repository: u32, parent: Commit) -> bool {
     match to {
         To::Saved => false,
-        To::Branches | To::Unchecked => match &super::nth(holding, repository).start {
+        To::Branches { .. } | To::Unchecked => match &super::nth(holding, repository).start {
             Start::Merged { heads, .. } => heads.contains(&parent),
             Start::Base { .. }
             | Start::Branch { .. }
@@ -280,7 +280,9 @@ fn finished(
     }
     let tip = super::tips(holding, repository).landing.expect("catch-up fetched the landing pin");
     match push.to {
-        To::Branches => super::complete_push(holding, id, push, repository, Landing::CaughtUp { tip }, asked, env, out),
+        To::Branches { .. } => {
+            super::complete_push(holding, id, push, repository, Landing::CaughtUp { tip }, asked, env, out)
+        }
         To::Unchecked => {
             super::tips_mut(holding, repository).caught_up = Some(tip);
             super::push_from(holding, id, push, repository, env, out)

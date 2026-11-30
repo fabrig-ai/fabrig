@@ -6,6 +6,7 @@ use jig_domain_contract::{
     ops::{Act, Actor, Op},
     requests::ApplicationScope,
 };
+use jig_domain_core::engine::{In as EngineIn, application};
 use skein_lib::{ReplyTo, Token};
 
 /// Temper's chat template (temper/docs/design/protocol/configuration/README.md, 2).
@@ -115,11 +116,11 @@ fn act(
     let sign_in = context.sign_in;
     let key = key(context.key, purpose);
     let reply_to = reply_to(domain, phase);
-    domain.work.push(Work::Core(core::Event::Act {
+    domain.work.push(Work::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(Act::one(Actor::Party { reply: reply_to, sign_in, key }, scope, op)),
         carrying,
         models: Box::new([]),
-    }));
+    })));
 }
 fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     progress(domain, env, decision);
@@ -326,7 +327,7 @@ pub(crate) fn reset(domain: &mut Domain, key: [u8; 16], act: forge::ResetAct) {
         ),
         forge::ResetAct::RemoveAccount { account } => (ApplicationScope::Deployment, Op::RemoveAccount { account }),
     };
-    domain.work.push(Work::Core(core::Event::Act {
+    domain.work.push(Work::Engine(EngineIn::Application(application::In::Act {
         act: Box::new(Act::one(
             Actor::Deployment { connector: Connector(domain.config.forge_connector), key, reply: Some(reply_to) },
             scope,
@@ -334,7 +335,7 @@ pub(crate) fn reset(domain: &mut Domain, key: [u8; 16], act: forge::ResetAct) {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
 }
 pub(crate) fn acted(
     domain: &mut Domain,

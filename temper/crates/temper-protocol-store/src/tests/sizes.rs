@@ -3,16 +3,15 @@ use crate::{Undecodable, application, keys, records};
 use skein_codec::Record;
 use temper_engine_domain_forge_vocabulary as forge;
 
-// CopyRecord dominates Row at the fixture limits: the last save's conflict paths,
-// the replay conflicts, the standing offer and the row framing.
-const APPLICATION_ROW_BYTES: u32 = 4_477_958;
+// Writes dominates Row at the fixture limits; the row adds its version and variant tag.
+const APPLICATION_ROW_BYTES: u32 = 7_991_579;
 
 #[test]
 fn the_application_sizes_are_the_largest_key_and_row() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
     let limits = bounds.limits();
-    // Row adds the two-byte version and one-byte variant tag to each payload.
-    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(u64::from(APPLICATION_ROW_BYTES) - 3));
+    assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(u64::from(APPLICATION_ROW_BYTES) - 3));
+    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(4_710_598));
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_278));
     assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_995_547));
     assert_eq!(
@@ -118,7 +117,7 @@ fn plan_text_uses_the_body_bound_without_changing_the_format() {
     let old_view = crate::v25::GoalView::encoded_bound(&before).expect("old view size");
     let new_view = crate::v25::GoalView::encoded_bound(&after).expect("new view size");
     assert_eq!(new_view - old_view, EXTRA_PLAN_BYTES);
-    // The schema's fixed framing plus the measured view; CopyRecord dominates Row.
+    // The schema's fixed framing plus the measured view.
     assert_eq!(old_view, 5238);
     assert_eq!(new_view, 7286);
     assert_eq!(crate::v25::IssueRow::encoded_bound(&before), Some(5657));

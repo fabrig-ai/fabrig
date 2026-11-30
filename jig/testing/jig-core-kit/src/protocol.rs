@@ -204,11 +204,11 @@ impl Stand {
                     return TakeUp::Manual(token, run.raw(), attempt.raw(), call);
                 }
                 TakeUp::Echo(vec![
-                    root::Event::Core(core::Event::NamedAnswer {
+                    root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
                         to: ReplyTo::new(token),
                         key,
                         part: core::CallPart::Unavailable,
-                    }),
+                    })),
                     root::Event::Engine(In::Hosting(Hosting::Rendered {
                         to: ReplyTo::new(token),
                         key,
@@ -322,7 +322,7 @@ impl crate::world::World {
         {
             reads.person_requested(token);
         }
-        self.send(root::Event::Core(core::Event::Read {
+        self.send(root::Event::CoreForTest(core::Event::Read {
             reader: core::reads::Reader::Run { to: ReplyTo::new(token), key, standing },
             read,
         }));

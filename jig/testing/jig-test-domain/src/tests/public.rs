@@ -14,14 +14,14 @@ fn reply(number: u64) -> ReplyTo {
 }
 
 fn projects(number: u64) -> Event {
-    Event::Core(core::Event::PublicRead {
+    Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead {
         reply: reply(number),
         read: PublicRead { owner: 0, kind: 1, version: 1, project: None, task: None },
-    })
+    }))
 }
 
 fn answer(number: u64, answer: PublicAnswer) -> Request {
-    Request::Deliver(Delivery::Core(core::Held::PublicRead { reply: reply(number), answer }))
+    Request::Deliver(Delivery::Party(core::engine::party::Out::PublicRead { reply: reply(number), answer }))
 }
 
 fn outputs(mut out: Queue<Request>, expected: &[Request]) {
@@ -122,16 +122,16 @@ fn a_public_read_at_the_public_watermark_is_busy_and_a_signed_in_read_is_admitte
     crate::try_step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Read {
+        Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: reply(12), sign_in: 1 },
             read: core::reads::Read::Project { project: 999 },
-        }),
+        })),
     )
     .unwrap();
     outputs(
         released(&mut domain, &env),
         &[
-            Request::Deliver(Delivery::Core(core::Held::Read {
+            Request::Deliver(Delivery::Party(core::engine::party::Out::Read {
                 reply: reply(12),
                 answer: core::reads::Answer::None(core::reads::Why::Unknown),
             })),
@@ -183,21 +183,21 @@ fn an_application_kind_reaches_the_test_connector_and_back() {
         crate::try_step(
             &mut domain,
             &env,
-            Event::Core(core::Event::PublicRead {
+            Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead {
                 reply: reply(40),
                 read: PublicRead { owner, kind: 14, version: 7, project: Some(1), task: None },
-            }),
+            })),
         )
         .unwrap();
         assert_eq!(domain.public_reads, 1);
         if owner != 99 {
             let mut held = Queue::uncapped();
             let _released = domain.journal.release(&mut held);
-            let Some(Delivery::Core(core::Held::PublicWait { read })) = held.pop() else {
+            let Some(Delivery::Resume(resume)) = held.pop() else {
                 panic!("the connector answered, and its answer waits for durability")
             };
             assert!(held.is_empty());
-            crate::step(&mut domain, &env, Event::Core(core::Event::PublicDurable { read }));
+            crate::step(&mut domain, &env, Event::Engine(core::engine::In::Resume(resume)));
         }
         outputs(released(&mut domain, &env), &[answer(40, PublicAnswer::Unknown)]);
         assert_eq!(domain.public_reads, 0);

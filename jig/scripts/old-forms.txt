@@ -6,6 +6,6 @@ takes 0
 worst_case 0
 inner_allow 0
 child_state 19
-child_event 2
+child_event 1
 comment:actual 109
 comment:genuine 18

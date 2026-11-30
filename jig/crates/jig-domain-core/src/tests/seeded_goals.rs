@@ -1,6 +1,9 @@
 //! Application-made goals use their requester's money and identity (domain/authority.md, 6.3).
 use super::*;
-use jig_domain_contract as contract;
+use crate::engine::{self, Engine, In, Out, Peer, application};
+use jig_domain_contract::{self as contract, Connector, procedures};
+
+const DECLARED: Connector = Connector(1);
 
 const TASK: u64 = 1;
 const BUDGET: u64 = 4_000;
@@ -53,6 +56,14 @@ fn goal(context: &tasks::DelegationContext, budget: u64) -> connector::SeededGoa
     }
 }
 
+fn make_goal(engine: &mut Engine, env: &Env<Limits>, make: procedures::Up) -> Queue<Out> {
+    let input = In::Connector(DECLARED, contract::Up::Procedures(make));
+    assert!(input.new_work());
+    let mut out = Queue::uncapped();
+    engine::step(engine, env, input, &mut out);
+    out
+}
+
 #[test]
 fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings() {
     let (mut core, limits) = fixture();
@@ -60,7 +71,8 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     let seed = core.repair_seed(1).expect("project repair seed");
     let number = seed.number();
     let resource = tasks::Name { connector: 1, path: Box::new([Box::from(*b"g")]) };
-    send_task(&mut core, &limits, tasks::Event::Resource { name: resource.clone(), hold: tasks::HoldKind::Shared });
+    let hold = tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits };
+    send_task(&mut core, &limits, tasks::Event::Resource { name: resource.clone(), hold });
     let mut asked = goal(&context, BUDGET);
     asked.holdings = Box::new([tasks::Holding::Write { resource, kind: 1 }]);
     let spec = asked.spec.clone();
@@ -72,16 +84,17 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     authority.budget.spend = BUDGET;
     authority.delegation.depth = 3;
     let event = seed.goal(TASK, &context, asked).expect("goal fits its requester");
-    let tasks::Event::Make { creator, ref batch, .. } = event else { panic!("one making") };
+    let procedures::Up::Make { creator, ref batch, .. } = event else { panic!("one making") };
     assert_eq!(creator, tasks::Party::Task(TASK));
     assert_eq!(batch.len(), 1);
-    let mut out = Queue::uncapped();
-    tasks::step(&mut core.tasks, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks }, event, &mut out);
-    while let Some(request) = out.pop() {
-        if let tasks::Request::Refused { problem, .. } = request {
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    for request in &make_goal(&mut engine, &env, event) {
+        if let Out::Now(Peer::Application(application::Out::RequestRefused { problem, .. })) = request {
             panic!("goal refused: {problem:?}");
         }
     }
+    let core = engine.core();
     let row = core.tasks.task(number).expect("agent goal admitted");
     assert_eq!(row.executor, tasks::Executor::Agent { charter: 1 });
     assert_eq!(row.requester, tasks::Party::Task(TASK));
@@ -139,19 +152,19 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     assert_eq!(core.check_make(&limits, &made), Err(why));
     assert_eq!(core.tasks.task(TASK), Some(&before));
     assert!(core.tasks.task(number).is_none());
-    let output = step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, Event::Tasks(made));
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let out = make_goal(&mut engine, &env, made);
     let mut refused = false;
-    for request in &output {
-        if let Request::Now(now) = request
-            && let Now::RequestRefused { problem, .. } = now.as_ref()
-        {
-            assert_eq!(problem.why, why);
+    for output in &out {
+        if let Out::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
+            assert_eq!((*request, &problem.why), (Token::new(number), &why));
             refused = true;
         }
     }
-    assert!(refused, "the making refuses the preflighted model");
-    assert_eq!(core.tasks.task(TASK), Some(&before));
-    assert!(core.tasks.task(number).is_none());
+    assert!(refused, "the making refuses the preflighted model to the seed's reply: {out:?}");
+    assert_eq!(engine.core().tasks.task(TASK), Some(&before));
+    assert!(engine.core().tasks.task(number).is_none());
 }
 
 #[test]
@@ -190,8 +203,9 @@ fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
         }),
     );
     assert_eq!(core.check_make(&env.limits, &make), Ok(()));
-    step(&mut core, &env, Event::Tasks(make));
-    let row = core.tasks.task(number).expect("reported making fits");
+    let mut engine = Engine::from_core(core);
+    make_goal(&mut engine, &env, make);
+    let row = engine.core().tasks.task(number).expect("reported making fits");
     assert!(row.holdings.is_empty(), "both paths normalize shared resources");
 }
 
@@ -208,7 +222,8 @@ fn a_seeded_goal_requires_lifetime_room_and_a_delegation_level() {
     assert_eq!(seed.goal(TASK, &context, goal(&context, BUDGET)).expect_err("no level left"), tasks::Refusal::Depth);
     context.authority.delegation.depth = 1;
     let seed = core.repair_seed(1).expect("seed");
-    let tasks::Event::Make { batch, .. } = seed.goal(TASK, &context, goal(&context, BUDGET)).expect("last level fits")
+    let procedures::Up::Make { batch, .. } =
+        seed.goal(TASK, &context, goal(&context, BUDGET)).expect("last level fits")
     else {
         panic!("making")
     };

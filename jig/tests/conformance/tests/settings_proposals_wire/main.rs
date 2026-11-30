@@ -1,10 +1,9 @@
 //! Settings proposal admission on the client's wire (`client/domain/contract/requests.md`, 2).
 
 use jig_client_protocol_wire::Record as _;
+use jig_client_test_values as client_values;
 mod client_settings;
 mod client_settings_proposals;
-#[path = "../../../client-values.rs"]
-mod client_values;
 
 use jig_core_kit::world::Setup;
 use skein_world::domain::heap;
@@ -56,8 +55,9 @@ fn send_proposal(project: u32) -> (Peer, Token) {
 #[test]
 fn deployment_settings_items_reach_the_core_whole() {
     let (mut peer, exchange) = send_proposal(0);
-    let event = peer.take_core();
-    let Some(core::Event::Act { act: _, carrying: Some(core::Carrying::Proposed(change)), .. }) = event else {
+    let event = peer.take_party();
+    let Some(core::engine::party::In::Act { act: _, carrying: Some(core::Carrying::Proposed(change)), .. }) = event
+    else {
         panic!("settings event: {event:?}; answer {:?}", peer.answered(exchange))
     };
     assert_eq!(change.against, 1);
@@ -69,7 +69,7 @@ fn deployment_settings_items_reach_the_core_whole() {
 #[test]
 fn settings_proposals_are_scoped_to_the_deployment() {
     let (mut peer, exchange) = send_proposal(1);
-    assert!(peer.take_core().is_none(), "project scope must not become deployment settings");
+    assert!(peer.take_party().is_none(), "project scope must not become deployment settings");
     assert_eq!(peer.answered(exchange), Some([].as_slice()));
 }
 
@@ -82,17 +82,17 @@ fn a_real_pending_review_survives_both_wire_translations() {
     use skein_lib::{Reader, ReplyTo};
     let mut world = World::new(Setup { seed: 6002, ..Setup::default() });
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 0,
         holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
     })));
-    world.send(root::Event::Core({
+    world.send(root::Event::Engine(core::engine::In::Party({
         let change = Box::new(s::Proposed {
             against: 1,
             items: Box::new([s::Item { setting: s::Setting::Template(2), edit: s::Edit::Removed }]),
             reason: b"review the removal".as_slice().into(),
         });
-        core::Event::Act {
+        core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(700)),
@@ -109,7 +109,7 @@ fn a_real_pending_review_survives_both_wire_translations() {
             carrying: Some(core::Carrying::Proposed(change)),
             models: Box::new([]),
         }
-    }));
+    })));
     let Some(people::Reply::Outcome(people::Outcome::Proposed { proposal, .. })) = world.people_answers.last() else {
         panic!("settings proposal")
     };
@@ -132,7 +132,9 @@ fn a_real_pending_review_survives_both_wire_translations() {
     ));
     envelope.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("owned bytes");
     let exchange = peer.post(b"/jig/v1/read", bytes.finish(), Some(&bearer));
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, .. }, .. }) =
+        peer.take_party()
+    else {
         panic!("core read")
     };
     peer.answer_read(reply, answer);

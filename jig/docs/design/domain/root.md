@@ -116,15 +116,16 @@ iterate, after the step:
 - **The root holds the engine,** `jig-domain-core`'s `Engine`, and no
   `Core` (engine/vocabulary.md, 2). It builds it with `Engine::new`,
   from its configuration and one declaration per configured connector
-  (connectors.md, 2), steps it with an event as `In::Core` and fires its timers by the
+  (connectors.md, 2), steps it with each input by its peer's port and fires its timers by the
   engine's `step` and `fire`, and asks `due` and `next_deadline` under
-  its `Admit`. What comes back is `Out::Core`, a request whose mark the
-  root keeps as above, or `Out::Held(Peer::Store(..))`, a load, which it
-  holds as any held output and gives its store once released, or
-  `Out::Ask(connector, ask)`, which it hands to that connector within the
-  decision, or `Out::Held(Peer::Connector(..))`, which it gives that
-  connector as `Released` once released, each in the order the engine
-  made it; the store's answers go back to the engine as `In::Store`,
+  its `Admit`. What comes back is by mark, then peer: `Out::Write` into
+  the decision, `Out::Ask(connector, ask)`, which it hands to that
+  connector within the decision, and `Out::Held(peer)` and
+  `Out::Now(peer)`, which it holds or gives at once, then sends by its
+  peer, to its store, a connector as `Released`, a host, its own
+  renderer, the clients' or accounts' component, its service, or back to
+  the engine, each in the order the engine made it and reading none
+  (engine/peers.md); the store's answers go back to the engine as `In::Store`,
   always taken (engine/vocabulary.md, 2.4), and what a connector says up
   as `In::Connector`, in the same decision (engine/vocabulary.md, 2.5). What else it
   reads or calls of the core, its children's state and its methods, it
@@ -403,18 +404,20 @@ own (model.md, section 5). The root puts each together in the step it is
 decided, in one function, `assemble`, through which every output that
 names a connector's parts goes on its way into the journal:
 
-- **An assignment:** the core's part, the claimed run (`Held::Claimed`:
-  the run, its attempt, its charter, its brief's sections in order with
-  the core's text, its transcript's current window, its settled calls,
-  the start's messages, or a job's spec and bounds), names the
-  connectors' sections and workspaces by connector and token; `assemble`
+- **An assignment:** the core's part is the claimed run, held as
+  `Peer::Hosting(Assemble::Claimed(..))` (engine/peers.md, 4): the run,
+  its attempt, its charter, its brief's sections in order with the
+  core's text, its transcript's current window, its settled calls and
+  the start's messages, or a job's spec and bounds. It names the
+  connectors' sections and workspaces by connector and token. `assemble`
   asks each connector to hand over what it keeps under those tokens, a
-  section no longer held going in as missing (engine/briefs.md, 1.4), and
-  gives the whole back to the engine, `In::Hosting`, which keeps it and
-  starts it on its fleet, `Held::Claimed` being released once the claim
-  is durable (engine/preparation.md, 5; engine/vocabulary.md, 2.7). The
-  root's protocol layer encodes it, with the parts the root keeps beside
-  it, when the engine says to which host it goes.
+  section no longer held going in as missing (engine/briefs.md, 1.4).
+  Once the claim is durable and the journal releases the output, the
+  root gives the whole back as `In::Hosting(Hosting::Assembled(..))`.
+  The engine keeps it and starts it on its fleet (engine/preparation.md,
+  5; engine/vocabulary.md, 2.7). The root's protocol layer encodes it,
+  with the parts the root keeps beside it, when the engine says to
+  which host it goes.
 - **A call's answer:** the core's part (status, the effect's key, why it
   was refused) and, for an effect made, the connector's part (what it
   made), kept under the call's key; the root asks again when the call is

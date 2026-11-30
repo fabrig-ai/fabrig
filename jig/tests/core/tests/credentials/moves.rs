@@ -64,7 +64,7 @@ fn the_deployment_document_shows_its_signed_in_source_moving() {
     let mut world = World::new(Setup { seed: 204, configuration: Some(config), limits, ..Setup::default() });
     let sign_in = world.sign_in.expect("signed in");
     let person = party(&world, sign_in);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 0,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));

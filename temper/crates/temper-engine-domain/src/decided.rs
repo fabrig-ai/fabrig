@@ -1,5 +1,6 @@
 //! Complete decided documents and mark changed row facts (temper/docs/design/client/forge/records.md, 6).
-use crate::{Decision, Domain, Limits, archive, boundary::Work};
+use crate::{Decision, Domain, Limits, archive};
+use jig_domain_contract::{Up, requests};
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Set, Token};
@@ -48,5 +49,5 @@ pub(crate) fn saved(domain: &mut Domain, record: &core::Record, amended: &Set<u6
     }
     let mut subjects = List::with_capacity(1);
     subjects.push(Token::new(forge::decided_subject(row.project))).expect("one project's decided subject");
-    domain.work.push(Work::Core(core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+    crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
 }

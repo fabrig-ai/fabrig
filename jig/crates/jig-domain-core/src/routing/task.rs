@@ -101,6 +101,20 @@ fn bind_creation(
         ..
     } = event
     {
+        if let Some(row) = core.tasks.task(*task)
+            && row.flags.result_conversation()
+        {
+            match row.phase {
+                tasks::Phase::Active(_) | tasks::Phase::Held { was: tasks::Was::Active(_), .. } => {
+                    // The tasks child takes the finish as a park, not a new batch.
+                    return Ok(Box::new([]));
+                }
+                tasks::Phase::Waiting
+                | tasks::Phase::Closing(_)
+                | tasks::Phase::Ended(_)
+                | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Closing(_), .. } => {}
+            }
+        }
         (tasks::Party::Task(*task), tasks::RecipeOrigin::Delegate, batch)
     } else {
         return Ok(Box::new([]));
@@ -186,12 +200,9 @@ fn route_proposal(core: &mut Core, env: &Env<Limits>, mut event: tasks::Event) -
 pub(crate) fn route_connector_repair(
     core: &mut Core,
     work: &mut Queue<Work>,
-    seed: Box<crate::effects::connector::RepairSeed>,
-    executor: tasks::Executor,
-    spec: tasks::Spec,
-    contract: tasks::Contract,
-    holdings: Box<[tasks::Holding]>,
+    repair: jig_domain_contract::procedures::Repair,
 ) -> Queue<Request> {
+    let jig_domain_contract::procedures::Repair { seed, executor, spec, contract, holdings } = repair;
     if seed.budget == 0 {
         match executor {
             tasks::Executor::Procedure { .. } => {}
@@ -201,7 +212,12 @@ pub(crate) fn route_connector_repair(
         }
     }
     let (period, pool) = seed.opens;
-    for event in [period, pool].into_iter().flatten() {
+    if let Some(open) = period {
+        let event = crate::funding::pools::open_period(open);
+        work.push(Work::Event(Event::Tasks(event)));
+    }
+    if let Some(open) = pool {
+        let event = crate::funding::pools::carve_pool(open);
         work.push(Work::Event(Event::Tasks(event)));
     }
     work.push(Work::Event(Event::Tasks(tasks::Event::Make {

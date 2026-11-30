@@ -88,7 +88,7 @@ fn an_ended_check_clears_an_inflight_write_before_the_delivery_can_start() {
         panic!("write")
     };
     assert_eq!(h.one(Event::Reds { hold, action: Reds::Clear }), Request::Cancel { owner: hold });
-    h.none(Event::Push { hold, message: message() });
+    h.none(Event::Push { way: None, hold, message: message() });
     let Op::Reds { action: Reds::Clear, .. } = h.next(hold, Done::Succeeded) else { panic!("clear") };
     let Op::Commit { .. } = h.next(hold, Done::Succeeded) else { panic!("delivery after clear") };
 }
@@ -134,7 +134,7 @@ fn results_reads_report_each_repository_before_the_queued_delivery() {
         panic!("write")
     };
     assert_eq!(h.one(Event::Reds { hold, action: Reds::Read { check: 7 } }), Request::Cancel { owner: hold });
-    h.none(Event::Push { hold, message: message() });
+    h.none(Event::Push { way: None, hold, message: message() });
     let Op::Reds { at, action: Reds::Read { check: 7 } } = h.next(hold, Done::Succeeded) else {
         panic!("read before push")
     };

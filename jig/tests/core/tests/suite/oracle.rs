@@ -111,7 +111,7 @@ fn a_forgotten_chats_remains_can_disappear_on_restart() {
             jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
         ),
     );
-    jig_core_world::fixtures::finish_chat(&mut world, 1, b"done");
+    crate::parking::finish_and_close(&mut world, 1, b"done", 59);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(ended))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))]
     else {
@@ -167,7 +167,7 @@ fn a_dead_hosts_runtime_observation_is_rebuilt() {
     let mut world = World::new(Setup { seed: 1904, ..Setup::default() });
     let assigned = world.assigned.as_ref().expect("assigned task");
     let (run, attempt) = (Token::new(assigned.task), Token::new(assigned.attempt));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Observe {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Observe {
         channel: Token::new(7),
         run,
         attempt,
@@ -190,7 +190,7 @@ fn the_restart_oracle_compares_only_durable_wait_projections() {
 
     let mut world = World::new(Setup { seed: 1915, ..Setup::default() });
     let (task, attempt) = (world.task(), world.attempt());
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Limited {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Limited {
         channel: Token::new(7),
         run: Token::new(task),
         attempt: Token::new(attempt),
@@ -211,7 +211,7 @@ fn the_restart_oracle_compares_only_durable_wait_projections() {
 
     let mut world = World::new(Setup { seed: 1916, ..Setup::default() });
     let (task, attempt) = (world.task(), world.attempt());
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Observe {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Observe {
         channel: Token::new(7),
         run: Token::new(task),
         attempt: Token::new(attempt),

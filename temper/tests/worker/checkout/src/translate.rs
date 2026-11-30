@@ -448,7 +448,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
-        Op::Push { rewind: _, at, remote, commit, branch, expected, identity: _, account: _ } => {
+        Op::Push { at, remote, commit, branch, expected, .. } => {
             assert_cloned(disk, &at);
             let pushed = match expected {
                 Some(expected) => {

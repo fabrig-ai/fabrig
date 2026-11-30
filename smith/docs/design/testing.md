@@ -514,7 +514,10 @@ crates/*/src/tests.rs            step tests
 crates/smith-*-service           the profile, and its derivation properties
 crates/smith-*-shell             the shells' parsing, settings and refusals
 crates/smith-local-protocol/tests the chat store's one recovery on the real file adapter (2.5)
-tests/codecs                     the codecs: built values, records-only drift, bounds, fuzzy decoding
+crates/*/bounds/                 a generated family's bounds, beside its generated code
+crates/*/tests/drift.rs          a family's records-only drift and bounds, or a translation's against its maps, in the crate holding the generated code
+tests/codecs                     the codecs: built values, measured records, fuzzy decoding
+testing/smith-events-fixtures    the event goldens, the typed values that write them, and their drift
 tests/tools                      the tools child domain's world
 tests/session                    the session child domain's world
 tests/run                        the run child domain's world

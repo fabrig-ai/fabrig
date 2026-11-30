@@ -57,6 +57,22 @@ fn encode_at(
         }
     }
 }
+pub(super) fn task_read(
+    task: &jig_client::contract::Task,
+    limits: &Limits,
+    digest: Option<crate::jig::digest::Digest>,
+    vocabulary: &dyn crate::jig::render::Parts,
+    page: Option<&jig_client::Readout>,
+    out: &mut Encoder,
+) {
+    let mut cut =
+        Cut { room: usize::try_from(limits.text).expect("text fits"), left: 0, turn: None, subject: true, digest };
+    let details = match page {
+        Some(page) => Some((vocabulary, page)),
+        None => None,
+    };
+    super::tasks::encode_task_with_details(task, out, &mut cut, details);
+}
 fn rows(part: &Part<'_>, limits: &Limits, wall: Option<Wall>, out: &mut Encoder, cut: &mut Cut) {
     let most = usize::try_from(limits.rows).expect("rows fit");
     let digest = cut.digest.take();

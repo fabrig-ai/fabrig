@@ -1,5 +1,6 @@
 //! Store fill and admission at the high-water mark (protocol/store/growth.md, 1.2).
 use super::*;
+use crate::engine::application;
 use jig_domain_contract as contract;
 
 pub(super) fn filled_core(bytes: u64) -> (Core, Env<Limits>) {
@@ -29,7 +30,11 @@ pub(super) fn signed_in(core: &mut Core, env: &Env<Limits>) {
     ));
     drop(step(core, env, Event::Tasks(tasks::Event::Check)));
     drop(step(core, env, Event::Tasks(tasks::Event::Restored)));
-    drop(step(core, env, Event::Period { project: 1, period: 1, budget: 1000, next: None }));
+    drop(step(
+        core,
+        env,
+        Event::Application(application::In::Period { project: 1, period: 1, budget: 1000, next: None }),
+    ));
 }
 
 pub(super) fn ask(core: &mut Core, env: &Env<Limits>, ask: jig_domain_people::PartyIntent) -> Queue<Request> {
@@ -64,7 +69,7 @@ pub(super) fn goal() -> jig_domain_people::PartyIntent {
 fn busy(requests: Queue<Request>) {
     let mut out = requests;
     let Some(Request::Held(held)) = out.pop() else { panic!("one busy answer") };
-    let Held::PeopleReply { to, reply } = *held else { panic!("the party's answer") };
+    let Held::Party(crate::engine::party::Out::Reply { to, reply }) = *held else { panic!("the party's answer") };
     assert_eq!(to.into_token(), Token::new(7202));
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
     assert!(out.is_empty(), "the refusal saves nothing");
@@ -81,10 +86,15 @@ fn a_sign_in_at_the_fill_mark_is_refused() {
     let mut out = step(
         &mut core,
         &env,
-        Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(Token::new(7201)), identity },
+        Event::Party(crate::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(Token::new(7201)),
+            identity,
+        }),
     );
     let Some(Request::Now(now)) = out.pop() else { panic!("one refusal, first") };
-    let Now::SignInRefused { to } = *now else { panic!("the sign-in's refusal") };
+    let Now::Party(crate::engine::party::Out::SignInRefused { to }) = *now else { panic!("the sign-in's refusal") };
     assert_eq!(to.into_token(), Token::new(7201));
     assert!(out.is_empty(), "nothing is written");
 }
@@ -141,15 +151,28 @@ fn a_full_sign_in_pool_holds_its_answer_and_advances_the_deployment_numbers() {
         drop(step(
             &mut core,
             &env,
-            Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(token), identity: identity.clone() },
+            Event::Party(crate::engine::party::In::SignIn {
+                until: None,
+                held: None,
+                reply_to: ReplyTo::new(token),
+                identity: identity.clone(),
+            }),
         ));
     }
     let before = core.counters.next_commit();
     assert!(!core.counters.dirty());
-    let mut out =
-        step(&mut core, &env, Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(token), identity });
+    let mut out = step(
+        &mut core,
+        &env,
+        Event::Party(crate::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(token),
+            identity,
+        }),
+    );
     let Some(Request::Held(held)) = out.pop() else { panic!("Full waits for durability") };
-    let Held::PeopleReply { to, reply } = *held else { panic!("people reply") };
+    let Held::Party(crate::engine::party::Out::Reply { to, reply }) = *held else { panic!("people reply") };
     assert_eq!(to.into_token(), token);
     assert_eq!(
         reply,

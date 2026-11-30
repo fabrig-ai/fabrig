@@ -3,6 +3,7 @@ use super::{
     fill::{ask, goal, signed_in},
     *,
 };
+use crate::engine::host::Assemble;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 
@@ -68,13 +69,13 @@ fn person_refusal(mut out: Queue<Request>, which: people::LimitKind) {
     while let Some(next) = out.pop() {
         match next {
             Request::Held(held) => {
-                if let Held::PeopleReply { reply: value, .. } = *held {
+                if let Held::Party(crate::engine::party::Out::Reply { reply: value, .. }) = *held {
                     assert!(reply.replace(value).is_none(), "one terminal answer");
                 }
             }
             Request::Ask { .. } => panic!("a refusal asks no connector"),
             Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(_)))) => panic!("a refusal makes no task"),
-            Request::ProjectMade { .. } | Request::Write(_) | Request::Now(_) => {}
+            Request::Write(_) | Request::Now(_) => {}
         }
     }
     assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit { which }))));
@@ -267,14 +268,14 @@ fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
         while let Some(next) = out.pop() {
             match next {
                 Request::Held(held) => {
-                    if let Held::PeopleReply { reply: value, .. } = *held {
+                    if let Held::Party(crate::engine::party::Out::Reply { reply: value, .. }) = *held {
                         assert!(reply.replace(value).is_none(), "one terminal answer");
                     }
                 }
                 Request::Write(Write::Save(Record::Tasks(
                     tasks::Stored::Live(_) | tasks::Stored::Ledger(_) | tasks::Stored::PersonProposal(_),
                 ))) => panic!("a refused creation makes no task, funding or proposal"),
-                Request::ProjectMade { .. } | Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
+                Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
             }
         }
         assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))));
@@ -365,7 +366,7 @@ fn refused_delegate(refused: Option<HoldingsRefusal>, expected: tasks::Problem) 
     let mut part = None;
     while let Some(next) = out.pop() {
         if let Request::Held(held) = next
-            && let Held::CallAnswer { part: value, .. } = *held
+            && let Held::Hosting(Assemble::Answer { part: value, .. }) = *held
         {
             assert!(part.replace(value).is_none(), "one terminal answer");
         }

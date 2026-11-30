@@ -35,7 +35,6 @@ impl Domain {
             return next;
         }
         if self.ready() && !self.engine.core().settling() {
-            next = earliest(next, wall_deadline(self.engine.core().effect_deadline(), env.now, env.wall));
             next = earliest(next, wall_deadline(self.forge.copy_idle_deadline(), env.now, env.wall));
             next = earliest(
                 next,

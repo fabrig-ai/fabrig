@@ -10,20 +10,7 @@ use alloc::boxed::Box;
 pub use jig_domain_contract::ops::{AddressChange, Amend, Amendment, Cancel, Change, Tracking};
 use skein_lib::{Env, Queue, ReplyTo};
 
-/// End a live task failed by its application (domain/tasks/lifecycle.md, 13).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Fail {
-    pub task: u64,
-    pub reason: Box<[u8]>,
-}
-
-/// Lift a task's hold and reset its failure counts (domain/tasks/lifecycle-holds.md, 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Release {
-    pub task: u64,
-    pub again: Option<bool>,
-    pub message: Option<u64>,
-}
+pub use jig_domain_contract::procedures::{DependencyPlace, Fail, Release};
 
 /// Shape accepted for a person task's address, as for its creation.
 pub(crate) fn valid_address(address: crate::PersonAddress) -> bool {
@@ -230,18 +217,6 @@ fn save_history(domain: &mut Domain, mut row: History, out: &mut Queue<Request>)
         out,
     );
     out.push(Request::Save { record: Stored::History(row) });
-}
-
-/// An ended task's stored place, used while admitting an amendment or a party's batch
-/// (`jig/docs/design/domain/tasks/README.md`, 4). A stub supplies none of this evidence.
-#[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
-pub struct DependencyPlace {
-    pub number: u64,
-    pub project: u32,
-    pub requester: Party,
-    pub root: u64,
-    pub depth: u32,
-    pub status: crate::Status,
 }
 
 pub(crate) struct AmendPlan {

@@ -23,7 +23,7 @@ fn random_endings_and_notes_keep_marks_monotone_and_each_ending_visible() {
                 greatest = lines(&w, 600).ended_mark;
             }
             greatest = greatest.max(lines(&w, 600).ended_mark);
-            fixtures::finish_chat(&mut w, 0, b"random ending");
+            crate::parking::finish_and_close(&mut w, 0, b"random ending", 59 + round);
             // Acknowledging releases any coalesced mark from this ending.
             ack(&mut w, 600);
             let after = lines(&w, 600).ended_mark;

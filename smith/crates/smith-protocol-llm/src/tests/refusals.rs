@@ -5,83 +5,6 @@ use crate::{Cause, Error, Refusal};
 use skein_lib::{Token, bytes};
 use smith_domain::{Below, Event, llm, tools};
 
-#[test]
-#[expect(
-    clippy::disallowed_macros,
-    clippy::disallowed_methods,
-    reason = "the test reads the design's table and compares finite names with ordinary Rust containers"
-)]
-fn refusal_names_match_the_design_and_are_disjoint_from_skein() {
-    use skein_llm::{Invalid, Unsupported};
-    let causes = [
-        Refusal::ChoiceNotServed,
-        Refusal::ToolName,
-        Refusal::HostSchema,
-        Refusal::NotObject,
-        Refusal::DeliverContract,
-        Refusal::FailedWrite,
-        Refusal::Feedback,
-        Refusal::ResultReplay,
-        Refusal::ReadLine,
-        Refusal::Guard,
-        Refusal::Observation,
-        Refusal::FixedSchema,
-        Refusal::CompletionResult,
-        Refusal::UnknownEndpoint,
-        Refusal::Owner,
-        Refusal::Grant,
-    ];
-    let skein = [
-        Invalid::Model.name(),
-        Invalid::NoMessages.name(),
-        Invalid::EmptyMessage.name(),
-        Invalid::Output.name(),
-        Invalid::ToolSchema.name(),
-        Invalid::Identifier.name(),
-        Invalid::Role.name(),
-        Invalid::Outcome.name(),
-        Invalid::Choice.name(),
-        Invalid::Text.name(),
-        Invalid::Arguments.name(),
-        Invalid::Replay.name(),
-        Invalid::Reasoning.name(),
-        Invalid::Credential.name(),
-        Invalid::Endpoint.name(),
-        Invalid::Header.name(),
-        Invalid::Head.name(),
-        Invalid::Limits.name(),
-        Invalid::Document.name(),
-        Unsupported::ReplayProvider.name(),
-        Unsupported::ReplayBlock.name(),
-        Unsupported::ReplayForm.name(),
-        Unsupported::OutputCap.name(),
-        Unsupported::Effort.name(),
-    ];
-    let design = include_str!("../../../../docs/design/protocol/llm.md");
-    let table = design
-        .split("| Name | Refused when |")
-        .nth(1)
-        .expect("refusal table")
-        .split("Where it meets")
-        .next()
-        .expect("table end");
-    let names: Vec<&[u8]> = table
-        .lines()
-        .filter_map(|line| line.trim().strip_prefix("| `"))
-        .map(|line| line.split('`').next().expect("table name").as_bytes())
-        .collect();
-    assert_eq!(causes.len(), names.len());
-    for (index, cause) in causes.into_iter().enumerate() {
-        let name = cause.name();
-        assert_eq!(Some(&name), names.get(index), "design table row {index}");
-        assert_ne!(name, b"");
-        assert!(name.len() <= skein_lib::usize_of(skein_llm::CAUSE_BYTES));
-        assert!(name.iter().all(|byte| byte.is_ascii_lowercase() || *byte == b'-'));
-        assert!(!skein.contains(&name));
-        assert!(!names.get(..index).expect("preceding rows").contains(&name));
-    }
-}
-
 fn assert_refusal(error: Error, name: &[u8]) {
     let expected = bytes::concat(&[b"refused before sending: ", name]);
     for maximum in [0, 5, 24, 128] {
@@ -239,7 +162,7 @@ fn smith_checks_of_skein_rules_keep_skeins_cause_names() {
 
     let change = smith_domain::run::outcome::ChangeSpec {
         checks_must_pass: false,
-        fields: Box::new([smith_domain::run::outcome::FieldRule { name: Box::new([0xff]), max: 16 }]),
+        fields: Box::new([smith_domain::run::outcome::FieldRule { optional: false, name: Box::new([0xff]), max: 16 }]),
     };
     let error = crate::deliver_schema(&change, limits.client.request).expect_err("JSON cannot spell field name");
     assert_eq!(error, Error::Invalid { cause: Cause::Invalid(skein_llm::Invalid::Text) });

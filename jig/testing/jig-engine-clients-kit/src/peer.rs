@@ -193,7 +193,7 @@ pub struct Peer {
     links: Vec<Box<[u8]>>,
     local_links: Vec<Box<[u8]>>,
     link_signed_in: usize,
-    core: VecDeque<core::Event>,
+    core: VecDeque<core::engine::party::In>,
     application: VecDeque<jig_protocol_engine_clients::ToApplication>,
     keep: Option<(SecretOwner, Kept)>,
     digests: BTreeMap<SecretOwner, Kept>,
@@ -419,8 +419,8 @@ impl Peer {
                         }
                     }
                     Request::Transport(message) => self.mount_event(mapping::Event::Component(message)),
-                    Request::Core(event) => {
-                        if let core::Event::Delivered { watcher } = event.as_ref() {
+                    Request::Party(event) => {
+                        if let core::engine::party::In::Delivered { watcher } = event.as_ref() {
                             self.in_flight.remove(watcher);
                             if let Some(document) = self.changed.remove(watcher) {
                                 self.in_flight.insert(*watcher);
@@ -436,7 +436,7 @@ impl Peer {
                                     &mut self.out,
                                 );
                             }
-                        } else if let core::Event::Unwatch { watcher } = event.as_ref() {
+                        } else if let core::engine::party::In::Unwatch { watcher } = event.as_ref() {
                             self.changed.remove(watcher);
                             if self.in_flight.contains(watcher) {
                                 self.unwatching.insert(*watcher);
@@ -672,7 +672,7 @@ impl Peer {
     pub fn stream_bytes(&self, stream: [u8; 16]) -> &[u8] {
         &self.sockets[&self.streams[&stream]].body
     }
-    pub fn request_watch_event(&mut self, stream: [u8; 16], subject: &w::Subject) -> (Token, core::Event) {
+    pub fn request_watch_event(&mut self, stream: [u8; 16], subject: &w::Subject) -> (Token, core::engine::party::In) {
         let mut record = Writer::new(skein_lib::length::usize_of(
             subject.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
         ));
@@ -687,13 +687,15 @@ impl Peer {
         open.write(&jig_client_protocol_wire::CEILINGS, &mut body).expect("open record");
         let bearer = self.bearer.clone().expect("signed in");
         let exchange = self.post(b"/jig/v1/watch", body.finish(), Some(&bearer));
-        let event = self.take_core().expect("watch request");
+        let event = self.take_party().expect("watch request");
         (exchange, event)
     }
     pub fn request_watch(&mut self, stream: [u8; 16], subject: &w::Subject) -> (Token, Token) {
         let (exchange, event) = self.request_watch_event(stream, subject);
-        self.last_watch = if let core::Event::Watch { subject, .. } = &event { Some(subject.clone()) } else { None };
-        let (core::Event::Watch { watcher, sign_in, .. } | core::Event::WatchRun { watcher, sign_in, .. }) = event
+        self.last_watch =
+            if let core::engine::party::In::Watch { subject, .. } = &event { Some(subject.clone()) } else { None };
+        let (core::engine::party::In::Watch { watcher, sign_in, .. }
+        | core::engine::party::In::WatchRun { watcher, sign_in, .. }) = event
         else {
             panic!("watch request: {event:?}");
         };
@@ -768,19 +770,23 @@ impl Peer {
     pub fn taken(&self, watcher: Token) -> usize {
         self.core
             .iter()
-            .filter(|event| matches!(event, core::Event::Delivered {watcher: value} if *value == watcher))
+            .filter(|event| matches!(event, core::engine::party::In::Delivered {watcher: value} if *value == watcher))
             .count()
     }
     #[must_use]
     pub fn text_taken(&self, watcher: Token) -> usize {
         self.core
             .iter()
-            .filter(|event| matches!(event, core::Event::StreamDelivered {watcher: value} if *value == watcher))
+            .filter(
+                |event| matches!(event, core::engine::party::In::StreamDelivered {watcher: value} if *value == watcher),
+            )
             .count()
     }
     #[must_use]
     pub fn unwatched(&self, watcher: Token) -> bool {
-        self.core.iter().any(|event| matches!(event, core::Event::Unwatch {watcher: value} if *value == watcher))
+        self.core
+            .iter()
+            .any(|event| matches!(event, core::engine::party::In::Unwatch {watcher: value} if *value == watcher))
     }
     pub fn stop_reading(&mut self, stream: [u8; 16]) {
         self.sockets.get_mut(&self.streams[&stream]).expect("stream").paused = true;
@@ -927,8 +933,8 @@ impl Peer {
     fn take_sign_in(&mut self) -> ReplyTo {
         let event = self.core.pop_front().expect("core sign-in");
         // The assertion first checks the variant; destructuring reads its public vocabulary.
-        assert!(matches!(event, core::Event::SignIn { .. }));
-        if let core::Event::SignIn { until: None, held: None, reply_to, identity } = event {
+        assert!(matches!(event, core::engine::party::In::SignIn { .. }));
+        if let core::engine::party::In::SignIn { until: None, held: None, reply_to, identity } = event {
             assert_eq!(identity, self.mint_identity.take().unwrap_or_else(fixtures::first_owner));
             reply_to
         } else {
@@ -1001,7 +1007,7 @@ impl Peer {
     pub fn answer_read(&mut self, reply: ReplyTo, answer: core::reads::Answer) {
         self.event(Event::Read { reply, answer });
     }
-    pub fn take_core(&mut self) -> Option<core::Event> {
+    pub fn take_party(&mut self) -> Option<core::engine::party::In> {
         self.core.pop_front()
     }
     #[must_use]

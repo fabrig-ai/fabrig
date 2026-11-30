@@ -183,7 +183,8 @@ fn login_shells_keep_machine_path_in_setup_agent_and_grading() {
     prepared.identity.binary_sha256 = smith_bench::arm::binary_digest(&prepared.program).expect("bash digest");
     prepared.arguments[0] = "-lc".into();
     prepared.arguments[1] = format!("{check} || exit 17; {}", prepared.arguments[1]);
-    let recorded = attempt(&guard, &machine, &root.join("state"), &prepared).expect("settled fake attempt");
+    let recorded =
+        attempt(&guard, &machine, &root.join("state"), &prepared, &root.join("design")).expect("settled fake attempt");
     assert_eq!(recorded.result.outcome.end, End::Completed, "{:?}", recorded.result.outcome);
     assert_eq!(recorded.result.outcome.grade, Some(Measure::Observed { value: true }));
     assert!(!scratch_root(&root.join("state"), &prepared).expect("scratch").exists());

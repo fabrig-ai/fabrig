@@ -7,21 +7,21 @@
 use super::{engine, generated};
 use jig_domain_tasks::Reasons;
 use temper_charter_set::File;
-const PAIR_FILE: &str = "pair.md";
+const CHAT_FILE: &str = "chat.md";
 
 #[test]
 fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/charters/stock");
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("charters");
     let mut names = alloc::collections::BTreeSet::new();
     for entry in std::fs::read_dir(&directory).unwrap() {
         let entry = entry.unwrap();
         assert!(entry.file_type().unwrap().is_file());
         let name = entry.file_name().into_string().unwrap();
-        if name == PAIR_FILE {
-            // Pair is embedded directly, not part of the six-file overlay assembly.
+        if name == CHAT_FILE {
+            // The chat is embedded directly, not part of the six-file overlay assembly.
             assert_eq!(
                 temper_charter_set::file(&name),
-                Err(temper_charter_set::Refusal::UnknownFile { name: PAIR_FILE.into() })
+                Err(temper_charter_set::Refusal::UnknownFile { name: CHAT_FILE.into() })
             );
         } else {
             assert!(temper_charter_set::file(&name).unwrap().is_some(), "{name}");
@@ -37,7 +37,7 @@ fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
         [File::Common, File::Goal, File::Design, File::Designer, File::Coordinator, File::Implementer]
             .into_iter()
             .map(File::name)
-            .chain([PAIR_FILE])
+            .chain([CHAT_FILE])
             .map(str::to_owned)
             .collect()
     );
@@ -84,9 +84,9 @@ fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
         format!("{}\n\n{}", common.trim_matches('\n'), implementer.trim_matches('\n')).as_bytes()
     );
     assert!(coder.parts.is_empty());
-    let pair = engine.charters.iter().find(|charter| charter.number == 17).unwrap();
-    assert_eq!(pair.policy.instructions.as_ref(), std::fs::read(directory.join(PAIR_FILE)).unwrap());
-    assert!(pair.parts.is_empty());
+    let chat = engine.charters.iter().find(|charter| charter.number == 17).unwrap();
+    assert_eq!(chat.policy.instructions.as_ref(), std::fs::read(directory.join(CHAT_FILE)).unwrap());
+    assert!(chat.parts.is_empty());
 }
 
 fn assert_no_repository_path(name: &str, text: &str) {

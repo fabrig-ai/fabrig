@@ -2,7 +2,7 @@
 
 Provisional, 2026-11-12, revised 2026-11-18, from `../../draft/archive/landed-qa.md`, sections 5,
 6 and 13, milestones Q3 to Q8 of `../../draft/archive/landed-qa.execution.md`.
-The recipes kept in `temper/docs/development/qa/setups/`, what each
+The recipes kept in `temper/crates/temper-qa-tool/setups/`, what each
 reaches, on which forge, and where its scripts come from. Their format
 and walk are `../../client/recipe.md`; how a pass restores, makes again
 and adds to them is `places.md`.
@@ -197,7 +197,7 @@ and adds to them is `places.md`.
 
 ### 4.3 B0's
 
-From `temper/tests/real-loop/tests/fixtures/b0/`, the rung's walk
+From `temper/testing/temper-recordings/b0/`, the rung's walk
 (`../../../development/acceptance.md`, 6):
 
 | Recipe | After | Its lines | Reaches |
@@ -218,7 +218,7 @@ From `temper/tests/real-loop/tests/fixtures/b0/`, the rung's walk
 
 ### 4.4 B1's
 
-From `temper/tests/real-loop/tests/fixtures/b1/`, the rung's walk
+From `temper/testing/temper-recordings/b1/`, the rung's walk
 (`../../../development/acceptance.md`, 7), from `widget`:
 
 | Recipe | After | Its lines | Reaches |

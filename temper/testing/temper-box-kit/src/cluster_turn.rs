@@ -9,9 +9,10 @@ use std::{fs, path::Path};
 
 pub const CONTENT: &[u8] = b"Saved work\nDelivered work\n";
 
+/// The restart and unit-stop stories' description and process templates.
 #[must_use]
 pub fn fixture() -> std::path::PathBuf {
-    skein_scratch::paths::tree().join("bin/temper-box/tests/fixtures/cluster-turn")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/cluster-turn")
 }
 
 /// The checked-in engine template with the story's listener and ready facts supplied directly.

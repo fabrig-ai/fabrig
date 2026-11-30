@@ -3,6 +3,7 @@ use jig_core_world::{
     fixtures,
     world::{Setup, World},
 };
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings};
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -36,7 +37,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
     let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task numbers");
     let mut authority = template.authority.clone();
     authority.budget.spend = 1;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -76,7 +77,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
 }
 
 fn end(world: &mut World, task: u64, by: tasks::Party) {
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Cancel {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Cancel {
         reply_to: ReplyTo::new(Token::new(task)),
         by,
         operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
@@ -130,6 +131,7 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
             let task = world.task();
             let template = world.domain.core().tasks.task(task).expect("fixture agent").clone();
             fixtures::finish_chat(&mut world, 0, b"fixture finished");
+            end(&mut world, task, template.requester);
             // No worker reconnects: the model can end tasks without simulating a worker's stop.
             world.restart(seed, false);
             let mut live = BTreeMap::new();
@@ -139,7 +141,9 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
                 match rng.below(4) {
                     0 => {
                         newest += 1;
-                        world.send(root::Event::Core(core::Event::ProjectCharters(set(newest))));
+                        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+                            application::In::Charters(set(newest)),
+                        )));
                     }
                     1 => {
                         let number = make(&mut world, &template);

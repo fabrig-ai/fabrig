@@ -5,6 +5,7 @@ use crate::domain::Domain;
 use crate::store_route::request_load;
 use crate::{CoreRange, Decision, Delivery, Key, Limits, Range, Record, domain::emit, loads};
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, requests};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
 
@@ -151,10 +152,7 @@ pub(crate) fn task_facts_ready(
 ) {
     if !read.decided.is_empty() {
         domain.decided.loaded(&crate::core_limits(&domain.limits), read.task, row.as_deref());
-        domain.work.push(Work::Core(jig_domain_core::Event::Marked {
-            connector: domain.config.forge_connector,
-            subjects: read.decided,
-        }));
+        crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects: read.decided }));
     }
     if read.changes {
         crate::changes_from::loaded(domain, env, decision, read.task, row);
@@ -169,11 +167,13 @@ pub(crate) fn take_read(domain: &mut Domain, waiter: Token) -> Option<Read> {
 pub(crate) fn goal_failed(domain: &mut Domain, waiter: Token) {
     let Some(Read::GoalWords(read)) = take_read(domain, waiter) else { return };
     domain.archive_reads.retire(Id::from_token(waiter));
-    domain.work.push(Work::Core(jig_domain_core::Event::NamedAnswer {
-        to: ReplyTo::new(read.to),
-        key: read.key,
-        part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Read)),
-    }));
+    domain.work.push(Work::Engine(jig_domain_core::engine::In::Hosting(
+        jig_domain_core::engine::host::Hosting::Decided {
+            to: ReplyTo::new(read.to),
+            key: read.key,
+            part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Read)),
+        },
+    )));
 }
 
 pub(crate) fn goal_loaded(domain: &mut Domain, waiter: Token, rows: Box<[Record]>, out: &mut Queue<Request>) {

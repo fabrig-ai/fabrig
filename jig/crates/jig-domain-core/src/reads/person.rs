@@ -1,5 +1,6 @@
 //! A run's read as its task's person (`jig/docs/design/domain/engine/executors-tools.md`, 1).
 use super::{Answer, Destination, Read, RunReadKind, Why};
+use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
 use crate::{CallKey, Core, Limits, Now, Request, ToolKind};
 use alloc::boxed::Box;
@@ -63,7 +64,7 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
 pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Request> {
     if let Some(part) = core.authorize_tool(key, ToolKind::Ask) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part })));
+        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     let task = core.tasks.task(key.task).expect("authorized run's task");

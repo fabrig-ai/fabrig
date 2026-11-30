@@ -13,7 +13,10 @@ const REPORT: &str = "The design landed in the goal branch.";
 fn config(seed: u64) -> engine::Config {
     let mut config = super::agreement::config(seed);
     config.core.defaults.charters[0].policy.modify = true;
-    config.core.defaults.templates[0].flags.ended_by = tasks::EndedBy::Result;
+    // The fixture starts the goal through the chat request; give it a finite report contract.
+    let flags = &mut config.core.defaults.templates[0].flags;
+    flags.ended_by = tasks::EndedBy::Result;
+    flags.conversation = false;
     config
 }
 

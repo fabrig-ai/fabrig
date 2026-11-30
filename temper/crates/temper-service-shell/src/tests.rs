@@ -128,7 +128,7 @@ fn an_absent_provider_key_names_its_member_and_path() {
 #[test]
 fn an_absent_provider_client_secret_names_its_member_and_path() {
     // The public 3072-bit fixture used by jig's provider admission tests.
-    let key = include_bytes!("../../../../jig/crates/jig-protocol-config/src/tests/keys/rsa-3072-pkcs8.pem");
+    let key = include_bytes!("tests/fixtures/rsa-3072-pkcs8.pem");
     assert_eq!(
         provider_refusal(Ok(Secret::new(key.as_slice().into())), Err(Unread::Absent)),
         "engine.clients.provider.clients[0].secret: /fixture/provider-client.secret: absent\n"

@@ -49,7 +49,9 @@ fn pending_exchanges_keep_their_bound_and_leave_on_their_own_answers() {
         Peer::signed_in_with_bounds(&fixtures::settings(), fixtures::FIRST_SIGN_IN, limits, fixtures::http_limits());
     assert_eq!(peer.inspection().tables(), []);
     let first = peer.authenticated_post(b"/jig/v1/read", super::reads::read());
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: a, .. }, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply: a, .. }, .. }) =
+        peer.take_party()
+    else {
         panic!("first read")
     };
     let a = a.into_token();
@@ -73,7 +75,9 @@ fn pending_exchanges_keep_their_bound_and_leave_on_their_own_answers() {
     }));
     assert_eq!(peer.check_inspection(), Ok(()));
     let second = peer.authenticated_post(b"/jig/v1/read", super::reads::read());
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: b, .. }, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply: b, .. }, .. }) =
+        peer.take_party()
+    else {
         panic!("second read")
     };
     let b = b.into_token();
@@ -84,7 +88,7 @@ fn pending_exchanges_keep_their_bound_and_leave_on_their_own_answers() {
     );
     let refused = peer.authenticated_post(b"/jig/v1/read", super::reads::read());
     assert!(peer.answered(refused).is_some(), "past the bound is answered, not parked");
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.inspection().tables()[0].entries.len(), 2);
     assert_eq!(peer.inspection().tables()[0].refused.as_slice(), []);
     peer.answer_read(skein_lib::ReplyTo::new(a), core::reads::Answer::None(core::reads::Why::Gone));
@@ -144,9 +148,7 @@ fn an_asked_link_keeps_only_its_live_expiry() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/link/ask", Box::new([]), Some(&bearer));
-    let Some(core::Event::People(jig_domain_people::Event::Whose { reply_to, .. })) = peer.take_core() else {
-        panic!("whose sign-in")
-    };
+    let Some(core::engine::party::In::Whose { reply_to, .. }) = peer.take_party() else { panic!("whose sign-in") };
     peer.answer_request(
         reply_to,
         jig_domain_people::Reply::Signer(Some(jig_domain_people::Signer {

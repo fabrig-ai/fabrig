@@ -159,7 +159,7 @@ fn next_chat_calls(program: &Path, directory: &Path, task: u32, first: &str, the
     let mut calls = Vec::from(ctl_call(
         program,
         directory,
-        &["chat", "start", "--project", "1", "--model", "demo", "--key", &key, first],
+        &["chat", "start", "--template", "chat", "--project", "1", "--model", "demo", "--key", &key, first],
     ));
     calls.extend(ctl_call(program, directory, &["task", "show", &task.to_string(), "--until", "replied"]));
     calls.extend(message_calls(program, directory, task, 0, then));
@@ -311,7 +311,19 @@ mod tests {
                     let words: Vec<_> =
                         command.args.iter().skip(2).map(|arg| arg.to_str().expect("ctl word")).collect();
                     match words.as_slice() {
-                        ["chat", "start", "--project", "1", "--model", "demo", "--key", key, WORDS] => {
+                        [
+                            "chat",
+                            "start",
+                            "--template",
+                            "chat",
+                            "--project",
+                            "1",
+                            "--model",
+                            "demo",
+                            "--key",
+                            key,
+                            WORDS,
+                        ] => {
                             assert!(!waiting, "the previous answer must finish before another message");
                             assert_eq!(*key, format!("history-chat-{task}"));
                             assert!(keys.insert((*key).to_owned()), "a key cannot name two acts");

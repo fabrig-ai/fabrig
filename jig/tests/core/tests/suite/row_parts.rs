@@ -9,7 +9,6 @@ use jig_core_world::{
 use jig_domain_contract as jig;
 use jig_domain_core::{self as core, documents as d, reads};
 use jig_domain_notes as notes;
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{List, ReplyTo, Token};
@@ -42,13 +41,13 @@ pub(super) fn query(kinds: &[u32], live: bool) -> d::TaskQuery {
 }
 
 fn read(world: &mut World, number: u64, query: d::TaskQuery) {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(number)),
             sign_in: world.sign_in.expect("configured fixture"),
         },
         read: reads::Read::Tasks { query, live: None, ended: None },
-    }));
+    })));
 }
 
 fn page(world: &World, number: u64) -> &reads::TaskPage {
@@ -56,7 +55,8 @@ fn page(world: &World, number: u64) -> &reads::TaskPage {
         .iter()
         .rev()
         .find_map(|(_, delivery)| {
-            if let root::Delivery::Core(core::Held::Read { reply, answer: reads::Answer::Tasks(page) }) = delivery
+            if let root::Delivery::Party(core::engine::party::Out::Read { reply, answer: reads::Answer::Tasks(page) }) =
+                delivery
                 && *reply == ReplyTo::new(Token::new(number))
             {
                 Some(page.as_ref())
@@ -76,7 +76,7 @@ pub(super) fn lines(world: &World, watcher: u64) -> &d::Lines {
         .iter()
         .rev()
         .find_map(|(_, delivery)| {
-            if let root::Delivery::Core(core::Held::Delivery { watcher: name, document }) = delivery
+            if let root::Delivery::Party(core::engine::party::Out::Delivery { watcher: name, document }) = delivery
                 && name.raw() == watcher
                 && let d::Document::Lines(lines) = document.as_ref()
             {
@@ -93,22 +93,24 @@ fn count(world: &World, watcher: u64) -> usize {
         .iter()
         .filter(|(_, delivery)| {
             matches!(delivery,
-        root::Delivery::Core(core::Held::Delivery { watcher: name, .. }) if name.raw() == watcher)
+        root::Delivery::Party(core::engine::party::Out::Delivery { watcher: name, .. }) if name.raw() == watcher)
         })
         .count()
 }
 
 pub(super) fn open(world: &mut World, watcher: u64, query: d::TaskQuery) {
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("configured fixture"),
         subject: d::Watched::Query { query },
         window: d::Window { rows: 4, after: None },
-    }));
+    })));
 }
 
 pub(super) fn ack(world: &mut World, watcher: u64) {
-    world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(watcher) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        watcher: Token::new(watcher),
+    })));
 }
 
 fn answer(world: &mut World, connector: u16, ask: &core::PartsAsk) {
@@ -117,7 +119,9 @@ fn answer(world: &mut World, connector: u16, ask: &core::PartsAsk) {
 }
 
 pub(super) fn close(world: &mut World, watcher: u64) {
-    world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(watcher) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+        watcher: Token::new(watcher),
+    })));
     ack(world, watcher);
 }
 
@@ -125,13 +129,17 @@ pub(super) fn close(world: &mut World, watcher: u64) {
 fn read_and_watch_parts_wait_for_each_connector_and_durability_in_query_order() {
     let mut w = world(1220);
     let ended = w.task();
-    fixtures::finish_chat(&mut w, 0, b"ended");
+    crate::parking::finish_and_close(&mut w, 0, b"ended", 59);
     let chat = fixtures::chat(&w, 1, b"live".as_slice().into());
     request(&mut w, 40, chat);
     let live = w.task();
     w.domain.script_parts();
     read(&mut w, 500, query(&[4, 99, 1], false));
-    assert!(deliveries(&w).iter().all(|(_, value)| !matches!(value, root::Delivery::Core(core::Held::Read { .. }))));
+    assert!(
+        deliveries(&w)
+            .iter()
+            .all(|(_, value)| !matches!(value, root::Delivery::Party(core::engine::party::Out::Read { .. })))
+    );
     let (first, a) = w.domain.take_parts().expect("connector one ask");
     let (second, b) = w.domain.take_parts().expect("connector two ask");
     assert_eq!((first, second), (1, 2));
@@ -143,7 +151,11 @@ fn read_and_watch_parts_wait_for_each_connector_and_durability_in_query_order() 
     w.store.fault(Fault::Hold { commits: 1 });
     w.turn(1, 1, None, b"durable before a read");
     answer(&mut w, first, &a);
-    assert!(deliveries(&w).iter().all(|(_, value)| !matches!(value, root::Delivery::Core(core::Held::Read { .. }))));
+    assert!(
+        deliveries(&w)
+            .iter()
+            .all(|(_, value)| !matches!(value, root::Delivery::Party(core::engine::party::Out::Read { .. })))
+    );
     let commit = w.store.release_held().expect("configured fixture");
     w.send(root::Event::Committed { number: commit, fill: 0 });
     let p = page(&w, 500);
@@ -176,7 +188,7 @@ fn read_and_watch_parts_wait_for_each_connector_and_durability_in_query_order() 
         Some(&core::RowPart::Made(Box::from(live.to_le_bytes())))
     );
     assert!(deliveries(&w).iter().any(|(durable, value)| matches!(value,
-        root::Delivery::Core(core::Held::Delivery { watcher, .. }) if watcher.raw() == 600 && *durable >= commit)));
+        root::Delivery::Party(core::engine::party::Out::Delivery { watcher, .. }) if watcher.raw() == 600 && *durable >= commit)));
     // Closing a changed delivery does not start another construction.
     close(&mut w, 600);
 }
@@ -192,7 +204,7 @@ fn all_rows(page: &reads::TaskPage) -> Vec<&d::TaskLine> {
 #[test]
 fn unknown_oversized_wrong_count_and_busy_parts_leave_every_row_whole() {
     let mut w = world(1221);
-    fixtures::finish_chat(&mut w, 0, b"ended");
+    crate::parking::finish_and_close(&mut w, 0, b"ended", 59);
     let chat = fixtures::chat(&w, 1, b"live".as_slice().into());
     request(&mut w, 40, chat);
     w.domain.script_parts();
@@ -258,7 +270,7 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
     assert!(w.domain.take_parts().is_none(), "two pending answers fill the two load slots");
     assert!(deliveries(&w).iter().any(|(_, value)| matches!(
         value,
-        root::Delivery::Core(core::Held::Read { answer: reads::Answer::None(reads::Why::Busy), .. })
+        root::Delivery::Party(core::engine::party::Out::Read { answer: reads::Answer::None(reads::Why::Busy), .. })
     )));
     open(&mut w, 601, query(&[1, 99], true));
     assert_eq!(
@@ -267,10 +279,10 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
     );
     assert!(w.domain.take_parts().is_none(), "a busy watch retains its row without asking");
     close(&mut w, 601);
-    w.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(600) }));
+    w.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher: Token::new(600) })));
     answer(&mut w, one, &watch);
     assert_eq!(count(&w, 600), 0, "no late delivery for a closed watch");
-    assert!(deliveries(&w).iter().any(|(_, value)| matches!(value, root::Delivery::Core(core::Held::WatchEnded { watcher, .. }) if watcher.raw() == 600)));
+    assert!(deliveries(&w).iter().any(|(_, value)| matches!(value, root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, .. }) if watcher.raw() == 600)));
     answer(&mut w, two, &read_ask);
     assert_eq!(page(&w, 500).live.len(), 1);
     let before = deliveries(&w).len();
@@ -286,18 +298,18 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
     answer(&mut w, connector, &ask);
     assert!(
         deliveries(&w).iter().all(|(_, value)| !matches!(value,
-        root::Delivery::Core(core::Held::Read { reply, .. }) if *reply == ReplyTo::new(Token::new(503)))),
+        root::Delivery::Party(core::engine::party::Out::Read { reply, .. }) if *reply == ReplyTo::new(Token::new(503)))),
         "an ended reply drops its late answer"
     );
     read(&mut w, 504, query(&[1], true));
     let (connector, ask) = w.domain.take_parts().expect("pending read");
-    w.send(root::Event::Core(core::Event::People(people::Event::SignOut {
+    w.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignOut {
         reply_to: ReplyTo::new(Token::new(950)),
         sign_in: w.sign_in.expect("sign-in"),
     })));
     answer(&mut w, connector, &ask);
     assert!(deliveries(&w).iter().any(|(_, value)| matches!(value,
-        root::Delivery::Core(core::Held::Read { reply, answer: reads::Answer::None(reads::Why::SignedOut) })
+        root::Delivery::Party(core::engine::party::Out::Read { reply, answer: reads::Answer::None(reads::Why::SignedOut) })
             if *reply == ReplyTo::new(Token::new(504)))));
 }
 
@@ -422,7 +434,7 @@ fn a_nothing_part_is_distinct_from_a_failed_load() {
 }
 
 pub(super) fn note(world: &mut World, task: u64, name: u64, recalled: Option<u32>) {
-    world.send(root::Event::Core(core::Event::Notes(notes::Event::Write {
+    world.send(root::Event::CoreForTest(core::Event::Notes(notes::Event::Write {
         owner: Token::new(800 + name),
         recalled,
         entry: notes::New {
@@ -452,7 +464,7 @@ fn notes_and_connector_records_mark_only_the_queries_naming_their_inputs_without
     note(&mut w, task, 700, Some(1));
     assert_eq!(count(&w, 600), 3, "edited notes mark too");
     ack(&mut w, 600);
-    w.send(root::Event::Core(core::Event::Notes(notes::Event::Edit {
+    w.send(root::Event::CoreForTest(core::Event::Notes(notes::Event::Edit {
         owner: Token::new(1500),
         party: 1,
         name: 700,
@@ -498,7 +510,7 @@ fn delegate_notes_mark_the_requester_and_delegate_lines_touch_its_row() {
     note(&mut w, child, 701, Some(1));
     assert_eq!(count(&w, 600), 3);
     ack(&mut w, 600);
-    w.send(root::Event::Core(core::Event::Notes(notes::Event::Edit {
+    w.send(root::Event::CoreForTest(core::Event::Notes(notes::Event::Edit {
         owner: Token::new(1501),
         party: 1,
         name: 701,
@@ -557,7 +569,7 @@ fn a_read_keeps_the_mark_from_before_an_ending_its_store_snapshot_missed() {
     let mut snapshot = w.store.answers();
     assert_eq!(snapshot.len(), 1);
     let jig_test_store::Up::Root(answer) = snapshot.pop().expect("store snapshot") else { panic!("read terminal") };
-    fixtures::finish_chat(&mut w, 0, b"ended after the snapshot");
+    crate::parking::finish_and_close(&mut w, 0, b"ended after the snapshot", 59);
     w.send(answer);
     let reads::Answer::Tasks(page) = jig_core_world::reads::latest(&w) else { panic!("snapshot page") };
     assert_eq!(page.ended_mark, before);
@@ -597,10 +609,10 @@ fn ended_marks_cover_endings_between_deliveries_ended_inputs_and_restart() {
     open(&mut w, 600, query(&[1], false));
     let first = lines(&w, 600).ended_mark;
     let ended = w.task();
-    fixtures::finish_chat(&mut w, 0, b"ended");
+    crate::parking::finish_and_close(&mut w, 0, b"ended", 59);
     let chat = fixtures::chat(&w, 1, b"transient".as_slice().into());
     request(&mut w, 41, chat);
-    fixtures::finish_chat(&mut w, 0, b"ended between deliveries");
+    crate::parking::finish_and_close(&mut w, 0, b"ended between deliveries", 60);
     assert_eq!(count(&w, 600), 1, "changes coalesce behind the first delivery");
     ack(&mut w, 600);
     let ended_mark = lines(&w, 600).ended_mark;

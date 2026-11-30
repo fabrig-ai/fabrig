@@ -150,7 +150,7 @@ pub enum Standing {
 }
 
 /// A party's sign-in or an admitted run call supplies the reader.
-#[derive(Hash, Debug)]
+#[derive(Hash, Debug, PartialEq, Eq)]
 pub enum Reader {
     Party { reply: ReplyTo, sign_in: u64 },
     Run { to: ReplyTo, key: crate::CallKey, standing: Standing },

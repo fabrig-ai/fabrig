@@ -30,7 +30,7 @@ fn sign_in(token: u64) -> root::Event {
 }
 
 fn ask(world: &World, sign_in: u64, token: u64) -> root::Event {
-    root::Event::Core(core::Event::Act {
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::chat(world, 1, UTF8_TEXTS[0].into());
             jig_domain_contract::ops::Act {
@@ -46,7 +46,7 @@ fn ask(world: &World, sign_in: u64, token: u64) -> root::Event {
         }),
         carrying: None,
         models: Box::new([]),
-    })
+    }))
 }
 
 fn reply(world: &mut World, token: u64) -> (Option<u64>, people::Reply) {
@@ -54,7 +54,7 @@ fn reply(world: &mut World, token: u64) -> (Option<u64>, people::Reply) {
     assert_eq!(peer.delivered.len(), 1, "one externally released answer");
     let (applied, delivery) = peer.delivered.pop().expect("actual release");
     assert!(applied <= world.store.applied, "the answer followed an actually applied boundary");
-    let root::Delivery::Core(core::Held::PeopleReply { to, reply }) = delivery else {
+    let root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) = delivery else {
         panic!("actual people reply");
     };
     assert_eq!(to.into_token(), Token::new(token), "the original caller's one-answer capability");
@@ -85,7 +85,7 @@ fn world() -> (World, u64) {
     world.send(sign_in(7100));
     let (sign_in, answer) = reply(&mut world, 7100);
     let people::Reply::SignedIn { person, .. } = answer else { panic!("real sign-in {answer:?}") };
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));

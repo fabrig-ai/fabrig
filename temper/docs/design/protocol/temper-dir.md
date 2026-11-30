@@ -1,7 +1,8 @@
 # A repository's `.temper/`
 
-Provisional, 2026-11-28, from `../draft/ways-temper-dir.md`, sections 1,
-6 and 8 (`../draft/ways.execution.md`, W2). What temper reads of a
+Provisional, 2026-11-28, revised 2026-11-29, from `../draft/ways-temper-dir.md`, sections 1,
+6 and 8 (`../draft/ways.execution.md`, W2), and `../draft/one-door.md`,
+7 (`../draft/one-door.execution.md`, C1). What temper reads of a
 repository's `.temper/` and the one judgement it makes of it: its
 entries, each file's form and format, names, links and home. The forge
 makes it of the files it reads at one commit, both for the project's
@@ -67,10 +68,11 @@ TOML, at most 65,536 bytes, its keys at format 1:
 | Key | Its value | Absent |
 |---|---|---|
 | `format` | an integer from 1 (7) | 1 |
-| `offer` | an array of names (4), at least one, none twice | a fault |
-| `default` | a table: each key a start command, `chat`, `change`, `goal` or `milestone`; each value a name `offer` holds | no defaults |
+| `offer` | an array of names (4), at least one, none twice: the ways the project offers, for every start; those with `takes` are the chat's exits, in this order (`way-file.md`, 4.4) | a fault |
+| `default` | a table: each key a start command, `change`, `goal` or `milestone`; each value a name `offer` holds; `chat` refused by name, since a chat names no way (`way-file.md`, 9) | no defaults |
 | `defaults` | the project's defaults across its ways (`way-file.md`, 6) | the stock's |
 | `tasks` | the gate recipes `defaults` names (`way-file.md`, 6) | none |
+| `chat` | the chat's recipe (`way-file.md`, 6.1) | the stock's |
 
 - **An unknown key is a fault,** at any depth, naming its line:
   ``.temper/ways.toml:4: unknown key `defualts` ``. A key a later design
@@ -203,12 +205,12 @@ this judgement's, at its line. Missing, it is silent.
   temper has no say, so a format reads for as long as temper ships
   (`../draft/ways-temper-dir.md`, 8).
 - **Frozen fixtures** (`configuration/file-formats.md`, 7):
-  `temper/docs/examples/formats/temper-dir/1/` holds a `.temper/` at
+  `temper/crates/temper-protocol-temper-dir/formats/temper-dir/1/` holds a `.temper/` at
   format 1, with `ways.toml`, two ways' files, two charters' files and
   `hooks/config.toml`, none naming `format`, written before a way's
   members were read: its reader's test reads it to the faults
   `way-file.md` names for its ways, their words pinned, and to none
-  else. `temper/docs/examples/formats/ways/1/` holds a `.temper/` whose
+  else. `temper/crates/temper-protocol-temper-dir/formats/ways/1/` holds a `.temper/` whose
   ways and defaults read with no fault (`way-file.md`, 10).
 
 ## 8. The judgement

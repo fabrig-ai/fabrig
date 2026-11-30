@@ -1,7 +1,7 @@
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
-pub use smith_bench_fixtures::common;
+mod common;
 
 mod batch {
     mod tests;

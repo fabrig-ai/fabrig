@@ -44,7 +44,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
     });
     let parent = world.assignments[0];
     world.turn(1, 2, None, b"the first committed turn");
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(5001)),
@@ -60,7 +60,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     let message = world
         .people_answers
         .iter()
@@ -152,6 +152,9 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
             cancel_delegates: false,
         },
     });
+    crate::parking::close(&mut world, parent, 59);
+    let retry = world.cancellations.last().expect("unread delegate result woke the chat").1;
+    let heard_number = heard.number;
     let activity = lines(&world, parent.0);
     for (index, row) in activity.iter().enumerate() {
         assert_eq!(row.position, u64::try_from(index).expect("activity count fits u64") + 1);
@@ -171,7 +174,15 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
             },
             &tasks::Line::Turn { reply: 2, attempt: parent.1, turn: 2, read: Some(message) },
             &tasks::Line::Heard(heard),
-            &tasks::Line::RunEnded { attempt: parent.1, end: tasks::EndKind::Finished, spent: 6 },
+            &tasks::Line::RunEnded { attempt: parent.1, end: tasks::EndKind::Parked, spent: 6 },
+            &tasks::Line::RunBegan {
+                attempt: retry,
+                why: tasks::Why::Message { message: heard_number },
+                resumed: true,
+                fresh: None
+            },
+            &tasks::Line::Decided { revision: 1, proposal: None },
+            &tasks::Line::RunEnded { attempt: retry, end: tasks::EndKind::Cancelled, spent: 0 },
         ]
     );
     for (turn, bytes) in [(1, b"the first committed turn".as_slice()), (2, b"the second committed turn".as_slice())] {
@@ -197,7 +208,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
         let line = commit.iter().any(|write| match write {
             root::Write::Save(root::Record::Core(core::Record::Tasks(tasks::Stored::Activity(row)))) => {
                 row.task == parent.0
-                    && row.line == tasks::Line::RunEnded { attempt: parent.1, end: tasks::EndKind::Finished, spent: 6 }
+                    && row.line == tasks::Line::RunEnded { attempt: parent.1, end: tasks::EndKind::Parked, spent: 6 }
             }
             root::Write::Save(_)
             | root::Write::DropHistory { .. }
@@ -342,13 +353,7 @@ fn mark_conversation(world: &mut World, task: u64) {
 }
 
 fn finish_chat(world: &mut World) {
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        1,
-    );
+    crate::parking::finish_and_close(world, 1, b"done", 59);
 }
 
 fn ended_read(task: u64, through: u64) -> root::Record {
@@ -392,7 +397,7 @@ fn a_restart_restores_an_ended_conversations_read_position() {
             jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
         ),
     );
-    jig_core_world::fixtures::finish_chat(&mut world, 2, b"done");
+    crate::parking::finish_and_close(&mut world, 2, b"done", 59);
     assert_ended_position(&mut world, task, 1, 1);
     world.restart(834, false);
     assert_ended_position(&mut world, task, 1, 1);
@@ -411,8 +416,8 @@ fn a_conversation_mark_waits_for_its_concurrent_ending() {
             jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
         ),
     );
-    world.store_delay = 3;
-    let end = world.end_event(
+    let run = (task, world.attempt());
+    world.end(
         tasks::End::Finished {
             result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
             cancel_delegates: false,
@@ -429,6 +434,9 @@ fn a_conversation_mark_waits_for_its_concurrent_ending() {
             jig_domain_contract::ops::Op::Seen { seen },
         ),
     );
+    crate::parking::assert_parked(&world, run);
+    world.store_delay = 3;
+    let end = crate::parking::cancel_event(&world, task, 59);
     world.send_all(vec![end, mark]);
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::MarkedSeen { seen })));
     assert_ended_position(&mut world, task, 2, 0);
@@ -440,7 +448,7 @@ fn a_second_conversation_mark_is_busy_while_loading() {
     world.turn(FIRST_TURN, 1, None, b"first");
     world.turn(SECOND_TURN, 2, None, b"second");
     world.turn(THIRD_TURN, 3, None, b"third");
-    jig_core_world::fixtures::finish_chat(&mut world, 3, b"done");
+    crate::parking::finish_and_close(&mut world, 3, b"done", 59);
     world.store_delay = 3;
     let first = party_ask(
         REQUEST_BASE,

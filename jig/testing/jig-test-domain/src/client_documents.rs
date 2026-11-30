@@ -2,13 +2,13 @@
 use crate::routes::route_engine;
 use crate::{Delivery, Domain, Limits, Work, Write};
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In};
+use jig_domain_core::engine::{self, In, party};
 use skein_lib::{Decision, Env, Queue, ReplyTo};
 
 /// Refuse excess public work immediately (jig/docs/design/domain/people/public-reading.md, 5).
 pub(crate) fn public_busy(domain: &mut Domain, reply: ReplyTo) {
     // Refusals bypass the journal's held queue and never count as admitted reads.
-    domain.now.push(crate::Request::Deliver(Delivery::Core(core::Held::PublicRead {
+    domain.now.push(crate::Request::Deliver(Delivery::Party(party::Out::PublicRead {
         reply,
         answer: core::PublicAnswer::Busy,
     })));
@@ -34,7 +34,7 @@ pub(crate) fn public_start(
         Some(_) | None => None,
     };
     if read.owner != 0 && connector.is_none() {
-        crate::hold(decision, Delivery::Core(core::Held::PublicRead { reply, answer: core::PublicAnswer::Unknown }));
+        crate::hold(decision, Delivery::Party(party::Out::PublicRead { reply, answer: core::PublicAnswer::Unknown }));
         return;
     }
     let read = core::PublicRead {
@@ -48,7 +48,7 @@ pub(crate) fn public_start(
     engine::step(
         &mut domain.engine,
         &env.with(env.limits.core),
-        In::Core(core::Event::PublicRead { reply, read }),
+        In::Party(party::In::PublicRead { reply, read }),
         &mut out,
     );
     route_engine(domain, decision, out, work);

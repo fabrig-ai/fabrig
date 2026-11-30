@@ -40,7 +40,9 @@ fn a_slow_watcher_of_a_tree_sees_fewer_deliveries_and_the_last_state() {
         world.turn(turn, u64::from(turn), None, b"later");
     }
     world.park_for_message(4);
-    world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(3) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        watcher: Token::new(3),
+    })));
     let watches = world.watches.as_ref().expect("watches");
     let slow = watches.deliveries.iter().filter(|(watcher, _, _)| *watcher == 3).count();
     let fast = watches.deliveries.iter().filter(|(watcher, _, _)| *watcher == 2).count();
@@ -74,12 +76,12 @@ fn a_tree_window_past_the_rows_is_clamped_and_cut() {
     }
     world.watches =
         Some(jig_core_world::watches::Parties::new(seed, world.store.applied, true, world.sign_in.expect("signed in")));
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(3),
         sign_in: world.sign_in.expect("signed in"),
         subject: Watched::Tree { task: parent.0 },
         window: Window { rows: 32, after: None },
-    }));
+    })));
     let watches = world.watches.as_ref().expect("party's tree watch");
     assert_eq!(watches.deliveries.len(), 1, "first delivery without reopening the watch");
     let Document::Tree(tree) = &watches.deliveries[0].2 else { panic!("tree document") };
@@ -127,8 +129,21 @@ fn a_run_s_text_streams_by_turn_and_is_replaced_by_the_committed_turn() {
     open(&mut world, 5, Watched::Run { task });
     let committed = world.store.applied;
     for (offset, text) in [(0, b"hello ".as_slice()), (6, b"world".as_slice())] {
-        world.send(root::Event::Text { task, attempt, turn: 1, offset, text: text.into() });
-        world.send(root::Event::Core(core::Event::StreamDelivered { watcher: Token::new(5) }));
+        world.send(jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                retry: 0,
+                kind: jig_domain_link::LiveKind::Text,
+                turn: 1,
+                offset,
+                bytes: text.into(),
+            },
+        ));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+            watcher: Token::new(5),
+        })));
     }
     assert_eq!(world.store.applied, committed, "provisional text writes nothing");
     let streams = &world.watches.as_ref().expect("watches").streams;
@@ -151,13 +166,7 @@ fn a_run_s_text_streams_by_turn_and_is_replaced_by_the_committed_turn() {
 fn a_watch_on_a_task_that_ends_ends_saying_so() {
     let mut world = world(705, true);
     world.store_delay = 3;
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     let watches = world.watches.as_ref().expect("watches");
     assert!(watches.endings.contains(&(2, views::End::Gone)));
     assert!(watches.endings.contains(&(3, views::End::Gone)));
@@ -299,7 +308,7 @@ fn assert_scope_refused(world: &mut jig_core_world::world::World) {
     let peer = world.client_peer.take().expect("watch caller");
     assert!(peer.delivered.is_empty());
     assert!(
-        matches!(peer.now.as_slice(), [core::Now::WatchRefused { watcher, why: core::WatchRefusal::NotAllowed }] if *watcher == Token::new(8))
+        matches!(peer.now.as_slice(), [core::engine::party::Out::WatchRefused { watcher, why: core::WatchRefusal::NotAllowed }] if *watcher == Token::new(8))
     );
 }
 
@@ -322,12 +331,12 @@ fn scoped_inbox(world: &mut jig_core_world::world::World, sign_in: u64, addition
         );
     }
     let project = 2;
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(5),
         sign_in,
         subject: Watched::Inbox { project: Some(project), parts: skein_lib::List::with_capacity(0) },
         window: core::documents::Window { rows: 2, after: None },
-    }));
+    })));
     let Document::Inbox(inbox) = latest(world, 5) else { panic!("project inbox") };
     assert_eq!(inbox.cached_needs, 3);
     assert_eq!(inbox.needs.len(), 2);

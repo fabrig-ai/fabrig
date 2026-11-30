@@ -29,7 +29,7 @@ fn report(
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Core(jig_domain_core::Event::Fleet(jig_domain_fleet::Event::Observe {
+        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Fleet(jig_domain_fleet::Event::Observe {
             channel: Token::new(1),
             run: Token::new(assignment.task),
             attempt: Token::new(assignment.attempt),
@@ -144,7 +144,7 @@ mod job_stories;
 mod referee_stories;
 
 fn is_party_act(event: &str, operation: &str) -> bool {
-    event.starts_with("input Core(Act { act: Act { by: Party {")
+    event.starts_with("input Engine(Party(Act { act: Act { by: Party {")
         && event.split_once(", ops: List { items: [").is_some_and(|(_, ops)| ops.starts_with(operation))
 }
 

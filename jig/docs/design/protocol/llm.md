@@ -405,7 +405,7 @@ the engine's own slots' worker, in the engine's process (service.md, section 2)
 
 - **The file's form,** one account a file, opaque, private and never
   printed: the versioned record `Moved` of `jig-protocol-accounts`'
-  family `jig-accounts` (`schema/moved-v1.schema`, at its version, 1):
+  family `jig-accounts` (`jig/crates/jig-protocol-accounts-codec/schema/moved-v1.schema`, at its version, 1):
   the application's name (its root gives it to the accounts' protocol
   layer), the issuer, the client id the record refreshes with (the one
   its LLM provider issued, kept in the record, or the registration's own

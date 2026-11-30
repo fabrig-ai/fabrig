@@ -54,7 +54,7 @@ fn fixture_with_delegates() -> (World, root::Config, u64, [u64; 2]) {
         ..Setup::default()
     });
     let person = world.peers.as_ref().expect("close story fixture").parties[0].person.expect("close story fixture");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));

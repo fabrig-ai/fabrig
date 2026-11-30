@@ -19,6 +19,12 @@ use skein_lib::{Env, Queue};
 pub fn answer_connector(engine: &mut Engine, env: &Env<core::Limits>, connector: u16, up: Up) -> Queue<core::Request> {
     let mut outputs = Queue::uncapped();
     core::engine::step(engine, env, In::Connector(Connector(connector), up), &mut outputs);
+    core_requests(outputs)
+}
+
+/// Collect engine requests in the direct-core fixture vocabulary.
+#[must_use]
+pub fn core_requests(mut outputs: Queue<Out>) -> Queue<core::Request> {
     let mut requests = Queue::uncapped();
     while let Some(output) = outputs.pop() {
         let request = match output {
@@ -27,9 +33,14 @@ pub fn answer_connector(engine: &mut Engine, env: &Env<core::Limits>, connector:
                 core::Request::Held(Box::new(core::Held::Connector(connector, released)))
             }
             Out::Held(Peer::Store(load)) => core::Request::Held(Box::new(core::Held::Store(load))),
-            Out::Core(request) => request,
+            Out::Held(Peer::Party(value)) => core::Request::Held(Box::new(core::Held::Party(value))),
+            Out::Held(Peer::Hosting(assembly)) => core::Request::Held(Box::new(core::Held::Hosting(assembly))),
+            Out::Now(Peer::Hosting(assembly)) => core::Request::Now(Box::new(core::Now::Hosting(assembly))),
             Out::Write(write) => core::Request::Write(write),
-            Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
+            Out::Now(Peer::Application(report @ core::engine::application::Out::RequestRefused { .. })) => {
+                core::Request::Now(Box::new(core::Now::Application(report)))
+            }
+            Out::Now(_) | Out::Held(Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
                 unreachable!("the world drives its own start")
             }
         };

@@ -65,6 +65,15 @@ pub(super) fn encode_subscriptions(
 }
 
 pub(super) fn encode_task(value: &jig_client::contract::Task, out: &mut Encoder, budget: &mut super::Cut) {
+    encode_task_with_details(value, out, budget, None);
+}
+
+pub(super) fn encode_task_with_details(
+    value: &jig_client::contract::Task,
+    out: &mut Encoder,
+    budget: &mut super::Cut,
+    details: Option<(&dyn crate::jig::render::Parts, &jig_client::Readout)>,
+) {
     let digest = budget.digest.take();
     out.object_start();
     super::super::task_source::reads(value, out);
@@ -74,6 +83,9 @@ pub(super) fn encode_task(value: &jig_client::contract::Task, out: &mut Encoder,
     encode_task_from_hold(value, out, budget);
     encode_task_result_member(value, out, budget);
     encode_task_from_delegates(value, out, budget);
+    if let Some((vocabulary, page)) = details {
+        vocabulary.task_details_json(page, out);
+    }
     super::subject_end(digest, out);
 }
 

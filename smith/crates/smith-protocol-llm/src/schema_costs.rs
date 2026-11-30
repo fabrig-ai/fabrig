@@ -32,7 +32,7 @@ pub fn schema_costs() -> Result<SchemaCosts, Error> {
     one = empty.clone();
     one.failure = Some(text);
     let failure = difference(difference(length(&finish_schema(&one, u32::MAX)?)?, bare_finish)?, 1)?;
-    let field = FieldRule { name: Box::new([]), max: 0 };
+    let field = FieldRule { optional: true, name: Box::new([]), max: 0 };
     one = empty.clone();
     one.report = Some(TextSpec { max: 0, fields: Box::new([field.clone()]) });
     let text_field_first =
@@ -40,8 +40,16 @@ pub fn schema_costs() -> Result<SchemaCosts, Error> {
     let mut fields = change.clone();
     fields.fields = Box::new([field.clone()]);
     let first_field = length(&deliver_schema(&fields, u32::MAX)?)?;
-    fields.fields = Box::new([field.clone(), field]);
+    fields.fields = Box::new([field.clone(), field.clone()]);
     let next_field = length(&deliver_schema(&fields, u32::MAX)?)?;
+    let required = FieldRule { optional: false, ..field };
+    fields.fields = Box::new([required.clone()]);
+    let required_name = difference(length(&deliver_schema(&fields, u32::MAX)?)?, first_field)?;
+    fields.fields = Box::new([required.clone(), required]);
+    let required_join = difference(
+        difference(length(&deliver_schema(&fields, u32::MAX)?)?, next_field)?,
+        required_name.checked_mul(2).ok_or(Error::Limit)?,
+    )?;
     let verdict = VerdictRule {
         name: Box::new([]),
         text_max: 0,
@@ -74,6 +82,8 @@ pub fn schema_costs() -> Result<SchemaCosts, Error> {
         field_first: difference(difference(first_field, deliver)?, 1)?,
         text_field_first,
         field_next: difference(difference(next_field, first_field)?, 1)?,
+        required_name,
+        required_join,
         verdict_first: difference(difference(first_verdict, bare_finish)?, 3)?,
         verdict_next: difference(difference(next_verdict, first_verdict)?, 3)?,
         kind_first: first_kind.checked_sub(first_verdict).ok_or(Error::Limit)?,

@@ -81,7 +81,7 @@ pub fn print(
     if settings {
         let bounds = result_json_bounds(limits);
         let mut measured = Encoder::measure(&bounds);
-        encode(&document, limits, subject_digest(&document, limits), &mut measured);
+        encode(&document, limits, vocabulary, subject_digest(&document, limits), &mut measured);
         if measured.measured().is_err() {
             return super::failure(b"result limit", json, 1);
         }
@@ -94,10 +94,10 @@ pub fn print(
             result_json_bounds(limits)
         };
         let mut measure = Encoder::measure(&bounds);
-        encode(&document, limits, digest, &mut measure);
+        encode(&document, limits, vocabulary, digest, &mut measure);
         let Ok(size) = measure.measured() else { return super::failure(b"result limit", true, 1) };
         let mut write = Encoder::write(size, &bounds);
-        encode(&document, limits, digest, &mut write);
+        encode(&document, limits, vocabulary, digest, &mut write);
         write.finish()
     } else {
         let book = vocabulary.phrasebook(limits.text);
@@ -356,12 +356,18 @@ fn task_with_specification(
         }
     }
     if let (Some(way), Some(recipe)) = (&task.recipes, &task.recipe) {
-        out.put(b"\nway: ");
-        out.put(&way.name);
-        out.put(b" (");
-        out.put(&way.source);
-        out.put(b"), recipe: ");
-        out.put(recipe);
+        // A chat's recipes use the reserved work name `chat`.
+        if way.name.as_ref() == b"chat" {
+            out.put(b"\nchat: ");
+            out.put(&way.source);
+        } else {
+            out.put(b"\nway: ");
+            out.put(&way.name);
+            out.put(b" (");
+            out.put(&way.source);
+            out.put(b"), recipe: ");
+            out.put(recipe);
+        }
     }
     placed_hold::text(task, me, out);
     if let Some(instructions) = &task.instructions {
@@ -567,7 +573,13 @@ fn subject_digest(document: &Document<'_>, limits: &Limits) -> Option<crate::jig
         Document::Accounts(_) | Document::ReadSet(..) | Document::Wait(_) | Document::SizedTurn { .. } => None,
     }
 }
-fn encode(document: &Document<'_>, limits: &Limits, digest: Option<crate::jig::digest::Digest>, out: &mut Encoder) {
+fn encode(
+    document: &Document<'_>,
+    limits: &Limits,
+    vocabulary: &dyn crate::jig::render::Parts,
+    digest: Option<crate::jig::digest::Digest>,
+    out: &mut Encoder,
+) {
     let mut cut = Cut {
         room: usize::try_from(limits.text).expect("text limit fits"),
         left: 0,
@@ -597,13 +609,15 @@ fn encode(document: &Document<'_>, limits: &Limits, digest: Option<crate::jig::d
                     cut.digest = digest;
                     tasks::encode_ended_task(task, result, out, &mut cut);
                 }
-                None => subjects::encode_as(&super::Part::Task(task), limits, digest, out),
+                None => subjects::task_read(task, limits, digest, vocabulary, reading.task_details.as_ref(), out),
             }
             if reading.person.is_some() {
                 out.object_end();
             }
         }
-        Document::ReadSet(reading, me, wall) => read_sets::encode(reading, *me, limits, *wall, out, &mut cut),
+        Document::ReadSet(reading, me, wall) => {
+            read_sets::encode(reading, *me, limits, vocabulary, *wall, out, &mut cut);
+        }
         Document::SizedTurn { task, name, bytes } => {
             out.object_start();
             out.key(b"task");

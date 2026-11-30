@@ -387,7 +387,15 @@ temper's (`../testing/tools.md`, 3). It links `temper-client-walk-lines`
 and `temper-client-walk-world`, and nothing of the box, the browser kit or
 the drive session: it starts no process, as the gallery's print starts
 none (`web/gallery.md`, 1). It reads the journeys of the checkout it
-is built from, as `temper-client-journeys` does, under both roots.
+runs in, as `temper-client-journeys` does, under both roots: the top
+of the Git checkout holding its working directory, as `git rev-parse
+--show-toplevel` gives it, found when it starts, as the writer finds
+its own (`journey-writer.md`, 4). Neither program holds a path fixed
+when it was built, so each reads only its own package's files and what
+it is given (`../draft/own-files.md`, 2). Outside a checkout, either
+refuses before it reads, naming its working directory, as it refuses
+a bad argument. Their tests give them scratch trees; a check of the
+committed journeys is the repository step's (`tools/repository-step/design.md`, 3).
 
 ### 5.1 `print`
 

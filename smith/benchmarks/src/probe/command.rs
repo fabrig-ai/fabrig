@@ -12,7 +12,7 @@ use crate::{Fault, Input, Judgment, Suite, format, input, refuse_if};
 use std::{fs, path::Path};
 
 /// Execute a parsed command with frozen arms, printing each settled attempt and summary.
-pub fn command(command: &str, arguments: &[String]) -> Result<Judgment, Fault> {
+pub fn command(repository: &Path, command: &str, arguments: &[String]) -> Result<Judgment, Fault> {
     let (name, flags) = arguments.split_first().ok_or_else(|| input("a task or suite name is required"))?;
     let (change_inputs, flags) = if command == "suite" {
         crate::parity::change::Inputs::parse(flags).map_err(input)?
@@ -49,7 +49,6 @@ pub fn command(command: &str, arguments: &[String]) -> Result<Judgment, Fault> {
         _ => return Err(input("this command requires smith (probe also accepts codex or smith-claude-code)")),
     };
     let source = options.get("--commit").map_or(Source::Head, |commit| Source::Commit((*commit).into()));
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or_else(|| input("workspace missing"))?;
     if command == "suite" && name == "smoke" {
         let guard = Guard::from_environment()?;
         let directory = crate::arm::state_root(&guard)?.join("logins/smith");
@@ -92,7 +91,7 @@ pub fn command(command: &str, arguments: &[String]) -> Result<Judgment, Fault> {
     match command {
         "probe" => {
             let planned = plan(repository, &order, &arm)?;
-            let batch = crate::batch::run_probe(&planned.suite, &planned.directory, seed, name, attempts)?;
+            let batch = crate::batch::run_probe(repository, &planned.suite, &planned.directory, seed, name, attempts)?;
             Ok(summary(&planned, &batch))
         }
         "suite" => suite_command(repository, name, &arm, &options, (&asked, &change_inputs), seed, attempts),
@@ -151,12 +150,13 @@ fn suite_command(
             || options.contains_key("--attempts")
                 && attempts < suite.task_repetitions(&request.identity.task, task.repetitions, false)?)
     })?;
-    let batch = crate::batch::run(&planned.suite, &planned.directory, seed)?;
+    let batch = crate::batch::run(repository, &planned.suite, &planned.directory, seed)?;
     if small || suite.change {
         let guard = Guard::from_environment()?;
         let directory = crate::arm::state_root(&guard)?.join("runs").join(&planned.run);
         return if suite.change {
             change_summary(
+                repository,
                 &batch,
                 &suite,
                 seed,
@@ -196,6 +196,7 @@ pub(super) fn small_summary(
 }
 
 fn change_summary(
+    repository: &Path,
     batch: &crate::batch::Batch,
     suite: &Suite,
     seed: u64,
@@ -205,16 +206,17 @@ fn change_summary(
 ) -> Result<Judgment, Fault> {
     let summary =
         crate::summarise(&batch.results, &suite.name, &suite.tier, suite.design, seed, None, suite.reference_arm())?;
-    settle_change(summary, directory, inputs, small)
+    settle_change(repository, summary, directory, inputs, small)
 }
 
 pub(super) fn settle_change(
+    repository: &Path,
     mut summary: crate::RunSummary,
     directory: &Path,
     inputs: &crate::parity::change::Inputs,
     small: bool,
 ) -> Result<Judgment, Fault> {
-    crate::parity::change::attach(&mut summary, inputs)?;
+    crate::parity::change::attach(repository, &mut summary, inputs)?;
     let path = directory.join("summary.json");
     fs::create_dir_all(directory)?;
     crate::write_summary(&path, &summary)?;
@@ -265,7 +267,8 @@ fn comparison(
     let control = options.get(if command == "fix" { "--parent" } else { "--control" });
     refuse_if(command == "fix" && control.is_none(), Input, "fix requires --parent COMMIT")?;
     let planned = plan(repository, order, arm)?;
-    let after_build = crate::fix::prepared(&planned.suite, &planned.directory, seed, &order.probe, order.attempts)?;
+    let after_build =
+        crate::fix::prepared(repository, &planned.suite, &planned.directory, seed, &order.probe, order.attempts)?;
     let before = control
         .map(|commit| -> Result<_, Fault> {
             let before_arm = archived(repository, &Source::Commit((*commit).into()))?;
@@ -283,17 +286,18 @@ fn comparison(
                 shared_temporary: order.shared_temporary.clone(),
             };
             let planned = plan(repository, &one, &before_arm)?;
-            let before_build = crate::fix::prepared(&planned.suite, &planned.directory, seed, &order.probe, ceiling)?;
+            let before_build =
+                crate::fix::prepared(repository, &planned.suite, &planned.directory, seed, &order.probe, ceiling)?;
             let batch = if command == "calibrate" {
-                crate::batch::run_calibration(&planned.suite, &planned.directory, seed, &order.probe, 2, 2)?
+                crate::batch::run_calibration(repository, &planned.suite, &planned.directory, seed, &order.probe, 2, 2)?
             } else {
-                crate::batch::run_probe(&planned.suite, &planned.directory, seed, &order.probe, 1)?
+                crate::batch::run_probe(repository, &planned.suite, &planned.directory, seed, &order.probe, 1)?
             };
             Ok((before_build, planned, batch))
         })
         .transpose()?;
     if command == "fix" {
-        let batch = crate::batch::run_probe(&planned.suite, &planned.directory, seed, &order.probe, 1)?;
+        let batch = crate::batch::run_probe(repository, &planned.suite, &planned.directory, seed, &order.probe, 1)?;
         let (before_build, _, before_batch) = before.ok_or_else(|| input("fix lacks parent"))?;
         let finding = crate::fix::report(
             order.probe.clone(),

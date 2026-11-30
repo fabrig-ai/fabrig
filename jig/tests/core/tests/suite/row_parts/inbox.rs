@@ -8,9 +8,18 @@ fn needs_world(seed: u64) -> (World, [u64; 2]) {
     let (mut config, mut limits) = crate::person_support::person_world_fixture(seed);
     config.core.parts = root::parts::kinds();
     limits.core.load_slots = 2;
-    let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
+    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    let initial = jig_test_profile::fixtures::create_report(&creating, PROJECT, 0, b"first report".as_slice().into());
+    let mut world =
+        World::new(Setup { seed, configuration: Some(config), limits, initial: Some(initial), ..Setup::default() });
     world.client_peer = Some(ClientPeer::default());
-    fixtures::finish_chat(&mut world, 0, b"first result");
+    world.end(
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"first result".as_slice().into() },
+            cancel_delegates: false,
+        },
+        0,
+    );
     let chat = fixtures::chat(&world, PROJECT, b"two person needs".as_slice().into());
     request(&mut world, 40, chat);
     let run = *world.assignments.last().expect("new parent run");
@@ -24,12 +33,12 @@ fn needs_world(seed: u64) -> (World, [u64; 2]) {
 }
 
 fn watch(world: &mut World, watcher: u64, project: Option<u32>, kinds: &[u32]) {
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("inbox party"),
         subject: d::Watched::Inbox { project, parts: query(kinds, true).parts },
         window: d::Window { rows: 4, after: None },
-    }));
+    })));
 }
 
 fn inbox(world: &World, name: u64) -> &d::Inbox {
@@ -37,7 +46,9 @@ fn inbox(world: &World, name: u64) -> &d::Inbox {
         .iter()
         .rev()
         .find_map(|(_, delivery)| {
-            let root::Delivery::Core(core::Held::Delivery { watcher, document }) = delivery else { return None };
+            let root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) = delivery else {
+                return None;
+            };
             if watcher.raw() != name {
                 return None;
             }
@@ -71,7 +82,7 @@ fn inbox_batches_only_live_needs_per_connector_and_puts_parts_back_in_subject_or
     answer(&mut world, first, &one);
     let doc = inbox(&world, WATCHER);
     assert_eq!(doc.needs.len(), 2);
-    assert!(!doc.updates.is_empty(), "the ended chat has a result row");
+    assert!(!doc.updates.is_empty(), "the ended report task has a result row");
     assert!(doc.updates.iter().all(|row| row.parts.is_empty()));
     for row in &doc.needs {
         assert_eq!(
@@ -106,7 +117,7 @@ fn a_settings_proposal_without_a_live_task_has_nothing_for_each_part() {
     world.domain.script_parts();
     watch(&mut world, WATCHER, None, &[1, 4]);
     let [need] = inbox(&world, WATCHER).needs.as_slice() else { panic!("one settings proposal") };
-    assert_eq!(need.object, d::InboxObject::Proposal { proposer: people::Proposer::Party(1), number: proposal });
+    assert_eq!(need.object, d::InboxObject::Proposal { proposer: d::Proposer::Party(1), number: proposal });
     assert_eq!(need.parts.as_slice(), [core::RowPart::Nothing, core::RowPart::Nothing]);
     assert!(world.domain.take_parts().is_none());
     close(&mut world, WATCHER);

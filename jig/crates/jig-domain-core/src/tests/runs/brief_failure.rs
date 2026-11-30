@@ -1,5 +1,6 @@
 //! Brief failure classification at bounded core routes (domain/engine/briefs.md, 1.1).
 use super::briefs::{self, SERVING, plan_fixture, section};
+use crate::engine::application;
 use crate::tests::*;
 use jig_domain_brief as brief;
 use jig_domain_contract::parts;
@@ -18,7 +19,7 @@ fn logged(out: &[Request], expected: brief::GatherFailure) {
     let mut count = 0_u32;
     for request in out {
         if let Request::Now(now) = request
-            && let Now::BriefFailed { task, failure } = now.as_ref()
+            && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
         {
             assert_eq!((*task, failure.clone()), (1, expected.clone()));
             count = count.checked_add(1).unwrap();

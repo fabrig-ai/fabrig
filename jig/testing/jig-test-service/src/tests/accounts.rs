@@ -41,7 +41,7 @@ fn pump_accounts(accounts: &mut Accounts, engine: &mut crate::Engine) -> List<do
         crate::store::answer(engine);
         iterate(accounts, Time::from_nanos(1), Wall::from_nanos(1), &mut engine.values, &mut events, &mut engine.store);
         while let Some(event) = events.pop() {
-            if let root::Event::Core(core::Event::Account(domain::Event::Component(event))) = event {
+            if let root::Event::Engine(core::engine::In::Account(domain::Event::Component(event))) = event {
                 heard.push(event).expect("bounded component events");
             }
         }

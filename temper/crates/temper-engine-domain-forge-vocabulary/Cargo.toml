@@ -27,5 +27,10 @@ temper-engine-domain-forge-landing.workspace = true
 temper-engine-domain-forge-tiers.workspace = true
 temper-protocol-reaches.workspace = true
 
+[dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
+temper-test-env.workspace = true
+
 [lints]
 workspace = true

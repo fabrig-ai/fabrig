@@ -4,6 +4,7 @@
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_change, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
+use jig_domain_contract::procedures;
 
 pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'static [u8]> {
     let mut request = None;
@@ -87,11 +88,14 @@ pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<Op> {
 
 pub(super) fn cancel(domain: &mut Domain, task: u64, part: Op) {
     let Op::Cancel { task: target, reason, grace } = part else { unreachable!("retire cancels its failed delegate") };
-    domain.work.push(Work::Tasks(tasks::Event::Cancel {
-        reply_to: super::super::internal(u64::MAX),
-        by: tasks::Party::Task(task),
-        operation: tasks::Cancel { task: target, reason, grace, message: None },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: super::super::internal(u64::MAX),
+            by: tasks::Party::Task(task),
+            control: procedures::Control::Cancel(tasks::Cancel { task: target, reason, grace, message: None }),
+        },
+    );
 }
 
 // A row saved with the old job still named retires it before the release decides.

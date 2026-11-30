@@ -83,8 +83,11 @@ pub(crate) fn document(
     );
     for _ in 0..requests.len() {
         let request = requests.pop().expect("document completion output");
-        if let Out::Core(core::Request::Held(held)) = &request
-            && let core::Held::ApplicationDelivery { watcher: due, connector: owner, subject: named } = &**held
+        if let Out::Held(core::engine::Peer::Party(core::engine::party::Out::ApplicationDelivery {
+            watcher: due,
+            connector: owner,
+            subject: named,
+        })) = &request
         {
             assert!(*owner == connector && *named == subject, "document keeps its subject");
             let watcher = *due;

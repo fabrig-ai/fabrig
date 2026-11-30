@@ -6,9 +6,7 @@ use settings_form::view::{
 };
 use skein_lib::{Duration, List, bytes};
 
-#[path = "../../../../testing/reference_settings.rs"]
-mod reference;
-use super::stock_counts;
+use temper_reference_settings as reference;
 
 const COORDINATOR: u32 = 5;
 const CODER: u32 = 2;
@@ -168,9 +166,10 @@ fn the_reference_charters_fit_a_stock_worker_and_the_run_bound() {
         assert_eq!(charter.parts.len(), original.parts.len(), "stock parts reach the run");
         assert_eq!(charter.parts, original.parts, "stock parts reach the run");
         if number == COORDINATOR {
-            let common = include_str!("../../../../docs/charters/stock/common.md").trim();
-            let goal = include_str!("../../../../docs/charters/stock/goal.md").trim();
-            let design = include_str!("../../../../docs/charters/stock/design.md").trim();
+            let set = temper_service::stock::charter_set();
+            let common = set.common.expect("stock common charter").trim();
+            let goal = set.goal.expect("stock goal charter").trim();
+            let design = set.design.expect("stock design charter").trim();
             assert_eq!(charter.policy.instructions.as_ref(), format!("{common}\n\n{goal}\n\n{design}").as_bytes());
             assert_eq!(charter.parts.len(), 4);
             assert_eq!(charter.policy.model.name.as_ref(), b"claude-opus-5-5");
@@ -381,7 +380,7 @@ fn check_reference_delegation(mut engine: jig_protocol_config::Engine) {
     let config = jig_protocol_config::core(&engine, [0; 16], 1);
     let limits = &engine.limits.core;
     // The stock leaves one executor place for a deployment charter.
-    let (_, executors) = stock_counts::stock_counts();
+    let (_, executors) = temper_service::stock::counts();
     assert!(u64::from(limits.tasks.executor_kinds) > executors);
     assert!(u64::from(limits.authority.executors) > executors);
     let current = settings::Current::new(config.defaults, limits, &[]);
@@ -516,7 +515,7 @@ fn the_stock_settings_document_decodes_in_every_client() {
     use jig_domain_core::{reads, settings};
     let engine = reference_engine(false);
     let stock = temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let (_, executors) = stock_counts::stock_counts();
+    let (_, executors) = temper_service::stock::counts();
     assert_eq!(skein_lib::len_u64(stock.rules.ceiling.delegation.kinds.len()), executors);
     let source = reads::SettingDocument {
         project: None,

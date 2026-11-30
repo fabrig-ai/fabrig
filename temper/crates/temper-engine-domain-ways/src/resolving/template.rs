@@ -1,4 +1,5 @@
 //! Map the way's executors and flags to jig's work templates (temper/docs/design/domain/ways/README.md, 4–5).
+use super::landing::CharterNames;
 use super::{Resolving, Unresolved, WorkDeadline};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
@@ -16,7 +17,7 @@ use temper_protocol_temper_dir::{
 pub(crate) const CHANGE_CODE: u32 = 2;
 pub(crate) const GOAL_CLOSER_CODE: u32 = 6;
 
-pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTemplate, Unresolved> {
+pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe, start: bool) -> Result<RecipeTemplate, Unresolved> {
     let conversation = row.conversation.unwrap_or(false);
     let branch = row.holds == Some(Holding::Branch);
     let copy = row.holds == Some(Holding::Copy);
@@ -94,7 +95,7 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
         template.resources = Box::default();
         template.wake = Some(WakePolicy::DEFAULT);
     }
-    if row.name == input.way.start {
+    if start {
         if let Some(budget) = input.values.budget {
             template.budget = budget;
         }
@@ -140,11 +141,18 @@ fn executor(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeExecutor, Unres
         Executor::Change => RecipeExecutor::Procedure { connector: input.forge, code: CHANGE_CODE },
         Executor::Gathering => RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING },
         Executor::Person => RecipeExecutor::Person(input.requester),
-        Executor::Agent { .. } => RecipeExecutor::Agent(charter(input, row, input.stock)?),
+        Executor::Agent { .. } => {
+            RecipeExecutor::Agent(charter(&input.charter_names(), &input.name, row, input.stock)?)
+        }
     })
 }
 
-fn charter(input: &Resolving<'_>, row: &Recipe, stock: bool) -> Result<RecipeCharter, Unresolved> {
+fn charter(
+    input: &CharterNames<'_>,
+    name_of_way: &[u8],
+    row: &Recipe,
+    stock: bool,
+) -> Result<RecipeCharter, Unresolved> {
     let Executor::Agent { charter, settings, .. } = &row.executor else {
         return Err(Unresolved::NoCharter(row.name.clone()));
     };
@@ -153,11 +161,11 @@ fn charter(input: &Resolving<'_>, row: &Recipe, stock: bool) -> Result<RecipeCha
     }
     match charter {
         AgentCharter::Named(name) if stock => Ok(RecipeCharter::Deployment(deployment(input, name)?)),
-        AgentCharter::Named(name) if input.charters.contains(name) => Ok(RecipeCharter::Project(name.clone())),
+        AgentCharter::Named(name) if input.project.contains(name) => Ok(RecipeCharter::Project(name.clone())),
         AgentCharter::Named(name) => Err(Unresolved::NoCharter(name.clone())),
         AgentCharter::Composed { .. } => {
             for (way, recipe) in input.composed {
-                if way == &input.name && recipe == &row.name {
+                if way.as_ref() == name_of_way && recipe == &row.name {
                     return Ok(RecipeCharter::Composed);
                 }
             }
@@ -166,7 +174,7 @@ fn charter(input: &Resolving<'_>, row: &Recipe, stock: bool) -> Result<RecipeCha
     }
 }
 
-fn deployment(input: &Resolving<'_>, name: &temper_protocol_temper_dir::Name) -> Result<u32, Unresolved> {
+fn deployment(input: &CharterNames<'_>, name: &temper_protocol_temper_dir::Name) -> Result<u32, Unresolved> {
     for (charter, number) in input.deployment {
         if charter == name {
             return Ok(*number);
@@ -176,12 +184,13 @@ fn deployment(input: &Resolving<'_>, name: &temper_protocol_temper_dir::Name) ->
 }
 
 pub(crate) fn gate_charter(
-    input: Option<&Resolving<'_>>,
+    input: Option<&CharterNames<'_>>,
+    way: &[u8],
     row: &Recipe,
     stock: bool,
 ) -> Result<GateCharter, Unresolved> {
     if let Some(input) = input {
-        charter(input, row, stock)?;
+        charter(input, way, row, stock)?;
     }
     let Executor::Agent { charter, .. } = &row.executor else {
         return Err(Unresolved::NoCharter(row.name.clone()));

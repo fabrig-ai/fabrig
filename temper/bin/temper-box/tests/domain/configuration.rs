@@ -1,6 +1,4 @@
 //! Configuration values and committed overrides.
-#[path = "../../../../testing/stock_counts.rs"]
-mod stock_counts;
 use temper_service::stock;
 
 use crate::support;
@@ -115,10 +113,9 @@ fn assert_owned_limits(engine: &serde_json::Value) {
 fn the_retained_cluster_overrides_name_no_charter_documents() {
     // Two charters, the chat template, the deployment landing rule, two workers and the agents' policy.
     const ITEMS: usize = 7;
-    let bytes = std::fs::read(skein_scratch::paths::tree().join("bin/temper-box/tests/fixtures/cluster/settings.json"))
-        .expect("retained cluster overrides");
     // The process story fills whole settings from the owner's reads before decoding.
-    let overrides: serde_json::Value = serde_json::from_slice(&bytes).expect("cluster overrides JSON");
+    let overrides: serde_json::Value =
+        serde_json::from_slice(support::cluster::SETTINGS).expect("cluster overrides JSON");
     let items = overrides["items"].as_array().expect("cluster setting overrides");
     assert_eq!(items.len(), ITEMS);
     for (index, number) in [(0, 1), (1, 2)] {
@@ -129,7 +126,7 @@ fn the_retained_cluster_overrides_name_no_charter_documents() {
 }
 
 pub(super) fn process_engine() -> jig_protocol_config::Engine {
-    let (_, executors) = stock_counts::stock_counts();
+    let (_, executors) = stock::counts();
     let mut value = support::configuration(Path::new("/fixture/process"), &support::Forge::Unreached);
     // Forge::Unreached omits Forgejo's overrides; include its whole-authority bounds here.
     value.jig_over("authority.grants", 15);
@@ -319,9 +316,7 @@ fn assert_documents_fit(engine: &jig_domain_core::Limits, native: jig_client::Do
 
 #[test]
 fn the_clusters_description_is_the_labs_canonical_form() {
-    let bytes =
-        std::fs::read(skein_scratch::paths::tree().join("bin/temper-box/tests/fixtures/cluster/experiment.json"))
-            .expect("cluster description");
+    let bytes = std::fs::read(support::cluster::fixture().join("experiment.json")).expect("cluster description");
     let mut value: serde_json::Value = serde_json::from_slice(&bytes).expect("cluster JSON");
     // Sort explicitly, including if a dependency enables serde_json's preserve_order.
     value.sort_all_objects();
@@ -410,12 +405,12 @@ fn the_clusters_documents_check_as_their_shapes() {
                 )
                 .unwrap_or_else(|| {
                     panic!(
-                        "bin/temper-box/tests/fixtures/cluster/{process}.json: workers[0].graces stop_bound overflows"
+                        "testing/temper-box-kit/fixtures/cluster/{process}/{FILE}: workers[0].graces stop_bound overflows"
                     )
                 });
                 assert!(
                     stop < skein_lib::Duration::from_millis(support::cluster::fleet_grace_ms()),
-                    "bin/temper-box/tests/fixtures/cluster/{process}.json: workers[0].graces stop_bound must be below engine.json: engine.limits.overrides.fleet.grace_ms"
+                    "testing/temper-box-kit/fixtures/cluster/{process}/{FILE}: workers[0].graces stop_bound must be below engine/{FILE}: engine.limits.overrides.fleet.grace_ms"
                 );
             }
             Shape::Standalone => panic!("cluster members are separate"),
@@ -447,7 +442,7 @@ fn the_clusters_workers_admit_the_initial_stock() {
     for process in ["w1", "w2"] {
         let profile = support::owned::deployment_profile(
             &cluster.dir(process),
-            &format!("bin/temper-box/tests/fixtures/cluster/{process}/{}", temper_config_shell::FILE),
+            &support::cluster::fixture().join(process).join(temper_config_shell::FILE),
         );
         assert_eq!(
             jig_domain_fleet::shortfall(&needs, &profile.agent.bounds, jig_domain_fleet::HostKind::Worker),

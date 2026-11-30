@@ -38,6 +38,7 @@ skein-codegen.workspace = true
 jig-test-layouts.workspace = true
 skein-fake-machine.workspace = true
 skein-sim.workspace = true
+skein-scratch.workspace = true
 
 [lints]
 workspace = true

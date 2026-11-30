@@ -1,7 +1,5 @@
 //! Volatile browser approvals and reserved takes (jig/docs/design/protocol/client/sign-in.md).
-use super::{
-    Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, core as domain_core, people, routes, sign_in, w,
-};
+use super::{Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, people, routes, sign_in, w};
 use crate::{Reply, Via, exchange::Exchange, routes::Route};
 use alloc::boxed::Box;
 use jig_client_protocol_wire::ApprovalCode;
@@ -457,10 +455,10 @@ impl Component {
                                 .exchanges
                                 .insert(connection.name, Waiting::ApprovalWhose { digest })
                                 .expect("admitted take");
-                            out.push(Request::Core(Box::new(domain_core::Event::People(people::Event::Whose {
+                            out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Whose {
                                 reply_to: ReplyTo::new(connection.name),
                                 sign_in,
-                            }))));
+                            })));
                             None
                         }
                     }
@@ -495,7 +493,7 @@ impl Component {
         match reply {
             people::Reply::Signer(Some(signer)) => {
                 self.pending.exchanges.insert(exchange, Waiting::ApprovalCore { digest }).expect("reserved take slot");
-                out.push(Request::Core(Box::new(domain_core::Event::SignIn {
+                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::SignIn {
                     until: None,
                     reply_to: ReplyTo::new(exchange),
                     identity: signer.identity,

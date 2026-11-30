@@ -389,8 +389,8 @@ fn a_newer_settings_file_names_its_format_and_is_never_sent() {
 #[test]
 fn frozen_settings_upgrade_without_loading_charters_and_assemble_for_apply() {
     let fixtures = [
-        include_bytes!("../../../../../docs/examples/formats/settings/1/sets.json").as_slice(),
-        include_bytes!("../../../../../docs/examples/formats/settings/1/edits-and-overlays.json").as_slice(),
+        include_bytes!("../../../formats/settings/1/sets.json").as_slice(),
+        include_bytes!("../../../formats/settings/1/edits-and-overlays.json").as_slice(),
     ];
     let limits = crate::limits::form();
     let tool_limits = fixtures::limits_root();
@@ -434,11 +434,11 @@ fn frozen_settings_upgrade_without_loading_charters_and_assemble_for_apply() {
     let sets = directory(
         "../../charters/1",
         &[
-            ("common.md", include_str!("../../../../../docs/examples/formats/charters/1/common.md")),
-            ("goal.md", include_str!("../../../../../docs/examples/formats/charters/1/goal.md")),
-            ("designer.md", include_str!("../../../../../docs/examples/formats/charters/1/designer.md")),
-            ("coordinator.md", include_str!("../../../../../docs/examples/formats/charters/1/coordinator.md")),
-            ("implementer.md", include_str!("../../../../../docs/examples/formats/charters/1/implementer.md")),
+            ("common.md", include_str!("../../../formats/charters/1/common.md")),
+            ("goal.md", include_str!("../../../formats/charters/1/goal.md")),
+            ("designer.md", include_str!("../../../formats/charters/1/designer.md")),
+            ("coordinator.md", include_str!("../../../formats/charters/1/coordinator.md")),
+            ("implementer.md", include_str!("../../../formats/charters/1/implementer.md")),
         ],
     );
     let (root, number) = submit(vec![input("edits-and-overlays.json", fixtures[1], vec![sets])]);

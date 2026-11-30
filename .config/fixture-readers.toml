@@ -133,7 +133,7 @@ filter = "all()"
 
 # fixtures/deadlines.rs: tests/suite/deadline_spans.rs and parties.rs import propose/decide/clock.
 [[fixture]]
-paths = ["jig/tests/core/src/fixtures/*.rs"]
+paths = ["jig/testing/jig-core-kit/src/fixtures/deadlines.rs"]
 [[fixture.reader]]
 pair = "default"
 package = "jig-core-world"
@@ -383,8 +383,20 @@ package = "smith"
 filter = "all()"
 [[fixture.reader]]
 pair = "default"
+package = "smith-agent-document"
+filter = "all()"
+[[fixture.reader]]
+pair = "default"
 package = "smith-agent-process-world"
 filter = "all()"
+[[fixture.reader]]
+pair = "default"
+package = "smith-agent-shell"
+filter = "all()"
+[[fixture.reader]]
+pair = "default"
+package = "smith-bench"
+filter = "binary(=step) & test(/smith_adapter::/)"
 [[fixture.reader]]
 pair = "default"
 package = "smith-hosts-world"
@@ -480,6 +492,10 @@ filter = "all()"
 [[fixture.reader]]
 pair = "fuzzy"
 package = "smith-agent-process-world"
+filter = "all()"
+[[fixture.reader]]
+pair = "fuzzy"
+package = "smith-agent-shell"
 filter = "all()"
 [[fixture.reader]]
 pair = "fuzzy"
@@ -593,43 +609,13 @@ pair = "default"
 package = "smith-agent-process-world"
 filter = "binary(=suite) & test(/a_broken_declared_relationship_is_named/)"
 
-# protocol-llm suite component_boundary/endpoints_grants; local-process
-# process/configuration::trust; local-shell check/compose/settings; agent-document config;
-# agent-shell startup config and fuzzy startup; benchmark smith_adapter. Public certificate only.
+# protocol-llm suite component_boundary/endpoints_grants. Public certificate only.
 [[fixture]]
 paths = ["smith/tests/protocol-llm/fixtures/*.der"]
 [[fixture.reader]]
 pair = "default"
-package = "smith-agent-document"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
 package = "smith-protocol-llm-world"
 filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-local-process-world"
-filter = "all()"
-[[fixture.reader]]
-pair = "fuzzy"
-package = "smith-local-process-world"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-local-shell"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-agent-shell"
-filter = "all()"
-[[fixture.reader]]
-pair = "fuzzy"
-package = "smith-agent-shell"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-bench"
-filter = "binary(=suite) & test(/smith_adapter::/)"
 
 # Client domain pieces' private fixture helper modules; each piece's unit callers.
 [[fixture]]
@@ -750,6 +736,40 @@ pair = "default"
 package = "temper-service"
 filter = "kind(lib)"
 
+# Charter text exercised by the service and compared with the deployment set.
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/fabrig_overlay/*.md"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(/::fabrig_overlay::/)"
+[[fixture.reader]]
+pair = "default"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=temper::fabrig_overlay_fixtures_match_the_deployment_set)"
+
+# Synthetic keys for the service's push and provider-admission unit tests.
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/vapid.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(=startup::push_configuration::optional_push_reads_its_private_key_services_and_public_half)"
+
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/rsa-2048-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(=tests::startup::a_2048_bit_provider_key_refuses_checked_start_with_a_valid_client)"
+
+[[fixture]]
+paths = ["temper/crates/temper-service-shell/src/tests/fixtures/rsa-3072-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service-shell"
+filter = "kind(lib) & test(=tests::an_absent_provider_client_secret_names_its_member_and_path)"
+
 # The engine vocabulary's step tests keep their private fixture copy.
 [[fixture]]
 paths = ["temper/crates/temper-engine-service-vocabulary/src/tests/fixtures/*.rs"]
@@ -786,6 +806,14 @@ pair = "fuzzy"
 package = "temper-engine-service-component"
 filter = "kind(lib)"
 
+# Store settings read the preceding layout with numeric owners.
+[[fixture]]
+paths = ["temper/crates/temper-protocol-store/src/tests/fixtures/store-before-named-owners.schema"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-protocol-store"
+filter = "kind(lib) & test(=tests::settings::numeric_area_and_triager_owners_read_from_the_preceding_store_layout)"
+
 # The worker service's own step tests keep their private fixture copy.
 [[fixture]]
 paths = ["temper/crates/temper-worker-service/src/tests/fixtures/*.rs"]
@@ -801,7 +829,7 @@ filter = "kind(lib)"
 # temper/testing/temper-box-kit/src/cluster.rs: description/read/documents/render_files and settings_file;
 # domain configuration/startup, suite fake_opening and process cluster callers.
 [[fixture]]
-paths = ["temper/bin/temper-box/tests/fixtures/cluster/*"]
+paths = ["temper/testing/temper-box-kit/fixtures/cluster/*"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-box"
@@ -813,7 +841,7 @@ filter = "binary(=process)"
 
 # cluster_turn/mod.rs and its focused worker-input and delivery fixture contracts.
 [[fixture]]
-paths = ["temper/bin/temper-box/tests/fixtures/cluster-turn/*"]
+paths = ["temper/testing/temper-box-kit/fixtures/cluster-turn/*"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-box"
@@ -822,6 +850,19 @@ filter = "binary(=domain) & (test(=support_tests::cluster_turn_documents_admit_t
 pair = "process-temper"
 package = "temper-box"
 filter = "binary(=process) & test(/^cluster_turn::/)"
+
+# domain/startup.rs: the bundle startup check embeds a synthetic provider key.
+[[fixture]]
+paths = ["temper/bin/temper-box/tests/fixtures/provider/rsa-3072-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-box"
+filter = "binary(=domain) & test(=startup::a_bundle_with_a_forge_sign_in_entry_starts_before_any_forge_is_kept)"
+
+[[fixture]]
+paths = ["temper/bin/temper-box/tests/fixtures/provider/README.md"]
+disposition = "provenance"
+reason = "Source of the synthetic provider key fixture."
 
 # fixtures/b2.rs: suite/b2.rs calls the B2 builders.
 [[fixture]]
@@ -850,13 +891,13 @@ filter = "kind(lib)"
 # Floor's whole deployment, kept once; the focused reader starts this build on it.
 [[fixture]]
 paths = [
-    "temper/tests/one-process/golden/floor/state/**",
-    "temper/tests/one-process/golden/floor/worker/**",
-    "temper/tests/one-process/golden/floor/client/**",
-    "temper/tests/one-process/golden/floor/setup/**",
-    "temper/tests/one-process/golden/floor/configuration.json",
-    "temper/tests/one-process/golden/floor/modes.txt",
-    "temper/tests/one-process/golden/floor/upgraded.txt",
+    "temper/testing/temper-deployment-fixtures/floor/state/**",
+    "temper/testing/temper-deployment-fixtures/floor/worker/**",
+    "temper/testing/temper-deployment-fixtures/floor/client/**",
+    "temper/testing/temper-deployment-fixtures/floor/setup/**",
+    "temper/testing/temper-deployment-fixtures/floor/configuration.json",
+    "temper/testing/temper-deployment-fixtures/floor/modes.txt",
+    "temper/testing/temper-deployment-fixtures/floor/upgraded.txt",
 ]
 [[fixture.reader]]
 pair = "default"
@@ -900,7 +941,7 @@ package = "temper-engine-shell"
 filter = "kind(lib) & test(=upgrade::tests::deployment_back_with_accounts_workers_and_forge_reports_no_previous_generation)"
 
 [[fixture]]
-paths = ["temper/tests/one-process/golden/floor/README.md"]
+paths = ["temper/testing/temper-deployment-fixtures/floor/README.md"]
 disposition = "provenance"
 reason = "Floor commit, making story and once-only export provenance."
 
@@ -961,28 +1002,28 @@ disposition = "provenance"
 reason = "Settled story, rewrite command and image file descriptions."
 
 [[fixture]]
-paths = ["temper/tests/real-loop/tests/fixtures/turn-landing/scripts.json"]
+paths = ["temper/testing/temper-recordings/turn-landing/scripts.json"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-box"
 filter = "binary(=domain) & test(=configuration::turn_landing::the_turn_landing_scripts_are_the_real_loops_bytes_in_scripts_form)"
 
 [[fixture]]
-paths = ["temper/tests/real-loop/tests/fixtures/turn-landing/README.md"]
+paths = ["temper/testing/temper-recordings/turn-landing/README.md"]
 disposition = "provenance"
 reason = "Cue words and ctl latch acts for the turn-landing script fixture."
 
 # Recording provenance for the B0 and B1 replay fixtures.
 [[fixture]]
-paths = ["temper/tests/real-loop/tests/fixtures/README.md"]
+paths = ["temper/testing/temper-recordings/README.md"]
 disposition = "provenance"
 reason = "Recording provenance for the B0 and B1 replay fixtures."
 
 # The system twin reads the unmodified B0 documents.
 # llm-base.json and takes.json feed regeneration.
 [[fixture]]
-paths = ["temper/tests/real-loop/tests/fixtures/b0/*.json"]
-regenerate = ["temper/tests/real-loop/tests/fixtures/b0/regenerate.sh"]
+paths = ["temper/testing/temper-recordings/b0/*.json"]
+regenerate = ["temper/testing/temper-recordings/b0/regenerate.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-box"
@@ -997,8 +1038,12 @@ package = "temper-box"
 filter = "binary(=proof_live) & test(=rung_b0s_walk_passes_offline_on_its_twin)"
 [[fixture.reader]]
 pair = "default"
-package = "temper-twin-tool"
-filter = "binary(=suite) & (test(/b0_plan_scripts_match_the_twin_without_the_chat_wakeup/) | test(/ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form/))"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::b0_plan_scripts_match_the_twin_without_the_chat_wakeup)"
+[[fixture.reader]]
+pair = "default"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form)"
 [[fixture.reader]]
 pair = "default"
 package = "fabrig-boundary"
@@ -1007,9 +1052,8 @@ filter = "binary(=repository) & test(=journeys::widget_commits_the_b0_tree_befor
 # The system twin plays llm.json against the seeded forge and person.
 # takes.json also gives the oracle the walk’s recorded values; llm-base.json feeds regeneration.
 [[fixture]]
-paths = ["temper/tests/real-loop/tests/fixtures/b1/*.json"]
-# regenerate.sh's --base/--out are temper-relative; bound by its intended output.
-regenerate = ["temper/tests/real-loop/tests/fixtures/b1/regenerate.sh"]
+paths = ["temper/testing/temper-recordings/b1/*.json"]
+regenerate = ["temper/testing/temper-recordings/b1/regenerate.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-box"
@@ -1020,25 +1064,21 @@ package = "temper-system-world"
 filter = "binary(=suite) & test(=fuzzy::repair::a_change_failing_ci_is_repaired_and_lands)"
 [[fixture.reader]]
 pair = "default"
-package = "temper-twin-tool"
-filter = "binary(=suite) & test(/b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form/)"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form)"
 [[fixture.reader]]
 pair = "default"
 package = "fabrig-boundary"
 filter = "binary(=repository) & test(=journeys::b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks)"
 
 # suite/frames.rs: fixture(tasks) copies TASKS as hexadecimal filenames; frames/round_trip.rs
-# calls fixture; suite/cli.rs copies task 5.
+# calls fixture.
 [[fixture]]
 paths = ["temper/crates/temper-twin-tool/tests/fixtures/*"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-twin-tool"
 filter = "binary(=suite)"
-[[fixture.reader]]
-pair = "default"
-package = "temper-twin"
-filter = "binary(=suite) & test(/^cli::/)"
 
 # test_cpu.py builds cpu-settlement.c into its private offline supervisor fixture.
 [[fixture]]

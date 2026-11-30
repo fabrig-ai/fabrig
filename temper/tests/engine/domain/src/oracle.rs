@@ -413,7 +413,6 @@ impl Driver {
             | Delivery::ForgeCall { .. }
             | Delivery::Procedure { .. }
             | Delivery::Hosting(_)
-            | Delivery::Fleet(_)
             | Delivery::Assigned { .. }
             | Delivery::WebReply { .. }
             | Delivery::CarriedUnused { .. }
@@ -422,7 +421,6 @@ impl Driver {
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Document { .. }
             | Delivery::WatchEnded { .. }
             | Delivery::Restarting { .. }

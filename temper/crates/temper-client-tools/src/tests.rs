@@ -1,4 +1,5 @@
 pub use temper_fixtures::client_documents as documents;
+mod drift;
 pub(crate) mod fixtures;
 mod help;
 mod jig;

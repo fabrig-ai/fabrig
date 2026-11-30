@@ -6,6 +6,12 @@ use fabrig_boundary::shared_test_code::{Exception, covers, findings, measure};
 use fabrig_boundary::{Trees, packages};
 
 const EXCEPTIONS: &[Exception] = &[
+    // The library's own tests use the samples with the crate's own types; a kit would link a second copy.
+    Exception {
+        package: "jig-protocol-worker-wire",
+        path: "jig/crates/jig-protocol-worker-wire/src/tests/layout_samples.rs",
+        until: "the library's tests that use the samples move into a suite, or only one copy is kept (tools/crates/design.md, 3.2)",
+    },
     Exception {
         package: "temper-client-shell-terminal",
         path: "temper/crates/temper-client-shell-terminal/tests/support/world.rs",

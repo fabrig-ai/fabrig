@@ -97,7 +97,7 @@ fn reconnect(world: &mut World, seed: u64) {
     let config = jig_core_world::faults::plan_fixture(seed).0;
     world.restart_with(config);
     assert!(world.domain.ready(), "{:?}", world.trace);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -137,8 +137,10 @@ fn entry_world(proposal: bool) -> (World, (u64, u64), u64) {
             },
         );
     } else {
-        world
-            .send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task: child, why: tasks::Hold::Stopped })));
+        world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
+            task: child,
+            why: tasks::Hold::Stopped,
+        })));
     }
     (world, holder, child)
 }

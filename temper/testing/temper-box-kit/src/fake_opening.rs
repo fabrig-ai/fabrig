@@ -4,7 +4,6 @@ use serde_json::{Value, json};
 use skein_fake_llm_domain::{self as fake, api};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use smith_domain_run::{self as run, charter};
-use std::{fs, path::Path};
 
 pub fn opening(words: &str, mode: run::Mode) -> run::Opening {
     let limits = smith_agent_world::LIMITS.run;
@@ -138,8 +137,4 @@ pub fn says(answer: &api::Answer, prefix: &str) {
         answer.parts.iter().any(|part| matches!(part, api::Part::Text { text } if text.starts_with(prefix.as_bytes()))),
         "expected {prefix}, got {answer:?}"
     );
-}
-
-pub fn read(path: &Path) -> Value {
-    serde_json::from_slice(&fs::read(path).expect("fixture document")).expect("fixture JSON")
 }

@@ -233,10 +233,11 @@
     expiry, reserves that link for its exchange, as the printed link's
     is reserved (*The secret is the link's, or its exchange's*, above):
     a sign-in with the same secret meanwhile is busy, and changes
-    nothing. The component asks people `Whose` the asking sign-in is,
-    and signs that identity in, held none, capped at the asking
-    sign-in's saved expiry: `core::Event::SignIn { reply_to, identity,
-    held: None, until: Some(cap) }`. The sign-in is made, its
+    nothing. The clients' component asks the engine who holds the asking
+    sign-in (`party::In::Whose`), then requests a sign-in for that identity
+    on the parties' port: `party::In::SignIn { reply_to, identity,
+    held: None, until: Some(cap) }`, capped at the asking sign-in's saved
+    expiry. The sign-in is made, its
     credential drawn and its digest kept, and handed out as the printed
     link's sign-in's is, a browser's by its cookie (`default-http.md`,
     3). Its party is the asker's. An asker whose sign-in has ended by

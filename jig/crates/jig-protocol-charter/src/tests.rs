@@ -1,3 +1,5 @@
+mod drift;
+
 use alloc::boxed::Box;
 use jig_domain_link::{Form, Grant};
 use skein_lib::{Duration, Reader};
@@ -533,8 +535,8 @@ fn delivery_follows_contract_policy_and_workspace() {
     let report_delivery = ChangeSpec {
         checks_must_pass: crate::CONTRACT_CHECKS_MUST_PASS,
         fields: Box::new([
-            FieldRule { name: b"title".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
-            FieldRule { name: b"body".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
+            FieldRule { optional: false, name: b"title".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
+            FieldRule { optional: false, name: b"body".as_slice().into(), max: crate::CONTRACT_TEXT_MAX },
         ]),
     };
     let mut large_report_delivery = report_delivery.clone();
@@ -542,35 +544,43 @@ fn delivery_follows_contract_policy_and_workspace() {
     let change_delivery = ChangeSpec {
         checks_must_pass: crate::CONTRACT_CHECKS_MUST_PASS,
         fields: Box::new([
-            FieldRule { name: b"title".as_slice().into(), max: WORDS },
-            FieldRule { name: b"body".as_slice().into(), max: WORDS },
+            FieldRule { optional: false, name: b"title".as_slice().into(), max: WORDS },
+            FieldRule { optional: false, name: b"body".as_slice().into(), max: WORDS },
         ]),
     };
-    for (contract, ended_by, modify, delivers, delivery, writable) in [
-        (report.clone(), EndedBy::Result, true, true, Some(&report_delivery), true),
-        (Contract::Report { words: LARGE_WORDS }, EndedBy::Result, true, true, Some(&large_report_delivery), true),
-        (report.clone(), EndedBy::Result, true, false, None, false),
-        (report.clone(), EndedBy::Result, false, true, None, false),
-        (report, EndedBy::Requester, true, true, None, false),
-        (verdict, EndedBy::Result, true, true, None, false),
-        (change.clone(), EndedBy::Result, true, false, Some(&change_delivery), true),
-        (change.clone(), EndedBy::Result, false, false, Some(&change_delivery), false),
-        (change, EndedBy::Requester, true, true, None, false),
+    for (contract, ended_by, conversation, modify, delivers, delivery, writable, save) in [
+        (report.clone(), EndedBy::Result, true, true, true, Some(&report_delivery), true, true),
+        (report.clone(), EndedBy::Result, false, true, true, Some(&report_delivery), true, false),
+        (
+            Contract::Report { words: LARGE_WORDS },
+            EndedBy::Result,
+            false,
+            true,
+            true,
+            Some(&large_report_delivery),
+            true,
+            false,
+        ),
+        (report.clone(), EndedBy::Result, true, true, false, None, false, false),
+        (report.clone(), EndedBy::Result, true, false, true, None, false, false),
+        (report, EndedBy::Requester, true, true, true, None, false, false),
+        (verdict, EndedBy::Result, false, true, true, None, false, false),
+        (change.clone(), EndedBy::Result, false, true, false, Some(&change_delivery), true, true),
+        (change.clone(), EndedBy::Result, false, false, false, Some(&change_delivery), false, true),
+        (change, EndedBy::Requester, false, true, true, None, false, false),
     ] {
         let mut value = assignment_fixture(b"Delivery", WORDS, 20, 4);
         value.contract = contract.clone();
         value.ended_by = ended_by;
+        value.conversation = conversation;
         value.policy.modify = modify;
         let mut assembled = crate::assignment(value, Box::new([]), Box::new([]), false).expect("agent charter");
         assembled.delivers = delivers;
         let translated = charter(assembled).expect("bounded charter");
-        assert_eq!(
-            translated.grants.save,
-            delivery.is_some() && translated.outcome.change.is_some(),
-            "save only for a finite producer: {contract:?} / {ended_by:?}"
-        );
-        assert_eq!(translated.grants.deliver.as_ref(), delivery, "{contract:?} / {ended_by:?} / {modify} / {delivers}");
-        assert_eq!(translated.grants.tools.modify, writable, "{contract:?} / {ended_by:?} / {modify} / {delivers}");
+        let row = format_args!("{contract:?} / {ended_by:?} / {conversation} / {modify} / {delivers}");
+        assert_eq!(translated.grants.deliver.as_ref(), delivery, "deliver: {row}");
+        assert_eq!(translated.grants.tools.modify, writable, "modify: {row}");
+        assert_eq!(translated.grants.save, save, "save: {row}");
     }
 }
 

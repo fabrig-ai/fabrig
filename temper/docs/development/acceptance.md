@@ -205,10 +205,10 @@ the work goes ahead without asking, is no pass.
 **Its phases**, from the request, are the question in the inbox, answer sent, change made, pull
 request, CI passed, review, landing and chat's last word.
 
-**Twin and fixtures:** `suite::fuzzy::green_light` in `temper/tests/real-loop`, with fixtures in
-`temper/tests/real-loop/tests/fixtures/b0/`. The live story is
+**Twin and fixtures:** `suite::fuzzy::green_light` in `temper/tests/system`, with fixtures in
+`temper/testing/temper-recordings/b0/`. The live story is
 `rung_b0_a_person_agrees_a_plan_before_the_change_lands` in `temper/bin/temper-box/tests/live.rs`,
-run by `temper/scripts/proof-live.sh rung-b0`, with its offline proofs `rung-b0-offline`
+run by `temper/bin/temper-box/proof-live.sh rung-b0`, with its offline proofs `rung-b0-offline`
 (`../design/testing/real-loop.md` and `../design/testing/live-tier.md`).
 
 ## 7. Rung B1, the repair
@@ -259,8 +259,8 @@ setup to redo, never a finding.
 request, first CI failure, repair's start and push, CI passed, review, landing and chat's last
 word.
 
-**Twin and fixtures:** `suite::fuzzy::repair`, `temper/tests/real-loop/src/repair.rs`, with
-fixtures in `temper/tests/real-loop/tests/fixtures/b1/` (`../design/testing/real-loop.md`).
+**Twin and fixtures:** `suite::fuzzy::repair` in `temper/tests/system`, with
+fixtures in `temper/testing/temper-recordings/b1/` (`../design/testing/real-loop.md`).
 The person's gate follows in full.
 
 The note must name when its pull request was opened, which no push can know before the pull
@@ -467,7 +467,7 @@ under test.
    files and `main`'s head. Declare and verify the login as section 3 says.
 2. Start a chat through ctl in widget's project with a model and two sub-agent choices from
    `settings show charter 1`, two different choices if it offers two:
-   `chat start --project PROJECT --model MODEL --sub-agent MODEL_A[:EFFORT]
+   `chat start --project PROJECT --template chat --model MODEL --sub-agent MODEL_A[:EFFORT]
    --sub-agent MODEL_B[:EFFORT]`,
    as `temper ctl help chat start` names it. Its words are:
 

@@ -208,28 +208,28 @@ fn the_reference_profile_passes_startup_admission() {
 
 #[test]
 fn checked_in_deployment_profiles_pass_startup_admission() {
-    let profiles = [
-        "docs/examples/owned.json".to_owned(),
-        "init --box".to_owned(),
-        format!("bin/temper-box/tests/fixtures/cluster/engine/{}", temper_config_shell::FILE),
-        format!("bin/temper-box/tests/fixtures/cluster/w1/{}", temper_config_shell::FILE),
-        format!("bin/temper-box/tests/fixtures/cluster/w2/{}", temper_config_shell::FILE),
-    ];
+    let root = Path::new("/fixture");
+    let fixture = support::cluster::fixture();
+    let packaged = [
+        ("docs/examples/owned.json", support::owned::bounded as fn(&Path) -> support::owned::Bounded),
+        ("init --box", support::owned::bounded_template),
+    ]
+    .into_iter()
+    .map(|(source, build)| (source.to_owned(), build(root)));
+    let cluster = ["engine", "w1", "w2"].into_iter().map(|member| {
+        let path = fixture.join(member).join(temper_config_shell::FILE);
+        (path.display().to_string(), support::owned::deployment_profile(root, &path))
+    });
     let mut failures = String::new();
-    for relative in &profiles {
-        let profile = match relative.as_str() {
-            "docs/examples/owned.json" => support::owned::bounded(Path::new("/fixture")),
-            "init --box" => support::owned::bounded_template(Path::new("/fixture")),
-            _ => support::owned::deployment_profile(Path::new("/fixture"), relative),
-        };
+    for (source, profile) in packaged.chain(cluster) {
         let turn = profile.agent.limits.bodies.turn_body;
         let record = size_of::<temper_engine_domain::Record>();
         match profile.admission() {
-            Ok(()) => eprintln!("{relative}: startup admission passed; T={turn}, Record={record}"),
+            Ok(()) => eprintln!("{source}: startup admission passed; T={turn}, Record={record}"),
             Err(why) => {
                 writeln!(
                     failures,
-                    "{relative}: T={turn}, Record={record}\n{}",
+                    "{source}: T={turn}, Record={record}\n{}",
                     String::from_utf8_lossy(&temper_service::startup::lines(&why))
                 )
                 .expect("diagnostic");
@@ -258,7 +258,6 @@ fn turn_bounds() {
     use configuration::turn_bounds::turn_body;
     use support::{cluster, configuration, live_github, turn_landing_fixture};
 
-    let tree = skein_scratch::paths::tree();
     let root = Path::new("/fixture");
     for provider_key in [false, true] {
         let agent = temper_agent_fixtures::stock(provider_key);
@@ -276,7 +275,7 @@ fn turn_bounds() {
     let rendered = cluster.render_files("engine");
     let engine = serde_json::from_slice(&rendered.start.expect("cluster engine").document).expect("cluster JSON");
     let turn = turn_body(&cluster::agent_configuration(&engine, root));
-    let path = tree.join("bin/temper-box/tests/fixtures/cluster/engine").join(temper_config_shell::FILE);
+    let path = cluster::fixture().join("engine").join(temper_config_shell::FILE);
     let document = configuration::engine_template(&path, true, &[]);
     turn_bound_members(&document, &path.display().to_string(), turn);
     eprintln!("cluster fixture: T={turn}");
@@ -295,16 +294,15 @@ fn turn_bounds() {
         ("proc.forge.ready.address", inert),
         ("proc.engine.ready.workers", inert),
     ]);
-    let qa = tree.join("docs/development/qa/setups");
     for (source, document) in [
         (format!("cluster-turn/engine/{}", temper_config_shell::FILE).as_str(), cluster_turn),
         (
             "turn-landing/config/engine.toml",
-            turn_landing_fixture::engine_template(&qa.join("turn-landing"), root, inert),
+            turn_landing_fixture::engine_template(&temper_qa_tool::setup("turn-landing"), root, inert),
         ),
         (
             "stock-landing/config/engine.toml",
-            turn_landing_fixture::engine_template(&qa.join("stock-landing"), root, inert),
+            turn_landing_fixture::engine_template(&temper_qa_tool::setup("stock-landing"), root, inert),
         ),
     ] {
         let mut engine = document.clone();
@@ -909,8 +907,7 @@ fn the_live_github_configuration_passes_startup_admission() {
 }
 
 fn live_github_cluster(root: &Path) -> support::cluster::Cluster {
-    let templates = skein_scratch::paths::package().join("tests/fixtures/github");
-    let mut cluster = support::cluster::Cluster::description_from(root, &templates);
+    let mut cluster = support::cluster::Cluster::description_from(root, &support::github::fixture());
     for (name, value) in [
         ("proc.forge.ready.address", "127.0.0.1:31002"),
         ("proc.llm.ready.address", "127.0.0.1:31004"),
@@ -1025,7 +1022,7 @@ fn create_sign_in_credentials(
     use temper_engine_shell::forge_sign_in;
 
     // A committed, non-production key is linked into the test, never read at startup.
-    let key = include_bytes!("../../../../../jig/crates/jig-protocol-config/src/tests/keys/rsa-3072-pkcs8.pem");
+    let key = include_bytes!("../fixtures/provider/rsa-3072-pkcs8.pem");
     let mut writes = Vec::new();
     let mut inventory =
         BTreeMap::from([(root.join("google.secret"), Secret::new(support::forge_sign_in::GOOGLE_SECRET.into()))]);

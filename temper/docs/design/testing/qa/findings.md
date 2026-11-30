@@ -103,7 +103,7 @@ setups it changed (`ledger.md`, 4.12 and 4.16); written when filed
     was expected, what was seen, its evidence's file names, kept beside
     the QA ledger, and the earlier goals that carried it;
   - where it carries recipes, a closing section naming each.
-- **Each recipe it carries,** `temper/docs/development/qa/setups/NAME/`,
+- **Each recipe it carries,** `temper/crates/temper-qa-tool/setups/NAME/`,
   the pass's directory for it whole (`passes.md`, 2), so the pass's new
   recipes and edits land with its request as documentation
   (`../../draft/archive/landed-qa.md`, 8).

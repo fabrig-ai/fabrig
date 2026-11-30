@@ -163,9 +163,7 @@ fn render_owner(value: &mut Value, owner: &str) {
 /// The GitHub engine template with explicit relay and listener facts.
 #[must_use]
 pub fn engine_document(root: &Path, bindings: &[(&str, &str)]) -> Value {
-    let path = skein_scratch::paths::tree()
-        .join("bin/temper-box/tests/fixtures/github/engine")
-        .join(temper_config_shell::FILE);
+    let path = github::fixture().join("engine").join(temper_config_shell::FILE);
     let mut bindings = bindings.to_vec();
     bindings.push(("proc.llm.dir", root.to_str().expect("fixture path")));
     super::configuration::engine_template(&path, true, &bindings)
@@ -594,6 +592,8 @@ impl Judge<'_> {
                     &[
                         "chat",
                         "start",
+                        "--template",
+                        "chat",
                         "--project",
                         "1",
                         "--key",

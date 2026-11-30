@@ -636,12 +636,17 @@ The vocabulary is pre-release, like every format (README.md, section 8).
 
 ## 8. The world
 
-- **The codec,** in `tests/codecs` (`docs/design/testing.md`):
+- **The goldens,** in `testing/smith-events-fixtures`, beside the typed
+  values that write them (`docs/design/testing.md`, section 7):
   - a golden line for every record type, every value of every listed
     field, and each capture policy;
-  - every golden read back to the values that wrote it;
-  - each record at its largest, within its bound, measured against the
-    counting allocator.
+  - every golden read back to the values that wrote it.
+
+  The kit exports each golden and their inventory; a test elsewhere
+  takes a golden through it, never by path.
+- **The codec,** in `tests/codecs` (`docs/design/testing.md`): each
+  record at its largest, within its bound, measured against the
+  counting allocator.
 - **Drift.** The goldens are committed. A change that alters one fails
   until the schema, code, golden and this document change together.
   Before the first release the version stays fixed (skein's `data/codec/README.md`,

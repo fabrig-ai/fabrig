@@ -81,6 +81,7 @@ pub enum ForgeBriefKind {
     Reviews,
     Pull,
     Home,
+    Exits,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.
@@ -216,6 +217,8 @@ pub enum Link {
         up: host::LinkUp,
         parts: Parts,
     },
+    /// A host input decoded at the protocol boundary, with no application parts.
+    Decoded(core::engine::host::In),
     /// A protocol-decoded answer and the part the root will stage for its connector.
     Ended {
         ended: Box<core::engine::host::Ended>,
@@ -424,8 +427,6 @@ pub enum Fact {
 pub enum WorkerInput {
     /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
-    /// A worker's prepared guide report, preceding its retained answer.
-    Guides { channel: Token, run: Token, attempt: Token, guides: Box<[jig_domain_tasks::Guide]> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
     Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer },
     /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).
@@ -457,7 +458,7 @@ pub struct TrialRow {
 pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
-    LandOffer(forge::LandOffer),
+    AcceptOffer(forge::AcceptOffer),
     StartWork(Box<StartWork>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),
@@ -935,10 +936,8 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::ProjectReleased { .. }
         | Delivery::MoveStanding { .. }
         | Delivery::FindingsOwned { .. }
-        | Delivery::PublicWait { .. }
         | Delivery::ForgeCommitted { .. }
         | Delivery::TakeForgeAdoption { .. }
-        | Delivery::Fleet(_)
         | Delivery::Hosting(_)
         | Delivery::Resume(_)
         | Delivery::EngineStore(

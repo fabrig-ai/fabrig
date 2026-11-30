@@ -70,7 +70,7 @@ From a read-only survey of main at `de275134b0`, 2026-11-26:
 
 ## 4. A piece of work's way
 
-- **A start names a way, or takes a default.** `temper ctl chat start` on a repository, `change start`, `goal start` and `milestone new` take `--way NAME`, and a way's `start` task must fit the command: a conversation for `chat start`, a change for `change start`, an agent for `goal start`, a gathering for `milestone new`. A person's New offers the project's ways (section 12). A standing role starts a way within its grant (section 7). A start refuses a way that doesn't fit, and a way the project doesn't offer (`ways-temper-dir.md`, 1), naming why.
+- **A start names a way, or takes a default.** `temper ctl change start`, `goal start` and `milestone new` take `--way NAME`, and a way's `start` task must fit the command: a change for `change start`, an agent for `goal start`, a gathering for `milestone new`. `temper ctl chat start` takes none: a person's start is the chat, and a way is named at its offer, the chat's exits being the project's ways ([one-door.md](one-door.md), sections 3.2 and 4). A person's New offers the project's ways (section 12). A standing role starts a way within its grant (section 7). A start refuses a way that doesn't fit, and a way the project doesn't offer (`ways-temper-dir.md`, 1), naming why.
 - **The default, by command,** for a `temper ctl` start without `--way` in a project with `ways.toml`: its `default` for that command (`ways-temper-dir.md`, 1), else the first offered way that fits. Without `ways.toml`, such a start runs as today, from its template and today's settings, recorded with no way; `--way` names a stock way that fits. Kind 7's `goals` and `changes`, which say what the rail offers, go to the next pass (section 12).
 - **Starts from the web and the TUI** stay as today until their pages change (`ways.execution.md`, W14): they fill a template and send it, and the work is recorded with no way. Today's stock ways and their "Use this" keep writing the project's rules and classes until then, which reaches new work as any floor's change does (5.4).
 - **`--template` alone** still starts work as today, recorded with no way. With `--way`, the way's templates are used, and a `--template` beside it is refused.
@@ -148,11 +148,11 @@ A deadline past its bound is refused, never cut to it, and the project's templat
 
 - **A requester, as a person is:** a standing role starts work in a way, and the work's questions reach it. It decides, or asks its person, as today (`../domain/agent/standing.md`, section 3). A person talks with it as with any standing role (`ways-charters.md` of that document).
 - **It never signs off:** a way's `approval`, the work's or a floor rule's, asks people holding a project role, on the forge. A standing role's work waits for them as any work does (`../domain/forge/change/gates.md`, section 2).
-- **Pairing on a person's behalf,** with a standing role as the requester of a pair's conversation, follows from the model and isn't designed here (section 14).
+- **A talk with a standing role holding a copy,** with the exits its grant allows, follows from the model and isn't designed here ([one-door.md](one-door.md), 13).
 
 ### 7.2 Kinds and instances
 
-- **A kind is a named charter:** `standing-role`, `triager`, `prover` and `porter` in the stock (`../domain/agent/standing.md`, section 2), `drafter` for the design session's, and a deployment's own. Areas name a kind today as `charter N`, meaning the project's lowest-numbered live role of it (`../domain/areas.md`, section 2). They take its name too.
+- **A kind is a named charter:** `standing-role`, `triager`, `prover` and `porter` in the stock (`../domain/agent/standing.md`, section 2), and a deployment's own. The design session's `drafter` folds into the chat's charter, `chat`, since a design session is a chat ([one-door.md](one-door.md), 3.1). Areas name a kind today as `charter N`, meaning the project's lowest-numbered live role of it (`../domain/areas.md`, section 2). They take its name too.
 - **An instance is a live task:** its person, its words, its area, its budget a period and its Now, in the store. Instances come and go and are never in `.temper/`.
 - **A kind's words in `.temper/charters/`,** `.temper/charters/drafter.md` for one, would be the project's words for a standing role, as for any charter. The user takes that up later (section 14). This draft keeps the place free.
 
@@ -182,8 +182,8 @@ A deadline past its bound is refused, never cut to it, and the project's templat
 | Kind | Names |
 |---|---|
 | templates | 1 `chat`, 2 `goal`, 4 `draft-goal`, 5 `ask-temper`, 6 `design-session`, 7 `standing-role`, 8 `milestone` |
-| charters | 1 `chat`, 2 `implementer`, 4 `reviewer`, 5 `goal`, 9 `status`, 10 `trial`, 11 `ask-temper`, 12 `drafter`, 13 `standing-role`, 14 `triager`, 15 `prover`, 16 `porter`, and a new `pair` |
-| stock ways | `pair`, once its draft lands, `hand-it-over`, `milestone`, offered without `ways.toml` |
+| charters | 2 `implementer`, 4 `reviewer`, 5 `goal`, 9 `status`, 10 `trial`, 11 `ask-temper`, 13 `standing-role`, 14 `triager`, 15 `prover`, 16 `porter`, and 17 `chat`, the chat's ([one-door.md](one-door.md), 3.1); "Pair" names none |
+| stock ways | `land`, `hand-it-over`, `milestone`, offered without `ways.toml`; "Pair" names none ([one-door.md](one-door.md), 7) |
 | policies | 1 `stock` |
 
 - **A deployment's own items,** at 33 to 64, take a name when set. One stored without a name reads with none until an owner names it, and is reached by its number meanwhile.

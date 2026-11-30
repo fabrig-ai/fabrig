@@ -374,6 +374,7 @@ impl Core {
 
     fn start_commit(&mut self, phase: Phase) -> Action {
         self.start.sequence = self.start.sequence.checked_add(1).expect("start continuation number");
+        assert!(self.start.sequence < crate::engine::PUBLIC_RESUME_START, "start continuation range");
         let continuation = Continuation { sequence: self.start.sequence, phase };
         self.start.waiting = Some(continuation.clone());
         Action::Commit(continuation)

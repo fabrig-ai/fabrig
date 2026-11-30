@@ -1,13 +1,12 @@
 //! One actual reference service and native client, joined by simulated sockets.
-use super::{NativeClient, Script};
+use super::{NativeClient, Script, config};
 use crate::fixtures::{self, PROJECT};
 use jig_client_kit::App;
+use jig_domain_core::engine::application;
 use skein_io::kernel::{Complete, Submit};
 use skein_lib::{Duration, Queue, Secret, Time, Wall};
 use skein_shell::{Delegate, Host};
 use skein_world::{Memory, Referee};
-#[path = "config.rs"]
-mod config;
 /// What the person received through bytes, after both hosts drained.
 #[derive(Debug)]
 pub struct Outcome {
@@ -70,7 +69,7 @@ impl PeriodSource {
         const FIRST_PERIOD: u64 = 1;
         const PERIOD_BUDGET: u64 = 100;
         if !self.supplied && client.signed_in > 0 {
-            service.engine().ok_or("engine-only service")?.parties_in().push(jig_domain_core::Event::Period {
+            service.engine().ok_or("engine-only service")?.application_in(application::In::Period {
                 project: PROJECT,
                 period: FIRST_PERIOD,
                 budget: PERIOD_BUDGET,

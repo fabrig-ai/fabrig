@@ -465,7 +465,7 @@ pub(crate) fn save(domain: &mut Domain, env: &Env<Limits>, owner: Token, workspa
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Write {
     Unchecked,
-    Push { title: Box<[u8]>, body: Box<[u8]> },
+    Push { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
     Save,
 }
 
@@ -780,7 +780,9 @@ fn asked(hold: Token, directory: Token, owner: Token, write: Write, then: &mut T
     };
     then.checkout = Some(match write {
         Write::Unchecked => checkout::Event::PushUnchecked { hold },
-        Write::Push { title, body } => checkout::Event::Push { hold, message: checkout::Message { title, body } },
+        Write::Push { title, body, way } => {
+            checkout::Event::Push { hold, message: checkout::Message { title, body }, way }
+        }
         Write::Save => checkout::Event::Save { hold, message: translate::saved() },
     });
     State::Ready { hold, directory, asked: Some(Writing { owner, unchecked }) }
@@ -1176,13 +1178,21 @@ mod tests {
         let workspace = assignment.assignment.workspace.expect("workspace");
         let commit = checkout::git::Commit::new([7; 32]);
         for (write, landing, expected) in [
-            (Write::Push { title: Box::new([]), body: Box::new([]) }, checkout::Landing::Landed { commit }, true),
+            (
+                Write::Push { title: Box::new([]), body: Box::new([]), way: None },
+                checkout::Landing::Landed { commit },
+                true,
+            ),
             (Write::Unchecked, checkout::Landing::Landed { commit }, false),
             (Write::Unchecked, checkout::Landing::CaughtUpSaved { commit, tip: commit }, false),
-            (Write::Push { title: Box::new([]), body: Box::new([]) }, checkout::Landing::Landed { commit }, true),
+            (
+                Write::Push { title: Box::new([]), body: Box::new([]), way: None },
+                checkout::Landing::Landed { commit },
+                true,
+            ),
             (Write::Unchecked, checkout::Landing::Prefixes { commit, branch: Box::from(b"prefix".as_slice()) }, true),
             (
-                Write::Push { title: Box::new([]), body: Box::new([]) },
+                Write::Push { title: Box::new([]), body: Box::new([]), way: None },
                 checkout::Landing::DesignMerged { commit, tip: commit },
                 true,
             ),

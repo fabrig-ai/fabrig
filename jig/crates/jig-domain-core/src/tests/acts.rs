@@ -11,6 +11,7 @@ mod classifiers;
 mod widening;
 mod widening_funds;
 
+use crate::engine::host::Assemble;
 use crate::{
     acts as offers,
     acts::{Act, Admission, Beyond, Bounds},
@@ -365,7 +366,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
             for row in &out {
                 match row {
                     Request::Held(held) => {
-                        if let Held::PeopleReply { reply, .. } = &**held {
+                        if let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = &**held {
                             replied |= *reply == people::Reply::Outcome(outcome.clone());
                         }
                     }
@@ -374,7 +375,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
                         saved += 1;
                     }
                     Request::Write(Write::Save(Record::Tasks(_))) => panic!("refused act wrote a task"),
-                    Request::ProjectMade { .. } | Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
+                    Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
                 }
             }
             assert!(replied, "index {index}, replay {replay}: {out:?}");
@@ -698,7 +699,7 @@ fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::
     );
     for row in &out {
         if let Request::Held(held) = row
-            && let Held::PeopleReply { reply, .. } = &**held
+            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = &**held
         {
             return reply.clone();
         }
@@ -1023,7 +1024,8 @@ fn keyed_proposal(core: &mut Core, limits: &Limits, key: u8, proposer: Proposer)
 fn proposal_answer(out: &Queue<Request>) -> people::Outcome {
     for row in out {
         if let Request::Held(held) = row
-            && let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = &**held
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                &**held
         {
             return outcome.clone();
         }
@@ -1444,7 +1446,7 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
         let mut part = None;
         for row in &out {
             if let Request::Held(held) = row
-                && let Held::CallAnswer { key: answered, part: answer, .. } = held.as_ref()
+                && let Held::Hosting(Assemble::Answer { key: answered, part: answer, .. }) = held.as_ref()
                 && *answered == key
             {
                 assert!(part.replace(answer.clone()).is_none());
@@ -1547,7 +1549,7 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
         ),
         (2, escalation.clone()),
     ] {
-        engine::step(&mut engine, &env, In::Core(point_ask(key, ask)), &mut out);
+        step_core_for_test(&mut engine, &env, point_ask(key, ask), &mut out);
     }
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
         panic!("held ended person task load")
@@ -1558,7 +1560,7 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
     let missing = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown));
     assert_point_reply(&mut out, missing.clone());
     engine.core_mut().reclaim();
-    engine::step(&mut engine, &env, In::Core(point_ask(3, escalation)), &mut out);
+    step_core_for_test(&mut engine, &env, point_ask(3, escalation), &mut out);
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
         panic!("held escalation decision load")
     };
@@ -1591,20 +1593,14 @@ fn point_ask(key: u8, ask: jig_domain_people::PartyIntent) -> Event {
 }
 
 fn assert_point_reply(out: &mut Queue<crate::engine::Out>, expected: people::Reply) {
-    use crate::engine::Out;
+    use crate::engine::{Out, Peer, party};
     let mut replies = List::with_capacity(1);
     while let Some(output) = out.pop() {
         match output {
+            Out::Held(Peer::Party(party::Out::Reply { reply, .. })) => replies.push(reply).unwrap(),
             Out::Held(_) => panic!("answer {expected:?} must not issue another load"),
-            Out::Core(Request::Held(held)) => {
-                if let Held::PeopleReply { reply, .. } = *held {
-                    replies.push(reply).unwrap();
-                }
-            }
-            Out::Write(_)
-            | Out::Core(Request::Now(_) | Request::Ask { .. } | Request::ProjectMade { .. })
-            | Out::Ask(..) => {}
-            Out::Now(_) | Out::Core(Request::Write(_)) => panic!("only port writes and no start are driven"),
+            Out::Write(_) | Out::Ask(..) => {}
+            Out::Now(_) => panic!("only port writes and no start are driven"),
         }
     }
     assert_eq!(replies.as_slice(), [expected]);

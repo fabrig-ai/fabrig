@@ -3,7 +3,7 @@
 Run with git 2.41 or later, tested with 2.47:
 
 ```
-TEMPER_TEST_FORGEJO=<absolute path to the pinned Forgejo> cargo run -p temper-git-transcripts -- --git /usr/bin/git --scratch target/git-transcripts --out temper/crates/temper-git-transcripts-tool
+TEMPER_TEST_FORGEJO=<absolute path to the pinned Forgejo> cargo run -p temper-git-transcripts -- --git /usr/bin/git --scratch target/git-transcripts --out temper/tests/worker/protocol-git
 ```
 
 The tool starts and removes its own isolated Forgejo, with Actions off.

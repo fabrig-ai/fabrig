@@ -3,6 +3,10 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 
+/// The current store schema text (skein/docs/design/data/codec/golden.md, 1).
+#[expect(clippy::disallowed_macros, reason = "the codec embeds the current schema text once")]
+pub const SCHEMA: &str = include_str!("../schema/store-v25.schema");
+
 #[rustfmt::skip]
 #[path = "generated/store.rs"]
 pub mod v25;

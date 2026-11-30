@@ -1,7 +1,8 @@
 //! Give jig the project's charter set (temper/docs/design/domain/agent/project-charters.md, 3–4).
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle};
-use jig_domain_core::{CharterPart, ComposedCharter, Event, ProjectCharter, ProjectCharters};
+use jig_domain_core::engine::{In, application};
+use jig_domain_core::{CharterPart, ComposedCharter, ProjectCharter, ProjectCharters};
 use jig_domain_tasks::Reasons;
 use skein_lib::{Env, List, bytes};
 use temper_engine_domain_ways::work::offers::source;
@@ -100,7 +101,7 @@ fn give(
 ) {
     match set {
         Ok(Some(set)) => {
-            let out = super::step_core(domain, env, Event::ProjectCharters(set));
+            let out = super::step_engine(domain, env, In::Application(application::In::Charters(set)));
             crate::route::route_engine_requests(domain, env, decision, out);
         }
         Ok(None) => {}
@@ -139,6 +140,9 @@ fn read_composed(
         Err(faults) => return Err(way_unreadable(row, file, &faults)),
     };
     let mut composed = List::uncapped();
+    if let Some(charter) = assemble(row, charters, b"chat", offers.chat)? {
+        composed.push(charter).expect("one composed chat");
+    }
     for name in &offers.offer {
         let path = bytes::concat(&[b".temper/ways/", name, b".toml"]);
         let Some(file) = revision_file(row, &path) else { return Err(missing(row, &path)) };

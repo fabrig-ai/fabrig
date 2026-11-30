@@ -111,13 +111,7 @@ fn an_inbox_longer_than_the_engine_holds_pages_from_the_store() {
             request(&mut world, 10 + number, proposed_goal);
         }
         tasks.push(world.assigned.as_ref().expect("chat").task);
-        world.end(
-            tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"result".as_slice().into() },
-                cancel_delegates: false,
-            },
-            0,
-        );
+        crate::parking::finish_and_close(&mut world, 0, b"result", 59 + number);
     }
     let mut from = None;
     let mut found = Vec::new();
@@ -226,13 +220,7 @@ fn a_forgotten_chats_result_leaves_the_updates_index() {
             jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
         ),
     );
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        1,
-    );
+    crate::parking::finish_and_close(&mut world, 1, b"done", 59);
     let inbox = project_inbox(&mut world);
     let result = inbox.updates.get(0).expect("retained result row");
     assert!(matches!(result.object, documents::InboxObject::Result { .. }));
@@ -268,13 +256,7 @@ fn a_forgotten_chats_result_leaves_the_updates_index() {
 fn the_results_group_pages_results_only_from_the_index() {
     let mut world = world(782);
     world.turn(1, 1, None, b"reply");
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        1,
-    );
+    crate::parking::finish_and_close(&mut world, 1, b"done", 59);
     world.restart(782, false);
     let scope =
         reads::Scope::Inbox { group: reads::Group::Results, filter: reads::Filter { project: Some(1), goal: None } };
@@ -312,7 +294,7 @@ fn a_read_whose_sign_in_ends_while_it_loads_is_signed_out() {
 }
 
 fn end_sign_in(world: &mut jig_core_world::world::World) {
-    world.send(root::Event::Core(core::Event::People(people::Event::SignOut {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignOut {
         reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(80_000)),
         sign_in: world.sign_in.expect("original sign-in"),
     })));
@@ -388,7 +370,9 @@ fn a_question_read_after_its_task_ended_finds_both_lines_by_key() {
     // the asking task before both runs finish (domain/tasks/lifecycle-endings.md, 1).
     self::message(&mut world, task, sender, 2, tasks::MessageKind::Answer { question: message }, b"the answer");
     finish_chat(&mut world, sender);
+    let run = (task, run_key(&world, task, 0).attempt);
     finish_chat(&mut world, task);
+    crate::parking::close(&mut world, run, 59);
     ask(&mut world, 901, reads::Read::Question { task, message });
     let reads::EndedValue::Question { question, answer, ending } = past(&world) else { panic!("question") };
     assert_eq!(question.words.bytes.as_ref(), b"original question?");
@@ -402,7 +386,7 @@ fn a_question_read_after_its_task_ended_finds_both_lines_by_key() {
 fn an_escalation_read_shows_its_latest_decision_and_its_hold() {
     let mut world = world(792);
     let task = chat_task(&world);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     request(
         &mut world,
@@ -446,7 +430,7 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     });
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     let task = chat_task(&world);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let first = inbox_needs(&mut world, 983, reads::Group::Escalations);
     let [first] = first.as_slice() else { panic!("one escalation") };
@@ -678,7 +662,9 @@ fn live_task(world: &jig_core_world::world::World, task: u64) -> &tasks::TaskRec
 fn ended_delegate_world(seed: u64) -> (jig_core_world::world::World, u64, u64) {
     let mut world = world(seed);
     let chat = chat_task(&world);
+    let run = (chat, run_key(&world, chat, 0).attempt);
     finish_chat(&mut world, chat);
+    crate::parking::close(&mut world, run, 59);
     let ask = jig_core_world::fixtures::goal(
         &world,
         1,

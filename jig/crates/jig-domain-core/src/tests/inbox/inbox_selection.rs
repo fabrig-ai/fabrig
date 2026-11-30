@@ -168,7 +168,7 @@ fn assert_source_needs(core: &mut Core, limits: &Limits, expected: &[InboxObject
     let mut found = List::with_capacity(count);
     for _ in 0..=expected.len() {
         core.reclaim();
-        let Held::Read { answer: crate::reads::Answer::Page(page), .. } = read_start(
+        let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) = read_start(
             core,
             limits,
             10,
@@ -325,7 +325,7 @@ const CHAT_UPDATES: u32 = CHAT_REPLIES + 1; // Plus the independently positioned
 const CHAT_RECORDS: u32 = CHAT_REPLIES * 2 + 4; // Activity/index pairs, owner, result/index and ended position.
 
 /// Keep the real task child's turns and closing writes, without a store or host harness.
-fn finished_chat() -> (Core, Limits, Box<[Record]>) {
+fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
     let (mut core, limits) = fixture();
     // The membership fixture restores disconnected rows for selection only.
     // Its existing make_task helper supplies a funded, kept conversation instead.
@@ -377,7 +377,12 @@ fn finished_chat() -> (Core, Limits, Box<[Record]>) {
             outstanding: Box::new([]),
             cumulative: 0,
         },
-        // The final turn is kept before its finish is admitted and closing settles.
+        // Both replies are kept when a cancel closes the chat.
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(task)),
+            by: tasks::Party::Person(CHAT_PARTY),
+            operation: tasks::Cancel { task, reason: Box::new(*b"close the chat"), grace: None, message: None },
+        },
         tasks::Event::Activation {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(task)),
@@ -521,14 +526,14 @@ fn start_chat_mark(core: &mut Core, limits: &Limits, seen: people::Seen, key: u8
 #[test]
 fn a_failed_ended_conversation_header_answers_busy_once_without_loading_its_position() {
     use crate::engine::{self, Engine, In, Out, Peer};
-    let (core, limits, _) = finished_chat();
+    let (core, limits, _) = cancelled_chat();
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
-    engine::step(
+    step_core_for_test(
         &mut engine,
         &env,
-        In::Core(chat_mark(people::Seen::Conversation { task: CHAT, through: FINAL_REPLY }, 1)),
+        chat_mark(people::Seen::Conversation { task: CHAT, through: FINAL_REPLY }, 1),
         &mut out,
     );
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
@@ -537,8 +542,9 @@ fn a_failed_ended_conversation_header_answers_busy_once_without_loading_its_posi
     assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(CHAT))));
     assert!(out.is_empty());
     engine::step(&mut engine, &env, In::Store(point_answer(load, None, true)), &mut out);
-    let Some(Out::Core(Request::Held(held))) = out.pop() else { panic!("busy terminal") };
-    let Held::PeopleReply { reply, .. } = *held else { panic!("party terminal") };
+    let Some(Out::Held(Peer::Party(engine::party::Out::Reply { reply, .. }))) = out.pop() else {
+        panic!("busy party terminal")
+    };
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
     assert!(out.is_empty(), "a failed header does not load the position");
     engine::step(&mut engine, &env, In::Store(point_answer(load, None, true)), &mut out);
@@ -580,7 +586,7 @@ fn mark_chat_seen(core: &mut Core, limits: &Limits, records: &[Record], seen: pe
 }
 
 fn repeated_chat_mark() -> (Core, Limits, tasks::TaskRecord, Token) {
-    let (mut core, limits, records) = finished_chat();
+    let (mut core, limits, records) = cancelled_chat();
     let seen = people::Seen::Conversation { task: CHAT, through: FINAL_REPLY };
     let _marked = mark_chat_seen(&mut core, &limits, &records, seen);
     let outputs = start_chat_mark(&mut core, &limits, seen, 1);
@@ -622,7 +628,7 @@ fn assert_mark_without_writes(outputs: &[Request], expected: people::Reply) {
             wrote = true;
         }
         if let Request::Held(held) = output
-            && let Held::PeopleReply { reply, .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = held.as_ref()
         {
             replies.push(reply.clone()).unwrap();
         }
@@ -678,7 +684,7 @@ fn overlapping_seen_stays_busy_during_header_and_position_loads() {
 
 #[test]
 fn ending_a_kept_chat_preserves_cached_and_stored_replies() {
-    let (mut core, limits, records) = finished_chat();
+    let (mut core, limits, records) = cancelled_chat();
     assert!(records.contains(&Record::People(people::Stored::EndedRead { task: CHAT, party: CHAT_PARTY, through: 0 })));
     let cached = inbox(&core, &limits, limits.documents.rows);
     assert_eq!((cached.results_seen, cached.updates.len()), (0, CHAT_UPDATES));
@@ -702,7 +708,7 @@ fn ending_a_kept_chat_preserves_cached_and_stored_replies() {
 
 #[test]
 fn reading_results_leaves_ended_chat_turns_unread() {
-    let (mut core, limits, records) = finished_chat();
+    let (mut core, limits, records) = cancelled_chat();
     let through = chat_owner(&records).result_position;
     let _marked = mark_chat_seen(&mut core, &limits, &records, people::Seen::Results { through });
     let cached = inbox(&core, &limits, limits.documents.rows);
@@ -718,7 +724,7 @@ fn reading_results_leaves_ended_chat_turns_unread() {
 
 #[test]
 fn reading_the_last_turn_preserves_kept_result_and_history() {
-    let (mut core, limits, records) = finished_chat();
+    let (mut core, limits, records) = cancelled_chat();
     let marked =
         mark_chat_seen(&mut core, &limits, &records, people::Seen::Conversation { task: CHAT, through: FINAL_REPLY });
     let mut saved = false;
@@ -770,7 +776,10 @@ fn reading_the_last_turn_preserves_kept_result_and_history() {
         (document.chip.number, document.flags.retention, result.task.number),
         (CHAT, tasks::Retention::Kept, CHAT)
     );
-    let Ending::Done(ResultValue::Report(report)) = &result.ending else { panic!("kept final report") };
+    let Ending::Cancelled { reason, result: Some(ResultValue::Report(report)), .. } = &result.ending else {
+        panic!("cancellation with its racing partial report")
+    };
+    assert_eq!(reason.bytes.as_ref(), b"close the chat");
     assert_eq!(report.bytes.as_ref(), b"final report");
     core.reclaim();
     let Held::Store(engine_store::Out::Load { load, .. }) =
@@ -817,16 +826,18 @@ fn inbox_membership_matches_the_original_read_predicate_at_every_requester_bound
                     expected.push(entry.clone()).unwrap();
                 }
             }
-            let Held::Read { answer: crate::reads::Answer::Page(page), .. } = read_start(
-                &mut core,
-                &limits,
-                10,
-                crate::reads::Read::Inbox {
-                    group: crate::reads::Group::Questions,
-                    filter: crate::reads::Filter { project: Some(1), goal: Some(goal) },
-                    from: None,
-                },
-            ) else {
+            let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) =
+                read_start(
+                    &mut core,
+                    &limits,
+                    10,
+                    crate::reads::Read::Inbox {
+                        group: crate::reads::Group::Questions,
+                        filter: crate::reads::Filter { project: Some(1), goal: Some(goal) },
+                        from: None,
+                    },
+                )
+            else {
                 panic!("live Inbox read")
             };
             let mut actual = List::with_capacity(16);

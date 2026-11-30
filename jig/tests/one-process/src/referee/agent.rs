@@ -43,6 +43,7 @@ pub(super) enum Frame {
     Start { attempt: u64, identity: Option<[u8; 16]>, resumed: bool, budget: u64 },
     Turn { attempt: u64, turn: smith_channel::Turn },
     Parked { attempt: u64 },
+    Finished { attempt: u64, result: Box<[u8]> },
 }
 
 #[derive(Default)]
@@ -142,10 +143,14 @@ impl Wire {
             });
         } else if !down && kind == 0x0110 {
             let answer = smith_channel::Answer::decode(&limits, &mut Reader::new(bytes)).expect("agent Answer bytes");
-            if let Some(frames) = &mut self.park_frames
-                && answer.result == smith_channel::RunResult::Parked
-            {
-                frames.push(Frame::Parked { attempt: self.attempt });
+            if let Some(frames) = &mut self.park_frames {
+                match &answer.result {
+                    smith_channel::RunResult::Parked => frames.push(Frame::Parked { attempt: self.attempt }),
+                    smith_channel::RunResult::Accepted(accepted) => {
+                        frames.push(Frame::Finished { attempt: self.attempt, result: accepted.result.clone() });
+                    }
+                    smith_channel::RunResult::Failed(_) | smith_channel::RunResult::Refused(_) => {}
+                }
             }
             self.answers.push(answer.result);
         } else if !down && kind == 0x0109 {

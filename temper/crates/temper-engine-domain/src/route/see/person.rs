@@ -45,10 +45,10 @@ pub(super) fn read(
 }
 
 fn ask(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, read: Read) {
-    domain.work.push(Work::Core(core::Event::Read {
+    domain.work.push(Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Read {
         reader: core::reads::Reader::Run { to, key, standing: core::reads::Standing::Requester },
         read,
-    }));
+    })));
 }
 
 pub(crate) fn is_reading(domain: &Domain, right: Token) -> bool {

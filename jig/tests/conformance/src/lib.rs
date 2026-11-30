@@ -15,6 +15,8 @@ use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_fake_parties::{Act, Ask, Party, Role};
@@ -209,7 +211,8 @@ pub enum Delivery {
     /// A journal-held output.
     Held(root::Delivery),
     /// A root observation that decides nothing.
-    Now(core::Now),
+    Assemble(Assemble),
+    Account(accounts::Request),
     Staged(jig_domain_contract::requests::Ask),
     /// A connector retains this event until a later engine can take it.
     Busy(Box<root::Event>),
@@ -484,6 +487,7 @@ impl Application for Testing {
             root::Event::Timer(core::Timer::Fleet),
             root::Event::Timer(core::Timer::Tasks),
             root::Event::Timer(core::Timer::People),
+            root::Event::Timer(core::Timer::Answers),
             root::Event::ConnectorTimer { number: 1 },
             root::Event::ConnectorTimer { number: 2 },
         ]
@@ -531,7 +535,9 @@ impl Application for Testing {
             outputs.push(match request {
                 root::Request::Workers(_)
                 | root::Request::StoreCatalogue { .. }
-                | root::Request::ClientsCatalogue { .. } => continue,
+                | root::Request::ClientsCatalogue { .. }
+                | root::Request::Party(_)
+                | root::Request::ApplicationNow(_) => continue,
                 root::Request::Commit { number, mut writes } => {
                     let mut rows = Vec::new();
                     while let Some(write) = writes.pop() {
@@ -557,7 +563,8 @@ impl Application for Testing {
                 root::Request::Deliver(delivery) => Output::Deliver(Delivery::Held(delivery)),
 
                 root::Request::Staged(ask) => Output::Deliver(Delivery::Staged(ask)),
-                root::Request::Now(now) => Output::Deliver(Delivery::Now(now)),
+                root::Request::Assemble(value) => Output::Deliver(Delivery::Assemble(value)),
+                root::Request::Account(request) => Output::Deliver(Delivery::Account(request)),
                 root::Request::Busy { event } => Output::Deliver(Delivery::Busy(event)),
                 root::Request::Stop => Output::Stop,
             });
@@ -569,7 +576,13 @@ impl Application for Testing {
         if !matches!(
             event,
             root::Event::StartBegin { .. }
-                | root::Event::Engine(_)
+                | root::Event::Engine(
+                    core::engine::In::Store(_)
+                        | core::engine::In::Connector(..)
+                        | core::engine::In::Host(..)
+                        | core::engine::In::Hosting(_)
+                        | core::engine::In::Resume(_)
+                )
                 | root::Event::ConnectorPage { .. }
                 | root::Event::Store(
                     engine_store::In::Loaded {
@@ -597,28 +610,30 @@ impl Application for Testing {
         let Delivery::Held(mut delivery) = delivery else {
             return Ok(match delivery {
                 Delivery::Staged(ask) => peers.peers.take_up(ask).into_iter().map(Input::Event).collect(),
-                Delivery::Now(core::Now::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => peers
-                    .peers
-                    .protocol
-                    .settings_answer(
-                        to.into_token(),
-                        key,
-                        &core::SettingsAnswer::from_read(*answer).expect("settings answer"),
-                    )
-                    .into_iter()
-                    .map(Input::Event)
-                    .collect(),
-                Delivery::Now(core::Now::EffectAnswer { to, key, part }) => peers
+                Delivery::Assemble(Assemble::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => {
+                    peers
+                        .peers
+                        .protocol
+                        .settings_answer(
+                            to.into_token(),
+                            key,
+                            &core::SettingsAnswer::from_read(*answer).expect("settings answer"),
+                        )
+                        .into_iter()
+                        .map(Input::Event)
+                        .collect()
+                }
+                Delivery::Assemble(Assemble::Effect { to, key, part }) => peers
                     .peers
                     .protocol
                     .answer(to.into_token(), key, &part, false)
                     .into_iter()
                     .map(Input::Event)
                     .collect(),
-                Delivery::Now(core::Now::Account(accounts::Request::Component(request))) => {
+                Delivery::Account(accounts::Request::Component(request)) => {
                     peers::account(request, Duration::from_secs(60))
                         .into_iter()
-                        .map(|event| Input::Event(root::Event::Core(event)))
+                        .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event))))
                         .collect()
                 }
                 Delivery::Start { phase, out } => {
@@ -629,7 +644,9 @@ impl Application for Testing {
                     peers.busy_events.push(format!("{event:?}"));
                     Vec::new()
                 }
-                Delivery::Now(_) => Vec::new(),
+                Delivery::Assemble(_)
+                | Delivery::Account(accounts::Request::Signing(_) | accounts::Request::Closed) => Vec::new(),
+                Delivery::Account(_) => unreachable!("the accounts port sends only component requests"),
                 Delivery::Held(_) => unreachable!("held handled above"),
             });
         };
@@ -649,7 +666,7 @@ impl Application for Testing {
                 }
             }
 
-            root::Delivery::Core(core::Held::Drained) => {
+            root::Delivery::EngineApplication(application::Out::Drained) => {
                 peers.drained.push(store.applied);
                 peers.routes.push(jig_conformance::referee::Observed::Drained { at: store.applied });
                 Vec::new()
@@ -658,11 +675,11 @@ impl Application for Testing {
                 peers.assignments.push((assignment.task, assignment.attempt));
                 Vec::new()
             }
-            root::Delivery::Core(core::Held::Acted { outcome, .. }) => {
+            root::Delivery::EngineApplication(application::Out::Acted { outcome, .. }) => {
                 peers.acts.push(outcome);
                 Vec::new()
             }
-            root::Delivery::Core(core::Held::PeopleReply { to, reply }) => {
+            root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) => {
                 peers.answers += 1;
                 peers.peers.reply(to, &reply);
                 Vec::new()
@@ -709,7 +726,7 @@ impl Application for Testing {
                 store.ask(StoreOut::ConnectorLoad { number, after });
                 Vec::new()
             }
-            root::Delivery::Core(core::Held::CallAnswer { to, key, part }) => {
+            root::Delivery::Assemble(Assemble::Answer { to, key, part }) => {
                 let answer = peers.peers.protocol.answer(to.into_token(), key, &part, true);
                 peers.calls.push(part);
                 answer.into_iter().map(Input::Event).collect()
@@ -717,7 +734,9 @@ impl Application for Testing {
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
-            | root::Delivery::Core(_)
+            | root::Delivery::Party(_)
+            | root::Delivery::Assemble(_)
+            | root::Delivery::EngineApplication(_)
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
@@ -753,22 +772,27 @@ impl Application for Testing {
             }
             if !peers.account_ready {
                 peers.account_ready = true;
-                events.push(Input::Event(root::Event::Core(core::Event::Period {
-                    project: 1,
-                    period: 1,
-                    budget: 1000,
-                    next: None,
-                })));
+                events.push(Input::Event(root::Event::Engine(jig_domain_core::engine::In::Application(
+                    application::In::Period { project: 1, period: 1, budget: 1000, next: None },
+                ))));
                 events.extend(
                     peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(60))
                         .into_iter()
-                        .map(|event| Input::Event(root::Event::Core(event))),
+                        .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event)))),
                 );
             }
             for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {
-                // The run-budget story measures one Finite run, not a conversation.
-                if peers.scenario == Some(Scenario::RunBudget)
-                    && let root::Event::Core(core::Event::Act { act, .. }) = &mut event
+                // These stories need a Finite caller rather than a conversation.
+                if matches!(
+                    peers.scenario,
+                    Some(
+                        Scenario::RunBudget
+                            | Scenario::Grace
+                            | Scenario::ShrinkingPool
+                            | Scenario::QueryWatchedWhileTasksEnd
+                    )
+                ) && let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act { act, .. })) =
+                    &mut event
                     && let jig::ops::Actor::Party { key: CALLER_KEY, .. } = act.by
                     && let Some(jig::ops::Op::Create { batch: jig::ops::Batch::People(batch) }) = act.ops.get_mut(0)
                 {

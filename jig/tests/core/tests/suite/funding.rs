@@ -3,6 +3,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -23,7 +24,7 @@ fn a_role_raise_after_reserved_cuts_and_chat_end_answers_and_allows_a_later_act(
         World::new(Setup { seed: 611, configuration: Some(jig_test_profile::config(611)), limits, ..Setup::default() });
     let period = tasks::Funder::Period { project: 1, period: 1 };
     let pool = tasks::Funder::Pool { project: 1, person: 1, period: 1 };
-    jig_core_world::fixtures::finish_chat(&mut world, 25, b"earlier settled chat");
+    crate::parking::finish_and_close(&mut world, 25, b"earlier settled chat", 59);
     let chat = jig_core_world::fixtures::chat(&world, 1, b"work reserved during cuts".as_slice().into());
     ask(&mut world, 30, chat);
     assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Created { .. }))));
@@ -51,7 +52,7 @@ fn a_role_raise_after_reserved_cuts_and_chat_end_answers_and_allows_a_later_act(
         ),
     );
     assert_eq!(ledger(&world, period).numbers.budget, 125);
-    jig_core_world::fixtures::finish_chat(&mut world, 5, b"reserved cut completed");
+    crate::parking::finish_and_close(&mut world, 5, b"reserved cut completed", 60);
     assert_eq!(ledger(&world, pool).numbers.reserved, 0);
     assert_eq!(ledger(&world, pool).numbers.spent_below, 30);
     ask(
@@ -100,8 +101,18 @@ fn a_role_raise_after_reserved_cuts_and_chat_end_answers_and_allows_a_later_act(
 fn two_projects_with_different_spends_fund_their_own_periods() {
     let (config, limits) = two_projects(601);
     let mut world = World::new(Setup { seed: 601, configuration: Some(config), limits, ..Setup::default() });
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 800, next: None }));
-    world.send(root::Event::Core(core::Event::Period { project: 2, period: 9, budget: 600, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 2,
+        budget: 800,
+        next: None,
+    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 2,
+        period: 9,
+        budget: 600,
+        next: None,
+    })));
     world.restart_with(two_projects(601).0);
     ask(
         &mut world,
@@ -174,7 +185,12 @@ fn a_whole_role_edit_resizes_the_open_pool_and_the_next() {
         ),
     );
     assert_eq!(ledger(&world, initial).numbers.budget, 175);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 1000, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 2,
+        budget: 1000,
+        next: None,
+    })));
     let funded_goal = jig_core_world::fixtures::goal(
         &world,
         1,
@@ -272,12 +288,12 @@ fn a_raised_project_funds_its_next_chat() {
 
 #[test]
 fn a_cut_below_what_is_used_funds_nothing_more_and_takes_nothing_back() {
-    let mut world = World::new(Setup {
+    let mut world = World::new(crate::parking::report_setup(Setup {
         seed: 605,
         configuration: Some(jig_test_profile::config(605)),
         limits: jig_test_profile::limits(),
         ..Setup::default()
-    });
+    }));
     jig_core_world::fixtures::finish_chat(&mut world, 25, b"finished chat");
     jig_core_world::fixtures::second_party(&mut world, b"second-party", people::Role::Owner);
     ask(
@@ -495,12 +511,12 @@ fn a_roles_raise_past_the_periods_room_is_refused_whole_and_writes_nothing() {
 
 #[test]
 fn a_roles_cut_keeps_each_pool_at_what_it_used() {
-    let mut world = World::new(Setup {
+    let mut world = World::new(crate::parking::report_setup(Setup {
         seed: 609,
         configuration: Some(jig_test_profile::config(609)),
         limits: jig_test_profile::limits(),
         ..Setup::default()
-    });
+    }));
     jig_core_world::fixtures::finish_chat(&mut world, 25, b"finished chat");
     jig_core_world::fixtures::second_party(&mut world, b"second-party", people::Role::Owner);
     ask(

@@ -1,8 +1,15 @@
 //! Connector news classes (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::CallKey;
+use crate::ops::{CallKey, SubscriptionKind, Word};
 use alloc::boxed::Box;
-use skein_lib::Token;
+use skein_lib::{ReplyTo, Token};
+
+/// Root-issued subscription kept with its owner task.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Subscription {
+    pub number: u64,
+    pub kind: SubscriptionKind,
+}
 
 /// Connector-classified news can be lowered by a task policy.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -26,8 +33,14 @@ pub enum Ask {
 }
 
 /// What a topic connector says to the engine.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
     /// Unasked: classified news for a subscription.
     News { task: u64, subscription: u64, topic: u64, class: NewsClass, words: Box<[u8]> },
+    /// Install a task's interest in a topic.
+    Subscribe { reply: ReplyTo, task: u64, subscription: Subscription },
+    /// Remove a task's interest in a topic.
+    Unsubscribe { reply: ReplyTo, task: u64, subscription: u64 },
+    /// Deliver a word already numbered by the root.
+    Notice { task: u64, word: Word },
 }

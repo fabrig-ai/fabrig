@@ -1,3 +1,5 @@
+use jig_client_test_values as client_values;
+
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
@@ -20,9 +22,6 @@ mod fuzzy {
     mod client_wire;
     mod public_wire;
 }
-
-#[path = "../../../client-values.rs"]
-mod client_values;
 
 mod largest_memory;
 

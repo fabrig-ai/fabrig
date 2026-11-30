@@ -5,6 +5,7 @@ use jig_core_world::world::World;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{Connector, Up, effects};
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::{self as core, engine::In};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -222,19 +223,24 @@ fn effect_outputs(
     input: In,
 ) -> Vec<core::Request> {
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
-    let mut out = match input {
-        In::Core(event) => core::step(domain.core_mut(), &env, event),
-        In::Connector(Connector(connector), up) => answer_connector(domain, &env, connector, up),
-        In::Store(_) => unreachable!("effect fixtures take no store inputs"),
-        In::Resume(_) | In::Host(..) | In::Hosting(_) => {
-            unreachable!("the effect world does not drive the start or host ports")
-        }
-    };
+    let In::Connector(Connector(connector), up) = input else { panic!("the effect fixture sends a connector answer") };
+    let mut out = answer_connector(domain, &env, connector, up);
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {
         requests.push(request);
     }
     requests
+}
+
+fn answer_deadline_outputs(
+    domain: &mut core::engine::Engine,
+    limits: &core::Limits,
+    wall: skein_lib::Wall,
+) -> Vec<core::Request> {
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
+    let mut out = skein_lib::Queue::uncapped();
+    core::engine::fire(domain, &env, core::Timer::Answers, &mut out);
+    jig_core_world::test_support::core_requests(out).into_boxed().into_vec()
 }
 
 fn kept_effect(
@@ -250,11 +256,13 @@ fn kept_effect(
         domain,
         limits,
         Wall::EPOCH,
-        In::Core(core::Event::EffectStart {
-            owner,
-            connector: 1,
-            origin: core::EffectOrigin::Call { to: ReplyTo::new(Token::new(right)), key, deadline },
-        }),
+        In::Connector(
+            Connector(1),
+            Up::Effects(effects::Up::Start {
+                owner,
+                origin: core::EffectOrigin::Call { to: ReplyTo::new(Token::new(right)), key, deadline },
+            }),
+        ),
     );
     assert!(started.iter().any(|row| matches!(row, core::Request::Ask { connector: 1, ask: core::Ask::Connector(jig::Ask::Effects(jig::effects::Ask::Describe { owner: actual })) } if *actual == owner)));
     let kept = effect_outputs(
@@ -286,7 +294,7 @@ fn kept_effect(
     );
     assert!(
         !kept.iter().any(
-            |row| matches!(row, core::Request::Held(held) if matches!(held.as_ref(), core::Held::CallAnswer { .. }))
+            |row| matches!(row, core::Request::Held(held) if matches!(held.as_ref(), core::Held::Hosting(Assemble::Answer { .. })))
         )
     );
     kept.iter()
@@ -307,17 +315,14 @@ fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, cor
             assert!(!matches!(row, core::Request::Write(_)), "a deadline makes no new commit");
             match row {
                 core::Request::Held(held) => {
-                    if let core::Held::CallAnswer { to, key, part } = *held {
+                    if let core::Held::Hosting(Assemble::Answer { to, key, part }) = *held {
                         (to.into_token().raw(), key, part)
                     } else {
                         panic!("the deadline emits only retained call answers")
                     }
                 }
 
-                core::Request::ProjectMade { .. }
-                | core::Request::Write(_)
-                | core::Request::Ask { .. }
-                | core::Request::Now(_) => {
+                core::Request::Write(_) | core::Request::Ask { .. } | core::Request::Now(_) => {
                     panic!("the deadline makes no new effect or synchronous handoff")
                 }
             }
@@ -346,23 +351,12 @@ fn retained_effect_deadline_is_a_pure_minimum_including_equal_walls_and_epoch() 
         }
         if earliest != 0 {
             assert_eq!(
-                deadline_answers(effect_outputs(
-                    &mut domain,
-                    &limits,
-                    Wall::from_nanos(earliest - 1),
-                    In::Core(core::Event::EffectDeadline)
-                ))
-                .len(),
+                deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(earliest - 1))).len(),
                 0
             );
             assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(earliest)));
         }
-        let answers = deadline_answers(effect_outputs(
-            &mut domain,
-            &limits,
-            Wall::from_nanos(earliest),
-            In::Core(core::Event::EffectDeadline),
-        ));
+        let answers = deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(earliest)));
         let mut expected = Vec::new();
         if first == earliest {
             expected.push((301, first_key, first_part.clone()));
@@ -374,18 +368,11 @@ fn retained_effect_deadline_is_a_pure_minimum_including_equal_walls_and_epoch() 
         let remaining = if first == second { None } else { Some(Wall::from_nanos(first.max(second))) };
         assert_eq!(domain.core().effect_deadline(), remaining);
         assert_eq!(
-            deadline_answers(effect_outputs(
-                &mut domain,
-                &limits,
-                Wall::from_nanos(earliest),
-                In::Core(core::Event::EffectDeadline)
-            ))
-            .len(),
+            deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(earliest))).len(),
             0
         );
         if let Some(last) = remaining {
-            let final_answers =
-                deadline_answers(effect_outputs(&mut domain, &limits, last, In::Core(core::Event::EffectDeadline)));
+            let final_answers = deadline_answers(answer_deadline_outputs(&mut domain, &limits, last));
             assert_eq!(
                 final_answers,
                 if first > second { vec![(301, first_key, first_part)] } else { vec![(302, second_key, second_part)] }
@@ -407,15 +394,17 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
         &mut domain,
         &limits,
         Wall::EPOCH,
-        In::Core(core::Event::EffectStart {
-            owner: duplicate_owner,
-            connector: 1,
-            origin: core::EffectOrigin::Call {
-                to: ReplyTo::new(Token::new(313)),
-                key: first_key,
-                deadline: Wall::from_nanos(999),
-            },
-        }),
+        In::Connector(
+            Connector(1),
+            Up::Effects(effects::Up::Start {
+                owner: duplicate_owner,
+                origin: core::EffectOrigin::Call {
+                    to: ReplyTo::new(Token::new(313)),
+                    key: first_key,
+                    deadline: Wall::from_nanos(999),
+                },
+            }),
+        ),
     );
     assert!(!duplicate.iter().any(|row| matches!(row, core::Request::Write(_) | core::Request::Held(_))));
     assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(10)));
@@ -437,7 +426,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
         .into_iter()
         .filter_map(|row| {
             if let core::Request::Held(held) = row {
-                if let core::Held::CallAnswer { to, key, part } = *held {
+                if let core::Held::Hosting(Assemble::Answer { to, key, part }) = *held {
                     Some((to.into_token().raw(), key, part))
                 } else {
                     None
@@ -461,23 +450,9 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
         )]
     );
     assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(20)));
+    assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(19))).len(), 0);
     assert_eq!(
-        deadline_answers(effect_outputs(
-            &mut domain,
-            &limits,
-            Wall::from_nanos(19),
-            In::Core(core::Event::EffectDeadline)
-        ))
-        .len(),
-        0
-    );
-    assert_eq!(
-        deadline_answers(effect_outputs(
-            &mut domain,
-            &limits,
-            Wall::from_nanos(20),
-            In::Core(core::Event::EffectDeadline)
-        )),
+        deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(20))),
         vec![(313, first_key, first)]
     );
     assert_eq!(domain.core().effect_deadline(), None);
@@ -488,53 +463,27 @@ fn a_stale_claim_keeps_its_effect_deadline_until_the_due_right_is_consumed_witho
     use skein_lib::{ReplyTo, Token, Wall};
     let (mut domain, limits, key) = retained_effect_core(106);
     kept_effect(&mut domain, &limits, key, Wall::from_nanos(20), 321);
-    effect_outputs(
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: Wall::from_nanos(1), limits };
+    jig_test_domain::test_support::step_core_for_test(
         &mut domain,
-        &limits,
-        Wall::from_nanos(1),
-        In::Core(core::Event::Tasks(tasks::Event::Cancel {
+        &env,
+        core::Event::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(Token::new(322)),
             by: tasks::Party::Person(1),
             operation: tasks::Cancel { task: key.task, reason: Box::new([]), grace: None, message: None },
-        })),
+        }),
+        &mut skein_lib::Queue::uncapped(),
     );
     assert!(!matches!(
         domain.core().tasks.task(key.task).map(|row| &row.phase),
         Some(tasks::Phase::Active(tasks::Active::Claimed { .. } | tasks::Active::Running { .. }))
     ));
     assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(20)), "stale rights stay queryable for cleanup");
-    assert_eq!(
-        deadline_answers(effect_outputs(
-            &mut domain,
-            &limits,
-            Wall::from_nanos(19),
-            In::Core(core::Event::EffectDeadline)
-        ))
-        .len(),
-        0
-    );
+    assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(19))).len(), 0);
     assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(20)));
-    assert_eq!(
-        deadline_answers(effect_outputs(
-            &mut domain,
-            &limits,
-            Wall::from_nanos(20),
-            In::Core(core::Event::EffectDeadline)
-        ))
-        .len(),
-        0
-    );
+    assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(20))).len(), 0);
     assert_eq!(domain.core().effect_deadline(), None);
-    assert_eq!(
-        deadline_answers(effect_outputs(
-            &mut domain,
-            &limits,
-            Wall::from_nanos(20),
-            In::Core(core::Event::EffectDeadline)
-        ))
-        .len(),
-        0
-    );
+    assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(20))).len(), 0);
 }
 
 #[test]
@@ -560,7 +509,7 @@ fn an_unauthorized_grant_reaches_the_accounts_child() {
     let before = assignment(&world).grants[0];
     assert_eq!(before.generation, 1);
     let current = assignment(&world);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Unauthorized {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Unauthorized {
         channel: Token::new(7),
         run: Token::new(current.task),
         attempt: Token::new(current.attempt),
@@ -584,7 +533,7 @@ fn a_workers_limit_reaches_the_accounts_child_and_holds_its_charter_until_the_re
         (current.task, current.attempt, current.grants[0].account)
     };
     let reset = Duration::from_secs(5);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Limited {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Limited {
         channel: Token::new(7),
         run: Token::new(run),
         attempt: Token::new(attempt),

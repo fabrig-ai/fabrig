@@ -3,6 +3,7 @@
 use crate::settings_support as support;
 use jig_core_world::fixtures;
 use jig_core_world::world::World;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads, settings};
 use jig_domain_people as people;
 use support::*;
@@ -355,12 +356,12 @@ fn a_run_reads_a_proposal_waiting_and_decided() {
     ) else {
         panic!("other project")
     };
-    world.send(jig_test_domain::Event::Core(core::Event::Period {
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
         project: other_project,
         period: 1,
         budget: 100,
         next: None,
-    }));
+    })));
     let read = fixtures::live_row(&world, task).inbox.last().map(|word| word.number);
     world.turn(1, 0, read, b"Reviewed the decisions");
     let item = run_charter(&world, b"A fresh proposal");

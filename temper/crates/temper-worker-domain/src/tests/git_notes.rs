@@ -213,6 +213,7 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
         (
             Op::Push {
                 rewind: false,
+                lazy_blobs: false,
                 at,
                 remote: b"org/app".as_slice().into(),
                 commit: COMMIT,

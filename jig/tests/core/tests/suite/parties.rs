@@ -21,14 +21,23 @@ const AMEND_REQUEST: u8 = 35;
 const REJECTED_AT: skein_lib::Wall = skein_lib::Wall::from_nanos(92_000_000);
 const WITHDRAWN_AT: skein_lib::Wall = skein_lib::Wall::from_nanos(91_000_000);
 fn batch_world(seed: u64) -> World {
-    world_with(seed, Some(people::Role::Member), |limits| {
-        limits.core.tasks.batch = 2;
-        limits.core.authority.batch = 2;
-        limits.core.people.batch = 2;
-        limits.core.tasks.dependencies = 3;
-        limits.core.tasks.tasks = 8;
-        limits.core.tasks.project_tasks = 8;
-    })
+    batch_world_with(seed, None)
+}
+
+fn batch_world_with(seed: u64, initial: Option<fn(people::PartyIntent) -> people::PartyIntent>) -> World {
+    jig_core_world::stories::offers::world_with_policy_and_initial(
+        seed,
+        Some(people::Role::Member),
+        |limits, _, _| {
+            limits.core.tasks.batch = 2;
+            limits.core.authority.batch = 2;
+            limits.core.people.batch = 2;
+            limits.core.tasks.dependencies = 3;
+            limits.core.tasks.tasks = 8;
+            limits.core.tasks.project_tasks = 8;
+        },
+        initial,
+    )
 }
 fn create(world: &mut World, batch: Box<[people::Member]>) {
     ask_as(
@@ -92,7 +101,7 @@ fn a_partys_batch_with_a_dependency_circle_is_refused_naming_its_tasks_in_order(
 fn a_partys_batch_is_refused_while_nobody_holds_its_escalations() {
     let (configuration, limits) = no_holder_fixture(303);
     let mut world = World::new(Setup { seed: 303, configuration: Some(configuration), limits, ..Setup::default() });
-    world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(people::Event::Roles {
+    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
     })));
@@ -348,7 +357,7 @@ fn depending(dependencies: &[u64]) -> people::Member {
 
 fn ended_batch_world(seed: u64) -> World {
     let mut world = batch_world(seed);
-    finish(&mut world);
+    crate::parking::finish_and_close(&mut world, 0, b"", 59);
     create(&mut world, Box::new([people_member(b"prerequisite", 10)]));
     assert_eq!(world.assigned.as_ref().expect("prerequisite assigned").task, FIRST);
     jig_core_world::fixtures::finish_chat(&mut world, 0, b"prerequisite");
@@ -588,7 +597,7 @@ fn a_named_resource_is_narrowed_to_the_new_tasks_number() {
 }
 #[test]
 fn a_partys_ended_input_is_loaded_and_kept_as_a_stub() {
-    let mut world = batch_world(317);
+    let mut world = batch_world_with(317, Some(crate::parking::as_report));
     finish(&mut world);
     let mut task = people_member(b"input", 10);
     task.inputs = Box::new([CHAT]);
@@ -647,7 +656,7 @@ fn a_partys_batch_beyond_the_project_ceiling_says_nobody_could_accept() {
 fn a_partys_batch_no_role_may_accept_says_nobody() {
     let (configuration, limits) = jig_core_world::stories::offers::no_acceptor_fixture(322);
     let mut world = World::new(Setup { seed: 322, configuration: Some(configuration), limits, ..Setup::default() });
-    world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(people::Event::Roles {
+    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
     })));
@@ -722,12 +731,14 @@ fn deleting_a_project_cleans_accepted_party_batches_and_amendments() {
         configuration.core.grants =
             Box::new([people::ActGrant { connector: CONNECTOR, may: Box::new([people::ActKind::RemoveProject]) }]);
         world.restart_with(configuration);
-        world.send(jig_test_domain::Event::Core(jig_core_world::fixtures::deployment_event(
-            CONNECTOR,
-            [71; 16],
-            skein_lib::ReplyTo::new(skein_lib::Token::new(71)),
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Application(
+            jig_core_world::fixtures::deployment_event(
+                CONNECTOR,
+                [71; 16],
+                skein_lib::ReplyTo::new(skein_lib::Token::new(71)),
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::RemoveProject { grace: None },
+            ),
         )));
         super::deletion::finish(&mut world);
         assert!(!world.store.rows.values().any(|row| matches!(row,
@@ -843,7 +854,7 @@ fn a_proposal_beyond_the_project_ceiling_is_refused_naming_nobody() {
 fn a_proposed_batch_is_refused_while_nobody_holds_its_escalations() {
     let (configuration, limits) = no_holder_fixture(336);
     let mut world = World::new(Setup { seed: 336, configuration: Some(configuration), limits, ..Setup::default() });
-    world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(people::Event::Roles {
+    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
     })));

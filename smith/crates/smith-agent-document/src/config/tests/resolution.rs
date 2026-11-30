@@ -1,5 +1,6 @@
 use super::{ConfigurationRefusal, Decoded, decode, shaped_document};
 use skein_llm_connection::Transport;
+use skein_tls_kit::pki::ROOT;
 use std::net::SocketAddr;
 
 fn mixed_endpoints() -> Decoded {
@@ -20,8 +21,7 @@ fn fixture_address(address: &str) -> Result<SocketAddr, ConfigurationRefusal> {
 
 #[test]
 fn supplied_trust_is_used_only_for_tls_endpoints() {
-    let root = include_bytes!("../../../../../tests/protocol-llm/fixtures/root.der");
-    let (fixture, _) = skein_tls::Config::from_der(&[root.as_slice().into()], &[b"fixture"]).expect("fixture trust");
+    let (fixture, _) = skein_tls::Config::from_der(&[ROOT.into()], &[b"fixture"]).expect("fixture trust");
     let configured =
         mixed_endpoints().resolve_with(fixture_address, Some(&fixture), |_| None).expect("resolve both endpoints");
     let [tls, plaintext] = configured.service.llm_endpoints.destinations().as_slice() else {

@@ -197,8 +197,8 @@ impl Engine {
                 };
                 self.event(Event::Secrets(answer));
             }
-            Request::Core(event) => {
-                if let core::Event::Act { carrying: Some(core::Carrying::Key(carried)), .. } = &*event {
+            Request::Party(event) => {
+                if let core::engine::party::In::Act { carrying: Some(core::Carrying::Key(carried)), .. } = &*event {
                     assert_eq!(
                         skein_lib::sha256::digest(
                             self.carried.get(&carried.number).expect("account key kept before core input").expose()
@@ -207,7 +207,7 @@ impl Engine {
                     );
                     self.account_keys.push(*carried);
                 }
-                self.apply(root::Event::Core(*event));
+                self.apply(root::Event::Engine(core::engine::In::Party(*event)));
             }
             Request::Application(request) => {
                 match jig_test_service::family::to_root(
@@ -280,25 +280,26 @@ impl Engine {
         None
     }
     fn apply(&mut self, mut event: root::Event) {
-        if let root::Event::Core(core::Event::Delivered { watcher }) = &event {
+        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })) = &event {
             *self.taken.entry(*watcher).or_default() += 1;
         }
         self.rules.domain(&event).expect("no authentication secret in a root input");
-        let to = if let root::Event::Core(
-            core::Event::SignIn { reply_to, .. }
-            | core::Event::People(jig_domain_people::Event::SignOut { reply_to, .. }),
-        )
+        let to = if let root::Event::Engine(core::engine::In::Party(
+            core::engine::party::In::SignIn { reply_to, .. } | core::engine::party::In::SignOut { reply_to, .. },
+        ))
         | root::Event::Application { reply_to, .. } = &mut event
         {
             Some(reply_to)
-        } else if let root::Event::Core(core::Event::Act { act, .. }) = &mut event
+        } else if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act { act, .. })) =
+            &mut event
             && let jig_domain_contract::ops::Actor::Party { reply, .. } = &mut act.by
         {
             Some(reply)
         } else if let root::Event::ReadApplication { reply, .. }
-        | root::Event::Core(core::Event::Read {
-            reader: core::reads::Reader::Party { reply, .. }, ..
-        }) = &mut event
+        | root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+            reader: core::reads::Reader::Party { reply, .. },
+            ..
+        })) = &mut event
         {
             Some(reply)
         } else {
@@ -311,7 +312,7 @@ impl Engine {
         }
         let watcher = if let root::Event::WatchApplication { watcher, .. } = &event {
             Some(*watcher)
-        } else if let root::Event::Core(event) = &event {
+        } else if let root::Event::Engine(core::engine::In::Party(event)) = &event {
             watcher(event)
         } else {
             None
@@ -323,7 +324,7 @@ impl Engine {
         }
         if matches!(
             &event,
-            root::Event::Core(core::Event::Act { act, carrying: None, .. })
+            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act { act, carrying: None, .. }))
                 if !act.compound && matches!(act.ops.as_slice(), [jig_domain_contract::ops::Op::AccountSignIn { .. }])
         ) && let Some(burst) = &mut self.account_sign_in_burst
         {
@@ -364,8 +365,8 @@ impl Engine {
                     let record = Some(jig_client_test_protocol_wire::codec::read_answer(&answer));
                     self.event(Event::Application(clients::FromApplication::Read { reply, family: number, record }));
                 }
-                root::Delivery::Core(held) => {
-                    if let core::Held::Delivery { watcher, .. } = &held {
+                root::Delivery::Party(held) => {
+                    if let core::engine::party::Out::Delivery { watcher, .. } = &held {
                         *self.offered.entry(*watcher).or_default() += 1;
                     }
                     if let Some(event) = held_event(held) {
@@ -374,6 +375,7 @@ impl Engine {
                 }
                 root::Delivery::Link { .. }
                 | root::Delivery::ProjectMade { .. }
+                | root::Delivery::EngineApplication(_)
                 | root::Delivery::Host { .. }
                 | root::Delivery::CallBusy { .. }
                 | root::Delivery::Projection { .. }
@@ -381,6 +383,7 @@ impl Engine {
                 | root::Delivery::CallAnswer { .. }
                 | root::Delivery::AssignedJob { .. }
                 | root::Delivery::Assigned { .. }
+                | root::Delivery::Assemble(_)
                 | root::Delivery::Hosting(_)
                 | root::Delivery::System { .. }
                 | root::Delivery::LostRead { .. }
@@ -392,7 +395,7 @@ impl Engine {
             }
         }
         for now in immediate {
-            if let core::Now::WatchRefused { watcher: owner, .. } = &now {
+            if let core::engine::party::Out::WatchRefused { watcher: owner, .. } = &now {
                 refused |= Some(*owner) == watcher;
             }
             if let Some(event) = now_event(now) {
@@ -434,43 +437,10 @@ impl Engine {
 pub use jig_client_kit::joint::engine::{held_event, now_event};
 
 #[must_use]
-pub fn watcher(event: &core::Event) -> Option<Token> {
+pub fn watcher(event: &core::engine::party::In) -> Option<Token> {
+    use core::engine::party::In;
     match event {
-        core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } => Some(*watcher),
-        core::Event::MoveRecipes { .. }
-        | core::Event::ProjectCharters(_)
-        | core::Event::SettingsCommit { .. }
-        | core::Event::Settling
-        | core::Event::Stopping
-        | core::Event::Waits { .. }
-        | core::Event::Marked { .. }
-        | core::Event::Read { .. }
-        | core::Event::PublicRead { .. }
-        | core::Event::PublicDurable { .. }
-        | core::Event::Act { .. }
-        | core::Event::ApplicationPart { .. }
-        | core::Event::ProjectionSettled { .. }
-        | core::Event::EffectStart { .. }
-        | core::Event::EffectDeadline
-        | core::Event::SignIn { .. }
-        | core::Event::Unwatch { .. }
-        | core::Event::Delivered { .. }
-        | core::Event::StreamDelivered { .. }
-        | core::Event::RunCall { .. }
-        | core::Event::RunInput { .. }
-        | core::Event::RunText { .. }
-        | core::Event::RunGuides { .. }
-        | core::Event::Tasks(_)
-        | core::Event::StartRecurring { .. }
-        | core::Event::ConnectorRepair { .. }
-        | core::Event::PersonTask { .. }
-        | core::Event::Period { .. }
-        | core::Event::People(_)
-        | core::Event::Fleet(_)
-        | core::Event::NamedAnswer { .. }
-        | core::Event::SubscribeTopic { .. }
-        | core::Event::Account(_)
-        | core::Event::View(_)
-        | core::Event::Notes(_) => None,
+        In::Watch { watcher, .. } | In::WatchRun { watcher, .. } => Some(*watcher),
+        _ => None,
     }
 }

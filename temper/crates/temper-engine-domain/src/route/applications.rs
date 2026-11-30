@@ -40,7 +40,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             people::ApplicationScope::Project(into.project)
         }
         Application::OpenChange(call) => people::ApplicationScope::Project(call.project),
-        Application::LandOffer(call) => people::ApplicationScope::Project(call.project),
+        Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::SetDraft(call)) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::Adopt(_)) => scope,
@@ -75,7 +75,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         }
         Application::Checkpoint
         | Application::OpenChange(_)
-        | Application::LandOffer(_)
+        | Application::AcceptOffer(_)
         | Application::StartWork(_)
         | Application::MoveWork { .. }
         | Application::Tier(_)
@@ -96,7 +96,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     }
     domain.application_carried = carried;
     domain.application = Some((owner, request));
-    domain.work.push(Work::Core(core::Event::Act {
+    domain.work.push(Work::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
             scope,
@@ -104,7 +104,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         )),
         carrying: Some(core::Carrying::Application { owner, carried }),
         models: Box::new([]),
-    }));
+    })));
 }
 
 #[expect(
@@ -134,7 +134,7 @@ pub(super) fn admitted(
         Application::OpenChange(call) => {
             super::opened::admitted(domain, env, decision, request, token, retention, person, call);
         }
-        Application::LandOffer(call) => {
+        Application::AcceptOffer(call) => {
             super::land_offer::admitted(
                 domain,
                 env,
@@ -304,7 +304,10 @@ pub(super) fn part(
     repository: skein_forge::api::Repository,
 ) {
     match forge_route::adopt_repository_part(adoption, repository, domain.config.forge_connector) {
-        Some(ops) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ops: Box::new(ops) })),
+        Some(intent) => super::forge_up(
+            domain,
+            jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part { request, intent }),
+        ),
         None => domain.work.push(Work::Forge(forge::Event::ApplicationAnswered {
             request,
             outcome: people::Outcome::refused(people::Refusal::Unknown),

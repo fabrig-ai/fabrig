@@ -674,6 +674,10 @@ fn fixture_root(
         }
         let mut engine_limits = engine_limits();
         engine_limits.tasks.charters = 2;
+        if spend.is_some() {
+            // The funding story now explicitly closes both chats to release their budgets.
+            engine_limits.people.requests += 2;
+        }
         if goal_choice {
             engine_limits.tasks.tasks = 3;
             engine_limits.tasks.project_tasks = 3;

@@ -197,7 +197,12 @@ A contract allows any of four forms (domain/run.md, 7.1):
 - **a failure:** the most bytes of its reason, and its required fields.
 
 A required field is a name and the most bytes of its value. Names of
-labels, kinds and fields are the host's, compared byte for byte.
+labels, kinds and fields are the host's, compared byte for byte. A
+field may be marked **optional**: the agent may leave it out, and the
+result or delivery then carries no field of that name; given, it is
+judged as a required one's value is. A charter written before fields
+could be optional reads each as required. temper's chat delivers with an
+optional `way` (temper's `temper/docs/design/domain/copies/offers.md`, 2).
 
 ## 3. The result
 

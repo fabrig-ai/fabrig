@@ -216,11 +216,13 @@ each stage a `#[cfg(test)]` module of the crate's root, in one change beside sec
 
 ### 4.4 Data and paths
 
-- **The records' owner stays** `jig-protocol-store`: its `schema/`, the owner set that embeds the
-  schemas, `jig/tests/codec-families.rs`' entries and the store codecs world's reads of them stay
-  with the owner (`tools/crates/design.md`, 3.2). Codec tests build fixed-rule values from embedded
-  schema texts or build generated records by their public fields; the store and test connector
-  keep no family golden directories
+- **The records' owner stays** `jig-protocol-store`, with the owner set that names each family's
+  current text. The texts are the codec crates', each in its `schema/` beside the records generated
+  from it; the maps files are the crates' that hold the translations, `jig-protocol-store-records`'
+  `schema/` and the store's own `schema/openings.maps`. Each crate's drift test checks the files
+  it generates (`jig/docs/design/protocol/components.md`, 1; `tools/crates/design.md`, 3.2).
+  Codec tests build fixed-rule values from exported schema texts or build generated records by
+  their public fields; the store and test connector keep no family golden directories
   (skein's `data/codec/golden.md`, 1).
 - **The component's test fixtures by path,** `src/tests/fixtures/*.schema` and
   `src/tests/golden/history-record.bin`, stay with the tests that read them, the component's.

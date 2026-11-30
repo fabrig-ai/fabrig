@@ -25,12 +25,23 @@ const ONCE: usize = 1;
 
 #[test]
 fn admitted_work_is_taken_at_the_watermark() {
-    let mut driver = admission_support::chat(9401);
+    let mut driver = admission_support::report(9401);
     let (task, attempt) = run(&driver);
     driver.fill_to_watermark();
     let returned = driver.returned;
     for event in [
-        root::Event::Text { task, attempt, turn: TURN, offset: 0, text: BODY.into() },
+        jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                retry: 0,
+                kind: jig_domain_link::LiveKind::Text,
+                turn: TURN,
+                offset: 0,
+                bytes: BODY.into(),
+            },
+        ),
         turn(task, attempt),
         answer(task, attempt),
         root::Event::Link {
@@ -66,7 +77,7 @@ fn admitted_work_is_taken_at_the_watermark() {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::Result { task: named, words, .. }))
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Result { task: named, words, .. }))
         if *named == task && words.as_ref() == RESULT))
             .count(),
         ONCE
@@ -95,7 +106,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
     driver.manual = true;
     driver.commits.clear();
     driver.released.clear();
-    driver.offer(root::Event::Core(core::Event::run_act(
+    driver.offer(root::Event::CoreForTest(core::Event::run_act(
         core::CallKey { task: source, attempt, completion: 1, position: 0 },
         skein_lib::ReplyTo::new(Token::new(990)),
         1,
@@ -117,7 +128,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::NeedArrived {
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::NeedArrived {
             party: 1, project: 1, task: named, needs: 1,
         })) if *named == task))
             .count(),
@@ -130,7 +141,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
             .iter()
             .filter(|request| matches!(
                 request,
-                root::Request::Deliver(root::Delivery::Core(core::Held::NeedArrived { .. }))
+                root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::NeedArrived { .. }))
             ))
             .count(),
         ONCE
@@ -235,7 +246,7 @@ fn watched_owner(seed: u64) -> World {
         window: core::documents::Window { rows: driver.env().limits.core.documents.rows, after: None },
     });
     driver.drain();
-    driver.offer(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
+    driver.offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     driver.drain();
     driver
 }

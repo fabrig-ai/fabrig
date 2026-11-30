@@ -34,7 +34,8 @@ more than one world needs them (skein/docs/foundation/testing-strategy.md, secti
 - **what several worlds drive,** each a kit under `jig/testing`: the test
   connector's paths and kinds (`jig-test-connector-kit`), the core's driver,
   peers and referee (`jig-core-kit`), the client's harness, fronts and shared
-  stories (`jig-client-kit`), the engine clients' peer
+  stories (`jig-client-kit`), the client wire's fixed-rule values
+  (`jig-client-test-values`), the engine clients' peer
   (`jig-engine-clients-kit`), the protocol client (`jig-client-protocol-kit`),
   the accounts' fixtures (`jig-protocol-accounts-kit`), the channel's
   (`jig-channel-kit`), the people's referee (`jig-people-kit`) and the tasks'
@@ -334,10 +335,10 @@ application's adapter names a task as jig's does.
   shared check finds it (`skein/docs/design/testing/inspection.md`, 4.1).
   A task's grace, and the authority's deadline that will hold an idle
   task, are a wake and a bound of each of its waits.
-- **A timer the core withholds bounds nothing.** From `Event::Settling`
-  the core fires no `Timer::Tasks`, and from `Event::Stopping` none of
-  the timers `vocabulary::waits` names: a backoff or a wake that passes
-  stays due for the next start to decide afresh
+- **A timer the core withholds bounds nothing.** From `application::In::Settling`
+  the core fires no `Timer::Tasks`, and from `application::In::Stopping`
+  none of the timers `vocabulary::waits` names: a backoff or a wake that
+  passes stays due for the next start to decide afresh
   (`engine/restart.md`, *Settling before the stop*). `core` asks the core
   which timers it withholds, by the rule its routing fires them by, never
   a copy of it. While a timer is withheld, each wait and each queue's

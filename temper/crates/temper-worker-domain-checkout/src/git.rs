@@ -168,6 +168,8 @@ pub enum Op {
         branch: Box<[u8]>,
         expected: Option<Commit>,
         rewind: bool,
+        /// The projected head may need blobs from its worker-owned origin.
+        lazy_blobs: bool,
         identity: u32,
         account: Option<u64>,
     },
@@ -271,63 +273,36 @@ pub enum Want {
 #[expect(clippy::large_enum_variant, reason = "diagnostics stay inline with a fixed byte capacity")]
 pub enum Done {
     /// A snapshot's second parent is no longer reached by the remote. Nothing staged.
-    ParentUnreachable {
-        head: Commit,
-        merging: Option<Commit>,
-        parent: Commit,
-    },
+    ParentUnreachable { head: Commit, merging: Option<Commit>, parent: Commit },
     /// A bounded results file, removed after reading; one extra byte marks oversize.
-    Results {
-        bytes: Option<Box<[u8]>>,
-    },
-    /// The first relevant path, if any. A plan refusal names that entry and its reason.
-    Paths {
-        files: Box<[Box<[u8]>]>,
-        goal_plan: Option<crate::goal_plan::Why>,
-    },
+    Results { bytes: Option<Box<[u8]>> },
+    /// Complete changed-path list, bounded by the path limits, and any goal plan refusal.
+    Paths { files: Box<[Box<[u8]>]>, goal_plan: Option<crate::goal_plan::Why> },
     /// The directory holds the requested remote.
-    Looked {
-        holds: bool,
-    },
+    Looked { holds: bool },
     /// The standalone local ancestry query.
-    IsAncestor {
-        contains: bool,
-    },
+    IsAncestor { contains: bool },
     /// Raw message bytes, or none if the invocation's stdout exceeded its cap.
-    Message {
-        message: Option<Box<[u8]>>,
-    },
+    Message { message: Option<Box<[u8]>> },
     /// The local upstream contribution query.
-    Brings {
-        brings: bool,
-    },
+    Brings { brings: bool },
     /// Merge has no unresolved paths; the next explicit merge commit still
     /// records both parents. No commit was made by the merge operation.
     Merged,
     /// Merge left conflicts, or a merge commit refused remaining markers.
     /// Paths are bounded by the checkout's conflict/path limits; cut records
     /// a retained prefix rather than the whole listing.
-    Conflicted {
-        files: Box<[Box<[u8]>]>,
-        cut: bool,
-    },
+    Conflicted { files: Box<[Box<[u8]>]>, cut: bool },
     /// `Make`, `Store`, `Clone`, `Create`, `CheckOut`, `Push`: done as asked.
     Succeeded,
     /// `Fetch`, `Counts`: what was asked for is at `commit`, now in the repository.
-    Fetched {
-        commit: Commit,
-    },
+    Fetched { commit: Commit },
     /// `Replay`: the new detached head, ready for a leased push.
-    Replayed {
-        commit: Commit,
-    },
-    FinishHook {
-        finish: crate::FinishHook,
-    },
+    Replayed { commit: Commit },
+    /// `FinishHook`: relation and the deliver entry's object id in the checked tree.
+    FinishHook { finish: crate::FinishHook, hook: Option<Box<[u8]>> },
     /// `Commit`: the tree is committed as `commit`.
-    Committed {
-        commit: Commit,
-    },
+    Committed { commit: Commit },
     /// `Commit`: the tree is its parent's, and nothing was committed.
     Unchanged,
     /// `Create`: the branch exists already, and was left where it is.
@@ -336,14 +311,9 @@ pub enum Done {
     /// not be a fast-forward; nothing was pushed.
     Rejected,
     /// The operation did not do what it was asked.
-    Failed {
-        fault: Fault,
-    },
+    Failed { fault: Fault },
     /// Failed, with the bounded tail of git output supplied by io.
-    FailedWithOutput {
-        fault: Fault,
-        diagnostic: PushDiagnostic,
-    },
+    FailedWithOutput { fault: Fault, diagnostic: PushDiagnostic },
 }
 
 impl Done {

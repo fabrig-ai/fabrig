@@ -2,7 +2,10 @@
 use crate::{Domain, Work};
 use alloc::boxed::Box;
 use jig_domain_contract::effects;
-use jig_domain_core as core;
+use jig_domain_core::{
+    self as core,
+    engine::{In, host::Hosting},
+};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Queue, ReplyTo, Token};
@@ -33,16 +36,16 @@ pub(super) fn described(
     }
     match resources {
         Some(resources) => {
-            work.push(Work::Core(core::Event::SubscribeTopic {
+            work.push(Work::Engine(In::Hosting(Hosting::Subscribe {
                 to,
                 key,
                 connector: number,
                 topic: u64::from(topic),
                 resources,
-            }));
+            })));
         }
         None => {
-            work.push(Work::Core(core::Event::NamedAnswer {
+            work.push(Work::Engine(In::Hosting(Hosting::Decided {
                 to,
                 key,
                 part: core::CallPart::SubscriptionRefused(tasks::Problem {
@@ -52,7 +55,7 @@ pub(super) fn described(
                     recipe: None,
                     capacity: None,
                 }),
-            }));
+            })));
         }
     }
 }

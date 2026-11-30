@@ -35,7 +35,12 @@ pub(super) fn key(key: tasks::Key) -> root::Key {
 pub(super) fn finish(world: &mut World) -> tasks::TaskRecord {
     let task = world.task();
     world.turn(1, 1, None, b"retained reply");
-    jig_core_world::fixtures::finish_chat(world, 1, b"retained result");
+    crate::parking::finish_and_close(
+        world,
+        1,
+        b"retained result",
+        120 + u8::try_from(task).expect("fixture tasks fit a key"),
+    );
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(record))) =
         &world.store.rows[&key(tasks::Key::Ended(task))]
     else {
@@ -264,7 +269,15 @@ fn live_names_defer_whole_tasks_and_a_read_forgotten_owner_goes_whole_afterwards
         pass(&mut w);
         assert!(has(&w, record.number), "live work keeps full owner");
         assert!(places(&mut w, record.number), "live work keeps turns too");
-        let dependent = finish(&mut w);
+        let number = w.task();
+        w.turn(1, 1, None, b"retained reply");
+        jig_core_world::fixtures::finish_chat(&mut w, 1, b"retained result");
+        let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(dependent))) =
+            w.store.rows[&key(tasks::Key::Ended(number))].clone()
+        else {
+            panic!("ended dependent report")
+        };
+        let dependent = *dependent;
         read(&mut w, &dependent);
         at(&mut w, &record, 32);
         pass(&mut w);
@@ -297,7 +310,14 @@ fn a_live_requester_defers_its_ended_delegate_record() {
     at(&mut w, &record, 31);
     pass(&mut w);
     assert!(has(&w, task), "live requester defers record");
-    let requester = finish(&mut w);
+    let requester_task = w.task();
+    w.turn(1, 1, None, b"retained reply");
+    crate::parking::finish_and_close(&mut w, 1, b"retained result", 59);
+    let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(requester))) =
+        w.store.rows[&key(tasks::Key::Ended(requester_task))].clone()
+    else {
+        panic!("ended requester")
+    };
     read(&mut w, &requester);
     at(&mut w, &record, 32);
     pass(&mut w);
@@ -446,13 +466,13 @@ fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
     assert!(has(&w, recent.number), "the second task still has its full record");
     let before = w.commits.len();
     w.send_all(vec![
-        root::Event::Core(jig_core_world::fixtures::deployment_event(
+        root::Event::Engine(jig_domain_core::engine::In::Application(jig_core_world::fixtures::deployment_event(
             1,
             [72; 16],
             skein_lib::ReplyTo::new(skein_lib::Token::new(72)),
             jig_domain_contract::requests::ApplicationScope::Project(1),
             jig_domain_contract::ops::Op::RemoveProject { grace: None },
-        )),
+        ))),
         root::Event::Timer(core::Timer::Retention),
     ]);
     assert!(matches!(w.act_answers.last(), Some((_, people::Outcome::ProjectRemoved { project: 1 }))));

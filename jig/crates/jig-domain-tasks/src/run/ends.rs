@@ -1,6 +1,6 @@
 //! One rule for delegates, dependencies and ending authority (domain/tasks/lifecycle.md, 7, and domain/tasks/lifecycle-endings.md, 1–2 and domain/tasks/changes.md).
 use crate::domain::{Domain, record};
-use crate::{Active, End, EndedBy, Executor, Phase, TaskResult, Was};
+use crate::{Active, End, EndedBy, Executor, Flags, Phase, TaskResult, Was};
 use alloc::boxed::Box;
 
 /// Whether an active task may go on, and why not (domain/tasks/lifecycle-endings.md, 1).
@@ -10,7 +10,7 @@ pub(crate) struct Kept {
     pub(crate) dependencies: bool,
     /// Its own unanswered question to its requester, oldest first.
     pub(crate) question: Option<u64>,
-    ended_by: EndedBy,
+    flags: Flags,
     /// Its immutable spec requires a requester question it has not sent.
     pub(crate) owes: bool,
     /// An active agent has live delegates, so its ended run cannot hear a refusal (5.6).
@@ -37,7 +37,7 @@ impl Domain {
 pub(crate) fn kept(domain: &Domain, task: u64) -> Kept {
     match record(domain, task) {
         Some(row) => for_record(row),
-        None => pending(&[], EndedBy::Result),
+        None => pending(&[], Flags::PLAIN),
     }
 }
 
@@ -45,7 +45,7 @@ pub(crate) fn kept(domain: &Domain, task: u64) -> Kept {
 pub(crate) fn for_record(row: &crate::TaskRecord) -> Kept {
     match row.phase {
         Phase::Active(_) | Phase::Held { was: Was::Active(_), .. } => {
-            let mut kept = pending(&row.waiting_on, row.flags.ended_by)
+            let mut kept = pending(&row.waiting_on, row.flags)
                 .with_question(own_question(row))
                 .with_owing(row.spec.asks && !row.asked_requester);
             kept.agent_delegates = match row.executor {
@@ -57,13 +57,13 @@ pub(crate) fn for_record(row: &crate::TaskRecord) -> Kept {
         Phase::Waiting
         | Phase::Closing(_)
         | Phase::Held { was: Was::Waiting | Was::Closing(_), .. }
-        | Phase::Ended(_) => pending(&[], EndedBy::Result),
+        | Phase::Ended(_) => pending(&[], Flags::PLAIN),
     }
 }
 
 /// The same facts for a compound request's projected dependency list.
-pub(crate) fn pending(dependencies: &[u64], ended_by: EndedBy) -> Kept {
-    Kept { dependencies: !dependencies.is_empty(), question: None, ended_by, owes: false, agent_delegates: false }
+pub(crate) fn pending(dependencies: &[u64], flags: Flags) -> Kept {
+    Kept { dependencies: !dependencies.is_empty(), question: None, flags, owes: false, agent_delegates: false }
 }
 
 /// The oldest unanswered question addressed to this task's requester (domain/tasks/lifecycle-endings.md, 1).
@@ -135,13 +135,13 @@ impl Kept {
         }
     }
 
-    /// Open discards a run's raw finish before judgment; its run parks (domain/tasks/lifecycle-endings.md, 2).
+    /// Open tasks and Finite conversations park a raw finish (domain/hosts/charters.md, 4).
     pub(crate) fn discards(self, end: &End) -> bool {
-        self.open() && finished(end)
+        (self.open() || self.flags.result_conversation()) && finished(end)
     }
 
     pub(crate) fn open(self) -> bool {
-        match self.ended_by {
+        match self.flags.ended_by {
             EndedBy::Requester | EndedBy::Standing => true,
             EndedBy::Result | EndedBy::Closer(_) => false,
         }
@@ -149,7 +149,7 @@ impl Kept {
 
     /// The closer, not a run's judged finish, ends its task (domain/tasks/lifecycle-endings.md, 3).
     pub(crate) fn parks_for_closer(self, end: &End) -> bool {
-        match self.ended_by {
+        match self.flags.ended_by {
             EndedBy::Closer(_) => finished(end),
             EndedBy::Result | EndedBy::Requester | EndedBy::Standing => false,
         }

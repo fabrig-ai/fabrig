@@ -1,6 +1,7 @@
 //! The set enters whole and is kept by the project and its live agents
 //! (jig/docs/design/domain/engine/project-charters.md, 2–4 and 6).
 use super::*;
+use crate::engine::application;
 
 pub(super) mod binding;
 
@@ -41,7 +42,11 @@ pub(super) fn kept_key(revision: u64) -> Key {
 }
 
 fn send(core: &mut Core, limits: &Limits, set: ProjectCharters) -> Queue<Request> {
-    step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, Event::ProjectCharters(set))
+    step(
+        core,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
+        Event::Application(application::In::Charters(set)),
+    )
 }
 
 fn saved(out: &Queue<Request>, set: &ProjectCharters) -> bool {
@@ -102,7 +107,9 @@ fn project_charter_sets_are_taken_or_refused_whole() {
         let expected = (input.project, input.revision, fault);
         let mut out = send(&mut core, &limits, input);
         let Some(Request::Now(now)) = out.pop() else { panic!("expected refusal for {expected:?}: {out:?}") };
-        let Now::ProjectChartersRefused { project, revision, fault } = *now else { panic!("refusal") };
+        let Now::Application(application::Out::ChartersRefused { project, revision, fault }) = *now else {
+            panic!("refusal")
+        };
         assert_eq!((project, revision, fault), expected);
         assert!(out.is_empty(), "a refusal writes nothing");
         assert_eq!(core.project_charters(PROJECT), 1);
@@ -138,7 +145,9 @@ fn composed_charters_share_the_sets_count_and_words_bounds() {
     ] {
         let mut out = send(&mut core, &limits, input);
         let Some(Request::Now(now)) = out.pop() else { panic!("expected composed charter refusal: {out:?}") };
-        let Now::ProjectChartersRefused { project, revision, fault: found } = *now else { panic!("{now:?}") };
+        let Now::Application(application::Out::ChartersRefused { project, revision, fault: found }) = *now else {
+            panic!("{now:?}")
+        };
         assert_eq!((project, revision, found), (PROJECT, 2, fault));
         assert!(out.is_empty(), "a refusal writes nothing");
         assert_eq!(core.project_charters(PROJECT), 1);

@@ -474,7 +474,7 @@ fn restart(world: &mut World, seed: u64) {
 }
 
 fn hello_hosting(world: &mut World, task: u64, attempt: u64) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 1,
         channel: Token::new(9),
         hello: Hello {

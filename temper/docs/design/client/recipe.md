@@ -14,7 +14,7 @@ names it. Section 2 is the directory, 3 the format, 4 the chain's hash,
 
 ## 1. In one page
 
-- **A directory per recipe,** `temper/docs/development/qa/setups/NAME/`:
+- **A directory per recipe,** `temper/crates/temper-qa-tool/setups/NAME/`:
   `recipe`, `scripts.json` where it has its own, `files/` where its
   lines read files, `config/` for a deployment's root, and `README.md`
   (section 2).
@@ -48,8 +48,8 @@ names it. Section 2 is the directory, 3 the format, 4 the chain's hash,
 
 - **`NAME`:** 1 to 64 bytes of lowercase ASCII letters, digits and `-`,
   starting with a letter; the directory
-  `temper/docs/development/qa/setups/NAME/`, under `docs/` as the
-  journeys' are, so that a recipe lands as documentation.
+  `temper/crates/temper-qa-tool/setups/NAME/`, owned by temper-qa-tool
+  (`../testing/qa/kinds.md`, 7).
 - **`recipe`:** section 3's text, at most 64 KiB.
 - **`scripts.json`,** where it has its own: the fake model's scripts it
   adds to its parents', in the box's `--scripts` form
@@ -189,7 +189,7 @@ temper-client-journeys recipe walk NAME --bin DIR [--bundle DIR] --scratch DIR [
 - **The chain read first:** a refusal of section 3 comes before
   anything starts, naming the recipe and its line.
 - **`--setups DIR`:** the recipes' directory; by default
-  `temper/docs/development/qa/setups` under the working directory, as a
+  `temper/crates/temper-qa-tool/setups` under the working directory, as a
   run from the repository's root finds it.
 - **`--from ANCESTOR`:** NAME or one of its ancestors, whose copy the
   scratch directory's box holds, restored there by the place

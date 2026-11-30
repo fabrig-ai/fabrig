@@ -33,6 +33,7 @@ pub(super) struct Driver {
     parked: Option<Park>,
     wake: Option<u64>,
     resumed: Option<(u64, usize)>,
+    chat_finish: Option<u64>,
 }
 
 type Rows = BTreeMap<root::Key, root::Record>;
@@ -151,6 +152,19 @@ impl Driver {
                 }
                 Some(Observed::Completion { task, attempt: *attempt, cumulative: turn.spent })
             }
+            Frame::Finished { attempt, result } => {
+                use smith_charter::Record;
+                if self.runs.get(attempt) == Some(&CHAT) {
+                    let result =
+                        smith_charter::RunResult::decode(&smith_charter::CEILINGS, &mut skein_lib::Reader::new(result))
+                            .map_err(|why| format!("chat finish result: {why:?}"))?;
+                    if result.form != smith_charter::Form::Report || result.text.as_ref() != fixtures::ANSWER {
+                        return Err(format!("unexpected chat finish: {result:?}"));
+                    }
+                    self.chat_finish = Some(*attempt);
+                }
+                None
+            }
             Frame::Parked { attempt } => {
                 let task = *self.runs.get(attempt).ok_or("parked agent has no Start")?;
                 if Some(task) == self.child {
@@ -175,7 +189,7 @@ impl Driver {
     }
 
     pub(super) fn reached(&self, procs: &[Proc], rows: &Rows) -> Result<bool, String> {
-        if self.child.is_none() && finished(rows, CHAT, None, fixtures::ANSWER) {
+        if self.child.is_none() && chat_parked(rows, self.chat_finish) {
             let answers: Vec<_> = observations(procs)?
                 .iter()
                 .flat_map(|seen| match seen {
@@ -192,7 +206,7 @@ impl Driver {
         }
         let Some((attempt, before_resume)) = self.resumed else { return Ok(false) };
         let park = self.parked.ok_or("resumption without a park")?;
-        if !finished(rows, park.task, Some(attempt), CHILD_RESULT) || !finished(rows, CHAT, None, fixtures::ANSWER) {
+        if !finished(rows, park.task, Some(attempt), CHILD_RESULT) || !chat_parked(rows, self.chat_finish) {
             return Ok(false);
         }
         let mut cells = self.ledger.entries().iter().filter(|entry| entry.kind.family == cells::FAMILY);
@@ -241,6 +255,16 @@ pub(super) fn observations(procs: &[Proc]) -> Result<&[Observation], String> {
             _ => None,
         })
         .ok_or_else(|| String::from("park story's provider"))
+}
+
+// The accepted report ends the attempt, not the conversation.
+fn chat_parked(rows: &Rows, finish: Option<u64>) -> bool {
+    let Some(attempt) = finish else { return false };
+    matches!(rows.get(&root::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(CHAT)))),
+        Some(root::Record::Core(core::Record::Tasks(Stored::Live(chat))))
+        if chat.phase == Phase::Active(Active::Idle) && chat.attempt == attempt && chat.last_answer == Some(attempt))
+        && matches!(rows.get(&root::Key::Core(core::Key::Core(core::CoreKey::Terminal { task: CHAT, attempt }))),
+            Some(root::Record::Core(core::Record::Core(CoreRecord::Terminal(terminal)))) if terminal.end == End::Parked)
 }
 
 fn finished(rows: &Rows, task: u64, attempt: Option<u64>, report: &[u8]) -> bool {

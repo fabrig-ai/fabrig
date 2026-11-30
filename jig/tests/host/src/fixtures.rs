@@ -44,7 +44,7 @@ pub fn finished(owner: Token, finish: Finish) -> Event {
 }
 #[must_use]
 pub fn deliver(title: Box<[u8]>) -> Ask {
-    Ask::Deliver { title, body: Box::new([]) }
+    Ask::Deliver { title, body: Box::new([]), context: None }
 }
 #[must_use]
 pub fn relay(input: Box<[u8]>) -> Ask {

@@ -96,7 +96,11 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
                         kind,
                         fields: required
                             .iter()
-                            .map(|name| smith_domain::run::outcome::FieldRule { name: name.clone(), max: 1024 })
+                            .map(|name| smith_domain::run::outcome::FieldRule {
+                                optional: false,
+                                name: name.clone(),
+                                max: 1024,
+                            })
                             .collect(),
                     })
                     .collect()
@@ -138,8 +142,16 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
             change: Some(ChangeSpec {
                 checks_must_pass: true,
                 fields: Box::new([
-                    smith_domain::run::outcome::FieldRule { name: b"title".as_slice().into(), max: 1024 },
-                    smith_domain::run::outcome::FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                    smith_domain::run::outcome::FieldRule {
+                        optional: false,
+                        name: b"title".as_slice().into(),
+                        max: 1024,
+                    },
+                    smith_domain::run::outcome::FieldRule {
+                        optional: false,
+                        name: b"body".as_slice().into(),
+                        max: 1024,
+                    },
                 ]),
             }),
             verdicts: Box::new([rule]),

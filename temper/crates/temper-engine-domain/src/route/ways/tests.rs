@@ -2,8 +2,9 @@
 use super::*;
 use crate::tests::resume_fixture;
 use jig_domain_core as core;
-use jig_domain_people as people;
-use skein_lib::{Env, Queue};
+use jig_domain_people::{self as people, TemplateExecutor};
+use skein_lib::{Env, List, Queue, Token};
+use temper_engine_domain_forge::settings;
 
 const PROJECT: u32 = 1;
 const READER: u64 = 1;
@@ -112,7 +113,10 @@ fn start_skips_requester_ended_templates_even_when_lowest_or_configured() {
                 way,
             })),
         }];
-        assert_eq!(start(&domain, PROJECT, &items), expected);
+        assert_eq!(
+            project_ways::start(domain.engine.core(), &domain.forge, domain.config.forge_connector, PROJECT, &items),
+            expected
+        );
     }
 }
 
@@ -645,7 +649,7 @@ fn an_agent_uses_the_first_held_model_or_its_first_fallback() {
         for &model in offer {
             offered.push(core::documents::Offered { model, accounts: List::uncapped() }).unwrap();
         }
-        assert_eq!(agents::select(order, offered.as_slice()), expected, "{order:?}: {offer:?}");
+        assert_eq!(project_ways::select(order, offered.as_slice()), expected, "{order:?}: {offer:?}");
     }
 }
 
@@ -827,7 +831,7 @@ fn draft_first_requires_the_closer_and_close_job_in_both_delegations() {
     limits.tasks.executor_kinds = 5;
     let (mut domain, _) = resume_fixture::root_with_config_and_limits(config, &limits);
     let complete = domain.engine.core().authority.policy(PROJECT).unwrap().clone();
-    assert!(!lacks_delegation(&domain, PROJECT));
+    assert!(!project_ways::lacks_delegation(domain.engine.core(), PROJECT));
     for missing in [Executor::Procedure(6), Executor::Job(4)] {
         for ceiling in [true, false] {
             let mut policy = complete.clone();
@@ -847,7 +851,7 @@ fn draft_first_requires_the_closer_and_close_job_in_both_delegations() {
                 authority::Event::Policy { project: PROJECT, policy },
                 &mut out,
             );
-            assert!(lacks_delegation(&domain, PROJECT), "{missing:?}, ceiling {ceiling}");
+            assert!(project_ways::lacks_delegation(domain.engine.core(), PROJECT), "{missing:?}, ceiling {ceiling}");
         }
     }
 }

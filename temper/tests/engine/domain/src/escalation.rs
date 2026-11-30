@@ -842,7 +842,7 @@ impl World {
                     self.queue(
                         engine::Event::Party(engine::PartyInput::Act {
                             act: Box::new({
-                                let intent = crate::walking::chat(1, QUESTION);
+                                let intent = walking::as_report(walking::chat(1, QUESTION));
                                 jig_domain_contract::ops::Act {
                                     by: jig_domain_contract::ops::Actor::Party {
                                         reply: ReplyTo::new(Token::new(103)),
@@ -968,7 +968,6 @@ impl World {
             | Delivery::PartBusy { .. }
             | Delivery::TurnBusy { .. } => panic!("unexpected escalation delivery {delivery:?}"),
             Delivery::Resume(_)
-            | Delivery::Fleet(_)
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::MoveStanding { .. }
@@ -978,7 +977,6 @@ impl World {
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Hosting(_)
             | Delivery::Load { .. } => panic!("internal root callback leaked to world"),
             Delivery::Host(_) => panic!("escalation world sent no calls"),

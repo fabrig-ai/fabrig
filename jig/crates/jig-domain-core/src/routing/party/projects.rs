@@ -1,5 +1,6 @@
 //! One project decision includes its roster, policy, first period and answer
 //! (domain/people/acts.md, 1–3; domain/model.md, 6.1; client/domain/contract/requests.md, 2).
+use crate::engine::application;
 use crate::{
     Core, Event, Limits, Record, Request, Write,
     routing::{
@@ -92,7 +93,9 @@ pub(crate) fn make_project_request(
             })));
             routed.work.push(Work::Event(Event::Tasks(tasks::Event::PeriodNext { project, period: 1, next: None })));
             core.touch_party(maker);
-            routed.out.push(Request::ProjectMade { project });
+            routed
+                .out
+                .push(Request::Held(Box::new(crate::Held::Application(application::Out::ProjectMade { project }))));
             decided(&mut routed.work, request, people::Outcome::ProjectMade { project });
         }
         Err(why) => decided(&mut routed.work, request, people::Outcome::refused(why)),

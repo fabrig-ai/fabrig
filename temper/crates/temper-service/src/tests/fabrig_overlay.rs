@@ -4,14 +4,15 @@ use jig_domain_core::{Charter, settings::overlaid};
 use jig_domain_tasks::{REASON_NAMES, Reasons};
 use temper_charter_set::Set;
 
-#[expect(clippy::disallowed_macros, reason = "embed the five files settings apply reads from the overlay")]
+// The repository step checks that these fixtures match the deployment overlay.
+#[expect(clippy::disallowed_macros, reason = "embed the five package-local charter fixtures")]
 const FABRIG: Set<'static> = Set {
-    common: Some(include_str!("../../../../docs/charters/fabrig/common.md")),
-    goal: Some(include_str!("../../../../docs/charters/fabrig/goal.md")),
+    common: Some(include_str!("fixtures/fabrig_overlay/common.md")),
+    goal: Some(include_str!("fixtures/fabrig_overlay/goal.md")),
     design: None,
-    designer: Some(include_str!("../../../../docs/charters/fabrig/designer.md")),
-    coordinator: Some(include_str!("../../../../docs/charters/fabrig/coordinator.md")),
-    implementer: Some(include_str!("../../../../docs/charters/fabrig/implementer.md")),
+    designer: Some(include_str!("fixtures/fabrig_overlay/designer.md")),
+    coordinator: Some(include_str!("fixtures/fabrig_overlay/coordinator.md")),
+    implementer: Some(include_str!("fixtures/fabrig_overlay/implementer.md")),
 };
 
 fn fabrig_charter(number: u32) -> Charter {

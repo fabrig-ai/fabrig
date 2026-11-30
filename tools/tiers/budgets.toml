@@ -306,8 +306,9 @@ ideal_instructions = 189_800_000_000
 cpu_s = 136
 instructions = 641_400_000_000
 # 886 G is a drafter's raise on the user's standing approval (11-30) over the user's 885 G above, for the watches' focused
-# tests (885.105 G with main at 884.014 G), to be brought down in the later pass.
-accepted_instructions = 886_000_000_000
+# tests (885.105 G with main at 884.014 G), to be brought down in the later pass. 889 G is another, for one door's chat's 23
+# copy scenarios (887.854 G with main at 880.471 G, no saving found that keeps the checks), to be brought down in that pass too.
+accepted_instructions = 889_000_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 

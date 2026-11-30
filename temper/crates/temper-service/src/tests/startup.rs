@@ -791,8 +791,7 @@ fn a_clients_provider_key_and_secret_are_private_files_named_by_path() {
 #[test]
 #[expect(clippy::disallowed_macros, reason = "jig's committed public RSA test key fixture")]
 fn a_2048_bit_provider_key_refuses_checked_start_with_a_valid_client() {
-    const RSA_2048: &[u8] =
-        include_bytes!("../../../../../jig/crates/jig-protocol-config/src/tests/keys/rsa-2048-pkcs8.pem");
+    const RSA_2048: &[u8] = include_bytes!("fixtures/rsa-2048-pkcs8.pem");
     let document = fixtures::with(&fixtures::document(), b"engine.clients", br#"{"provider":{"key":"provider.pem","clients":[{"id":"forgejo","secret":"forgejo.secret","redirect_uri":"http://127.0.0.1:9/callback"}],"addresses":[]}}"#);
     let directories = config::Directories::working();
     let agent = fixtures::startup_agent();

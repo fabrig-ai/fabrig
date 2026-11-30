@@ -499,7 +499,7 @@ impl Component {
                 {
                     let taken = stream.sent(env, self.settings.heartbeat);
                     if let Some(event) = crate::stream::taken(taken) {
-                        out.push(Request::Core(Box::new(event)));
+                        out.push(Request::Party(Box::new(event)));
                     }
                 }
             }
@@ -686,7 +686,7 @@ impl Component {
     }
     pub(super) fn link_sign_in(&mut self, exchange: Token, held: Option<u64>, out: &mut Queue<Request>) {
         self.pending.exchanges.insert(exchange, Waiting::Core { held }).expect("admitted link slot");
-        out.push(Request::Core(Box::new(core::Event::SignIn {
+        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::SignIn {
             until: None,
             reply_to: ReplyTo::new(exchange),
             identity: self.settings.link.as_ref().expect("link enabled").clone(),

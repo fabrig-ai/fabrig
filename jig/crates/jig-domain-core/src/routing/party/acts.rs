@@ -106,6 +106,6 @@ fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Re
 
 fn answer(to: ReplyTo, reply: people::Reply) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(Held::PeopleReply { to, reply })));
+    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply { to, reply }))));
     out
 }

@@ -1,4 +1,8 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
+use crate::engine::application;
+use crate::engine::host::Assemble;
+use crate::engine::host::Hosting;
+use crate::engine::party::{In as PartyIn, Out as PartyOut};
 use crate::host_work::HostWork;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
@@ -50,7 +54,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::
             out.push(forgotten.pop().expect("interrupted fleet output count"));
         }
         core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
-        out.push(Request::Now(Box::new(Now::DropAssignment { task: run.raw() })));
+        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
         let token = core.internal(super::flight::Internal::Acknowledge);
         super::children::append_tasks(
             core,
@@ -74,7 +78,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::
         core.counters.deployment.restart_wait_ms = Some(kept.max(wait.as_millis()));
         core.counters.header = crate::numbers::Header::Dirty;
         core.restart_said = true;
-        out.push(Request::Held(Box::new(Held::Restarting { wait })));
+        out.push(Request::Held(Box::new(Held::Application(application::Out::Restarting { wait }))));
     }
     core.stopping = true;
     crate::start::port::stop(core);
@@ -117,13 +121,13 @@ fn answer(value: Option<Request>) -> Queue<Request> {
     out
 }
 fn party(to: ReplyTo) -> Queue<Request> {
-    answer(Some(Request::Held(Box::new(Held::PeopleReply {
+    answer(Some(Request::Held(Box::new(Held::Party(PartyOut::Reply {
         to,
         reply: people::Reply::Again(people::Again::NotReady),
-    }))))
+    })))))
 }
 fn watch(watcher: Token) -> Queue<Request> {
-    answer(Some(Request::Held(Box::new(Held::WatchEnded { watcher, why: views::End::Stopping }))))
+    answer(Some(Request::Held(Box::new(Held::Party(PartyOut::WatchEnded { watcher, why: views::End::Stopping })))))
 }
 pub(super) fn call(to: ReplyTo) -> Queue<Request> {
     answer(Some(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to })))))
@@ -141,57 +145,73 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         return Ok(event);
     }
     match event {
-        Event::SignIn { reply_to, .. } => Err(party(reply_to)),
-        Event::MoveRecipes { root, .. } => {
-            let mut out = Queue::uncapped();
-            out.push(Request::Now(Box::new(Now::RecipesMoved {
-                root,
-                result: Err(jig_domain_tasks::MoveRefusal::Unknown),
-            })));
-            Err(out)
-        }
-        Event::ProjectCharters(set) => Err(crate::settings::project_sets::refused(
-            set.project,
-            set.revision,
-            crate::ProjectChartersFault::Stopping,
-        )),
+        Event::Party(
+            PartyIn::SignIn { reply_to, .. } | PartyIn::Whose { reply_to, .. } | PartyIn::SignOut { reply_to, .. },
+        ) => Err(party(reply_to)),
+        Event::Application(input) => application_gate(input),
         Event::People(event) => people_gate(event),
-        Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
-        Event::NamedAnswer { to, key, .. } => Err(continued_call(core, to, key)),
-        Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. } => Err(call(to)),
+        Event::Party(PartyIn::Watch { watcher, .. } | PartyIn::WatchRun { watcher, .. }) => Err(watch(watcher)),
+        Event::Hosting(Hosting::Decided { to, key, .. }) => Err(continued_call(core, to, key)),
+        Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. }
+        | Event::Party(PartyIn::Read { reader: crate::reads::Reader::Run { to, .. }, .. })
+        | Event::Hosting(Hosting::Read { reader: crate::reads::Reader::Run { to, .. }, .. }) => Err(call(to)),
         Event::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
         Event::Fleet(event) => Ok(Event::Fleet(event)),
-        Event::Stopping | Event::StartRecurring { .. } | Event::Period { .. } => Err(empty()),
-        event @ (Event::Settling
-        | Event::Act { .. }
-        | Event::Waits { .. }
-        | Event::Marked { .. }
+        event @ (Event::Act { .. }
         | Event::Read { reader: crate::reads::Reader::Party { .. }, .. }
-        | Event::PublicRead { .. }
-        | Event::PublicDurable { .. }
-        | Event::ApplicationPart { .. }
-        | Event::ProjectionSettled { .. }
+        | Event::Party(
+            PartyIn::Act { .. }
+            | PartyIn::Read { reader: crate::reads::Reader::Party { .. }, .. }
+            | PartyIn::PublicRead { .. }
+            | PartyIn::Unwatch { .. }
+            | PartyIn::Delivered { .. }
+            | PartyIn::StreamDelivered { .. },
+        )
+        | Event::PublicResume { .. }
         | Event::EffectStart { .. }
-        | Event::SubscribeTopic { .. }
-        | Event::EffectDeadline
-        | Event::Unwatch { .. }
-        | Event::Delivered { .. }
-        | Event::StreamDelivered { .. }
+        | Event::Hosting(
+            Hosting::Act { .. }
+            | Hosting::Read { .. }
+            | Hosting::Subscribe { .. }
+            | Hosting::Assembled(_)
+            | Hosting::Answered { .. }
+            | Hosting::Rendered { .. }
+            | Hosting::Asked { .. },
+        )
         | Event::RunCall { .. }
         | Event::RunInput { .. }
         | Event::RunText { .. }
-        | Event::RunGuides { .. }
         | Event::Tasks(_)
-        | Event::ConnectorRepair { .. }
-        | Event::PersonTask { .. }
         | Event::Account(_)
         | Event::View(_)
         | Event::Notes(_)
         | Event::SettingsCommit { .. }) => Ok(event),
     }
 }
+
+fn application_gate(input: application::In) -> Result<Event, Queue<Request>> {
+    use application::In;
+    match input {
+        In::MoveRecipes { root, .. } => {
+            Err(answer(Some(Request::Now(Box::new(Now::Application(application::Out::RecipesMoved {
+                root,
+                result: Err(tasks::MoveRefusal::Unknown),
+            }))))))
+        }
+        In::Charters(set) => Err(crate::settings::project_sets::refused(
+            set.project,
+            set.revision,
+            crate::ProjectChartersFault::Stopping,
+        )),
+        In::Stopping | In::StartRecurring { .. } | In::Period { .. } => Err(empty()),
+        input @ (In::Settling | In::Act { .. } | In::PersonTask { .. } | In::Index { .. } | In::Recall { .. }) => {
+            Ok(Event::Application(input))
+        }
+    }
+}
+
 fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
     match event {
         people::Event::Whose { reply_to, .. } | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
@@ -218,7 +238,7 @@ fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
 pub(crate) fn drained(core: &mut Core, out: &mut Queue<Request>) {
     if core.draining == Some(true) && (core.watch_flights() == 0) {
         core.draining = Some(false);
-        out.push(Request::Held(Box::new(Held::Drained)));
+        out.push(Request::Held(Box::new(Held::Application(application::Out::Drained))));
     }
 }
 

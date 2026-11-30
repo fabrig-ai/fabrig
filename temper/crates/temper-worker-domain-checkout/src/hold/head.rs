@@ -1,7 +1,7 @@
 //! Prepare a head using objects alone (temper/docs/design/domain/worker/jobs.md, 2).
 use super::{Holding, Next, PrepareStep, Tips, borrowed, failure, nth, place, tips_mut};
 use crate::{
-    HeadSpec, Start,
+    HeadSpec, Repository, Start,
     git::{Commit, Done, Into, Op, Want},
 };
 
@@ -50,6 +50,10 @@ pub(super) fn begin(holding: &mut Holding, repository: u32, tip: Commit) -> Next
         // The delivery reports the move, without computing or pushing a head.
         Next::Ready { pack_from: 0 }
     }
+}
+
+pub(super) fn lazy_blobs(spec: &Repository) -> bool {
+    if let Start::Head { .. } = spec.start { !spec.copy } else { false }
 }
 
 fn request(holding: &Holding, repository: u32) -> &HeadSpec {

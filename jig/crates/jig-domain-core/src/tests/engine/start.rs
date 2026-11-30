@@ -3,7 +3,7 @@
 
 use super::{Engine, In, Out, SEED, config, engine, environment, fresh_engine};
 use crate::{
-    Core, CoreRecord, Counters, Event, Key, Limits, Record, Request,
+    Core, CoreRecord, Counters, Key, Limits, Record, Request,
     documents::StoreCensus,
     effects::resources::Key as ResourceKey,
     engine::{Peer, Resume, application, store},
@@ -91,15 +91,21 @@ impl World {
         self.step(In::Store(store::In::Opened { pending: false }));
     }
 
+    fn startup_settings(output: &Out) -> bool {
+        if let Out::Now(Peer::Application(
+            application::Out::Workers(_) | application::Out::Providers(_) | application::Out::Catalogue { .. },
+        )) = output
+        {
+            return true;
+        }
+        false
+    }
+
     fn phase(&mut self, expected: Phase) {
-        for _ in 0..self.out.len() {
-            let Some(Out::Core(Request::Ask {
-                ask: crate::Ask::Workers(_) | crate::Ask::Providers(_) | crate::Ask::Catalogue { .. },
-                ..
-            })) = self.out.iter().next()
-            else {
+        while let Some(output) = self.out.iter().next() {
+            if !Self::startup_settings(output) {
                 break;
-            };
+            }
             drop(self.out.pop());
         }
         let output = self.out.pop();
@@ -134,17 +140,23 @@ impl World {
         let mut resume = None;
         while let Some(output) = self.out.pop() {
             match output {
-                Out::Write(_) | Out::Core(Request::Ask { .. }) => {}
+                Out::Write(_) => {}
+                report @ Out::Now(_) if Self::startup_settings(&report) => {}
                 Out::Held(Peer::Resume(value)) => {
                     assert!(resume.replace(value).is_none());
                     assert!(self.out.is_empty(), "continuation closes the decision");
                 }
-                other @ (Out::Core(
-                    Request::Held(_) | Request::Now(_) | Request::ProjectMade { .. } | Request::Write(_),
-                )
-                | Out::Now(_)
+                other @ (Out::Now(_)
                 | Out::Ask(..)
-                | Out::Held(Peer::Application(_) | Peer::Connector(..) | Peer::Store(_) | Peer::Host(..))) => {
+                | Out::Held(
+                    Peer::Account(_)
+                    | Peer::Application(_)
+                    | Peer::Party(_)
+                    | Peer::Connector(..)
+                    | Peer::Store(_)
+                    | Peer::Host(..)
+                    | Peer::Hosting(_),
+                )) => {
                     panic!("not a start commit: {other:?}");
                 }
             }
@@ -199,7 +211,7 @@ impl World {
 
     fn opened(&mut self) {
         self.phase(Phase::AdoptRuns);
-        while let Some(Out::Core(_) | Out::Write(_)) = self.out.iter().next() {
+        while let Some(Out::Write(_) | Out::Now(Peer::Account(_))) = self.out.iter().next() {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);
@@ -517,9 +529,10 @@ fn stopping_drops_an_outstanding_start_page() {
     world.open();
     world.phase(Phase::LoadCore);
     let (load, range) = world.load();
-    world.step(In::Core(Event::Stopping));
-    let Some(Out::Core(Request::Held(held))) = world.out.pop() else { panic!("unexpected start output") };
-    let crate::Held::Drained = *held else { panic!("stopping drains") };
+    world.step(In::Application(application::In::Stopping));
+    let Some(Out::Held(Peer::Application(application::Out::Drained))) = world.out.pop() else {
+        panic!("stopping drains")
+    };
     world.step(world.store.load(load, range));
     assert!(world.out.is_empty(), "a page delivered after stopping cannot number or load again");
     assert_eq!(world.engine.core().start_phase(), Some(Phase::LoadCore));

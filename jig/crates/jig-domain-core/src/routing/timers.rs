@@ -9,7 +9,7 @@ impl Core {
         self.deadline(now, wall, true)
     }
 
-    /// First due timer in activation, people, wait bounds, tasks, reports, fleet, brief, account and retention order.
+    /// First due timer in activation, people, wait bounds, tasks, reports, fleet, brief, account, retention and answers order.
     #[must_use]
     pub fn due(&self, now: Time, wall: Wall) -> Option<Timer> {
         self.due_timer(now, wall, true)
@@ -27,12 +27,22 @@ impl Core {
         self.due_timer(now, wall, false)
     }
 
-    fn deadlines(&self, now: Time, wall: Wall) -> [(Timer, Option<Time>); 8] {
+    fn deadlines(&self, now: Time, wall: Wall) -> [(Timer, Option<Time>); 9] {
         let saved = match self.people.next_wall_expiry() {
             Some(expiry) if self.people.ready() => {
                 Some(now.saturating_add(Duration::from_nanos(expiry.as_nanos().saturating_sub(wall.as_nanos()))))
             }
             Some(_) | None => None,
+        };
+        let answers = if self.ready() {
+            match self.effect_deadline() {
+                Some(deadline) => {
+                    Some(now.saturating_add(Duration::from_nanos(deadline.as_nanos().saturating_sub(wall.as_nanos()))))
+                }
+                None => None,
+            }
+        } else {
+            None
         };
         [
             (Timer::People, earliest(self.people.next_deadline(), saved)),
@@ -46,6 +56,7 @@ impl Core {
                 Timer::Retention,
                 if self.ready() && self.start_opened() && !self.settling { self.erasures.deadline() } else { None },
             ),
+            (Timer::Answers, answers),
         ]
     }
 

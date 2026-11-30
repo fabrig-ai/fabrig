@@ -20,6 +20,7 @@ pub mod public;
 pub mod reads;
 pub mod runs;
 pub mod settings;
+pub mod spend;
 pub mod start;
 pub mod stored;
 pub mod translate;
@@ -80,8 +81,8 @@ pub use crate::{
     },
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{
-        Ask, Assignment, Carried, Carrying, CoreBriefBudgets, Event, Held, HoldingsRefusal, Limits, Now,
-        PublicIndexLimits, Request, RetentionLimits, Timer, ToolKind, WatchRefusal, Write,
+        Assignment, Carried, Carrying, CoreBriefBudgets, HoldingsRefusal, Limits, PublicIndexLimits, RetentionLimits,
+        Timer, ToolKind, WatchRefusal, Write,
     },
     waits::{
         AtBound, Bound, Figures, Nearest, ReportRefusal, Reported, ReportedBound, Thing, Unbounded, Wait, WaitKind,

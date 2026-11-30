@@ -1,4 +1,5 @@
 //! Nearest tracked ancestors shared by documents, note scopes and projections.
+use crate::engine::host::Assemble;
 use crate::tests::*;
 use jig_domain_contract::ops;
 
@@ -173,7 +174,7 @@ fn a_goal_writes_only_its_own() {
         for request in out {
             match request {
                 Request::Held(held) => {
-                    let Held::CallAnswer { key: got, part: got_part, .. } = held.as_ref() else {
+                    let Held::Hosting(Assemble::Answer { key: got, part: got_part, .. }) = held.as_ref() else {
                         panic!("no notes load or other held effect")
                     };
                     assert_eq!(*got, key);
@@ -183,7 +184,7 @@ fn a_goal_writes_only_its_own() {
                 Request::Write(Write::Save(Record::Core(CoreRecord::Call(record)))) => assert_eq!(record.part, part),
                 Request::Write(write) => panic!("store changed by refused deletion: {write:?}"),
                 Request::Now(now) => panic!("unexpected immediate answer: {now:?}"),
-                other @ (Request::ProjectMade { .. } | Request::Ask { .. }) => {
+                other @ Request::Ask { .. } => {
                     panic!("unexpected deletion request: {other:?}");
                 }
             }

@@ -42,7 +42,7 @@ pub(crate) fn run_act(
     let jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = row else {
         panic!("live run's task")
     };
-    jig_test_domain::Event::Core(core::Event::run_act(key, to, row.project, op, carrying))
+    jig_test_domain::Event::CoreForTest(core::Event::run_act(key, to, row.project, op, carrying))
 }
 
 /// The same party repeats its last request with the same durable request key.

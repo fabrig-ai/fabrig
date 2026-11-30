@@ -263,6 +263,7 @@ pub(crate) mod tests {
     use super::rejected_responses;
     use crate::fixture::events;
     use smith_events::{CompletionFailure, Event, Evidence, FailureClass, Outcome, Usage};
+    use smith_events_fixtures::golden;
 
     pub(crate) fn program() -> super::Observing {
         let prepared = super::super::Prepared {
@@ -381,9 +382,7 @@ pub(crate) mod tests {
         value.blocks = 1;
         assert!(!rejected_responses(std::slice::from_ref(&session), 1));
         let mut session = rejection();
-        session.records.push(events::record(include_str!(
-            "../../../../crates/smith-events/golden/v4/text_delta_everything.jsonl"
-        )));
+        session.records.push(events::record(golden::v4("text_delta_everything")));
         assert!(!rejected_responses(std::slice::from_ref(&session), 1));
         session.records.pop();
         session.records.remove(4);

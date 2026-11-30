@@ -6,6 +6,8 @@ pub(crate) const EFFORT_NAME: &[u8] = b"high";
 pub(crate) const MODEL_CHAT: &[&str] = &[
     "chat",
     "start",
+    "--template",
+    "chat",
     "hello",
     "--project",
     "shop",
@@ -16,8 +18,19 @@ pub(crate) const MODEL_CHAT: &[&str] = &[
     "--key",
     "model-chat",
 ];
-pub(crate) const EFFORTLESS_CHAT: &[&str] =
-    &["chat", "start", "hello", "--project", "shop", "--model", "plain-model", "--key", "plain-chat"];
+pub(crate) const EFFORTLESS_CHAT: &[&str] = &[
+    "chat",
+    "start",
+    "--template",
+    "chat",
+    "hello",
+    "--project",
+    "shop",
+    "--model",
+    "plain-model",
+    "--key",
+    "plain-chat",
+];
 pub(crate) fn model_effort(model: &[u8], effort: Option<&[u8]>) -> c::ModelEffort {
     let model = act_text(model);
     let Some(effort) = effort else { return c::ModelEffort { model, effort: None, speed: None } };

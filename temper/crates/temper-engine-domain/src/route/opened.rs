@@ -1,7 +1,7 @@
 //! A person's own change, built and admitted as their Create batch
 //! (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
-use super::{Domain, Work, forge, forge_route};
+use super::{Domain, forge, forge_route};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -30,15 +30,16 @@ pub(super) fn admitted(
         domain.forge.opening(&crate::translate::environment_forge(env), request, token, retention, outcome, &mut out);
     forge_route::outputs(domain, env, decision, &mut out);
     if ready {
-        domain.work.push(Work::Core(core::Event::ApplicationPart {
-            request,
-            ops: Box::new(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create {
-                    batch: jig_domain_contract::ops::Batch::People(Box::new([member.expect("prepared opening")])),
-                },
-            )),
-        }));
+        let intent = jig_domain_contract::requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([member.expect("prepared opening")])),
+            },
+        );
+        super::forge_up(
+            domain,
+            jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part { request, intent }),
+        );
     }
 }
 

@@ -259,8 +259,8 @@ fn local_policy(lower: &agent::Config, change: bool, tools: bool) -> (local::Con
             local::Contract::Change(outcome::ChangeSpec {
                 checks_must_pass: tools,
                 fields: Box::new([
-                    outcome::FieldRule { name: b"title".as_slice().into(), max: 256 },
-                    outcome::FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                    outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 256 },
+                    outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
                 ]),
             })
         } else {
@@ -304,7 +304,13 @@ pub fn lower_configuration_with(tls: bool) -> agent::Config {
     static TLS: std::sync::OnceLock<agent::Config> = std::sync::OnceLock::new();
     let stored = if tls { &TLS } else { &PLAINTEXT };
     let lower = stored.get_or_init(|| {
-        let configuration = smith_agent_shell::config::from_value(agent_document(&fixture_launch(tls)))
+        let scratch = tls.then(|| skein_scratch::Scratch::new("smith-local-process-trust"));
+        let trust_der = scratch.as_ref().map(|scratch| {
+            let path = scratch.path().join("root.der");
+            std::fs::write(&path, skein_tls_kit::pki::ROOT).expect("DER fixture");
+            path
+        });
+        let configuration = smith_agent_shell::config::from_value(agent_document(&fixture_launch(trust_der)))
             .expect("generated fixture JSON");
         specialize(configuration.service)
     });
@@ -356,13 +362,12 @@ fn cloned_endpoints(lower: &agent::Config) -> smith_protocol_llm::Endpoints {
         .expect("unchanged checked fixture endpoints")
 }
 
-fn fixture_launch(tls: bool) -> Launch {
+fn fixture_launch(trust_der: Option<PathBuf>) -> Launch {
     Launch {
         seed: 7,
-        tls,
+        tls: trust_der.is_some(),
         commands_path: None,
-        trust_der: tls
-            .then(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../protocol-llm/fixtures/root.der"))),
+        trust_der,
         change: false,
         tools: false,
         standard_profile: false,

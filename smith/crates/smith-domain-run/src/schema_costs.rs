@@ -22,9 +22,12 @@ pub struct SchemaCosts {
     pub kind_first: u64,
     pub kind_next: u64,
     pub field_first: u64,
-    /// First report or failure field, including the fields object and requirement.
+    /// First report or failure property, including the fields object and its place in the enclosing required list.
     pub text_field_first: u64,
     pub field_next: u64,
+    /// Quotes of a required name and the separator between required names.
+    pub required_name: u64,
+    pub required_join: u64,
     /// Rendered widths of text bytes; quotes are already in the element costs.
     pub escaped: [u8; 256],
 }
@@ -47,6 +50,8 @@ impl SchemaCosts {
         field_first: 0,
         text_field_first: 0,
         field_next: 0,
+        required_name: 0,
+        required_join: 0,
         escaped: [0; 256],
     };
 
@@ -112,12 +117,18 @@ impl SchemaCosts {
     fn fields(&self, fields: &[FieldRule], first_cost: u64) -> Option<u64> {
         let mut bytes = 0_u64;
         let mut first = true;
+        let mut first_required = true;
         for field in fields {
             let base = if first { first_cost } else { self.field_next };
-            bytes = bytes
-                .checked_add(base)?
-                .checked_add(self.text(&field.name)?.checked_mul(2)?)?
-                .checked_add(number(field.max))?;
+            let name = self.text(&field.name)?;
+            bytes = bytes.checked_add(base)?.checked_add(name)?.checked_add(number(field.max))?;
+            if !field.optional {
+                bytes = bytes.checked_add(self.required_name)?.checked_add(name)?;
+                if !first_required {
+                    bytes = bytes.checked_add(self.required_join)?;
+                }
+                first_required = false;
+            }
             first = false;
         }
         Some(bytes)

@@ -8,12 +8,10 @@ temper/docs/design/draft/reference-code-production.md
 temper/docs/design/draft/ways-gallery.md
 temper/docs/design/protocol/setup/owned.md
 temper/crates/temper-docs/reference/README.md
-temper/docs/examples/formats/charters/1/*.md
-temper/docs/examples/formats/settings/1/*.json
-temper/docs/examples/formats/**
-jig/docs/design/protocol/store/README.md
-jig/docs/design/protocol/store/records.md
-jig/docs/design/protocol/store/opening.md
+temper/crates/temper-client-tools/formats/**/*.md
+temper/crates/temper-config-shell/formats/**/*.md
+temper/crates/temper-protocol-temper-dir/formats/**/*.md
+jig/crates/jig-protocol-store/refusals.md
 smith/docs/design/**
 smith/crates/smith-agent-shell/README.md
 smith/benchmarks/README.md
@@ -26,6 +24,8 @@ skein/testing/skein-ui-fixtures/src/flow/*.md
 skein/docs/design/forge/github.md
 temper/docs/design/client/web/journeys/**
 temper/docs/design/client/tui/journeys/**
-temper/docs/charters/stock/**
+temper/crates/temper-engine-service-stock/charters/**
+temper/crates/temper-service/src/tests/fixtures/fabrig_overlay/*.md
 temper/docs/charters/fabrig/**
-temper/docs/development/qa/setups/**
+temper/crates/temper-qa-tool/setups/**
+temper/docs/development/qa.md
