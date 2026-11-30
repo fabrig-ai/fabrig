@@ -93,7 +93,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             }
             effects::Ask::Judge { owner, judge, .. } => Some(Subject::Verdict(*owner, *judge)),
             effects::Ask::ProjectRoster { .. }
-            | effects::Ask::StandingTask { .. }
+            | effects::Ask::CharterHolder { .. }
             | effects::Ask::EntryNumbered { .. }
             | effects::Ask::EntryCandidateCeiling { .. }
             | effects::Ask::Owner { .. }

@@ -390,22 +390,25 @@ fn live_rows_with_tasks(
 }
 
 #[test]
-fn standing_task_notices_replay_before_the_connector_acknowledges_restore() {
+fn each_live_charter_holder_is_told_once_before_the_restore_acknowledgement() {
     use jig_domain_contract::effects;
     const PROJECT: u32 = 1;
     const CHARTER: u32 = 1;
-    const FIRST_STANDING: u64 = 2;
-    const SECOND_STANDING: u64 = 3;
+    const LOWEST: u64 = 2;
+    const SAME_LABEL: u64 = 3;
+    const OTHER: u64 = 4;
+    const LABEL: u32 = 12;
+    const OTHER_LABEL: u32 = 27;
     let mut env = environment();
-    env.limits.tasks.tasks = 3;
-    env.limits.tasks.project_tasks = 3;
-    let members = [FIRST_STANDING, SECOND_STANDING].map(|task| (task, tasks::Executor::Agent { charter: CHARTER }));
+    env.limits.tasks.tasks = 4;
+    env.limits.tasks.project_tasks = 4;
+    let members = [LOWEST, SAME_LABEL, OTHER].map(|task| (task, tasks::Executor::Agent { charter: CHARTER }));
     let mut rows = live_rows_with_executors(&env, config(SEED), &members);
     for row in &mut rows {
         if let Record::Tasks(tasks::Stored::Live(task)) = row
-            && task.number >= FIRST_STANDING
+            && task.number >= LOWEST
         {
-            task.flags.ended_by = tasks::EndedBy::Standing;
+            task.label = if task.number == OTHER { OTHER_LABEL } else { LABEL };
         }
     }
     let mut world = World::with_env(env, rows, 8);
@@ -415,13 +418,19 @@ fn standing_task_notices_replay_before_the_connector_acknowledges_restore() {
     let Some(Request::Ask(FIRST, Ask::Lifecycle(lifecycle::Ask::Restore { .. }))) = world.out.pop() else {
         panic!("expected restore before its notices");
     };
-    let notice = world.out.pop();
-    let Some(Request::Ask(connector, Ask::Effects(effects::Ask::StandingTask { project, charter, task }))) = notice
-    else {
-        panic!("expected a standing task at restoration: {notice:?}");
-    };
-    assert_eq!((connector, project, charter, task), (FIRST, PROJECT, CHARTER, Some(FIRST_STANDING)));
-    assert!(world.out.is_empty(), "the higher standing task is not reported");
+    for (expected_label, expected_task) in [(0, 1), (LABEL, LOWEST), (OTHER_LABEL, OTHER)] {
+        let notice = world.out.pop();
+        let Some(Request::Ask(connector, Ask::Effects(effects::Ask::CharterHolder { project, charter, label, task }))) =
+            notice
+        else {
+            panic!("expected a charter holder at restoration: {notice:?}");
+        };
+        assert_eq!(
+            (connector, project, charter, label, task),
+            (FIRST, PROJECT, CHARTER, expected_label, Some(expected_task))
+        );
+    }
+    assert!(world.out.is_empty(), "the higher task with the same label is not reported");
     world.step(restored(FIRST));
     world.restore(SECOND);
 }

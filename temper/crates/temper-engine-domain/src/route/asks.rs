@@ -546,9 +546,9 @@ pub(super) fn connector_ask(
                 domain.forge.resource_released(&resource, task);
             }
         }
-        Ask::Effects(effects::Ask::StandingTask { project, charter, task }) => {
+        Ask::Effects(effects::Ask::CharterHolder { project, charter, label, task }) => {
             if connector == domain.config.forge_connector {
-                domain.forge.remember_standing_task(project, charter, task);
+                domain.forge.charter_holder_notice(project, charter, label, task);
             }
         }
         Ask::Resources(resources::Ask::WriterTaken { task, resource, writer }) => {

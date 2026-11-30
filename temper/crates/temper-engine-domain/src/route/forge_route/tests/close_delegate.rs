@@ -62,6 +62,7 @@ fn the_root_keeps_the_close_tips_through_admission() {
             step,
             first: Some(CHILD),
             tasks: Box::new([CHILD]),
+            no_account: Box::new([]),
             questions: Box::new([]),
             revisions: Box::new([]),
         }),

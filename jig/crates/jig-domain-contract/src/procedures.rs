@@ -199,6 +199,8 @@ pub enum Ask {
         step: u64,
         first: Option<u64>,
         tasks: Box<[u64]>,
+        /// New tasks whose run waits for an account and names none, in `tasks` order.
+        no_account: Box<[u64]>,
         questions: Box<[QuestionContext]>,
         revisions: Box<[(u64, u64)]>,
         /// The stepping task after the decision, if it still exists.

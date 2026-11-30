@@ -224,14 +224,14 @@ const STANDING_CHARTER: u32 = 7;
 
 fn local_project_engine(kinds: Box<[crate::settings::Kind]>) -> (Engine, Env<Limits>, Queue<Output>) {
     const PROJECTS: u32 = 2; // The default project and the local one.
-    const TASKS: u32 = 4; // Two in the same pair, plus another pair or a non-standing task.
+    const TASKS: u32 = 4; // Four holder triples in the scoping test.
     let mut env = environment();
     env.limits.authority.projects = PROJECTS;
     env.limits.people.projects = PROJECTS + 1; // Plus the deployment's roster.
     env.limits.people.people = 2; // The deployment owner and the local project's owner.
     env.limits.tasks.tasks = TASKS;
     env.limits.tasks.project_tasks = TASKS;
-    env.limits.tasks.batch = 2; // The two standing tasks can be made in one decision.
+    env.limits.tasks.batch = 2; // The two candidates can be made in one decision.
     env.limits.tasks.charters = 2;
     let mut config = config(SEED);
     let seed = &config.seed_projects[0];

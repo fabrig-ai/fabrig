@@ -241,7 +241,7 @@ fn effect(
             return;
         }
         effects::Ask::ProjectRoster { .. }
-        | effects::Ask::StandingTask { .. }
+        | effects::Ask::CharterHolder { .. }
         | effects::Ask::Owner { .. }
         | effects::Ask::KeepProposal { .. }
         | effects::Ask::DropProposal { .. } => return,

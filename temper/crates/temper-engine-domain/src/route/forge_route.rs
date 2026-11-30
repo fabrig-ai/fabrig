@@ -6625,7 +6625,7 @@ pub(crate) fn effect_ask(
                 Up::Effects(effects::Up::Verdict { owner, judge, verdict, at: env.wall, guarded, state }),
             ));
         }
-        effects::Ask::ProjectRoster { .. } | effects::Ask::StandingTask { .. } => {}
+        effects::Ask::ProjectRoster { .. } | effects::Ask::CharterHolder { .. } => {}
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("entry numbering answers inline")
         }

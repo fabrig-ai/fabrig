@@ -322,7 +322,12 @@ fn forge_reads_a_holder_context_and_standing_task_from_the_roots_notices() {
     let expected = expected.expect("jig told the forge the holding task's context");
     notices.push(core::Request::Ask(
         story.connector,
-        Ask::Effects(effects::Ask::StandingTask { project: PROJECT, charter: CHARTER, task: Some(STANDING) }),
+        Ask::Effects(effects::Ask::CharterHolder {
+            project: PROJECT,
+            charter: CHARTER,
+            label: 3,
+            task: Some(STANDING),
+        }),
     ));
     story.route(notices);
     assert_eq!(story.root.forge.resource_holder_context(&resource), Some(expected.as_ref()));

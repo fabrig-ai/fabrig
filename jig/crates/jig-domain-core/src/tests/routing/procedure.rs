@@ -254,6 +254,58 @@ fn a_procedure_step_names_two_children_and_its_question_before_their_notices() {
 }
 
 #[test]
+fn a_procedure_step_names_only_new_agents_without_an_account_in_batch_order() {
+    use crate::tests::runs::run_choice::{account, granted, host, placement_fleet};
+    const TASK: u64 = 1;
+    const AGENT_HIGH: u64 = 5;
+    const AGENT_LOW: u64 = 2;
+    const PROCEDURE: u64 = 3;
+    const PERSON_TASK: u64 = 4;
+    const CHILDREN: [u64; 4] = [AGENT_HIGH, PROCEDURE, PERSON_TASK, AGENT_LOW];
+    for limited in [false, true] {
+        let (mut core, env) = world();
+        if limited {
+            core.fleet = placement_fleet(&core, &env.limits);
+            host(&mut core, &env.limits, Token::new(7), &[b"scripted"]);
+            account(&mut core, &env.limits, accounts::Event::Want);
+            granted(&mut core, &env.limits, 1);
+            account(&mut core, &env.limits, accounts::Event::Limited { account: 1, reset: None });
+        } else {
+            core.accounts = accounts::Domain::new(&env.limits.accounts, core.settings.llm_providers.clone());
+        }
+        let mut parent = new_row(&core, TASK, PERIOD, None);
+        parent.executor = EXECUTOR;
+        drop(make(&mut core, &env, PERSON, Box::new([parent])));
+        let offered = start(&mut core, &env);
+        let [procedures::Ask::Start { step: 1, .. }] = offered.as_slice() else { panic!("first offer: {offered:?}") };
+        let mut batch = CHILDREN.map(|number| new_row(&core, number, tasks::Funder::Task(TASK), None));
+        batch[1].executor = EXECUTOR;
+        batch[2].executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+        let decision =
+            tasks::ProcedureDecision { batch: Box::new(batch), ..tasks::ProcedureDecision::new(StepEnd::Wait) };
+        let notices = decide(&mut core, &env, TASK, 1, decision);
+        let [procedures::Ask::StepMade { tasks, no_account, .. }, procedures::Ask::Made { .. }] = notices.as_slice()
+        else {
+            panic!("the step made the batch: {notices:?}");
+        };
+        assert_eq!(tasks.as_ref(), &CHILDREN);
+        if limited {
+            assert_eq!(
+                core.run_choice(AGENT_HIGH),
+                Err(RunWait::Account {
+                    account: Some(0),
+                    source: Some(1),
+                    why: accounts::WaitWhy::Source(accounts::State::Limited { until: None }),
+                }),
+            );
+            assert!(no_account.is_empty(), "a named but limited account does not count: {no_account:?}");
+        } else {
+            assert_eq!(no_account.as_ref(), &[AGENT_HIGH, AGENT_LOW]);
+        }
+    }
+}
+
+#[test]
 fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
     const GOAL: u64 = 1;
     const DEPENDENCY: u64 = 2;
