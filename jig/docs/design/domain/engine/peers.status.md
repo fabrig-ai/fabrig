@@ -2,11 +2,11 @@
 
 2026-11-30. Where the tree's code lags or departs from [peers.md](peers.md).
 
-- **Not yet:** 1 and 6: the parties' port, and a public read's wait as the engine's continuation.
-- **Not yet:** 2: the accounts' port.
-- **Not yet:** 3: the application's port.
-- **Not yet:** 4: what a root puts together for a host, what it makes for a run, a run's guides and an effect's answer deadline.
-- **Not yet:** 5: what a root says for a connector it translates, by the connectors' port.
+- **Not yet:** 1 and 6: the parties' port, and a public read's wait as the engine's continuation. [in flight: change 25617]
+- **Not yet:** 2: the accounts' port. [in flight: change 25619]
+- **Not yet:** 3: the application's port. [in flight: change 25618]
+- **Not yet:** 4: what a root puts together for a host, what it makes for a run, a run's guides and an effect's answer deadline. [in flight: change 25620]
+- **Not yet:** 5: what a root says for a connector it translates, by the connectors' port. [in flight: change 25621]
 - **Not yet:** 5: a connector's own operations on jig's tasks.
 - **Not yet:** 7: the pass-through gone, the core's own vocabulary inside `jig-domain-core`.
 - **Design departs:** 1: who holds a sign-in is a party's input of its own, which `temper/docs/design/draft/jig-domain-api.md`, 5.3 doesn't list. Why: the clients' component asks it for a connection's sign-in, and it is neither a read of a document nor an act. Decided by the goal's designer, 2026-11-30.

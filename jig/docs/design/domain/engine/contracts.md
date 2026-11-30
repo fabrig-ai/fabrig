@@ -132,11 +132,11 @@ pub enum In { /* Hello, Up, Call, Ask, Ended, Mismatch, Lost */ Guides { run: To
 
 | Change | What it moves |
 |---|---|
-| parties | section 2, the clients' component and temper's service decoding into `party::In`, and a public read's wait (5) |
-| application | section 3 |
-| accounts | `In::Account` and `Peer::Account` |
-| hosting | section 4's `Assemble`, `Hosting::Act`, `Read`, `Decided`, `Subscribe`, `host::In::Guides`, `Timer::Answers`, and the test root's scripted run text as a host's pieces |
-| connectors | peers.md, 5's first point: `Marked`, `EffectStart`, `ProjectionSettled`, `Waits`, `WakeProcedure`, `Notice` as `In::Connector` |
+| parties (25617) | section 2, the clients' component and temper's service decoding into `party::In`, and a public read's wait (5) |
+| application (25618) | section 3 |
+| accounts (25619) | `In::Account` and `Peer::Account` |
+| hosting (25620) | section 4's `Assemble`, `Hosting::Act`, `Read`, `Decided`, `Subscribe`, `host::In::Guides`, `Timer::Answers`, and the test root's scripted run text as a host's pieces |
+| connectors (25621) | peers.md, 5's first point: `Marked`, `EffectStart`, `ProjectionSettled`, `Waits`, `WakeProcedure`, `Notice` as `In::Connector` |
 | connector operations | peers.md, 5's second point, its cases written here when it is cut |
 | pass-through gone | `In::Core`, `Out::Core` and the rest of the old vocabulary into `jig-domain-core` (peers.md, 7), after every other |
 
