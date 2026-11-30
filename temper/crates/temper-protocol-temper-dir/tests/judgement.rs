@@ -16,7 +16,7 @@ use std::path::Path;
 use support::*;
 use temper_engine_domain_room::{Measure, WAKES, Wake, WakeRoom};
 use temper_protocol_temper_dir::{
-    CharterRoom, DeploymentCharters, Fault, Home, Reading, Touch, Unread, Verdict, touched,
+    CharterRoom, DeploymentCharters, Fault, Home, Reading, Touch, Unread, Verdict, judge_files, touched,
 };
 
 const GOOD_WAY: &[u8] = b"headline = 'A way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
@@ -705,6 +705,37 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     );
 }
 
+#[test]
+fn retained_files_and_forge_read_give_the_same_judgement() {
+    let deployment = deployment();
+    for (settings, expected) in [
+        ("implementer", None),
+        (
+            "retired",
+            Some(
+                ".temper/charters/pair.md:2: `settings` names `retired`, which this deployment's settings don't offer",
+            ),
+        ),
+    ] {
+        let charter = format!("+++\nsettings = '{settings}'\n+++\nRead the brief.\n");
+        let files =
+            [(PAIR.as_bytes(), GOOD_WAY), (OFFERS.as_bytes(), GOOD_OFFERS), (CHARTER.as_bytes(), charter.as_bytes())];
+        let (reading, _) = tree(&[
+            At::Listing(CHARTERS),
+            At::Listing(WAYS),
+            At::File(PAIR, GOOD_WAY),
+            At::File(OFFERS, GOOD_OFFERS),
+            At::File(CHARTER, charter.as_bytes()),
+        ])
+        .read(FILE_BYTES);
+        let verdict = judge_files(&files, &deployment, &[]);
+        assert_eq!(verdict, reading.judge(Home::Here, &deployment));
+        assert!(verdict.method);
+        assert_eq!(verdict.more, 0);
+        assert_eq!(verdict.faults.iter().map(shown).collect::<Vec<_>>(), expected.into_iter().collect::<Vec<_>>());
+    }
+}
+
 #[path = "ways/mod.rs"]
 mod ways;
 
@@ -752,6 +783,23 @@ mod fuzzy {
             tree.file(OFFERS, &random_body(&mut rng));
         }
         tree
+    }
+
+    fn regular_files(seed: u64) -> Vec<(String, Vec<u8>)> {
+        let mut rng = Rng::new(seed);
+        let mut files = Vec::new();
+        for (directory, suffix) in [(CHARTERS, "md"), (WAYS, "toml")] {
+            for index in 0..rng.below(6) {
+                let name = pick(&mut rng, NAMES);
+                let suffix = if rng.chance(900) { suffix } else { "txt" };
+                let body = if directory == CHARTERS { charter_body(&mut rng) } else { random_body(&mut rng) };
+                files.push((format!("{directory}/{name}-{index}.{suffix}"), body));
+            }
+        }
+        if rng.chance(500) {
+            files.push((OFFERS.to_owned(), random_body(&mut rng)));
+        }
+        files
     }
 
     fn random_body(rng: &mut Rng) -> Vec<u8> {
@@ -833,6 +881,20 @@ mod fuzzy {
             let files = reading.method_files();
             let retained: usize = files.iter().map(|file| file.bytes.len()).sum();
             assert!(retained <= MAX_TOTAL, "seed {seed}: retained too many bytes");
+
+            let files = regular_files(seed);
+            let mut regular = Tree::default();
+            for dir in [CHARTERS, WAYS] {
+                if files.iter().any(|(path, _)| path.starts_with(dir) && path != OFFERS) {
+                    regular.dir(dir);
+                }
+            }
+            for (path, body) in &files {
+                regular.file(path, body);
+            }
+            let (regular, _) = regular.read(FILE_BYTES);
+            let files: Vec<_> = files.iter().rev().map(|(path, body)| (path.as_bytes(), body.as_slice())).collect();
+            assert_eq!(judge_files(&files, &deployment, &[]), regular.judge(Home::Here, &deployment), "seed {seed}");
         }
     }
 

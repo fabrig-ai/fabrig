@@ -1,5 +1,5 @@
 //! The reads of one immutable tree (temper/docs/design/domain/forge/temper-dir.md, 2).
-use crate::{CHARTERS, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES};
+use crate::{CHARTERS, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES, WAYS};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
@@ -82,6 +82,10 @@ impl Reading {
     pub fn new(head: Commit, answer_bytes: u32) -> Self {
         // At most four listings, with at least one byte charged per entry by the forge.
         let entries = answer_bytes.min(FILE_BYTES).saturating_mul(4);
+        Self::empty(head, answer_bytes, entries)
+    }
+
+    fn empty(head: Commit, answer_bytes: u32, entries: u32) -> Self {
         Self {
             head,
             answer_bytes,
@@ -91,6 +95,50 @@ impl Reading {
             asked: 0,
             bytes_read: 0,
         }
+    }
+
+    pub(crate) fn from_files(files: &[(&[u8], &[u8])]) -> Self {
+        let count = u32::try_from(files.len()).expect("bounded revision files");
+        let mut reading = Self::empty([0; 32], FILE_BYTES, count.saturating_add(2));
+        reading.keep_file_listing(ROOT, files, count);
+        for path in [CHARTERS, WAYS] {
+            if let Some(Kept::Directory { .. }) = reading.entries.get(path) {
+                reading.keep_file_listing(path, files, count);
+            }
+        }
+        let mut bodies = Map::with_capacity(count);
+        for &(path, body) in files {
+            let _previous = bodies.insert(path, body).expect("one body per file");
+        }
+        while let Some((path, Target::File(kind))) = reading.pending() {
+            let body = *bodies.get(path).expect("a listed regular file has a body");
+            let path = bytes::copy_of(path);
+            let bound = usize_of(kind.bound()).min(body.len());
+            let prefix = body.get(..bound).expect("bounded file prefix");
+            reading.keep_file(&path, kind, prefix, body.len() > bound);
+        }
+        reading
+    }
+
+    fn keep_file_listing(&mut self, parent: &[u8], files: &[(&[u8], &[u8])], count: u32) {
+        let mut names = Map::with_capacity(count);
+        for &(path, _) in files {
+            let Some(rest) = path.strip_prefix(parent) else { continue };
+            let Some(rest) = rest.strip_prefix(b"/") else { continue };
+            let (name, kind) = match bytes::find(rest, b"/") {
+                Some(end) => (rest.get(..end).expect("separator in path"), EntryKind::Directory),
+                None => (rest, EntryKind::File),
+            };
+            if parent == ROOT && name == b"hooks" {
+                continue;
+            }
+            let _previous = names.insert(name, kind).expect("one entry per distinct name");
+        }
+        let mut entries = List::with_capacity(names.len());
+        for (&name, &kind) in &names {
+            entries.push(Entry { name: bytes::copy_of(name), kind }).expect("one entry per name");
+        }
+        self.keep_directory(parent, entries.as_slice(), false);
     }
 
     /// The next request, or nothing once the tree is read or its bounds are reached.

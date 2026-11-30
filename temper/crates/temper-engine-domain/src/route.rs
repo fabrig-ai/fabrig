@@ -913,18 +913,18 @@ fn party_act(
 ) {
     let refusal = match &carrying {
         Some(core::Carrying::Settings(change)) => {
-            let refusal = room_refusal(domain, &change.items, &kinds);
+            let refusal = settings_refusal(domain, &change.items, &kinds);
             domain.kinds = kinds;
             refusal
         }
         Some(core::Carrying::Proposed(change)) => {
-            let refusal = room_refusal(domain, &change.items, &kinds);
+            let refusal = settings_refusal(domain, &change.items, &kinds);
             domain.kinds = kinds;
             refusal
         }
         Some(core::Carrying::Model(model @ core::settings::catalogue::ModelAct::Add { .. })) => {
             if let Ok(item) = core::settings::model_item(domain.engine.core(), model.clone()) {
-                room_refusal(domain, &[item], &[])
+                settings_refusal(domain, &[item], &[])
             } else {
                 None // Jig answers malformed catalogue acts.
             }
@@ -953,6 +953,17 @@ fn party_act(
         *task = producer;
     }
     domain.work.push(Work::Engine(In::Party(party::In::Act { act, carrying, models })));
+}
+
+fn settings_refusal(
+    domain: &Domain,
+    items: &[core::settings::Item],
+    kinds: &[crate::KindValue],
+) -> Option<people::Refusal> {
+    if let Some(refusal) = room_refusal(domain, items, kinds) {
+        return Some(refusal);
+    }
+    crate::deployment_charters::revision_refusal(domain, items, kinds)
 }
 
 pub(crate) fn room_refusal(

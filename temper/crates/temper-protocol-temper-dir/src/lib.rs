@@ -12,6 +12,7 @@ mod reading;
 mod way_judgement;
 
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_project_charter};
+pub use judge::judge_files;
 pub use reading::{MethodFile, Reading, Unread};
 pub use temper_engine_domain_room::WakeRoom;
 pub use temper_protocol_ways::{

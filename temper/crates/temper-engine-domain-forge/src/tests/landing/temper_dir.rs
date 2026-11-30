@@ -828,7 +828,12 @@ contract = "verdict"
         .map(|number| RuleGate { number, blocking: false, freshness: JudgeFreshness::Clean })
         .collect();
     standing::keep(&mut turn.d, PROJECT, 1, LandingRule { enforce: false, gates, ..rule });
-    turn.d.give_deployment_charters(DeploymentCharters {
+    turn.d.give_deployment_charters(review_deployment(review_words));
+    turn
+}
+
+fn review_deployment(review_words: &[u8]) -> DeploymentCharters {
+    DeploymentCharters {
         reviewer: Some(FloorReviewer {
             name: Some(REVIEW_CHARTER.into()),
             instructions: review_words.into(),
@@ -841,8 +846,7 @@ contract = "verdict"
             wakes: WakeRoom::UNBOUNDED,
         }]),
         limit: 1,
-    });
-    turn
+    }
 }
 
 #[test]
@@ -886,6 +890,24 @@ fn the_home_read_refuses_the_same_thirty_three_stop_tree() {
     let refusal = kept.refused.as_ref().expect("the overrun was refused");
     assert_eq!(refusal.commit, Some(turn.candidate));
     assert_eq!(core::str::from_utf8(&refusal.words), core::str::from_utf8(RECIPE_OVERRUN));
+}
+
+#[test]
+fn a_retained_revision_uses_the_prospective_reviewers_words_for_nested_paths() {
+    let turn = path_bound_turn(true, NESTED_FLOOR_GATES, REVIEW_TEXT);
+    let mut forge = turn.forge;
+    forge.d = turn.d;
+    forge.settle();
+    forge.trigger_on(MAIN, Some(turn.candidate));
+    forge.settle();
+    let kept = forge.revision();
+    assert_eq!(kept.commit, Some(turn.candidate));
+    assert!(forge.d.judge_temper_revision(kept, forge.d.deployment_charters()).faults.is_empty());
+    let next = review_deployment(b"Read the result, then look for gaps.");
+    let verdict = forge.d.judge_temper_revision(kept, &next);
+    let [fault] = verdict.faults.as_ref() else { panic!("one nested path fault: {verdict:?}") };
+    assert_eq!(fault.line, 0);
+    assert_eq!([fault.path.as_ref(), b": ", &fault.why].concat(), RECIPE_OVERRUN);
 }
 
 #[test]

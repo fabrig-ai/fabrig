@@ -6,6 +6,13 @@ use skein_lib::bytes;
 use temper_protocol_hooks as hooks;
 pub(crate) use temper_protocol_ways::judgement::Report;
 
+/// Judge a retained revision as regular files in the project's home, with no hooks.
+/// Way faults derived from the project's floor enter at their file as in a forge read.
+#[must_use]
+pub fn judge_files(files: &[(&[u8], &[u8])], deployment: &DeploymentCharters, way_faults: &[Fault]) -> Verdict {
+    Reading::from_files(files).judge_with_way_faults(Home::Here, deployment, way_faults)
+}
+
 impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
     #[must_use]

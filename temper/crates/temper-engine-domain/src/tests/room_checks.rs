@@ -11,7 +11,9 @@ use jig_domain_core::{
 };
 use jig_domain_people as people;
 use jig_domain_tasks::Reasons;
-use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
+
+mod revision;
 
 // A synthetic host part isolates the admission boundary from smith's measured table.
 const ZERO: Cost = Cost { rendered: 0, owned: 0, encoded: 0 };
@@ -65,7 +67,11 @@ fn overlay(instructions: u32, part: Option<u32>) -> settings::Overlay {
 }
 
 fn overlay_items(overlay: settings::Overlay) -> Box<[Item]> {
-    Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }])
+    Box::new([overlay_item(overlay)])
+}
+
+fn overlay_item(overlay: settings::Overlay) -> Item {
+    Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }
 }
 
 fn with_items(input: PartyInput, items: Box<[Item]>) -> PartyInput {
@@ -361,7 +367,11 @@ fn added_model() -> settings::CatalogueModel {
 }
 
 fn model_items() -> Box<[Item]> {
-    Box::new([Item { setting: Setting::Model(NEW_MODEL), edit: Edit::Set(Value::Model(Box::new(added_model()))) }])
+    Box::new([model_item()])
+}
+
+fn model_item() -> Item {
+    Item { setting: Setting::Model(NEW_MODEL), edit: Edit::Set(Value::Model(Box::new(added_model()))) }
 }
 
 fn rest_items() -> Box<[Item]> {
@@ -1067,22 +1077,33 @@ fn run_root() -> (Domain, Env<Limits>, u64) {
     run_root_with(config, &resume_fixture::limits())
 }
 
-fn run_root_with(mut config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>, u64) {
+fn run_root_with(config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>, u64) {
+    run_root_with_records(config, limits, &[])
+}
+
+fn run_root_with_records(
+    mut config: crate::Config,
+    limits: &Limits,
+    extra: &[crate::Record],
+) -> (Domain, Env<Limits>, u64) {
     let (source, _, task) = super::live_task(None, jig_domain_tasks::Executor::Agent { charter: CHARTER });
     let mut row = source.engine.core().tasks.task(task).unwrap().clone();
     row.authority.tools = core::RunPolicy::EVERY_FAMILY;
     config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
     config.core.seed_projects[0].policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
-    let (mut root, env) = resume_fixture::root_with_records(
-        config,
-        limits,
-        &[
-            crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Ledger(
-                *source.engine.core().tasks.funding(row.funder).unwrap(),
-            ))),
-            crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))),
-        ],
-    );
+    let mut records = List::uncapped();
+    for record in [
+        crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Ledger(
+            *source.engine.core().tasks.funding(row.funder).unwrap(),
+        ))),
+        crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))),
+    ] {
+        records.push(record).unwrap();
+    }
+    for record in extra {
+        records.push(record.clone()).unwrap();
+    }
+    let (mut root, env) = resume_fixture::root_with_records(config, limits, records.as_slice());
     root.engine
         .core_mut()
         .proofs
@@ -1260,9 +1281,17 @@ pub(crate) fn owner_root_with_limits(limits: &Limits) -> (Domain, Env<Limits>) {
     owner_root_with_config(resume_fixture::config(7), limits)
 }
 
-fn owner_root_with_config(mut config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>) {
+fn owner_root_with_config(config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>) {
+    owner_root_with_records(config, limits, &[])
+}
+
+fn owner_root_with_records(
+    mut config: crate::Config,
+    limits: &Limits,
+    extra: &[crate::Record],
+) -> (Domain, Env<Limits>) {
     config.core.owners[0].project = people::DEPLOYMENT;
-    let records = [
+    let owner = [
         people::Stored::Person {
             number: 1,
             identity: people::Identity {
@@ -1279,7 +1308,14 @@ fn owner_root_with_config(mut config: crate::Config, limits: &Limits) -> (Domain
     ]
     .map(core::Record::People)
     .map(crate::Record::Core);
-    resume_fixture::root_with_records(config, limits, &records)
+    let mut records = List::uncapped();
+    for record in owner {
+        records.push(record).unwrap();
+    }
+    for record in extra {
+        records.push(record.clone()).unwrap();
+    }
+    resume_fixture::root_with_records(config, limits, records.as_slice())
 }
 
 // Release the root's decisions against a durable store; the party is the only outside reader.

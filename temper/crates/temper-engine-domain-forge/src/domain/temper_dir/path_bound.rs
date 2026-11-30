@@ -5,7 +5,11 @@ use jig_domain_core_vocabulary::ProjectCharter;
 use skein_forge::api;
 use skein_lib::{Decimal, List, bytes, len_u64};
 use temper_engine_domain_ways::{self as ways, Inputs, NESTED_STOPS, Start, candidate_start, stop_count};
-use temper_protocol_temper_dir::{Fault, Holding, Into, MethodFile, Reading, Verdict, read_way, read_ways_toml};
+use temper_protocol_temper_dir::{
+    DeploymentCharters, Fault, Holding, Into, Reading, Verdict, WaysToml, judge_files, read_way, read_ways_toml,
+};
+
+use crate::DotTemperRevision;
 
 pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) -> Verdict {
     let home = super::home(d, provider);
@@ -17,22 +21,60 @@ pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) ->
         return reading.judge(home, deployment);
     };
     let repository = d.repository(provider).expect("the reader reads an adopted repository");
-    let files = reading.method_files();
+    let read_files = reading.method_files();
+    let mut files = List::with_capacity(u32::try_from(read_files.len()).expect("bounded method files"));
+    for file in &read_files {
+        files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
+    }
+    let faults = way_faults(d, repository, files.as_slice(), &defaults, deployment);
+    reading.judge_with_way_faults(home, deployment, faults.as_slice())
+}
+
+impl Domain {
+    /// Judge the project's retained revision without a forge read or hook files.
+    #[must_use]
+    pub fn judge_temper_revision(&self, revision: &DotTemperRevision, deployment: &DeploymentCharters) -> Verdict {
+        let mut files = List::with_capacity(u32::try_from(revision.files.len()).expect("bounded revision files"));
+        let mut defaults = None;
+        for file in &revision.files {
+            files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
+            if file.path.as_ref() == ways::work::offers::WAYS_TOML {
+                defaults = read_ways_toml(&file.bytes).ok();
+            }
+        }
+        if let Some(defaults) = defaults
+            && let Some(repository) = self.home(revision.project)
+        {
+            let faults = way_faults(self, repository, files.as_slice(), &defaults, deployment);
+            judge_files(files.as_slice(), deployment, faults.as_slice())
+        } else {
+            judge_files(files.as_slice(), deployment, &[])
+        }
+    }
+}
+
+fn way_faults(
+    d: &Domain,
+    repository: &Repository,
+    files: &[(&[u8], &[u8])],
+    defaults: &WaysToml,
+    deployment: &DeploymentCharters,
+) -> List<Fault> {
     let mut charters = None;
     let mut inputs = None;
     let mut faults = List::uncapped();
-    for file in &files {
-        let Some(name) = file.path.strip_prefix(b".temper/ways/") else { continue };
+    for &(path, body) in files {
+        let Some(name) = path.strip_prefix(b".temper/ways/") else { continue };
         let Some(name) = name.strip_suffix(b".toml") else { continue };
-        let Ok(way) = read_way(name, &file.bytes) else { continue };
+        let Ok(way) = read_way(name, body) else { continue };
         if !has_nested(&way) {
             continue;
         }
         if charters.is_none() {
-            charters = Some(project_charters(&files));
+            charters = Some(project_charters(files));
         }
         let charters = charters.as_deref().expect("tree charters read once");
-        let Some(start) = candidate_start(&way, &defaults, deployment.reviewer.as_ref(), charters) else { continue };
+        let Some(start) = candidate_start(&way, defaults, deployment.reviewer.as_ref(), charters) else { continue };
         if inputs.is_none() {
             inputs = Some(floor(d, repository));
         }
@@ -43,11 +85,11 @@ pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) ->
             && let Start::Way(start) = &inputs.start
         {
             for recipe in start.nested_recipes() {
-                faults.push(path_fault(&file.path, recipe, count)).expect("one fault per nested recipe");
+                faults.push(path_fault(path, recipe, count)).expect("one fault per nested recipe");
             }
         }
     }
-    reading.judge_with_way_faults(home, deployment, faults.as_slice())
+    faults
 }
 
 fn has_nested(way: &temper_protocol_temper_dir::Way) -> bool {
@@ -60,12 +102,12 @@ fn has_nested(way: &temper_protocol_temper_dir::Way) -> bool {
 }
 
 #[expect(clippy::disallowed_methods, reason = "the shared project charter parser takes UTF-8 text")]
-fn project_charters(files: &[MethodFile]) -> Box<[ProjectCharter]> {
+fn project_charters(files: &[(&[u8], &[u8])]) -> Box<[ProjectCharter]> {
     let mut charters = List::uncapped();
-    for file in files {
-        let Some(name) = file.path.strip_prefix(b".temper/charters/") else { continue };
+    for &(path, body) in files {
+        let Some(name) = path.strip_prefix(b".temper/charters/") else { continue };
         let Some(name) = name.strip_suffix(b".md") else { continue };
-        if let Ok(text) = core::str::from_utf8(&file.bytes)
+        if let Ok(text) = core::str::from_utf8(body)
             && let Ok(charter) = temper_protocol_temper_dir::read_project_charter(name, text)
         {
             charters.push(charter).expect("one charter per read file");
