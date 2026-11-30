@@ -53,7 +53,7 @@ impl Document {
 /// (jig/docs/design/client/domain/testing.md, 4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageComposition {
-    pub task: u64,
+    pub lead: ObjectKey,
     pub second: Option<u64>,
     pub proposals: List<ProposalKey>,
 }
@@ -61,7 +61,8 @@ impl PageComposition {
     #[must_use]
     pub fn sections(&self) -> List<jig_client_view::page::Section> {
         let mut sections = List::with_capacity(2);
-        for task in [Some(self.task), self.second].into_iter().flatten() {
+        let lead_task = if let ObjectKey::Task(task) = self.lead { Some(task) } else { None };
+        for task in [lead_task, self.second].into_iter().flatten() {
             sections
                 .push(jig_client_view::page::Section::Task {
                     task,
@@ -74,7 +75,7 @@ impl PageComposition {
     #[must_use]
     pub fn objects(&self) -> List<ObjectKey> {
         let mut objects = List::with_capacity(self.proposals.len().checked_add(1).expect("object names fit"));
-        objects.push(ObjectKey::Task(self.task)).expect("reserved task name");
+        objects.push(self.lead).expect("reserved lead object name");
         for proposal in &self.proposals {
             objects.push(ObjectKey::Proposal(*proposal)).expect("reserved proposal names");
         }

@@ -137,6 +137,7 @@ fn the_binary_answers_its_table_without_starting_children() {
                 assert_eq!(*command, crate::table::PRINT);
                 let mut output = Memory::default();
                 let answer = run::print_command(
+                    std::path::Path::new("/checkout"),
                     rest,
                     &super::build(),
                     |_| panic!("usage does not resolve OUT"),

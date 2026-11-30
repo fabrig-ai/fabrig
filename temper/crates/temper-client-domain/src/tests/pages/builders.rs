@@ -27,7 +27,7 @@ fn opened(role: Option<c::HeldRole>) -> (Domain, Token, Queue<Request>) {
 }
 fn deployment_watch(out: &Queue<Request>) -> Option<Token> {
     out.iter().find_map(|r| match r {
-        Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch, subject } } }
+        Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } } }
             if *subject == Watchable::Jig(c::Subject::Deployment) =>
         {
             Some(*watch)

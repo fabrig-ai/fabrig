@@ -9,7 +9,7 @@ use crate::startup::{self, application};
 use crate::tests::fixtures;
 use jig_protocol_config as config;
 use skein_lib::{List, Secret};
-const PEM: &[u8] = include_bytes!("../../../../tests/one-process/src/fixtures/vapid.pem");
+const PEM: &[u8] = include_bytes!("fixtures/vapid.pem");
 fn input(push: serde_json::Value) -> Box<[u8]> {
     let mut input: serde_json::Value = serde_json::from_slice(&fixtures::document()).unwrap();
     input["application"]["push"] = push;

@@ -95,7 +95,11 @@ fn outstanding(world: &mut CallsWorld, task: u64) {
         if let Event::Root(temper_client_domain::Event::Client {
             event:
                 jig_client::Event::Up {
-                    up: jig_client::Up::Watched { event: c::WatchEvent::Delivered(c::Delivery::RunState(run)), .. },
+                    up:
+                        jig_client::Up::Watched {
+                            event: c::WatchEvent::Document { value: c::Delivery::RunState(run), .. },
+                            ..
+                        },
                 },
         }) = &mut event
             && run.task == task

@@ -47,7 +47,7 @@ pub fn family_delivery(name: u64) -> Box<[u8]> {
     let family = family_read();
     let owner = w::Owner::Family(w::Family { number: family.family });
     let document = w::Owned { owner, version: family.version, record: family.bytes };
-    event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch: name, document }))
+    event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch: name, document, digest: [0; 32] }))
 }
 pub fn ending(name: u64, why: w::WatchEnd) -> Box<[u8]> {
     event_bytes(&w::StreamEvent::Ended(w::WatchEnded { watch: name, why }))
@@ -87,7 +87,7 @@ impl Harness {
     }
     pub fn open(&mut self, watch: Token, subject: Watchable) -> Token {
         self.link.step(Time::ZERO, Event::OpenStream, &mut self.out);
-        self.link.step(Time::ZERO, Event::Open { watch, subject }, &mut self.out);
+        self.link.step(Time::ZERO, Event::Open { watch, subject, holds: None }, &mut self.out);
         self.link.settle(&mut self.out);
         watch
     }
@@ -236,7 +236,7 @@ impl Harness {
         }
     }
     pub fn expected_family(&self) {
-        assert!(self.has(&Request::FamilyDelivery { watch: WATCH, record: family_read() }));
+        assert!(self.has(&Request::FamilyDelivery { watch: WATCH, record: family_read(), digest: [0; 32] }));
     }
 }
 pub fn assert_run_subject(open: &w::Open) {

@@ -2849,7 +2849,10 @@ impl Front<Temper> for Joint {
             Event::Root(RootEvent::Client {
                 event: jig_client::Event::Up {
                     up: jig_client::Up::Watched {
-                        event: jig_client::contract::WatchEvent::Delivered(jig_client::contract::Delivery::Me(_)),
+                        event: jig_client::contract::WatchEvent::Document {
+                            value: jig_client::contract::Delivery::Me(_),
+                            ..
+                        },
                         ..
                     }
                 }

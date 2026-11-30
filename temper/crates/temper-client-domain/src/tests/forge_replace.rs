@@ -66,6 +66,7 @@ fn deliver_rows(root: &mut Domain, watch: Token, rows: List<w::ForgeRow>) {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false }),
                     },
+                    digest: [0; 32],
                 },
             },
         },

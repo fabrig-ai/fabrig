@@ -112,7 +112,10 @@ pub(crate) fn request(
         Op::Cancel { task, .. } => (Act::Cancel, documents::Subject::Task { task: *task }),
         Op::Move { task, .. } => (Act::Move, documents::Subject::Task { task: *task }),
         Op::Seen { seen } => match seen {
-            people::Seen::Results { .. } => (Act::Seen, documents::Subject::Inbox { party: person }),
+            people::Seen::Results { .. } => (
+                Act::Seen,
+                documents::Subject::Inbox { party: person, project: None, parts: skein_lib::List::with_capacity(0) },
+            ),
             people::Seen::Conversation { task, .. } => (Act::Seen, documents::Subject::Task { task: *task }),
         },
         Op::EditNote { place, change, .. } => {

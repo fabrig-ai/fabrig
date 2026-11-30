@@ -18,6 +18,7 @@ fn invoke(name: &str, recording: &[u8], options: &[OsString], private: &[&[u8]],
     let mut output = Memory::default();
     let before = snapshot(&output);
     let answer = print_command(
+        Path::new("/checkout"),
         &arguments,
         &build(),
         |out| Ok(out.to_owned()),

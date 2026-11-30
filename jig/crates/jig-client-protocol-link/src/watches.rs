@@ -1,7 +1,7 @@
 //! Fresh wire names and one terminal per watch (protocol/client/README.md, 5).
 use crate::{Limits, Request};
 use jig_client_domain::Family;
-use jig_client_domain::contract::{WatchEnd, WatchEvent};
+use jig_client_domain::contract::{Delivery, WatchEnd, WatchEvent};
 use jig_client_protocol_wire as w;
 use skein_lib::{Map, Queue, Token};
 #[derive(Debug)]
@@ -11,6 +11,7 @@ pub(crate) struct Opening {
     pub(crate) owner: w::Owner,
     pub(crate) version: u32,
     pub(crate) subject: Option<w::Owned>,
+    pub(crate) holds: Option<[u8; 32]>,
     pub(crate) live: bool,
     pub(crate) admitted: bool,
     pub(crate) closing: bool,
@@ -52,40 +53,99 @@ impl Watches {
             }
         }
     }
-    pub(crate) fn delivery(
-        &mut self,
-        value: w::Delivery,
-        limits: &Limits,
-        out: &mut Queue<Request>,
-    ) -> Result<(), crate::Undecodable> {
-        let Some(watch) = self.named(value.watch) else { return Ok(()) };
-        let opening = self.0.get(&watch).expect("named watch");
+    pub(crate) fn unchanged(&mut self, name: u64, out: &mut Queue<Request>) -> Result<(), crate::Undecodable> {
+        let Some(watch) = self.named(name) else { return Ok(()) };
+        let opening = self.0.get_mut(&watch).expect("named watch");
         if opening.closing {
             return Ok(());
         }
-        let record = value.document;
+        if opening.subject.is_some() || opening.holds.take().is_none() {
+            return Err(crate::Undecodable::Malformed);
+        }
+        self.opened(watch, out);
+        out.push(Request::Watch { watch, event: WatchEvent::Unchanged });
+        Ok(())
+    }
+    pub(crate) fn delivery(
+        &mut self,
+        name: u64,
+        record: w::Owned,
+        digest: Option<[u8; 32]>,
+        limits: &Limits,
+        out: &mut Queue<Request>,
+    ) -> Result<(), crate::Undecodable> {
+        let Some(watch) = self.named(name) else { return Ok(()) };
+        let opening = self.0.get_mut(&watch).expect("named watch");
+        if opening.closing {
+            return Ok(());
+        }
         if record.owner != opening.owner || record.version != opening.version {
             return Err(crate::Undecodable::Version);
         }
+        opening.holds = None;
         match &record.owner {
             w::Owner::Family(owner) => {
                 let family = owner.number;
+                let Some(digest) = digest else { return Err(crate::Undecodable::Malformed) };
                 self.opened(watch, out);
                 out.push(Request::FamilyDelivery {
                     watch,
                     record: Family { family, version: record.version, bytes: record.record },
+                    digest,
                 });
                 Ok(())
             }
             w::Owner::Jig => {
                 let value = crate::translate::watches::delivery(&record.record, limits)?;
-                if let jig_client_domain::contract::Delivery::Tasks(tasks) = &value {
-                    crate::translate::queries::check_rows(&tasks.rows, &opening.parts)?;
-                }
+                check_delivery(&value, &opening.parts)?;
                 self.opened(watch, out);
-                out.push(Request::Watch { watch, event: WatchEvent::Delivered(value) });
+                let digest = match digest {
+                    Some(digest) => digest,
+                    None => {
+                        // The stream's implicit me comes in Opened without a
+                        // digest or a subject envelope. Its layout was checked.
+                        let mut hash = skein_lib::sha256::Sha256::new();
+                        hash.update(&w::LAYOUT);
+                        hash.update(&record.record);
+                        hash.finish()
+                    }
+                };
+                out.push(Request::Watch { watch, event: WatchEvent::Document { value, digest } });
                 Ok(())
             }
         }
+    }
+}
+
+fn check_delivery(
+    value: &Delivery,
+    asks: &skein_lib::List<jig_client_domain::contract::PartAsk>,
+) -> Result<(), crate::Undecodable> {
+    use crate::translate::queries::{check_parts, check_rows};
+    match value {
+        Delivery::Tasks(tasks) => check_rows(&tasks.rows, asks),
+        Delivery::Inbox(inbox) => {
+            for row in &inbox.needs {
+                check_parts(&row.parts, asks)?;
+            }
+            for row in &inbox.updates {
+                if !row.parts.is_empty() {
+                    return Err(crate::Undecodable::Malformed);
+                }
+            }
+            Ok(())
+        }
+        Delivery::Settings(_)
+        | Delivery::Project(_)
+        | Delivery::Me(_)
+        | Delivery::Task(_)
+        | Delivery::Proposal(_)
+        | Delivery::Tree(_)
+        | Delivery::Chips(_)
+        | Delivery::Run(_)
+        | Delivery::RunState(_)
+        | Delivery::Deployment(_)
+        | Delivery::Accounts(_)
+        | Delivery::Terminal(_) => Ok(()),
     }
 }

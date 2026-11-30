@@ -17,7 +17,8 @@
     project has and no other project of the deployment shares
     (`../../../domain/model.md`, 6.1), its public identifier while it is
     public, none while private (`../../../domain/people/public-reading.md`, 2 and
-    8), their role there and their pool;
+    8), their role there and their pool, and `members`, a mark of the
+    project's members and their roles that moves `me` when either changes;
     what waits for them, counted exactly (questions, proposals,
     escalations, person tasks), and their updates unread, counted up to
     a limit; their read position over results; each project's merged
@@ -196,7 +197,9 @@
     proposal's `projects`, or, for one of the deployment's, each project the
     party owns, at most 32, the lowest numbers first
     (`../../../domain/engine/settings-proposals.md`, 1). `shows_in(project)` holds where `project` or
-    `projects` names it; the `inbox` read's project filter is the same rule;
+    `projects` names it; the `inbox` read's project filter is the same rule,
+    and so is an inbox watched by project, whose rows carry their cards and
+    parts (`cards.md`);
   - *a proposal, an escalation, a question, a person task, a result:* each
     object whole, a proposal of settings naming its `projects`, empty for one of
     the deployment's (`../../../domain/engine/settings-proposals.md`, 1), with the acts the party may make on it and what each

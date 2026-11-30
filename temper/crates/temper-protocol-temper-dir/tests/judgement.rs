@@ -584,7 +584,7 @@ fn load_fixture(tree: &mut Tree, path: &str, dir: &Path) {
 
 #[test]
 fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/formats/temper-dir/1");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("formats/temper-dir/1");
     let mut tree = Tree::default();
     load_fixture(&mut tree, ROOT, &root);
     let (reading, _) = tree.read(FILE_BYTES);

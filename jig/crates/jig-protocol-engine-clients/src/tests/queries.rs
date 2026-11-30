@@ -97,6 +97,7 @@ fn task_parts_keep_their_places_across_pages_deliveries_and_continuations() {
             [d::RowPart::Failed(d::PartFailure::Unreadable), d::RowPart::Unknown],
             [w::RowPart::Failed(w::PartFailed { why: w::PartFailure::Unreadable }), w::RowPart::Unknown],
         ),
+        ([d::RowPart::Nothing, d::RowPart::Unknown], [w::RowPart::Nothing, w::RowPart::Unknown]),
     ] {
         let mut exchange = fixtures::read_exchange();
         let (owner, reply, core_read) = exchange.read(&value);

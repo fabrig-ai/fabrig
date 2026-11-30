@@ -171,6 +171,8 @@ pub fn limits() -> engine::Limits {
             executors: authority_limits().executors.max(tasks.executor_kinds),
             implications: authority_limits().implications,
             rows: 4,
+            card_bytes: 65_536,
+            inbox_bytes: 1_048_576,
             text_bytes: 4_096,
             chips: 4,
             lines: 4,

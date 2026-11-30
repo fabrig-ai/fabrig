@@ -251,7 +251,7 @@ pub fn live_client() -> jig_client::Client {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("encoded me");
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: bytes.finish() };
-    let delivery = w::StreamEvent::Delivery(w::Delivery { watch: 0, document });
+    let delivery = w::StreamEvent::Delivery(w::Delivery { watch: 0, document, digest: [0; 32] });
     let mut bytes = Writer::new(
         usize::try_from(delivery.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
             .expect("delivery fits"),

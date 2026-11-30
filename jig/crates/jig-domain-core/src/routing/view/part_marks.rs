@@ -1,7 +1,7 @@
-//! Part input commits mark matching queries, never task activity (domain/engine/views.md, 2).
+//! Part input commits mark matching queries and inbox needs, never task activity (domain/engine/views.md, 2).
 
 use crate::{
-    Core, PartInputs,
+    Core, PartAsk, PartInputs,
     documents::{Subject, task_query},
 };
 use jig_domain_notes as notes;
@@ -49,17 +49,32 @@ fn touch(core: &mut Core, task: u64, input: Input) {
         if !task_query::may_touch(query, row) {
             continue;
         }
-        let mut affected = false;
-        for ask in &query.parts {
-            for kind in &core.part_kinds {
-                affected |=
-                    (ask.owner, ask.kind) == (kind.owner, kind.kind) && uses(kind.inputs, kind.connector, input);
-            }
-        }
-        if affected {
+        if affected(core, &query.parts, input) {
             let _new = core.changed_views.insert(name).expect("bounded part input marks");
         }
     }
+    for (name, flight) in &core.flights {
+        let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
+        if !binding.inbox_needs.as_slice().contains(&task) {
+            continue;
+        }
+        let subject = &core.view_names.get(binding.subject).expect("bound watched subject").subject;
+        let Subject::Inbox { parts, .. } = subject else { continue };
+        if affected(core, parts, input) {
+            let _new = core.watch_part_marks.insert(name.token()).expect("bounded part input marks");
+        }
+    }
+}
+
+fn affected(core: &Core, parts: &List<PartAsk>, input: Input) -> bool {
+    for ask in parts {
+        for kind in &core.part_kinds {
+            if (ask.owner, ask.kind) == (kind.owner, kind.kind) && uses(kind.inputs, kind.connector, input) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 pub(crate) fn records(core: &mut Core, connector: u16, tasks: &List<u64>) {

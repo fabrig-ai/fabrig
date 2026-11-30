@@ -491,6 +491,7 @@ impl Page {
                             jig_client::Down::Open {
                                 watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                                ..
                             },
                     },
             } = request

@@ -488,6 +488,12 @@ impl Core {
             Some(_) | None => None,
         }
     }
+    pub(crate) fn watch_binding_mut(&mut self, token: Token) -> Option<&mut crate::WatchBinding> {
+        match self.flights.get_mut(Id::from_token(token)) {
+            Some(Flight::Watch { binding, .. }) => Some(binding),
+            Some(_) | None => None,
+        }
+    }
     pub(crate) fn watcher(&self, token: Token) -> Option<Token> {
         match self.flights.get(Id::from_token(token)) {
             Some(Flight::Watch { watcher, .. }) => Some(*watcher),

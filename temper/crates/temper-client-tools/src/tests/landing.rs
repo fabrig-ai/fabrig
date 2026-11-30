@@ -68,6 +68,7 @@ fn deliver(root: &mut f::Harness, subject: client::Watchable, bytes: Box<[u8]>) 
         up: client::Up::FamilyDelivered {
             watch: token,
             record: client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest: [0; 32],
         },
     });
 }

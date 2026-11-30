@@ -23,7 +23,18 @@ toml.workspace = true
 
 [dev-dependencies]
 jig-boundary.workspace = true
+jig-protocol-config.workspace = true
+skein-forge.workspace = true
+temper-client-gallery-tool.workspace = true
 temper-client-journeys-tool.workspace = true
+temper-client-walk-lines.workspace = true
+temper-config-shell.workspace = true
+temper-engine-domain-forge-vocabulary.workspace = true
+temper-engine-service-component.workspace = true
+temper-engine-service-startup.workspace = true
+temper-engine-service-stock.workspace = true
+temper-fake.workspace = true
+temper-fetch.workspace = true
 
 # Ordinary Rust (skein's programming-model.md, 10.2), held to the test
 # crates' lints.

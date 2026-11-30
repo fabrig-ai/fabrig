@@ -112,6 +112,7 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
                 templates,
                 project: role.project,
                 role: role.role,
+                members: membership_mark(core.people.project_members(role.project).expect("project role has a roster")),
                 name: text(
                     core.names.get(&role.project).expect("project role has a kept name").as_bytes(),
                     limits.documents.text_bytes,
@@ -155,6 +156,20 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
     })
 }
 
+fn membership_mark(holdings: &[people::Holding]) -> u64 {
+    // Hash each fixed-width pair before summing, so both fields matter and roster order does not.
+    let mut mark = 0_u64;
+    for holding in holdings {
+        let mut hash = skein_lib::sha256::Sha256::new();
+        hash.update(&holding.person.to_le_bytes());
+        hash.update(&holding.role.number().to_le_bytes());
+        let digest = hash.finish();
+        let (prefix, _) = digest.split_first_chunk::<8>().expect("eight digest bytes");
+        mark = mark.wrapping_add(u64::from_le_bytes(*prefix));
+    }
+    mark
+}
+
 fn named_charters(core: &Core) -> List<FrameCharter> {
     let mut charters = List::with_capacity(people::NUMBERS);
     for number in 1..=people::NUMBERS {
@@ -192,4 +207,25 @@ pub(super) fn run(core: &Core, limits: &Limits, party: u64, number: u64) -> Resu
     );
     crate::reads::withheld::snapshot(core, party, number, &mut call, &mut writing);
     Ok(Run { task: number, attempt: Some(proof.attempt), committed_turn, writing, call })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        membership_mark,
+        people::{Holding, Role},
+    };
+
+    #[test]
+    fn membership_mark_depends_on_parties_and_roles_not_order() {
+        let owner = Holding { person: 1, role: Role::Owner };
+        let member = Holding { person: 2, role: Role::Member };
+        let same_members = [Holding { person: 1, role: Role::Owner }, Holding { person: 2, role: Role::Member }];
+        let mark = membership_mark(&[owner, member]);
+        assert_eq!(mark, membership_mark(&same_members));
+        assert_eq!(mark, membership_mark(&[member, owner]));
+        assert_ne!(mark, membership_mark(&[owner, member, Holding { person: 3, role: Role::Observer }]));
+        assert_ne!(mark, membership_mark(&[owner]));
+        assert_ne!(mark, membership_mark(&[owner, Holding { role: Role::Observer, ..member }]));
+    }
 }

@@ -73,8 +73,9 @@ fn go(root: &mut Domain, address: Address) -> Queue<Request> {
 }
 fn opened(out: &Queue<Request>, wanted: &Watchable) -> Option<Token> {
     for request in out {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && subject == wanted
         {
             return Some(*watch);
@@ -192,7 +193,10 @@ fn show(f: &mut Fixture, panel: &w::WaysPanel) -> Queue<Request> {
     family(f, wire::FORGE, wire::CLIENT_VERSION, wire::ways_panel(panel))
 }
 fn family(f: &mut Fixture, family: u16, version: u32, bytes: Box<[u8]>) -> Queue<Request> {
-    up(&mut f.root, Up::FamilyDelivered { watch: f.watch, record: jig_client::Family { family, version, bytes } })
+    up(
+        &mut f.root,
+        Up::FamilyDelivered { watch: f.watch, record: jig_client::Family { family, version, bytes }, digest: [0; 32] },
+    )
 }
 fn page_event(f: &mut Fixture, event: pages::Event) -> Queue<pages::Request> {
     let mut out = Queue::uncapped();

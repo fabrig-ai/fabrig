@@ -26,6 +26,8 @@ fn need() -> Box<[u8]> {
     let cursor = w::InboxCursor::Number(w::InboxCursorNumber { number: 1 });
     let task = w::TaskLink::Stored(w::TaskLinkStored { number: 100, status: None });
     let entry = w::InboxEntry {
+        parts: List::with_capacity(0),
+        card: None,
         reply: None,
         task,
         project: Some(PROJECT),
@@ -76,6 +78,7 @@ pub fn me() -> w::Me {
     ];
     let project = w::MeProject {
         left_out: 0,
+        members: 0,
         project: PROJECT,
         name: text("Shop"),
         role: w::HeldRole::Member,

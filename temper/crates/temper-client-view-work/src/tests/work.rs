@@ -115,7 +115,7 @@ impl Fixture {
         fixture.go(Address::Work { project: f::PROJECT, filter: WorkFilter::All });
         for request in &fixture.out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 match subject {
@@ -283,6 +283,7 @@ impl Fixture {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::changes_panel(&panel),
             },
+            digest: [0; 32],
         });
     }
     fn drafts(&mut self, rows: &[w::LandedDraft]) {
@@ -294,6 +295,7 @@ impl Fixture {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::drafts_panel(&panel),
             },
+            digest: [0; 32],
         });
     }
     fn open_milestones(&mut self) -> Token {
@@ -308,7 +310,7 @@ impl Fixture {
             if let Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window }) },
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window }), .. },
                     },
             } = request
                 && query.label == Some(9)
@@ -443,6 +445,7 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
             version: wire::CLIENT_VERSION,
             bytes: wire::changes_panel(&panel),
         },
+        digest: [0; 32],
     });
     let (tree, bindings) = page.tree(&f::words());
     assert!(has(&tree, "Landed this week · 1"), "counts main landings, not goal-branch changes");
@@ -500,6 +503,7 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
             version: wire::CLIENT_VERSION,
             bytes: wire::changes_panel(&panel),
         },
+        digest: [0; 32],
     });
     let (tree, _) = page.tree(&f::words());
     assert!(has(&tree, "Landed this week · 3"));
@@ -902,6 +906,7 @@ fn send_panel(page: &mut Fixture, queued: &[w::ChangesQueued], landed: &[w::Chan
             version: wire::CLIENT_VERSION,
             bytes: wire::changes_panel(&panel),
         },
+        digest: [0; 32],
     });
 }
 
@@ -1325,6 +1330,7 @@ fn changes_shows_catching_up_below_the_lede_and_removes_it() {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::changes_panel(&panel),
             },
+            digest: [0; 32],
         });
         let temper_client_domain::pages::changes::State::Shown(shown) = page.root.pages().changes().unwrap().state()
         else {

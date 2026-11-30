@@ -97,20 +97,32 @@ pub(crate) fn changed(domain: &mut Domain, limits: &Limits, subjects: &List<Toke
             continue;
         }
         count = count.checked_add(1).expect("bounded watches");
-        watch.state = match watch.state {
-            State::Idle => {
-                make(watch, &mut domain.facts, out);
-                State::Making { changed: false }
-            }
-            State::Making { .. } => State::Making { changed: true },
-            State::Sending { .. } => State::Sending { changed: true },
-            State::ClosingMake { end } => State::ClosingMake { end },
-            State::ClosingStream { end } => State::ClosingStream { end },
-            State::ClosingDelivery { end } => State::ClosingDelivery { end },
-        };
+        change(watch, &mut domain.facts, out);
     }
     domain.facts.push(Fact::Changed { watchers: count });
 }
+
+pub(crate) fn changed_one(domain: &mut Domain, watcher: Token, out: &mut Queue<Request>) {
+    let Some(id) = domain.names.get(&watcher) else { return };
+    let watch = domain.watchers.get_mut(*id).expect("named watch");
+    change(watch, &mut domain.facts, out);
+    domain.facts.push(Fact::Changed { watchers: 1 });
+}
+
+fn change(watch: &mut Watcher, facts: &mut Lossy<Fact>, out: &mut Queue<Request>) {
+    watch.state = match watch.state {
+        State::Idle => {
+            make(watch, facts, out);
+            State::Making { changed: false }
+        }
+        State::Making { .. } => State::Making { changed: true },
+        State::Sending { .. } => State::Sending { changed: true },
+        State::ClosingMake { end } => State::ClosingMake { end },
+        State::ClosingStream { end } => State::ClosingStream { end },
+        State::ClosingDelivery { end } => State::ClosingDelivery { end },
+    };
+}
+
 pub(crate) fn made(domain: &mut Domain, token: Token, outcome: Made, out: &mut Queue<Request>) {
     let Some(&id) = domain.names.get(&token) else {
         return;

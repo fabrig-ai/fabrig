@@ -239,7 +239,7 @@ fn client_fixture(me: u64, env: &Env<client::Limits>) -> client::Domain {
         let client::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) },
+                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. },
                 },
         } = request
         else {
@@ -294,6 +294,7 @@ fn frame(me: u64) -> c::Me {
         party: c::MeParty { number: me, kind: c::PartyKind::Person, login: text(b"viewer"), name: text(b"Viewer") },
         projects: List::from_boxed(Box::new([c::MeProject {
             project: 1,
+            members: 0,
             name: text(b"Project"),
             role: c::HeldRole::Member,
             pool: None,

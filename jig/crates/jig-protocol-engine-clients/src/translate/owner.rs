@@ -73,6 +73,7 @@ fn project(
         project: value.project,
         name: text(&value.name),
         role: held_role(value.role),
+        members: value.members,
         pool: match &value.pool {
             Some(item) => Some(ledger(item)),
             None => None,

@@ -27,7 +27,7 @@ impl Frame {
             | w::Subject::Settings => panic!("move watches only accounts and deployment"),
         };
         let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: encode!(value) };
-        let event = w::StreamEvent::Delivery(w::Delivery { watch, document });
+        let event = w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] });
         self.sockets.get_mut(&self.stream.expect("stream")).expect("stream socket").reply.extend(sse(&event));
     }
     pub(super) fn move_reply(&mut self, fd: Fd, keyed: &w::Keyed) {

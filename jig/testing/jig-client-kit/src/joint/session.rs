@@ -469,7 +469,7 @@ impl Session {
             {
                 if let jig_client::Up::Watched {
                     watch,
-                    event: client::WatchEvent::Delivered(client::Delivery::Task(_)),
+                    event: client::WatchEvent::Document { value: client::Delivery::Task(_), .. },
                 } = up
                     && let Some(source) = self.source_tasks.remove(&(*client, *watch))
                 {
@@ -605,7 +605,8 @@ impl Session {
                             jig_client::Event::Up {
                                 up:
                                     jig_client::Up::Watched {
-                                        event: client::WatchEvent::Delivered(client::Delivery::Task(native)),
+                                        event:
+                                            client::WatchEvent::Document { value: client::Delivery::Task(native), .. },
                                         ..
                                     },
                             },
@@ -881,7 +882,11 @@ mod tests {
     fn frame(watch: Token) -> Request {
         Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down {
-                down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(client::Subject::Me) },
+                down: jig_client::Down::Open {
+                    watch,
+                    subject: jig_client::Watchable::Jig(client::Subject::Me),
+                    holds: None,
+                },
             },
         }
     }
@@ -896,7 +901,7 @@ mod tests {
         session.send(client, now, wall, frame(native)).expect("actual frame watch");
         let callbacks = session.business_poll(now, wall).expect("actual root delivery");
         assert!(callbacks.iter().any(|(owner, event)| *owner == client && matches!(event,
-            Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: client::WatchEvent::Delivered(_) } } } if *watch == native)));
+            Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: client::WatchEvent::Document { .. } } } } if *watch == native)));
         let watcher = session.driver.transport.watch_token(client, native).expect("original owner route");
         session.driver.referee.consumed(watcher);
         let acknowledgement = core::Event::Delivered { watcher };
@@ -943,7 +948,7 @@ mod tests {
         let callbacks = session.business_poll(now, wall).expect("replacement body");
         assert!(
             matches!(callbacks.as_slice(), [(owner, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched {
-            watch, event: client::WatchEvent::Delivered(client::Delivery::Me(_)),
+            watch, event: client::WatchEvent::Document { value: client::Delivery::Me(_), .. },
         } } })] if *owner == client && *watch == native)
         );
     }
@@ -968,7 +973,7 @@ mod tests {
                     Event::Client {
                         event: jig_client::Event::Up {
                             up: jig_client::Up::Watched {
-                                event: client::WatchEvent::Delivered(client::Delivery::Me(_)),
+                                event: client::WatchEvent::Document { value: client::Delivery::Me(_), .. },
                                 ..
                             }
                         }
@@ -1180,7 +1185,10 @@ mod tests {
             event:
                 jig_client::Event::Up {
                     up:
-                        jig_client::Up::Watched { watch, event: client::WatchEvent::Delivered(client::Delivery::Me(value)) },
+                        jig_client::Up::Watched {
+                            watch,
+                            event: client::WatchEvent::Document { value: client::Delivery::Me(value), .. },
+                        },
                 },
         } = event
         else {
@@ -1216,7 +1224,7 @@ mod tests {
         let callbacks = session.business_poll(now, wall).expect("old route cannot deliver late");
         assert_eq!(callbacks.len(), 1, "actual callbacks: {callbacks:?}");
         assert!(
-            matches!(&callbacks[0], (ClientId(1), Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: client::WatchEvent::Delivered(client::Delivery::Me(_)) } } }) if *watch == native),
+            matches!(&callbacks[0], (ClientId(1), Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: client::WatchEvent::Document { value: client::Delivery::Me(_), .. } } } }) if *watch == native),
             "actual callbacks: {callbacks:?}"
         );
         assert!(session.driver.transport.watch(first).is_none());
@@ -1243,6 +1251,7 @@ mod tests {
                                 turn: None,
                                 offset: 0,
                             }),
+                            holds: None,
                         },
                     },
                 },
@@ -1302,7 +1311,7 @@ mod tests {
                     Event::Client {
                         event: jig_client::Event::Up {
                             up: jig_client::Up::Watched {
-                                event: client::WatchEvent::Delivered(client::Delivery::Me(_)),
+                                event: client::WatchEvent::Document { value: client::Delivery::Me(_), .. },
                                 ..
                             }
                         }
@@ -1337,7 +1346,7 @@ mod tests {
                     event,
                     Event::Client {
                         event: jig_client::Event::Up {
-                            up: jig_client::Up::Watched { event: client::WatchEvent::Delivered(_), .. }
+                            up: jig_client::Up::Watched { event: client::WatchEvent::Document { .. }, .. }
                         }
                     }
                 ))
@@ -1350,7 +1359,7 @@ mod tests {
         assert_eq!(callbacks.len(), 1);
         assert!(
             matches!(&callbacks[0], (ClientId(0), Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched {
-            watch, event: client::WatchEvent::Delivered(client::Delivery::Me(value)),
+            watch, event: client::WatchEvent::Document { value: client::Delivery::Me(value), .. },
         } } }) if *watch == native && value.party.number == 1)
         );
         session.received(ClientId(0), until, wall, &callbacks[0].1);
@@ -1379,7 +1388,7 @@ mod tests {
             matches!(&callbacks[0], (ClientId(0), Event::Client { event: jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end: client::WatchEnd::Dropped } } }) if *watch == native)
         );
         assert!(
-            matches!(&callbacks[1], (ClientId(1), Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: client::WatchEvent::Delivered(client::Delivery::Me(_)) } } }) if *watch == native)
+            matches!(&callbacks[1], (ClientId(1), Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: client::WatchEvent::Document { value: client::Delivery::Me(_), .. } } } }) if *watch == native)
         );
         assert!(session.driver.transport.watch(dropped).is_none());
         assert!(session.driver.transport.watch(sibling).is_some());
@@ -1617,6 +1626,7 @@ mod tests {
                 down: jig_client::Down::Open {
                     watch: native,
                     subject: jig_client::Watchable::Jig(client::Subject::Me),
+                    holds: None,
                 },
             },
         };
@@ -1649,7 +1659,7 @@ mod tests {
                         value,
                         Event::Client {
                             event: jig_client::Event::Up {
-                                up: jig_client::Up::Watched { event: client::WatchEvent::Delivered(_), .. }
+                                up: jig_client::Up::Watched { event: client::WatchEvent::Document { .. }, .. }
                             }
                         }
                     )

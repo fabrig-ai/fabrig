@@ -97,14 +97,16 @@ documents, beside jig's (`../client/domain/contract/documents.md`):
   the connector's records keep it (a procedure's result, while it keeps
   that procedure's record); past that, the part is unknown, and its
   connector answers so;
-- **its parts of jig's task rows**
-  (`../client/domain/contract/parts.md`): the kinds it makes, which the
+- **its parts of jig's task rows and inbox needs**
+  (`../client/domain/contract/parts.md`; `../client/domain/contract/cards.md`, 4): the kinds it makes, which the
   application declares in the core's configuration, each with its bytes
   and its inputs, among its task's line, its task's notes, its delegates'
   lines, its delegates' notes and the connector's own records of the task
   (engine/views.md, 2). Asked for a page of rows' parts, it makes each from
   its state, the core's and the store's, loading as a read loads, and
-  answers each made or failed, within the decision or after its loads. It
+  answers each made, nothing (there is nothing to make it from) or failed,
+  within the decision or after its loads. For the parts it answered busy
+  it owes one `Freed` once the loads that refused them have room. It
   marks a task's parts through the root when its own records of that task
   change. jig reads none of a part's bytes;
 - **its keyed requests:** a request about one of its own objects comes

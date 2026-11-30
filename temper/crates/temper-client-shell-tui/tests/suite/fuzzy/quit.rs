@@ -238,6 +238,7 @@ fn me() -> w::Me {
     };
     let project = w::MeProject {
         project: PROJECT,
+        members: 0,
         name: records::wire_text(b"Project"),
         role: w::HeldRole::Owner,
         templates: piece(&template),
@@ -298,7 +299,8 @@ fn document(value: &w::DeliveryValue) -> w::Owned {
 }
 
 fn read_document(host: &mut Host, watch: u64, document: &w::Owned, seed: u64, read: Read) {
-    let bytes = stream_bytes(&w::StreamEvent::Delivery(w::Delivery { watch, document: document.clone() }));
+    let bytes =
+        stream_bytes(&w::StreamEvent::Delivery(w::Delivery { watch, document: document.clone(), digest: [0; 32] }));
     let duties = host.report(Report::Heard(Event::Streamed { message: Streamed::Record(bytes) }));
     assert!(!duties.close && duties.stop.is_none(), "seed {seed}: {read:?} delivery stopped the box");
 }

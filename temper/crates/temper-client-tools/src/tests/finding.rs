@@ -80,6 +80,7 @@ fn deliver(root: &mut f::Harness, state: Option<w::FindingState>, mine: bool) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::findings(&document()),
             },
+            digest: [0; 32],
         },
     });
 }
@@ -670,6 +671,7 @@ fn deliver_document(root: &mut f::Harness, subject: &client::Watchable, document
                 version: wire::CLIENT_VERSION,
                 bytes: wire::findings(document),
             },
+            digest: [0; 32],
         },
     });
 }

@@ -11,7 +11,7 @@ impl Exchange {
         self.component.streams.first().expect("stream opened").1.name
     }
     pub fn open_record(&mut self, stream: [u8; 16], name: u64, subject: w::Owned) -> Token {
-        let value = w::Open { stream, watch: name, subject };
+        let value = w::Open { stream, watch: name, subject, holds: None };
         let mut bytes = Writer::new(skein_lib::length::usize_of(
             value.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
         ));
@@ -61,7 +61,12 @@ pub fn subject_cases() -> [(&'static str, w::Subject, core::documents::Watched, 
     use core::documents as d;
     [
         ("Frame", w::Subject::Me, d::Watched::Frame, 32),
-        ("Inbox", w::Subject::Inbox(w::SubjectInbox { window: 3 }), d::Watched::Inbox, 3),
+        (
+            "Inbox",
+            w::Subject::Inbox(w::SubjectInbox { window: 3, project: None, parts: skein_lib::List::with_capacity(0) }),
+            d::Watched::Inbox { project: None, parts: skein_lib::List::with_capacity(0) },
+            3,
+        ),
         ("Task", task_subject(), d::Watched::Task { task: 7 }, 32),
         ("Tree", w::Subject::Tree(w::SubjectTree { task: 7, window: 3 }), d::Watched::Tree { task: 7 }, 3),
         (

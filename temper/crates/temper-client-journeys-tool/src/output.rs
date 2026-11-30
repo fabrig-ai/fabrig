@@ -1,5 +1,5 @@
 //! Publish only admitted pages, with their assets (temper/docs/design/client/web/journeys.md, 5.1).
-use crate::{Admitted, Client, REPOSITORY, Refusal, io_refusal};
+use crate::{Admitted, Client, Refusal, io_refusal};
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -14,7 +14,12 @@ pub(super) trait Output {
     fn write_asset(&mut self, path: &Path, bytes: &[u8]) -> io::Result<()>;
 }
 
-pub(super) fn publish(output: &mut impl Output, out: &Path, admitted: &Admitted) -> Result<(), Refusal> {
+pub(super) fn publish(
+    repository: &Path,
+    output: &mut impl Output,
+    out: &Path,
+    admitted: &Admitted,
+) -> Result<(), Refusal> {
     let root = match admitted.client {
         Client::Web => WEB,
         Client::Tui => TUI,
@@ -30,8 +35,7 @@ pub(super) fn publish(output: &mut impl Output, out: &Path, admitted: &Admitted)
         let path = directory.join(&page.name);
         output.write(&path, page.document.as_bytes()).map_err(|_| io_refusal(&path))?;
     }
-    let repository = fs::canonicalize(REPOSITORY).map_err(|_| io_refusal(Path::new(REPOSITORY)))?;
-    layout::asset_bytes(&repository, admitted.client, |path, bytes| output.write_asset(&out.join(path), bytes))
+    layout::asset_bytes(repository, admitted.client, |path, bytes| output.write_asset(&out.join(path), bytes))
         .map_err(|_| io_refusal(out))
 }
 

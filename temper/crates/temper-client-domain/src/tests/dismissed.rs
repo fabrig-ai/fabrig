@@ -25,8 +25,9 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
 fn opening(out: &mut Queue<Request>) -> Option<Token> {
     let mut found = None;
     while let Some(request) = out.pop() {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && subject == dismissed::watch(&f::limits().forge).unwrap()
         {
             assert!(found.is_none(), "one dismissal watch");
@@ -77,7 +78,7 @@ fn wire_fact(fact: PersonFact) -> w::PersonFact {
     }
 }
 fn deliver(root: &mut Domain, watch: Token, projects: &[u32]) -> Queue<Request> {
-    up(root, Up::FamilyDelivered { watch, record: record(projects) })
+    up(root, Up::FamilyDelivered { watch, record: record(projects), digest: [0; 32] })
 }
 fn closes(out: &mut Queue<Request>, expected: Token) -> u32 {
     let mut count = 0_u32;
@@ -136,7 +137,7 @@ fn the_document_is_the_sides_facts() {
         assert_eq!(root.forge().dismissed(fact), None);
         assert!(!root.forge().dismissals_delivered());
         let shown = forge::shown(root.forge());
-        up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&[fact]) });
+        up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&[fact]), digest: [0; 32] });
         assert_eq!(root.forge().dismissed(fact), Some(true), "{fact:?}");
         assert_eq!(root.forge().dismissed(OTHER), Some(false));
         assert!(root.forge().dismissals_delivered());
@@ -150,7 +151,7 @@ fn the_document_is_the_sides_facts() {
         PersonFact::KeepAsking { project: f::PROJECT, subject: Subject::Set(2), at: Wall::from_nanos(100) },
         PersonFact::KeepAsking { project: f::PROJECT + 1, subject, at: Wall::from_nanos(100) },
     ];
-    up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&facts) });
+    up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&facts), digest: [0; 32] });
     assert_eq!(root.forge().keep_asking(f::PROJECT, subject), Some(Wall::from_nanos(90)));
     assert_eq!(root.forge().keep_asking(f::PROJECT, Subject::Set(2)), Some(Wall::from_nanos(100)));
     assert_eq!(root.forge().keep_asking(f::PROJECT, Subject::Set(3)), None);
@@ -180,7 +181,7 @@ fn an_undecodable_document_ends_the_facts() {
     ] {
         let (mut root, watch, frame) = opened();
         deliver(&mut root, watch, &[f::PROJECT]);
-        let mut out = up(&mut root, Up::FamilyDelivered { watch, record: bad });
+        let mut out = up(&mut root, Up::FamilyDelivered { watch, record: bad, digest: [0; 32] });
         assert_eq!(root.forge().dismissed(WHAT), None);
         assert_eq!(closes(&mut out, watch), 1);
         f::confirm(&mut root, frame, f::PARTY, &mut out);
@@ -209,7 +210,7 @@ fn a_refused_watch_keeps_no_rows_until_the_next_sign_in() {
         let mut next = None;
         while let Some(request) = signed_in.pop() {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
                 && subject == dismissed::watch(&f::limits().forge).unwrap()
             {
@@ -270,7 +271,7 @@ fn goals_from_reads_the_partys_rows() {
         (f::PROJECT, CHAT + 1, 23, 100),
         (f::PROJECT + 1, CHAT, 29, 100),
     ]);
-    up(&mut root, Up::FamilyDelivered { watch, record });
+    up(&mut root, Up::FamilyDelivered { watch, record, digest: [0; 32] });
     assert!(root.forge().goals_from(f::PROJECT, CHAT).eq([(11, 90), (19, 10)]));
     assert_eq!(
         root.forge().dismissed(PersonFact::GoalFrom { project: f::PROJECT, chat: CHAT, goal: 11, at: 90 }),
@@ -313,13 +314,13 @@ fn the_newest_start_has_one_chip_watch_until_leaving() {
         &mut Queue::uncapped(),
     );
     let record = goal_record(&[(f::PROJECT, CHAT, NEWEST, AT), (f::PROJECT, CHAT, 19, 10)]);
-    let mut out = up(&mut root, Up::FamilyDelivered { watch, record: record.clone() });
+    let mut out = up(&mut root, Up::FamilyDelivered { watch, record: record.clone(), digest: [0; 32] });
     let mut chip_watches = List::uncapped();
     while let Some(request) = out.pop() {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { tasks }) },
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { tasks }), .. },
                 },
         } = request
         {
@@ -341,7 +342,7 @@ fn the_newest_start_has_one_chip_watch_until_leaving() {
         },
     );
     assert_eq!(root.pages().chat().unwrap().goal_chip(&root), Some(&chip));
-    let again = up(&mut root, Up::FamilyDelivered { watch, record });
+    let again = up(&mut root, Up::FamilyDelivered { watch, record, digest: [0; 32] });
     for request in &again {
         if let Request::Unlinked {
             request:

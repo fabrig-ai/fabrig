@@ -47,7 +47,11 @@ computes for them is said below (1 to 6).
   taken the last, is made from the state as it is then. Changes in
   between are coalesced, never queued. A watch ended with a delivery in
   flight ends once that delivery is taken or dropped
-  (`../../protocol/client/README.md`, section 5). An unwatch whose watcher the
+  (`../../protocol/client/README.md`, section 5). A delivery equal to the
+  one its watcher last took is made and compared, and the clients'
+  component sends nothing and settles it as taken
+  (`../../client/domain/contract/watches.md`, 1.2): the core makes every
+  delivery it would make otherwise, and a mark meanwhile makes the next. An unwatch whose watcher the
   core does not know receives an unwatched ending behind the commit
   barrier, so closing its stream does not wait on an absent watcher.
 - **Finishing belongs to the core** (../root.md, section 3). Gathered subject
@@ -70,8 +74,11 @@ computes for them is said below (1 to 6).
 - **A slow watcher never holds the engine up,** and is never told it
   missed anything: it sees fewer deliveries. What the views child keeps
   per watch is its subject, its window, and two marks: a delivery in
-  flight, and a change since. A task query's subject is its keys and its
-  order, of a fixed size. Nothing grows.
+  flight, and a change since; and, where its last making had a part
+  refused busy, which load refused it (2). A task query's subject is its
+  keys, its order and its parts, of a fixed size; an inbox's, its party,
+  its project and its parts (`../../client/domain/contract/cards.md`, 2).
+  The digests are the clients' component's. Nothing grows.
 - **Marked by commits:** each decision's commit names the tasks, projects
   and parties it touched, and the views mark the watches they concern:
   - *a task touched:* its own, the trees along its lineage, chips
@@ -81,7 +88,10 @@ computes for them is said below (1 to 6).
     its lineage (3);
   - *a party touched,* their entries, a turn of a conversation they
     requested, their read positions, their roles or pools, or a policy's
-    templates in a project of theirs: their `me` and their inbox.
+    templates in a project of theirs: their `me` and their inbox watches,
+    a project's among them;
+  - *a task touched that an inbox watch's row shows,* its card's or a need's
+    parts' (`../../client/domain/contract/cards.md`, 5): that watch.
   - *an LLM account touched,* its source, state, order or uses, a
     program's login reported on a host, or a sign-in or a check begun or
     ended: the `accounts` of the parties it concerns, and the
@@ -223,8 +233,9 @@ Nothing the core decides depends on a view arriving.
     `parts::Ask::Lines(PartsAsk { token, party, kinds, rows })`: the kinds with
     their versions, in the query's order, and the rows' lines as made;
   - the connector answers `parts::Up::Lines { token, parts }`, a
-    `MadePart` (`Made` with bytes, or `Failed`) for each row, kind by kind,
-    in the ask's orders, within the decision or after its own loads;
+    `MadePart` (`Made` with bytes, `Nothing`, or `Failed`) for each row,
+    kind by kind, in the ask's orders, within the decision or after its own
+    loads, and `RowPart` carries `Nothing` as it came;
   - the core keeps the answer pending meanwhile, a read in its `Pending`
     and a watch in the views' *making*; it checks each part against its
     kind's `bytes`, answering one past them `TooLarge`, and an answer of
@@ -233,6 +244,26 @@ Nothing the core decides depends on a view arriving.
     A read ended or a watch closed while it waits drops the answer when it
     comes. Each pending answer holds one load slot until its parts are in,
     so the asks under way are bounded as reads are (`decisions.md`, 1.3).
+- **A watch's part refused busy is made again**
+  (`../../client/domain/contract/parts.md`, 5): a watch whose making
+  answered a part `Busy` for want of the core's load slots waits on them,
+  and one with a part a connector answered `Busy` waits on that connector.
+  The core marks a watch waiting on its slots changed once they have room,
+  and a watch waiting on a connector at the connector's `parts::Up::Freed`,
+  routed by the root through `In::Connector`; a making that answers no part
+  busy ends the wait. What a watch waits on is kept with it, bounded by the
+  watches. A connector sends `Freed` once the loads that refused a part have
+  room, once for all it refused since it last sent one
+  (`../connectors-facts.md`, 1.5).
+- **An inbox's rows carry their cards and parts**
+  (`../../client/domain/contract/cards.md`): an inbox watch naming a
+  project is made from the party's entries that show in it, filtered before
+  its window is cut, with its totals counted over them. Each row's card is
+  made as its object's read makes it, from live state, with none where that
+  read would load from the store. A need row's parts are asked of their
+  connectors as a query's rows' are, the lines handed being the live lines
+  of the rows' tasks, a need with no live task answered `Nothing` without
+  asking.
 - **Marked by a part's inputs** (`../../client/domain/contract/parts.md`,
   5): besides the marks above, a task is touched for an input, and marks
   the watches whose query names a kind with that input and which it

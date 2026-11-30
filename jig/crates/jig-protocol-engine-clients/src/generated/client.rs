@@ -2850,58 +2850,6 @@ pub fn inbox_selection_to_record(value: &jig_domain_core_vocabulary::documents::
     }
 }
 
-pub fn inbox_entry_to_record(value: &jig_domain_core_vocabulary::documents::InboxEntry, context: &(&[crate::Model] , &jig_client_protocol_wire::Limits)) -> Result<jig_client_protocol_wire::v44::InboxEntry, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_core_vocabulary::documents::InboxEntry { reply: field_000000, task: field_000001, project: field_000002, object: field_000003, activity: field_000004, at: field_000005, unread: field_000006, cursor: field_000007, projects: field_000008, bound: field_000009 } = value;
-    Ok(jig_client_protocol_wire::v44::InboxEntry {
-        reply: match field_000000 {
-            Some(item) => {
-                let converted = crate::translate::client::task_line_to_record(item, context)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        task: task_link_to_record(field_000001, context)?,
-        project: match field_000002 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        object: inbox_object_to_record(field_000003),
-        activity: match field_000004 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        at: match field_000005 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        unread: match field_000006 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        cursor: inbox_cursor_to_record(field_000007),
-        projects: field_000008.clone(),
-        bound: match field_000009 {
-            Some(item) => {
-                let converted = wait_bound_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        }
-    })
-}
-
 #[must_use]
 pub fn pool_ledger_to_record(value: &jig_domain_core_vocabulary::documents::Ledger) -> jig_client_protocol_wire::v44::PoolLedger {
     let jig_domain_core_vocabulary::documents::Ledger { source: field_000000, parent: field_000001, numbers: field_000002, left: field_000003, closed: field_000004, began: field_000005, next: field_000006 } = value;

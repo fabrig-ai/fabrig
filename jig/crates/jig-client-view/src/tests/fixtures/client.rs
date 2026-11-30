@@ -290,7 +290,9 @@ impl Fixture {
                 jig_client::UnlinkedRequest::Told { told } => {
                     self.ui.step(self.now, Wall::EPOCH, &self.client, Event::Client { told }, ui_out);
                 }
-                jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Jig(subject) } } => {
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(subject), .. },
+                } => {
                     self.watches.push((subject, watch)).unwrap();
                 }
                 jig_client::UnlinkedRequest::Down {

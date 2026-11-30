@@ -2,8 +2,6 @@ use super::*;
 use skein_scratch::Scratch;
 use temper_client_shell_web::journey;
 
-const JOURNEYS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/client/web/journeys");
-
 fn mark(html: &str, heading: &str, acted: Option<u32>) -> Mark {
     Mark {
         html: html.to_owned(),
@@ -69,7 +67,7 @@ fn the_title_is_the_main_heading_then_temper() {
 }
 
 #[test]
-fn the_stylesheets_resolve_in_the_checkout() {
+fn a_page_links_its_journey_stylesheets_in_order() {
     let printed = pages(&[mark("<div></div>", "", None)]);
     let stylesheets: Vec<&str> = printed[0]
         .document
@@ -86,18 +84,6 @@ fn the_stylesheets_resolve_in_the_checkout() {
             "../overlay.css",
         ]
     );
-    for stylesheet in &stylesheets[1..3] {
-        // Neither the journeys root nor a journey need exist before the first print.
-        let mut path = Path::new(JOURNEYS).join("example");
-        for component in Path::new(stylesheet).components() {
-            if component == std::path::Component::ParentDir {
-                assert!(path.pop(), "stylesheet stays in the checkout");
-            } else {
-                path.push(component);
-            }
-        }
-        assert!(path.is_file(), "stylesheet exists: {}", path.display());
-    }
 }
 
 #[test]

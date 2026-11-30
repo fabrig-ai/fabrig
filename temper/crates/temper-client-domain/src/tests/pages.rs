@@ -226,7 +226,7 @@ fn an_ended_task_opened_before_me_retries_a_busy_document_read() {
     let mut task_watch = None;
     while let Some(request) = out.pop() {
         if let crate::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
         } = request
             && subject == Watchable::Jig(c::Subject::Task { task: TASK })
         {
@@ -302,7 +302,7 @@ fn ended_task_read() -> (crate::Domain, skein_lib::Token) {
     let mut watch = None;
     while let Some(request) = out.pop() {
         if let crate::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch: token, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch: token, subject, .. } },
         } = request
             && subject == Watchable::Jig(c::Subject::Task { task: DOCUMENT_TASK })
         {

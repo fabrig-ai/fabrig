@@ -183,7 +183,9 @@ fn a_terminal_offer_keeps_one_watch_and_reads_its_login() {
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Terminal { terminal: 91 }) },
+                        Down::Open {
+                            watch, subject: jig_client::Watchable::Jig(c::Subject::Terminal { terminal: 91 }), ..
+                        },
                 },
         } = request
         {
@@ -300,8 +302,9 @@ fn account_availability_returns_after_signing_in_with_fresh_deliveries() {
     let mut opened = deliver(&mut root, me, frame(c::HeldRole::Member, fixtures::PARTY));
     let mut accounts = None;
     while let Some(request) = opened.pop() {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && subject == jig_client::Watchable::Jig(c::Subject::Accounts)
         {
             accounts = Some(watch);

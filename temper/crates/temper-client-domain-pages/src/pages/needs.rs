@@ -300,7 +300,11 @@ impl Session {
             self.watching = true;
             out.push(Request::Client(jig_client::Event::Watch {
                 handle: handle(),
-                subject: jig_client::Watchable::Jig(contract::Subject::Inbox { window: limits.client.domain.rows }),
+                subject: jig_client::Watchable::Jig(contract::Subject::Inbox {
+                    window: limits.client.domain.rows,
+                    project: None,
+                    parts: List::with_capacity(0),
+                }),
             }));
         } else if !showing && self.watching {
             self.watching = false;

@@ -23,4 +23,5 @@ pub enum RowPart {
     NotServed(NotServed),
     Unknown,
     Failed(PartFailure),
+    Nothing,
 }

@@ -7,7 +7,8 @@ sections 4, 5 and 8, milestone R2 of
 names the parts it wants, and each of its rows comes with its own, so that
 a list of tasks is drawn with no read per row. It gives a task query's
 ended group a mark too, so that a client reads that group again only when
-it would read otherwise. The engine's side is
+it would read otherwise. An inbox's need rows carry parts by the same rules
+(`cards.md`, 4). The engine's side is
 `../../../domain/engine/views.md`, 2; the connector's,
 `../../../domain/connectors-facts.md`, 1.5.
 
@@ -18,17 +19,21 @@ it would read otherwise. The engine's side is
   its owner, its kind and the owner's version.
 - **A row carries them** (3): each row, live or ended, comes with one part
   per part named, in the query's order: the part's record in its owner's
-  envelope, or why there is none, typed. A row is whole without one.
+  envelope, that there is nothing to make it from, or why it was not made,
+  typed. A row is whole without one; on a watch, a part refused busy keeps
+  the one the client holds.
 - **Made as reads are** (4): by the owner's connector, through the root, as
   the row is made for an answer or a delivery, from live state or the
   store, its loads a read's, held until durable with its row.
 - **Marked with its row** (5): each kind names what it is made from; a
   commit to any of it marks the row, a note made, edited or deleted among
-  them.
+  them; and a part refused busy on a watch marks it again when the load
+  that refused it frees.
 - **The ended group's mark** (6): a number every answer and delivery of a
   task query carries, which grows whenever its ended group would read
   otherwise, so a client reads that group again only when it grows.
-- **On the wire** (7): jig's client wire, from version 28.
+- **On the wire** (7): jig's client wire, from version 28; `nothing` at
+  version 44, its layout moved.
 
 ## 2. A query names its parts
 
@@ -60,14 +65,23 @@ it would read otherwise. The engine's side is
     version, record }`, at the version asked, as an application's read is
     answered (`reads.md`, section 1). jig reads none of its bytes, on
     either end;
+  - `nothing`: the part has nothing to be made from (a task with no record
+    of the kind's), an answer the client draws as such, apart from a part
+    not made;
   - `not_served`, or `unknown` (2);
   - `failed`, with why: `busy`, the loads it needed were full;
     `too_large`, its record past its kind's bytes (4); `unreadable`, a
-    load it needed failed or found nothing it could make it from.
+    load it needed failed.
 - **A row is whole without one.** A part not made leaves its row drawn from
   what the line says, without what the part would have added, until the row
   comes again: its next delivery, or another read. Nothing reads per row in
   its place.
+- **On a watch, busy keeps what the client holds.** A delivery's part
+  `failed: busy` tells the client to keep the part it holds for that row and
+  kind, from the document it holds, and to hold busy only where it holds
+  none; the engine compares it as that part (`watches.md`, 1.2) and makes it
+  again when its load frees (5). A row is the same row by its task's number.
+  A read's answer is taken as it comes: busy there is a part not made.
 - **At the client,** jig's link checks that a row carries as many parts as
   its query names and that each value's envelope names the owner and the
   version its part asked; otherwise the answer or delivery is malformed
@@ -79,7 +93,8 @@ it would read otherwise. The engine's side is
   the owner a family's number; `TaskQuery`'s `parts`, a list of at most
   4; `TaskLine`'s `parts`, one `RowPart` per part asked: `Value(Family)`,
   the record under its owner as an application's read is handed
-  (`boundary::Family { family, version, bytes }`), `NotServed(NotServed)`,
+  (`boundary::Family { family, version, bytes }`), `Nothing`,
+  `NotServed(NotServed)`,
   `Unknown`, or `Failed(PartFailure)`, `PartFailure` being `Busy`,
   `TooLarge` or `Unreadable`; and `Tasks`' and `TaskPage`'s
   `ended_mark`, a `u64`.
@@ -91,7 +106,11 @@ it would read otherwise. The engine's side is
   connector whose kinds the query names, once per answer, handing it the
   rows' lines as it made them, the kinds and their versions, and the party
   it answers (`../../../domain/engine/views.md`, 2). Nothing else asks for
-  a part: there is no read of one by itself.
+  a part: there is no read of one by itself. The connector answers each
+  made, nothing, or failed.
+- **A connector that refused one busy says when it has room:** once the
+  loads that refused it have room again, it tells the core so, once for
+  every part it refused since it last told it (`parts::Up::Freed`).
 - **From live state or the store.** A connector makes a part from its own
   state, the core's and the store's, its loads bounded and admitted as a
   read's (`../../../domain/engine/decisions.md`, 1.3). What it keeps to save
@@ -128,6 +147,12 @@ it would read otherwise. The engine's side is
 - **Where the task has ended,** no live row moves: the commit grows the
   ended group's mark of the queries that may hold its row (6), and their
   watches are marked changed so that the mark reaches the client.
+- **A part refused busy is made again:** a watch whose making had a part
+  refused busy is marked changed when the load that refused it frees: the
+  core's read loads, once they have room; a connector's, at its
+  `parts::Up::Freed` (4). So no part is left stale, and nothing makes a
+  watch again while its load is still full. A read's busy part is not made
+  again: the client reads again if it wants it.
 
 ## 6. The ended group's mark
 
@@ -168,12 +193,14 @@ record TaskPage { live: bytes 16777216 live_after: option Cursor ended: EndedGro
 `TaskLine`'s other fields are version 27's, in its order. A line nested
 in another document (an inbox entry's `reply`) carries no parts.
 
+At version 44, its layout moved and named by its fingerprint, `RowPart`
+adds `nothing`:
+
+```
+enum RowPart { value: Owned, not_served: NotServed, unknown, failed: PartFailed, nothing }
+```
+
 ## 8. Open questions
 
-- **Parts of other lists:** an inbox's rows carrying what their cards draw,
-  as a task query's rows carry their parts
-  (`temper/docs/design/draft/page-round-trips.md`, section 10). Default:
-  task queries alone.
-- **A part failed busy** comes again only with its row's next making.
-  Whether the engine makes it again of its own accord once loads free.
-  Default: it does not.
+- **Parts of other lists** than task queries and the inbox's needs (`cards.md`, 4).
+  Default: none, until a page needs one.

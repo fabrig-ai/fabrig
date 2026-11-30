@@ -374,7 +374,11 @@ pub(super) fn deployment_watch(out: &mut Queue<crate::Request>) -> Option<skein_
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        jig_client::Down::Open { watch: token, subject: jig_client::Watchable::Jig(c::Subject::Deployment) },
+                        jig_client::Down::Open {
+                            watch: token,
+                            subject: jig_client::Watchable::Jig(c::Subject::Deployment),
+                            ..
+                        },
                 },
         } = request
         {

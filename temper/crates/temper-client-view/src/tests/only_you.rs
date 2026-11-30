@@ -29,7 +29,9 @@ fn deliver(root: &mut d::Domain, document: c::Accounts) {
                 request:
                     jig_client::UnlinkedRequest::Down {
                         down:
-                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts) },
+                            jig_client::Down::Open {
+                                watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts), ..
+                            },
                     },
             } = request
             {

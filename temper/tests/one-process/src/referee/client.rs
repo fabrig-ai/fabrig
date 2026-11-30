@@ -267,7 +267,10 @@ impl Connection {
             {
                 wire::StreamEvent::Opened(value) => Some(value.me),
                 wire::StreamEvent::Delivery(value) => Some(value.document),
-                wire::StreamEvent::Hello(_) | wire::StreamEvent::Text(_) | wire::StreamEvent::Ended(_) => None,
+                wire::StreamEvent::Hello(_)
+                | wire::StreamEvent::Text(_)
+                | wire::StreamEvent::Ended(_)
+                | wire::StreamEvent::Unchanged(_) => None,
             };
             if let Some(document) = document {
                 match document.owner {

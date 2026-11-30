@@ -76,7 +76,12 @@ pub(crate) fn request_load(
             return;
         }
         if waiting(domain, waiter) == Some(Waiting::Parts) {
-            domain.work.push(Work::PartsFailed { waiter });
+            let why = if domain.loads.has_room() {
+                jig_domain_core::PartFailure::Unreadable
+            } else {
+                jig_domain_core::PartFailure::Busy
+            };
+            domain.work.push(Work::PartsFailed { waiter, why });
             return;
         }
         match range {

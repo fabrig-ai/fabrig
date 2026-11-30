@@ -22,7 +22,7 @@ overlay with fabrig-specific things", "fabrig as dev.fabrig.ai", and
   sends each run the shared instructions and only the parts for why it
   runs, so no agent is told to pick its part.
 - **The stock is these files** (section 3), under
-  `temper/docs/charters/stock/`, compiled in, in place of today's
+  `temper/crates/temper-engine-service-stock/charters/`, compiled in, in place of today's
   coordinator and coding texts. The foreman goes, its charter and its
   question route; the reviewer stays as it is. The files are code to
   every gate.
@@ -95,7 +95,7 @@ overlay:
 
 ## 3. The stock
 
-- **Built in:** the stock module compiles `temper/docs/charters/stock/`
+- **Built in:** the stock module compiles `temper/crates/temper-engine-service-stock/charters/`
   as charters 5 and 2's instructions and parts, in place of today's
   coordinator and coding texts (`../protocol/configuration/stock.md`).
   Their other fields stay the stock's: the stock's order of models, the
