@@ -180,7 +180,7 @@ impl Core {
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
         }
     }
-    /// The person recorded as this question's first reader, or the legacy inbox's reader.
+    /// The recorded person reader, or the person who answers under the direct-answer policy.
     pub(crate) fn question_requester(&self, row: &tasks::TaskRecord, message: u64) -> Option<u64> {
         if let Some(ticket) = self.tasks.question_ticket(row.number, message) {
             if let tasks::QuestionAnswerer::Person(person) = ticket.first {

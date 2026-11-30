@@ -318,6 +318,7 @@ ScopeProject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Seen: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 SeenConversation: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 SeenResults: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+SeenWords: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Segment: ceilings encoded=135172 decoded=135168; at_most(3) encoded=7 decoded=3
 ServiceParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Setting: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0

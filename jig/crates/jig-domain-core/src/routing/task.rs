@@ -450,8 +450,8 @@ fn defer_creation(
     crate::effects::resources::defer(core, env, reply_to, kind, (batch, bindings), out, deadline)
 }
 
-// Ordinary tasks find their reader before entering the task child. The legacy
-// conversation path is separate; passed questions need no application feature.
+// Messages find their reader before entering the task child. The direct-answer
+// policy applies to questions a conversation receives without a passed mark.
 #[expect(clippy::result_large_err, reason = "a refused entrance reports the addressed task")]
 fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<tasks::Event, tasks::Request> {
     let tasks::Event::Message { reply_to, project, mut operation } = event else { return Ok(event) };
