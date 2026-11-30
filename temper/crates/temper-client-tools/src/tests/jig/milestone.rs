@@ -400,6 +400,7 @@ fn show_waits(json: bool) -> crate::jig::Printed {
         since: SINCE,
         bound: Bound::None(c::Unbounded::NoDeadline),
         hears: None,
+        deferral: None,
     });
     let reader = EscalationHolder::Person(f::PARTY);
     let mut descendant = row(GOAL, b"S7 history in task logs", c::Phase::Running);
@@ -410,6 +411,7 @@ fn show_waits(json: bool) -> crate::jig::Printed {
         since: SINCE,
         bound: Bound::At { at: PASS_UP, then: AtBound::PassUp },
         hears: Some(reader),
+        deferral: None,
     });
     descendant.nearest = Some(c::Nearest { kind: WaitKind::News, at: NEAREST, then: AtBound::Hold });
     let mut result = totals(false);

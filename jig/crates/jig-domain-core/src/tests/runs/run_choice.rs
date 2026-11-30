@@ -3283,6 +3283,7 @@ fn account_wait_counts_from_the_later_source_reset_or_retry() {
         }),
         bound: Bound::At { at: plus(row.phase_since, limits.waits.account), then: AtBound::Hold },
         hears: Some(EscalationHolder::Person(1)),
+        deferral: None,
     };
     account(&mut core, &limits, accounts::Event::Limited { account: 1, reset: None });
     let projection = crate::runs::waits::read(&core, &limits, &row);
@@ -3362,6 +3363,7 @@ fn host_wait_counts_from_the_end_of_the_workers_suspension() {
         object: WaitObject::Run(TaskRunWait::Worker { worker: 2, until: RESUME_UNTIL }),
         bound: Bound::At { at: plus(RESUME_UNTIL, limits.waits.host), then: AtBound::Hold },
         hears: Some(EscalationHolder::Person(1)),
+        deferral: None,
     };
     assert_eq!(core.waits(TASK).first, Some(expected));
     assert_eq!(core.waits_on(&limits, TASK), WaitsOn::Nothing);

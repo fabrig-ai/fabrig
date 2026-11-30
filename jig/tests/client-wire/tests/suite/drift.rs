@@ -43,6 +43,96 @@ fn the_previous_inbox_entry_layout_defaults_the_bound_card_and_parts() {
     assert!(entry.parts.is_empty());
 }
 
+fn question_wait() -> jig_client_protocol_wire::Wait {
+    use jig_client_protocol_wire as w;
+    w::Wait {
+        task: 7,
+        kind: w::WaitKind::Question,
+        object: w::WaitObject::Question(w::WaitQuestion { number: 17, answerer: 2 }),
+        since: 11,
+        bound: w::WaitBound::At(w::WaitAtBound { at: 100, then: w::AtBound::PassUp }),
+        hears: Some(w::EscalationHolder::Task(w::EscalationHolderTask { value: 2 })),
+        deferral: None,
+    }
+}
+
+#[test]
+fn the_previous_wait_layout_defaults_the_deferral() {
+    use jig_client_protocol_wire as w;
+    use skein_lib::{Buffer, Reader};
+
+    let text = w::CLIENT_SCHEMA;
+    let (before, rest) = text.split_once("\nrecord Wait {").expect("wait declaration");
+    let (wait, after) = rest.split_once('\n').expect("rest of the client text");
+    let previous_fields = wait
+        .strip_suffix(" deferral: option WaitDeferral = none }")
+        .expect("wait ends with an explicitly defaulted deferral");
+    let previous_text = format!("{before}\nrecord Wait {{{previous_fields} }}\n{after}");
+    let previous = skein_codec::schema::parse(previous_text.as_bytes()).expect("previous client layout");
+    let current = skein_codec::schema::parse(text.as_bytes()).expect("current client layout");
+    let root = |schema: &skein_codec::schema::Schema| schema.root(b"Wait", None).expect("wait root");
+    let plan = skein_codec::layout::Plan::derive(&previous, root(&previous), &[], &current, root(&current), &[])
+        .expect("the deferral has a default");
+
+    let wait = question_wait();
+    let bytes = wait.encode(&w::CEILINGS).expect("undeferred wait fits");
+    let (prior, default) = bytes.split_at(bytes.len() - 1);
+    assert_eq!(default, &[0], "one absent option");
+    let mut output = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    let mut work = skein_codec::layout::Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(prior, &mut output, &mut work).expect("convert the previous wait");
+    assert_eq!(output.as_slice(), bytes.as_ref());
+    assert_eq!(w::Wait::decode(&w::CEILINGS, &mut Reader::new(output.as_slice())), Ok(wait));
+}
+
+#[test]
+fn the_previous_task_layout_defaults_received_questions() {
+    use jig_client_protocol_wire as w;
+    use skein_lib::{Buffer, Reader};
+
+    let text = w::CLIENT_SCHEMA;
+    let (before, rest) = text.split_once("\nrecord Task {").expect("task declaration");
+    let (task, after) = rest.split_once('\n').expect("rest of the client text");
+    let (previous_fields, _) = task.rsplit_once(" received: ").expect("task ends with received questions and count");
+    let previous_text = format!("{before}\nrecord Task {{{previous_fields} }}\n{after}");
+    let previous = skein_codec::schema::parse(previous_text.as_bytes()).expect("previous client layout");
+    let current = skein_codec::schema::parse(text.as_bytes()).expect("current client layout");
+    let root = |schema: &skein_codec::schema::Schema| schema.root(b"Task", None).expect("task root");
+    let plan = skein_codec::layout::Plan::derive(&previous, root(&previous), &[], &current, root(&current), &[])
+        .expect("received questions and count have defaults");
+
+    let task = jig_client_test_records::task_record();
+    let bytes = task.encode(&w::CEILINGS).expect("task fits");
+    let (prior, defaults) = bytes.split_at(bytes.len() - 8);
+    assert_eq!(defaults, &[0; 8], "empty list and zero count");
+    let mut output = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    let mut work = skein_codec::layout::Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(prior, &mut output, &mut work).expect("convert the previous task");
+    assert_eq!(output.as_slice(), bytes.as_ref());
+    let decoded = w::Task::decode(&w::CEILINGS, &mut Reader::new(output.as_slice())).expect("converted task");
+    assert!(decoded.received.is_empty());
+    assert_eq!(decoded.received_count, 0);
+}
+
+#[test]
+fn a_wait_with_each_deferral_condition_round_trips() {
+    use jig_client_protocol_wire as w;
+    use skein_lib::Reader;
+
+    for until in [
+        w::WaitUntil::Answer(w::WaitUntilAnswer { question: 23 }),
+        w::WaitUntil::Task(w::WaitUntilTask { task: 42 }),
+        w::WaitUntil::At(w::WaitUntilAt { at: 71 }),
+    ] {
+        let deferral = w::WaitDeferral { until, words: Box::new([b'x'; 200]), since: 29 };
+        let wait = w::Wait { deferral: Some(deferral), ..question_wait() };
+        let bytes = wait.encode(&w::CEILINGS).expect("deferred wait fits");
+        assert_eq!(w::Wait::decode(&w::CEILINGS, &mut Reader::new(&bytes)), Ok(wait));
+    }
+}
+
 #[test]
 fn the_hello_alone_keeps_version_27_bytes() {
     use jig_client_protocol_wire as w;

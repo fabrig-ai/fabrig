@@ -72,6 +72,8 @@ pub(in crate::tests) fn task() -> Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: chip(8),
         goal: None,
         priority: None,
