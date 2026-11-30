@@ -236,9 +236,19 @@ fn classes_judge_every_call_and_keep_its_reach() {
         if custom {
             let classes = Classes {
                 items: Box::new([
-                    Item { subject: Subject::Kind(Kind::Dependency), words: Box::new([]), class: Class::AskAway },
-                    Item { subject: Subject::Kind(Kind::Wording), words: Box::new([]), class: Class::Decide },
-                    Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway },
+                    Item {
+                        subject: Subject::Kind(Kind::Dependency),
+                        words: Box::new([]),
+                        class: Class::AskAway,
+                        act: None,
+                    },
+                    Item {
+                        subject: Subject::Kind(Kind::Wording),
+                        words: Box::new([]),
+                        class: Class::Decide,
+                        act: None,
+                    },
+                    Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway, act: None },
                 ]),
                 sets: Box::new([PathSet {
                     number: 1,
@@ -294,8 +304,13 @@ fn classes_for_work_decisions(d: &mut Domain, set_class: Class) -> Classes {
     // Seed the held classes directly: the settings validator does not admit Wait items.
     let project = Classes {
         items: Box::new([
-            Item { subject: Subject::Set(1), words: Box::new([]), class: set_class },
-            Item { subject: Subject::Set(1), words: b"read-only fixtures".as_slice().into(), class: Class::Decide },
+            Item { subject: Subject::Set(1), words: Box::new([]), class: set_class, act: None },
+            Item {
+                subject: Subject::Set(1),
+                words: b"read-only fixtures".as_slice().into(),
+                class: Class::Decide,
+                act: None,
+            },
         ]),
         sets: Box::new([PathSet {
             number: 1,
@@ -320,9 +335,9 @@ fn classes_for_work_decisions(d: &mut Domain, set_class: Class) -> Classes {
     let subject = Subject::Kind(Kind::Tests);
     Classes {
         items: Box::new([
-            Item { subject, words: Box::new([]), class: Class::Ask },
-            Item { subject, words: b"snapshots".as_slice().into(), class: Class::Decide },
-            Item { subject, words: b"test names".as_slice().into(), class: Class::Decide },
+            Item { subject, words: Box::new([]), class: Class::Ask, act: None },
+            Item { subject, words: b"snapshots".as_slice().into(), class: Class::Decide, act: None },
+            Item { subject, words: b"test names".as_slice().into(), class: Class::Decide, act: None },
         ]),
         sets: Box::new([]),
     }

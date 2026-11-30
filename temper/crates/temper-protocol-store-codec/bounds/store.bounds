@@ -75,7 +75,8 @@ Ci: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CiRecheck: ceilings encoded=58 decoded=0; at_most(3) encoded=58 decoded=0
 CiState: ceilings encoded=39 decoded=0; at_most(3) encoded=39 decoded=0
 CiTopic: ceilings encoded=38 decoded=0; at_most(3) encoded=38 decoded=0
-ClassItem: ceilings encoded=127 decoded=120; at_most(3) encoded=10 decoded=3
+ClassAct: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ClassItem: ceilings encoded=129 decoded=120; at_most(3) encoded=12 decoded=3
 ClassSubject: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 ClientRow: ceilings encoded=10555703 decoded=11014688; at_most(3) encoded=480 decoded=733
 ClientValue: ceilings encoded=10555703 decoded=11014688; at_most(3) encoded=480 decoded=733
@@ -475,7 +476,7 @@ PostReview: ceilings encoded=2097169 decoded=2097152; at_most(3) encoded=23 deco
 Preparing: ceilings encoded=72 decoded=0; at_most(3) encoded=72 decoded=0
 Producing: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ProjectAreas: ceilings encoded=8916 decoded=9600; at_most(3) encoded=73 decoded=195
-ProjectClasses: ceilings encoded=5866 decoded=6912; at_most(3) encoded=137 decoded=429
+ProjectClasses: ceilings encoded=5906 decoded=6912; at_most(3) encoded=143 decoded=429
 ProjectFacts: ceilings encoded=36 decoded=0; at_most(3) encoded=36 decoded=0
 ProjectGates: ceilings encoded=1114244 decoded=1114240; at_most(3) encoded=7 decoded=3
 ProjectLanding: ceilings encoded=550915 decoded=555136; at_most(3) encoded=293 decoded=366

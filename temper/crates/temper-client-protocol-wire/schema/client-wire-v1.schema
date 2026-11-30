@@ -631,7 +631,8 @@ record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
 
 record ProjectWays { drafts: bool goals: bool changes: bool way: u32 }
 # What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
-record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass }
+enum ClassAct { repair }
+record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 

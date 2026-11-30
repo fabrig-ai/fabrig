@@ -7501,22 +7501,50 @@ pub fn class_subject_to_domain(record: crate::v25::ClassSubject) -> temper_proto
 }
 
 #[must_use]
+pub fn class_act_to_record(value: &temper_protocol_reaches::Act) -> crate::v25::ClassAct {
+    match value {
+        temper_protocol_reaches::Act::Repair => crate::v25::ClassAct::Repair,
+    }
+}
+
+#[must_use]
+pub fn class_act_to_domain(record: crate::v25::ClassAct) -> temper_protocol_reaches::Act {
+    match record {
+        crate::v25::ClassAct::Repair => temper_protocol_reaches::Act::Repair,
+    }
+}
+
+#[must_use]
 pub fn class_item_to_record(value: &temper_protocol_reaches::Item) -> crate::v25::ClassItem {
-    let temper_protocol_reaches::Item { subject: field_000000, words: field_000001, class: field_000002 } = value;
+    let temper_protocol_reaches::Item { subject: field_000000, words: field_000001, class: field_000002, act: field_000003 } = value;
     crate::v25::ClassItem {
         subject: class_subject_to_record(field_000000),
         words: field_000001.clone(),
-        class: reach_class_to_record(field_000002)
+        class: reach_class_to_record(field_000002),
+        act: match field_000003 {
+            Some(item) => {
+                let converted = class_act_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn class_item_to_domain(record: crate::v25::ClassItem) -> temper_protocol_reaches::Item {
-    let crate::v25::ClassItem { subject: field_000000, words: field_000001, class: field_000002 } = record;
+    let crate::v25::ClassItem { subject: field_000000, words: field_000001, class: field_000002, act: field_000003 } = record;
     temper_protocol_reaches::Item {
         subject: class_subject_to_domain(field_000000),
         words: field_000001,
-        class: reach_class_to_domain(field_000002)
+        class: reach_class_to_domain(field_000002),
+        act: match field_000003 {
+            Some(item) => {
+                let converted = class_act_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

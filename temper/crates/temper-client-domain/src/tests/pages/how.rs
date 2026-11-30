@@ -542,7 +542,7 @@ fn parts_and_facts_follow_the_project_rules() {
     }
     let kind_line = |kind, item, class| Line { subject: Subject::Kind(kind), item, class };
     let set_line = |number, item, class| Line { subject: Subject::Set(number), item, class };
-    let item = |subject, words: &[u8], class| Item { subject, words: words.into(), class };
+    let item = |subject, words: &[u8], class| Item { subject, words: words.into(), class, act: None };
     let set =
         |number| PathSet { number, name: b"Core".as_slice().into(), patterns: Box::new([b"src/*".as_slice().into()]) };
     let movable = [

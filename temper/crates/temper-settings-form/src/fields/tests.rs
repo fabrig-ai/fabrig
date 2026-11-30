@@ -415,8 +415,20 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                     {
                         continue;
                     }
-                    if shape == Shape::ClassItem && field.name == b"set" {
-                        continue;
+                    if shape == Shape::ClassItem {
+                        if field.name == b"set" {
+                            continue;
+                        }
+                        // Other kinds are valid only without the repair marker.
+                        if field.name == b"act"
+                            && let Edit::Word(chosen, at) = edit
+                            && chosen.shape == shape
+                            && chosen.name == b"kind"
+                            && let Value::Words(words) = chosen.value
+                            && words[at].word != b"findings"
+                        {
+                            continue;
+                        }
                     }
                     stack.push(Action::Field(field)).expect("schema stack bound");
                 }
@@ -460,6 +472,8 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                     out.string(b"0000000000000000000000000000000000000000000000000000000000000000");
                 } else if field.shape == Shape::Document && field.name == b"repository" {
                     out.string(b"owner/name");
+                } else if field.shape == Shape::ClassItem && field.name == b"kind" {
+                    out.string(b"findings");
                 } else if field.shape == Shape::ProjectLanding && field.name == b"copy_idle_ask_seconds" {
                     out.unsigned(3_600);
                 } else {
@@ -581,7 +595,7 @@ fn every_generated_file_decodes() {
             || (field.shape == Shape::Charter && field.name == b"parts")
             || (field.shape == Shape::Llm && field.name == b"later")
             || (field.shape == Shape::LlmLater && field.name == b"subagents")
-            || (field.shape == Shape::ClassItem && field.name == b"words")
+            || (field.shape == Shape::ClassItem && [b"words".as_slice(), b"act"].contains(&field.name))
             || optional_setting_name(field)
             || optional_model_speed(field)
             || optional_worker(field)
@@ -617,7 +631,7 @@ fn a_member_left_out_is_refused_naming_it() {
             || (field.shape == Shape::LlmLater && field.name == b"subagents")
             || (field.shape == Shape::Model && field.name == b"provider")
             || (field.shape == Shape::Document && field.name == b"heading")
-            || (field.shape == Shape::ClassItem && [b"set".as_slice(), b"words"].contains(&field.name))
+            || (field.shape == Shape::ClassItem && [b"set".as_slice(), b"words", b"act"].contains(&field.name))
             || optional_setting_name(field)
             || optional_model_speed(field)
             || optional_worker(field)

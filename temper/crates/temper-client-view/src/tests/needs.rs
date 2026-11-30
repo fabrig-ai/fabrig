@@ -371,6 +371,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
             subject: Subject::Kind(Kind::Implementation),
             words: b"small repairs".as_slice().into(),
             class: Class::Ask,
+            act: None,
         }]),
         sets: Box::new([PathSet {
             number: 1,

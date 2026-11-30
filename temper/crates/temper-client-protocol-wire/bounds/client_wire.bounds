@@ -69,7 +69,8 @@ CheckpointRefused: ceilings encoded=265 decoded=256; at_most(3) encoded=15 decod
 CheckpointWhy: ceilings encoded=265 decoded=256; at_most(3) encoded=15 decoded=6
 Checkpointed: ceilings encoded=105 decoded=37; at_most(3) encoded=71 decoded=3
 Ci: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ClassItem: ceilings encoded=127 decoded=120; at_most(3) encoded=10 decoded=3
+ClassAct: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ClassItem: ceilings encoded=129 decoded=120; at_most(3) encoded=12 decoded=3
 ClassSubject: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 Cleared: ceilings encoded=262309 decoded=262656; at_most(3) encoded=58 decoded=57
 Combined: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -410,7 +411,7 @@ PrefixGate: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 PrefixJudgement: ceilings encoded=677 decoded=1024; at_most(3) encoded=67 decoded=48
 ProgramEnvironmentAnswer: ceilings encoded=49222 decoded=49216; at_most(3) encoded=9 decoded=3
 ProjectAreas: ceilings encoded=8916 decoded=9600; at_most(3) encoded=73 decoded=195
-ProjectClasses: ceilings encoded=5866 decoded=6912; at_most(3) encoded=137 decoded=429
+ProjectClasses: ceilings encoded=5906 decoded=6912; at_most(3) encoded=143 decoded=429
 ProjectGates: ceilings encoded=1114244 decoded=1114240; at_most(3) encoded=7 decoded=3
 ProjectLanding: ceilings encoded=550915 decoded=555136; at_most(3) encoded=293 decoded=366
 ProjectQuestions: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

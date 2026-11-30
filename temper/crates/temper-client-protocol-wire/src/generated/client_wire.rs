@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x86, 0x11, 0x80, 0xac, 0xba, 0x51, 0x9e, 0xc1, 0x7f, 0x55, 0xba, 0xe3, 0x1c, 0x29, 0xf0, 0xe1, 0x5d, 0xc0, 0x4f,
-    0x47, 0x3f, 0x12, 0xb7, 0x36, 0xfd, 0x51, 0x72, 0x68, 0xef, 0x8e, 0xe4, 0x91,
+    0xf8, 0xd1, 0xdd, 0xeb, 0x7d, 0x72, 0xb6, 0xf2, 0x14, 0x0a, 0xe7, 0x40, 0x4a, 0xc2, 0x57, 0xeb, 0x17, 0xbc, 0x72,
+    0x30, 0x81, 0x61, 0xae, 0x60, 0xdd, 0x6a, 0x02, 0x67, 0x80, 0x65, 0xf2, 0x37,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4096,9 +4096,11 @@ pub mod paths {
     pub const PROJECT_WAYS_CHANGES: Path = Path::new("ProjectWays.changes");
     pub const PROJECT_WAYS_WAY: Path = Path::new("ProjectWays.way");
     pub const PROJECT_WAYS_TAIL: Path = Path::new("ProjectWays (tail)");
+    pub const CLASS_ACT_TAG: Path = Path::new("ClassAct (tag)");
     pub const CLASS_ITEM_SUBJECT: Path = Path::new("ClassItem.subject");
     pub const CLASS_ITEM_WORDS: Path = Path::new("ClassItem.words");
     pub const CLASS_ITEM_CLASS: Path = Path::new("ClassItem.class");
+    pub const CLASS_ITEM_ACT: Path = Path::new("ClassItem.act");
     pub const CLASS_ITEM_TAIL: Path = Path::new("ClassItem (tail)");
     pub const PATH_SET_NUMBER: Path = Path::new("PathSet.number");
     pub const PATH_SET_NAME: Path = Path::new("PathSet.name");
@@ -37383,12 +37385,66 @@ impl Record for ProjectWays {
     }
 }
 
+// Type: ClassAct.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ClassAct {
+    Repair,
+}
+
+// Record: ClassAct.
+impl ClassAct {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ClassAct {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLASS_ACT_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClassAct")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClassAct")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Repair => field::put(out, &[0], paths::CLASS_ACT_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CLASS_ACT_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Repair),
+            1..=u8::MAX => Err(Problem { path: paths::CLASS_ACT_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: ClassItem.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ClassItem {
     pub subject: ClassSubject,
     pub words: Box<[u8]>,
     pub class: ReachClass,
+    pub act: Option<ClassAct>,
 }
 
 // Record: ClassItem.
@@ -37397,11 +37453,13 @@ impl ClassItem {
         skein_codec::bounds::Node::Named("ClassSubject"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, class_item_words) },
         skein_codec::bounds::Node::Named("ReachClass"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("ClassAct"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 7;
+    pub const ENCODED_AT_ZERO: u64 = 9;
 }
 
 impl Record for ClassItem {
@@ -37429,6 +37487,7 @@ impl Record for ClassItem {
         field::write(field::Nested, &self.subject, limits, out, paths::CLASS_ITEM_SUBJECT)?;
         field::write(field::Bytes { limit: limits.class_item_words.min(CEILINGS.class_item_words) }, &self.words, limits, out, paths::CLASS_ITEM_WORDS)?;
         field::write(field::Nested, &self.class, limits, out, paths::CLASS_ITEM_CLASS)?;
+        field::write(field::Optional { item: field::Nested }, &self.act, limits, out, paths::CLASS_ITEM_ACT)?;
         Ok(())
     }
 
@@ -37437,6 +37496,7 @@ impl Record for ClassItem {
             subject: field::read(field::Nested, limits, reader, paths::CLASS_ITEM_SUBJECT)?,
             words: field::read(field::Bytes { limit: limits.class_item_words.min(CEILINGS.class_item_words) }, limits, reader, paths::CLASS_ITEM_WORDS)?,
             class: field::read(field::Nested, limits, reader, paths::CLASS_ITEM_CLASS)?,
+            act: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CLASS_ITEM_ACT)?,
         })
     }
 }
@@ -37543,14 +37603,14 @@ impl Record for ProjectClasses {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 7, item: field::Nested }, &self.items, limits, out, paths::PROJECT_CLASSES_ITEMS)?;
+        field::write(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 8, item: field::Nested }, &self.items, limits, out, paths::PROJECT_CLASSES_ITEMS)?;
         field::write(field::Sequence { limit: limits.project_classes_sets.min(CEILINGS.project_classes_sets), minimum: 9, item: field::Nested }, &self.sets, limits, out, paths::PROJECT_CLASSES_SETS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            items: field::read(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 7, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_ITEMS)?,
+            items: field::read(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 8, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_ITEMS)?,
             sets: field::read(field::Sequence { limit: limits.project_classes_sets.min(CEILINGS.project_classes_sets), minimum: 9, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_SETS)?,
         })
     }
@@ -40051,6 +40111,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CheckpointWhy", nodes: CheckpointWhy::SHAPE },
     skein_codec::bounds::Declaration { name: "Checkpointed", nodes: Checkpointed::SHAPE },
     skein_codec::bounds::Declaration { name: "Ci", nodes: Ci::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClassAct", nodes: ClassAct::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassItem", nodes: ClassItem::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassSubject", nodes: ClassSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "Cleared", nodes: Cleared::SHAPE },
