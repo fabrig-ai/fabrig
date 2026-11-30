@@ -535,7 +535,7 @@ record PersonBrief { party: u64 project: u32 brief: option StatusBrief running: 
 record Looked { party: u64 project: u32 previous: option u64 latest: u64 seen: u64 next_seen: u64 seen_main: u64 = 0 next_seen_main: u64 = 0 }
 
 record Away { party: u64 project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }
-record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach }
+record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach goal: option u64 = none }
 
 enum ClosingStep { close, land, catch_up }
 record ClosingRun { step: ClosingStep change: u64 }

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xd9, 0x3c, 0x64, 0xf0, 0x8f, 0x24, 0x9c, 0x34, 0x25, 0x4b, 0x16, 0xbf, 0x3d, 0x84, 0x02, 0xca, 0x88, 0x62, 0x7a,
-    0xa6, 0xeb, 0x05, 0xfc, 0x76, 0x0a, 0x34, 0x8a, 0x5b, 0xbb, 0x8b, 0x7d, 0xad,
+    0x86, 0x11, 0x80, 0xac, 0xba, 0x51, 0x9e, 0xc1, 0x7f, 0x55, 0xba, 0xe3, 0x1c, 0x29, 0xf0, 0xe1, 0x5d, 0xc0, 0x4f,
+    0x47, 0x3f, 0x12, 0xb7, 0x36, 0xfd, 0x51, 0x72, 0x68, 0xef, 0x8e, 0xe4, 0x91,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2568,6 +2568,7 @@ pub mod paths {
     pub const DECISION_OVERTURNED: Path = Path::new("Decision.overturned");
     pub const DECISION_REACH: Path = Path::new("Decision.reach");
     pub const DECISION_FACTS: Path = Path::new("Decision.facts");
+    pub const DECISION_GOAL: Path = Path::new("Decision.goal");
     pub const DECISION_TAIL: Path = Path::new("Decision (tail)");
     pub const ASKED_NUMBER: Path = Path::new("Asked.number");
     pub const ASKED_TASK: Path = Path::new("Asked.task");
@@ -7903,6 +7904,7 @@ pub struct Decision {
     pub overturned: bool,
     pub reach: Reach,
     pub facts: Option<DecidedTask>,
+    pub goal: Option<u64>,
 }
 
 // Record: Decision.
@@ -7918,11 +7920,13 @@ impl Decision {
         skein_codec::bounds::Node::Named("Reach"),
         skein_codec::bounds::Node::Named("DecidedTask"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 69;
+    pub const ENCODED_AT_ZERO: u64 = 78;
 }
 
 impl Record for Decision {
@@ -7956,6 +7960,7 @@ impl Record for Decision {
         field::write(field::Boolean, &self.overturned, limits, out, paths::DECISION_OVERTURNED)?;
         field::write(field::Nested, &self.reach, limits, out, paths::DECISION_REACH)?;
         field::write(field::Optional { item: field::Nested }, &self.facts, limits, out, paths::DECISION_FACTS)?;
+        field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::DECISION_GOAL)?;
         Ok(())
     }
 
@@ -7970,6 +7975,7 @@ impl Record for Decision {
             overturned: field::read(field::Boolean, limits, reader, paths::DECISION_OVERTURNED)?,
             reach: field::read(field::Nested, limits, reader, paths::DECISION_REACH)?,
             facts: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECISION_FACTS)?,
+            goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DECISION_GOAL)?,
         })
     }
 }
@@ -8085,7 +8091,7 @@ impl Record for Decisions {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::DECISIONS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::DECISIONS_PROJECT)?;
-        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 41, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
+        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 42, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
         field::write(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 27, item: field::Nested }, &self.asked, limits, out, paths::DECISIONS_ASKED)?;
         field::write(field::Boolean, &self.cut, limits, out, paths::DECISIONS_CUT)?;
         Ok(())
@@ -8095,7 +8101,7 @@ impl Record for Decisions {
         field::version(reader, VERSION, paths::DECISIONS_VERSION)?;
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::DECISIONS_PROJECT)?,
-            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 41, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 42, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
             asked: field::read(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 27, item: field::Nested }, limits, reader, paths::DECISIONS_ASKED)?,
             cut: field::read(field::Boolean, limits, reader, paths::DECISIONS_CUT)?,
         })

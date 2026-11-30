@@ -143,6 +143,7 @@ fn deliver_decided(root: &mut d::Domain, watch: skein_lib::Token) {
         away: false,
     };
     let row = w::Decision {
+        goal: None,
         number: 1,
         task: 99,
         at: 0,

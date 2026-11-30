@@ -4015,6 +4015,7 @@ fn away_and_decided_subjects_are_scoped() {
 fn their_documents_encode() {
     const PROJECT: u32 = 9;
     const PARTY: u64 = 3;
+    const REPAIR_GOAL: u64 = 47;
     for (until, off) in [(None, None), (Some(22), Some(33))] {
         let row = forge::Away {
             party: PARTY,
@@ -4034,8 +4035,9 @@ fn their_documents_encode() {
         let got = wire::decode_aways(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off, main: 2 }]);
     }
-    for overturned in [false, true] {
+    for (overturned, goal) in [(false, None), (true, Some(REPAIR_GOAL))] {
         let row = forge::DecisionView {
+            goal,
             number: 12,
             task: 51,
             at: skein_lib::Wall::from_nanos(44),
@@ -4105,6 +4107,7 @@ fn their_documents_encode() {
         assert_eq!(
             got.rows.as_slice(),
             &[w::Decision {
+                goal,
                 number: 12,
                 task: 51,
                 at: 44,

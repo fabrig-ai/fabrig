@@ -344,7 +344,7 @@ pub fn decided_task_to_record(value: &temper_engine_domain_forge::DecidedTask) -
 
 #[must_use]
 pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> temper_client_protocol_wire::v1::Decision {
-    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008 } = value;
+    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008, goal: field_000009 } = value;
     temper_client_protocol_wire::v1::Decision {
         number: *field_000000,
         task: *field_000001,
@@ -357,6 +357,13 @@ pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> t
         facts: match field_000008 {
             Some(item) => {
                 let converted = decided_task_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        goal: match field_000009 {
+            Some(item) => {
+                let converted = *item;
                 Some(converted)
             }
             None => None,

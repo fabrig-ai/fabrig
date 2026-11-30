@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x06, 0x88, 0x58, 0xf0, 0xfc, 0xee, 0xde, 0x45, 0xe7, 0x13, 0xf4, 0xa0, 0xa6, 0x1c, 0xfd, 0x48, 0xa5, 0xf1, 0x07,
-    0x21, 0x38, 0x31, 0xf6, 0x13, 0xaf, 0x02, 0xe9, 0x7c, 0xee, 0x0b, 0x48, 0xb9,
+    0xeb, 0x29, 0xdb, 0x18, 0x88, 0xb1, 0xbc, 0x5f, 0xa1, 0xef, 0x49, 0x40, 0x62, 0xdb, 0x2c, 0x1c, 0x13, 0xe5, 0x23,
+    0xc9, 0x54, 0xd7, 0x7e, 0xc0, 0xba, 0x8e, 0xc7, 0x24, 0xec, 0x50, 0xfa, 0xb3,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4437,6 +4437,7 @@ pub mod paths {
     pub const DECIDED_WHY: Path = Path::new("Decided.why");
     pub const DECIDED_OVERTURNED: Path = Path::new("Decided.overturned");
     pub const DECIDED_REACH: Path = Path::new("Decided.reach");
+    pub const DECIDED_GOAL: Path = Path::new("Decided.goal");
     pub const DECIDED_TAIL: Path = Path::new("Decided (tail)");
     pub const CLOSING_STEP_TAG: Path = Path::new("ClosingStep (tag)");
     pub const CLOSING_RUN_STEP: Path = Path::new("ClosingRun.step");
@@ -34761,6 +34762,7 @@ pub struct Decided {
     pub why: Box<[u8]>,
     pub overturned: bool,
     pub reach: Reach,
+    pub goal: Option<u64>,
 }
 
 // Record: Decided.
@@ -34779,11 +34781,13 @@ impl Decided {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, decided_why) },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("Reach"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 14] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 55;
+    pub const ENCODED_AT_ZERO: u64 = 64;
 }
 
 impl Record for Decided {
@@ -34819,6 +34823,7 @@ impl Record for Decided {
         field::write(field::Bytes { limit: limits.decided_why.min(CEILINGS.decided_why) }, &self.why, limits, out, paths::DECIDED_WHY)?;
         field::write(field::Boolean, &self.overturned, limits, out, paths::DECIDED_OVERTURNED)?;
         field::write(field::Nested, &self.reach, limits, out, paths::DECIDED_REACH)?;
+        field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::DECIDED_GOAL)?;
         Ok(())
     }
 
@@ -34835,6 +34840,7 @@ impl Record for Decided {
             why: field::read(field::Bytes { limit: limits.decided_why.min(CEILINGS.decided_why) }, limits, reader, paths::DECIDED_WHY)?,
             overturned: field::read(field::Boolean, limits, reader, paths::DECIDED_OVERTURNED)?,
             reach: field::read(field::Nested, limits, reader, paths::DECIDED_REACH)?,
+            goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DECIDED_GOAL)?,
         })
     }
 }

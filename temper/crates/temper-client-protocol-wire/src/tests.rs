@@ -1910,6 +1910,7 @@ fn aways_rows_are_bounded_at_construction_and_decode() {
 
 fn decision_at_bounds() -> v1::Decision {
     v1::Decision {
+        goal: None,
         number: u32::MAX,
         task: u64::MAX,
         at: u64::MAX,

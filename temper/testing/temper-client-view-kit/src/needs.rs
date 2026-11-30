@@ -352,6 +352,7 @@ pub fn decisions_delivered(
             continue;
         }
         rows.push(w::Decision {
+            goal: None,
             number,
             task: 90 + u64::from(number),
             at: 3_900_000_000_000,

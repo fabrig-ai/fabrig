@@ -78,7 +78,7 @@ versioned record Aways { rows: list 1024 AwayRow }
 record ChangeFrom { task: u64 title: bytes 256 }
 record DecidedEnd { at: u64 done: bool }
 record DecidedTask { title: bytes 256 milestone: option ChangeFrom ended: option DecidedEnd }
-record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none }
+record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none goal: option u64 = none }
 record Asked { number: u32 task: u64 at: u64 reach: Reach }
 versioned record Decisions { project: u32 rows: list 128 Decision asked: list 128 Asked cut: bool }
 enum OverturnRefusal { already, unknown }

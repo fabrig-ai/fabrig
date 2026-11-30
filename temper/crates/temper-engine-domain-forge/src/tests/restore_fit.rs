@@ -252,6 +252,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             Stored::Away(Away { party: 1, project: 1, since: Wall::EPOCH, until: None, landed: 0, off: None, main: 0 })
         }
         RecordKind::Decided => Stored::Decided(Decided {
+            goal: None,
             project: 1,
             number: 1,
             party: 1,

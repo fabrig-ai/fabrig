@@ -131,7 +131,7 @@ CopyWriteOffer: ceilings encoded=249402 decoded=249280; at_most(3) encoded=143 d
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9
-Decided: ceilings encoded=1599 decoded=1616; at_most(3) encoded=82 decoded=63
+Decided: ceilings encoded=1608 decoded=1616; at_most(3) encoded=91 decoded=63
 Delegate: ceilings encoded=139 decoded=64; at_most(3) encoded=123 decoded=48
 DelegateGate: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 DelegateRef: ceilings encoded=147 decoded=64; at_most(3) encoded=131 decoded=48

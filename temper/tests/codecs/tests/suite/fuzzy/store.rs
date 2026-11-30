@@ -752,6 +752,7 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         options.push(temper_codecs_world::drawn(rng, 120).into_boxed_slice());
     }
     let row = forge::Stored::Decided(forge::Decided {
+        goal: None,
         project,
         number: u32::try_from(rng.below(4_294_967_296)).expect("u32"),
         party: rng.next_u64(),
