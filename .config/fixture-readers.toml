@@ -796,7 +796,7 @@ filter = "kind(lib)"
 # temper/testing/temper-box-kit/src/cluster.rs: description/read/documents/render_files and settings_file;
 # domain configuration/startup, suite fake_opening and process cluster callers.
 [[fixture]]
-paths = ["temper/bin/temper-box/tests/fixtures/cluster/*"]
+paths = ["temper/testing/temper-box-kit/fixtures/cluster/*"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-box"
@@ -808,7 +808,7 @@ filter = "binary(=process)"
 
 # cluster_turn/mod.rs and its focused worker-input and delivery fixture contracts.
 [[fixture]]
-paths = ["temper/bin/temper-box/tests/fixtures/cluster-turn/*"]
+paths = ["temper/testing/temper-box-kit/fixtures/cluster-turn/*"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-box"

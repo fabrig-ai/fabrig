@@ -3,14 +3,14 @@ use serde_json::Value;
 use smith_domain_run as run;
 use std::path::Path;
 use temper_box_kit::{
-    cluster::Cluster,
+    cluster::{self, Cluster},
     fake_opening::{answer, calls, read, says},
+    github,
     github_land::overlay_llm,
 };
 
-fn llm_fixture(source: &str) -> Value {
-    let directory = skein_scratch::paths::package().join("tests/fixtures").join(source);
-    let mut description = Cluster::description_from(Path::new("/fixture/opening"), &directory);
+fn llm_fixture(directory: &Path) -> Value {
+    let mut description = Cluster::description_from(Path::new("/fixture/opening"), directory);
     description.bind("proc.forge.ready.address", "127.0.0.1:12345");
     let path = description.dir("llm").join("llm.json");
     let (_, bytes) =
@@ -20,24 +20,24 @@ fn llm_fixture(source: &str) -> Value {
 
 #[test]
 fn github_coder_fixture_keeps_its_finite_system_cue() {
-    calls(&answer(&llm_fixture("github"), "@coding Fix", run::Mode::Finite), "read");
+    calls(&answer(&llm_fixture(&github::fixture()), "@coding Fix", run::Mode::Finite), "read");
 }
 
 #[test]
 fn github_chat_fixture_selects_its_delegate_from_the_opening_user_message() {
-    calls(&answer(&llm_fixture("github"), "@forge_chat Update README", run::Mode::Open), "delegate");
+    calls(&answer(&llm_fixture(&github::fixture()), "@forge_chat Update README", run::Mode::Open), "delegate");
 }
 
 #[test]
 fn github_landing_fixture_selects_its_change_from_the_opening_user_message() {
-    let mut value = llm_fixture("github");
+    let mut value = llm_fixture(&github::fixture());
     overlay_llm(&mut value);
     calls(&answer(&value, "@forge_chat Update README", run::Mode::Open), "change");
 }
 
 #[test]
 fn cluster_chat_fixtures_select_their_opening_requests() {
-    let value = llm_fixture("cluster");
+    let value = llm_fixture(&cluster::fixture());
     for (words, expected) in
         [("cluster-first-chat", "First worker replied."), ("cluster-second-chat", "Second worker replied.")]
     {

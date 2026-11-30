@@ -252,9 +252,9 @@ into its suite, or keeps one copy alone.
   `src/lib.rs`, and `tests/fake_backends/box_link.rs`. Three stay with their binary, as each is
   its alone: `listeners.rs` with `suite`, and `managed_client.rs`, `managed_sitting.rs` and
   `relay_managed.rs` with `live_github_managed`.
-- **The GitHub fixtures,** `tests/support/github/`, are data. They go to
-  `bin/temper-box/tests/fixtures/github/`, beside the cluster's, and the kit names both from
-  `paths::tree()`, as it names the cluster's today.
+- **The kit's fixtures** live at `temper/testing/temper-box-kit/fixtures/`: `cluster/`,
+  `cluster-turn/` and `github/`. The kit names them from its `CARGO_MANIFEST_DIR` and
+  exports those paths to temper-box's tests.
 - **Its tests:** the five `#[test]`s in `forge_land.rs` and `forge_land/rung.rs` move to `suite`, so
   they run once, where `suite` and `proof_live` each ran them. The eight in the managed files stay
   with them. The helpers under `cfg(test)` that `suite` calls become plain.
