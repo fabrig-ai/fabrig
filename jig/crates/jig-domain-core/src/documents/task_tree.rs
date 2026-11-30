@@ -498,7 +498,9 @@ fn unread(limits: &Limits, row: &tasks::TaskRecord) -> List<UnreadWords> {
         }
     }
     for word in &row.unrecorded {
-        words.insert(word.number, (word, true));
+        if word.kind == tasks::MessageKind::Words {
+            words.insert(word.number, (word, true));
+        }
     }
     for (message, (word, seen)) in words {
         result
