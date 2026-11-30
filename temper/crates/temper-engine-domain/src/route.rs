@@ -469,6 +469,7 @@ pub(crate) fn route_engine_requests(
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
+                findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up_making.remove(&row.number));
                 }
@@ -640,8 +641,20 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, core::Event::Store(answer));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::RepairFindings { goal, writes } => {
+            Work::EscalateFindings(row) => {
+                assert!(domain.engine.has_task(row.task), "a preflighted escalation was made");
+                let mut out = Queue::uncapped();
+                domain.forge.commit_escalation(&env.limits.forge, row, &mut out);
+                forge_route::outputs(domain, env, decision, &mut out);
+            }
+            Work::RecordFindingDecision(row) => findings::record_decision(domain, env, decision, row),
+            Work::RepairFindings { goal, writes, answered } => {
                 assert!(domain.engine.core().tasks.task(goal).is_some(), "a preflighted repair goal was made");
+                if let Some(task) = answered {
+                    let mut out = Queue::uncapped();
+                    domain.forge.consume_escalation(&env.limits.forge, task, &mut out);
+                    forge_route::outputs(domain, env, decision, &mut out);
+                }
                 for write in writes {
                     findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
                 }

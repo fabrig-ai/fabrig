@@ -40,6 +40,18 @@ impl Engine {
         self.core.hosting.port.pieces_dropped()
     }
 
+    /// Authority and accounting for a task's application-made delegate.
+    #[must_use]
+    pub fn task_delegation(&self, task: u64) -> Option<procedures::DelegationContext> {
+        self.core.tasks.delegation(task)
+    }
+
+    /// Whether the engine holds the task's record.
+    #[must_use]
+    pub fn has_task(&self, task: u64) -> bool {
+        self.core.tasks.task(task).is_some()
+    }
+
     /// Shared access to the core for the application's reads.
     #[must_use]
     pub fn core(&self) -> &Core {
@@ -196,6 +208,7 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Que
                     None => core.procedure_seed(project),
                 },
                 SeedAsk::Pool { project, person } => core.pool_seed(project, person),
+                SeedAsk::ApplicationDelegate { task } => core.application_delegate_seed(task),
             };
             let seed = match seed {
                 Some(seed) => Some(Box::new(seed)),

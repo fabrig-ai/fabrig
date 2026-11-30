@@ -82,7 +82,7 @@ pub(super) fn reaches_setting(name: &str) -> Box<[u8]> {
             (Subject::Kind(Kind::Findings), Class::Ask),
         ]
         .into_iter()
-        .map(|(subject, class)| Item { subject, words: Box::default(), class })
+        .map(|(subject, class)| Item { subject, words: Box::default(), class, act: None })
         .collect(),
         sets: Box::new([PathSet {
             number: 1,

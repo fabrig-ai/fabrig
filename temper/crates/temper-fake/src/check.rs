@@ -201,7 +201,8 @@ pub fn evidence(forge: u16, rows: &[(Box<[u8]>, Box<[u8]>)], limits: &d::Limits)
             | d::Stored::Milestone(_)
             | d::Stored::LandingLog(_)
             | d::Stored::Closer(_)
-            | d::Stored::Verification(_) => {}
+            | d::Stored::Verification(_)
+            | d::Stored::Escalation(_) => {}
         }
     }
     while let Some((task, _)) = cold.first() {

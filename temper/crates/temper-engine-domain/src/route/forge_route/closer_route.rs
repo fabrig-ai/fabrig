@@ -585,8 +585,15 @@ fn delegate(
                 }
             };
             let change = questions_up(words);
-            let draft =
-                super::build_change(domain, env, &origin, &change, repository, landing.base, head, landing.text, spend);
+            let draft = super::change_inputs(domain, &env.limits).build_change(
+                origin.terms(),
+                &change,
+                repository,
+                landing.base,
+                head,
+                landing.text,
+                spend,
+            );
             (c::Step::Land, draft)
         }
         c::Step::CatchUp => {
@@ -596,7 +603,7 @@ fn delegate(
     };
     let mut delegate = match draft {
         Ok(delegate) => delegate,
-        Err(why) => return Err(short_refusal(why.task_refusal(), available, minimum, room)),
+        Err(why) => return Err(short_refusal(super::task_refusal(why), available, minimum, room)),
     };
     let (bound, ended) = match kind {
         c::Step::CatchUp => (1, 0),

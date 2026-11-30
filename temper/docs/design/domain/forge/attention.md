@@ -433,7 +433,8 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   most 400 bytes; `options`, 2 to 6, each at most 120 bytes, and none for
   an asked row; `took`, an index into them, none for an asked row; `why`,
   at most 400 bytes, empty for an asked row; `reach`, the judgement's;
-  `overturned`. `number` is one above the project's highest, 1 with none.
+  `overturned`; `goal` (`../red-repairs.md`, 4.5). `number` is one above
+  the project's highest, 1 with none.
 - **Kept 7 days, bounded by a limit:** a decision that writes a
   project's row first erases that project's rows older than 7 days
   (`DECIDED_KEPT_NS`). A project holds at most `forge.decided_per_project`
@@ -512,7 +513,7 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
     120 bytes of a rule in words that narrows it ("fixes that keep the
     wire format"), for agents to follow and no code to check, so that a
     decision taken under them is listed as any other; `class` one of the
-    first three. An item is numbered by its place, from 1. A subject has
+    first three; `act`, `../red-repairs.md`, 4.5. An item is numbered by its place, from 1. A subject has
     at most one item without words; a subject with none is `AskAway`.
   - `sets`, at most 6, each `PathSet { number, name, patterns }`:
     `number` 1 to 6, unique in the table; `name`, 1 to 40 bytes, as the

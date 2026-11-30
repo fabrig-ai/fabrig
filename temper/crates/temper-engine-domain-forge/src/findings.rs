@@ -6,6 +6,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
+mod escalating;
 pub(crate) mod judging;
 mod repairing;
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
@@ -209,6 +210,7 @@ impl Domain {
                 seen: None,
                 blame: None,
                 repair: None,
+                escalation: None,
                 cleared: None,
             },
             erase,
@@ -306,6 +308,7 @@ impl Domain {
         row.area = Some(call.area);
         row.why = Some(call.why);
         row.hander = Some(filer);
+        row.escalation = None;
         row.state = FindingState::New;
         Ok(FindingWrite { row, erase: None })
     }
@@ -318,7 +321,7 @@ impl Domain {
                     return Err(FindingRefusal::Ended);
                 }
             }
-            Triage::Repair(_) | Triage::Blame(_) => {}
+            Triage::Repair(_) | Triage::Blame(_) | Triage::Escalate(_) => {}
         }
         match call.act {
             Triage::Route(goal) => {
@@ -333,9 +336,10 @@ impl Domain {
                 row.state = FindingState::Dropped;
                 row.reason = Some(reason);
             }
-            Triage::Repair(_) => return Err(FindingRefusal::NoGoal),
+            Triage::Repair(_) | Triage::Escalate(_) => return Err(FindingRefusal::NoGoal),
             Triage::Blame(act) => row.blame = Some(self.moved_blame(&row, by, act)?),
         }
+        row.escalation = None;
         Ok(FindingWrite { row, erase: None })
     }
     /// A move reads only today's tier settings and the retained log (domain/red-repairs.md, 3).
@@ -401,7 +405,22 @@ impl Domain {
         Ok(FindingBlame { strength: BlameStrength::Moved, landings, moved: Some(BlameMove { by, why: act.why }) })
     }
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
-        let FindingWrite { row, erase } = write;
+        let FindingWrite { mut row, erase } = write;
+        if row.state != FindingState::New || row.cleared.is_some() {
+            row.escalation = None;
+        }
+        if let Some(previous) = self.finding(row.project, row.number)
+            && let Some(task) = previous.escalation
+            && row.escalation != Some(task)
+        {
+            self.remove_escalation_member(task, row.number, out);
+        }
+        if let Some(number) = erase
+            && let Some(previous) = self.finding(row.project, number)
+            && let Some(task) = previous.escalation
+        {
+            self.remove_escalation_member(task, number, out);
+        }
         let mut subjects = Map::uncapped();
         let mut part_tasks = Map::uncapped();
         if let Some(previous) = self.finding(row.project, row.number) {
@@ -488,6 +507,7 @@ fn blame_marks(row: &Finding, subjects: &mut Map<u64, ()>, part_tasks: &mut Map<
 }
 
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
+    d.erase_project_escalations(project, out);
     let mut numbers = List::with_capacity(d.finding_rows().len());
     for (_, row) in d.findings(project) {
         numbers.push(row.number).expect("bounded findings");

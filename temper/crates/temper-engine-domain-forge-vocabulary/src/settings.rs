@@ -566,6 +566,8 @@ impl Refusal {
                 temper_protocol_reaches::Refusal::Words { .. } => b"an item's words past 120 bytes",
                 temper_protocol_reaches::Refusal::NoSet { .. } => b"an item naming a path set the table lacks",
                 temper_protocol_reaches::Refusal::Twice { .. } => b"a second item without words of its subject",
+                temper_protocol_reaches::Refusal::ActSubject { .. } => b"an act on an item of another subject",
+                temper_protocol_reaches::Refusal::ActTwice { .. } => b"a second item of one act",
                 temper_protocol_reaches::Refusal::Number { .. } => b"a path set numbered twice or outside 1 to 6",
                 temper_protocol_reaches::Refusal::Name { .. } => b"a path set's name empty or past 40 bytes",
                 temper_protocol_reaches::Refusal::Patterns { .. } => b"a path set with no pattern or more than 6",

@@ -35,6 +35,7 @@ impl Domain {
                 };
                 if reset {
                     finding.repair = Some(FindingRepair {
+                        answered: false,
                         goal,
                         made: false,
                         attempts,

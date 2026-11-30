@@ -3482,6 +3482,7 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
         options.push(Box::from([b'o'; forge::DECIDED_OPTION_BYTES])).unwrap();
     }
     forge::Decided {
+        goal: None,
         project: u32::MAX,
         number: u32::MAX,
         party: at,
@@ -3531,6 +3532,26 @@ fn away_and_decided_rows_round_trip_their_options_and_bounds() {
         }
     }
 }
+#[test]
+fn a_decided_row_keeps_its_goal_on_restore() {
+    const GOAL: u64 = u64::MAX;
+    let row = forge::Stored::Decided(forge::Decided { goal: Some(GOAL), ..decided_row(2, 0) });
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
+}
+
+#[test]
+fn a_decided_row_from_the_previous_layout_has_no_goal() {
+    let current = fixtures::layouts::BINARY;
+    let before =
+        current.replace("overturned: bool reach: Reach goal: option u64 = none", "overturned: bool reach: Reach");
+    assert_ne!(before, current);
+    let mut layout = super::dev_layouts::Dev::with_layout(&before);
+    let row = forge::Stored::Decided(decided_row(2, 0));
+    let earlier = layout.row(&row, "decided");
+    assert_eq!(layout.read(&earlier, "decided"), row);
+}
+
 #[test]
 fn rows_refuse_invalid_options_and_keys() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
@@ -5114,7 +5135,7 @@ fn a_repository_revision_round_trips_at_the_body_limit() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     let row = forge::Stored::RepositoryRevision(revision);
     let encoded_key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
-    assert_eq!(encoded_key[0], 59);
+    assert_eq!(encoded_key[0], 60);
     assert_eq!(
         crate::keys::decode(&encoded_key, &fixtures::LIMITS),
         Some(forge::Key::RepositoryRevision { forge: u16::MAX, repository: u32::MAX })

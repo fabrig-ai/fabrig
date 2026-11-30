@@ -700,6 +700,7 @@ const HIGH_A: &[u8] = b"Open findings: 1\n- qa: 1 high\nHigh ones, newest first:
 
 fn finding(number: u32, kind: FindingKind, severity: Severity, title: &[u8], state: FindingState) -> Finding {
     Finding {
+        escalation: None,
         project: PROJECT,
         number,
         kind,

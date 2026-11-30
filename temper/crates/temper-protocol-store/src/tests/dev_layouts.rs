@@ -139,6 +139,7 @@ pub(super) fn change_cold() -> (d::Stored, d::Stored) {
 
 pub(super) fn finding() -> (d::Stored, d::Stored) {
     let finding = d::Finding {
+        escalation: None,
         project: 1,
         number: 7,
         kind: d::FindingKind::Red,

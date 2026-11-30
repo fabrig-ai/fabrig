@@ -765,6 +765,7 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
         Stored::PendingDocumentsChange(_)
         | Stored::PendingOfferDocuments(_)
         | Stored::Writes(_)
+        | Stored::Escalation(_)
         | Stored::LimitHold(_)
         | Stored::HistoryEvent(_)
         | Stored::HistoryChange(_)

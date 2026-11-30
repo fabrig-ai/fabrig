@@ -50,8 +50,8 @@ fn without_deleted_repository_job() -> OwnerSets {
 }
 
 // The floor predates the registered change parts, person briefs, branch writes, repository revisions,
-// copies, documents and pending documents rows. Keep every other current declaration and range.
-const NEW_TYPES: usize = 11;
+// copies, documents, pending documents rows and escalations. Keep every other current declaration and range.
+const NEW_TYPES: usize = 12;
 const fn after_floor(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::CHANGE_COLD
@@ -64,6 +64,7 @@ const fn after_floor(from: &[u8]) -> bool {
             || from[0] == crate::keys::DOCUMENTS
             || from[0] == crate::keys::PENDING_DOCUMENTS_CHANGE
             || from[0] == crate::keys::PENDING_OFFER_DOCUMENTS
+            || from[0] == crate::keys::ESCALATION
             || from[0] == crate::keys::REPOSITORY_REVISION)
 }
 const fn floor_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {

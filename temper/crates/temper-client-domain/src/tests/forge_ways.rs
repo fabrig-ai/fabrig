@@ -399,7 +399,12 @@ fn a_refused_read_hides_and_a_malformed_value_too() {
         }
     }
     let invalid = Classes {
-        items: Box::new([Item { subject: Subject::Kind(Kind::Money), words: Box::new([]), class: Class::Ask }]),
+        items: Box::new([Item {
+            subject: Subject::Kind(Kind::Money),
+            words: Box::new([]),
+            class: Class::Ask,
+            act: None,
+        }]),
         sets: Box::new([]),
     };
     let mut f = fixture();

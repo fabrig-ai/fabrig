@@ -19,7 +19,9 @@ pub use goals::{goal_authority, repair_goal_spec, repair_goal_template, stamp_re
 mod parameters;
 pub use parameters::*;
 pub mod calls;
+pub mod change_delegate;
 pub mod change_llm;
+pub mod change_plan;
 pub mod configuration;
 pub mod document;
 pub mod forge_people;

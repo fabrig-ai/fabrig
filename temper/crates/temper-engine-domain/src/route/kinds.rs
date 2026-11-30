@@ -230,7 +230,7 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked, check_file_held_gat
             return Some(why);
         }
         if landing.temper_dir_sign_off
-            && let Some(why) = forge_people::sign_off_refusal(&core.people, forge, asked.scope)
+            && let Some(why) = forge_people::sign_off_refusal(core, forge, asked.scope)
         {
             return Some(why);
         }
@@ -315,7 +315,8 @@ fn way_refusal(domain: &Domain, owner: Option<skein_lib::Token>, asked: &setting
 
 // temper/docs/design/domain/forge/change/gates.md, 3: eligibility joins the forge's rule with the core's people.
 fn approval_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    forge_people::approval_for_projects(&domain.core().people, &domain.forge, asked, domain.core().projects.as_slice())
+    let core = domain.core();
+    forge_people::approval_for_projects(core, &domain.forge, asked, core.projects.as_slice())
 }
 
 /// Acceptance's approval refusal, judged for one project at the call
@@ -328,12 +329,9 @@ pub(super) fn call_approval_refusal(domain: &Domain, project: u32, kinds: &[crat
             number: value.number,
             edit: settings::Edit::Set(value.value.clone()),
         };
-        if let Some(why) = forge_people::approval_for_projects(
-            &domain.core().people,
-            &domain.forge,
-            &asked,
-            core::slice::from_ref(&project),
-        ) {
+        if let Some(why) =
+            forge_people::approval_for_projects(domain.core(), &domain.forge, &asked, core::slice::from_ref(&project))
+        {
             return Some(why);
         }
     }
@@ -465,7 +463,9 @@ pub(super) fn read(
                     temper_engine_domain_views::milestones::read(domain.engine.core(), &domain.forge, project, task),
                 ),
                 crate::ForgeRead::Finding { project, number } => {
-                    crate::ForgeReadAnswer::Finding(match super::findings::read(domain, project, number) {
+                    let party = read_party(domain, env, sign_in).expect("admitted finding read");
+                    let by = temper_engine_domain_forge::Filer::Party(party);
+                    crate::ForgeReadAnswer::Finding(match super::findings::read_by(domain, env, project, number, by) {
                         Some(answer) => Some(Box::new(answer)),
                         None => None,
                     })

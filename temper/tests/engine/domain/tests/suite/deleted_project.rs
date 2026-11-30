@@ -420,6 +420,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::KeptDocuments { .. }
         | forge::Key::Documents { .. }
         | forge::Key::PendingDocumentsChange { .. }
+        | forge::Key::Escalation { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Away { .. }
         | forge::Key::Decided { .. }
@@ -580,6 +581,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::HistoryProject(_)
         | forge::Stored::HistoryChange(_)
         | forge::Stored::HistoryLanding(_)
+        | forge::Stored::Escalation(_)
         | forge::Stored::HistoryLast(_) => false,
     }
 }

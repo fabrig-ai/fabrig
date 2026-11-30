@@ -526,6 +526,7 @@ fn parties_driver() -> (Driver, [(u64, u64); 2]) {
     for (party, number, took) in [(party, OWN_DECISION, 0), (other, OTHER_DECISION, 1)] {
         rows.push(root::Record::Forge {
             row: Box::new(forge::Stored::Decided(forge::Decided {
+                goal: None,
                 project: PROJECT,
                 number,
                 party,
@@ -650,6 +651,7 @@ fn decided_is_the_asking_partys_own() {
             [&forge::Document::Decisions(forge::DecisionsView {
                 project: PROJECT,
                 rows: Box::new([forge::DecisionView {
+                    goal: None,
                     number,
                     task: CHANGE,
                     at: OWN_LATEST,

@@ -1,6 +1,7 @@
 //! Join the core's people with the forge's identities for approvals and sign-off
 //! (temper/docs/design/domain/forge/change/gates.md, 3).
 use alloc::boxed::Box;
+use jig_domain_core::Core;
 use jig_domain_people as people;
 use skein_lib::{Decimal, List};
 use temper_engine_domain_forge::{self as forge, Signers, settings};
@@ -65,7 +66,7 @@ pub fn forge_human(people: &people::Domain, connector: &forge::Domain, project: 
 /// Refuse an enforcing approval that a covered project and forge cannot meet.
 #[must_use]
 pub fn approval_for_projects(
-    people: &people::Domain,
+    core: &Core,
     connector: &forge::Domain,
     asked: &settings::Asked,
     projects: &[u32],
@@ -112,7 +113,7 @@ pub fn approval_for_projects(
                 return Some(fake_approval_words(project));
             }
             for approval in &rule.approvals {
-                let count = eligible_people(people, connector, project, forge, approval.role);
+                let count = eligible_people(&core.people, connector, project, forge, approval.role);
                 if count < approval.people {
                     return Some(approval_words(project, &repository.host, approval.role, approval.people, count));
                 }
@@ -267,9 +268,9 @@ pub fn unavailable_signers(
 
 /// Refuse sign-off when a writable forge has no eligible project owner.
 #[must_use]
-pub fn sign_off_refusal(people: &people::Domain, connector: &forge::Domain, project: u32) -> Option<Box<[u8]>> {
+pub fn sign_off_refusal(core: &Core, connector: &forge::Domain, project: u32) -> Option<Box<[u8]>> {
     for (forge, host) in connector.writable_forges(project) {
-        match unavailable_signers(people, connector, project, forge, host) {
+        match unavailable_signers(&core.people, connector, project, forge, host) {
             Some(Signers::Playground) => {
                 return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
             }

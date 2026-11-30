@@ -2,6 +2,7 @@
 use super::*;
 use crate::findings::findings_filter;
 use crate::settings::{Area, AreaOwner, ProjectAreas};
+mod escalating;
 mod repairing;
 use skein_lib::List;
 
