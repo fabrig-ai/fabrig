@@ -6317,7 +6317,6 @@ dependencies = [
 name = "temper-client-redaction"
 version = "0.0.0"
 dependencies = [
- "jig-client-protocol-wire",
  "skein-lib",
 ]
 

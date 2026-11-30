@@ -435,12 +435,23 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::Push { at, .. }
         | git::Op::PushLeased { at, .. } => at,
     };
-    arguments_at(command, Some(&git_dir(at)), Some(&place(at)))
+    let lazy_blobs =
+        if let (git::Op::Push { lazy_blobs, .. }, Command::Push { .. }) = (op, command) { *lazy_blobs } else { false };
+    arguments_with_blobs(command, Some(&git_dir(at)), Some(&place(at)), lazy_blobs)
 }
 
 /// The invocation names its metadata and work tree after all settings (protocol/git.md, 3).
 #[must_use]
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
+    arguments_with_blobs(command, git_dir, work_tree, false)
+}
+
+fn arguments_with_blobs(
+    command: &Command,
+    git_dir: Option<&[u8]>,
+    work_tree: Option<&[u8]>,
+    lazy_blobs: bool,
+) -> Box<[Box<[u8]>]> {
     let extra = match command {
         Command::Copy(crate::copies::Command::Replay { .. }) => 14,
         Command::BringsList { bases, .. } | Command::Contents(contents::Step::Missing { roots: bases, .. }) => {
@@ -492,7 +503,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
     for setting in SETTINGS {
         words(&mut out, &[b"-c", setting]);
     }
-    if let Command::CheckOut { .. }
+    let promisor = if let Command::CheckOut { .. }
     | Command::Copy(crate::copies::Command::Replay { .. } | crate::copies::Command::Abort { .. })
     | Command::Merge { .. }
     | Command::MergeHistory { .. }
@@ -500,6 +511,11 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
     | Command::Contents(contents::Step::Fetch { .. })
     | Command::TreeMerge(tree_merge::Step::Checkout { .. } | tree_merge::Step::Merge { .. }) = command
     {
+        true
+    } else {
+        lazy_blobs
+    };
+    if promisor {
         words(&mut out, &[b"-c", b"remote.origin.promisor=true"]);
     }
     if let Some(directory) = git_dir {

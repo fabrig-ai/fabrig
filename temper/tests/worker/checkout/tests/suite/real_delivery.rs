@@ -420,6 +420,7 @@ impl World {
         std::os::unix::fs::symlink("../README.md", &link).expect("Markdown-named symlink");
         let first = self.operations.len();
         let answer = self.finish(checkout::Event::Push {
+            way: None,
             hold: self.hold.expect("held"),
             message: checkout::Message { title: b"A link in the plan".as_slice().into(), body: Box::default() },
         });
@@ -487,6 +488,7 @@ impl World {
         assert_eq!(
             self.perform(git::Op::Push {
                 rewind: false,
+                lazy_blobs: false,
                 at,
                 remote: remote.into(),
                 commit,

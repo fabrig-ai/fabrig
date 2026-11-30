@@ -3360,7 +3360,17 @@ fn push_commit(
     let op = if spec.copy {
         admission::leased_op(holding, repository, branch, commit, expected)
     } else {
-        Op::Push { at, remote, commit, branch, expected, rewind: false, identity, account }
+        Op::Push {
+            at,
+            remote,
+            commit,
+            branch,
+            expected,
+            rewind: false,
+            lazy_blobs: head::lazy_blobs(spec),
+            identity,
+            account,
+        }
     };
     io(id, op, env, out);
     State::Pushing { push, step: PushStep::Push { repository }, asked: Asked::Nothing }

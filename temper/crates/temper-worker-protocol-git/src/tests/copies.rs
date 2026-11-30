@@ -252,6 +252,7 @@ fn a_rewind_needs_a_lease_and_only_it_accepts_a_forced_status() {
             branch: b"topic".as_slice().into(),
             expected,
             rewind,
+            lazy_blobs: false,
             identity,
             account,
         };

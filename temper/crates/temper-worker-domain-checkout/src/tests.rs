@@ -1000,6 +1000,7 @@ fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
     let push = h.next(hold, Done::Committed { commit: commit(11) });
     let expected = Op::Push {
         rewind: false,
+        lazy_blobs: false,
         at,
         remote: remote(b"a"),
         commit: commit(11),
@@ -1131,6 +1132,7 @@ fn a_tasks_delivery_outlives_its_hold_and_a_worker_restart() {
             h.next(hold, Done::Unchanged),
             Op::Push {
                 rewind: false,
+                lazy_blobs: false,
                 at,
                 remote: remote(b"a"),
                 commit: commit(11),

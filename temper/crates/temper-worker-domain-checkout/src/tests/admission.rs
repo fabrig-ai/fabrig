@@ -51,6 +51,7 @@ fn delivery_and_both_saves_wait_and_use_the_fresh_tip_as_their_lease() {
             let leased = match expected {
                 Some(_) => Op::Push {
                     rewind: false,
+                    lazy_blobs: false,
                     at,
                     remote: remote(b"a"),
                     commit: head,

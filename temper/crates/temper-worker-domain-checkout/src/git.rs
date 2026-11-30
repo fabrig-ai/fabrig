@@ -168,6 +168,8 @@ pub enum Op {
         branch: Box<[u8]>,
         expected: Option<Commit>,
         rewind: bool,
+        /// The projected head may need blobs from its worker-owned origin.
+        lazy_blobs: bool,
         identity: u32,
         account: Option<u64>,
     },

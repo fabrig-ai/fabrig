@@ -231,7 +231,17 @@ pub(super) fn leased_op(
     let identity = spec.identity;
     let account = spec.account;
     match expected {
-        Some(_) => Op::Push { at, remote, commit, branch, expected, rewind: false, identity, account },
+        Some(_) => Op::Push {
+            at,
+            remote,
+            commit,
+            branch,
+            expected,
+            rewind: false,
+            lazy_blobs: super::head::lazy_blobs(spec),
+            identity,
+            account,
+        },
         None => Op::Create { at, remote, commit, branch, identity, account },
     }
 }

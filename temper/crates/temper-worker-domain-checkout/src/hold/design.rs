@@ -382,6 +382,7 @@ fn run(
             branch: super::branch_of(spec, &push.to),
             expected: delivery.tip,
             rewind: false,
+            lazy_blobs: false,
             identity: spec.identity,
             account: spec.account,
         },
