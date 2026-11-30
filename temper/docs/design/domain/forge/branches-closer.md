@@ -317,6 +317,12 @@ comes and lands its branch, and the report carries what the run said
     `../../protocol/configuration/limits.md`) and the room divided by
     one more than the attempts left, less one for the change itself;
     and at least 1.
+  - *Executors:* each step's change is composed from the closer's
+    delegation as the current ceilings hold it (`Core::handed_down`,
+    jig's `domain/authority.md`, section 6, *Effective authority*). A
+    closer, or a goal it was made from, holding an executor that an
+    owner has since narrowed out of the rules or the project's policy,
+    lands as any other, and none of its changes names that executor.
   - *Short:* a step the closer cannot fund or fit while no run of its
     goal holds its funds holds the closer, its words `the goal closer
     cannot delegate its next change within its authority: ` and what it

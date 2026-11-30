@@ -186,6 +186,16 @@
     raise and says that a later start brings the executor to projects'
     policies and live work, but not to the deployment's own rules and
     policies. An owner adds it to those by a change of settings.
+  - *an executor narrowed away:* when the rules or a policy no longer
+    hold an executor, because an owner's change of settings narrowed
+    them or the executor's charter was removed, no start and no change
+    takes it out of live work: a task keeps it in its stored delegation.
+    What a live task hands down leaves it out. A goal's change, its
+    catch-up from main, its closer's steps and a goal made into a
+    milestone are composed from the task's delegation as the current
+    ceilings hold it (`../authority.md`, section 6, *Effective
+    authority*). They are not refused. A ceiling cannot name a charter
+    that no longer exists, so no setting would let such work go on.
 
   A saved project policy above the current policy byte budget refuses the
   start naming its project and policy; the named restore failure is retained

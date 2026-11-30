@@ -51,6 +51,16 @@ and what the budget given `AsAllowed`, if any, resolved to (`authority-budgets.m
     the policy holds it (`engine/settings-store.md`, 1); otherwise the
     task is cancelled and made again.
 
+  A batch refused because a delegate's own delegation names an
+  executor beyond the project's policy's or the deployment's rules'
+  ceiling names the first such executor, in the delegation's order,
+  with the ceiling that lacks it: the project's owners or an owner of
+  the deployment widen it. A delegate an application composes from its
+  creator's own authority never meets this. It reads that authority
+  through `Core::handed_down`, which leaves out what the ceilings no
+  longer hold (`authority.md`, section 6, *Effective authority*), so
+  only a run that names such an executor itself is refused.
+
   A finding stored before findings named their executor names none,
   and its words stay the generic ones.
 - **Propose is an answer, not a proposal.** A batch answered propose is

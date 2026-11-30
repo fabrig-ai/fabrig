@@ -56,6 +56,15 @@ This document holds a change's holds and releases, split from [`repairs.md`](rep
   - the deployment's rules: `EXECUTOR is outside the deployment's
     rules; an owner of the deployment adds it to the rules`.
 
+  A delegate refused because its own delegation names an executor
+  beyond the project's policy's or the rules' ceiling is held with the
+  same words for that ceiling, naming the executor the finding names.
+  A run's tool refusal names it too:
+  `missing executor permission for charter 19 (rules.ceiling.delegation.kinds)`.
+  A delegate composed from a live task's own delegation never meets
+  this, since what the ceilings no longer hold leaves what it hands
+  down (`../../agent/tools-change.md`, 1).
+
   A finding that names no executor, as one stored before they did,
   keeps `executor outside its delegation authority`. So a landing's
   prepare refused the finish job reads `Landing prepare delegate
