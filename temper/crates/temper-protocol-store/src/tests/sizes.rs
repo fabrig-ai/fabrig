@@ -13,6 +13,7 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(u64::from(APPLICATION_ROW_BYTES) - 3));
     assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(4_710_598));
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_278));
+    assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));
     assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_995_547));
     assert_eq!(
         application(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes),

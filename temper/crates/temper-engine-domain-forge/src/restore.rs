@@ -532,6 +532,13 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
             d.goal_plans.rows.capacity(),
             d.goal_plans.rows.contains_key(&row.goal),
         ),
+        Stored::RepositoryRevision(row) => room(
+            K::RepositoryRevision,
+            Rows(K::RepositoryRevision),
+            d.repository_revisions.rows.len(),
+            d.repository_revisions.rows.capacity(),
+            d.repository_revisions.rows.contains_key(&row.repository),
+        ),
         Stored::DotTemperRevision(row) => room(
             K::DotTemperRevision,
             Rows(K::DotTemperRevision),

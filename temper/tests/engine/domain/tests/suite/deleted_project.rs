@@ -380,6 +380,9 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::Verification { repository: r, .. }
         | forge::Key::LandingLog { repository: r }
         | forge::Key::LandedDraft { repository: r, .. } => *r == repository,
+        forge::Key::RepositoryRevision { forge, repository: id } => {
+            *forge == repository.forge && *id == repository.repository
+        }
         forge::Key::Hold(name)
         | forge::Key::BranchHead(name)
         | forge::Key::PullState(name)
@@ -513,6 +516,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         forge::Stored::Tier(row) => row.repository == repository,
         forge::Stored::Verification(row) => row.repository == repository,
         forge::Stored::LandingLog(row) => row.repository == repository,
+        forge::Stored::RepositoryRevision(row) => row.repository == repository,
         forge::Stored::LandedDraft(row) => row.repository == repository,
         forge::Stored::Finding(row) => {
             row.signature.as_ref().is_some_and(|signature| signature.repository == repository)

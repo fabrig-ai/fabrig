@@ -198,6 +198,15 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         RecordKind::GoalPlan => {
             Stored::GoalPlan(GoalPlan { goal: n, repository: REPO, commit: [1; 32], state: GoalPlanState::Reading })
         }
+        RecordKind::RepositoryRevision => Stored::RepositoryRevision(RepositoryRevision {
+            repository: REPO,
+            project: 1,
+            number: 0,
+            commit: None,
+            files: Box::new([]),
+            observed: 1,
+            refused: None,
+        }),
         RecordKind::DotTemperRevision => Stored::DotTemperRevision(DotTemperRevision {
             project: u32::try_from(n).unwrap(),
             number: 1,

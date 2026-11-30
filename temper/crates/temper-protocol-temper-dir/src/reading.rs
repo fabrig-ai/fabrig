@@ -238,6 +238,18 @@ impl Reading {
         }
     }
 
+    /// Whether the root names `ci.toml` as any entry; a cut listing cannot establish absence.
+    #[must_use]
+    pub fn ci_present(&self) -> Option<bool> {
+        if self.entries.contains_key(CI_TOML) {
+            Some(true)
+        } else if self.root_read && !self.root_cut {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     /// The bytes of `.temper/ci.toml` if it was read whole as a regular file.
     #[must_use]
     pub fn ci(&self) -> Option<&[u8]> {

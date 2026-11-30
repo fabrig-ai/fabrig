@@ -2878,6 +2878,9 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PersonBrief(row) => top::Key::PersonBrief { party: row.party, project: row.project },
         top::Stored::ProjectFacts(row) => top::Key::ProjectFacts { project: row.project },
         top::Stored::DotTemperRevision(row) => top::Key::DotTemperRevision { project: row.project },
+        top::Stored::RepositoryRevision(row) => {
+            top::Key::RepositoryRevision { forge: row.repository.forge, repository: row.repository.repository }
+        }
         top::Stored::GoalPlan(row) => top::Key::GoalPlan { goal: row.goal },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },

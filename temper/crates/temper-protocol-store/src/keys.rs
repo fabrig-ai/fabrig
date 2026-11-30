@@ -59,6 +59,7 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (DOT_TEMPER_REVISION, "temper.dot-temper-revision"),
         (COPY, "temper.copies"),
         (GOAL_PLAN, "temper.goal-plan"),
+        (REPOSITORY_REVISION, "temper.repository-revision"),
         (127, "temper.history-project"),
         (128, "temper.landing-history"),
         (129, "temper.history-change"),
@@ -128,6 +129,8 @@ pub const WRITES: u8 = 52;
 pub const DOT_TEMPER_REVISION: u8 = 53;
 pub const COPY: u8 = 54;
 pub const GOAL_PLAN: u8 = 55;
+/// A writable repository's own revision (temper/docs/design/protocol/store.md, 2).
+pub const REPOSITORY_REVISION: u8 = 56;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
 pub const HISTORY_EVENT: u8 = 128;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
@@ -388,6 +391,9 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         forge::Key::GoalPlan { goal } => {
             writer.tag(GOAL_PLAN).u64(*goal);
         }
+        forge::Key::RepositoryRevision { forge, repository } => {
+            writer.tag(REPOSITORY_REVISION).u64(u64::from(*forge)).u64(u64::from(*repository));
+        }
         forge::Key::DotTemperRevision { project } => {
             writer.tag(DOT_TEMPER_REVISION).u64(u64::from(*project));
         }
@@ -542,6 +548,10 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
         }),
         PERSON_BRIEF => forge::Key::PersonBrief { party: reader.u64()?, project: u32::try_from(reader.u64()?).ok()? },
         GOAL_PLAN => forge::Key::GoalPlan { goal: reader.u64()? },
+        REPOSITORY_REVISION => forge::Key::RepositoryRevision {
+            forge: u16::try_from(reader.u64()?).ok()?,
+            repository: u32::try_from(reader.u64()?).ok()?,
+        },
         DOT_TEMPER_REVISION => forge::Key::DotTemperRevision { project: u32::try_from(reader.u64()?).ok()? },
         PROJECT_FACTS => forge::Key::ProjectFacts { project: u32::try_from(reader.u64()?).ok()? },
         HISTORY_PROJECT => forge::Key::HistoryProject { project: u32::try_from(reader.u64()?).ok()? },

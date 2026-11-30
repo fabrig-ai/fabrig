@@ -13036,6 +13036,75 @@ pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> t
     }
 }
 
+pub fn repository_revision_to_record(value: &temper_engine_domain_forge_vocabulary::RepositoryRevision) -> Result<crate::v25::RepositoryRevision, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::RepositoryRevision { repository: field_000000, project: field_000001, number: field_000002, commit: field_000003, files: field_000004, observed: field_000005, refused: field_000006 } = value;
+    Ok(crate::v25::RepositoryRevision {
+        repository: repository_to_record(field_000000),
+        project: *field_000001,
+        number: *field_000002,
+        commit: match field_000003 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        files: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::REPOSITORY_REVISION_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = dot_temper_file_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        observed: *field_000005,
+        refused: match field_000006 {
+            Some(item) => {
+                let converted = dot_temper_refusal_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn repository_revision_to_domain(record: crate::v25::RepositoryRevision) -> temper_engine_domain_forge_vocabulary::RepositoryRevision {
+    let crate::v25::RepositoryRevision { repository: field_000000, project: field_000001, number: field_000002, commit: field_000003, files: field_000004, observed: field_000005, refused: field_000006 } = record;
+    temper_engine_domain_forge_vocabulary::RepositoryRevision {
+        repository: repository_to_domain(field_000000),
+        project: field_000001,
+        number: field_000002,
+        commit: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        files: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = dot_temper_file_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        observed: field_000005,
+        refused: match field_000006 {
+            Some(item) => {
+                let converted = dot_temper_refusal_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 #[must_use]
 pub fn goal_plan_file_to_record(value: &temper_engine_domain_forge_vocabulary::GoalPlanFile) -> crate::v25::GoalPlanFile {
     let temper_engine_domain_forge_vocabulary::GoalPlanFile { name: field_000000, bytes: field_000001 } = value;

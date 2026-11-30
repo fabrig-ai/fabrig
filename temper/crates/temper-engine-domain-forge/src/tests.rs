@@ -63,6 +63,7 @@ mod refusals;
 mod release;
 mod release_room;
 mod removal;
+pub(crate) mod repository_revision;
 mod requires;
 pub(crate) mod restore_fit;
 mod runs;

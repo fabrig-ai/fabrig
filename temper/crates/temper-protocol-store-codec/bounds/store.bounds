@@ -538,6 +538,7 @@ RepositoryGates: ceilings encoded=2228494 decoded=2228480; at_most(3) encoded=20
 RepositoryMaking: ceilings encoded=4655 decoded=4608; at_most(3) encoded=62 decoded=15
 RepositoryProtection: ceilings encoded=3145747 decoded=3145728; at_most(3) encoded=25 decoded=6
 RepositoryRecord: ceilings encoded=23 decoded=0; at_most(3) encoded=23 decoded=0
+RepositoryRevision: ceilings encoded=4199277 decoded=4200704; at_most(3) encoded=154 decoded=117
 ResetStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Resetting: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Resolving: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0

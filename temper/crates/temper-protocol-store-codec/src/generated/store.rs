@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x29, 0xfd, 0x6b, 0x4c, 0xa8, 0xf7, 0x88, 0xd3, 0x85, 0x52, 0x51, 0xc2, 0x27, 0x9f, 0x4a, 0xfd, 0xca, 0xdd, 0xdb,
-    0x2e, 0x07, 0xa0, 0xf9, 0x45, 0x76, 0xda, 0xb2, 0x6a, 0xcb, 0x04, 0x23, 0x1a,
+    0xc6, 0xd9, 0x2b, 0x91, 0xc7, 0x3a, 0x6b, 0xf3, 0xd4, 0x2e, 0x95, 0x83, 0x46, 0x97, 0x2c, 0x13, 0x3c, 0x01, 0xb0,
+    0xd7, 0x2e, 0x66, 0x67, 0x5b, 0x4c, 0xed, 0xb2, 0x03, 0x33, 0x2c, 0x12, 0xd0,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -460,6 +460,7 @@ pub struct Limits {
     pub dot_temper_file_bytes: u32,
     pub dot_temper_refusal_words: u32,
     pub dot_temper_revision_files: u32,
+    pub repository_revision_files: u32,
     pub goal_plan_file_name: u32,
     pub goal_plan_file_bytes: u32,
     pub kept_goal_plan_files: u32,
@@ -909,6 +910,7 @@ pub const CEILINGS: Limits = Limits {
     dot_temper_file_bytes: 65_536,
     dot_temper_refusal_words: 1_024,
     dot_temper_revision_files: 64,
+    repository_revision_files: 64,
     goal_plan_file_name: 128,
     goal_plan_file_bytes: 65_536,
     kept_goal_plan_files: 266_624,
@@ -1358,6 +1360,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "dot_temper_file_bytes",
     "dot_temper_refusal_words",
     "dot_temper_revision_files",
+    "repository_revision_files",
     "goal_plan_file_name",
     "goal_plan_file_bytes",
     "kept_goal_plan_files",
@@ -1811,6 +1814,7 @@ impl Limits {
             self.dot_temper_file_bytes,
             self.dot_temper_refusal_words,
             self.dot_temper_revision_files,
+            self.repository_revision_files,
             self.goal_plan_file_name,
             self.goal_plan_file_bytes,
             self.kept_goal_plan_files,
@@ -2265,6 +2269,7 @@ impl Limits {
             dot_temper_file_bytes: self.dot_temper_file_bytes.min(most),
             dot_temper_refusal_words: self.dot_temper_refusal_words.min(most),
             dot_temper_revision_files: self.dot_temper_revision_files.min(most),
+            repository_revision_files: self.repository_revision_files.min(most),
             goal_plan_file_name: self.goal_plan_file_name.min(most),
             goal_plan_file_bytes: self.goal_plan_file_bytes.min(most),
             kept_goal_plan_files: self.kept_goal_plan_files.min(most),
@@ -2716,6 +2721,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DOT_TEMPER_FILE_BYTES,
     paths::DOT_TEMPER_REFUSAL_WORDS,
     paths::DOT_TEMPER_REVISION_FILES,
+    paths::REPOSITORY_REVISION_FILES,
     paths::GOAL_PLAN_FILE_NAME,
     paths::GOAL_PLAN_FILE_BYTES,
     paths::KEPT_GOAL_PLAN_FILES,
@@ -5159,6 +5165,14 @@ pub mod paths {
     pub const DOT_TEMPER_REVISION_OBSERVED: Path = Path::new("DotTemperRevision.observed");
     pub const DOT_TEMPER_REVISION_REFUSED: Path = Path::new("DotTemperRevision.refused");
     pub const DOT_TEMPER_REVISION_TAIL: Path = Path::new("DotTemperRevision (tail)");
+    pub const REPOSITORY_REVISION_REPOSITORY: Path = Path::new("RepositoryRevision.repository");
+    pub const REPOSITORY_REVISION_PROJECT: Path = Path::new("RepositoryRevision.project");
+    pub const REPOSITORY_REVISION_NUMBER: Path = Path::new("RepositoryRevision.number");
+    pub const REPOSITORY_REVISION_COMMIT: Path = Path::new("RepositoryRevision.commit");
+    pub const REPOSITORY_REVISION_FILES: Path = Path::new("RepositoryRevision.files");
+    pub const REPOSITORY_REVISION_OBSERVED: Path = Path::new("RepositoryRevision.observed");
+    pub const REPOSITORY_REVISION_REFUSED: Path = Path::new("RepositoryRevision.refused");
+    pub const REPOSITORY_REVISION_TAIL: Path = Path::new("RepositoryRevision (tail)");
     pub const GOAL_PLAN_FILE_NAME: Path = Path::new("GoalPlanFile.name");
     pub const GOAL_PLAN_FILE_BYTES: Path = Path::new("GoalPlanFile.bytes");
     pub const GOAL_PLAN_FILE_TAIL: Path = Path::new("GoalPlanFile (tail)");
@@ -47306,6 +47320,83 @@ impl Record for DotTemperRevision {
     }
 }
 
+// Type: RepositoryRevision.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RepositoryRevision {
+    pub repository: Repository,
+    pub project: u32,
+    pub number: u64,
+    pub commit: Option<[u8; 32]>,
+    pub files: List<DotTemperFile>,
+    pub observed: u64,
+    pub refused: Option<DotTemperRefusal>,
+}
+
+// Record: RepositoryRevision.
+impl RepositoryRevision {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Repository"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Named("DotTemperFile"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, repository_revision_files), item: 5, size: size_of::<DotTemperFile>() },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("DotTemperRefusal"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7, 9] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 109;
+}
+
+impl Record for RepositoryRevision {
+    type Limits = Limits;
+    const TAIL: Path = paths::REPOSITORY_REVISION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RepositoryRevision")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RepositoryRevision")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.repository, limits, out, paths::REPOSITORY_REVISION_REPOSITORY)?;
+        field::write(field::U32, &self.project, limits, out, paths::REPOSITORY_REVISION_PROJECT)?;
+        field::write(field::U64, &self.number, limits, out, paths::REPOSITORY_REVISION_NUMBER)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.commit, limits, out, paths::REPOSITORY_REVISION_COMMIT)?;
+        field::write(field::Sequence { limit: limits.repository_revision_files.min(CEILINGS.repository_revision_files), minimum: 8, item: field::Nested }, &self.files, limits, out, paths::REPOSITORY_REVISION_FILES)?;
+        field::write(field::U64, &self.observed, limits, out, paths::REPOSITORY_REVISION_OBSERVED)?;
+        field::write(field::Optional { item: field::Nested }, &self.refused, limits, out, paths::REPOSITORY_REVISION_REFUSED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            repository: field::read(field::Nested, limits, reader, paths::REPOSITORY_REVISION_REPOSITORY)?,
+            project: field::read(field::U32, limits, reader, paths::REPOSITORY_REVISION_PROJECT)?,
+            number: field::read(field::U64, limits, reader, paths::REPOSITORY_REVISION_NUMBER)?,
+            commit: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::REPOSITORY_REVISION_COMMIT)?,
+            files: field::read(field::Sequence { limit: limits.repository_revision_files.min(CEILINGS.repository_revision_files), minimum: 8, item: field::Nested }, limits, reader, paths::REPOSITORY_REVISION_FILES)?,
+            observed: field::read(field::U64, limits, reader, paths::REPOSITORY_REVISION_OBSERVED)?,
+            refused: field::read(field::Optional { item: field::Nested }, limits, reader, paths::REPOSITORY_REVISION_REFUSED)?,
+        })
+    }
+}
+
 // Type: GoalPlanFile.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct GoalPlanFile {
@@ -47591,6 +47682,7 @@ pub enum Value {
     DotTemperRevision(DotTemperRevision),
     Copy(Box<CopyRecord>),
     GoalPlan(GoalPlan),
+    RepositoryRevision(RepositoryRevision),
 }
 
 // Record: Value.
@@ -47658,7 +47750,8 @@ impl Value {
         skein_codec::bounds::Node::Named("CopyRecord"),
         skein_codec::bounds::Node::Boxed { item: 59, size: size_of::<CopyRecord>() },
         skein_codec::bounds::Node::Named("GoalPlan"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61] },
+        skein_codec::bounds::Node::Named("RepositoryRevision"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -47743,6 +47836,7 @@ impl Record for Value {
             Self::DotTemperRevision(value) => { field::put(out, &[52], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Copy(value) => { field::put(out, &[53], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::GoalPlan(value) => { field::put(out, &[54], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::RepositoryRevision(value) => { field::put(out, &[55], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -47804,7 +47898,8 @@ impl Record for Value {
             52 => Ok(Self::DotTemperRevision(DotTemperRevision::read(limits, reader)?)),
             53 => Ok(Self::Copy(Box::new(CopyRecord::read(limits, reader)?))),
             54 => Ok(Self::GoalPlan(GoalPlan::read(limits, reader)?)),
-            55..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            55 => Ok(Self::RepositoryRevision(RepositoryRevision::read(limits, reader)?)),
+            56..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -48403,6 +48498,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RepositoryMaking", nodes: RepositoryMaking::SHAPE },
     skein_codec::bounds::Declaration { name: "RepositoryProtection", nodes: RepositoryProtection::SHAPE },
     skein_codec::bounds::Declaration { name: "RepositoryRecord", nodes: RepositoryRecord::SHAPE },
+    skein_codec::bounds::Declaration { name: "RepositoryRevision", nodes: RepositoryRevision::SHAPE },
     skein_codec::bounds::Declaration { name: "ResetStep", nodes: ResetStep::SHAPE },
     skein_codec::bounds::Declaration { name: "Resetting", nodes: Resetting::SHAPE },
     skein_codec::bounds::Declaration { name: "Resolving", nodes: Resolving::SHAPE },
@@ -48986,6 +49082,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.dot_temper_file_bytes,
     CEILINGS.dot_temper_refusal_words,
     CEILINGS.dot_temper_revision_files,
+    CEILINGS.repository_revision_files,
     CEILINGS.goal_plan_file_name,
     CEILINGS.goal_plan_file_bytes,
     CEILINGS.kept_goal_plan_files,

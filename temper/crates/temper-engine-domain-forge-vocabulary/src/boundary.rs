@@ -2180,6 +2180,32 @@ pub struct DotTemperRefusal {
     pub words: Box<[u8]>,
 }
 
+/// A writable repository's own revision (temper/docs/design/domain/forge/temper-dir.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RepositoryRevision {
+    pub repository: skein_forge::api::Repository,
+    pub project: u32,
+    pub number: u64,
+    pub commit: Option<skein_forge::api::Commit>,
+    pub files: Box<[DotTemperFile]>,
+    pub observed: u64,
+    pub refused: Option<DotTemperRefusal>,
+}
+
+impl RepositoryRevision {
+    /// The bytes of `.temper/ci.toml` it holds, where it holds one.
+    pub fn ci(&self) -> Option<&[u8]> {
+        if self.number != 0 {
+            for file in &self.files {
+                if file.path.as_ref() == b".temper/ci.toml" {
+                    return Some(&file.bytes);
+                }
+            }
+        }
+        None
+    }
+}
+
 /// The snapshot of a goal's plan (temper/docs/design/domain/forge/goal-plan.md, 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct GoalPlan {
@@ -2305,6 +2331,7 @@ pub enum Stored {
     },
     ProjectFacts(crate::ProjectFacts),
     DotTemperRevision(DotTemperRevision),
+    RepositoryRevision(RepositoryRevision),
     GoalPlan(GoalPlan),
     PersonBrief(crate::PersonBrief),
     Looked(crate::Looked),
@@ -2420,6 +2447,7 @@ pub enum Key {
     Writes(Name),
     // Store family 53 follows Writes in the startup walk.
     DotTemperRevision { project: u32 },
+    RepositoryRevision { forge: u16, repository: u32 },
     // Store family 54 follows DotTemperRevision in the startup walk.
     Copy(u64),
     GoalPlan { goal: u64 },

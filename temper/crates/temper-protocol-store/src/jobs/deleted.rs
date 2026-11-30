@@ -361,6 +361,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::PersonBrief(_)
         | Stored::ProjectFacts(_)
         | Stored::DotTemperRevision(_)
+        | Stored::RepositoryRevision(_)
         | Stored::GoalPlan(_)
         | Stored::Looked(_)
         | Stored::Away(_)

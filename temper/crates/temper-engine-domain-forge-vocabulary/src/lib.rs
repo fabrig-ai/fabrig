@@ -392,6 +392,9 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Milestone(row) => Key::Milestone(row.task),
         Stored::ProjectFacts(row) => Key::ProjectFacts { project: row.project },
         Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
+        Stored::RepositoryRevision(row) => {
+            Key::RepositoryRevision { forge: row.repository.forge, repository: row.repository.repository }
+        }
         Stored::GoalPlan(row) => Key::GoalPlan { goal: row.goal },
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
@@ -936,16 +939,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 Some(held)
             }
         },
-        Stored::DotTemperRevision(row) => {
-            let mut held = match &row.refused {
-                Some(refused) => bytes(&refused.words),
-                None => 0,
-            };
-            for file in &row.files {
-                held = held.checked_add(bytes(&file.path))?.checked_add(bytes(&file.bytes))?;
-            }
-            Some(held)
-        }
+        Stored::DotTemperRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
+        Stored::RepositoryRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
         Stored::PullState(row) => name(&row.name),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
         Stored::Copy(_)
@@ -1350,3 +1345,15 @@ fn change_state_bytes(value: &temper_engine_domain_forge_change::State, depth: u
 }
 
 pub use history::HistoryRange;
+
+fn temper_revision_bytes(files: &[DotTemperFile], refused: Option<&DotTemperRefusal>) -> Option<u64> {
+    let mut held = match refused {
+        Some(refused) => skein_lib::len_u64(refused.words.len()),
+        None => 0,
+    };
+    for file in files {
+        held =
+            held.checked_add(skein_lib::len_u64(file.path.len()))?.checked_add(skein_lib::len_u64(file.bytes.len()))?;
+    }
+    Some(held)
+}

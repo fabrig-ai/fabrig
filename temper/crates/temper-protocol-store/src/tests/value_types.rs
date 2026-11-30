@@ -53,6 +53,7 @@ fn registered_value_type_numbers_are_pinned() {
         (53, "Row", Some("dot_temper_revision"), &[53]),
         (54, "Row", Some("copy"), &[54]),
         (55, "Row", Some("goal_plan"), &[55]),
+        (56, "Row", Some("repository_revision"), &[56]),
         (41, "Row", Some("history_project"), &[127]),
         (42, "Row", Some("history_event"), &[128]),
         (43, "Row", Some("history_change"), &[129]),
@@ -81,4 +82,5 @@ fn registered_value_type_numbers_are_pinned() {
         }
     }
     assert!(registered);
+    assert!(crate::keys::KEYSPACES.families.contains(&(56, "temper.repository-revision")));
 }

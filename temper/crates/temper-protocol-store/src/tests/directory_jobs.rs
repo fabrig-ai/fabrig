@@ -51,7 +51,7 @@ fn without_deleted_repository_job() -> OwnerSets {
 
 // The floor predates the registered change parts, person briefs, branch writes, repository revisions, copies and goal plans.
 // Keep every other current declaration and range without leaking an owner set at each open.
-const NEW_TYPES: usize = 7;
+const NEW_TYPES: usize = 8;
 const fn after_floor(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::CHANGE_COLD
@@ -60,7 +60,8 @@ const fn after_floor(from: &[u8]) -> bool {
             || from[0] == crate::keys::WRITES
             || from[0] == crate::keys::DOT_TEMPER_REVISION
             || from[0] == crate::keys::COPY
-            || from[0] == crate::keys::GOAL_PLAN)
+            || from[0] == crate::keys::GOAL_PLAN
+            || from[0] == crate::keys::REPOSITORY_REVISION)
 }
 const fn floor_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {
     let types = crate::OWNER_SET.families[0].types;

@@ -250,7 +250,11 @@ fn queue(d: &mut Domain, env: &Env<Limits>, project: u32, tip: Option<Commit>, p
 }
 
 fn tree(env: &Env<Limits>, commit: Commit) -> Tree {
-    Tree { commit, reading: Reading::new(commit, env.limits.client.answer_bytes) }
+    Tree { commit, reading: reading(env, commit) }
+}
+
+pub(crate) fn reading(env: &Env<Limits>, commit: Commit) -> Reading {
+    Reading::new(commit, env.limits.client.answer_bytes)
 }
 
 fn next(d: &Domain) -> Option<Token> {
@@ -370,17 +374,9 @@ struct Good {
 
 fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
     if verdict.method
-        && let Some(first) = verdict.faults.first()
+        && let Some(words) = fault_words(verdict)
     {
-        let after = len_u64(verdict.faults.len()).saturating_add(u64::from(verdict.more)).saturating_sub(1);
-        let count = Decimal::of(after);
-        let suffix = if after == 0 { Box::default() } else { bytes::concat(&[b" (and ", count.as_bytes(), b" more)"]) };
-        let line = Decimal::of(u64::from(first.line));
-        let number = if first.line == 0 { Box::default() } else { bytes::concat(&[b":", line.as_bytes()]) };
-        let path_room = WORDS.saturating_sub(suffix.len()).saturating_sub(number.len()).saturating_sub(2);
-        let path = prefix(&first.path, path_room);
-        let why = prefix(&first.why, path_room.saturating_sub(path.len()));
-        return Err(bytes::concat(&[path, &number, b": ", why, &suffix]));
+        return Err(words);
     }
     let method_files = reading.method_files();
     let mut files = List::with_capacity(u32::try_from(method_files.len()).expect("bounded method files"));
@@ -388,6 +384,24 @@ fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
         files.push(DotTemperFile { path: file.path, bytes: file.bytes }).expect("one row per method file");
     }
     Ok(Good { method: verdict.method, files: files.into_boxed() })
+}
+
+pub(crate) fn fault_words(verdict: &Verdict) -> Option<Box<[u8]>> {
+    let first = verdict.faults.first()?;
+    let after = len_u64(verdict.faults.len()).saturating_add(u64::from(verdict.more)).saturating_sub(1);
+    let count = Decimal::of(after);
+    let suffix = if after == 0 { Box::default() } else { bytes::concat(&[b" (and ", count.as_bytes(), b" more)"]) };
+    let line = Decimal::of(u64::from(first.line));
+    let number = if first.line == 0 { Box::default() } else { bytes::concat(&[b":", line.as_bytes()]) };
+    let path_room = WORDS.saturating_sub(suffix.len()).saturating_sub(number.len()).saturating_sub(2);
+    let path = prefix(&first.path, path_room);
+    let why = prefix(&first.why, path_room.saturating_sub(path.len()));
+    Some(bytes::concat(&[path, &number, b": ", why, &suffix]))
+}
+
+pub(crate) fn refusal(commit: Option<Commit>, observed: u64, words: Box<[u8]>) -> DotTemperRefusal {
+    let words = if words.len() > WORDS { bytes::copy_of(prefix(&words, WORDS)) } else { words };
+    DotTemperRefusal { commit, observed, words }
 }
 
 fn prefix(words: &[u8], room: usize) -> &[u8] {
@@ -427,8 +441,7 @@ fn take(
             row.refused = None;
         }
         Err(words) => {
-            let words = if words.len() > WORDS { bytes::copy_of(prefix(&words, WORDS)) } else { words };
-            row.refused = Some(DotTemperRefusal { commit, observed: row.observed, words });
+            row.refused = Some(refusal(commit, row.observed, words));
         }
     }
     rows.insert(project, row.clone()).expect("one revision per observed project");
