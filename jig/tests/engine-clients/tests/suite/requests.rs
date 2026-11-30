@@ -234,7 +234,7 @@ fn route_real_core(peer: &mut Peer, world: &mut jig_core_kit::world::World) -> V
         let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
         let token = reply_to.into_token();
         keys.push(key);
-        world.send(jig_test_domain::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        world.send(jig_test_domain::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = ask;
                 jig_domain_contract::ops::Act {

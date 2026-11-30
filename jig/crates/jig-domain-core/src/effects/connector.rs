@@ -80,7 +80,7 @@ impl Core {
 
     /// Allocate a person's task in no project (jig/docs/design/domain/authority.md, 6.1).
     /// None: the person is unknown, no task number is left, or the pool has no room for a run.
-    pub fn person_seed(&mut self, person: u64) -> Option<PersonSeed> {
+    pub(crate) fn person_seed(&mut self, person: u64) -> Option<PersonSeed> {
         self.start_input();
         self.people.identity(person)?;
         let (funder, numbers) = self.person_pool(people::DEPLOYMENT, person);
@@ -101,13 +101,13 @@ impl Core {
         authority.note_resources = Box::new([]);
         authority.delegation = authority::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
         let number = fresh(&mut self.counters, Family::Task)?;
-        let opens = self.open_person_pool(people::DEPLOYMENT, person);
+        let opens = self.person_pool_opens(people::DEPLOYMENT, person);
         Some(PersonSeed { number, funder, authority: translate::task_authority(&authority), opens })
     }
 
     /// Allocate a person's automatic work in a project (jig/docs/design/domain/authority.md, 6.2).
     /// None: no open project with a policy, no role, no pool room or no task number.
-    pub fn pool_seed(&mut self, project: u32, person: u64) -> Option<RepairSeed> {
+    pub(crate) fn pool_seed(&mut self, project: u32, person: u64) -> Option<RepairSeed> {
         self.start_input();
         if !self.open_project(project) {
             return None;
@@ -137,7 +137,7 @@ impl Core {
     }
 
     /// Allocate a policy-bounded connector repair before its root translates holdings.
-    pub fn repair_seed(&mut self, project: u32) -> Option<RepairSeed> {
+    pub(crate) fn repair_seed(&mut self, project: u32) -> Option<RepairSeed> {
         self.start_input();
         let authority = self.connector_repair_authority(project)?;
         let number = fresh(&mut self.counters, Family::Task)?;
@@ -157,7 +157,7 @@ impl Core {
     /// (jig/docs/design/domain/authority.md, 6): the project's ceiling authority
     /// and a budget of zero, so a period reserved whole never stops it. None
     /// only when the project is not open, has no policy or no task number is left.
-    pub fn procedure_seed(&mut self, project: u32) -> Option<RepairSeed> {
+    pub(crate) fn procedure_seed(&mut self, project: u32) -> Option<RepairSeed> {
         self.start_input();
         if !self.open_project(project) {
             return None;
@@ -221,7 +221,7 @@ impl Core {
     /// Reserve identities and admit the connector's adopted parties as one
     /// atomic seed for the people child.
     #[expect(clippy::result_large_err, reason = "return the bounded contract outcome by value to the caller")]
-    pub fn connector_adopt_parties(
+    pub(crate) fn connector_adopt_parties(
         &mut self,
         limits: &people::Limits,
         project: u32,

@@ -1,6 +1,6 @@
 //! The calendar says when; the core's policy supplies the budget (domain/routing.md, 7).
 use crate::{Domain, Limits, boundary::Work};
-use jig_domain_core::engine::{In as EngineIn, application};
+use jig_domain_core::engine::application;
 use skein_lib::{Env, Queue};
 use temper_engine_domain_calendar as calendar;
 
@@ -17,7 +17,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: calendar::Eve
         };
         if let Some(policy) = domain.engine.core().authority.policy(project) {
             let budget = supplied.unwrap_or(policy.period_spend);
-            domain.work.push(Work::Engine(EngineIn::Application(application::In::Period {
+            domain.work.push(Work::Engine(jig_domain_core::Event::Application(application::In::Period {
                 project,
                 period,
                 budget,

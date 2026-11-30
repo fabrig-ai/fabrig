@@ -1,5 +1,5 @@
 //! The locked-screen words of a need's push (attention.md, 7.2).
-//! The root composes them because it holds the core's project name.
+//! The root supplies the core's project name.
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};
 use skein_lib::{Decimal, Writer};
@@ -8,7 +8,9 @@ fn limits() -> Limits {
     Limits { depth: 1, length: u32::try_from(skein_push::PAYLOAD_BYTES).expect("push payload fits u32") }
 }
 
-pub(crate) fn words(project: u32, needs: u32, name: &str) -> (Box<[u8]>, Box<[u8]>) {
+/// Compose the push topic and its bounded JSON payload.
+#[must_use]
+pub fn words(project: u32, needs: u32, name: &str) -> (Box<[u8]>, Box<[u8]>) {
     let number = Decimal::of(u64::from(project));
     let mut topic = Writer::new(number.as_bytes().len().saturating_add(1));
     topic.put(b"p").expect("topic measured");

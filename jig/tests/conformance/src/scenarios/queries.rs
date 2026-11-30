@@ -30,7 +30,7 @@ fn indexed(store: &Store) -> Vec<u64> {
         .collect()
 }
 fn read(world: &mut World, from: Option<reads::Cursor>) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(READ)),
             sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
@@ -70,7 +70,7 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
                     })
                     .collect();
             }
-            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+            world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
                 watcher: Token::new(WATCH),
                 sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
                 subject: documents::Watched::Query { query: query() },

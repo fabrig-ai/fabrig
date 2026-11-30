@@ -34,10 +34,12 @@ fn configured(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let owner = sign_in(&mut world);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
+        },
+    )));
     (world, owner)
 }
 
@@ -218,7 +220,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
     // Both requests enter the world's queue before its store can answer the first load.
     let edit = template_edit(&world, 9);
     world.send_all(vec![
-        root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(41)),
@@ -231,10 +233,10 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
             carrying: None,
             models: Box::new([]),
         })),
-        root::Event::CoreForTest({
+        root::Event::Engine({
             let change =
                 Box::new(settings::Change { against: 2, items: Box::new([edit]), running: settings::Running::Stays });
-            core::Event::Act {
+            jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(Token::new(42)),
@@ -250,7 +252,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
                 )),
                 carrying: Some(core::Carrying::Settings(change)),
                 models: Box::new([]),
-            }
+            })
         }),
     ]);
     let replies = &world.client_peer.as_ref().expect("client").delivered;
@@ -378,15 +380,13 @@ fn a_restore_leaves_out_and_names_a_deleted_projects_items() {
     let (mut world, owner) = application(HISTORY);
     let items = Box::new([app(b"on"), project_policy_item(&world, PROJECT, 120), run_charter(&world, b"after")]);
     changed(&change(&mut world, owner, 1, 1, items), 2);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
-        jig_core_world::fixtures::deployment_event(
-            1,
-            [2; 16],
-            ReplyTo::new(Token::new(SEED)),
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::RemoveProject { grace: None },
-        ),
-    )));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(jig_core_world::fixtures::deployment_event(
+        1,
+        [2; 16],
+        ReplyTo::new(Token::new(SEED)),
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    ))));
     world.advance(skein_lib::Duration::from_secs(6));
     let (proposal, left_out) = restored(&restore(&mut world, owner, 3, 1, REASON));
     assert_eq!(left_out.as_ref(), &[APP, settings::Setting::ProjectPolicy { project: PROJECT }]);

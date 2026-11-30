@@ -527,6 +527,15 @@ impl Engine {
             },
         )
     }
+    fn root_due(&self) -> bool {
+        #[cfg(test)]
+        self.deadline_reads.set(self.deadline_reads.get().saturating_add(1));
+        match self.domain.next_deadline(&self.env) {
+            Some(deadline) => deadline <= self.env.now,
+            None => false,
+        }
+    }
+
     #[must_use]
     pub fn work_pending(&self, now: Time) -> bool {
         self.pending_with_room(now, self.notes.room())
@@ -712,14 +721,14 @@ pub(crate) fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
     if stop::marked(engine) && !engine.forge_records.done() && !stop::requested(engine) {
         return;
     }
-    input_pass(engine, now);
+    let quiet_revision = input_pass(engine);
     if engine.blocked
         && let Some(event) = engine.pending.as_deref()
         && party_input(event)
     {
         engine.observe_party(false);
     }
-    release(engine);
+    release_after_input(engine, quiet_revision);
     if crate::upgrade::advance(engine) {
         engine.abort_if_ended();
         return;
@@ -756,12 +765,14 @@ fn client_gate(engine: &mut Engine, open: bool) {
     }
 }
 
-fn input_pass(engine: &mut Engine, now: Time) {
+// If the idle input pass read the clock fence, release can reuse that read
+// while the root is still at the same revision and the clocks haven't changed.
+fn input_pass(engine: &mut Engine) -> Option<u64> {
     if engine.drain.is_some() && !stop::requested(engine) {
-        return;
+        return None;
     }
     if engine.begin && stop::requested(engine) {
-        return;
+        return None;
     }
     if engine.begin {
         engine.begin = false;
@@ -799,13 +810,15 @@ fn input_pass(engine: &mut Engine, now: Time) {
     } else if !engine.blocked && !engine.events.is_empty() {
         let event = engine.events.pop().expect("ready input");
         engine.step(event);
-    } else if !engine.blocked
-        && let Some(deadline) = engine.domain.next_deadline(&engine.env)
-        && deadline <= now
-    {
-        root::fire(&mut engine.domain, &engine.env);
-        engine.drain_notes();
+    } else if !engine.blocked {
+        if engine.root_due() {
+            root::fire(&mut engine.domain, &engine.env);
+            engine.drain_notes();
+        } else {
+            return Some(engine.domain.revision());
+        }
     }
+    None
 }
 
 fn completes_pending(engine: &Engine) -> Option<bool> {
@@ -825,23 +838,23 @@ fn clients_pass(engine: &mut Engine) {
         engine.domain.mark_forges();
     }
 }
+#[cfg(test)]
 pub(crate) fn release(engine: &mut Engine) {
+    release_after_input(engine, None);
+}
+
+fn release_after_input(engine: &mut Engine, quiet_revision: Option<u64>) {
     if engine.end.is_none() && engine.room() && !dispatch(engine) {
         return;
     }
     // Clocks are inputs too: Resume can observe a due timer even when normal
-    // input admission is blocked. Recompute wall-to-monotonic mapping now.
-    if !engine.release_pending() {
-        let due = match engine.domain.next_deadline(&engine.env) {
-            Some(deadline) => deadline <= engine.env.now,
-            None => false,
-        };
-        if !due {
-            // No root mutation since its last reclaim means no newly retired slots.
-            // Child IO may still have closed, so shutdown must advance on this pass.
-            stop::advance(engine);
-            return;
-        }
+    // input admission is blocked. An idle input pass at the same revision has
+    // already used this pass's wall-to-monotonic mapping.
+    if !engine.release_pending() && (quiet_revision == Some(engine.domain.revision()) || !engine.root_due()) {
+        // No root mutation since its last reclaim means no newly retired slots.
+        // Child IO may still have closed, so shutdown must advance on this pass.
+        stop::advance(engine);
+        return;
     }
     engine.ready = true;
     let mut empty = 0_u32;
@@ -1337,6 +1350,19 @@ mod release_tests {
         root::step(&mut engine.domain, &engine.env, root::Event::Resume);
         assert!(engine.domain.revision() > revision);
         assert!(engine.release_pending(), "direct root inputs wake the owner too");
+    }
+    #[test]
+    fn an_idle_input_and_release_share_one_deadline_read() {
+        const INPUT_DEADLINE_READ: u32 = 1;
+        let mut engine = crate::tests::fixtures::ready().engine.expect("running engine");
+        release(&mut engine);
+        assert!(!engine.release_pending(), "settled engine");
+        engine.deadline_reads.set(0);
+
+        let quiet_revision = input_pass(&mut engine);
+        release_after_input(&mut engine, quiet_revision);
+
+        assert_eq!(engine.deadline_reads.get(), INPUT_DEADLINE_READ);
     }
     #[test]
     fn returned_joined_note_credit_wakes_waiting_facts() {

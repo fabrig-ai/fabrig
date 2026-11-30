@@ -119,15 +119,17 @@ fn a_task_route_finishes_its_generated_requests_within_its_decision() {
     let session = driver.session();
     let task = driver.assignment().task;
     let at = Wall::from_nanos(driver.env().wall.as_nanos() + TIMER_DELAY.as_nanos());
-    driver.offer(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-        reads_project: false,
-        reply_to: ReplyTo::new(SUBSCRIBE),
-        task,
-        subscription: tasks::Subscription {
-            number: SUBSCRIPTION,
-            kind: tasks::SubscriptionKind::Timer { at, period: None },
+    driver.offer(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        tasks::Event::Subscribe {
+            reads_project: false,
+            reply_to: ReplyTo::new(SUBSCRIBE),
+            task,
+            subscription: tasks::Subscription {
+                number: SUBSCRIPTION,
+                kind: tasks::SubscriptionKind::Timer { at, period: None },
+            },
         },
-    })));
+    )));
     driver.drain();
     driver.set_clock(driver.env().now.checked_add(TIMER_DELAY).expect("fixture timer"), at);
     clear_story(&mut driver);
@@ -279,7 +281,7 @@ fn a_fleet_route_finishes_its_follow_ups_within_its_decision() {
     driver.collect();
     driver.fill_to_watermark();
     reconnect_with_stale_attempt(&mut driver, task, attempt);
-    driver.offer(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Stopping)));
+    driver.offer(root::Event::Engine(jig_domain_core::Event::Application(application::In::Stopping)));
     let returned = driver.returned;
     driver.offer(root::Event::Turn {
         opens_window: true,
@@ -494,7 +496,7 @@ fn clear_story(driver: &mut World) {
 }
 
 fn ask(session: u64, reply: Token, key: [u8; 16], ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {

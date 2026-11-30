@@ -54,7 +54,7 @@ fn fixture_with_names(names: u32) -> World {
     world
 }
 fn send(world: &mut World, event: core::engine::party::In) {
-    world.send(root::Event::Engine(core::engine::In::Party(event)));
+    world.send(root::Event::Engine(core::Event::Party(event)));
 }
 fn open(world: &mut World, watcher: u64, subject: Watched) {
     send(

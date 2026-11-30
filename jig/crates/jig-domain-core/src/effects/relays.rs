@@ -1,5 +1,5 @@
 //! Committed offers bound the run's unread inbox (domain/tasks/messages.md, 2; domain/engine/executors.md, 4).
-use crate::{Core, Held, PendingRelay};
+use crate::{Core, PendingRelay, engine::hosts::HostWork};
 
 pub(crate) fn room(core: &Core, task: u64, most: u32) -> bool {
     let Some(proof) = core.proofs.get(&task) else { return false };
@@ -9,7 +9,7 @@ pub(crate) fn room(core: &Core, task: u64, most: u32) -> bool {
     proof.outstanding.len() < skein_lib::length::usize_of(most)
 }
 
-pub(crate) fn next(core: &mut Core, task: u64, most: u32) -> Option<Held> {
+pub(crate) fn next(core: &mut Core, task: u64, most: u32) -> Option<HostWork> {
     if core.stopping || core.relaying.contains_key(&task) || !room(core, task, most) {
         return None;
     }
@@ -27,5 +27,5 @@ pub(crate) fn next(core: &mut Core, task: u64, most: u32) -> Option<Held> {
             .is_none(),
         "one relay per run"
     );
-    Some(Held::Relay { task, attempt, previous, word })
+    Some(HostWork::Relay { task, attempt, word })
 }

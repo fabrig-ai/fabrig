@@ -120,21 +120,23 @@ pub fn finite_world(seed: u64) -> (World, u64, u64) {
 pub fn task_proposal(world: &mut World, member: u64) -> u64 {
     let number = propose(world, member, 32, Box::new([span_member()]));
     let batch = person_proposal(world, number).batch().into();
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(jig_domain_tasks::Event::Propose {
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(8300)),
-        proposal: jig_domain_tasks::Proposal {
-            number,
-            proposer: 1,
-            project: PROJECT,
-            action: jig_domain_tasks::ProposalAction::Batch(batch),
-            reason: b"span work".as_slice().into(),
-            as_holder: true,
-            state: jig_domain_tasks::ProposalState::Pending {
-                holder: jig_domain_tasks::ProposalHolder::Person(PARTY),
-                since: world.clocks().1,
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        jig_domain_tasks::Event::Propose {
+            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(8300)),
+            proposal: jig_domain_tasks::Proposal {
+                number,
+                proposer: 1,
+                project: PROJECT,
+                action: jig_domain_tasks::ProposalAction::Batch(batch),
+                reason: b"span work".as_slice().into(),
+                as_holder: true,
+                state: jig_domain_tasks::ProposalState::Pending {
+                    holder: jig_domain_tasks::ProposalHolder::Person(PARTY),
+                    since: world.clocks().1,
+                },
             },
         },
-    })));
+    )));
     number
 }
 pub fn task_decide(world: &mut World, sign_in: u64, key: u8, proposal: u64, decision: people::ProposalDecision) {

@@ -1,14 +1,14 @@
 //! Finished task and tree watches reuse the bounded durable task load (client/domain/contract/watches.md, 1.2).
 use crate::engine::store as engine_store;
 use crate::{
-    Core, Limits, Request,
+    Core, Limits, Output,
     documents::{self, Document, Missing, Subject},
     reads::{Answer, Destination, EndedValue, Pending, Range, Row, Scope, rows},
 };
 use jig_domain_views as views;
 use skein_lib::{Env, Id, Queue, Token};
 
-pub(crate) fn start_watch(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Queue<Request> {
+pub(crate) fn start_watch(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Queue<Output> {
     let task = crate::routing::view::routes::retained_task(core, watcher).expect("task construction");
     let binding = core.watch_binding(watcher).expect("bound construction");
     let range = Range {
@@ -41,7 +41,7 @@ pub(super) fn watch_loaded(
     load: Token,
     watcher: Token,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let pending = core.loads.read_mut(load).expect("pending watch load");
     pending.destination = Destination::Done;
     let sign_in = pending.sign_in;

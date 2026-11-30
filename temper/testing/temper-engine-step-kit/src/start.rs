@@ -94,6 +94,118 @@ pub fn limits() -> engine::Limits {
 
 pub use jig_test_profile::start_values::{authority_limits, charter, models};
 
+/// Start a bare engine with a small durable store and connectors with no records.
+/// Each requested range fits in one page; writes are durable before held outputs leave.
+pub fn start_engine(
+    engine: &mut jig_domain_core::engine::Engine,
+    env: &skein_lib::Env<jig_domain_core::Limits>,
+    rows: impl IntoIterator<Item = jig_domain_core::Record>,
+    pending: bool,
+) {
+    let _numbered = start_engine_with_reports(engine, env, rows, pending, skein_lib::Queue::uncapped());
+}
+
+/// Restore a bare engine with its connectors' scripted reports.
+/// Return the journal numbering reported from the restored header, if any.
+pub fn start_engine_with_reports(
+    engine: &mut jig_domain_core::engine::Engine,
+    env: &skein_lib::Env<jig_domain_core::Limits>,
+    rows: impl IntoIterator<Item = jig_domain_core::Record>,
+    pending: bool,
+    mut reports: skein_lib::Queue<(jig_domain_contract::Connector, jig_domain_contract::Up)>,
+) -> Option<u64> {
+    use jig_domain_contract::{Ask, Up, lifecycle};
+    use jig_domain_core::engine::{self as api, Peer, application, store};
+    use skein_lib::{List, Queue};
+    use std::collections::BTreeMap;
+
+    let mut durable = BTreeMap::new();
+    for row in rows {
+        durable.insert(row.key(), row);
+    }
+    let mut outputs = Queue::uncapped();
+    api::step(engine, env, jig_domain_core::Event::Store(store::In::Opened { pending }), &mut outputs);
+    let mut opened = false;
+    let mut numbered = None;
+    for _ in 0..128 {
+        let Some(output) = outputs.pop() else {
+            assert!(opened, "the engine finishes startup");
+            assert!(reports.is_empty(), "every restore report belongs to a configured connector");
+            return numbered;
+        };
+        let input = match output {
+            jig_domain_core::Request::Held(Peer::Store(store::Out::Load {
+                load,
+                range: store::Range::Start { ranges, after: None },
+            })) => {
+                let mut ordered = BTreeMap::new();
+                for (key, row) in &durable {
+                    if let Some(position) = jig_domain_core::restore_cursor(&ranges, key) {
+                        ordered.insert(position, row);
+                    }
+                }
+                let mut items = List::uncapped();
+                for row in ordered.into_values() {
+                    items.push(store::Item::Record(row.clone())).expect("fixture page fits");
+                }
+                jig_domain_core::Event::Store(store::In::Loaded {
+                    load,
+                    result: store::Answer::Rows(store::Rows::Start { items: items.into_boxed(), next: None }),
+                })
+            }
+            jig_domain_core::Request::Held(Peer::Store(store::Out::Switch)) => {
+                jig_domain_core::Event::Store(store::In::Switched)
+            }
+            jig_domain_core::Request::Held(Peer::Resume(resume)) => jig_domain_core::Event::Resume(resume),
+            jig_domain_core::Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => {
+                for _ in 0..reports.len() {
+                    let (owner, report) = reports.pop().expect("counted restore report");
+                    if owner == connector {
+                        api::step(engine, env, jig_domain_core::Event::Connector(owner, report), &mut outputs);
+                    } else {
+                        reports.push((owner, report));
+                    }
+                }
+                jig_domain_core::Event::Connector(
+                    connector,
+                    Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
+                )
+            }
+            jig_domain_core::Request::Write(store::Write::Save(row)) => {
+                durable.insert(row.key(), row);
+                continue;
+            }
+            jig_domain_core::Request::Write(store::Write::Erase(key)) => {
+                durable.remove(&key);
+                continue;
+            }
+            jig_domain_core::Request::Now(Peer::Application(application::Out::Start { phase: None })) => {
+                opened = true;
+                continue;
+            }
+            jig_domain_core::Request::Now(Peer::Application(application::Out::Numbered { commits })) => {
+                assert!(numbered.replace(commits).is_none(), "the store restores one deployment header");
+                continue;
+            }
+            jig_domain_core::Request::Write(store::Write::Wires)
+            | jig_domain_core::Request::Now(
+                Peer::Application(
+                    application::Out::Start { phase: Some(_) }
+                    | application::Out::Workers(_)
+                    | application::Out::Providers(_)
+                    | application::Out::Catalogue { .. },
+                )
+                | Peer::Account(_),
+            )
+            | jig_domain_core::Request::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)) => continue,
+            other => panic!("unexpected engine startup output: {other:?}"),
+        };
+        api::step(engine, env, input, &mut outputs);
+        api::reclaim(engine);
+    }
+    panic!("engine startup did not finish");
+}
+
 /// Bind the shared startup fixture to the root crate of the consuming test binary.
 #[macro_export]
 macro_rules! start_fixture {

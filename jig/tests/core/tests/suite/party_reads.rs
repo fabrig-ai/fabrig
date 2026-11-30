@@ -60,10 +60,12 @@ fn fixture(role: Option<people::Role>) -> (World, u64, u64, u64) {
     let person = second_party(&mut world, b"pref-p", people::Role::Member);
     assert_eq!(world.domain.core().people.kind(PERSON), Some(people::Kind::Person), "{:?}", world.people_answers);
     let other = second_party(&mut world, b"pref-q", people::Role::Member);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: people::DEPLOYMENT,
-        holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: people::DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        },
+    )));
     let mut holdings = vec![
         people::Holding { person: 1, role: people::Role::Owner },
         people::Holding { person: 4, role: people::Role::Member },
@@ -71,10 +73,9 @@ fn fixture(role: Option<people::Role>) -> (World, u64, u64, u64) {
     if let Some(role) = role {
         holdings.push(people::Holding { person: PERSON, role });
     }
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: holdings.into_boxed_slice(),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: 1, holdings: holdings.into_boxed_slice() },
+    )));
     let mut rows = Vec::new();
     for entry in [
         entry(FIRST, scope(), b"Use short answers"),
@@ -254,7 +255,7 @@ fn a_person_alone_reads_and_keeps_their_preferences() {
         let [reads::PageRow::Note(note)] = page.rows.as_slice() else { panic!("only project knowledge") };
         assert_eq!(note.number, PROJECT_NOTE);
         assert_eq!(preference_rows(&world), before);
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+        world.send(root::Event::Engine(jig_domain_core::Event::Application(
             jig_core_world::fixtures::deployment_event(
                 1,
                 [90; 16],

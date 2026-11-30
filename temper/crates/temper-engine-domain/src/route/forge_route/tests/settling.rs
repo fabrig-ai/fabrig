@@ -5,10 +5,6 @@ use skein_lib::{Env, List, Queue};
 
 const LATCH: u64 = 7;
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one root fixture couples the shared dependency, gated changes and due task steps"
-)]
 fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
     let mut limits = crate::tests::resume_fixture::limits();
     // The latch and three changes leave a fifth place for their landing task.
@@ -21,55 +17,40 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
     limits.forge.landing_members = 3;
     limits.tasks.holdings = limits.forge.landing_members;
     let (mut domain, env) = super::procedure_root_with_limits(limits);
-    super::connect_train_forge(&mut domain, &env);
+    forge::step(
+        &mut domain.forge,
+        &crate::translate::environment_forge(&env),
+        super::connected_forge(),
+        &mut Queue::uncapped(),
+    );
     super::fresh_procedure_forge(&mut domain, &env);
     let (fixture, _, task) = crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: 2 });
     let template = fixture.engine.core().tasks.task(task).unwrap();
     let mut batch = List::with_capacity(4);
     for number in core::iter::once(LATCH).chain(changes.iter().copied()) {
-        let latch = number == LATCH;
-        let parameters = if latch { Box::new([]) } else { super::train_change_parameters(1) };
-        let dependencies: Box<[u64]> = if latch { Box::new([]) } else { Box::new([LATCH]) };
-        let contract = if latch {
+        let mut new = super::batched_change_task(number, template, (number != LATCH).then_some(1));
+        new.contract = if number == LATCH {
             tasks::Contract::Report { words: 32 }
         } else {
             tasks::Contract::Change { connector: 0, kind: 1, words: 32, choices: Box::new([]) }
         };
-        batch.push(super::train_task(template, number, parameters, contract, dependencies)).unwrap();
+        new.dependencies = if number == LATCH { Box::new([]) } else { Box::new([LATCH]) };
+        batch.push(new).unwrap();
     }
-    let mut made = Queue::uncapped();
-    crate::tests::step_core_for_test(
-        &mut domain.engine,
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(super::train_batch(batch.into_boxed())),
-        &mut made,
+    let made = crate::tests::drive_task(
+        &mut domain,
+        &env,
+        super::plain_task_batch(
+            super::super::super::internal(u64::MAX),
+            tasks::Party::Deployment { project: 1 },
+            batch.into_boxed(),
+        ),
     );
     assert!(domain.engine.core().tasks.task(LATCH).is_some(), "{made:?}");
     for task in changes {
         assert_eq!(domain.engine.core().tasks.task(*task).unwrap().waiting_on.as_ref(), &[LATCH]);
-        let mut row = super::change_row(Some(*task));
-        row.task = *task;
-        row.change.task = *task;
-        let repository = super::adopted(1);
-        row.repository = repository.provider;
-        row.branch =
-            super::super::tree_branch(&repository, *task, b'c', *task, None, env.limits.forge.name_bytes).unwrap();
-        row.change.way = change::Way::Turn;
-        row.change.state = change::State::Gating { head: super::SHA1, asked: Box::new([1]) };
-        row.change.gates = Box::new([change::Gate {
-            number: 1,
-            kind: change::GateKind::Agent,
-            blocking: true,
-            freshness: change::Freshness::Exact,
-            eager: false,
-        }]);
-        row.verdicts = Box::new([change::GateReport {
-            revision: 0,
-            number: 1,
-            head: super::SHA1,
-            status: change::Status::Passed,
-        }]);
-        row.change.last_head = Some(super::SHA1);
+        let mut row = super::turn_change(*task, &env);
+        super::passed_agent_gate(&mut row);
         super::restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     }
     super::turn_project(&mut domain);
@@ -94,7 +75,7 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         let outputs = crate::engine::fire(&mut domain.engine, &env, timer);
         for output in &outputs {
-            if let jig_domain_core::engine::Out::Ask(
+            if let jig_domain_core::Request::Ask(
                 _,
                 jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::Start { context, .. }),
             ) = output
@@ -123,16 +104,7 @@ fn ready(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     row.change.state = change::State::Ready { head: super::SHA1, ready_since: env.wall };
     row.change.ready_since = Some(env.wall);
     domain.work.push(Work::Forge(forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) }));
-    let mut answered = Queue::uncapped();
-    answered.push(forge::Request::ChangeDecision {
-        task,
-        decision: change::Decision::Ready,
-        entry: None,
-        evidence: None,
-        close_at: None,
-        close_refusal: None,
-    });
-    domain.work.push(Work::ForgeSettings(answered));
+    super::queue_change_answer(domain, task, change::Decision::Ready);
     super::judge_trains(domain, env);
     assert!(!domain.forge.change(task).unwrap().settling, "its first decision consumed the release");
     assert!(

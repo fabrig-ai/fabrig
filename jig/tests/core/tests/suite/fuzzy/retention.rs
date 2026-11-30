@@ -168,7 +168,7 @@ fn seeded_retention_never_erases_early_or_leaves_rows_past_their_last_stage() {
             }
             if step == 18 {
                 w.send_all(vec![
-                    root::Event::Engine(jig_domain_core::engine::In::Application(
+                    root::Event::Engine(jig_domain_core::Event::Application(
                         jig_core_world::fixtures::deployment_event(
                             1,
                             [74; 16],

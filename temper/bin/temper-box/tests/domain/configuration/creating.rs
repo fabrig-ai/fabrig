@@ -65,11 +65,8 @@ fn stock_frame(engine: &jig_protocol_config::Engine) -> Frame {
             .expect("connector declaration");
     }
     let mut jig = Engine::new(config, declarations.as_slice(), &limits).expect("stock core");
-    jig.core_mut().start_begin(false, Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    for row in rows {
-        assert!(!matches!(jig.core_mut().restore(&env, row), jig_domain_core::Restore::Refused));
-    }
+    temper_engine_step_kit::start::start_engine(&mut jig, &env, rows, false);
     let document = documents::make(
         jig.core(),
         &limits,

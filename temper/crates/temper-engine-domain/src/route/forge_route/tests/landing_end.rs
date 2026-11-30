@@ -2,7 +2,6 @@
 use super::super::{Work, forge, landing, landing_route, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::{Connector, Up, procedures, topics};
-use jig_domain_core::engine::In;
 use skein_lib::List;
 
 const STUCK: landing::Stuck = landing::Stuck::Train { landing: 41 };
@@ -60,7 +59,7 @@ fn ending_wakes(choice: landing::Decision) {
         assert_eq!(*by, tasks::Party::Deployment { project: 1 });
         assert_eq!(operation.task, task);
         assert_eq!(operation.reason.as_ref(), REASON);
-        drop(crate::engine::step(&mut domain.engine, &env, In::Connector(connector, up)));
+        drop(crate::engine::step(&mut domain.engine, &env, jig_domain_core::Event::Connector(connector, up)));
         let tasks::Phase::Closing(closing) = &domain.engine.core().tasks.task(task).expect("landing task").phase else {
             panic!("jig accepted the cancel")
         };
@@ -72,16 +71,19 @@ fn ending_wakes(choice: landing::Decision) {
         super::restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(change)));
         let step = forge::LandingNews::Cancelled(STUCK);
         super::forge_request(&mut domain, &env, forge::Request::LandingNews { task, member: 0, step });
-        let Some(Work::Connector(connector, Up::Topics(topics::Up::Notice { task: goal, word }))) = domain.work.pop()
+        let Some(Work::Connector(
+            connector,
+            Up::Topics(topics::Up::News { task: goal, subscription, topic, class, words: heard }),
+        )) = domain.work.pop()
         else {
             panic!("goal gets news")
         };
         assert_eq!(goal, 9);
         assert_eq!(connector, Connector(domain.config.forge_connector));
-        assert_eq!(word.kind, tasks::MessageKind::News { subscription: 0, class: tasks::NewsClass::Kept });
+        assert_eq!((subscription, topic, class), (0, 0, tasks::NewsClass::Kept));
         let words =
             skein_lib::bytes::concat(&[b"landing ", skein_lib::Decimal::of(task).as_bytes(), b": cancelled: ", REASON]);
-        assert_eq!(word.words, words);
+        assert_eq!(heard, words);
         assert!(domain.work.pop().is_none());
     }
     assert!(wakes.as_slice().contains(&7), "former member wakes: {wakes:?}");

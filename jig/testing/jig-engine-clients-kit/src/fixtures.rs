@@ -3,7 +3,7 @@ use jig_client_protocol_wire::Record as _;
 mod receiving;
 use jig_domain_people::{Identity, IdentityKey};
 use jig_protocol_engine_clients::{Limits, Served, Settings};
-pub use receiving::{models, signed_small_core, signed_small_engine};
+pub use receiving::{models, signed_small_engine};
 use skein_lib::{Duration, List, Secret};
 pub const FIRST_SIGN_IN: u64 = 41;
 pub const FIRST_PERSON: u64 = 7;

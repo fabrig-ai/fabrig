@@ -1536,7 +1536,7 @@ fn stock_and_init_admit_the_landing_procedure_and_its_effects() {
 fn a_stock_landing_can_start_its_prepare_job() {
     use jig_domain_core::{
         Delegate, ProcedureStep, StepEnd,
-        engine::{Engine, In, Out, step},
+        engine::{Engine, step},
     };
     use jig_domain_tasks as tasks;
     use skein_lib::{Env, Queue, Time, Wall};
@@ -1559,23 +1559,12 @@ fn a_stock_landing_can_start_its_prepare_job() {
             .expect("connector declaration");
     }
     let mut jig = Engine::new(config, declarations.as_slice(), &env.limits).expect("stock core");
-    let mut action = jig.core_mut().start_begin(false, env.wall);
-    loop {
-        use jig_domain_core::start::{Action, Phase, SweepInput};
-        let mut out = Queue::uncapped();
-        action = match action {
-            Action::Step(Phase::Sweep) => jig.core_mut().start_sweep(&env, SweepInput::Finished, &mut out),
-            Action::Step(phase) => jig.core_mut().start_done(&env, phase, &mut out),
-            Action::Commit(continuation) => jig.core_mut().start_resume(&env, continuation, &mut out),
-            Action::Idle => break,
-            Action::Refused(why) => panic!("stock start: {why:?}"),
-        };
-    }
+    temper_engine_step_kit::start::start_engine(&mut jig, &env, [], false);
     let mut out = Queue::uncapped();
     step(
         &mut jig,
         &env,
-        In::Application(jig_domain_core::engine::application::In::Period {
+        jig_domain_core::Event::Application(jig_domain_core::engine::application::In::Period {
             project: 1,
             period: 1,
             budget: 1000,
@@ -1584,7 +1573,25 @@ fn a_stock_landing_can_start_its_prepare_job() {
         &mut out,
     );
     drop(out);
-    let seed = jig.core_mut().procedure_seed(1).expect("landing seed");
+    let seed = {
+        use jig_domain_contract::{Ask, Connector, Up, procedures};
+        let mut reply = Queue::uncapped();
+        let request = skein_lib::Token::new(1);
+        let ask = procedures::SeedAsk::Procedure { project: 1 };
+        let input =
+            jig_domain_core::Event::Connector(Connector(1), Up::Procedures(procedures::Up::Seed { request, ask }));
+        step(&mut jig, &env, input, &mut reply);
+        let Some(jig_domain_core::Request::Ask(
+            Connector(1),
+            Ask::Procedures(procedures::Ask::Seeded { request: answered, seed: Some(seed) }),
+        )) = reply.pop()
+        else {
+            panic!("landing seed")
+        };
+        assert_eq!(answered, request);
+        assert!(reply.is_empty());
+        *seed
+    };
     let task = seed.number();
     let mut out = Queue::uncapped();
     let repair = jig_domain_contract::procedures::Repair {
@@ -1600,7 +1607,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         contract: tasks::Contract::Report { words: prepare.result },
         holdings: Box::new([]),
     };
-    let input = In::Connector(
+    let input = jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Repair(Box::new(repair))),
     );
@@ -1643,7 +1650,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(
         &mut jig,
         &env,
-        In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Step {
                 task,
@@ -1661,7 +1668,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     );
     let mut refused = None;
     while let Some(output) = out.pop() {
-        if let Out::Ask(
+        if let jig_domain_core::Request::Ask(
             _,
             jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepRefused { why, .. }),
         ) = output
@@ -1674,7 +1681,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(
         &mut jig,
         &env,
-        In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::ProcedureHoldings {
                 task,

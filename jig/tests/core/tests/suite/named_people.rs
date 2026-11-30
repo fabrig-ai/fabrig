@@ -8,6 +8,7 @@ use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{List, ReplyTo, Token};
 
 const SEED: u64 = 29_501;
@@ -261,7 +262,7 @@ fn person_member(world: &World, person: u64) -> core::Delegate {
 fn procedure(world: &mut World, person: u64) -> Option<Refusal> {
     let member = person_member(world, person);
     let env = world.env();
-    let answer = world.domain.core_mut().procedure_batch_admit(
+    let answer = domain_test::core_mut(&mut world.domain).procedure_batch_admit(
         &env.limits.core,
         DELEGATE,
         std::slice::from_ref(&member),
@@ -396,7 +397,7 @@ fn procedure_person_world() -> World {
 fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
     let amendment = task_amendment(world, person, PROCEDURE_DELEGATE);
     let limits = world.env().limits.core;
-    let answer = world.domain.core_mut().task_amend_admit(
+    let answer = domain_test::core_mut(&mut world.domain).task_amend_admit(
         DELEGATE,
         PROCEDURE_DELEGATE,
         &amendment,
@@ -434,9 +435,10 @@ fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
 }
 
 fn raw_amend(world: &mut World, person: u64) -> Option<Refusal> {
-    let message = core::fresh(&mut world.domain.core_mut().counters, core::Family::Message).expect("message number");
+    let message = core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Message)
+        .expect("message number");
     let amendment = task_amendment(world, person, PERSON_TASK);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Amend {
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(tasks::Event::Amend {
         reads_project: false,
         reply_to: ReplyTo::new(Token::new(9053)),
         by: tasks::Party::Person(PERSON),
@@ -453,7 +455,8 @@ fn raw_amend(world: &mut World, person: u64) -> Option<Refusal> {
 }
 
 fn raw_new(world: &mut World) -> tasks::New {
-    let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task number");
+    let number =
+        core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task number");
     let source = live_row(world, PERSON_TASK);
     tasks::New {
         recipe: None,
@@ -489,14 +492,17 @@ fn raw_batch(world: &mut World, person: u64, field: BatchName) -> Option<Refusal
         BatchName::Funder => row.funder = tasks::Funder::Pool { project: PROJECT, person, period: 1 },
         BatchName::Requester => creator = tasks::Party::Person(person),
     }
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9053)),
-        creator,
-        batch: Box::new([row]),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: Some(ReplyTo::new(Token::new(9053))),
+            creator,
+            batch: Box::new([row]),
+        }),
+    )));
     None
 }
 
@@ -542,15 +548,18 @@ fn agent_new(world: &mut World) -> tasks::New {
 
 fn requester_agent(world: &mut World, person: u64) -> bool {
     let row = agent_new(world);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9053)),
-        creator: tasks::Party::Person(person),
-        batch: Box::new([row]),
-    })));
-    world.domain.core_mut().tasks.task(DELEGATE).is_some()
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: Some(ReplyTo::new(Token::new(9053))),
+            creator: tasks::Party::Person(person),
+            batch: Box::new([row]),
+        }),
+    )));
+    domain_test::core_mut(&mut world.domain).tasks.task(DELEGATE).is_some()
 }
 
 fn proposed_funder(world: &mut World, person: u64) -> Option<Refusal> {
@@ -587,10 +596,14 @@ fn escalation(world: &mut World, person: u64) -> Option<Refusal> {
     if !requester_agent(world, person) {
         return None;
     }
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
-        task: DELEGATE,
-        why: tasks::Hold::Stopped,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task: DELEGATE,
+            why: tasks::Hold::Stopped,
+            source: None,
+        }),
+    )));
     None
 }
 

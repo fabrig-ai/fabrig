@@ -7,7 +7,7 @@ use jig_domain_contract::{
     ops::{Act, Actor, Op},
     requests::ApplicationScope,
 };
-use jig_domain_core::engine::{In as EngineIn, application};
+use jig_domain_core::engine::application;
 use skein_lib::{List, ReplyTo, Token};
 use temper_engine_domain_translate::adoption_refusal_words as refusal_words;
 
@@ -27,7 +27,7 @@ pub(super) fn act(
     let token = Token::new(domain.next_playground_reply);
     domain.next_playground_reply = domain.next_playground_reply.checked_sub(1).expect("internal act reply sequence");
     domain.making_replies.insert(token, key).expect("one act per making row");
-    domain.work.push(Work::Engine(EngineIn::Application(application::In::Act {
+    domain.work.push(Work::Engine(jig_domain_core::Event::Application(application::In::Act {
         act: Box::new(Act::one(
             Actor::Deployment {
                 connector: Connector(domain.config.forge_connector),

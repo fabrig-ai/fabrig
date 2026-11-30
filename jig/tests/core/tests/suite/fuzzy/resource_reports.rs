@@ -106,7 +106,7 @@ fn world(seed: u64, capacity: u32, bound: u64) -> (World, root::Limits) {
 }
 
 // Script a delay for individual resource reports, not for the holdings judgement.
-fn holding_reports(world: &mut World, missing: &[u64]) -> Vec<(u64, core::engine::In)> {
+fn holding_reports(world: &mut World, missing: &[u64]) -> Vec<(u64, core::Event)> {
     let reports = missing
         .iter()
         .map(|&task| (task, world.domain.take_holding_report(1).expect("one report per withheld member")))

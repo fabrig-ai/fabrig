@@ -1,8 +1,9 @@
 //! Created batches routed to their owner, retaining accepted proposal evidence
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
+use crate::engine::Request;
 use crate::{
-    CallPart, Core, CoreRecord, Limits, PersonProposalRoute, Record, Request, Write,
+    CallPart, Core, CoreRecord, Limits, Output, PersonProposalRoute, Record, Write,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
 };
 use alloc::boxed::Box;
@@ -16,7 +17,7 @@ pub(crate) fn made(
     reply_to: ReplyTo,
     tasks: Box<[u64]>,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let request = reply_to.into_token();
     let flight = core.land_task(request);
@@ -29,7 +30,7 @@ pub(crate) fn made(
         };
         assert_eq!(count, Some(len_u64(tasks.len())), "batch numbers are consecutive");
         let project = core.tasks.task(*proposer).expect("accepted proposer").project;
-        out.push(Request::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(
+        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(
             crate::ProposalDecisionRecord {
                 project,
                 proposer: people::Proposer::Task(*proposer),
@@ -40,7 +41,7 @@ pub(crate) fn made(
                 choice: people::ProposalChoice::Accepted,
                 created: Some((first, last)),
             },
-        )))));
+        ))))));
     }
     match core.made_flight(flight, tasks) {
         crate::MadeRoute::Internal => {}

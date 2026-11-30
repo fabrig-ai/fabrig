@@ -35,7 +35,7 @@ pub(crate) fn start_closer_step(
     journal: &mut Decision,
     context: &tasks::RunContext,
 ) {
-    if domain.engine.core().settling() {
+    if domain.engine_settling {
         return;
     }
     let task = context.task;

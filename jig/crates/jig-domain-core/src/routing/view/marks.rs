@@ -5,7 +5,7 @@
 //! the views child asks for documents from the decision's final live state.
 
 use crate::{
-    Core, Limits, Request,
+    Core, Limits, Output,
     documents::{self, Proposer, Subject, Touch},
     routing::Work,
 };
@@ -18,9 +18,11 @@ use skein_lib::{Env, List, Queue, Set, Token};
 impl Core {
     /// A rate changes only documents that carry its holder's account facts (domain/accounts-lists.md, 1).
     pub(crate) fn touch_account_rate(&mut self, holder: jig_domain_accounts::Holder) {
-        for (id, _) in &self.flights {
-            let Some(binding) = self.watch_binding(id.token()) else { continue };
-            let subject = &self.view_names.get(binding.subject).expect("bound subject").subject;
+        for (name, watched) in &self.view_names {
+            if watched.watchers == 0 {
+                continue;
+            }
+            let subject = &watched.subject;
             let shown = match holder {
                 jig_domain_accounts::Holder::Party(party) => {
                     *subject != Subject::Deployment && subject.touched_by(Touch::AccountLines(Some(party)))
@@ -28,7 +30,7 @@ impl Core {
                 jig_domain_accounts::Holder::Deployment => *subject == Subject::Deployment,
             };
             if shown {
-                let _new = self.changed_views.insert(binding.subject).expect("bounded watched marks");
+                let _new = self.changed_views.insert(name).expect("bounded watched marks");
             }
         }
     }
@@ -69,16 +71,16 @@ impl Core {
     /// Host or account changes can replace a due task's next-run wait.
     pub(crate) fn touch_run_waits(&mut self) {
         self.wait_alarms.changed_run_waits();
-        for (_, flight) in &self.flights {
-            let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
-            let Subject::Task { task } = &self.view_names.get(binding.subject).expect("bound subject").subject else {
+        for (name, watched) in &self.view_names {
+            if watched.watchers == 0 {
                 continue;
-            };
+            }
+            let Subject::Task { task } = &watched.subject else { continue };
             let Some(row) = self.tasks.task(*task) else { continue };
             if let tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } = row.executor
                 && let tasks::Phase::Active(tasks::Active::Due | tasks::Active::Preparing) = row.phase
             {
-                let _new = self.changed_views.insert(binding.subject).expect("bounded watched marks");
+                let _new = self.changed_views.insert(name).expect("bounded watched marks");
             }
         }
     }
@@ -89,11 +91,12 @@ impl Core {
     }
 
     fn touch_views(&mut self, touch: Touch) {
-        for (_, flight) in &self.flights {
-            let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
-            let subject = &self.view_names.get(binding.subject).expect("bound subject").subject;
-            if subject.touched_by(touch) {
-                let _new = self.changed_views.insert(binding.subject).expect("bounded watched marks");
+        for (name, watched) in &self.view_names {
+            if watched.watchers == 0 {
+                continue;
+            }
+            if watched.subject.touched_by(touch) {
+                let _new = self.changed_views.insert(name).expect("bounded watched marks");
             }
         }
     }
@@ -114,9 +117,11 @@ impl Core {
 
     /// Role, policy and funding facts govern offers on every project object.
     pub(crate) fn touch_project_objects(&mut self, project: u32) {
-        for (_, flight) in &self.flights {
-            let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
-            let subject = &self.view_names.get(binding.subject).expect("bound subject").subject;
+        for (name, watched) in &self.view_names {
+            if watched.watchers == 0 {
+                continue;
+            }
+            let subject = &watched.subject;
             let touched = match subject {
                 Subject::Project { project: owned } => *owned == project,
                 // Store-only note names do not retain their scope in this core.
@@ -158,14 +163,14 @@ impl Core {
                 | Subject::Application { .. } => false,
             };
             if touched {
-                let _new = self.changed_views.insert(binding.subject).expect("bounded watched marks");
+                let _new = self.changed_views.insert(name).expect("bounded watched marks");
             }
         }
     }
 }
 
 pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
-    if core.watch_flights() == 0 {
+    if core.view_names.is_empty() {
         return;
     }
     core.touch_deployment();
@@ -229,7 +234,7 @@ pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskReco
 }
 
 pub(crate) fn touch_number(core: &mut Core, limits: &Limits, task: u64) {
-    if core.watch_flights() == 0 {
+    if core.view_names.is_empty() {
         return;
     }
     // The row belongs to the hub; this temporary copy ends in this call.
@@ -379,6 +384,10 @@ fn timeless_ending(core: &Core, watcher: Token, binding: &crate::WatchBinding) -
 }
 
 pub(crate) fn endings_owed(core: &Core) -> bool {
+    // Every watch flight keeps a subject. Other flights owe no watch ending.
+    if core.view_names.is_empty() {
+        return false;
+    }
     for (id, flight) in &core.flights {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let watcher = &id.token();
@@ -395,11 +404,11 @@ fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<
     } else if core.people.person(binding.sign_in, env.now, env.wall) != Some(binding.party) {
         Some(views::End::SignedOut)
     } else {
-        timeless_ending(core, watcher, binding)
+        visibility_end(core, watcher, binding)
     }
 }
 
-pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let reconcile_runs = retention_owed(core);
     if core.changed_views.is_empty() && core.watch_part_marks.is_empty() && !reconcile_runs {
         return end_invalid(core, env);
@@ -445,7 +454,12 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Reques
     out
 }
 
-pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
+    if core.view_names.is_empty() {
+        let mut out = Queue::uncapped();
+        crate::routing::stopping::drained(core, &mut out);
+        return out;
+    }
     let mut any = core.draining == Some(true) && (core.watch_flights() == 0);
     for (id, flight) in &core.flights {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
@@ -476,7 +490,7 @@ pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Request> 
     out
 }
 
-fn append(requests: Queue<Request>, out: &mut Queue<Request>) {
+fn append(requests: Queue<Output>, out: &mut Queue<Output>) {
     let mut requests = requests;
     for _ in 0..requests.len() {
         let request = requests.pop().expect("watch route outputs");

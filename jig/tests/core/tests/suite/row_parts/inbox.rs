@@ -33,7 +33,7 @@ fn needs_world(seed: u64) -> (World, [u64; 2]) {
 }
 
 fn watch(world: &mut World, watcher: u64, project: Option<u32>, kinds: &[u32]) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("inbox party"),
         subject: d::Watched::Inbox { project, parts: query(kinds, true).parts },

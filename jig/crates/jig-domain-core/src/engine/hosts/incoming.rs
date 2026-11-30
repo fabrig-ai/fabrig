@@ -1,6 +1,6 @@
 //! Read host values for the fleet's admissions (jig/docs/design/domain/engine/decoding.md, 5).
 use super::Link;
-use crate::Event;
+use crate::CoreEvent;
 use crate::engine::host::{Answer, Ended};
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
@@ -10,7 +10,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{List, Token, length::len_u64};
 
 #[must_use]
-pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<Event> {
+pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<CoreEvent> {
     let event = match up {
         // The owning application receives its own report, not the core's link.
         host::LinkUp::Guides { .. } => return None,
@@ -46,7 +46,7 @@ pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<
             fleet::Event::Observe { channel, run, attempt, report: report(activity) }
         }
     };
-    Some(Event::Fleet(event))
+    Some(CoreEvent::Fleet(event))
 }
 
 /// Reduce the decoded answer to what the engine and fleet use. Its interpretation
@@ -352,11 +352,11 @@ fn report(activity: host::AgentActivity) -> fleet::Report {
     }
 }
 
-fn live_piece(domain: &mut Link, run: Token, attempt: Token, piece: host::Piece) -> Option<Event> {
+fn live_piece(domain: &mut Link, run: Token, attempt: Token, piece: host::Piece) -> Option<CoreEvent> {
     if let Ok(offset) = u32::try_from(piece.offset) {
         match piece.kind {
             host::LiveKind::Text => {
-                return Some(Event::RunText {
+                return Some(CoreEvent::RunText {
                     run,
                     attempt,
                     turn: piece.turn,
@@ -367,7 +367,7 @@ fn live_piece(domain: &mut Link, run: Token, attempt: Token, piece: host::Piece)
                 });
             }
             host::LiveKind::Input { call, tool } => {
-                return Some(Event::RunInput {
+                return Some(CoreEvent::RunInput {
                     run,
                     attempt,
                     turn: piece.turn,

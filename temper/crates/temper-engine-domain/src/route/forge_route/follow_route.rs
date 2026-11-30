@@ -30,7 +30,7 @@ impl Domain {
     }
 }
 pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, follow: u32) {
-    let Some(mut row) = domain.forge.follow_row(project, follow).cloned() else { return };
+    let Some(row) = domain.forge.follow_row(project, follow).cloned() else { return };
     if row.task.is_some() || row.stopped.is_some() {
         return;
     }
@@ -50,13 +50,23 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, follow
     append(&mut words, &super::repository_name(target));
     append(&mut words, b" ");
     append(&mut words, branch(&setting.target.branch, target));
-    let seed = match domain.engine.core_mut().repair_seed(project) {
-        Some(seed) => seed,
-        None => {
-            let Some(seed) = domain.engine.core_mut().procedure_seed(project) else { return };
-            seed
-        }
-    };
+    let owner = setting.owner;
+    super::super::seeds::forge(
+        domain,
+        env,
+        procedures::SeedAsk::RepairOrProcedure { project },
+        super::SeedDraft::Follow { row, owner, words },
+    );
+}
+
+pub(super) fn seeded(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    mut row: forge::FollowRow,
+    owner: forge::settings::FollowOwner,
+    words: List<u8>,
+    seed: procedures::RepairSeed,
+) -> bool {
     let executor = tasks::Executor::Procedure { connector: domain.config.forge_connector, code: super::FOLLOW_CODE };
     let spec = tasks::Spec {
         job: None,
@@ -67,7 +77,7 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, follow
     };
     let contract = tasks::Contract::Report { words: env.limits.tasks.result_bytes };
     row.task = Some(seed.number());
-    match setting.owner {
+    match owner {
         forge::settings::FollowOwner::Person(_) => {
             crate::route::forge_procedure(
                 domain,
@@ -80,18 +90,23 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, follow
                 })),
             );
             domain.work.push(Work::Forge(forge::Event::Follow { row }));
+            true
         }
         forge::settings::FollowOwner::Task(owner) => {
             let Some(context) = domain.engine.core().tasks.delegation(owner) else {
                 stop(domain, row, owner, b"lifetime task capacity or unavailable owner");
-                return;
+                return false;
             };
             match seed.delegate(owner, &context, domain.config.forge_connector, super::FOLLOW_CODE, spec, contract) {
                 Ok(make) => {
                     domain.work.push(Work::Forge(forge::Event::Follow { row }));
                     crate::route::forge_procedure(domain, make);
+                    true
                 }
-                Err(why) => stop(domain, row, owner, refusal(why)),
+                Err(why) => {
+                    stop(domain, row, owner, refusal(why));
+                    false
+                }
             }
         }
     }

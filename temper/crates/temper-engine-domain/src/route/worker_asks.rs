@@ -5,7 +5,7 @@ use crate::HostDelivery;
 use crate::wire::{self, Answer, Ask, Asking};
 use alloc::boxed::Box;
 use jig_domain_contract::Connector;
-use jig_domain_core::engine::{In, host};
+use jig_domain_core::engine::host;
 use jig_domain_link::AskAnswer;
 use skein_lib::Token;
 
@@ -25,7 +25,10 @@ pub(super) fn arrival(
         }
         None => host::Asked::Answered(AskAnswer::Refused),
     };
-    let input = In::Host(host::Channel(channel), host::In::Ask(Box::new(host::Ask { run, attempt, number, decoded })));
+    let input = jig_domain_core::Event::Host(
+        host::Channel(channel),
+        host::In::Ask(Box::new(host::Ask { run, attempt, number, decoded })),
+    );
     let outputs = forge_route::step_engine(domain, env, input);
     super::route_engine_requests(domain, env, decision, outputs);
 }
@@ -57,7 +60,7 @@ pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
 
 pub(super) fn answered(domain: &mut Domain, Asking { channel, run, attempt, number }: Asking, answer: AskAnswer) {
     let hosting = host::Hosting::Asked { channel: host::Channel(channel), run, attempt, number, answer };
-    domain.work.push(Work::Engine(In::Hosting(hosting)));
+    domain.work.push(Work::Engine(jig_domain_core::Event::Hosting(hosting)));
 }
 
 #[cfg(test)]

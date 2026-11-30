@@ -80,9 +80,7 @@ fn a_watched_connector_subject_is_delivered_whole_after_each_change() {
         received(&world, 51),
         [&ClientDocument::Object { object: 1, now: connector::ApplicationObject { revision: 0, value: 0 } }]
     );
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
-        watcher: Token::new(51),
-    })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: Token::new(51) })));
     for (revision, value) in [(0, 11), (1, 22)] {
         world.store_delay = 3;
         change(&mut world, revision, value);
@@ -93,15 +91,13 @@ fn a_watched_connector_subject_is_delivered_whole_after_each_change() {
                 now: connector::ApplicationObject { revision: u64::from(revision) + 1, value }
             }
         );
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
             watcher: Token::new(51),
         })));
     }
     assert_eq!(received(&world, 51).len(), 3);
     assert_eq!(received(&world, 52).len(), 1, "a slow party keeps one delivery in flight");
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
-        watcher: Token::new(52),
-    })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: Token::new(52) })));
     assert_eq!(
         received(&world, 52),
         [
@@ -187,9 +183,7 @@ fn a_connector_subject_ends_when_its_object_does() {
         CONNECTOR,
         ClientSubject::Object { project: 1, object: 1 },
     );
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
-        watcher: Token::new(51),
-    })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: Token::new(51) })));
     let path = jig_test_connector_kit::path(1, 1);
     world.systems[0].remove(&path);
     let gone = world.systems[0].answer(
@@ -213,10 +207,9 @@ fn a_connector_subject_ends_when_its_object_does() {
 #[test]
 fn an_own_scope_watch_is_admitted_on_the_sign_in_alone() {
     let mut world = world(884);
-    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
-        project: 1,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        jig_domain_people::Event::Roles { project: 1, holdings: Box::new([]) },
+    )));
     watches::application(&mut world, OWN_WATCHER, ApplicationScope::Own, 1, ClientSubject::Deployment);
     let [ClientDocument::Deployment { outbox, .. }] = received(&world, OWN_WATCHER).as_slice() else {
         panic!("own document")
@@ -228,10 +221,9 @@ fn an_own_scope_watch_is_admitted_on_the_sign_in_alone() {
 #[test]
 fn a_deployment_scope_watch_without_a_deployment_role_is_refused() {
     let mut world = world(885);
-    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
-        project: jig_domain_people::DEPLOYMENT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        jig_domain_people::Event::Roles { project: jig_domain_people::DEPLOYMENT, holdings: Box::new([]) },
+    )));
     let env = skein_lib::Env {
         now: skein_lib::Time::ZERO,
         wall: skein_lib::Wall::EPOCH,
@@ -240,7 +232,7 @@ fn a_deployment_scope_watch_without_a_deployment_role_is_refused() {
     root::step(
         &mut world.domain,
         &env,
-        root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+        root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
             watcher: Token::new(DEPLOYMENT_WATCHER),
             sign_in: world.sign_in.expect("signed in"),
             subject: core::documents::Watched::Application {
@@ -287,10 +279,9 @@ fn an_application_read_carries_its_window_to_the_connector() {
 #[test]
 fn an_own_scope_application_request_reaches_its_connector_with_no_role() {
     let mut world = world(887);
-    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        jig_domain_people::Event::Roles { project: PROJECT, holdings: Box::new([]) },
+    )));
     world.send(root::Event::Application {
         reply_to: ReplyTo::new(Token::new(OWN_REQUEST)),
         sign_in: world.sign_in.expect("signed in"),

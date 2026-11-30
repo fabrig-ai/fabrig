@@ -7,6 +7,7 @@ use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings};
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{ReplyTo, Rng, Token};
 use skein_world::{sweep::cases, this_test};
 use std::{
@@ -34,40 +35,44 @@ fn set(revision: u64) -> core::ProjectCharters {
 }
 
 fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
-    let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task numbers");
+    let number =
+        core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task numbers");
     let mut authority = template.authority.clone();
     authority.budget.spend = 1;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(number)),
-        creator: template.requester,
-        batch: Box::new([tasks::New {
-            recipe: None,
-            recipes: None,
-            symbols: Box::new([]),
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: tasks::Deadline::Named,
-            label: 0,
-            flags: tasks::Flags::PLAIN,
-            number,
-            project: PROJECT,
-            executor: template.executor,
-            llm: None,
-            spec: template.spec.clone(),
-            contract: template.contract.clone(),
-            authority,
-            numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-            funder: template.funder,
-            dependencies: Box::new([]),
-            holdings: Box::new([]),
-            wake: tasks::WakePolicy::DEFAULT,
-            recurring: None,
-            tracked: None,
-        }]),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: Some(ReplyTo::new(Token::new(number))),
+            creator: template.requester,
+            batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: tasks::Deadline::Named,
+                label: 0,
+                flags: tasks::Flags::PLAIN,
+                number,
+                project: PROJECT,
+                executor: template.executor,
+                llm: None,
+                spec: template.spec.clone(),
+                contract: template.contract.clone(),
+                authority,
+                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
+                funder: template.funder,
+                dependencies: Box::new([]),
+                holdings: Box::new([]),
+                wake: tasks::WakePolicy::DEFAULT,
+                recurring: None,
+                tracked: None,
+            }]),
+        }),
+    )));
     assert!(
         world.domain.core().tasks.task(number).is_some(),
         "creation refused: {:?}",
@@ -77,11 +82,19 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
 }
 
 fn end(world: &mut World, task: u64, by: tasks::Party) {
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Cancel {
-        reply_to: ReplyTo::new(Token::new(task)),
-        by,
-        operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
+            reply: ReplyTo::new(Token::new(task)),
+            by,
+            control: jig_domain_contract::procedures::Control::Cancel(tasks::Cancel {
+                task,
+                reason: Box::new([]),
+                grace: None,
+                message: None,
+            }),
+        }),
+    )));
     assert!(world.domain.core().tasks.task(task).is_none(), "an unclaimed task ends");
 }
 
@@ -141,7 +154,7 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
                 match rng.below(4) {
                     0 => {
                         newest += 1;
-                        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+                        world.send(root::Event::Engine(jig_domain_core::Event::Application(
                             application::In::Charters(set(newest)),
                         )));
                     }

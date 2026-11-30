@@ -461,15 +461,16 @@ impl Continuation {
                 Action::StartStanding => {
                     if self.phase == 0 {
                         let (task, attempt) = parent(world);
-                        world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-                            reads_project: false,
-                            reply_to: ReplyTo::new(Token::new(u64::MAX)),
-                            task,
-                            subscription: tasks::Subscription {
-                                number: u64::MAX,
+                        let subscribe = crate::actions::run_act(
+                            world,
+                            core::CallKey { task, attempt, completion: u32::MAX, position: 0 },
+                            ReplyTo::new(Token::new(u64::MAX)),
+                            jig_domain_contract::ops::Op::Subscribe {
                                 kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
                             },
-                        })));
+                            None,
+                        );
+                        world.send(subscribe);
                         let worker = world
                             .peers
                             .peers
@@ -491,7 +492,7 @@ impl Continuation {
                     let mut child = authority.clone();
                     child.budget.spend = 10;
                     child.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-                    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+                    world.send(root::Event::Engine(jig_domain_core::Event::Application(
                         application::In::StartRecurring {
                             project: 1,
                             authority,
@@ -562,14 +563,14 @@ impl Continuation {
                         5 => {
                             check(ended(world, self.task), "standing batch did not finish")?;
                             self.before = world.peers.assignments.len();
-                            world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+                            world.send(root::Event::Engine(jig_domain_core::Event::Application(
                                 application::In::Period { project: 1, period, budget: 1000, next: None },
                             )));
                             self.phase = 6;
                             return Ok(true);
                         }
                         6 => {
-                            world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+                            world.send(root::Event::Engine(jig_domain_core::Event::Application(
                                 application::In::Period { project: 1, period, budget: 1000, next: None },
                             )));
                             self.phase = 7;

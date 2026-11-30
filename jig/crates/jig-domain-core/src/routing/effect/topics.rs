@@ -1,12 +1,27 @@
 //! Offered topic calls are reads before they enter the task hub (domain/authority-checks.md, 1.5).
 use crate::engine::host::Assemble;
-use crate::{
-    CallHolder, CallKey, CallPart, Core, Event, Family, Held, Limits, Request, RoutedCall, fresh, routing::Work,
-};
-use alloc::boxed::Box;
+use crate::engine::{Peer, Request};
+use crate::{CallHolder, CallKey, CallPart, Core, CoreEvent, Family, Limits, Output, RoutedCall, fresh, routing::Work};
 use jig_domain_authority as authority;
+use jig_domain_contract::topics;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, Queue, ReplyTo, Token};
+
+pub(in crate::routing) fn number_topic(core: &mut Core, request: Token, task: u64) -> topics::Ask {
+    match fresh(&mut core.counters, Family::Message) {
+        Some(subscription) => topics::Ask::TopicNumbered { request, task, subscription, topic: subscription },
+        None => topics::Ask::Refused { request },
+    }
+}
+
+pub(in crate::routing) fn number_call(core: &mut Core, request: Token, reply: ReplyTo, key: CallKey) -> topics::Ask {
+    match fresh(&mut core.counters, Family::Message) {
+        Some(subscription) => {
+            topics::Ask::CallNumbered { request, key, reply: reply.into_token(), subscription, topic: subscription }
+        }
+        None => topics::Ask::Refused { request },
+    }
+}
 
 pub(crate) fn subscribe(
     core: &mut Core,
@@ -16,22 +31,18 @@ pub(crate) fn subscribe(
     key: CallKey,
     topic: (u16, u64),
     resources: &[authority::Effect],
-) -> Queue<Request> {
+) -> Queue<Output> {
     let (connector, topic) = topic;
     let mut out = Queue::uncapped();
     if !core.current_proof(key.task, key.attempt) {
         return out;
     }
     if let Some(record) = core.call_record(key) {
-        out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part: record.part }))));
+        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part: record.part }))));
         return out;
     }
     if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(crate::Now::Hosting(Assemble::Effect {
-            to,
-            key,
-            part: CallPart::Unavailable,
-        }))));
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
         return out;
     }
     let mut findings = Queue::uncapped();
@@ -51,7 +62,7 @@ pub(crate) fn subscribe(
     } else if let Some(subscription) = fresh(&mut core.counters, Family::Message) {
         let token = to.into_token();
         let token = core.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) });
-        work.push(Work::Event(Event::Tasks(tasks::Event::SubscribeTopic {
+        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::SubscribeTopic {
             reply_to: ReplyTo::new(token),
             task: key.task,
             subscription: tasks::Subscription {

@@ -1,6 +1,6 @@
 //! Pool-funded automatic work (jig/docs/design/domain/authority.md, 6.2).
 use super::*;
-use crate::engine::{self, Class, Engine, In, Out};
+use crate::engine::{self, Class, Engine, Event, Request};
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const REPAIR_CONNECTOR: Connector = Connector(1);
@@ -37,7 +37,7 @@ pub(super) fn fixture(ceiling: u64, allotment: u64, run_cap: u64) -> (Core, Env<
     (core, env)
 }
 
-pub(super) fn repair(engine: &mut Engine, env: &Env<Limits>, seed: procedures::RepairSeed) -> Queue<Out> {
+pub(super) fn repair(engine: &mut Engine, env: &Env<Limits>, seed: procedures::RepairSeed) -> Queue<Request> {
     let repair = procedures::Repair {
         seed,
         executor: tasks::Executor::Procedure { connector: REPAIR_CONNECTOR.0, code: 1 },
@@ -51,7 +51,7 @@ pub(super) fn repair(engine: &mut Engine, env: &Env<Limits>, seed: procedures::R
         contract: tasks::Contract::Report { words: 64 },
         holdings: Box::new([]),
     };
-    let input = In::Connector(REPAIR_CONNECTOR, contract::Up::Procedures(procedures::Up::Repair(Box::new(repair))));
+    let input = Event::Connector(REPAIR_CONNECTOR, contract::Up::Procedures(procedures::Up::Repair(Box::new(repair))));
     assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
@@ -99,12 +99,12 @@ fn a_pool_seed_opens_missing_funding_in_the_make_decision() {
         let mut engine = Engine::from_core(core);
         let out = repair(&mut engine, &env, seed);
         let core = engine.core();
-        let writes: Vec<_> =
-            out.into_iter()
-                .filter_map(|request| {
-                    if let Out::Write(Write::Save(Record::Tasks(record))) = request { Some(record) } else { None }
-                })
-                .collect();
+        let writes: Vec<_> = out
+            .into_iter()
+            .filter_map(|request| {
+                if let Request::Write(Write::Save(Record::Tasks(record))) = request { Some(record) } else { None }
+            })
+            .collect();
         assert!(
             writes
                 .iter()
@@ -156,10 +156,10 @@ fn a_reserved_pool_leaves_only_its_remaining_room_and_none_takes_no_number() {
     let first = core.pool_seed(POOL_PROJECT, ALICE).unwrap();
     let mut engine = Engine::from_core(core);
     drop(repair(&mut engine, &env, first));
-    let last = engine.core_mut().pool_seed(POOL_PROJECT, ALICE).unwrap();
+    let last = engine.core.pool_seed(POOL_PROJECT, ALICE).unwrap();
     assert_eq!(last.budget, 1000, "reservations leave less than the run cap");
     drop(repair(&mut engine, &env, last));
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     let before = core.counters.deployment;
     let funding = *core.tasks.funding(POOL).unwrap();
     assert_eq!(funding.numbers.reserved, funding.numbers.budget);
@@ -209,11 +209,36 @@ fn a_pool_the_period_cannot_carve_refuses_the_repair_make() {
     let out = repair(&mut engine, &env, seed);
     let core = engine.core();
     for request in &out {
-        if let Out::Ask(_, contract::Ask::Resources(contract::resources::Ask::RepairRefused { .. })) = request {
+        if let Request::Ask(_, contract::Ask::Resources(contract::resources::Ask::RepairRefused { .. })) = request {
             panic!("the configured connector does not declare resources");
         }
     }
     assert!(core.tasks.task(number).is_none());
     assert!(core.tasks.funding(POOL).is_none());
     assert_eq!(core.tasks.funding(PERIOD), Some(&period_before));
+}
+
+#[test]
+fn a_pool_seed_exchange_returns_the_same_pool_seed_or_refusal_in_this_step() {
+    let (mut expected, _) = fixture(6000, 7000, 2000);
+    let (core, env) = fixture(6000, 7000, 2000);
+    let mut engine = Engine::from_core(core);
+    for person in [SERVICE, ALICE, ALICE] {
+        let request = Token::new(42 + person);
+        let ask = procedures::SeedAsk::Pool { project: POOL_PROJECT, person };
+        let input = Event::Connector(REPAIR_CONNECTOR, contract::Up::Procedures(procedures::Up::Seed { request, ask }));
+        assert_eq!(engine::class(&input), Class::Taken);
+        let mut out = Queue::uncapped();
+        engine::step(&mut engine, &env, input, &mut out);
+        let Some(Request::Ask(
+            connector,
+            contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }),
+        )) = out.pop()
+        else {
+            panic!("same-step pool seed notification")
+        };
+        let want = expected.pool_seed(POOL_PROJECT, person);
+        assert_eq!((connector, answered, seed.as_deref()), (REPAIR_CONNECTOR, request, want.as_ref()));
+        assert!(out.is_empty(), "a seed opens no ledger itself");
+    }
 }
