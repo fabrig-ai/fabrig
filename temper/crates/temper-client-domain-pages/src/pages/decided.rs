@@ -245,6 +245,10 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
     }
     match pages.address {
         Address::Home { project } => {
+            // Decisions and findings join Home's lists after the hello confirms the party.
+            if pages.me(root.client()).is_none() {
+                return wanted;
+            }
             if pages.left_off.is_some() {
                 return launchpad_projects(root);
             }

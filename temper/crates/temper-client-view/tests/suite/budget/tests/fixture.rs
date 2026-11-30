@@ -22,28 +22,56 @@ pub fn pieces(records: impl IntoIterator<Item = Box<[u8]>>) -> Box<[u8]> {
     }
     result.into_boxed_slice()
 }
-fn need(project: Option<u32>) -> Box<[u8]> {
-    let cursor = w::InboxCursor::Number(w::InboxCursorNumber { number: 1 });
-    let task = w::TaskLink::Stored(w::TaskLinkStored { number: 100, status: None });
+fn question(number: u64) -> w::Question {
+    let line = line(need_task(number), &format!("Need source {number}"), GOALS, false);
+    let task = w::TaskLine::decode(&w::CEILINGS, &mut Reader::new(&wire_line(&line))).expect("need chip").chip;
+    w::Question {
+        task,
+        from: None,
+        message: number,
+        words: text(&format!("Need question {number}?")),
+        since: RECENT,
+        acts: Box::new([]),
+        ending: None,
+    }
+}
+fn need_task(number: u64) -> u64 {
+    8000_u64.checked_add(number).expect("need id fits")
+}
+fn cursor(number: u64) -> w::InboxCursor {
+    w::InboxCursor::Number(w::InboxCursorNumber { number })
+}
+fn need(number: u64, project: u32, goal: Option<u64>, left_off: bool) -> Box<[u8]> {
+    let question = question(number);
+    let task = w::TaskLink::Stored(w::TaskLinkStored { number: need_task(number), status: None });
+    let parts = if let Some(goal) = goal {
+        let part = f::NeedPart {
+            goal: Some(from(goal, &format!("Need origin {number}"))),
+            requester: None,
+            milestone: Some(from(1000, "Needs milestone")),
+        };
+        List::from_boxed(Box::new([w::RowPart::Value(owned(
+            part.encode(&f::CEILINGS).expect("need part"),
+            Some(wire::FORGE),
+        ))]))
+    } else {
+        List::with_capacity(0)
+    };
     let entry = w::InboxEntry {
-        parts: if project.is_some() {
-            List::from_boxed(Box::new([w::RowPart::Nothing]))
-        } else {
-            List::with_capacity(0)
-        },
-        card: None,
+        parts,
+        card: Some(if left_off { w::Card::LeftOff } else { w::Card::Question(Box::new(question)) }),
         reply: None,
         task,
-        project: Some(PROJECT),
-        object: w::InboxObject::PersonTask,
+        project: Some(project),
+        object: w::InboxObject::Question(w::InboxObjectQuestion { message: number }),
         activity: None,
         at: Some(RECENT),
         bound: None,
         unread: None,
-        cursor,
+        cursor: cursor(number),
         projects: List::with_capacity(0),
     };
-    pieces([entry.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")])
+    entry.encode(&w::CEILINGS).expect("need row")
 }
 fn text(value: &str) -> w::DocumentText {
     w::DocumentText { bytes: value.as_bytes().into(), cut: false }
@@ -144,6 +172,14 @@ pub struct Project {
     pub closed: Vec<c::TaskLine>,
     pub changes: f::ChangesPanel,
     pub drafts: f::DraftsPanel,
+    pub needs: Vec<(u64, u64)>, // cursor and selected goal
+    pub extra_needs: u32,
+    pub left_off: Vec<u64>,
+    pub full_rail: bool,
+    pub ended_mark: u64,
+    pub beginning: bool,
+    pub away: bool,
+    pub decisions: u32,
 }
 fn line(task: u64, title: &str, label: u32, ended: bool) -> c::TaskLine {
     let mut line = kit::chats::line();
@@ -219,6 +255,14 @@ impl Project {
                 landed_default_more: 0,
             },
             drafts: f::DraftsPanel { project: PROJECT, drafts: List::with_capacity(drafts) },
+            needs: vec![(1, 100)],
+            extra_needs: 0,
+            left_off: Vec::new(),
+            full_rail: false,
+            ended_mark: 0,
+            beginning: false,
+            away: false,
+            decisions: 0,
         };
         for n in 0..rows {
             let mut goal = line(100_u64.checked_add(n).expect("fixture id"), &format!("Live goal {n}"), GOALS, false);
@@ -363,36 +407,7 @@ impl Project {
                     w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("subject");
                 let value = match subject {
                     w::Subject::Accounts => w::DeliveryValue::Accounts(records::accounts_record(None)),
-                    w::Subject::Inbox(inbox) => {
-                        let selection = if let Some(project) = inbox.project {
-                            assert_eq!(project, PROJECT);
-                            assert_eq!(inbox.window, limits().client.domain.rows);
-                            assert_eq!(inbox.parts.len(), 1);
-                            let part = inbox.parts.get(0).unwrap();
-                            assert_eq!(part.owner.number, wire::FORGE);
-                            assert_eq!(part.kind, wire::NEED_PART);
-                            assert_eq!(part.version, wire::CLIENT_VERSION);
-                            let selection = w::InboxSelection {
-                                cursor: w::InboxCursor::Number(w::InboxCursorNumber { number: 1 }),
-                                goals: List::from_boxed(Box::new([100])),
-                            };
-                            Some(pieces([selection.encode(&jig_client_protocol_wire::CEILINGS).expect("selection")]))
-                        } else {
-                            assert!(inbox.parts.is_empty(), "rail needs no parts");
-                            None
-                        };
-                        w::DeliveryValue::Inbox(w::Inbox {
-                            party: PARTY,
-                            needs: need(inbox.project),
-                            updates: Box::new([]),
-                            next: None,
-                            cached_needs: 1,
-                            cached_updates: w::Count { value: 0, limited: false },
-                            results_seen: 0,
-                            updates_time_complete: true,
-                            selection,
-                        })
-                    }
+                    w::Subject::Inbox(inbox) => w::DeliveryValue::Inbox(self.inbox(&inbox)),
                     w::Subject::Settings => w::DeliveryValue::Settings(w::SettingsDocument {
                         newest: 0,
                         settings: List::with_capacity(0),
@@ -400,13 +415,13 @@ impl Project {
                         pending: List::with_capacity(0),
                     }),
                     w::Subject::Tasks(tasks) => {
-                        assert_eq!(tasks.window, limits().client.domain.rows);
+                        assert_eq!(tasks.window, limits().client.domain.rows, "no narrower twin");
                         assert_eq!((&tasks.query.project), &Some(PROJECT), "the project's tasks");
                         let rows = self.rows(tasks.query.label, false);
                         w::DeliveryValue::Tasks(w::Tasks {
                             rows: pieces(rows.iter().map(wire_line)),
                             more: false,
-                            ended_mark: 0,
+                            ended_mark: self.ended_mark_for(tasks.query.label),
                         })
                     }
                     other => panic!("unexpected jig watch (no chips or deployment on Work): {other:?}"),
@@ -432,7 +447,17 @@ impl Project {
                             after: None,
                             cut: false,
                         });
-                        w::ReadValue::Tasks(w::TaskPage { live: Box::new([]), live_after: None, ended, ended_mark: 0 })
+                        w::ReadValue::Tasks(w::TaskPage {
+                            live: Box::new([]),
+                            live_after: None,
+                            ended,
+                            ended_mark: self.ended_mark_for(read.query.label),
+                        })
+                    }
+                    w::Read::Question(read) if self.left_off.contains(&read.message) => {
+                        let question = question(read.message);
+                        assert_eq!(read.task, need_task(read.message));
+                        w::ReadValue::Question(question)
                     }
                     other => panic!("unexpected jig read: {other:?}"),
                 };
@@ -445,18 +470,83 @@ impl Project {
                 let record = if watch {
                     self.family_watch(envelope.record.as_ref())
                 } else {
-                    Self::family_read(envelope.record.as_ref())
+                    self.family_read(envelope.record.as_ref())
                 };
                 owned(record, Some(wire::FORGE))
             }
         }
     }
-    fn family_read(bytes: &[u8]) -> Box<[u8]> {
+    pub fn me(&self) -> w::Me {
+        let mut me = me();
+        me.needs_total = self.rail_total();
+        me.needs.questions = me.needs_total;
+        me.needs.person_tasks = 0;
+        me
+    }
+    fn rail_total(&self) -> u32 {
+        let other = if self.full_rail { limits().client.domain.rows } else { 0 };
+        self.need_total().checked_add(other).expect("rail count fits")
+    }
+    pub fn need_total(&self) -> u32 {
+        u32::try_from(self.needs.len()).expect("needs window").checked_add(self.extra_needs).expect("needs total fits")
+    }
+    fn ended_mark_for(&self, label: Option<u32>) -> u64 {
+        if label == Some(GOALS) { self.ended_mark } else { 0 }
+    }
+    fn inbox(&self, inbox: &w::SubjectInbox) -> w::Inbox {
+        let selection;
+        let needs;
+        let cached_needs;
+        let next;
+        assert_eq!(inbox.window, limits().client.domain.rows);
+        if let Some(project) = inbox.project {
+            assert_eq!(project, PROJECT);
+            assert_eq!(inbox.parts.len(), 1);
+            let part = inbox.parts.get(0).unwrap();
+            assert_eq!(part.owner.number, wire::FORGE);
+            assert_eq!(part.kind, wire::NEED_PART);
+            assert_eq!(part.version, wire::CLIENT_VERSION);
+            assert!(self.needs.len() <= usize::try_from(inbox.window).unwrap());
+            selection = Some(pieces(self.needs.iter().map(|&(number, goal)| {
+                w::InboxSelection { cursor: cursor(number), goals: List::from_boxed(Box::new([goal])) }
+                    .encode(&w::CEILINGS)
+                    .expect("selection")
+            })));
+            needs =
+                pieces(self.needs.iter().map(|&(n, goal)| need(n, PROJECT, Some(goal), self.left_off.contains(&n))));
+            cached_needs = self.need_total();
+            next = (self.extra_needs > 0).then(|| cursor(self.needs.last().unwrap().0));
+        } else {
+            assert!(inbox.parts.is_empty(), "rail needs no parts");
+            selection = None;
+            cached_needs = self.rail_total();
+            if self.full_rail {
+                let window = u64::from(inbox.window);
+                needs = pieces((1..=window).map(|n| need(n, PROJECT + 1, None, false)));
+                next = Some(cursor(window));
+            } else {
+                needs = pieces(self.needs.iter().map(|&(n, _)| need(n, PROJECT, None, self.left_off.contains(&n))));
+                next = (self.extra_needs > 0).then(|| cursor(self.needs.last().unwrap().0));
+            }
+        }
+        w::Inbox {
+            party: PARTY,
+            needs,
+            updates: Box::new([]),
+            next,
+            cached_needs,
+            cached_updates: w::Count { value: 0, limited: false },
+            results_seen: 0,
+            updates_time_complete: true,
+            selection,
+        }
+    }
+    fn family_read(&self, bytes: &[u8]) -> Box<[u8]> {
         let reading = wire::decode_reading(bytes, &f::CEILINGS).expect("family read");
         match &reading.read {
             f::Read::Playground => wire::playground_answer(&f::PlaygroundAnswer {
                 forge: wire::FORGE,
-                project: Some(PROJECT),
+                project: Some(if self.beginning { PROJECT } else { PROJECT + 1 }),
                 provider: 17,
                 owner: b"playground".as_slice().into(),
                 name: b"widget".as_slice().into(),
@@ -489,12 +579,47 @@ impl Project {
             }
             f::Watch::Dismissed => {
                 let fact = f::PersonFact::GoalFrom(f::GoalFrom { project: PROJECT, chat: 4000, goal: 100, at: RECENT });
-                wire::dismissals(&f::Dismissals { dismissed: List::from_boxed(Box::new([fact])) })
+                let mut dismissed = List::with_capacity(2);
+                dismissed.push(fact).unwrap();
+                if !self.beginning {
+                    dismissed.push(f::PersonFact::ToBegin(f::ToBegin { project: PROJECT })).unwrap();
+                }
+                wire::dismissals(&f::Dismissals { dismissed })
             }
             f::Watch::Forges => {
                 wire::forges(&f::Forges { forges: List::with_capacity(0), full: List::with_capacity(0), linked: true })
             }
-            f::Watch::Away => wire::aways(&f::Aways { rows: List::with_capacity(0) }),
+            f::Watch::Away => {
+                let mut rows = List::with_capacity(1);
+                if self.away {
+                    rows.push(f::AwayRow {
+                        project: PROJECT,
+                        since: RECENT,
+                        until: None,
+                        off: None,
+                        landed: 4,
+                        main: 4,
+                    })
+                    .unwrap();
+                }
+                wire::aways(&f::Aways { rows })
+            }
+            f::Watch::Status(subject) => {
+                assert_eq!(subject.project, PROJECT);
+                wire::project_status(&status())
+            }
+            f::Watch::Decided(subject) => {
+                assert_eq!(subject.project, PROJECT);
+                wire::decisions(&self.decisions())
+            }
+            f::Watch::Findings(subject) => wire::findings(&f::Findings {
+                project: subject.project,
+                rows: List::with_capacity(0),
+                areas: List::with_capacity(0),
+                triager: None,
+                holder: f::Holder::Party(f::HolderParty { number: PARTY }),
+                cut: false,
+            }),
             f::Watch::Trials => {
                 let record = f::Trials { rows: List::with_capacity(0) };
                 record.encode(&f::CEILINGS).expect("trials within ceilings")
@@ -503,5 +628,62 @@ impl Project {
             f::Watch::Devices => wire::devices(&f::Devices { rows: List::with_capacity(0) }),
             other => panic!("unexpected family watch: {other:?}"),
         }
+    }
+}
+
+pub fn status() -> f::ProjectStatus {
+    f::ProjectStatus {
+        project: PROJECT,
+        landed: 9,
+        main: 9,
+        last_landed: Some(RECENT),
+        last_main: Some(RECENT),
+        brief: Some(f::StatusBrief {
+            sentence: b"The fixtures landed.".as_slice().into(),
+            lede: b"The fixtures landed. The shop is ready.".as_slice().into(),
+            at: RECENT,
+            landed: 9,
+            main: 9,
+        }),
+        previous: Some(RECENT - 1),
+        seen: 2,
+        seen_main: 2,
+        queued: 3,
+        red: false,
+        branch: b"main".as_slice().into(),
+        unpaid: false,
+    }
+}
+
+impl Project {
+    fn decisions(&self) -> f::Decisions {
+        let mut rows = List::with_capacity(self.decisions);
+        for number in 1..=self.decisions {
+            rows.push(f::Decision {
+                number,
+                task: 9000 + u64::from(number),
+                at: RECENT + u64::from(number),
+                question: format!("Decision question {number}?").into_bytes().into(),
+                took: b"Keep it".as_slice().into(),
+                why: b"Keeps the fixture short".as_slice().into(),
+                overturned: false,
+                reach: f::Reach {
+                    kind: f::ReachKind::Wording,
+                    class: f::ReachClass::Decide,
+                    reason: f::ReachReason::Kind,
+                    under: 0,
+                    sets: 0,
+                    matched: 0,
+                    away: false,
+                },
+                facts: Some(f::DecidedTask {
+                    title: format!("Decided task {number}").into_bytes().into(),
+                    milestone: Some(from(1000, "Decision milestone")),
+                    ended: Some(f::DecidedEnd { at: RECENT, done: true }),
+                }),
+            })
+            .unwrap();
+        }
+        f::Decisions { project: PROJECT, rows, asked: List::with_capacity(0), cut: false }
     }
 }

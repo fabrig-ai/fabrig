@@ -696,7 +696,7 @@ struct FactHarness {
 }
 impl FactHarness {
     fn new(identity: c::Me) -> Self {
-        Self::at(identity, Address::Home { project: fixtures::PROJECT })
+        Self::at(identity, Address::Settings { project: fixtures::PROJECT })
     }
     fn at(identity: c::Me, address: Address) -> Self {
         let mut root = crate::unlinked(&fact_limits(), fixtures::SEED);
@@ -813,6 +813,7 @@ fn list_requests(down: &[Down]) -> (Token, Token) {
 #[test]
 fn pages_with_goals_ask_the_list_before_the_fact() {
     for address in [
+        Address::Home { project: fixtures::PROJECT },
         Address::Work { project: fixtures::PROJECT, filter: crate::WorkFilter::All },
         Address::Goals { project: fixtures::PROJECT, filter: GoalsFilter::All },
         Address::Changes { project: fixtures::PROJECT },
@@ -958,75 +959,48 @@ fn reserved_handle(offset: u64) -> jig_client::Handle {
 }
 
 #[test]
-fn goals_opens_on_home_once_the_project_has_one() {
+fn home_takes_its_first_live_or_ended_goal_from_the_list() {
     for ended in [false, true] {
-        let mut h = FactHarness::new(me());
-        let (watch, read) = fact_requests(&h.take(), fixtures::PROJECT);
-        assert!(h.root.pages().goals().is_none(), "the fact is not delivered yet");
+        let mut h = FactHarness::at(me(), Address::Home { project: fixtures::PROJECT });
+        let (watch, read) = list_requests(&h.take());
+        let live = h.root.pages().goals().unwrap().live;
+        let goal = line(GOAL, Wall::EPOCH);
         if ended {
-            h.answer(read, &[line(GOAL, Wall::EPOCH)]);
-        } else {
-            h.live(watch, &[line(GOAL, Wall::EPOCH)]);
-        }
-        let goals = h.root.pages().goals().expect("Home opens Goals");
-        assert_eq!(goals.filter, GoalsFilter::All);
-        let handles = [goals.live, goals.ended];
-        let inbox = h.root.pages().inbox().unwrap();
-        assert!(handles[0].number > inbox.entries.number);
-        assert!(inbox.next > handles[1].number, "later inbox cards cannot reuse goal handles");
-        let requests = h.take();
-        if ended {
-            // An opening watch's close waits for its first delivery.
+            h.answer(read, &[goal]);
             h.live(watch, &[]);
-            assert!(h.take().contains(&Down::Close { watch }));
         } else {
-            assert!(requests.contains(&Down::Close { watch }), "Home releases the fact watch");
+            h.live(watch, &[goal]);
+            h.answer(read, &[]);
         }
-        let mut watching = false;
-        let mut reads = 0_usize;
-        for request in &requests {
-            if let Down::Open { subject: Watchable::Jig(c::Subject::Tasks { window: WINDOW, .. }), .. } = request {
-                watching = true;
-            }
-            if let Down::Read { .. } = request {
-                reads = reads.checked_add(1).unwrap();
-            }
-        }
-        assert!(watching, "Home opens the Goals live window");
-        assert!(h.root.client().document(handles[0]).is_some(), "Goals watch admitted");
-        assert_eq!(reads, 1, "Goals reads its ended page only");
+        assert!(h.root.has_goals(fixtures::PROJECT));
+        assert!(h.take().is_empty(), "the list supplies the fact without another exchange");
         h.deliver_me(me());
-        assert_eq!(h.root.pages().goals().unwrap().live, handles[0], "one Goals per Home visit");
-        assert!(h.take().is_empty(), "unchanged facts keep the Goals reads");
+        assert_eq!(h.root.pages().goals().unwrap().live, live);
+        assert!(h.take().is_empty(), "the same facts keep the same list");
     }
 }
 
 #[test]
-fn home_opens_no_goals_with_none() {
-    let mut h = FactHarness::new(me());
-    let (watch, read) = fact_requests(&h.take(), fixtures::PROJECT);
+fn home_opens_its_goals_list_even_if_the_project_has_none() {
+    let mut h = FactHarness::at(me(), Address::Home { project: fixtures::PROJECT });
+    let (watch, read) = list_requests(&h.take());
     h.answer(read, &[]);
     h.live(watch, &[]);
     assert!(!h.root.has_goals(fixtures::PROJECT));
-    assert!(h.root.pages().goals().is_none());
-    assert!(h.take().is_empty(), "empty goal facts open no page reads");
+    let goals = h.root.pages().goals().expect("Home already holds its list");
+    assert_eq!(goals.filter, GoalsFilter::All);
+    assert!(goals.known(h.root.client()));
+    let inbox = h.root.pages().inbox().unwrap();
+    assert!(goals.ended.number < inbox.entries.number, "card reads cannot reuse list handles");
+    assert!(h.take().is_empty(), "empty lists open no second set of reads");
 }
 
 #[test]
 fn leaving_home_leaves_its_goals() {
     for left in [false, true] {
-        let mut h = FactHarness::new(me());
-        let (watch, _) = fact_requests(&h.take(), fixtures::PROJECT);
-        h.live(watch, &[line(GOAL, Wall::EPOCH)]);
+        let mut h = FactHarness::at(me(), Address::Home { project: fixtures::PROJECT });
+        let (goal_watch, _) = list_requests(&h.take());
         let live = h.root.pages().goals().unwrap().live;
-        let mut goal_watch = None;
-        for request in h.take() {
-            if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { window: WINDOW, .. }), .. } = request
-            {
-                goal_watch = Some(watch);
-            }
-        }
-        let goal_watch = goal_watch.expect("Goals watch");
         h.live(goal_watch, &[line(GOAL, Wall::EPOCH)]);
         h.take();
         if left {

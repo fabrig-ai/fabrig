@@ -194,9 +194,9 @@ impl AllHome {
                 let home = match found {
                     Some(index) => self.homes.swap_remove(index).expect("held project").1,
                     None => {
-                        let number = *next;
-                        *next = next.checked_add(2).expect("page handles fit");
-                        Home::new(row.project, number, limits, out)
+                        let mut home = Home::new(row.project);
+                        home.watch_status(next, limits, out);
+                        home
                     }
                 };
                 homes.push((row.project, home)).expect("first ACROSS projects fit");

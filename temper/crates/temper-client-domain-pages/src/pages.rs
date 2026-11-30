@@ -1377,7 +1377,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
         }
         Event::Told { told: Told::Changed { handle } } if handle == me_handle() => {
             me_changed(pages, client, out);
-            pages.team.told(env, client, &Told::Changed { handle }, out);
+            pages.team.me_changed(&pages.address, client);
         }
         Event::Link { link: changed } => {
             link = changed;
@@ -1550,14 +1550,6 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     if let Some(left_off) = &mut pages.left_off {
         left_off.configure(me, &env.limits, out);
     }
-    if let Address::Home { project } = pages.address
-        && pages.home.is_some()
-        && pages.has_goals(client, project)
-        && pages.goals.is_none()
-    {
-        pages.goals = Some(goals::Goals::new(pages.next));
-        pages.next = pages.next.checked_add(2).expect("page handles fit");
-    }
     let project = conversation_project(pages);
     let chats_offered = !rail_chats(&pages.address)
         || match (me, project) {
@@ -1573,6 +1565,10 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
         goals.configure(me, project, client, &env.limits, out);
     }
     let signed_in = me.is_some() && link != Link::SignedOut && link != Link::OutOfDate;
+    // Home's project watches join the opening batch after the hello, beside the lists.
+    if signed_in && let Some(home) = &mut pages.home {
+        home.watch_status(&mut pages.next, env.limits.forge, out);
+    }
     configure_project_needs(pages, env, client, signed_in, out);
     if let Address::Work { project, .. }
     | Address::Goals { project, .. }
@@ -2352,8 +2348,9 @@ fn went(
             pages.how = Some(how::Open::new(project, &mut pages.next, &env.limits, out));
         }
         if let Address::Home { project } = address {
-            pages.home = Some(home::Home::new(project, pages.next, env.limits.forge, out));
-            pages.next = pages.next.checked_add(2).expect("page handles fit");
+            pages.home = Some(home::Home::new(project));
+            pages.goals = Some(goals::Goals::new(pages.next));
+            pages.next = pages.next.checked_add(2).expect("goal handles fit");
             pages.chats = Some(chats::Chats::new(pages.next));
             pages.next = pages.next.checked_add(3).expect("page handles fit");
             if pages.launchpad {

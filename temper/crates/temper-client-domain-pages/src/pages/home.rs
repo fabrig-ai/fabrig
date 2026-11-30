@@ -15,7 +15,7 @@ use temper_client_protocol_wire::{source, v1 as w};
 pub struct Home {
     pub settings: Handle,
     project: u32,
-    status: Option<Handle>,
+    status: StatusWatch,
     document: Option<Box<w::ProjectStatus>>,
     sitting: Option<Sitting>,
     pub(super) look: Look,
@@ -24,6 +24,12 @@ pub struct Home {
     skipped: bool,
     skip_refused: bool,
     copies: List<Key>,
+}
+#[derive(Debug, PartialEq, Eq)]
+enum StatusWatch {
+    Waiting,
+    Watching(Handle),
+    Ended,
 }
 /// The first status delivery's sitting, held for the Home entry.
 #[derive(Debug)]
@@ -39,12 +45,12 @@ pub(super) enum Look {
     Answered,
 }
 impl Home {
-    pub(super) fn new(project: u32, number: u64, limits: forge::Limits, out: &mut Queue<Request>) -> Self {
-        let mut home = Self {
+    pub(super) fn new(project: u32) -> Self {
+        Self {
             add: None,
             settings: forge::ways::handle(),
             project,
-            status: None,
+            status: StatusWatch::Waiting,
             document: None,
             sitting: None,
             look: Look::NotSent,
@@ -52,17 +58,23 @@ impl Home {
             skipped: false,
             skip_refused: false,
             copies: List::uncapped(),
-        };
-        if let Some(subject) = forge::status::watch(project, &limits) {
-            let handle =
-                Handle { asker: Owner::Pages.asker(), number: number.checked_add(1).expect("page handles fit") };
-            home.status = Some(handle);
-            out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
         }
-        home
+    }
+    pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
+        if self.status != StatusWatch::Waiting {
+            return;
+        }
+        self.status = if let Some(subject) = forge::status::watch(self.project, &limits) {
+            let handle = Handle { asker: Owner::Pages.asker(), number: *next };
+            *next = next.checked_add(1).expect("page handles fit");
+            out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
+            StatusWatch::Watching(handle)
+        } else {
+            StatusWatch::Ended
+        };
     }
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
-        if let Some(handle) = self.status {
+        if let StatusWatch::Watching(handle) = self.status {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
     }
@@ -122,7 +134,7 @@ impl Home {
             | Told::Page { .. } => {}
         }
         match told {
-            Told::Changed { handle } if Some(*handle) == self.status => {
+            Told::Changed { handle } if self.status == StatusWatch::Watching(*handle) => {
                 self.document = match client.document(*handle) {
                     Some(document) if document.state == jig_client::State::Ended => None,
                     Some(document) => match document.latest {
@@ -143,8 +155,8 @@ impl Home {
                 }
                 true
             }
-            Told::Ended { handle, .. } if Some(*handle) == self.status => {
-                self.status = None;
+            Told::Ended { handle, .. } if self.status == StatusWatch::Watching(*handle) => {
+                self.status = StatusWatch::Ended;
                 self.document = None;
                 out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
                 true

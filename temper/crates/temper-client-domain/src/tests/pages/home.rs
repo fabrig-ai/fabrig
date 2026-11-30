@@ -1225,11 +1225,6 @@ fn enter_skipped() -> Fixture {
 fn a_watch_opens_with_the_page_and_closes_with_it() {
     let mut f = fixture();
     let settings = f.root.pages().home().unwrap().settings;
-    let status = jig_client::Handle {
-        number: f.root.pages().chats().unwrap().live.number - 1,
-        asker: crate::owner::Owner::Pages.asker(),
-    };
-    assert!(f.root.client().document(status).is_some(), "Home owns its project status handle");
     for watch in [f.status, f.settings] {
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
     }
@@ -1244,7 +1239,6 @@ fn a_watch_opens_with_the_page_and_closes_with_it() {
         }
     }
     assert_eq!(closes, 1);
-    assert!(f.root.client().document(status).is_none());
     assert!(f.root.client().document(settings).is_some(), "session settings survives Home");
     let out = go(&mut f.root, f::PROJECT);
     assert_ne!(opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()), Some(f.status));
