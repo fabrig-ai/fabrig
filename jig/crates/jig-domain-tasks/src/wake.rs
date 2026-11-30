@@ -87,6 +87,8 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
         | MessageKind::SettingsDecision { .. }
         | MessageKind::ProposalDecision { .. }
         | MessageKind::Proposal { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::Escalation { .. } => WakeRule::Immediate,
@@ -260,6 +262,8 @@ pub(crate) fn after_message(
             | MessageKind::SettingsDecision { .. }
             | MessageKind::ProposalDecision { .. }
             | MessageKind::Proposal { .. }
+            | MessageKind::DeferralMet { .. }
+            | MessageKind::QuestionReminder { .. }
             | MessageKind::PassedQuestion { .. }
             | MessageKind::PassedAnswer { .. }
             | MessageKind::Escalation { .. }

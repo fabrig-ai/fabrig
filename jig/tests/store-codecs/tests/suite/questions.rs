@@ -20,6 +20,29 @@ fn person_answer_notice_and_refusal_round_trip_with_their_question_numbers() {
 }
 
 #[test]
+fn holding_entry_kinds_round_trip_the_question_number() {
+    const QUESTION: u64 = 41;
+    for value in [
+        tasks::MessageKind::DeferralMet { question: QUESTION },
+        tasks::MessageKind::QuestionReminder { question: QUESTION },
+    ] {
+        let record = codec::tasks::activity::message_kind(&value, &wire::CEILINGS).expect("holding entry kind");
+        let bytes = record.encode(&wire::CEILINGS).expect("bounded kind");
+        let record = wire::MessageKind::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("record kind");
+        assert_eq!(codec::tasks::activity::read_message_kind(record, &wire::CEILINGS), Ok(value));
+    }
+}
+
+#[test]
+fn a_deferral_refusal_round_trips_its_bound_alongside_the_refusal() {
+    const TASK: u64 = 21;
+    let mut problem = tasks::Problem::new(Some(TASK), tasks::Refusal::State);
+    problem.deferral = Some(tasks::DeferralRefusal::AtBound { bound: skein_lib::Wall::from_nanos(22) });
+    let bytes = codec::tasks::carried::problem(&problem, &wire::CEILINGS).expect("deferral refusal");
+    assert_eq!(codec::tasks::carried::read_problem(&bytes, &wire::CEILINGS), Ok(problem));
+}
+
+#[test]
 fn a_credit_without_an_offer_reads_at_its_original_holder() {
     const ASKED: u64 = 21;
     const QUESTION: u64 = 41;

@@ -915,10 +915,16 @@ fn rendered(
             text.add(b"Done")?;
             false
         }
-        CallAnswer::Sent { message } => {
-            text.add(b"Message ")?;
-            text.number(*message)?;
-            text.add(b" sent")?;
+        CallAnswer::Sent { message, deferred } => {
+            if *deferred {
+                text.add(b"Question ")?;
+                text.number(*message)?;
+                text.add(b" deferred")?;
+            } else {
+                text.add(b"Message ")?;
+                text.number(*message)?;
+                text.add(b" sent")?;
+            }
             false
         }
         CallAnswer::Introduced => {

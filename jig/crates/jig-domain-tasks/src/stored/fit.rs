@@ -511,6 +511,8 @@ fn payload_bound(value: &TaskRecord, word: &crate::Word, limits: &Limits) -> (Re
             }
         }
         MessageKind::EffectNotMade { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::Escalation { .. }

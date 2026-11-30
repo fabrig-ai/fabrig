@@ -79,6 +79,7 @@ pub(crate) fn escalation_refused(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }),
     );
     out
@@ -97,6 +98,7 @@ pub(crate) fn proposal_refused(core: &mut Core, to: ReplyTo, key: CallKey, why: 
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }),
     );
     out
@@ -632,6 +634,7 @@ fn decide_act(
                         blocked_by: None,
                         recipe: None,
                         capacity: None,
+                        deferral: None,
                     }),
                 );
                 return out;
@@ -649,6 +652,7 @@ fn decide_act(
                         blocked_by: None,
                         recipe: None,
                         capacity: None,
+                        deferral: None,
                     }),
                 );
                 return out;
@@ -693,6 +697,7 @@ fn decide_act(
                         blocked_by: None,
                         recipe: None,
                         capacity: None,
+                        deferral: None,
                     }),
                 );
                 return out;
@@ -752,6 +757,7 @@ fn decide_act(
                                 blocked_by: None,
                                 recipe: None,
                                 capacity: None,
+                                deferral: None,
                             })
                         }
                         jig_domain_people::Refusal::Forgotten { .. }
@@ -971,6 +977,7 @@ fn measure_refusal(core: &Core, limits: &tasks::Limits, by: u64, task: u64, revi
         blocked_by: None,
         recipe: None,
         capacity: None,
+        deferral: None,
     }))
 }
 
@@ -1126,6 +1133,7 @@ pub(crate) fn named_amend(
                     blocked_by: None,
                     recipe: None,
                     capacity: None,
+                    deferral: None,
                 }),
             );
             return out;
@@ -1156,6 +1164,7 @@ pub(crate) fn named_amend(
                 blocked_by: None,
                 recipe: None,
                 capacity: None,
+                deferral: None,
             }),
         );
         return out;

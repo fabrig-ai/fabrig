@@ -887,8 +887,13 @@ mod tests {
                     },
                 ]);
                 if question {
-                    row.question_lines =
-                        Box::new([tasks::QuestionLine { message: 76, line: 0, answer: None, resolution: None }]);
+                    row.question_lines = Box::new([tasks::QuestionLine {
+                        message: 76,
+                        line: 0,
+                        answer: None,
+                        resolution: None,
+                        holding: None,
+                    }]);
                 }
             }
             rows.push(row).expect("four fixture rows");

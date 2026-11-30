@@ -27,7 +27,7 @@ CallPartProposalDecided: ceilings encoded=9 decoded=0; at_most(3) encoded=9 deco
 CallPartProposalRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 CallPartProposed: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 CallPartRevised: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
-CallPartSent: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+CallPartSent: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 CallPartSubscribed: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CallPartSubscriptionRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 CallPartToolDenied: ceilings encoded=11269 decoded=12288; at_most(3) encoded=38 decoded=36

@@ -79,7 +79,14 @@ pub fn render(part: &CallPart) -> Rendered {
             };
             text(&[b"Already decided: proposal ", Decimal::of(*proposal).as_bytes(), b" was ", outcome], false)
         }
-        CallPart::Sent { message } => text(&[b"Sent message ", Decimal::of(*message).as_bytes()], false),
+        CallPart::Sent { message, deferred } => {
+            let number = Decimal::of(*message);
+            if *deferred {
+                text(&[b"Question ", number.as_bytes(), b" deferred"], false)
+            } else {
+                text(&[b"Sent message ", number.as_bytes()], false)
+            }
+        }
         CallPart::Subscribed { subscription } => text(&[b"Subscribed ", Decimal::of(*subscription).as_bytes()], false),
         CallPart::Delegated(numbers) => delegated(numbers),
         CallPart::NoteDeleted { name } => text(&[b"Deleted note ", Decimal::of(*name).as_bytes()], false),

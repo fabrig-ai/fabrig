@@ -1430,6 +1430,8 @@ fn passed() -> World {
             holder: EscalationHolder::Task(COVERING_TASK),
             since: Wall::EPOCH,
             relay: Some(QuestionRelay { entry: PASSED_ENTRY, words: PASS_WORDS.into() }),
+            holding: None,
+            context: None,
         },
     });
     world

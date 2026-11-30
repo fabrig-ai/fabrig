@@ -163,6 +163,20 @@ pub enum Refusal {
     },
 }
 
+/// The check that refused a question deferral (jig/docs/design/domain/tasks/deferrals.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DeferralRefusal {
+    NotOpen,
+    NotHeld,
+    NoBound,
+    Words,
+    Answer,
+    Task,
+    AtPast,
+    AtBound { bound: Wall },
+    Circle,
+}
+
 /// `Refusal` location and reason returned to the root; batch-wide failures may have no single task
 /// identity. (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -181,6 +195,7 @@ pub struct Problem {
     pub capacity: Option<Capacity>,
     /// Bounded words naming the work, creator recipe, requested recipe and refusal.
     pub recipe: Option<Box<[u8]>>,
+    pub deferral: Option<DeferralRefusal>,
 }
 
 impl QuestionAnswerer {
@@ -196,7 +211,7 @@ impl QuestionAnswerer {
 impl Problem {
     #[must_use]
     pub fn recipe(task: Option<u64>, words: Box<[u8]>) -> Self {
-        Self { task, why: Refusal::Contract, blocked_by: None, capacity: None, recipe: Some(words) }
+        Self { task, why: Refusal::Contract, blocked_by: None, capacity: None, recipe: Some(words), deferral: None }
     }
 
     #[must_use]
@@ -210,13 +225,13 @@ impl Problem {
     /// A refusal with no live-delegate blockers.
     #[must_use]
     pub const fn new(task: Option<u64>, why: Refusal) -> Self {
-        Self { task, why, blocked_by: None, recipe: None, capacity: None }
+        Self { task, why, blocked_by: None, recipe: None, capacity: None, deferral: None }
     }
 
     /// An unchanged refusal carrying owner-proven capacity metadata.
     #[must_use]
     pub const fn capacity(task: Option<u64>, why: Refusal, capacity: Capacity) -> Self {
-        Self { task, why, blocked_by: None, recipe: None, capacity: Some(capacity) }
+        Self { task, why, blocked_by: None, recipe: None, capacity: Some(capacity), deferral: None }
     }
 
     /// A finish refused until these named delegates end or are cancelled.
@@ -228,7 +243,7 @@ impl Problem {
     /// A refusal naming these tasks.
     #[must_use]
     pub fn naming(task: Option<u64>, why: Refusal, tasks: &[u64]) -> Self {
-        Self { task, why, blocked_by: Some(Box::from(tasks)), recipe: None, capacity: None }
+        Self { task, why, blocked_by: Some(Box::from(tasks)), recipe: None, capacity: None, deferral: None }
     }
 }
 

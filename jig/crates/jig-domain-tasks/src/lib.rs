@@ -116,7 +116,9 @@ mod placed;
 mod positions;
 pub use notice_room::NoticeCredit;
 pub use placed::{Mode, Owner, PlacedHold, Scope};
-pub use positions::{AnswerLine, ProposalRow, QuestionAnswerNotice, QuestionLine, QuestionResolution};
+pub use positions::{
+    AnswerLine, ProposalRow, QuestionAnswerNotice, QuestionDeferral, QuestionHolding, QuestionLine, QuestionResolution,
+};
 pub use questions::ANSWER_NOTICE_BYTES;
 mod charter_binding;
 mod person;
@@ -230,6 +232,7 @@ pub struct Kept {
     pub versions: u32,
 }
 
+pub use jig_domain_contract::ops::{DeferUntil, DeferralRefusal};
 pub use jig_domain_contract::resources::{ResourceKind, Rule as HoldKind, Taken};
 
 pub use jig_domain_contract::recipes::{

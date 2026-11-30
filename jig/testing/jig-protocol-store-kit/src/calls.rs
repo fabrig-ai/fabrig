@@ -19,6 +19,7 @@ pub fn problem() -> tasks::Problem {
         task: Some(1),
         why: tasks::Refusal::LiveDelegates,
         blocked_by: Some(Box::new([2, 3])),
+        deferral: None,
         capacity: Some(tasks::Capacity {
             project: Some(1),
             by: tasks::Party::Task(1),
@@ -68,7 +69,8 @@ pub fn call_parts() -> Box<[core::CallPart]> {
         C::Controlled,
         C::ControlRefused(problem()),
         C::ControlDenied { answer: Answer::Propose },
-        C::Sent { message: 3 },
+        C::Sent { message: 3, deferred: false },
+        C::Sent { message: 3, deferred: true },
         C::Introduced,
         C::MessageRefused(problem()),
         C::Subscribed { subscription: 4 },

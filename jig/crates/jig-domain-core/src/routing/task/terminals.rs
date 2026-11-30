@@ -55,7 +55,7 @@ pub(crate) fn sent(
     let request = reply_to.into_token();
     match core.sent(request, task, &word, env.limits.tasks.inbox_messages, env.limits.tasks.tasks) {
         SentRoute::Call { request, key, message } => {
-            call_decision(core, out, ReplyTo::new(request), key, CallPart::Sent { message });
+            call_decision(core, out, ReplyTo::new(request), key, CallPart::Sent { message, deferred: false });
         }
         SentRoute::Stale => {}
         SentRoute::Person(event) => append_people(core, env, *event, out),

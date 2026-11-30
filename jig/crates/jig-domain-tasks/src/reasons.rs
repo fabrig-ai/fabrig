@@ -33,6 +33,8 @@ pub fn offered(word: &Word, offered: Reasons) -> bool {
         | MessageKind::Met { .. }
         | MessageKind::Amendment { .. }
         | MessageKind::FinishRequested { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::Escalation { .. }

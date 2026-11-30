@@ -21,6 +21,8 @@ use skein_codec::{
 };
 use skein_lib::{Buffer, Queue, Reader, Token};
 
+mod holdings;
+
 // Verbatim schema texts of the build at 13efa774615022299aea9ed57b2577df517494ad.
 pub(super) const CORE_SCHEMA: &str = include_str!("fixtures/dev-core-v6.schema");
 const TEXTS: [(&str, &str); 10] = [

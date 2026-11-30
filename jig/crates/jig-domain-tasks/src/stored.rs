@@ -155,7 +155,14 @@ fn failed(domain: &mut Domain, failure: crate::RestoreFailure, out: &mut Queue<R
     }
     domain.startup = Startup::Failed;
     out.push(Request::RestoreRefused {
-        problem: Problem { task, why: Refusal::Restore, blocked_by: None, recipe: None, capacity: None },
+        problem: Problem {
+            task,
+            why: Refusal::Restore,
+            blocked_by: None,
+            recipe: None,
+            capacity: None,
+            deferral: None,
+        },
     });
 }
 

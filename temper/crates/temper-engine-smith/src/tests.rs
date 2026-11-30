@@ -1143,6 +1143,16 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
 }
 
 #[test]
+fn a_defer_answer_names_the_question_instead_of_a_sent_message() {
+    const NUMBER: u64 = 41;
+    for (deferred, expected) in [(false, b"Message 41 sent".as_slice()), (true, b"Question 41 deferred")] {
+        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred });
+        assert_eq!(rendered.text(), expected);
+        assert!(!rendered.error());
+    }
+}
+
+#[test]
 fn root_call_answers_become_bounded_smith_text_or_error() {
     use skein_forge::api;
 
@@ -1757,6 +1767,7 @@ fn refusal_words(why: tasks::Refusal, blocked: Option<Box<[u64]>>, expected: &[u
         why,
         blocked_by: blocked,
         recipe: None,
+        deferral: None,
     });
     let rendered = answer(&value);
     assert_eq!(rendered.text(), expected);
@@ -1952,6 +1963,7 @@ fn a_refused_effect_names_its_pending_dependencies() {
         why: tasks::Refusal::Kept,
         recipe: None,
         blocked_by: Some(Box::new([4, 6])),
+        deferral: None,
     });
     let rendered = answer(&value);
     assert_eq!(rendered.text(), b"Refused: kept until T4 is done, kept until T6 is done");

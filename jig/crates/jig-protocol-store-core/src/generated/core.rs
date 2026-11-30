@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0xa1, 0xe3, 0x44, 0x01, 0xdf, 0xd9, 0xa0, 0xd7, 0x1f, 0x4a, 0xcd, 0x10, 0x83, 0x25, 0x7d, 0xc0, 0x88, 0x18, 0x1d,
-    0x39, 0x35, 0xc6, 0xbe, 0x1f, 0x91, 0x18, 0xd0, 0x44, 0x72, 0x08, 0xa7, 0x29,
+    0x94, 0xb1, 0xdb, 0x2c, 0xe0, 0x35, 0x1e, 0x61, 0x18, 0x15, 0xfe, 0xd3, 0x6b, 0xf1, 0xcf, 0xf8, 0x95, 0x2b, 0xa4,
+    0x71, 0x5c, 0x6e, 0x58, 0xff, 0x64, 0x7b, 0xd9, 0x13, 0x5e, 0x53, 0x45, 0x2d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -340,6 +340,7 @@ pub mod paths {
     pub const CALL_PART_CONTROL_DENIED_ANSWER: Path = Path::new("CallPartControlDenied.answer");
     pub const CALL_PART_CONTROL_DENIED_TAIL: Path = Path::new("CallPartControlDenied (tail)");
     pub const CALL_PART_SENT_MESSAGE: Path = Path::new("CallPartSent.message");
+    pub const CALL_PART_SENT_DEFERRED: Path = Path::new("CallPartSent.deferred");
     pub const CALL_PART_SENT_TAIL: Path = Path::new("CallPartSent (tail)");
     pub const CALL_PART_SUBSCRIBED_SUBSCRIPTION: Path = Path::new("CallPartSubscribed.subscription");
     pub const CALL_PART_SUBSCRIBED_TAIL: Path = Path::new("CallPartSubscribed (tail)");
@@ -3542,17 +3543,19 @@ impl Record for CallPartControlDenied {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CallPartSent {
     pub message: u64,
+    pub deferred: bool,
 }
 
 // Record: CallPartSent.
 impl CallPartSent {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
+    pub const ENCODED_AT_ZERO: u64 = 9;
 }
 
 impl Record for CallPartSent {
@@ -3578,12 +3581,14 @@ impl Record for CallPartSent {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.message, limits, out, paths::CALL_PART_SENT_MESSAGE)?;
+        field::write(field::Boolean, &self.deferred, limits, out, paths::CALL_PART_SENT_DEFERRED)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             message: field::read(field::U64, limits, reader, paths::CALL_PART_SENT_MESSAGE)?,
+            deferred: field::read(field::Boolean, limits, reader, paths::CALL_PART_SENT_DEFERRED)?,
         })
     }
 }

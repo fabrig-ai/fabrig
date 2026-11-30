@@ -718,7 +718,7 @@ fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
     let (now, at) = clocks(&world, T);
     world.set_clock(now, at);
     question_call(&mut world, run, first.0, tasks::MessageKind::Question, QUESTION_TEXT, 2);
-    let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
         panic!("question refused: {:?}", world.answers.last())
     };
     let question = *message;

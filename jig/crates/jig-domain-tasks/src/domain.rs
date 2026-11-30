@@ -1289,7 +1289,7 @@ pub(crate) fn fact(domain: &mut Domain, observation: Fact) {
 pub(crate) fn refused(to: ReplyTo, task: Option<u64>, why: Refusal, out: &mut Queue<Request>) {
     out.push(Request::Refused {
         reply_to: to,
-        problem: Problem { task, why, blocked_by: None, recipe: None, capacity: None },
+        problem: Problem { task, why, blocked_by: None, recipe: None, capacity: None, deferral: None },
     });
 }
 

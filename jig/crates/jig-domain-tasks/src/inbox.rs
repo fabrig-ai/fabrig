@@ -39,6 +39,8 @@ fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
         | MessageKind::Words
         | MessageKind::Question
         | MessageKind::QuestionAnswered { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::QuestionEnded { .. }
@@ -340,6 +342,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let Some(task) = staged.record(domain, number) else {
@@ -349,6 +352,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     };
     let (authorized, kept) = match access {
@@ -388,6 +392,7 @@ fn check(
                 blocked_by: None,
                 recipe: None,
                 capacity: None,
+                deferral: None,
             }));
         }
     };
@@ -398,6 +403,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let available = match task.phase {
@@ -423,6 +429,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let word_bound =
@@ -434,6 +441,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let answer = match spoken {
@@ -464,6 +472,7 @@ fn check(
                     blocked_by: None,
                     recipe: None,
                     capacity: None,
+                    deferral: None,
                 }));
             }
             match word.from {
@@ -509,6 +518,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: Some(capacity),
+            deferral: None,
         }));
     };
     let asked_by = if prepared.word.kind == MessageKind::Question {
@@ -521,6 +531,7 @@ fn check(
                     blocked_by: None,
                     recipe: None,
                     capacity: None,
+                    deferral: None,
                 }));
             }
         };
@@ -530,6 +541,7 @@ fn check(
                 why: Refusal::Busy,
                 blocked_by: None,
                 capacity: Some(crate::Capacity { cause: crate::capacity::inbox(source, &env.limits), ..capacity }),
+                deferral: None,
                 recipe: None,
             }));
         }

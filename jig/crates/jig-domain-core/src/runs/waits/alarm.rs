@@ -430,7 +430,7 @@ fn pass_question(
         }
         Holder::Person(_) | Holder::Role { .. } => None,
     };
-    let offer = tasks::QuestionOffer { holder, since: env.wall, relay };
+    let offer = tasks::QuestionOffer { holder, since: env.wall, relay, holding: None, context: None };
     crate::routing::children::append_tasks(core, env, tasks::Event::PassQuestion { asker, question, offer }, out);
 }
 

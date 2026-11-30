@@ -96,6 +96,8 @@ pub struct QuestionOffer {
     pub holder: crate::EscalationHolder,
     pub since: Wall,
     pub relay: Option<QuestionRelay>,
+    pub holding: Option<crate::QuestionHolding>,
+    pub context: Option<crate::QuestionDeferral>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1624,6 +1626,8 @@ pub fn message_family(kind: &MessageKind) -> MessageFamily {
         MessageKind::QuestionEnded { .. } => MessageFamily::Slot(Slot::QuestionEnded),
         MessageKind::Escalation { .. }
         | MessageKind::Proposal { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. } => MessageFamily::Virtual,
     }
@@ -1637,6 +1641,8 @@ pub fn procedure_input(kind: MessageKind) -> Option<ProcedureInput> {
         MessageKind::Result(result) => Some(ProcedureInput::Result(result)),
         MessageKind::Escalation { .. }
         | MessageKind::Proposal { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::SettingsDecision { .. }

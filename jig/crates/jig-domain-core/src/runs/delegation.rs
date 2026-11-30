@@ -389,7 +389,14 @@ pub(crate) fn missing_closer(flags: tasks::Flags, authority: &tasks::Authority) 
 }
 
 fn delegate_refused(task: Option<u64>, why: tasks::Refusal) -> CallPart {
-    CallPart::DelegationRefused(tasks::Problem { task, why, blocked_by: None, recipe: None, capacity: None })
+    CallPart::DelegationRefused(tasks::Problem {
+        task,
+        why,
+        blocked_by: None,
+        recipe: None,
+        capacity: None,
+        deferral: None,
+    })
 }
 
 /// Translate open grant patterns for a delegate whose number is not yet fixed.

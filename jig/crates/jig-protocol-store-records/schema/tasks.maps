@@ -312,6 +312,11 @@ record PersonOffer = d::PersonOffer { since via s::wall }
 record PersonWait = d::PersonWait { since via s::wall, deadline via s::wall }
 record RecurringState = d::RecurringState { last_batch slice }
 record QuestionRelay = d::QuestionRelay
+record DeferTask
+record DeferAt
+enum DeferUntil = d::DeferUntil { at { at via s::wall } }
+record QuestionDeferral = d::QuestionDeferral { since via s::wall }
+record QuestionHolding = d::QuestionHolding
 record QuestionOffer = d::QuestionOffer { since via s::wall }
 record QuestionCredit = d::QuestionCredit
 record NoticeCredit = d::NoticeCredit
@@ -419,6 +424,8 @@ record TalkOpen
 record RefusalConcluded { at via s::wall }
 record RefusalQuestionAnswered
 enum Refusal = d::Refusal
+record DeferralAtBound
+enum DeferralRefusal = d::DeferralRefusal { at_bound { bound via s::wall } }
 record TaskProblem = d::Problem { blocked_by slice }
 record ResultFollowupsDelegates by hand # framed creations under the batch byte budget
 record ResultFollowupsProposal stands for value
