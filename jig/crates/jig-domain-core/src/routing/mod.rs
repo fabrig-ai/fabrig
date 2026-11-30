@@ -440,7 +440,7 @@ pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<R
     let mut out = step_work(core, env, first, &mut work);
     drain_siblings(core, env, &mut work, &mut out, remaining, true);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     core.start_collect_failure();
     if core.start_failure().is_some() {
@@ -493,7 +493,7 @@ pub fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     let mut work = Queue::uncapped();
     let mut out = route_account(core, env, &mut work, accounts::Event::Want);
     assert!(work.is_empty(), "wanting the accounts answers no party");
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     if core.start_phase().is_some() {
         let mut writes = Queue::uncapped();
@@ -561,7 +561,7 @@ pub fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     assert!(work.is_empty(), "fleet resumption produces no sibling continuations");
     crate::admission::deletion::advance(core, env, &mut out);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     core.judgements.issued(&out);
     out
@@ -833,7 +833,7 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
     };
     crate::admission::deletion::advance(core, env, &mut out);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     core.judgements.issued(&out);
     out

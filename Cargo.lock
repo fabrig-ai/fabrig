@@ -7300,9 +7300,11 @@ version = "0.0.0"
 dependencies = [
  "jig-conformance",
  "jig-domain-contract",
+ "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-people",
  "jig-domain-tasks",
+ "jig-inspect",
  "jig-tasks-kit",
  "skein-fake-forge-domain",
  "skein-forge",

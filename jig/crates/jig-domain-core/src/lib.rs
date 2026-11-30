@@ -104,6 +104,7 @@ pub use crate::{
             Speed, Transcript, most_costly, reserve_floor,
         },
         transcript_text::{CUT_TURN_TEXT, TranscriptRow, TranscriptText},
+        waits::reports::{check_report, reported_wait},
     },
     settings::{
         charters::{Charter, CharterPart, Document},

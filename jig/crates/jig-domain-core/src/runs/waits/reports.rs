@@ -1,6 +1,8 @@
 //! Procedure wait reports (jig/docs/design/domain/engine/waits.md, 6).
 use crate::vocabulary::connector_ask;
-use crate::{Bound, Core, Figures, Limits, ReportRefusal, Reported, ReportedBound, Request, WaitKind, WaitObject};
+use crate::{
+    Bound, Core, Figures, Limits, ReportRefusal, Reported, ReportedBound, Request, Wait, WaitKind, WaitObject,
+};
 use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, List, Queue, Wall};
@@ -13,7 +15,7 @@ pub(crate) fn report(
     waits: List<Reported>,
 ) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    if let Err(why) = admit(core, connector, task, &waits) {
+    if let Err(why) = admit(core, connector, task, waits.as_slice()) {
         out.push(connector_ask(
             connector,
             contract::Ask::Procedures(contract::procedures::Ask::WaitsRefused { task, why }),
@@ -44,7 +46,7 @@ pub(crate) fn report(
     out
 }
 
-fn admit(core: &Core, connector: u16, task: u64, waits: &List<Reported>) -> Result<(), ReportRefusal> {
+fn admit(core: &Core, connector: u16, task: u64, waits: &[Reported]) -> Result<(), ReportRefusal> {
     let Some(row) = core.tasks.task(task) else { return Err(ReportRefusal::NotLive) };
     if let tasks::Phase::Ended(_) = row.phase {
         return Err(ReportRefusal::NotLive);
@@ -55,6 +57,11 @@ fn admit(core: &Core, connector: u16, task: u64, waits: &List<Reported>) -> Resu
     if owner != connector {
         return Err(ReportRefusal::WrongConnector);
     }
+    check_report(waits, core.wait_limits.waits)
+}
+
+/// Check what a procedure's replacement report may hold, independent of its task.
+pub fn check_report(waits: &[Reported], figures: Figures) -> Result<(), ReportRefusal> {
     if waits.len() > 4 {
         return Err(ReportRefusal::TooManyWaits);
     }
@@ -83,7 +90,7 @@ fn admit(core: &Core, connector: u16, task: u64, waits: &List<Reported>) -> Resu
             }
         }
         if let ReportedBound::Figure(_) = wait.bound
-            && figure(core.wait_limits.waits, wait.kind).is_none()
+            && figure(figures, wait.kind).is_none()
         {
             return Err(ReportRefusal::NoFigure);
         }
@@ -108,13 +115,17 @@ const fn figure(figures: Figures, kind: WaitKind) -> Option<Duration> {
     }
 }
 
-pub(super) fn bound(limits: &Limits, deadline: Option<Wall>, wait: &Reported, since: Wall) -> Bound {
-    match wait.bound {
+/// Make a record from an admitted report's wait. The caller already floored `since`.
+#[must_use]
+pub fn reported_wait(task: u64, wait: &Reported, since: Wall, figures: Figures, deadline: Option<Wall>) -> Wait {
+    let bound = match wait.bound {
         ReportedBound::At { at, then } => Bound::At { at, then },
         ReportedBound::None(why) => Bound::None(why),
         ReportedBound::Figure(then) => {
-            let figure = figure(limits.waits, wait.kind).expect("admitted figure kind");
+            let figure = figure(figures, wait.kind).expect("admitted figure kind");
             super::own::clock(since, figure, deadline, then)
         }
-    }
+    };
+    let bound = super::own::not_before(bound, since);
+    Wait { task, kind: wait.kind, object: wait.object.clone(), since, bound, hears: None }
 }

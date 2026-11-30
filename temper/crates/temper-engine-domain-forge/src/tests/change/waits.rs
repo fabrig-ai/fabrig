@@ -519,6 +519,52 @@ fn forge_connection_loss_reports_the_outage_until_recovery() {
     );
 }
 
+#[test]
+fn a_change_reports_no_hold_bound_until_its_connection_wait_ends() {
+    const BEFORE_RECONNECT: Duration = Duration::from_secs(5);
+    // Connecting outlasts a gather's entire stall.
+    const CONNECTING: Duration = LIMITS.change_policy.stall;
+    const TICK: Duration = Duration::from_nanos(1);
+    let mut d = started();
+    let mut clock = env();
+    let started = clock.wall;
+    let phase = code::CHANGE_OPENING;
+    let forge = REPO.forge;
+    outputs(&mut d, Event::Change { row: opened(State::Opening { requested: true }) });
+    outputs_at(&mut d, &clock, fixtures::change_step());
+    let (call, _) = fixtures::next_at(&mut d, &clock);
+    fixtures::advance(&mut d, &mut clock, EARLIER);
+    let lost_at = clock.wall;
+    let lost = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::NotConnected });
+    fixtures::answer_at(&mut d, &clock, call, Err(Error::NotConnected));
+    fixtures::advance(&mut d, &mut clock, BEFORE_RECONNECT);
+    let connecting = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::Connecting });
+
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(phase, lost_at)].as_slice()));
+    assert_eq!(wait_report(&connecting, CHANGE), None, "the published pause is unchanged: {connecting:?}");
+    fixtures::advance(&mut d, &mut clock, CONNECTING);
+    let found = outputs_at(
+        &mut d,
+        &clock,
+        Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+    );
+    let remaining = Duration::from_nanos(LIMITS.change_policy.stall.as_nanos() - EARLIER.as_nanos());
+    let deadline = advanced_wall(clock.wall, remaining);
+    let expected = step_wait(
+        phase,
+        started,
+        ReportedBound::At { at: deadline, then: AtBound::Hold },
+        &[wait_thing(code::THING_PULL, PULL)],
+    );
+    assert_eq!(wait_report(&found, CHANGE), Some([expected].as_slice()));
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(remaining.as_nanos() - TICK.as_nanos()));
+    assert_eq!(d.change(CHANGE).unwrap().change.state, State::Opening { requested: true });
+    let held = take(fixtures::advance(&mut d, &mut clock, TICK));
+    let State::Held { hold, .. } = &d.change(CHANGE).unwrap().change.state else { panic!("gather must hold") };
+    assert_eq!((hold.cause, hold.since), (Cause::Stalled, deadline));
+    assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+}
+
 fn outage_wait(phase: u32, since: Wall) -> WaitReport {
     step_wait(phase, since, ReportedBound::None(Unbounded::Outage), &[wait_thing(code::THING_FORGE, 1)])
 }

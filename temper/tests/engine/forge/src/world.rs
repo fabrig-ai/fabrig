@@ -144,6 +144,8 @@ mod history_reads;
 pub mod restarts;
 mod store_check;
 mod tasks;
+pub use waits::check_wait_report;
+mod waits;
 
 type BranchReply = Result<skein_forge::api::Commit, skein_forge::api::Error>;
 
@@ -185,6 +187,8 @@ pub struct World {
     observe_entry_saves: bool,
     write_records: Option<Vec<top::Request>>,
     observe_waits: bool,
+    wait_reports: BTreeMap<u64, waits::KeptReport>,
+    wait_outcomes_withheld: bool,
     serial: u64,
     generation: u64,
     seed: u64,
@@ -936,6 +940,8 @@ impl World {
             observe_entry_saves: false,
             write_records: None,
             observe_waits: false,
+            wait_reports: BTreeMap::new(),
+            wait_outcomes_withheld: false,
             serial: 0,
             generation: 1,
             seed,
@@ -1280,6 +1286,7 @@ impl World {
     pub fn event(&mut self, event: top::Event) {
         self.handed_tasks(&event);
         match &event {
+            top::Event::Settle => self.wait_outcomes_withheld = true,
             top::Event::StepChange { task, .. } | top::Event::StepLanding { task, .. } => {
                 self.owed.remove(task);
                 self.landing_steps.remove(task);
@@ -1574,6 +1581,8 @@ impl World {
 
     pub fn restart(&mut self) {
         self.generation += 1;
+        self.wait_reports.clear();
+        self.wait_outcomes_withheld = false;
         self.owed.extend(self.stored.iter().filter_map(|(_, record)| Self::restored_task(record)));
         self.landing_cancels.clear();
         self.landing_steps = self
@@ -2042,7 +2051,16 @@ impl World {
     }
 
     pub fn run_for(&mut self, seconds: u64) {
-        let end = self.env.now.saturating_add(Duration::from_secs(seconds));
+        self.run_until(self.env.now.saturating_add(Duration::from_secs(seconds)));
+    }
+
+    /// Visit a wall deadline exactly, delivering due timers before returning.
+    pub fn run_until_wall(&mut self, wall: Wall) {
+        let remaining = wall.as_nanos().checked_sub(self.wall().as_nanos()).expect("future wall deadline");
+        self.run_until(self.env.now.saturating_add(Duration::from_nanos(remaining)));
+    }
+
+    fn run_until(&mut self, end: Time) {
         for _ in 0..20_000 {
             if !self.iterate(end) {
                 return;
@@ -2174,7 +2192,8 @@ impl World {
         self.check_landing_members(&inspection, moment)?;
         let waits = skein_world::inspect::check_waits(&[&inspection], moment);
         let tables = skein_world::inspect::check_tables(&[&inspection], moment);
-        waits.and(tables)
+        waits.and(tables)?;
+        self.check_wait_reports(moment)
     }
 
     fn iterate(&mut self, end: Time) -> bool {
@@ -2239,38 +2258,42 @@ impl World {
             forge::fire(&mut self.forge, &self.forge_env, &mut self.forge_out);
             self.copy_fell();
             self.take_forge();
-        } else if self.top.next_deadline().is_some_and(|time| time <= self.env.now)
-            || self.top.next_wall_deadline().is_some_and(|wall| wall <= self.env.wall)
-        {
-            top::fire(&mut self.top, &self.env, &mut self.top_out);
-            self.take_top();
-            self.top.reclaim();
         } else {
-            if let Err(finding) = self.check() {
-                self.finding = Some(finding);
+            let due = self.top.next_deadline();
+            let wall_due = self.top.next_wall_deadline();
+            if due.is_some_and(|time| time <= self.env.now) || wall_due.is_some_and(|wall| wall <= self.env.wall) {
+                top::fire(&mut self.top, &self.env, &mut self.top_out);
+                self.take_top();
+                self.top.reclaim();
+            } else if !self.advance_quiet(end, due, wall_due) {
                 return false;
             }
-            if self.env.now >= end {
-                return false;
-            }
-            let wall_due = self.top.next_wall_deadline().map(|wall| {
-                self.env
-                    .now
-                    .saturating_add(Duration::from_nanos(wall.as_nanos().saturating_sub(self.env.wall.as_nanos())))
-            });
-            let next = self
-                .top
-                .next_deadline()
-                .unwrap_or(end)
-                .min(wall_due.unwrap_or(end))
-                .min(self.forge.next_deadline().unwrap_or(end))
-                .min(self.sweep_deadline().unwrap_or(end))
-                .min(end);
-            self.env.now = next;
-            self.env.wall = Wall::from_nanos(next.as_nanos());
-            self.forge_env.now = next;
         }
         self.forge.reclaim();
+        true
+    }
+
+    fn advance_quiet(&mut self, end: Time, due: Option<Time>, wall_due: Option<Wall>) -> bool {
+        if let Err(finding) = self.check() {
+            self.finding = Some(finding);
+            return false;
+        }
+        if self.env.now >= end {
+            return false;
+        }
+        // The checks only read the snapshot, so its deadlines are still current.
+        let wall_due = wall_due.map(|wall| {
+            self.env.now.saturating_add(Duration::from_nanos(wall.as_nanos().saturating_sub(self.env.wall.as_nanos())))
+        });
+        let next = due
+            .unwrap_or(end)
+            .min(wall_due.unwrap_or(end))
+            .min(self.forge.next_deadline().unwrap_or(end))
+            .min(self.sweep_deadline().unwrap_or(end))
+            .min(end);
+        self.env.now = next;
+        self.env.wall = Wall::from_nanos(next.as_nanos());
+        self.forge_env.now = next;
         true
     }
 
@@ -2329,10 +2352,13 @@ impl World {
                 | top::Request::MarkedForges
                 | top::Request::MilestoneMarked { .. }
                 | top::Request::Marked { .. } => {}
-                wait @ top::Request::Waits { .. } => {
+                top::Request::Waits { task, waits } => {
                     if self.observe_waits {
-                        self.seen.push(wait).expect("world output capacity");
+                        self.seen
+                            .push(top::Request::Waits { task, waits: waits.clone() })
+                            .expect("world output capacity");
                     }
+                    self.keep_wait_report(task, waits);
                 }
                 top::Request::ApplicationAgain { .. } => panic!("application capacity available"),
                 top::Request::Adopted { reply_to, result } => {
@@ -2423,6 +2449,10 @@ impl World {
                         self.settled_generation = Some((self.generation, self.env.now));
                     }
                     self.seen.push(done).expect("world output capacity");
+                }
+                released @ top::Request::Up(contract::Up::Effects(contract::effects::Up::Released { task })) => {
+                    self.wait_reports.remove(&task);
+                    self.seen.push(released).expect("world output capacity");
                 }
                 other @ top::Request::LandingDecision { task, decision, entry, .. } => {
                     use temper_engine_domain_forge_landing::Decision;

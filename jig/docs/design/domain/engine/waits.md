@@ -261,6 +261,17 @@ A closed set, so that every view, test and tool reads the same names.
   its bounds, is refused whole, and the connector is told why.
 - **It lists them as its own:** the core floors their *since* (7) and
   makes a figure's bound from it, as for jig's kinds.
+- **One rule each, read by a world without a core:** what a report may
+  hold, whatever its task (at most four waits, each kind with its
+  object's form and at most four things, a figure only for a kind that
+  has one), and how a reported wait becomes a record are each one pure
+  function of the core's, which its admission and its listing call:
+  `jig_domain_core::check_report(waits: &[Reported], figures: Figures)
+  -> Result<(), ReportRefusal>`, and `jig_domain_core::reported_wait(task:
+  u64, wait: &Reported, since: Wall, figures: Figures, deadline:
+  Option<Wall>) -> Wait`, its *since* already floored. A world that keeps
+  a connector's reports with no core calls the same two, its *since* as
+  reported and no deadline (temper's `testing/engine-checks.md`, 3.2).
 
 ## 7. Across restarts and upgrades
 
@@ -294,7 +305,8 @@ A closed set, so that every view, test and tool reads the same names.
   first (`../../client/domain/contract/reads.md`, 1.2), and a need's
   bound on its inbox entry (`../../client/domain/contract/documents.md`,
   1, *an inbox*).
-- **The worlds' record check** at each driver's quiet point
+- **The worlds' record check** at each driver's quiet point, and its
+  judgement that no record stands past its bound but an *overdue* one
   (`../testing-fakes.md`, 1.1 and 1.2).
 - **A bound's outcome:** the tasks' own design for jig's kinds (5,
   *Taking the outcome*), the application's for a procedure's (the
