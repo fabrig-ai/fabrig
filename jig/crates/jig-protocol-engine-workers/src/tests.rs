@@ -6,6 +6,7 @@ mod awaiting;
 )]
 mod convert;
 mod debug;
+mod drift;
 pub(crate) mod fixtures;
 mod opening;
 mod room;

@@ -2,7 +2,6 @@
 # Lower a count when the reads fall; remove its line at zero.
 github-conformance 1
 jig-client-view-codec 1
-jig-worker-wire-world 2
 skein-browser-world 1
 skein-codec 1
 skein-codegen 1

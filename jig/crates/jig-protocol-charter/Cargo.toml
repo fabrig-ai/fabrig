@@ -20,6 +20,8 @@ smith-charter.workspace = true
 smith-channel.workspace = true
 
 [dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
 jig-domain-link.workspace = true
 jig-domain-fleet.workspace = true
 

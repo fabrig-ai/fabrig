@@ -157,7 +157,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "jig-test::real" = "real-loop" # Native provider-key reads refuse group permissions and leaf or directory symlinks.
 "jig-test::step" = "step" # Supplied startup reads: unsafe worker secret and live configurations; sign-in plan and premature-exit diagnostics.
 "jig-worker-link-world::suite" = "protocol" # step + machine + protocol: prepared fixtures, scripted engine and both real channel components.
-"jig-worker-wire-world::suite" = "step" # Schema drift and bounded record decoders.
+"jig-worker-wire-world::suite" = "step" # Bounded record decoders.
 
 [temper]
 "temper-agent::suite" = "end-to-end" # Overview, version, no-command refusal and dispatch to the relay, program child, run, list and launcher.
