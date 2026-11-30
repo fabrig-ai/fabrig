@@ -279,30 +279,26 @@ What the forge keeps of a milestone, since jig keeps no landing:
 
 ## 9. The status agent's input
 
-The root assembles the live goal and milestone sections in
-`temper-engine-domain-views/src/status.rs` before reading the roles' Nows.
+The forge writes the ended milestones from its own records
+(`temper-engine-domain-forge/src/status/words/milestones.rs`); the
+project's live goals and milestones are no part of the input: the agent
+reads them itself through `see`, as its brief's person
+(`forge/attention.md`, section 3, *What it reads itself*).
 
-- **Its live goals** (`forge/attention.md`, section 3, *Its words*): a
-  goal in a milestone is named by its milestone first, `NAME › TITLE`;
-  a milestone is never one of its live goals.
-- **Its milestones,** after its live goals: the project's live
-  milestones, then those that ended since the last brief, each a line,
-  at most 8 of each, the newest activity first:
+- **Its milestones:** those that ended since the last brief, each a
+  line, at most 8, the newest end first:
 
   ```
   Milestones:
-  - Store shape: whole; 7 of 8 goals done; last landing 2026-11-16T21:38Z
   - Search: complete at 2026-11-16T21:40Z; 5 of 5 goals done, 1 closed; last landing 2026-11-16T21:40Z; 2 reds owed
-  - Moves: open; 2 of 4 goals done, 1 failed
   ```
 
-  A live milestone's word is `open` or `whole`; an ended one's
-  `complete`, `ended` or `closed`, with `at` and its end, UTC to the
-  minute. Then `D of N goals done`, its count (section 6), `, F
-  failed` where some failed, `, C closed` where some were; then `; last
-  landing TIME` where one is known; then `; R reds owed`, `; 1 red
-  owed` for one, where its `reds` (section 7) are above zero. The part
-  is absent when the project has none.
+  An ended milestone's word is `complete`, `ended` or `closed`, with
+  `at` and its end, UTC to the minute. Then `D of N goals done`, its
+  count (section 6), `, F failed` where some failed, `, C closed` where
+  some were; then `; last landing TIME` where one is known; then `; R
+  reds owed`, `; 1 red owed` for one, where its `reds` (section 7) are
+  above zero. The part is absent when none ended in the span.
 - **Its instructions** gain a sentence: "Name a goal by its milestone
   where it has one, and say when a milestone completed and when its
   last goal landed." (`forge/attention.md`, section 3, *Its
