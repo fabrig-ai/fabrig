@@ -1,6 +1,6 @@
 # milestones: status
 
-2026-11-29. Where the code lags or departs from [milestones.md](milestones.md).
+2026-11-30. Where the code lags or departs from [milestones.md](milestones.md).
 
 - **Not yet:** 8: a milestone's landings are counted on the forge's
   default branch rather than the repository's landing branch [in flight:

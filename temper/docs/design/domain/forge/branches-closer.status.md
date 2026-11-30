@@ -1,6 +1,6 @@
 # branches-closer: status
 
-2026-11-29. Where the tree's code lags or departs from [branches-closer.md](branches-closer.md).
+2026-11-30. Where the tree's code lags or departs from [branches-closer.md](branches-closer.md).
 
 - **Not yet:** 1, *Room and admission*: the relay's message room is
   `tasks.batch`. With a batch of one, both relays require two places to

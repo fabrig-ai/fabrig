@@ -47,7 +47,7 @@ pub(super) fn repair(
     if act.answered.is_none() {
         domain.forge.check_repair_cap(project, repairs.goals)?;
     }
-    let context = domain.engine.task_delegation(triager).ok_or(refused(tasks::Refusal::Tree))?;
+    let context = domain.engine.handed_down(triager).ok_or(refused(tasks::Refusal::Tree))?;
     let project = context.project;
     let left = funds_left(context.numbers);
     if left < repairs.goal.budget {

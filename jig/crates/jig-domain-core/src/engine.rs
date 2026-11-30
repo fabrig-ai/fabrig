@@ -46,6 +46,12 @@ impl Engine {
         self.core.tasks.delegation(task)
     }
 
+    /// Authority and accounting to compose a delegate within the current executor ceilings.
+    #[must_use]
+    pub fn handed_down(&self, task: u64) -> Option<procedures::DelegationContext> {
+        self.core.handed_down(task)
+    }
+
     /// Whether the engine holds the task's record.
     #[must_use]
     pub fn has_task(&self, task: u64) -> bool {
@@ -57,6 +63,12 @@ impl Engine {
     pub fn task_wait_facts(&self, task: u64) -> Box<[crate::Wait]> {
         let Some(row) = self.core.tasks.task(task) else { return Box::new([]) };
         self.core.inspection_wait_facts(row)
+    }
+
+    /// Delegation gains and omissions from the completed start.
+    #[must_use]
+    pub fn settings_brought(&self) -> &crate::settings::Brought {
+        self.core.settings_brought()
     }
 
     /// Shared access to the core for the application's reads.

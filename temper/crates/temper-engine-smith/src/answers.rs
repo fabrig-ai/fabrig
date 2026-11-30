@@ -1252,8 +1252,10 @@ fn finding_text(text: &mut Text, finding: jig_domain_authority::Finding) -> Resu
         Finding::Oversized => text.add(b"too large"),
         Finding::UnknownProject => text.add(b"unknown project"),
         Finding::UnknownRole => text.add(b"unknown role"),
-        Finding::Authority { source, lacks } => authority_lacks(text, source, lacks),
-        Finding::Executor { source } => missing_authority(text, source, b"executor permission", b"delegation.kinds"),
+        Finding::Authority { source, lacks, executor } => authority_lacks(text, source, lacks, executor),
+        Finding::Executor { source, executor } => {
+            missing_authority_for(text, source, b"executor permission", b"delegation.kinds", executor)
+        }
         Finding::Tasks { source } => missing_authority(text, source, b"task allowance", b"delegation.tasks"),
         Finding::Spend { source } => missing_authority(text, source, b"spend allowance", b"budget.spend"),
         Finding::Price { source } => missing_authority(text, source, b"effect price", b"budget.spend"),
@@ -1294,8 +1296,25 @@ fn missing_authority(
     dimension: &[u8],
     setting: &[u8],
 ) -> Result<(), Problem> {
+    missing_authority_for(text, source, dimension, setting, None)
+}
+
+fn missing_authority_for(
+    text: &mut Text,
+    source: jig_domain_authority::Source,
+    dimension: &[u8],
+    setting: &[u8],
+    executor: Option<jig_domain_tasks::AuthorityExecutor>,
+) -> Result<(), Problem> {
     text.add(b"missing ")?;
     text.add(dimension)?;
+    if let Some(executor) = executor {
+        let (kind, number) = executor.words();
+        text.add(b" for ")?;
+        text.add(kind)?;
+        text.add(b" ")?;
+        text.number(u64::from(number))?;
+    }
     text.add(b" (")?;
     text.add(authority_source(source))?;
     text.add(b".")?;
@@ -1307,24 +1326,25 @@ fn authority_lacks(
     text: &mut Text,
     source: jig_domain_authority::Source,
     lacks: jig_domain_authority::Lacks,
+    executor: Option<jig_domain_tasks::AuthorityExecutor>,
 ) -> Result<(), Problem> {
     let mut first = true;
-    for (missing, dimension, setting) in [
-        (lacks.tools, b"tool permission".as_slice(), b"tools".as_slice()),
-        (lacks.grants, b"resource grant", b"grants"),
-        (lacks.executors, b"executor permission", b"delegation.kinds"),
-        (lacks.tasks, b"task allowance", b"delegation.tasks"),
-        (lacks.depth, b"descendant depth", b"delegation.depth"),
-        (lacks.spend, b"spend allowance", b"budget.spend"),
-        (lacks.deadline, b"deadline", b"budget.deadline"),
-        (lacks.notes, b"note scope", b"notes"),
-        (lacks.models, b"model permission", b"models"),
+    for (missing, dimension, setting, named) in [
+        (lacks.tools, b"tool permission".as_slice(), b"tools".as_slice(), None),
+        (lacks.grants, b"resource grant", b"grants", None),
+        (lacks.executors, b"executor permission", b"delegation.kinds", executor),
+        (lacks.tasks, b"task allowance", b"delegation.tasks", None),
+        (lacks.depth, b"descendant depth", b"delegation.depth", None),
+        (lacks.spend, b"spend allowance", b"budget.spend", None),
+        (lacks.deadline, b"deadline", b"budget.deadline", None),
+        (lacks.notes, b"note scope", b"notes", None),
+        (lacks.models, b"model permission", b"models", None),
     ] {
         if missing {
             if !first {
                 text.add(b", ")?;
             }
-            missing_authority(text, source, dimension, setting)?;
+            missing_authority_for(text, source, dimension, setting, named)?;
             first = false;
         }
     }

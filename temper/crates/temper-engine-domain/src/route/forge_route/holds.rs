@@ -101,14 +101,16 @@ pub(super) fn effect_refusal(
             }
         },
     );
-    findings(&mut words, findings_);
-    recovery(domain, task, &mut words);
+    forge::hold_words::findings_with_recovery(task, next_hold(domain, task), &mut words, findings_, None);
     words.into_boxed()
 }
 
 pub(super) fn recovery(domain: &Domain, task: u64, words: &mut List<u8>) {
-    let revision = domain.engine.core().tasks.task(task).expect("held procedure").revisions.hold.saturating_add(1);
-    append_recovery(task, revision, words);
+    append_recovery(task, next_hold(domain, task), words);
+}
+
+fn next_hold(domain: &Domain, task: u64) -> u64 {
+    domain.engine.core().tasks.task(task).expect("held procedure").revisions.hold.saturating_add(1)
 }
 
 pub(crate) fn refused_step(
@@ -124,8 +126,7 @@ pub(crate) fn refused_step(
     }
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, if code == 3 { b"Landing prepare delegate refused" } else { b"Delegate refused" });
-    findings(&mut words, findings_);
-    recovery(domain, task, &mut words);
+    forge::hold_words::findings_with_recovery(task, next_hold(domain, task), &mut words, findings_, None);
     let decision = decision(domain, env, task, words.into_boxed());
     let decision = append_change_replies(domain, env, task, decision);
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));

@@ -4,6 +4,7 @@ use d = jig_domain_core_vocabulary
 use p = jig_domain_people
 use t = jig_domain_tasks
 use a = jig_domain_authority
+use o = jig_domain_contract::ops
 use n = jig_domain_notes
 use f = jig_domain_fleet
 use s = skein_codec::convert
@@ -55,6 +56,11 @@ enum Source = a::Source
 record Lacks = a::Lacks
 record Judge = a::Judge
 enum Answer = a::Answer
+record Charter stands for charter
+record Code stands for code
+record Role stands for role
+record AuthorityJob stands for kind
+enum AuthorityExecutor = o::AuthorityExecutor { charter tuple, procedure tuple, role tuple, job tuple }
 record FindingAuthority
 record FindingExecutor
 record FindingTasks

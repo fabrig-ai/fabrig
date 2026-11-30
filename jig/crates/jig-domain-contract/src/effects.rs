@@ -1,6 +1,6 @@
 //! Effect identities, descriptions and verdicts (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::{CallKey, Ending, Party, Proposal};
+use crate::ops::{AuthorityExecutor, CallKey, Ending, Party, Proposal};
 use alloc::boxed::Box;
 use skein_lib::{ReplyTo, Token, Wall};
 
@@ -140,11 +140,15 @@ pub enum Finding {
         source: Source,
         /** Independent component deficits against that source. */
         lacks: Lacks,
+        /** The first missing delegated executor, when named by the check. */
+        executor: Option<AuthorityExecutor>,
     },
-    /// A child executor is not permitted by this source.
+    /// A child executor or its closer is not permitted by this source.
     Executor {
         /** Authority layer against which this condition failed. */
         source: Source,
+        /** The missing executor; absent in older stored findings. */
+        executor: Option<AuthorityExecutor>,
     },
     /// Aggregate lifetime task capacity does not fit this source.
     Tasks {

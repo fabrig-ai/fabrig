@@ -914,6 +914,12 @@ impl Domain {
         self.engine.core().settings_kept()
     }
 
+    /// Delegation gains and omissions from the completed start.
+    #[must_use]
+    pub fn settings_brought(&self) -> &jig_domain_core::settings::Brought {
+        self.engine.settings_brought()
+    }
+
     #[must_use]
     pub fn settings_unnamed(&self) -> &[jig_domain_core::settings::Setting] {
         self.engine.core().settings_unnamed()

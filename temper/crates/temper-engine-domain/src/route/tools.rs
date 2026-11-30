@@ -345,7 +345,7 @@ fn work_tool(
 ) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let expanded = match domain.tasks().delegation(key.task) {
+    let expanded = match domain.engine.handed_down(key.task) {
         Some(context) => {
             let role = super::work::tool::role(domain, key.task);
             match tool {

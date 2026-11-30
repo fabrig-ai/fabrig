@@ -2419,13 +2419,9 @@ fn a_review_without_charter_authority_holds_naming_the_missing_executor() {
     let task = read_change_task(&mut world, change);
     let hold = task.hold.expect("refused batch holds the procedure");
     assert_eq!(hold.reason, tasks::Hold::Procedure);
-    assert!(
-        hold.words
-            .expect("hold carries its connector account")
-            .bytes
-            .windows(b"executor outside its delegation authority".len())
-            .any(|w| w == b"executor outside its delegation authority")
-    );
+    let words = hold.words.expect("hold carries its connector account");
+    let words = std::str::from_utf8(&words.bytes).expect("hold words");
+    assert!(words.contains("charter 4 is outside this task's own delegation"), "{words}");
     assert_eq!(world.merges, 0);
 }
 

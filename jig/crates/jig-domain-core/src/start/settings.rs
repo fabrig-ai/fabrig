@@ -31,14 +31,14 @@ impl Core {
         before_link: u32,
         out: &mut Queue<Output>,
     ) -> Option<Failure> {
-        // Leave the deployment header and one brought policy per project out of history's pruning room.
+        // Reserve the deployment header and delegation saves before history can use their room.
         let room = settings::writes_bound(&env.limits)
             .expect("configured settings writes")
             .saturating_sub(1)
-            .saturating_sub(env.limits.authority.projects);
+            .saturating_sub(settings::brought_writes(&env.limits).expect("configured delegation writes"));
         let mut cleanup = Queue::uncapped();
         self.prune_project_charters(&mut cleanup);
-        let mut writes = self.write_restored_settings(env, room.saturating_sub(cleanup.len()));
+        let (mut writes, deployment) = self.write_restored_settings(env, room.saturating_sub(cleanup.len()));
         self.start_collect_failure();
         if self.start_failure().is_some() {
             return self.start_failure();
@@ -50,8 +50,7 @@ impl Core {
         for _ in 0..cleanup.len() {
             out.push(cleanup.pop().expect("counted project charter erasures"));
         }
-        // Check the widened policies against the release's effective settings, not the stored defaults.
-        self.bring_delegation(env, before_link, out);
+        self.bring_delegation(env, deployment, before_link, out);
         None
     }
 }
