@@ -31,5 +31,3 @@
   Work whose reads answer in turns, with nothing changed in the store, and
   checks it draws the same text each time [in flight: change 8592].
 - **Not yet:** 1, *Goals*, its reads: the goals' needs read answering without its value clears its `selection`, so a goal's "waiting on you" goes until the next [in flight: change 8572].
-- **Not yet:** 1, *Goals*, its needs: the needs' selection is read on opening and again as `me`'s `needs_total` moves or the rail's `inbox` watch delivers [in flight: change 25765].
-- **Not yet:** 1, *Its budget*, *While open*: no focused test holds Work, Goals or Changes, once open, to no request across unchanged deliveries [in flight: change 25767].
