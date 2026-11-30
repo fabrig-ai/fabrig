@@ -609,7 +609,7 @@ pub(crate) fn checked(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Opti
 pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<Defaults> {
     models.first()?;
     let mut charters = Box::new([
-        charter(1, CHAT_TURNS, CHAT_TIME, include_bytes!("stock/chat.txt"), &models, FIRST_CHOICES),
+        charter(1, CHAT_TURNS, CHAT_TIME, CHAT_INSTRUCTIONS.as_bytes(), &models, FIRST_CHOICES),
         charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, FIRST_CHOICES),
         reviewer(&models),
         coordinator(&models),
@@ -829,7 +829,7 @@ fn charter(
     }
 }
 fn ask_charter(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(11, CHAT_TURNS, CHAT_TIME, include_bytes!("stock/ask.txt"), models, ASK_FIRST_CHOICES);
+    let mut value = charter(11, CHAT_TURNS, CHAT_TIME, ASK_INSTRUCTIONS.as_bytes(), models, ASK_FIRST_CHOICES);
     value.policy.inspect = false;
     value.policy.modify = false;
     value.policy.shell = false;
@@ -860,6 +860,12 @@ fn pair(models: &[CatalogueModel]) -> Charter {
     value.policy.waiting = Duration::from_millis(0);
     value
 }
+
+/// Instructions for the stock chat (charter 1).
+pub const CHAT_INSTRUCTIONS: &str = include_str!("stock/chat.txt");
+
+/// Instructions for Ask temper (charter 11).
+pub const ASK_INSTRUCTIONS: &str = include_str!("stock/ask.txt");
 
 /// Instructions for the stock reviewer (charter 4).
 pub const REVIEW_INSTRUCTIONS: &str = include_str!("stock/review.txt");
