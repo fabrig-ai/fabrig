@@ -1,5 +1,6 @@
 //! Assembling a run's workspace and its proofs before the root claims them
-//! (temper/docs/design/domain/agent/charter.md, 4; temper/docs/design/domain/documents/README.md, 2–5).
+//! (temper/docs/design/domain/agent/charter.md, 4; temper/docs/design/domain/documents/README.md, 2–5;
+//! temper/docs/design/domain/worker/jobs.md, 2).
 use super::{branch_what, effect_access, hub_name, resource_name, saved_tags, tree_branch};
 use alloc::boxed::Box;
 use forge::routing::{include_repository, workspace_repository};
@@ -110,10 +111,20 @@ pub fn run(domain: &Workspace<'_>, env: &Env<Limits>, context: &tasks::RunContex
         },
         tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
     };
+    let head_before = match inherited {
+        Some((_, forge_change::Delegate::Head { before })) => Some(before),
+        Some(_) | None => None,
+    };
+    if context.executor == (tasks::Executor::Job { kind: forge::HEAD_KIND }) && head_before.is_none() {
+        return None;
+    }
     let adopted = match inherited {
         Some((row, _)) => domain.forge.repository(row.repository),
         None => domain.forge.home(context.project),
     };
+    if head_before.is_some() && adopted.is_none() {
+        return None;
+    }
     let mut selected = List::with_capacity(env.limits.forge.resources_per_task);
     if let Some(repository) = adopted {
         include_repository(&mut selected, repository)?;
@@ -141,11 +152,14 @@ pub fn run(domain: &Workspace<'_>, env: &Env<Limits>, context: &tasks::RunContex
             include_repository(&mut selected, &repository)?;
         }
     }
-    let context_repositories =
-        domain.forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
-    for provider in &context_repositories {
-        let repository = domain.forge.repository(*provider)?.for_project(context.project)?;
-        include_repository(&mut selected, &repository)?;
+    // The head job checks out its change's repository alone.
+    if head_before.is_none() {
+        let context_repositories =
+            domain.forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
+        for provider in &context_repositories {
+            let repository = domain.forge.repository(*provider)?.for_project(context.project)?;
+            include_repository(&mut selected, &repository)?;
+        }
     }
     let mut workspace_bytes = 0_u64;
     let mut repositories = List::with_capacity(env.limits.forge.resources_per_task);
@@ -263,7 +277,13 @@ pub fn run(domain: &Workspace<'_>, env: &Env<Limits>, context: &tasks::RunContex
             writes.push(authority::Write { effect, held: authority::Writer::Task }).ok()?;
             names.push(name).ok()?;
         }
-        repositories.push(workspace_repository(item, push, save)?).ok()?;
+        let mut checkout = workspace_repository(item, push, save)?;
+        if let Some(before) = head_before {
+            checkout.push.as_ref()?;
+            checkout.expected = Some(before);
+            checkout.save = None;
+        }
+        repositories.push(checkout).ok()?;
     }
     let documents = documents::workspace(
         domain.forge,
