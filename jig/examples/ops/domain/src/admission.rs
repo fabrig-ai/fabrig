@@ -1,24 +1,37 @@
 //! Root admission by variant and backlog (skein/docs/foundation/programming-model.md, 7.1–7.2).
 use crate::{Domain, Event, Limits, step};
+use jig_domain_core::engine;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
 use skein_lib::Env;
 
-pub use jig_domain_link::Class;
+pub use jig_domain_core::engine::Class;
 
 /// Class an event by its variant and payload alone.
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::Party(input) => Class::of(input.new_work()),
+        Event::Party(input) => input.class(),
         #[cfg(test)]
-        Event::CoreForTest(event) => Class::of(event.new_work()),
-        Event::Engine(input) => Class::of(input.new_work()),
-        Event::Timer(timer) => Class::of(timer.new_work()),
+        Event::CoreForTest(event) => {
+            if event.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        Event::Engine(input) => engine::class(input),
+        Event::Timer(timer) => {
+            if timer.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
         Event::Observability(event) => observability_class(event),
         Event::Infrastructure(event) => infrastructure_class(event),
-        Event::Host { input, .. } => Class::of(input.new_work()),
-        Event::Hosting(input) => Class::of(input.new_work()),
+        Event::Host { input, .. } => input.class(),
+        Event::Hosting(input) => input.class(),
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
@@ -30,7 +43,7 @@ pub fn class(event: &Event) -> Class {
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::ConnectorRead { .. }
-        | Event::CallAnswered { .. } => Class::Admitted,
+        | Event::CallAnswered { .. } => Class::Taken,
     }
 }
 
@@ -40,7 +53,7 @@ fn observability_class(event: &observability::Event) -> Class {
         O::System(event) => match event {
             S::HealthChanged { .. } | S::Alert { own: false, .. } => Class::New,
             S::Fact { .. } | S::Alert { own: true, .. } | S::ReadDone { .. } | S::Applied { .. } | S::Found { .. } => {
-                Class::Admitted
+                Class::Taken
             }
         },
         O::Subscribe { .. } | O::Describe { .. } => Class::New,
@@ -70,7 +83,7 @@ fn observability_class(event: &observability::Event) -> Class {
         | O::Ask(_)
         | O::Released(_)
         | O::StageEffect { .. }
-        | O::WakeReleased { .. } => Class::Admitted,
+        | O::WakeReleased { .. } => Class::Taken,
     }
 }
 
@@ -80,7 +93,7 @@ fn infrastructure_class(event: &infrastructure::Event) -> Class {
         I::System(event) => match event {
             S::Drift { .. } | S::ServiceDrift { .. } | S::EnvironmentDrift { .. } => Class::New,
             S::Service { .. } | S::Environment { .. } | S::Pool { .. } | S::Applied { .. } | S::Looked { .. } => {
-                Class::Admitted
+                Class::Taken
             }
         },
         I::ApplicationPrepare { .. } | I::Describe { .. } => Class::New,
@@ -117,14 +130,14 @@ fn infrastructure_class(event: &infrastructure::Event) -> Class {
         | I::Ask(_)
         | I::Released(_)
         | I::StageEffect { .. }
-        | I::EffectOwner { .. } => Class::Admitted,
+        | I::EffectOwner { .. } => Class::Taken,
     }
 }
 
-/// Take admitted work at any backlog; return only new work at the watermark.
+/// Take admitted work at any backlog; new work and public reads meet the same watermark.
 #[expect(clippy::result_large_err, reason = "the admission boundary returns the owned event")]
 pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<(), Event> {
-    if class(&event) != Class::Admitted && !admits(domain, &env.limits) {
+    if class(&event) != Class::Taken && !admits(domain, &env.limits) {
         return Err(event);
     }
     step(domain, env, event);

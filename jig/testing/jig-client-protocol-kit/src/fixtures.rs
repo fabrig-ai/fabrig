@@ -406,6 +406,5 @@ pub fn public_service_limits() -> jig_test_service::limits::Limits {
         max_age: 5,
     };
     limits.clients_http.public_calls = 2;
-    limits.root.public_reads = 2;
     limits
 }

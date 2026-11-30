@@ -41,7 +41,6 @@ fn a_public_read_and_its_answer_cross_the_root_boundary() {
     let output = translation::to_component(root::PartyRequest::Deliver(root::Delivery::Public {
         reply,
         answer: core::PublicAnswer::Unknown,
-        admitted: true,
     }));
     let Some(kit::Event::Public { answer, .. }) = output else { panic!("public answer") };
     assert_eq!(answer, core::PublicAnswer::Unknown);

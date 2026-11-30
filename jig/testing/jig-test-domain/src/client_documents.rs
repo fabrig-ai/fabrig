@@ -7,7 +7,7 @@ use skein_lib::{Decision, Env, Queue, ReplyTo};
 
 /// Refuse excess public work immediately (jig/docs/design/domain/people/public-reading.md, 5).
 pub(crate) fn public_busy(domain: &mut Domain, reply: ReplyTo) {
-    // Refusals bypass the journal's held queue and never count as admitted reads.
+    // Refusals bypass the journal's held queue.
     domain.now.push(crate::Request::Deliver(Delivery::Party(party::Out::PublicRead {
         reply,
         answer: core::PublicAnswer::Busy,
@@ -26,7 +26,6 @@ pub(crate) fn public_start(
         public_busy(domain, reply);
         return;
     }
-    domain.public_reads = domain.public_reads.checked_add(1).expect("bounded public reads");
     // The test application's families 1 and 2 are served by connectors 1 and 2.
     let connector = match read.owner.checked_sub(1) {
         Some(1) => Some(1_u16),

@@ -1,21 +1,34 @@
 //! Root admission by variant and backlog (programming-model.md, 7.1–7.2).
 use crate::{Domain, Event, Limits, step};
 use alloc::boxed::Box;
-use jig_domain_core::engine::{In, party};
+use jig_domain_core::engine::{self, In, party};
 use skein_lib::Env;
 
-pub use jig_domain_link::Class;
+pub use jig_domain_core::engine::Class;
 
 /// Class an event by its variant and payload alone.
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::CoreForTest(event) => Class::of(event.new_work()),
-        Event::Engine(input) => Class::of(input.new_work()),
-        Event::Timer(timer) => Class::of(timer.new_work()),
-        Event::Link { link, .. } => Class::of(link.new_work()),
-        Event::Connector { event, .. } => match event.admission_class() {
-            Some(class) => class,
+        Event::CoreForTest(event) => {
+            if event.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        Event::Engine(input) => engine::class(input),
+        Event::Timer(timer) => {
+            if timer.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        Event::Link { link, .. } => link.class(),
+        Event::Connector { event, .. } => match event.new_work() {
+            Some(false) => Class::Taken,
+            Some(true) => Class::New,
             None => unreachable!("settings routing: apps-world"),
         },
         Event::WatchApplication { .. }
@@ -36,7 +49,7 @@ pub fn class(event: &Event) -> Class {
         | Event::Turn { .. }
         | Event::Answer { .. }
         | Event::Committed { .. }
-        | Event::Failed { .. } => Class::Admitted,
+        | Event::Failed { .. } => Class::Taken,
     }
 }
 
@@ -111,12 +124,9 @@ pub(crate) fn backlog(domain: &Domain) -> u64 {
         .expect("six u32 counts fit in u64")
 }
 
-/// New external work enters only while the journal runs and the backlog
-/// is under the watermark (the draft's 4.2).
+/// Public reads enter only while the journal runs and the backlog is under the public watermark.
 pub(crate) fn public_admits(domain: &Domain, limits: &Limits) -> bool {
-    !domain.journal.stopped()
-        && backlog(domain) < u64::from(limits.public_watermark)
-        && domain.public_reads < limits.public_reads
+    !domain.journal.stopped() && backlog(domain) < u64::from(limits.public_watermark)
 }
 
 pub(crate) fn admits(domain: &Domain, limits: &Limits) -> bool {

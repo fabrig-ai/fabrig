@@ -64,6 +64,8 @@ pub struct Setup {
     pub boot: Boot,
     pub require_assignment: bool,
     pub walking: Option<Scenario>,
+    /// Model public documents from the world's records and check public replies.
+    pub observe_public: bool,
 }
 
 /// Whether startup also signs in a caller and creates its initial task.
@@ -93,6 +95,7 @@ impl Default for Setup {
             boot: Boot::Caller,
             require_assignment: true,
             walking: None,
+            observe_public: false,
         }
     }
 }
@@ -791,7 +794,6 @@ impl World {
                 walking.tick(self);
                 self.walking = Some(walking);
             }
-            crate::referee::public::check(self);
             self.domain.reclaim();
             self.observer.observe(self.wall, self.heap.observed())?;
             step(self)?;

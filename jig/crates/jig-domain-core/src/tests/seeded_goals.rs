@@ -1,6 +1,6 @@
 //! Application-made goals use their requester's money and identity (domain/authority.md, 6.3).
 use super::*;
-use crate::engine::{self, Engine, In, Out, Peer, application};
+use crate::engine::{self, Class, Engine, In, Out, Peer, application};
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const DECLARED: Connector = Connector(1);
@@ -58,7 +58,7 @@ fn goal(context: &tasks::DelegationContext, budget: u64) -> connector::SeededGoa
 
 fn make_goal(engine: &mut Engine, env: &Env<Limits>, make: procedures::Up) -> Queue<Out> {
     let input = In::Connector(DECLARED, contract::Up::Procedures(make));
-    assert!(input.new_work());
+    assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out

@@ -1,5 +1,6 @@
 //! The engine's in-process hosts' port (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
 
+use super::Class;
 use crate::vocabulary::Claimed;
 use crate::{Assignment, CallKey, CallPart, Carrying, Guide, SettledAnswer, SettledCall};
 use alloc::boxed::Box;
@@ -27,13 +28,19 @@ pub enum In {
 }
 
 impl In {
-    /// Whether this input waits at the root's watermark as new work.
+    /// This input's admission class.
     #[must_use]
-    pub fn new_work(&self) -> bool {
+    pub fn class(&self) -> Class {
         match self {
-            Self::Call(_) | Self::Ask(_) => true,
-            Self::Up(up) => up.new_work(),
-            Self::Hello { .. } | Self::Mismatch | Self::Lost | Self::Ended(_) | Self::Guides { .. } => false,
+            Self::Call(_) | Self::Ask(_) => Class::New,
+            Self::Up(up) => {
+                if up.new_work() {
+                    Class::New
+                } else {
+                    Class::Taken
+                }
+            }
+            Self::Hello { .. } | Self::Mismatch | Self::Lost | Self::Ended(_) | Self::Guides { .. } => Class::Taken,
         }
     }
 }
@@ -164,17 +171,23 @@ pub enum Hosting {
 }
 
 impl Hosting {
-    /// Whether this input waits at the root's watermark as new work.
+    /// This input's admission class.
     #[must_use]
-    pub fn new_work(&self) -> bool {
+    pub fn class(&self) -> Class {
         match self {
-            Self::Act { act, .. } => crate::vocabulary::act_new_work(act),
-            Self::Read { .. } | Self::Subscribe { .. } => true,
+            Self::Act { act, .. } => {
+                if crate::vocabulary::act_new_work(act) {
+                    Class::New
+                } else {
+                    Class::Taken
+                }
+            }
+            Self::Read { .. } | Self::Subscribe { .. } => Class::New,
             Self::Assembled(_)
             | Self::Answered { .. }
             | Self::Rendered { .. }
             | Self::Asked { .. }
-            | Self::Decided { .. } => false,
+            | Self::Decided { .. } => Class::Taken,
         }
     }
 }

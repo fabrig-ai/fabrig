@@ -321,7 +321,7 @@ impl Driver {
         let mut index = 0;
         for _ in 0..arrivals {
             let Some(event) = self.events.get(index) else { break };
-            if held && root::class(event) == root::Class::New {
+            if held && root::class(event) != root::Class::Taken {
                 break;
             }
             let event = self.events.remove(index).expect("queued input");

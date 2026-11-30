@@ -542,6 +542,7 @@ fn news_without_a_baseline_waits_under_pressure_and_then_does_nothing() {
     for (settlement, news) in
         [(health_fact(2), health_news()), (service_fact(1), service_news()), (absence(), environment_news())]
     {
+        assert_eq!(root::class(&settlement), root::Class::Taken);
         root::try_step(&mut driver.domain, &driver.env, settlement).expect("settlement is taken at the watermark");
         assert_eq!(root::class(&news), root::Class::New);
         let returned = driver.returned;

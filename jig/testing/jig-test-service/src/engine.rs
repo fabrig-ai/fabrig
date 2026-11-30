@@ -267,7 +267,7 @@ impl Engine {
     }
     fn passing(&self) -> bool {
         match self.events.iter().next() {
-            Some(event) => root::class(event) == root::Class::Admitted,
+            Some(event) => root::class(event) == root::Class::Taken,
             None => false,
         }
     }

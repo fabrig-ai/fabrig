@@ -2,6 +2,7 @@
 //! while completions of admitted work are always taken (skein's
 //! `programming-model.md`, 7.1).
 use crate::boundary::{Event, Link, PartyInput, WorkerInput};
+use jig_domain_core::engine::Class;
 use temper_engine_domain_forge as forge;
 
 /// Whether an input finishes or advances work the root already admitted,
@@ -210,6 +211,6 @@ fn worker_completes(worker: &WorkerInput) -> bool {
         | WorkerInput::RenderedHostCall { .. }
         | WorkerInput::Link { link: Link::Hello { .. } | Link::Lost | Link::Mismatch | Link::Ended { .. }, .. } => true,
         WorkerInput::Link { link: Link::Up { up, .. }, .. } => !up.new_work(),
-        WorkerInput::Link { link: Link::Decoded(input), .. } => !input.new_work(),
+        WorkerInput::Link { link: Link::Decoded(input), .. } => input.class() == Class::Taken,
     }
 }

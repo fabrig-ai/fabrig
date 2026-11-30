@@ -846,11 +846,10 @@ pub enum Event {
 }
 
 impl Event {
-    /// Whether this input finishes admitted work or offers new work.
+    /// Whether this input offers new work rather than finishing admitted work.
     /// Settings routing belongs to the settings application, not this test root.
     #[must_use]
-    pub const fn admission_class(&self) -> Option<jig_domain_link::Class> {
-        use jig_domain_link::Class as Admission;
+    pub const fn new_work(&self) -> Option<bool> {
         match self {
             Self::SettingsDefaults
             | Self::RestoreSettings { .. }
@@ -862,13 +861,11 @@ impl Event {
             | Self::SaveSettingsDefaults { .. }
             | Self::ReadSetting { .. } => None,
             Self::System(event) => match event {
-                SystemEvent::Fact { .. } | SystemEvent::Applied { .. } | SystemEvent::Looked { .. } => {
-                    Some(Admission::Admitted)
-                }
+                SystemEvent::Fact { .. } | SystemEvent::Applied { .. } | SystemEvent::Looked { .. } => Some(false),
                 SystemEvent::Drift { .. }
                 | SystemEvent::News { .. }
                 | SystemEvent::Unavailable { .. }
-                | SystemEvent::Pool { .. } => Some(Admission::New),
+                | SystemEvent::Pool { .. } => Some(true),
             },
             Self::Ask(_)
             | Self::Released(_)
@@ -914,7 +911,7 @@ impl Event {
             | Self::ReleaseProject { .. }
             | Self::ReleasePlan { .. }
             | Self::RestoredPage { .. }
-            | Self::Restore { .. } => Some(Admission::Admitted),
+            | Self::Restore { .. } => Some(false),
         }
     }
 }

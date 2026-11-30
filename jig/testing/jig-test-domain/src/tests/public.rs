@@ -48,7 +48,6 @@ fn expected_projects(at: Time) -> PublicAnswer {
 
 fn fixture() -> (Domain, Env<Limits>) {
     let mut env = fixtures::env();
-    env.limits.public_reads = 2;
     env.limits.public_watermark = 16;
     env.limits.watermark = 32;
     env.limits.core.public = core::PublicIndexLimits { goals: 2, ended: 1, lines: 2, depth: 2 };
@@ -118,7 +117,6 @@ fn a_public_read_at_the_public_watermark_is_busy_and_a_signed_in_read_is_admitte
     crate::try_step(&mut domain, &env, projects(10)).unwrap();
     assert_eq!(crate::admission::backlog(&domain), 1);
     crate::try_step(&mut domain, &env, projects(11)).unwrap();
-    assert_eq!(domain.public_reads, 1, "the busy read is never admitted");
     crate::try_step(
         &mut domain,
         &env,
@@ -139,41 +137,6 @@ fn a_public_read_at_the_public_watermark_is_busy_and_a_signed_in_read_is_admitte
         ],
     );
     outputs(released(&mut domain, &env), &[answer(10, expected_projects(env.now))]);
-    assert_eq!(domain.public_reads, 0);
-}
-
-#[test]
-fn the_core_holds_at_most_public_reads() {
-    let (mut domain, env) = fixture();
-    for number in [20, 21] {
-        crate::try_step(&mut domain, &env, projects(number)).unwrap();
-    }
-    assert_eq!(domain.public_reads, env.limits.public_reads);
-    crate::try_step(&mut domain, &env, projects(22)).unwrap();
-    assert_eq!(domain.public_reads, 2);
-    outputs(released(&mut domain, &env), &[answer(22, PublicAnswer::Busy)]);
-    assert_eq!(domain.public_reads, 2, "callbacks still retain their admission slots");
-    outputs(
-        released(&mut domain, &env),
-        &[answer(20, expected_projects(env.now)), answer(21, expected_projects(env.now))],
-    );
-    assert_eq!(domain.public_reads, 0);
-}
-
-#[test]
-fn the_count_falls_as_answers_are_released() {
-    let (mut domain, mut env) = fixture();
-    env.limits.public_reads = 1;
-    crate::try_step(&mut domain, &env, projects(30)).unwrap();
-    outputs(released(&mut domain, &env), &[]);
-    assert_eq!(domain.public_reads, 1);
-    crate::try_step(&mut domain, &env, projects(31)).unwrap();
-    outputs(released(&mut domain, &env), &[answer(30, expected_projects(env.now)), answer(31, PublicAnswer::Busy)]);
-    assert_eq!(domain.public_reads, 0);
-    crate::try_step(&mut domain, &env, projects(32)).unwrap();
-    outputs(released(&mut domain, &env), &[]);
-    outputs(released(&mut domain, &env), &[answer(32, expected_projects(env.now))]);
-    assert_eq!(domain.public_reads, 0);
 }
 
 #[test]
@@ -189,7 +152,6 @@ fn an_application_kind_reaches_the_test_connector_and_back() {
             })),
         )
         .unwrap();
-        assert_eq!(domain.public_reads, 1);
         if owner != 99 {
             let mut held = Queue::uncapped();
             let _released = domain.journal.release(&mut held);
@@ -200,7 +162,6 @@ fn an_application_kind_reaches_the_test_connector_and_back() {
             crate::step(&mut domain, &env, Event::Engine(core::engine::In::Resume(resume)));
         }
         outputs(released(&mut domain, &env), &[answer(40, PublicAnswer::Unknown)]);
-        assert_eq!(domain.public_reads, 0);
     }
 }
 
@@ -219,11 +180,9 @@ fn a_read_waits_for_newer_commits_before_its_completing_step() {
     let mut writes = Queue::uncapped();
     writes.push(saved);
     outputs(released(&mut domain, &env), &[Request::Commit { number, writes }]);
-    assert_eq!(domain.public_reads, 1, "the callback follows the newer commit");
     outputs(released(&mut domain, &env), &[]);
     env.now = Time::from_nanos(200);
     crate::try_step(&mut domain, &env, Event::Committed { number, fill: 0 }).unwrap();
     outputs(released(&mut domain, &env), &[]);
     outputs(released(&mut domain, &env), &[answer(50, expected_projects(env.now))]);
-    assert_eq!(domain.public_reads, 0);
 }
