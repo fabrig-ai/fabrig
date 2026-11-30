@@ -21,16 +21,31 @@
   2.1, 2.2: `In` and `Out` named `Event` and `Request`, the core's
   crate root re-exporting the engine's functions and enums.
   [in flight: change 26219]
-- **Design departs:** 2.1: the engine has `finish`, `seal`, `advance`
-  and `reclaim` beside the draft's five functions
+- **Design departs:** 2.1: the engine has `finish`, `seal` and
+  `reclaim` beside the draft's five functions
   (`temper/docs/design/draft/jig-domain-api.md`, 4.1 and 4.5). Why: a
   root's decision steps the engine more than once, so only the root
   knows when its hand-offs are done; the deployment's header counts
-  every commit, the root's and its connectors' writes among them; what
-  the engine owes while it is not idle has no input to arrive by; and
-  skein's step machines free what retired at the iteration's reclaim
-  point (`skein/docs/foundation/programming-model.md`, 2). Decided by
-  goal 19175's designer, 2026-11-30.
+  every commit, the root's and its connectors' writes among them, so
+  `seal` comes after the last `finish`'s outputs are routed and the two
+  can't be one; and skein's step machines free what retired at the
+  iteration's reclaim point (`skein/docs/foundation/programming-model.md`,
+  2). What the engine owes while it is not idle is its timer
+  `Timer::Advance`, not a function. Decided by goal 19175's designer and
+  narrowed by its requester's answer, 2026-11-30.
+- **Design departs:** 2.3: kits and worlds keep an exclusive access to
+  the core, `test_access`'s `core_mut` and `step_core`, behind the
+  test-only gate `test-access`, where the draft's 4.5 has worlds read
+  and set up the engine as its peers do. Why: about 350 set-ups, and
+  the fleet's host commands the tests drive, have no port yet, and
+  moving them onto the ports and seeded stored records is a later pass
+  (3), outside the milestone. No production crate enables the gate.
+  Decided by goal 19175's requester, 2026-11-30.
+- **Design departs:** 2.3: temper's forge and pages still read jig's
+  state through `Engine::core`, shared and read-only, where the draft's
+  4.5 removes the access. Why: those reads go when the children become
+  private (the execution file's J18). Decided by goal 19175's
+  requester, 2026-11-30.
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.
   1: the root interface has no text for public `Core::effect_owner` and

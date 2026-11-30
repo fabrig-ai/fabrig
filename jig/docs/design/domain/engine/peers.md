@@ -33,6 +33,41 @@ The accounts' component's events and each generation of an application's credent
 - **A connector's own operations on jig's tasks,** which temper's forge and `ops`'s observability make in their roots from the roots' state, are cases of the capability their subject belongs to: a task held, with the source the connector names or none; a failed task's holding kept for its root; a writer slot taken for an outbox entry and freed; a task's interest in a topic subscribed and removed; a task's tree cancelled, failed, released or rehomed in the deployment's name; a repair or a follow made, and its refusal; an application request's core part; an adoption's answer and its collaborators. None names a child's event: each is the connector's in the contract's values.
 - **Same effect by construction:** each reaches the handling the root's event reaches today, with its admission class, its checks, its reply and its order, so moving it changes no behaviour. What only a root's own state can judge, the root judges before it speaks, as today, and a root that steps the engine inline to read back what it did still does. A value one of these carries that only a core child named moves down into the contract, the child re-exporting it, as the operations' values did (`../operations.md`, 6).
 
+### 5.1 What the engine gives a connector
+
+A connector its root translates needs some of the engine's values within a decision: a number
+for a record it makes, a candidate number for an outbox entry, a task's seed, an effect's owner,
+a subscription's number, a call's reservation, its adopted parties' numbers. The engine gives
+each by the connectors' port (`vocabulary.md`, 2.5). No root takes one of the core for it (`vocabulary.md`, 2.3).
+
+- **Said without the number, numbered by the engine.** What a connector says up only to have
+  it numbered goes up without the number, and the engine numbers it as it takes it: a
+  subscription's news (`topics::Up::News`), an amendment's message among a procedure's
+  operations, a notice.
+- **Asked and given within the step.** What a connector needs before it can go on (a seed it
+  names branches by, an owner it stages an effect under, a subscription it queues, a candidate
+  entry a gather keeps across decisions, a call it reserves, parties it adopts) it asks for up,
+  naming the request by a token of its own, in the capability the value is for. The engine
+  takes it as the core takes it today (the same checks, numbers and refusals) and answers in
+  the same step, by an ask of that capability naming the request: a notification carrying the
+  value or the refusal. The root hands it to the connector as it hands every ask (`vocabulary.md`, 2.5), and the
+  connector goes on from there, in the same decision. A value given and never used leaves a
+  gap, as today's unused numbers do; what the connector keeps of it it says up, as it says a
+  kept candidate today.
+- **Whose token.** A token that never reaches the engine (a request decided within one forge
+  step) is the root's own, from the root's own count, as a staged call's is (`vocabulary.md`, 2.7).
+- **What it replaces.** The core's `fresh`, its counters' candidate reservations, its
+  `*_seed` functions, `effect_owner`, `connector_news`, `reserve_connector_call`,
+  `decide_named_call`, `connector_adopt_parties` and `bind_seeded_goal` are the engine's own,
+  called by the core's routes alone. A root asks none of them, and jig's roots read nothing of
+  the core: what they read to admit a connector's read, to judge a charter's room or to drop
+  a stale attempt, the engine judges itself, from its configuration and its own records.
+- **Why an exchange.** A connector's code that needs the value goes on in the route of the ask
+  that gives it. That keeps each value the engine's, checked where the core checks it, and adds
+  no function to the engine (`temper/docs/design/draft/jig-domain-api.md`, 4.5). A range of
+  numbers granted ahead would be a second mechanism, and a seed can't be granted ahead of the
+  checks that make it.
+
 ## 6. The engine's own continuations
 
 - **One opaque continuation,** `Peer::Resume(Resume)`, held, which the root feeds back as `Event::Resume` once the journal releases it, always taken (`vocabulary.md`, 2.6). It carries what the core asks back after a commit: the start's continuations, a host's (`vocabulary.md`, 2.7), and a public read's wait, which the engine rechecks against the commits since (`../people/public-reading.md`, 10). No root reads one, steps the fleet with one, or keeps a callback of its own.

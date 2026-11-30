@@ -130,12 +130,14 @@ iterate, after the step:
   always taken (engine/vocabulary.md, 2.4), and what a connector says up
   as `Event::Connector`, in the same decision (engine/vocabulary.md, 2.5). It
   ends each decision by the engine's `finish` and `seal`, makes the decision
-  the engine owes by `advance`, and frees what retired by `reclaim`
-  (engine/vocabulary.md, 2.1); it knows it stops or settles from what it gave
-  the engine and where the start stands from the application's port. It
-  calls none of the core's methods: what a connector it translates still reads
-  or takes of the core goes through the engine's access (engine/vocabulary.md,
-  2.3); what the engine owes it reads by `idle` (below).
+  the engine owes by firing its `Timer::Advance`, and frees what retired by
+  `reclaim` (engine/vocabulary.md, 2.1); it knows it stops or settles from
+  what it gave the engine and where the start stands from the application's
+  port. It calls none of the core's methods and takes nothing of the core:
+  what a connector it translates needs numbered, seeded or owned the engine
+  gives by the connectors' port (engine/peers.md, 5.1), and only temper's
+  reads of jig's state go through the engine's shared access
+  (engine/vocabulary.md, 2.3); what the engine owes it reads by `idle` (below).
 - **Admission is all or nothing,** by a watermark (skein's
   programming-model.md, 7.1), and **each input has one class:** `Taken`,
   what finishes admitted work; `New`, new external work; or `Public`, a
@@ -193,8 +195,9 @@ iterate, after the step:
   answer) or for a deadline. Once its journal is idle, an open root
   makes a decision while the engine is not idle or a timer is due at the
   supplied clocks, a due activation first (below): a finishing one,
-  `finish` and `seal` alone, while the core stops, otherwise one of
-  `advance` (engine/vocabulary.md, 2.1). A
+  `finish` and `seal` alone, while the core stops, otherwise the due
+  timer, `Timer::Advance` when nothing else is due (engine/vocabulary.md,
+  2.1). A
   due timer, including one refused admission, forbids omitting it. A
   root parks only once its journal, the engine and its own work are idle
   and no timer is due; reading no other query of the core's, it never

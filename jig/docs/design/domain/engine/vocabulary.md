@@ -199,10 +199,15 @@ what the engine hears and asks for; what the core decides with inside is its own
   the decision wrote anything (`wrote`: the root's, its connectors' or the engine's writes) or
   the numbers changed, and nothing otherwise: the last write of a decision that writes
   (`decisions.md`, 1.4).
-- **What the engine owes now.** While the engine is not idle and not stopping, a root with nothing
-  else to do makes a decision of `advance(engine, env, out)`: the fleet's next placement or relay
-  resumed, deletions advanced, loads waiting for room resumed, as the core's resumption does
-  today. While it stops, that decision is `finish` and `seal` alone (`../root.md`, 3).
+- **What the engine owes now** is its own timer, `Timer::Advance` (the draft's 4.1: the engine
+  acts without an input only at a timer). While the engine is not idle and not stopping, `due`
+  answers it once no other timer is due, under either `Admit`, and `next_deadline` answers
+  `now`; `fire` of it makes the fleet's next placement or relay resumed, deletions advanced,
+  loads waiting for room resumed, as the core's resumption does today. While it stops, the
+  root's decision is `finish` and `seal` alone (`../root.md`, 3).
+- **Why `finish` and `seal` are two.** A root calls `finish` at each point its hand-offs run dry,
+  routes what it appends (connectors' projections answer, and write), and calls it again; only
+  after the last does it know what the decision wrote, which `seal` needs.
 - **`reclaim(engine)`** at the iteration's reclaim point (`skein/docs/foundation/programming-model.md`,
   2 and 5.2) frees the children's retired slots and discards their unread facts.
 - **`due(engine, now, wall, admit)` and `next_deadline(engine, now, wall, admit)`** keep today's
@@ -218,8 +223,8 @@ what the engine hears and asks for; what the core decides with inside is its own
   `../root.md`, 3), and, while the core is not stopping, its fleet has nothing ready to resume, a
   placement counting only while the core is not settling, as the fleet's resumption places. What
   waits for a peer's answer (a load, a host's record, a connector's answer) or for a deadline
-  leaves it idle. Not idle, the engine has a decision to make now; a root makes it (`../root.md`,
-  3). The core's broader quiescence, nothing in flight at all, stays the core's own: no root, kit
+  leaves it idle. Not idle, the engine has a decision to make now; a root makes it by firing
+  `Timer::Advance` (`../root.md`, 3). The core's broader quiescence, nothing in flight at all, stays the core's own: no root, kit
   or world outside `jig-domain-core` reads it but through the access (2.3), and none reads the
   core's finishing or its fleet's readiness to choose a decision.
 - **`class(input)`**, of the vocabulary, says which of three admission classes an input is,
@@ -269,19 +274,23 @@ what the engine hears and asks for; what the core decides with inside is its own
   outside it names one, steps or fires the core, or calls an entrance of the core's (its start's
   phases, `restore`, its reads', its resumption, its decision's end): a root, a kit or a world
   steps the engine by its ports, fires its timers and ends its decisions by 2.1's functions,
-  and sets up what it tests as a peer would, by the ports.
+  and sets up what it tests as a peer would, by the ports, but through the tests' access below.
 - **A host's work keeps its place.** What the hosts' module translates with its own state (an
   assignment, a refusal, a relay or an acknowledgement kept for after a commit, a busy call) it
   translates once the step's outputs are final, at its place among them, so outputs the start
   refuses change no host's state, as today.
-- **What a root still reads or takes of the core** goes through `Engine::core` (shared) and
-  `Engine::core_mut` (exclusive), by method and never by `Deref`, so every remaining use stays in
+- **What a root still reads of the core** goes through `Engine::core`, shared and read-only, by
+  method and never by `Deref`: temper's reads of jig's state within a decision (a task's record
+  and tree, a charter, a role, a call's record, the settings), so every remaining use stays in
   sight, to review and to the counts of `temper/docs/design/draft/jig-domain-api.md`, 16, which
-  read both as they read `core.` (section 3). No entrance, step, event or request crosses them,
-  and no root calls a method of the core's through them for its own admission, its decisions'
-  ends, its stopping or its clocks: it knows that it stops or settles from what it gave the
-  engine, where the start stands and why it was refused from the application's port (2.6), and
-  its clocks from its own `Env`.
+  read it as they read `core.` (section 3), until the children become private. jig's roots read
+  nothing through it. No root takes anything of the core: what a connector its root translates
+  needs numbered, seeded, reserved or owned, the engine gives it by the connectors' port (`peers.md`, 5.1).
+  No entrance, step, event or request crosses `core`, and no root calls a method of the core's
+  through it for its own admission, its decisions' ends, its stopping or its clocks: it knows
+  that it stops or settles from what it gave the engine, where the start stands and why it was
+  refused from the application's port (2.6), and its clocks from its own `Env`.
+- **The tests' access** to the core is `../testing.md`, 4's: exclusive, behind a test-only gate.
 
 ### 2.4 The store's port
 
@@ -636,12 +645,12 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   and `Event::Hosting`'s go (`peers.md`, 4). It waits for a workspace's plan to name the workstream its run
   continues, which temper's forge alone knows today and the fleet's start needs (2.7;
   `executors.md`, 1).
-- **The access's last uses** (`temper/docs/design/draft/jig-domain-api.md`, 4.5 and 10): what a
-  connector its root translates reads of jig's state within a decision (temper's forge and
-  pages: a task's record and tree, a charter, a role, a call's record) and the numbers, seeds
-  and reservations it takes from the core, through `Engine::core` and `core_mut` (2.3), with the
-  worlds' reads and set-ups. How they read and take them once the access goes is open: no port
-  answers within a decision, and the engine has no other function.
+- **The access's last uses** (`temper/docs/design/draft/jig-domain-api.md`, 4.5 and 10): what
+  temper's forge and pages read of jig's state within a decision through `Engine::core` (2.3):
+  a task's record and tree, a charter, a role, a call's record, the settings. They go as the
+  children become private (the execution file's J18).
+- **The tests' access** (2.3): kits and worlds setting up by the ports and seeded stored
+  records, and driving by the ports alone, so that `test_access` goes.
 - **The rest of a declaration** (`temper/docs/design/draft/jig-domain-api.md`, 6.2): its reads,
   topics, parts, procedures, symbols, settings and requests as kinds in the declaration, the
   settings and part kinds moving there from `Config` and the kept procedures' starts with them;
