@@ -7,13 +7,25 @@ use smith_bench::{Fault, FaultKind};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+// Keep the repository input out of the library's option parsing.
+fn repository_input<'a>(benchmark: &'a Path, arguments: &'a [String]) -> (&'a Path, &'a [String]) {
+    match arguments {
+        [command, _, flag, directory] if matches!(command.as_str(), "build" | "attempt") && flag == "--repository" => {
+            (Path::new(directory), &arguments[..2])
+        }
+        _ => (benchmark.parent().expect("benchmark workspace"), arguments),
+    }
+}
+
 fn main() -> ExitCode {
     skein_fail_stop::install();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    match arguments.as_slice() {
-        [command, request] if command == "attempt" => attempt_command(Path::new(request)),
+    let (repository, arguments) = repository_input(Path::new(env!("CARGO_MANIFEST_DIR")), &arguments);
+    let design = repository.join("docs/design");
+    match arguments {
+        [command, request] if command == "attempt" => attempt_command(Path::new(request), &design),
         [command, rest @ ..] if matches!(command.as_str(), "probe" | "calibrate" | "fix" | "suite") => {
-            match smith_bench::probe::command(command, rest) {
+            match smith_bench::probe::command(repository, command, rest) {
                 Ok(verdict) => ExitCode::from(verdict.code()),
                 Err(error) => {
                     eprintln!("{error}");
@@ -21,21 +33,18 @@ fn main() -> ExitCode {
                 }
             }
         }
-        [command, commit] if command == "build" => build_command(commit, None),
-        [command, commit, flag, repository] if command == "build" && flag == "--repository" => {
-            build_command(commit, Some(Path::new(repository)))
-        }
-        [command] if command == "check" => check_all(),
-        [command, directory] if command == "check" => check(Path::new(directory)),
+        [command, commit] if command == "build" => build_command(repository, commit),
+        [command] if command == "check" => check_all(repository),
+        [command, directory] if command == "check" => check(Path::new(directory), &design),
         [command, summary, flag, commit] if command == "parity" && flag == "--commit" => {
             parity_command(Path::new(summary), commit)
         }
         [command, summary] if command == "change" => {
-            ExitCode::from(smith_bench::parity::change::command(Path::new(summary)))
+            ExitCode::from(smith_bench::parity::change::command(repository, Path::new(summary)))
         }
-        [command, names @ ..] if command == "validate" => validate_command(names),
+        [command, names @ ..] if command == "validate" => validate_command(&design, names),
         [command, results, suite, tier, design, seed, options @ ..] if command == "summarise" => {
-            report_output(summarize_command(Path::new(results), suite, tier, design, seed, options))
+            report_output(summarize_command(repository, Path::new(results), suite, tier, design, seed, options))
         }
         [command, summary, name] if command == "baseline" => {
             report_output(baseline_command(Path::new(summary), name, None))
@@ -48,10 +57,10 @@ fn main() -> ExitCode {
         [command, flag, suite, tasks_flag, directory, sections @ ..]
             if command == "guards" && flag == "--suite" && tasks_flag == "--tasks" && !sections.is_empty() =>
         {
-            guards(Path::new(suite), Some(Path::new(directory)), sections)
+            guards(&design, Path::new(suite), Some(Path::new(directory)), sections)
         }
         [command, flag, suite, sections @ ..] if command == "guards" && flag == "--suite" && !sections.is_empty() => {
-            guards(Path::new(suite), None, sections)
+            guards(&design, Path::new(suite), None, sections)
         }
         _ => {
             eprintln!(concat!(
@@ -63,7 +72,7 @@ fn main() -> ExitCode {
                 "       smith-bench change SUMMARY\n",
                 "       smith-bench baseline SUMMARY NAME [--group AGENT CONFIGURATION_SHA256 MODEL EFFORT]\n",
                 "       smith-bench build COMMIT [--repository REPOSITORY]\n",
-                "       smith-bench attempt PREPARED_REQUEST\n",
+                "       smith-bench attempt PREPARED_REQUEST [--repository REPOSITORY]\n",
                 "       smith-bench probe PROBE [--agent smith|codex|smith-claude-code] [--attempts N] [--commit COMMIT | --arm DIRECTORY] [--shared-temporary DIRECTORY]\n",
                 "       smith-bench calibrate PROBE [--attempts N] [--passes N] [--control COMMIT] [--commit COMMIT | --arm DIRECTORY]\n",
                 "       smith-bench fix PROBE --parent COMMIT [--commit COMMIT]\n",
@@ -74,9 +83,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn build_command(commit: &str, repository: Option<&Path>) -> ExitCode {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("benchmark workspace");
-    report_output(smith_bench::arm::build(repository.unwrap_or(source), commit).map(|built| {
+fn build_command(repository: &Path, commit: &str) -> ExitCode {
+    report_output(smith_bench::arm::build(repository, commit).map(|built| {
         println!("built {} sha256 {}", built.arm.commit, built.arm.sha256);
         built.directory
     }))
@@ -147,6 +155,7 @@ fn report_output(result: Result<PathBuf, Fault>) -> ExitCode {
 }
 
 fn summarize_command(
+    repository: &Path,
     results: &Path,
     suite: &str,
     tier: &str,
@@ -180,7 +189,7 @@ fn summarize_command(
     let mut summary =
         smith_bench::summarise(&results, suite, tier, design, seed, reference.as_ref(), reference_arm.as_deref())?;
     if suite == "parity-change" {
-        smith_bench::parity::change::attach(&mut summary, &inputs)?;
+        smith_bench::parity::change::attach(repository, &mut summary, &inputs)?;
     }
     let output = committed_output("summaries", &summary.run)?;
     smith_bench::write_summary(&output, &summary)?;
@@ -201,9 +210,8 @@ fn baseline_command(summary: &Path, name: &str, group: Option<(&str, &str, &str,
     Ok(output)
 }
 
-fn check_all() -> ExitCode {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    match smith_bench::check_benchmark_tree(&root, &root.join("../docs/design")) {
+fn check_all(repository: &Path) -> ExitCode {
+    match smith_bench::check_benchmark_tree(repository) {
         Ok(counts) => {
             println!(
                 "checked {} tasks, {} suites, {} configuration pins, {} summaries, {} baselines",
@@ -218,8 +226,8 @@ fn check_all() -> ExitCode {
     }
 }
 
-fn guards(file: &Path, tasks: Option<&Path>, sections: &[String]) -> ExitCode {
-    match guarded_tasks(file, tasks, sections) {
+fn guards(design: &Path, file: &Path, tasks: Option<&Path>, sections: &[String]) -> ExitCode {
+    match guarded_tasks(design, file, tasks, sections) {
         Ok(selection) => {
             for name in selection.selected {
                 println!("{name}");
@@ -238,6 +246,7 @@ fn guards(file: &Path, tasks: Option<&Path>, sections: &[String]) -> ExitCode {
 }
 
 fn guarded_tasks(
+    design: &Path,
     file: &Path,
     tasks_directory: Option<&Path>,
     sections: &[String],
@@ -245,7 +254,7 @@ fn guarded_tasks(
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let suite = smith_bench::read_suite(file)?;
     let default_tasks = root.join("tasks");
-    let tasks = smith_bench::catalogue(tasks_directory.unwrap_or(&default_tasks), &root.join("../docs/design"))?;
+    let tasks = smith_bench::catalogue(tasks_directory.unwrap_or(&default_tasks), design)?;
     let agents = root.join("agents");
     let models = smith_bench::read_model_tiers(&agents.join("models.toml"))?;
     smith_bench::validate_suite(file, &suite, &tasks, &agents, &models)?;
@@ -267,9 +276,8 @@ fn guarded_tasks(
     Ok(smith_bench::choose_guards_with_costs(&suite, &tasks, sections, &costs))
 }
 
-fn check(directory: &Path) -> ExitCode {
-    let design = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/design");
-    match smith_bench::check_tree(directory, &design) {
+fn check(directory: &Path, design: &Path) -> ExitCode {
+    match smith_bench::check_tree(directory, design) {
         Ok(count) => {
             println!("checked {count} tasks");
             ExitCode::SUCCESS
@@ -281,8 +289,8 @@ fn check(directory: &Path) -> ExitCode {
     }
 }
 
-fn attempt_command(request: &Path) -> ExitCode {
-    match smith_bench::run::attempt_file(request) {
+fn attempt_command(request: &Path, design: &Path) -> ExitCode {
+    match smith_bench::run::attempt_file(request, design) {
         Ok(recorded) => {
             println!("{}", recorded.directory.join("result.json").display());
             ExitCode::from(smith_bench::judge(&recorded.result).code())
@@ -294,10 +302,10 @@ fn attempt_command(request: &Path) -> ExitCode {
     }
 }
 
-fn validate_command(names: &[String]) -> ExitCode {
+fn validate_command(design: &Path, names: &[String]) -> ExitCode {
     let tasks = Path::new(env!("CARGO_MANIFEST_DIR")).join("tasks");
     if names == ["probes/credentials"] {
-        return match smith_bench::validate::credentials(&tasks) {
+        return match smith_bench::validate::credentials(&tasks, design) {
             Ok(()) => {
                 println!("probes/credentials: offline pair controls passed; no provider used");
                 ExitCode::SUCCESS
@@ -308,7 +316,7 @@ fn validate_command(names: &[String]) -> ExitCode {
             }
         };
     }
-    match smith_bench::validate::validate(&tasks, names) {
+    match smith_bench::validate::validate(&tasks, design, names) {
         Ok(results) => {
             for result in &results {
                 println!("{} seed={} reference={}", result.task, grade_end(&result.seed), grade_end(&result.reference));

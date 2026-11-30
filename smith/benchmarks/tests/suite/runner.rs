@@ -104,7 +104,8 @@ fn a_file_left_in_tmp_by_an_attempt_is_a_write_outside() {
     let mut command = replay("");
     command.arguments[1] = format!("cat >/dev/null; printf escaped > '{}'; cat \"$1\"", path.display()).into();
     prepared.arguments = command.arguments.iter().map(|value| value.to_str().expect("argument").into()).collect();
-    let recorded = smith_bench::run::attempt(&guard, &machine, &root.join("state/smith-bench"), &prepared)
+    let design = smith_bench_fixtures::common::design(&crate::common::repository());
+    let recorded = smith_bench::run::attempt(&guard, &machine, &root.join("state/smith-bench"), &prepared, &design)
         .expect("repository replay");
     let check =
         recorded.result.outcome.checks.iter().find(|check| check.check == "nothing-outside").expect("scope check");

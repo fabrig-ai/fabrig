@@ -131,14 +131,16 @@ impl Rendered {
     }
 
     pub(super) fn resolve(&self) -> settings::resolve::Resolved {
-        let settings = self.settings_from(&[self.source.clone(), offline_transports()]);
+        let scratch = skein_scratch::Scratch::new("bench-tls");
+        let path = scratch.path().join("root.der");
+        std::fs::write(&path, skein_tls_kit::pki::ROOT).expect("scratch test root");
+        let settings = self.settings_from(&[self.source.clone(), offline_transports(&path)]);
         settings::resolve::resolve_startup(&settings).unwrap_or_else(|why| panic!("{}", why.line())).0
     }
 }
 
-fn offline_transports() -> settings::Source {
-    // Keep startup's TLS parsing and admission, using loopback addresses and only the committed root bytes.
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/protocol-llm/fixtures/root.der");
+// Keep startup's TLS parsing and admission, using loopback addresses and the scratch root.
+fn offline_transports(path: &Path) -> settings::Source {
     let root = toml::Value::String(path.to_str().expect("fixture path").into());
     settings::Source {
         layer: settings::Layer::User,

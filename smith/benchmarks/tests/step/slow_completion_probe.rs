@@ -138,7 +138,7 @@ fn frozen_slow_task_uses_high_effort_native_only_and_the_declared_preset_bounds(
     suite.agents[0].tasks.clone_from(&suite.tasks);
     assert_eq!(suite.agents.len(), 1);
     assert_eq!(suite.agents[0].agent, smith_bench::Agent::Smith);
-    let catalogue = smith_bench::catalogue(&root.join("tasks"), &root.join("../docs/design")).expect("catalogue");
+    let catalogue = crate::common::authored_catalogue(&root.join("tasks"));
     let tiers = smith_bench::read_model_tiers(&root.join("agents/models.toml")).expect("tiers");
     assert_eq!(
         smith_bench::validate_suite(&suite_file, &suite, &catalogue, &root.join("agents"), &tiers)

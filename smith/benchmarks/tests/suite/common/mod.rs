@@ -1,4 +1,12 @@
-pub use smith_bench_fixtures::common::*;
+pub use smith_bench_fixtures::common::events;
+
+#[cfg(target_os = "linux")]
+pub use smith_bench_fixtures::common::request;
+
+#[must_use]
+pub fn repository() -> std::path::PathBuf {
+    skein_scratch::paths::package()
+}
 
 #[cfg(target_os = "linux")]
 use std::path::Path;
@@ -15,15 +23,16 @@ pub fn unissued_auth() -> Vec<u8> {
 
 #[cfg(target_os = "linux")]
 #[must_use]
-pub fn unexecuted_arm(directory: &Path, repository: &Path) -> smith_bench::arm::Build {
+pub fn unexecuted_arm(directory: &Path, benchmark: &Path) -> smith_bench::arm::Build {
     use sha2::{Digest, Sha256};
     use smith_bench::arm::{ArmBinary, BuiltArm};
     // Replay fixtures select the product terminal invocation.
-    let pin = smith_bench::read_configuration(&repository.join("benchmarks/agents/smith/standard.pin.toml"))
-        .expect("standard Smith pin");
+    let pin =
+        smith_bench::read_configuration(&benchmark.join("agents/smith/standard.pin.toml")).expect("standard Smith pin");
     let commit = pin.pin.minimum_commit.expect("minimum source identity");
     let ancestor = std::process::Command::new("git")
-        .args(["-C", repository.to_str().expect("path"), "merge-base", "--is-ancestor", &commit, "HEAD"])
+        .current_dir(benchmark)
+        .args(["merge-base", "--is-ancestor", &commit, "HEAD"])
         .status()
         .expect("main ancestry");
     assert!(ancestor.success());

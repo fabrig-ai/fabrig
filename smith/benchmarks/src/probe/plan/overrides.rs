@@ -306,21 +306,32 @@ fn a_change_suite_runs_a_change_and_its_parent() {
     }
 }
 
+fn suite_command_repository(suite: &str) -> skein_scratch::Scratch {
+    let scratch = skein_scratch::Scratch::new("bench-suite-command");
+    let suites = scratch.path().join("benchmarks/suites");
+    fs::create_dir_all(&suites).expect("suite directory");
+    let name = format!("{suite}.toml");
+    fs::copy(skein_scratch::paths::package().join("suites").join(&name), suites.join(name)).expect("suite input");
+    scratch
+}
+
 #[test]
 fn a_change_suite_without_a_parent_is_refused() {
+    let repository = suite_command_repository("parity-change");
     let arguments = ["parity-change", "--commit", "HEAD"].map(str::to_owned);
     assert_eq!(
-        command("suite", &arguments).expect_err("missing parent").detail,
+        command(repository.path(), "suite", &arguments).expect_err("missing parent").detail,
         "change suite requires --parent or --parent-arm"
     );
 }
 
 #[test]
 fn a_parent_given_to_another_suite_is_refused() {
+    let repository = suite_command_repository("parity");
     for option in ["--parent", "--parent-arm"] {
         let arguments = ["parity", option, "unused"].map(str::to_owned);
         assert_eq!(
-            command("suite", &arguments).expect_err("unexpected parent").detail,
+            command(repository.path(), "suite", &arguments).expect_err("unexpected parent").detail,
             "only change suites accept a parent"
         );
     }
@@ -401,7 +412,10 @@ fn a_change_run_below_its_attempts_exits_two_whatever_its_stop() {
         let file = run.join("baseline.json");
         crate::write_summary(&file, &baseline).expect("baseline input");
         let inputs = crate::parity::change::Inputs { baseline_run: Some(file), landed: Vec::new() };
-        assert_eq!(settle_change(recorded.clone(), &run, &inputs, true).expect("small run"), Judgment::Incomplete);
+        assert_eq!(
+            settle_change(&directory, recorded.clone(), &run, &inputs, true).expect("small run"),
+            Judgment::Incomplete
+        );
         assert_eq!(crate::read_summary(&run.join("summary.json")).expect("run-local summary").suite, "parity-change");
     }
 }

@@ -252,6 +252,7 @@ fn an_early_finish_before_the_threshold_is_a_model_deviation() {
 fn only_the_probe_command_names_another_shared_temporary() {
     for (command, name) in [("suite", "smoke"), ("calibrate", "probes/smoke-tools"), ("fix", "probes/smoke-tools")] {
         let fault = smith_bench::probe::command(
+            Path::new(CALIBRATION_REPOSITORY),
             command,
             &[name.into(), "--shared-temporary".into(), "/owned/shared-tmp".into()],
         )

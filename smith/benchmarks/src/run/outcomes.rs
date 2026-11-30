@@ -187,9 +187,12 @@ mod cache_pair_tests {
 
     #[test]
     fn codex_cache_pair_keeps_neutral_outcomes_and_triplet_statistics() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let task = crate::check_task(&root.join("tasks/probes/cache-reuse/task.toml"), &root.join("../docs/design"))
-            .expect("task");
+        let directory = skein_scratch::paths::package().join("tasks/probes/cache-reuse");
+        let scratch = skein_scratch::Scratch::new("bench-design");
+        let design = scratch.path().join("design");
+        crate::testing::task::stage_authored_design(&crate::files::Native, &directory, &design)
+            .expect("authored guard headings");
+        let task = crate::check_task(&directory.join("task.toml"), &design).expect("task");
         let mut neutral = Neutral::default();
         neutral.task(&task, crate::Agent::Codex);
         assert_eq!(neutral.deciding, ["end", "exit-code", "answer", "cache-reuse"]);

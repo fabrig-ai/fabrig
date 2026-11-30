@@ -281,19 +281,16 @@ pub(super) fn prepare(
     let suite_file = parent.join(format!("{run}.toml"));
     write(&guard, &suite_file, toml::to_string(value)?.as_bytes())?;
     let root = repository.join("benchmarks");
+    let design = repository.join("docs/design");
     let entries = if logical {
         let base = name.split('/').take(2).collect::<Vec<_>>().join("/");
         if base.split('/').any(|part| part.is_empty() || part == ".." || part == ".") {
             return Err(input("invalid task name"));
         }
         let manifest = root.join("tasks").join(&base).join("task.toml");
-        vec![crate::CatalogueTask {
-            name: base,
-            task: crate::check_task(&manifest, &root.join("../docs/design"))?,
-            manifest,
-        }]
+        vec![crate::CatalogueTask { name: base, task: crate::check_task(&manifest, &design)?, manifest }]
     } else {
-        crate::catalogue(&root.join("tasks"), &root.join("../docs/design"))?
+        crate::catalogue(&root.join("tasks"), &design)?
     };
     let models = crate::read_model_tiers(&root.join("agents/models.toml"))?;
     let names = crate::validate_suite(&suite_file, &suite, &entries, &root.join("agents"), &models)?;

@@ -307,12 +307,8 @@ fn tool_output_seed_exercises_capture_and_read_windows() {
     use smith_bench::testing::task::validate_suite_with;
     use std::path::Path;
 
-    let tree = catalogue_tree(&[
-        "benchmarks/tasks/probes/tool-output",
-        "benchmarks/suites/probes.toml",
-        "benchmarks/agents",
-        "docs/design",
-    ]);
+    let tree =
+        catalogue_tree(&["benchmarks/tasks/probes/tool-output", "benchmarks/suites/probes.toml", "benchmarks/agents"]);
     let root = Path::new(BENCHMARK_TREE);
     let suite_file = root.join("suites/probes.toml");
     let mut suite = smith_bench::read_suite_with(&tree, &suite_file).expect("four authored variants");

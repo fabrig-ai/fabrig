@@ -205,9 +205,14 @@ fn check_override(suite: &Suite, request: &Request) -> Result<(), Fault> {
     Ok(())
 }
 
-fn check_requests(suite_file: &Path, suite: &Suite, requests: &[Request]) -> Result<(), Fault> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let catalogue = crate::catalogue(&root.join("tasks"), &root.join("../docs/design"))?;
+fn check_requests(
+    root: &Path,
+    design: &Path,
+    suite_file: &Path,
+    suite: &Suite,
+    requests: &[Request],
+) -> Result<(), Fault> {
+    let catalogue = crate::catalogue(&root.join("tasks"), design)?;
     let models = crate::read_model_tiers(&root.join("agents/models.toml"))?;
     let selected = crate::validate_suite(suite_file, suite, &catalogue, &root.join("agents"), &models)?;
     let asked: Vec<String> = requests
@@ -302,41 +307,51 @@ fn check_requests(suite_file: &Path, suite: &Suite, requests: &[Request]) -> Res
     Ok(())
 }
 
-fn dispatch_command(
-    guard: &Guard,
-    machine: &Machine,
-    state: &Path,
-    executable: &Path,
-    request: &Request,
-) -> Result<(Command, bool), Fault> {
-    let root = state.join("requests");
-    crate::run::private_parent(guard, &root)?;
-    let name = format!("{}-{}.request", request.identity.run, request.identity.attempt);
-    // scratch_root validates ids before either the request or agent can write.
-    let scratch = crate::run::scratch_root(state, request)?;
-    let existed = scratch.exists();
-    let document = serde_json::to_vec_pretty(request)?;
-    crate::grade::archive(guard, &root, &name, &document)?;
-    let home = std::env::var_os("HOME").ok_or_else(|| input("suite requires the user's directory choices"))?;
-    let mut environment = vec![
-        ("HOME".into(), home),
-        ("PATH".into(), machine.path.clone()),
-        ("XDG_STATE_HOME".into(), state.parent().ok_or_else(|| input("state needs a parent"))?.as_os_str().into()),
-    ];
-    for name in ["XDG_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "RUSTUP_HOME"] {
-        if let Some(value) = std::env::var_os(name) {
-            environment.push((name.into(), value));
+struct Dispatcher<'a> {
+    guard: &'a Guard,
+    machine: &'a Machine,
+    state: &'a Path,
+    executable: &'a Path,
+    repository: &'a Path,
+}
+
+impl Dispatcher<'_> {
+    fn command(&self, request: &Request) -> Result<(Command, bool), Fault> {
+        let Self { guard, machine, state, executable, repository } = *self;
+        let root = state.join("requests");
+        crate::run::private_parent(guard, &root)?;
+        let name = format!("{}-{}.request", request.identity.run, request.identity.attempt);
+        // scratch_root validates ids before either the request or agent can write.
+        let scratch = crate::run::scratch_root(state, request)?;
+        let existed = scratch.exists();
+        let document = serde_json::to_vec_pretty(request)?;
+        crate::grade::archive(guard, &root, &name, &document)?;
+        let home = std::env::var_os("HOME").ok_or_else(|| input("suite requires the user's directory choices"))?;
+        let mut environment = vec![
+            ("HOME".into(), home),
+            ("PATH".into(), machine.path.clone()),
+            ("XDG_STATE_HOME".into(), state.parent().ok_or_else(|| input("state needs a parent"))?.as_os_str().into()),
+        ];
+        for name in ["XDG_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "RUSTUP_HOME"] {
+            if let Some(value) = std::env::var_os(name) {
+                environment.push((name.into(), value));
+            }
         }
+        Ok((
+            Command {
+                program: executable.to_path_buf(),
+                arguments: vec![
+                    "attempt".into(),
+                    root.join(&name).into_os_string(),
+                    "--repository".into(),
+                    repository.as_os_str().into(),
+                ],
+                environment,
+                directory: state.to_path_buf(),
+            },
+            existed,
+        ))
     }
-    Ok((
-        Command {
-            program: executable.to_path_buf(),
-            arguments: vec!["attempt".into(), root.join(&name).into_os_string()],
-            environment,
-            directory: state.to_path_buf(),
-        },
-        existed,
-    ))
 }
 
 struct NativeDispatchFiles<'a>(&'a Guard);
@@ -380,43 +395,38 @@ fn dispatch_result(
     dispatch::dispatch_result(&mut NativeDispatchFiles(guard), state, request, process, existed)
 }
 
-fn dispatch(
-    guard: &Guard,
-    machine: &Machine,
-    state: &Path,
-    clock: &Clock,
-    executable: &Path,
-    request: &Request,
-    remaining: u64,
-) -> Result<AttemptResult, Fault> {
-    let (command, existed) = dispatch_command(guard, machine, state, executable, request)?;
-    let process = execute(
-        clock,
-        command,
-        Box::new([]),
-        Capture::Raw,
-        Bounds {
-            hard: Duration::from_nanos(remaining),
-            teardown: Duration::ZERO,
-            grace: Duration::from_millis(request.grace_ms),
-            settlement: Duration::from_millis(request.settlement_ms),
-            stdout: request.max_stdout_bytes,
-            stderr: request.max_stderr_bytes,
-            force_walk: request.force_walk,
-        },
-    )?;
-    dispatch_result(guard, state, request, &process, existed)
+impl Dispatcher<'_> {
+    fn dispatch(&self, clock: &Clock, request: &Request, remaining: u64) -> Result<AttemptResult, Fault> {
+        let (command, existed) = self.command(request)?;
+        let process = execute(
+            clock,
+            command,
+            Box::new([]),
+            Capture::Raw,
+            Bounds {
+                hard: Duration::from_nanos(remaining),
+                teardown: Duration::ZERO,
+                grace: Duration::from_millis(request.grace_ms),
+                settlement: Duration::from_millis(request.settlement_ms),
+                stdout: request.max_stdout_bytes,
+                stderr: request.max_stderr_bytes,
+                force_walk: request.force_walk,
+            },
+        )?;
+        dispatch_result(self.guard, self.state, request, &process, existed)
+    }
 }
 
 /// Dispatch adapter-prepared requests under the suite's aggregate wall budget.
 /// Requests are immutable JSON documents; agent adapters add them when ready.
-pub fn run(suite_file: &Path, prepared_directory: &Path, seed: u64) -> Result<Batch, Fault> {
+pub fn run(repository: &Path, suite_file: &Path, prepared_directory: &Path, seed: u64) -> Result<Batch, Fault> {
     let suite = crate::read_suite(suite_file)?;
-    run_suite(suite_file, &suite, prepared_directory, seed, false, None)
+    run_suite(repository, suite_file, &suite, prepared_directory, seed, false, None)
 }
 
 /// Run one authored probe with explicit repetitions, retaining the common suite supervisor.
 pub fn run_probe(
+    repository: &Path,
     suite_file: &Path,
     prepared_directory: &Path,
     seed: u64,
@@ -424,11 +434,12 @@ pub fn run_probe(
     repetitions: u32,
 ) -> Result<Batch, Fault> {
     let suite = probe_suite(suite_file, probe, repetitions)?;
-    run_suite(suite_file, &suite, prepared_directory, seed, true, None)
+    run_suite(repository, suite_file, &suite, prepared_directory, seed, true, None)
 }
 
 /// Dispatch calibration with the common aggregate budgets and stop at enough passes or impossibility.
 pub fn run_calibration(
+    repository: &Path,
     suite_file: &Path,
     prepared_directory: &Path,
     seed: u64,
@@ -438,7 +449,7 @@ pub fn run_calibration(
 ) -> Result<Batch, Fault> {
     let mut suite = probe_suite(suite_file, probe, ceiling)?;
     suite.rerun_failed = 0;
-    run_suite(suite_file, &suite, prepared_directory, seed, true, Some((required, ceiling)))
+    run_suite(repository, suite_file, &suite, prepared_directory, seed, true, Some((required, ceiling)))
 }
 
 fn probe_suite(suite_file: &Path, probe: &str, repetitions: u32) -> Result<Suite, Fault> {
@@ -457,6 +468,7 @@ fn probe_suite(suite_file: &Path, probe: &str, repetitions: u32) -> Result<Suite
 }
 
 pub(crate) fn probe_requests(
+    repository: &Path,
     suite_file: &Path,
     prepared_directory: &Path,
     seed: u64,
@@ -465,7 +477,7 @@ pub(crate) fn probe_requests(
 ) -> Result<Vec<Request>, Fault> {
     let suite = probe_suite(suite_file, probe, repetitions)?;
     let requests = requests(prepared_directory)?;
-    check_requests(suite_file, &suite, &requests)?;
+    check_requests(&repository.join("benchmarks"), &repository.join("docs/design"), suite_file, &suite, &requests)?;
     order(&suite, requests, seed, true)
 }
 
@@ -516,6 +528,7 @@ fn dispatch_order(
 }
 
 fn run_suite(
+    repository: &Path,
     suite_file: &Path,
     suite: &Suite,
     prepared_directory: &Path,
@@ -525,12 +538,21 @@ fn run_suite(
 ) -> Result<Batch, Fault> {
     let requests = requests(prepared_directory)?;
     let uncalibrated = crate::probe::gating::suite_tasks(suite, logical, &requests)?;
-    check_requests(suite_file, suite, &requests)?;
+    check_requests(&repository.join("benchmarks"), &repository.join("docs/design"), suite_file, suite, &requests)?;
     let (mut requests, physical) = dispatch_order(suite, requests, seed, logical)?;
     let guard = Guard::from_environment()?;
     let machine = Machine::from_environment()?;
     let state = crate::arm::state_root(&guard)?;
     let executable = std::env::current_exe()?;
+    // Child attempts run in the state directory, not the caller's working directory.
+    let repository = std::path::absolute(repository)?;
+    let dispatcher = Dispatcher {
+        guard: &guard,
+        machine: &machine,
+        state: &state,
+        executable: &executable,
+        repository: &repository,
+    };
     let clock = Clock::new();
     let deadline = clock
         .now()
@@ -566,9 +588,9 @@ fn run_suite(
         }
         let paired = credentials::selected(&request);
         let settled = if paired {
-            credentials::run(&guard, &machine, &state, &executable, &request, remaining)?
+            credentials::run(&dispatcher, &request, remaining)?
         } else {
-            vec![dispatch(&guard, &machine, &state, &clock, &executable, &request, remaining)?]
+            vec![dispatcher.dispatch(&clock, &request, remaining)?]
         };
         let pair_passed =
             settled.iter().try_fold(true, |passed, result| crate::summary::passed(result).map(|next| passed && next));

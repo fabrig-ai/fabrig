@@ -72,8 +72,7 @@ fn cache_triplets_judge_the_median_and_pool_misses_without_passing_a_partial_tri
 fn cache_task_freezes_twelve_pointer_reads_and_two_sequential_children() {
     let root = crate::common::repository();
     let directory = root.join("tasks/probes/cache-reuse");
-    let task =
-        smith_bench::check_task(&directory.join("task.toml"), &root.join("../docs/design")).expect("authored task");
+    let task = crate::common::task("probes/cache-reuse");
     assert_eq!(task.repetitions, Some(3));
     let mut file = "node-cobalt.txt".to_owned();
     let mut seen = std::collections::BTreeSet::new();
