@@ -1,4 +1,4 @@
-//! Bounded source reads for task documents' asked words (client/ctl/results.md, 4).
+//! Bounded source reads for asked words (temper/docs/design/client/ctl/results.md, 4).
 use super::reads::Reading;
 use crate::jig::{Limits, render};
 use alloc::boxed::Box;
@@ -22,10 +22,13 @@ pub struct Specification {
     pub from: u64,
 }
 
-/// Request the next bounded source chunk for task text or plain task show.
+/// Request the next bounded source chunk for the selected read.
 pub(super) fn next(reading: &mut Reading, limits: &Limits) -> Option<c::Read> {
     if reading.called.call.tool == crate::jig::rows::TASK_TEXT_AT {
         return next_text(reading, limits);
+    }
+    if reading.called.call.tool == crate::jig::rows::CHAT_AT {
+        return reading.chat_asked()?.next(crate::jig::call::number(&reading.called.call, 0)?);
     }
     if (reading.called.call.tool != 3
         && reading.called.call.tool != crate::jig::rows::ROLE_SHOW_AT
@@ -40,6 +43,19 @@ pub(super) fn next(reading: &mut Reading, limits: &Limits) -> Option<c::Read> {
         reading.specification = Specification::new(task, limits);
     }
     reading.specification.as_ref()?.next(crate::jig::call::number(&reading.called.call, 0)?)
+}
+
+/// An absent or mismatched task contributes no words to an authorized activity page.
+pub(super) fn chat_request(reading: &mut Reading, page: &Readout, limits: &Limits) {
+    let Readout::Jig(c::ReadResult::Value(value)) = page else { return };
+    let Some((task, _)) = render::read_task(value) else { return };
+    if Some(task.chip.task) != crate::jig::call::number(&reading.called.call, 0) {
+        return;
+    }
+    let words = &task.spec.specification.words;
+    if words.cut || !words.bytes().is_empty() {
+        reading.specification = Some(Specification::from_words(words, limits));
+    }
 }
 
 fn capacity(limits: &Limits) -> usize {
@@ -61,14 +77,18 @@ impl Specification {
     /// Retain the cut overview within the same source bound used by supplemental reads.
     pub(crate) fn new(task: &c::Task, limits: &Limits) -> Option<Self> {
         let words = &task.spec.specification.words;
-        if !words.cut {
-            return None;
-        }
-        let mut bytes = List::with_capacity(u32::try_from(capacity(limits)).expect("source bound"));
-        for byte in skein_lib::bytes::utf8_prefix(words.bytes(), capacity(limits)) {
+        if words.cut { Some(Self::from_words(words, limits)) } else { None }
+    }
+
+    fn from_words(words: &c::DocumentText, limits: &Limits) -> Self {
+        let capacity = if words.cut { capacity(limits) } else { words.bytes().len() };
+        let prefix = skein_lib::bytes::utf8_prefix(words.bytes(), capacity);
+        let mut bytes = List::with_capacity(u32::try_from(capacity).expect("source bound"));
+        for byte in prefix {
             bytes.push(*byte).expect("bounded overview");
         }
-        Some(Self { bytes, more: true, total: None, stopped: false, field: c::TaskTextField::Specification, from: 0 })
+        let total = if words.cut { None } else { Some(skein_lib::len_u64(words.bytes().len())) };
+        Self { bytes, more: words.cut, total, stopped: false, field: c::TaskTextField::Specification, from: 0 }
     }
 
     /// Request the next sequential chunk while source room remains and reads advance.

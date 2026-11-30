@@ -25,6 +25,7 @@ pub struct Reading {
     pub task_details: Option<Readout>,
     pub project: Option<u32>,
     pub specification: Option<super::specification::Specification>,
+    pub chat_request_read: bool,
     pub thread: Option<Thread>,
     pub talk: Option<super::talk::Reply>,
     pub questions: BTreeMap<(u64, u64), Option<Box<c::Question>>>,
@@ -50,6 +51,7 @@ impl Reading {
             task_details: None,
             project: None,
             specification: None,
+            chat_request_read: false,
             thread: None,
             talk: None,
             questions: BTreeMap::new(),
@@ -64,6 +66,22 @@ impl Reading {
             parts,
         }
     }
+
+    /// The retained activity reaches its oldest edge (the backwards page's `before`).
+    fn chat_start(&self) -> bool {
+        if self.called.call.tool != rows::CHAT_AT {
+            return false;
+        }
+        let Some(thread) = &self.thread else { return false };
+        let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(_)))) = self.pages.get(&1) else {
+            return false;
+        };
+        thread.lines.edges.reaches(thread::window::End::After)
+    }
+
+    pub(crate) fn chat_asked(&self) -> Option<&super::specification::Specification> {
+        if self.chat_start() { self.specification.as_ref() } else { None }
+    }
 }
 
 #[cfg(test)]
@@ -73,6 +91,7 @@ pub(super) fn handle(runner: &Runner, prefix: u32, local: u32) -> Handle {
     Handle { asker: runner.asker, number: (u64::from(prefix) << 32u32) | u64::from(local) }
 }
 const TASK_DETAILS: u32 = 5;
+const CHAT_REQUEST: u32 = 5;
 
 fn read(runner: &Runner, reading: &mut Reading, local: u32, what: c::Read, out: &mut Queue<Out>) {
     // Supplemental review reads (slots 8 and up) run one at a time and share bit 7.
@@ -430,7 +449,13 @@ pub(super) fn page(
         person_page(runner, client, env, reading, page, out);
         return;
     }
+    if reading.called.call.tool == rows::CHAT_AT && local == CHAT_REQUEST {
+        super::specification::chat_request(&mut reading, &page, &env.limits);
+        complete(runner, client, env, reading, out);
+        return;
+    }
     if (reading.called.call.tool == rows::TASK_AT
+        || reading.called.call.tool == rows::CHAT_AT
         || reading.called.call.tool == rows::TASK_TEXT_AT
         || reading.called.call.tool == rows::ROLE_SHOW_AT
         || reading.called.call.tool == rows::GOAL_SHOW_AT)
@@ -746,6 +771,13 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
         runner.active.insert(reading.called.call_number, reading);
         return;
     }
+    if reading.chat_start() && !reading.chat_request_read {
+        reading.chat_request_read = true;
+        let task = number(&reading.called.call, 0).expect("chat task");
+        read(runner, &mut reading, CHAT_REQUEST, c::Read::Task { task }, out);
+        runner.active.insert(reading.called.call_number, reading);
+        return;
+    }
     if let Some(what) = super::specification::next(&mut reading, &env.limits) {
         read(runner, &mut reading, 7, what, out);
         runner.active.insert(reading.called.call_number, reading);
@@ -996,7 +1028,7 @@ fn terminal_read(
     runner: &mut Runner,
     client: &Client,
     env: &Env<Limits>,
-    reading: Reading,
+    mut reading: Reading,
     page: &Readout,
     out: &mut Queue<Out>,
 ) {
@@ -1011,6 +1043,10 @@ fn terminal_read(
         }
     };
     if terminal {
+        if reading.called.call.tool == rows::CHAT_AT {
+            reading.chat_request_read = true;
+            super::specification::chat_request(&mut reading, page, &env.limits);
+        }
         complete(runner, client, env, reading, out);
     } else {
         close(runner, &reading, out);

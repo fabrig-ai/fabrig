@@ -81,7 +81,7 @@ pub fn print(
     if settings {
         let bounds = result_json_bounds(limits);
         let mut measured = Encoder::measure(&bounds);
-        encode(&document, limits, vocabulary, subject_digest(&document, limits), &mut measured);
+        encode(&document, limits, vocabulary, subject_digest(&document, limits), usize::MAX, &mut measured);
         if measured.measured().is_err() {
             return super::failure(b"result limit", json, 1);
         }
@@ -93,32 +93,78 @@ pub fn print(
         } else {
             result_json_bounds(limits)
         };
-        let mut measure = Encoder::measure(&bounds);
-        encode(&document, limits, vocabulary, digest, &mut measure);
-        let Ok(size) = measure.measured() else { return super::failure(b"result limit", true, 1) };
-        let mut write = Encoder::write(size, &bounds);
-        encode(&document, limits, vocabulary, digest, &mut write);
-        write.finish()
+        let Some(bytes) = json_bytes(&document, limits, vocabulary, digest, bounds) else {
+            return super::failure(b"result limit", true, 1);
+        };
+        bytes
     } else {
         let book = vocabulary.phrasebook(limits.text);
         let mut measure = Text::measure();
         text(&document, &book, limits, vocabulary, &mut measure);
         let structural = measure.structural();
-        if settings && u64::try_from(structural).unwrap_or(u64::MAX) > limits.result_bytes {
+        let chat = if let Document::ReadSet(reading, ..) = &document {
+            reading.called.call.tool == crate::jig::rows::CHAT_AT
+        } else {
+            false
+        };
+        if (settings || chat) && skein_lib::len_u64(structural) > limits.result_bytes {
             return super::failure(b"result limit", false, 1);
         }
         if accounts && structural > usize::try_from(limits.text).expect("text fits") {
             return super::failure(b"result limit", false, 1);
         }
-        let text_bound = if settings { limits.words } else { limits.text };
+        let text_bound = if settings {
+            limits.words
+        } else if chat {
+            u32::try_from(u64::from(limits.text).min(limits.result_bytes)).expect("text bound fits")
+        } else {
+            limits.text
+        };
         let mut measure = Text::bounded(text_bound, structural);
         text(&document, &book, limits, vocabulary, &mut measure);
         let mut out = measure.writing(text_bound, structural);
         text(&document, &book, limits, vocabulary, &mut out);
-        out.finish()
+        let bytes = out.finish();
+        if chat && skein_lib::len_u64(bytes.len()) > limits.result_bytes {
+            return super::failure(b"result limit", false, 1);
+        }
+        bytes
     };
     Printed { file: crate::jig::FileEnd::Keep, status: 0, stdout, stderr: Box::default() }
 }
+fn json_bytes(
+    document: &Document<'_>,
+    limits: &Limits,
+    vocabulary: &dyn crate::jig::render::Parts,
+    digest: Option<crate::jig::digest::Digest>,
+    bounds: skein_json::writer::Limits,
+) -> Option<Box<[u8]>> {
+    let mut room = usize::MAX;
+    let mut measure = Encoder::measure(&bounds);
+    encode(document, limits, vocabulary, digest, room, &mut measure);
+    let size = match measure.measured() {
+        Ok(size) => size,
+        Err(_) => {
+            let Document::ReadSet(reading, ..) = document else { return None };
+            reading.chat_asked()?;
+            // Keep the activity and run intact. Their encoded size plus the
+            // empty prefix with its continuation gives the request's remaining room.
+            let mut measure = Encoder::measure(&bounds);
+            encode(document, limits, vocabulary, digest, 0, &mut measure);
+            let base = measure.measured().ok()?;
+            // A prefix can cost six JSON bytes per byte, and its offset can gain digits.
+            let spare = bounds.length.saturating_sub(base).saturating_sub(20);
+            room = usize::try_from(spare.checked_div(6).expect("nonzero divisor")).expect("result bound fits");
+            let mut measure = Encoder::measure(&bounds);
+            encode(document, limits, vocabulary, digest, room, &mut measure);
+            measure.measured().ok()?
+        }
+    };
+    let mut write = Encoder::write(size, &bounds);
+    encode(document, limits, vocabulary, digest, room, &mut write);
+    Some(write.finish())
+}
+
 fn text(
     document: &Document<'_>,
     book: &Phrasebook,
@@ -534,6 +580,10 @@ struct Cut {
     digest: Option<crate::jig::digest::Digest>,
 }
 impl Cut {
+    fn limited(text: u32) -> Self {
+        Self { room: usize::try_from(text).expect("text limit fits"), ..Self::whole() }
+    }
+
     fn whole() -> Self {
         Self { room: usize::MAX, left: 0, turn: None, subject: false, digest: None }
     }
@@ -578,15 +628,10 @@ fn encode(
     limits: &Limits,
     vocabulary: &dyn crate::jig::render::Parts,
     digest: Option<crate::jig::digest::Digest>,
+    asked_room: usize,
     out: &mut Encoder,
 ) {
-    let mut cut = Cut {
-        room: usize::try_from(limits.text).expect("text limit fits"),
-        left: 0,
-        turn: None,
-        subject: false,
-        digest: None,
-    };
+    let mut cut = Cut::limited(limits.text);
     match document {
         Document::Wait(wait) => waiting::encode(wait, limits, vocabulary, out),
         Document::Accounts(value) => accounts::encode(*value, limits, true, out),
@@ -616,7 +661,7 @@ fn encode(
             }
         }
         Document::ReadSet(reading, me, wall) => {
-            read_sets::encode(reading, *me, limits, vocabulary, *wall, out, &mut cut);
+            read_sets::encode(reading, *me, limits, vocabulary, *wall, out, asked_room);
         }
         Document::SizedTurn { task, name, bytes } => {
             out.object_start();

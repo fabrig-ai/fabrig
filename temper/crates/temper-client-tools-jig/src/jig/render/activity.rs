@@ -1,6 +1,6 @@
 //! Supplied activity and run text; the host is the sole source of provisional words.
-use super::{Text, lists, turn};
-use crate::jig::{Limits, call::Call};
+use super::{Text, lists, task_source, turn};
+use crate::jig::{Limits, call::Call, runner::specification::Specification};
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
@@ -10,9 +10,9 @@ pub(super) fn page(page: &c::ActivityPage, call: &Call, limits: &Limits, out: &m
     let task = crate::jig::call::number(call, 0).expect("activity task");
     if call.tool == crate::jig::rows::ACTIVITY_AT {
         out.put(b"brief: ");
-        super::task_source::call(task, c::TaskTextField::Specification, 0, out);
+        task_source::call(task, c::TaskTextField::Specification, 0, out);
         out.put(b"\ninstructions: ");
-        super::task_source::call(task, c::TaskTextField::Instructions, 0, out);
+        task_source::call(task, c::TaskTextField::Instructions, 0, out);
         out.put(b"\n");
     }
     let rows = lists::activity_limit(call, limits.rows);
@@ -164,7 +164,21 @@ fn message_words(kind: &c::MessageKind, words: &c::Text, out: &mut Text) {
     out.words(words.bytes());
 }
 
-pub(super) fn chat(thread: &Thread, call: &Call, limits: &Limits, out: &mut Text) {
+pub(super) fn chat(thread: &Thread, asked: Option<&Specification>, call: &Call, limits: &Limits, out: &mut Text) {
+    if let Some(asked) = asked {
+        // Keep room for the page's lines before spending any on the request.
+        let mut room = Text::with_room(out.room());
+        if room.room() > 0 {
+            chat_lines(thread, call, limits, &mut room);
+        }
+        out.put(b"asked: ");
+        task_source::asked_text(thread.task, asked, room.room(), out);
+        out.put(b"\n");
+    }
+    chat_lines(thread, call, limits, out);
+}
+
+fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, out: &mut Text) {
     for entry in thread.lines().into_boxed() {
         match entry {
             Line::Turn { name, turn: value, .. } => {

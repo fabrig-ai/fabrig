@@ -31,7 +31,7 @@ pub(super) fn text(
         return;
     }
     if let Some(thread) = &reading.thread {
-        super::super::activity::chat(thread, call, limits, out);
+        super::super::activity::chat(thread, reading.chat_asked(), call, limits, out);
         return;
     }
     for (&local, page) in reading.pages.range(..crate::jig::runner::proposal::FIRST) {
@@ -161,8 +161,10 @@ pub(super) fn encode(
     vocabulary: &dyn crate::jig::render::Parts,
     wall: Wall,
     out: &mut Encoder,
-    budget: &mut Cut,
+    asked_room: usize,
 ) {
+    let mut cut = Cut::limited(limits.text);
+    let budget = &mut cut;
     let call = &reading.called.call;
     if crate::jig::runner::providers::all(call) {
         super::settings::providers_encode(reading, out);
@@ -270,6 +272,10 @@ pub(super) fn encode(
         }
     }
     encode_documents(reading, limits, compound, out);
+    if call.tool == crate::jig::rows::CHAT_AT {
+        let task = crate::jig::call::number(call, 0).expect("chat task");
+        super::super::task_source::asked_json(task, reading.chat_asked(), budget.room.min(asked_room), out);
+    }
     if reading.called.call.tool == 1 {
         super::question::encode(reading, out);
         out.key(b"read_on");
