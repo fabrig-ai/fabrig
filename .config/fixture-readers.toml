@@ -781,6 +781,14 @@ pair = "fuzzy"
 package = "temper-engine-service-component"
 filter = "kind(lib)"
 
+# Store settings read the preceding layout with numeric owners.
+[[fixture]]
+paths = ["temper/crates/temper-protocol-store/src/tests/fixtures/store-before-named-owners.schema"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-protocol-store"
+filter = "kind(lib) & test(=tests::settings::numeric_area_and_triager_owners_read_from_the_preceding_store_layout)"
+
 # The worker service's own step tests keep their private fixture copy.
 [[fixture]]
 paths = ["temper/crates/temper-worker-service/src/tests/fixtures/*.rs"]

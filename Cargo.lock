@@ -151,11 +151,14 @@ dependencies = [
  "serde_json",
  "skein-codec",
  "skein-codegen",
+ "skein-forge",
  "skein-scratch",
  "skein-shell",
  "syn 2.0.119",
  "temper-client-journeys-tool",
+ "temper-engine-domain-forge-vocabulary",
  "temper-engine-service-component",
+ "temper-fetch",
  "toml",
 ]
 

@@ -2,7 +2,7 @@
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
-    reason = "ordinary Rust fixtures compare smith declarations and bounded refusal words"
+    reason = "ordinary Rust fixtures compare bounded refusal words"
 )]
 use super::{BOUNDS, Item, Value, judge};
 use crate::settings::{self as s, agents::PROFILE_FIGURES};
@@ -69,30 +69,6 @@ fn agent_figures_judge_names_each_invalid_item() {
     let base = item(figures(&[], &[], limits()));
     assert_eq!(judge(&Item { scope: 1, ..base.clone() }, &BOUNDS), Err(s::Refusal::Scope));
     assert_eq!(judge(&Item { number: 2, ..base }, &BOUNDS), Err(s::Refusal::Number));
-}
-#[test]
-fn profile_figure_names_follow_smiths_integer_overrides() {
-    let document = include_str!("../../../../../smith/crates/smith-agent-document/src/config/document.rs");
-    let mut expected = Vec::new();
-    for (group, record) in [("declared", "DeclaredOverrides"), ("policy", "PolicyOverrides")] {
-        let body = document.split_once(&format!("struct {record} {{")).unwrap().1.split_once('}').unwrap().0;
-        for line in body.lines() {
-            if let Some(line) = line.trim().strip_prefix("pub(super) ") {
-                let (name, ty) = line.split_once(": ").unwrap();
-                if ty == "Option<u32>," || ty == "Option<u64>," {
-                    expected.push((
-                        format!("{group}.{name}"),
-                        if ty == "Option<u32>," { u64::from(u32::MAX) } else { u64::MAX },
-                    ));
-                }
-            }
-        }
-    }
-    let mut actual: Vec<_> =
-        PROFILE_FIGURES.iter().map(|&(name, maximum)| (String::from_utf8(name.to_vec()).unwrap(), maximum)).collect();
-    actual.sort();
-    expected.sort();
-    assert_eq!(actual, expected);
 }
 #[test]
 fn agent_figures_read_defaults_and_changes_and_resets() {

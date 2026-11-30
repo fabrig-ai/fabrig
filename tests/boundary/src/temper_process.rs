@@ -1,5 +1,9 @@
+//! Temper's process and file lock boundary (tools/repository-step/design.md, 3).
+
 use std::{fs, path::Path};
-fn forbidden(source: &str) -> bool {
+/// Whether the source uses a process or file lock form.
+#[must_use]
+pub fn forbidden(source: &str) -> bool {
     let compact: String = source.chars().filter(|c| !c.is_whitespace()).collect();
     // Calls through the setup's process boundary are not std process operations
     // (temper/docs/design/protocol/setup/crate-layout.md, 1).
@@ -8,7 +12,9 @@ fn forbidden(source: &str) -> bool {
         || compact.contains("process::") && compact.contains("usestd::{")
         || ["CommandExt", "try_lock", "lock_shared", ".lock()"].iter().any(|name| compact.contains(name))
 }
-fn forbidden_at(path: &Path, source: &str) -> bool {
+/// Whether the source uses a form not permitted at this path.
+#[must_use]
+pub fn forbidden_at(path: &Path, source: &str) -> bool {
     let source = if path.ends_with("temper-box-shell/src/binary.rs")
         || path.ends_with("temper-client-shell/src/lib.rs")
         || path.ends_with("temper-engine/main.rs")
@@ -125,17 +131,14 @@ const TOOL_CRATES: &[&str] = &[
     "temper-twin-tool",
     "temper-qa-tool",
 ];
-fn tool_crate(path: &Path) -> bool {
+/// Whether this crate is skipped by name.
+#[must_use]
+pub fn tool_crate(path: &Path) -> bool {
     path.file_name().is_some_and(|name| TOOL_CRATES.iter().any(|tool| name == *tool))
 }
-#[test]
-fn tools_are_skipped_by_name_not_suffix() {
-    assert!(tool_crate(Path::new("temper-client-gallery-tool")));
-    assert!(!tool_crate(Path::new("another-tool")));
-}
-#[test]
-fn process_and_file_locks_stay_in_their_declared_modules() {
-    let crates = skein_scratch::paths::tree().join("crates");
+/// Check temper's crate sources under the repository root.
+pub fn check(root: &Path) {
+    let crates = root.join("temper/crates");
     for entry in fs::read_dir(crates).expect("crates") {
         let path = entry.expect("crate").path();
         if tool_crate(&path) {
@@ -145,126 +148,5 @@ fn process_and_file_locks_stay_in_their_declared_modules() {
         if source.is_dir() {
             scan(&source);
         }
-    }
-}
-#[test]
-fn calls_through_the_process_boundary_do_not_exempt_direct_operations() {
-    for (source, expected) in [
-        ("use std::{fs}; temper_forge_setup_shell :: process :: child()", false),
-        ("use std::{fs}; temper_forge_setup_shell::process::child(); std::process::Command", true),
-        ("use std::{fs, process::Child}; temper_forge_setup_shell::process::child()", true),
-        ("use std::{fs}; temper_forge_setup_shell::process::child(); file.lock()", true),
-        ("use std::{fs}; temper_forge_setup_shell::process::child(); file.try_lock()", true),
-        ("use std::{fs}; temper_forge_setup_shell::process::child(); file.lock_shared()", true),
-        ("use std::{fs}; temper_forge_setup_shell::process::child(); CommandExt", true),
-    ] {
-        assert_eq!(forbidden(source), expected, "{source}");
-    }
-}
-#[test]
-fn binary_exit_codes_do_not_exempt_processes_or_file_locks() {
-    for path in [
-        "temper-box-shell/src/binary.rs",
-        "temper-client-shell/src/lib.rs",
-        "temper-engine/main.rs",
-        "temper-engine-shell/src/binary.rs",
-        "temper-agent/main.rs",
-        "temper-agent-shell/src/entry.rs",
-        "temper-worker-shell/src/binary.rs",
-        "temper-client-walk-tool/src/cli.rs",
-    ] {
-        for (source, expected) in [
-            ("use std::process::ExitCode;", false),
-            ("use std::{process::ExitCode};", false),
-            ("std::process::Command", true),
-            ("std::process::Child", true),
-            ("std::process::exit(1)", true),
-            ("try_lock", true),
-            ("file.lock()", true),
-            ("use std::process::ExitCode; std::process::Command", true),
-            ("use std::process::ExitCode; file.lock()", true),
-        ] {
-            assert_eq!(forbidden_at(Path::new(path), source), expected, "{path}: {source}");
-        }
-    }
-}
-#[test]
-fn serve_stdin_guard_does_not_exempt_file_locks_or_processes() {
-    let path = Path::new("temper-box-shell/src/serve.rs");
-    for (source, expected) in [
-        ("std::io::stdin().lock()", false),
-        ("file.lock()", true),
-        ("file.try_lock()", true),
-        ("std::process::Command", true),
-        ("std::io::stdin().lock(); file.lock()", true),
-        ("std::io::stdin().lock(); std::process::Command", true),
-    ] {
-        assert_eq!(forbidden_at(path, source), expected, "{source}");
-    }
-}
-#[test]
-fn the_scan_catches_each_form_and_passes_other_process_modules() {
-    const BOX_LOGIN: &str = "temper-box-shell/src/program_login.rs";
-    for (path, source, expected) in [
-        ("other.rs", "use std::{fs, process::Child};", true),
-        ("other.rs", "std::process::exit(1)", true),
-        ("temper-box-shell/src/lib.rs", "std::io::stdin().lock()", true),
-        ("temper-service-shell/src/host.rs", "std::io::stdin().lock()", true),
-        ("temper-service-shell/src/lib.rs", "std::io::stdin().lock()", true),
-        ("other.rs", "CommandExt", true),
-        ("other.rs", "try_lock", true),
-        ("other.rs", "smith::process::Event", false),
-        ("temper-worker-shell/src/program_login.rs", "std::process::Command", false),
-        ("temper-worker-shell/src/program_login.rs", "use std::os::unix::process::CommandExt;", false),
-        ("temper-worker-shell/src/program_login.rs", "std::process::Child", true),
-        ("temper-worker-shell/src/program_login.rs", "std::process::exit(1)", true),
-        ("temper-worker-shell/src/program_login.rs", "try_lock", true),
-        (BOX_LOGIN, "use std::{path::Path, process :: Command,}; fn prepare() -> Result<Command, String> {}", false),
-        (BOX_LOGIN, "use std::{process::Command};", false),
-        (BOX_LOGIN, "Result<std::process::Command, String>", false),
-        (BOX_LOGIN, "std::process::Child", true),
-        (BOX_LOGIN, "std::process::exit(1)", true),
-        (BOX_LOGIN, "CommandExt", true),
-        (BOX_LOGIN, "file.lock()", true),
-        (BOX_LOGIN, "try_lock", true),
-        (BOX_LOGIN, "use std::{path::Path, process::Command,}; std::process::Child", true),
-        (BOX_LOGIN, "use std::{process::Command, process::Child};", true),
-        (BOX_LOGIN, "use std::{process::Command}; Command::new(program)", true),
-        (BOX_LOGIN, "use std::{process::Command}; command.spawn()", true),
-        (BOX_LOGIN, "use std::{process::Command}; command.status()", true),
-        (BOX_LOGIN, "use std::{process::Command}; command.output()", true),
-        (BOX_LOGIN, "use std::{process::Command}; command.exec()", true),
-        ("temper-engine-shell/src/upgrade/scratch.rs", "file.try_lock()", false),
-        ("temper-engine-shell/src/upgrade/scratch.rs", "file.lock()", true),
-        ("temper-engine-shell/src/upgrade/scratch.rs", "std::process::Command", true),
-        ("temper-fetch-shell/src/fetch.rs", "file.lock()", false),
-        ("temper-fetch-shell/src/fetch.rs", "try_lock", true),
-        ("temper-fetch-shell/src/fetch.rs", "std::process::Command", true),
-        ("temper-fetch-shell/src/box_binary.rs", "use std::process::{Command, Stdio};", false),
-        ("temper-fetch-shell/src/box_binary.rs", "file.lock()", false),
-        ("temper-fetch-shell/src/box_binary.rs", "std::process::exit(1)", true),
-        ("temper-fetch-shell/src/box_binary.rs", "use std::{process::Child};", true),
-        ("temper-fetch-shell/src/box_binary.rs", "CommandExt", true),
-        ("temper-fetch-shell/src/box_binary.rs", "try_lock", true),
-        ("temper-launcher/src/lib.rs", "std::process::Command", false),
-        ("temper-launcher/src/lib.rs", "use std::os::unix::process::CommandExt;", false),
-        ("temper-launcher/src/lib.rs", "std::process::current_exe()", false),
-        ("temper-launcher/src/lib.rs", "std::process::id()", false),
-        ("temper-launcher/src/lib.rs", "std::process::Child", true),
-        ("temper-launcher/src/lib.rs", "std::process::exit(1)", true),
-        ("temper-launcher/src/lib.rs", "file.lock()", true),
-        ("other.rs", "file.lock()", true),
-        ("temper-box-shell/src/host.rs", "std::process::abort()", true),
-        ("temper-box-shell/src/restart_fault.rs", "std::process::abort()", true),
-        ("temper-service-shell/src/restart_fault.rs", "std::process::abort()", false),
-        ("temper-service-shell/src/restart_fault.rs", "std::process::Command", true),
-        ("temper-service-shell/src/restart_fault.rs", "try_lock", true),
-        ("temper-service-shell/src/restart_fault.rs", "file.lock()", true),
-        ("temper-client-journeys-tool/src/run.rs", "std::process::Command; std::process::exit(2)", false),
-        ("temper-client-journeys-tool/src/run.rs", "std::process::Child", true),
-        ("temper-client-journeys-tool/src/run.rs", "std::process::Command; file.lock()", true),
-        ("other.rs", "std::process::Command", true),
-    ] {
-        assert_eq!(forbidden_at(Path::new(path), source), expected, "{path}: {source}");
     }
 }

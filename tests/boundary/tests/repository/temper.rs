@@ -2,6 +2,14 @@
 
 use std::fs;
 
+use skein_forge::forgejo::pin::Platform;
+use skein_scratch::paths;
+use temper_engine_domain_forge_vocabulary::settings::agents::PROFILE_FIGURES;
+use temper_fetch::{
+    claude_code::{self, Libc},
+    fetch,
+};
+
 #[test]
 fn client_crates_carry_the_client_prefix() {
     let root = skein_scratch::paths::workspace().join("temper");
@@ -38,6 +46,92 @@ fn client_crates_carry_the_client_prefix() {
         ],
     );
     assert!(breaches.is_empty(), "client crates without the temper-client- prefix: {}", breaches.join(", "));
+}
+
+#[test]
+fn stock_constants_cite_bounds_not_test_worlds() {
+    let crates = paths::workspace().join("temper/crates");
+    for package in ["temper-service-core", "temper-forge-setup", "temper-box-machine"] {
+        let path = crates.join(package).join("src/limits.rs");
+        let source = fs::read_to_string(&path).expect("read limits source");
+        for line in source.lines() {
+            if !line.trim_start().starts_with("//") {
+                continue;
+            }
+            for citation in [" world", " fixture", " story", "tests/", "from a test", "from the test"] {
+                assert!(!line.contains(citation), "{}: test-world source: {line}", path.display());
+            }
+        }
+    }
+}
+
+#[test]
+fn process_and_file_locks_stay_in_their_declared_modules() {
+    fabrig_boundary::temper_process::check(&paths::workspace());
+}
+
+#[test]
+fn profile_figure_names_follow_smiths_integer_overrides() {
+    let root = paths::workspace();
+    let document = fs::read_to_string(root.join("smith/crates/smith-agent-document/src/config/document.rs"))
+        .expect("read smith's override declarations");
+    let mut expected = Vec::new();
+    for (group, record) in [("declared", "DeclaredOverrides"), ("policy", "PolicyOverrides")] {
+        let body = document.split_once(&format!("struct {record} {{")).expect(record).1;
+        let (body, _) = body.split_once('}').expect("end of override declaration");
+        for line in body.lines() {
+            if let Some(line) = line.trim().strip_prefix("pub(super) ") {
+                let (name, ty) = line.split_once(": ").expect("override field and type");
+                let maximum = match ty {
+                    "Option<u32>," => u64::from(u32::MAX),
+                    "Option<u64>," => u64::MAX,
+                    _ => continue,
+                };
+                expected.push((format!("{group}.{name}"), maximum));
+            }
+        }
+    }
+    let mut actual: Vec<_> = PROFILE_FIGURES
+        .iter()
+        .map(|&(name, maximum)| (String::from_utf8(name.to_vec()).expect("UTF-8 profile name"), maximum))
+        .collect();
+    actual.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn every_build_is_pinned_to_the_design_table() {
+    let root = paths::workspace();
+    let design = fs::read_to_string(root.join("temper/docs/design/protocol/setup/owned.md"))
+        .expect("read Claude Code pin table");
+    assert!(design.contains(&format!("**The pin:** `VERSION` `{}`", claude_code::VERSION)));
+    for (platform, arch, libc, name) in [
+        (Platform::Linux, "x86_64", Libc::Gnu, "linux-x64"),
+        (Platform::Linux, "aarch64", Libc::Gnu, "linux-arm64"),
+        (Platform::Linux, "x86_64", Libc::Musl, "linux-x64-musl"),
+        (Platform::Linux, "aarch64", Libc::Musl, "linux-arm64-musl"),
+        (Platform::Macos, "aarch64", Libc::Gnu, "darwin-arm64"),
+        (Platform::Macos, "x86_64", Libc::Gnu, "darwin-x64"),
+        (Platform::Macos, "aarch64", Libc::Musl, "darwin-arm64"),
+        (Platform::Macos, "x86_64", Libc::Musl, "darwin-x64"),
+    ] {
+        let build = claude_code::build(platform, arch, libc).expect("supported Claude Code build");
+        let row = design.lines().find(|line| line.contains(&format!("| `{name}` |"))).expect(name);
+        let columns: Vec<_> = row.split('|').map(str::trim).collect();
+        assert_eq!(fetch::hex(&build.digest).as_ref(), columns[2].trim_matches('`').as_bytes(), "{name} digest");
+        assert_eq!(build.bytes, columns[3].replace(',', "").parse::<u64>().expect("byte count"), "{name} size");
+    }
+}
+
+#[test]
+fn the_dev_text_equals_the_deployed_layout_guards_copy() {
+    let root = paths::workspace();
+    let dev = fs::read(root.join("temper/crates/temper-protocol-store/src/tests/fixtures/dev-store-v25.schema"))
+        .expect("read protocol-store's dev layout fixture");
+    let deployed = fs::read(root.join("temper/tests/codecs/deployed/13efa77461/temper-store-v25.schema"))
+        .expect("read the deployed dev layout");
+    assert!(dev == deployed, "the step fixture and guard keep the same verbatim dev store-v25 text");
 }
 
 #[test]

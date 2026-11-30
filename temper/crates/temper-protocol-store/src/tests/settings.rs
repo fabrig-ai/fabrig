@@ -612,7 +612,7 @@ fn numeric_area_and_triager_owners_read_from_the_preceding_store_layout() {
         layout::{Mode, Plan, Workspace},
         schema::parse,
     };
-    let before = include_bytes!("../../../../tests/codecs/tests/suite/fixtures/store-before-named-owners.schema");
+    let before = include_bytes!("fixtures/store-before-named-owners.schema");
     let old = parse(before).unwrap();
     let new = parse(crate::OWNER_SET.families.first().unwrap().current.as_bytes()).unwrap();
     let old_root = old.root(b"Row", None).unwrap();
