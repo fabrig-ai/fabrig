@@ -125,6 +125,48 @@ fn at_dev(family: &crate::KeptFamily, root: &str, variant: Option<&str>, value: 
     plan.convert(value, &mut out, &mut work).unwrap();
     out.as_slice().into()
 }
+#[test]
+fn a_denied_call_at_devs_layout_reads_the_ceiling_finding_without_an_executor() {
+    use jig_domain_authority::{Answer, Executor, Finding, Lacks, Source};
+    let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-core").unwrap();
+    let lacks = Lacks {
+        tools: false,
+        grants: false,
+        executors: true,
+        tasks: false,
+        depth: false,
+        spend: false,
+        deadline: false,
+        notes: false,
+        models: false,
+    };
+    let row = |executor| {
+        jig_protocol_store_kit::calls::call(core::CallPart::DelegationDenied {
+            answer: Answer::Refuse,
+            findings: Box::new([Finding::Authority { source: Source::Deployment, lacks, executor }]),
+        })
+    };
+    let limits = fixtures::codec_limits();
+    let bytes = codec::core::encode(&row(Some(Executor::Charter(19).contract())), &limits).unwrap();
+    let old_bytes = at_dev(family, "Row", Some("call"), &bytes);
+    let old = schema::parse(CORE_SCHEMA.as_bytes()).unwrap();
+    let current = schema::parse(family.current.as_bytes()).unwrap();
+    let plan = Plan::derive(
+        &old,
+        old.root(b"Row", Some(b"call")).unwrap(),
+        &[],
+        &current,
+        current.root(b"Row", Some(b"call")).unwrap(),
+        &[],
+    )
+    .unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let mut out = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    plan.convert(&old_bytes, &mut out, &mut work).unwrap();
+    assert_eq!(codec::core::decode(out.as_slice(), &limits), Ok(row(None)));
+}
+
 fn encoded(store: &Store, row: &Record) -> logs::record::Row {
     let key = key(row);
     let family = crate::STORE_FAMILIES

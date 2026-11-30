@@ -10,10 +10,10 @@ CallPartConnector: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 CallPartControlDenied: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CallPartControlRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 CallPartDelegated: ceilings encoded=25604 decoded=32768; at_most(3) encoded=79 decoded=96
-CallPartDelegationDenied: ceilings encoded=11269 decoded=16384; at_most(3) encoded=38 decoded=48
+CallPartDelegationDenied: ceilings encoded=17413 decoded=20480; at_most(3) encoded=56 decoded=60
 CallPartDelegationRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 CallPartEffect: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
-CallPartEffectDenied: ceilings encoded=11269 decoded=16384; at_most(3) encoded=38 decoded=48
+CallPartEffectDenied: ceilings encoded=17413 decoded=20480; at_most(3) encoded=56 decoded=60
 CallPartEffectRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 CallPartEscalationDecided: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
 CallPartEscalationRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
@@ -32,7 +32,7 @@ CallPartRevised: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 CallPartSent: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 CallPartSubscribed: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CallPartSubscriptionRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
-CallPartToolDenied: ceilings encoded=11269 decoded=16384; at_most(3) encoded=38 decoded=48
+CallPartToolDenied: ceilings encoded=17413 decoded=20480; at_most(3) encoded=56 decoded=60
 CallPartWordsRecorded: ceilings encoded=2056 decoded=2048; at_most(3) encoded=56 decoded=48
 CallRecord: ceilings encoded=35651697 decoded=35651840; at_most(3) encoded=134 decoded=102
 ChangeBytes: ceilings encoded=268435460 decoded=268435456; at_most(3) encoded=7 decoded=3
@@ -51,8 +51,8 @@ EscalationOutcome: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 EscalationOutcomePassed: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Exceeded: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FailureClass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Finding: ceilings encoded=11 decoded=0; at_most(3) encoded=11 decoded=0
-FindingAuthority: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+Finding: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
+FindingAuthority: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 FindingExecutor: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 FindingFailed: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingGrant: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

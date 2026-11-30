@@ -349,6 +349,31 @@ fn a_delegate_refusal_names_its_executor_when_known() {
     }
 }
 #[test]
+fn a_ceiling_refusal_names_its_executor_when_known() {
+    use jig_domain_authority::{Answer, Finding, Lacks, Source};
+    let lacks = Lacks {
+        tools: true,
+        grants: false,
+        executors: true,
+        tasks: true,
+        depth: false,
+        spend: false,
+        deadline: false,
+        notes: false,
+        models: false,
+    };
+    for (executor, expected) in [
+        (Some(jig_domain_tasks::AuthorityExecutor::Charter(19)), b"Refused; missing tools; missing executor permission for charter 19 (rules.ceiling.delegation.kinds); missing tasks".as_slice()),
+        (None, b"Refused; missing tools; missing executors; missing tasks"),
+    ] {
+        let part = core::CallPart::DelegationDenied {
+            answer: Answer::Refuse,
+            findings: Box::new([Finding::Authority { source: Source::Deployment, lacks, executor }]),
+        };
+        assert_eq!(crate::render(&part), crate::Rendered { error: true, text: expected.into() });
+    }
+}
+#[test]
 fn an_unproposable_part_renders_as_an_error_saying_no_proposal_could_be_accepted() {
     let part = core::CallPart::ProposalRefused(jig_domain_tasks::Problem {
         task: Some(1),

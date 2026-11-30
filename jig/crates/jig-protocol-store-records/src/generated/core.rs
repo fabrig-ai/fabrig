@@ -309,9 +309,16 @@ pub fn finding_to_record(value: &jig_domain_authority::Finding) -> crate::core_v
         jig_domain_authority::Finding::Oversized => crate::core_v6::Finding::Oversized,
         jig_domain_authority::Finding::UnknownProject => crate::core_v6::Finding::UnknownProject,
         jig_domain_authority::Finding::UnknownRole => crate::core_v6::Finding::UnknownRole,
-        jig_domain_authority::Finding::Authority { source: field_000000, lacks: field_000001 } => crate::core_v6::Finding::Authority(crate::core_v6::FindingAuthority {
+        jig_domain_authority::Finding::Authority { source: field_000000, lacks: field_000001, executor: field_000002 } => crate::core_v6::Finding::Authority(crate::core_v6::FindingAuthority {
             source: source_to_record(field_000000),
-            lacks: lacks_to_record(field_000001)
+            lacks: lacks_to_record(field_000001),
+            executor: match field_000002 {
+                Some(item) => {
+                    let converted = authority_executor_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         jig_domain_authority::Finding::Executor { source: field_000000, executor: field_000001 } => crate::core_v6::Finding::Executor(crate::core_v6::FindingExecutor {
             source: source_to_record(field_000000),
@@ -370,10 +377,17 @@ pub fn finding_to_domain(record: crate::core_v6::Finding) -> jig_domain_authorit
         crate::core_v6::Finding::UnknownProject => jig_domain_authority::Finding::UnknownProject,
         crate::core_v6::Finding::UnknownRole => jig_domain_authority::Finding::UnknownRole,
         crate::core_v6::Finding::Authority(held) => {
-            let crate::core_v6::FindingAuthority { source: field_000000, lacks: field_000001 } = held;
+            let crate::core_v6::FindingAuthority { source: field_000000, lacks: field_000001, executor: field_000002 } = held;
             jig_domain_authority::Finding::Authority {
                 source: source_to_domain(field_000000),
-                lacks: lacks_to_domain(field_000001)
+                lacks: lacks_to_domain(field_000001),
+                executor: match field_000002 {
+                    Some(item) => {
+                        let converted = authority_executor_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::core_v6::Finding::Executor(held) => {

@@ -913,6 +913,29 @@ fn a_denied_call_keeps_each_missing_executor() {
 }
 
 #[test]
+fn a_denied_call_keeps_the_executor_missing_from_a_ceiling() {
+    use jig_domain_authority::{Answer, Executor, Finding, Lacks, Source};
+    use jig_domain_core_vocabulary::CallPart;
+    let lacks = Lacks {
+        tools: true,
+        grants: false,
+        executors: true,
+        tasks: false,
+        depth: false,
+        spend: false,
+        deadline: false,
+        notes: false,
+        models: false,
+    };
+    let findings = Box::new([Finding::Authority {
+        source: Source::Deployment,
+        lacks,
+        executor: Some(Executor::Charter(19).contract()),
+    }]);
+    core_round_trip(fixtures::calls::call(CallPart::DelegationDenied { answer: Answer::Refuse, findings }));
+}
+
+#[test]
 fn a_denied_call_at_the_earlier_layout_reads_without_an_executor() {
     use jig_domain_authority::{Answer, Finding, Source};
     use jig_domain_core_vocabulary::CallPart;
@@ -922,7 +945,7 @@ fn a_denied_call_at_the_earlier_layout_reads_without_an_executor() {
     let current = jig_protocol_store_core::SCHEMA;
     let (before, added) = current.split_once("record Charter { charter: u32 }").unwrap();
     let (_, after) = added.split_once("\nrecord FindingTasks").unwrap();
-    let executor = "record FindingExecutor { source: Source }\nrecord FindingTasks";
+    let executor = "record FindingAuthority { source: Source lacks: Lacks }\nrecord FindingExecutor { source: Source }\nrecord FindingTasks";
     let mut older = skein_lib::Writer::new(before.len() + executor.len() + after.len());
     for piece in [before, executor, after] {
         older.put(piece.as_bytes()).unwrap();

@@ -15,6 +15,18 @@ use crate::{
 
 use crate::tests_fixtures::*;
 
+const NO_LACKS: crate::Lacks = crate::Lacks {
+    tools: false,
+    grants: false,
+    executors: false,
+    tasks: false,
+    depth: false,
+    spend: false,
+    deadline: false,
+    notes: false,
+    models: false,
+};
+
 // One deficit for each independent component compared by fits (domain/authority.md, 5).
 const FITTING_DEFICITS: [Lack; 9] = [
     Lack::Tools,
@@ -494,6 +506,77 @@ fn batch_cells_count_direct_creation_and_reserve_only_after_every_check_allows()
     ask.project = 99;
     let mut why = findings();
     assert_eq!(check_batch(&domain, &ask, &mut why).answer, Answer::Refuse);
+}
+
+#[test]
+fn a_ceiling_names_the_first_missing_executor_in_the_delegates_own_delegation() {
+    use crate::{Executor::Charter, Lacks};
+    let mut creator = authority();
+    creator.delegation.kinds = Box::new([Charter(1), Charter(4), Charter(19)]);
+    let mut one_missing = creator.clone();
+    one_missing.delegation.kinds = Box::new([Charter(1), Charter(4)]);
+    let mut two_missing = creator.clone();
+    two_missing.delegation.kinds = Box::new([Charter(1)]);
+    let mut tools_missing = creator.clone();
+    tools_missing.tools = Tools(0);
+    let mut narrowed_rules = domain_with(creator.clone(), creator.clone());
+    // Live project policy can outlast the deployment rules it was admitted under.
+    crate::step(&mut narrowed_rules, Event::Rules(Box::new(rules(one_missing.clone()))), &mut Queue::uncapped());
+    let executors = Lacks { executors: true, ..NO_LACKS };
+    let missing = Some(Charter(19).contract());
+    for (domain, delegation, source, lacks, executor) in [
+        (narrowed_rules, [Charter(4), Charter(19)], Source::Deployment, executors, missing),
+        (domain_with(creator.clone(), one_missing), [Charter(4), Charter(19)], Source::Project, executors, missing),
+        (domain_with(creator.clone(), two_missing), [Charter(19), Charter(4)], Source::Project, executors, missing),
+        (
+            domain_with(creator.clone(), tools_missing),
+            [Charter(4), Charter(19)],
+            Source::Project,
+            Lacks { tools: true, ..NO_LACKS },
+            None,
+        ),
+    ] {
+        let mut delegate = child(10);
+        delegate.authority.delegation.kinds = Box::new(delegation);
+        let ask = BatchAsk {
+            project: 1,
+            creator: creator.clone(),
+            numbers: numbers(100),
+            tasks_left: 10,
+            tasks: Box::new([delegate]),
+        };
+        let mut why = findings();
+        assert_eq!(check_batch(&domain, &ask, &mut why).answer, Answer::Refuse);
+        assert_eq!(why.pop(), Some(Finding::Authority { source, lacks, executor }));
+        assert!(why.is_empty());
+    }
+}
+
+#[test]
+fn a_role_names_the_missing_executor_for_a_batch_or_a_giving_request() {
+    use crate::{Executor::Charter, Lacks};
+    let mut ceiling = authority();
+    ceiling.delegation.kinds = Box::new([Charter(1), Charter(19)]);
+    let mut domain = domain_with(ceiling.clone(), ceiling.clone());
+    let mut policy = policy(ceiling);
+    policy.roles[0].authority.delegation.kinds = Box::new([Charter(1)]);
+    assert_eq!(apply(&mut domain, Event::Policy { project: 1, policy }), PolicyFact::Changed { project: 1 });
+    let mut delegate = child(10);
+    delegate.authority.delegation.kinds = Box::new([Charter(19)]);
+    for request in [PersonRequest::Allot(delegate.authority.clone()), PersonRequest::Create(Box::new([delegate]))] {
+        let ask = PersonAsk { project: 1, role: 7, pool: numbers(100), tasks_left: 10, request };
+        let mut why = findings();
+        assert_eq!(check_request(&domain, &ask, &mut why).answer, Answer::Propose);
+        assert_eq!(
+            why.pop(),
+            Some(Finding::Authority {
+                source: Source::Role,
+                lacks: Lacks { executors: true, ..NO_LACKS },
+                executor: Some(Charter(19).contract()),
+            })
+        );
+        assert!(why.is_empty());
+    }
 }
 
 #[test]

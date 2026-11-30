@@ -140,6 +140,8 @@ pub enum Finding {
         source: Source,
         /** Independent component deficits against that source. */
         lacks: Lacks,
+        /** The first missing delegated executor, when named by the check. */
+        executor: Option<AuthorityExecutor>,
     },
     /// A child executor or its closer is not permitted by this source.
     Executor {

@@ -3296,6 +3296,27 @@ fn a_delegate_denial_names_the_missing_executor_and_its_source() {
 }
 
 #[test]
+fn a_delegate_denial_names_the_executor_missing_from_its_own_delegation() {
+    use jig_domain_authority::{Answer, Executor, Finding, Source};
+    let charter = Some(Executor::Charter(19).contract());
+    for (source, executor, bits, expected) in [
+        (Source::Deployment, charter, 4, b"Authority refused: missing executor permission for charter 19 (rules.ceiling.delegation.kinds)".as_slice()),
+        (Source::Project, charter, 4, b"Authority refused: missing executor permission for charter 19 (project policy.ceiling.delegation.kinds)"),
+        (Source::Deployment, None, 4, b"Authority refused: missing executor permission (rules.ceiling.delegation.kinds)"),
+        (Source::Role, charter, 4, b"Authority refused: missing executor permission for charter 19 (project role authority.delegation.kinds)"),
+        (Source::Deployment, charter, 13, b"Authority refused: missing tool permission (rules.ceiling.tools), missing executor permission for charter 19 (rules.ceiling.delegation.kinds), missing task allowance (rules.ceiling.delegation.tasks)"),
+    ] {
+        let denied = engine::CallAnswer::DelegationDenied {
+            answer: Answer::Refuse,
+            findings: Box::new([Finding::Authority { source, lacks: authority_deficits(bits), executor }]),
+        };
+        let rendered = crate::answer_for_tool(&denied, b"delegate", 1024, crate::ForgeReadBounds::STOCK);
+        assert!(rendered.error());
+        assert_eq!(rendered.text(), expected);
+    }
+}
+
+#[test]
 fn a_denied_release_names_the_control_family_once() {
     use jig_domain_authority::{Answer, Finding};
     let denied = engine::CallAnswer::ToolDenied {
@@ -4068,7 +4089,11 @@ fn authority_findings_name_sources_and_dimensions() {
         for (index, (dimension, field)) in dimensions.iter().enumerate() {
             let value = engine::CallAnswer::DelegationDenied {
                 answer: Answer::Refuse,
-                findings: Box::new([Finding::Authority { source, lacks: authority_deficits(1 << index) }]),
+                findings: Box::new([Finding::Authority {
+                    source,
+                    lacks: authority_deficits(1 << index),
+                    executor: None,
+                }]),
             };
             let rendered = answer(&value);
             assert!(rendered.error());
@@ -4079,7 +4104,7 @@ fn authority_findings_name_sources_and_dimensions() {
         }
         let value = engine::CallAnswer::DelegationDenied {
             answer: Answer::Refuse,
-            findings: Box::new([Finding::Authority { source, lacks: authority_deficits(511) }]),
+            findings: Box::new([Finding::Authority { source, lacks: authority_deficits(511), executor: None }]),
         };
         let rendered = answer(&value);
         for (dimension, field) in dimensions {

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x5f, 0x64, 0x72, 0x36, 0xe2, 0xa7, 0x68, 0x29, 0xe5, 0xad, 0xd6, 0xab, 0x1b, 0x86, 0xb2, 0xd0, 0xd9, 0x2c, 0xfb,
-    0xb2, 0x28, 0xe4, 0x06, 0x92, 0x3f, 0x6c, 0xb1, 0x99, 0xd8, 0xd4, 0xb9, 0x88,
+    0xf5, 0xf8, 0x56, 0x5a, 0xb3, 0x72, 0x5d, 0x66, 0x0e, 0x23, 0xb5, 0x7a, 0xcf, 0x58, 0x62, 0x47, 0xd4, 0xfd, 0x94,
+    0xf7, 0xca, 0xb3, 0x48, 0xf6, 0x46, 0x78, 0x32, 0xd7, 0xda, 0x2a, 0xf8, 0x37,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -265,9 +265,6 @@ pub mod paths {
     pub const JUDGE_PARAMETERS: Path = Path::new("Judge.parameters");
     pub const JUDGE_TAIL: Path = Path::new("Judge (tail)");
     pub const ANSWER_TAG: Path = Path::new("Answer (tag)");
-    pub const FINDING_AUTHORITY_SOURCE: Path = Path::new("FindingAuthority.source");
-    pub const FINDING_AUTHORITY_LACKS: Path = Path::new("FindingAuthority.lacks");
-    pub const FINDING_AUTHORITY_TAIL: Path = Path::new("FindingAuthority (tail)");
     pub const CHARTER_CHARTER: Path = Path::new("Charter.charter");
     pub const CHARTER_TAIL: Path = Path::new("Charter (tail)");
     pub const CODE_CODE: Path = Path::new("Code.code");
@@ -277,6 +274,10 @@ pub mod paths {
     pub const AUTHORITY_JOB_KIND: Path = Path::new("AuthorityJob.kind");
     pub const AUTHORITY_JOB_TAIL: Path = Path::new("AuthorityJob (tail)");
     pub const AUTHORITY_EXECUTOR_TAG: Path = Path::new("AuthorityExecutor (tag)");
+    pub const FINDING_AUTHORITY_SOURCE: Path = Path::new("FindingAuthority.source");
+    pub const FINDING_AUTHORITY_LACKS: Path = Path::new("FindingAuthority.lacks");
+    pub const FINDING_AUTHORITY_EXECUTOR: Path = Path::new("FindingAuthority.executor");
+    pub const FINDING_AUTHORITY_TAIL: Path = Path::new("FindingAuthority (tail)");
     pub const FINDING_EXECUTOR_SOURCE: Path = Path::new("FindingExecutor.source");
     pub const FINDING_EXECUTOR_EXECUTOR: Path = Path::new("FindingExecutor.executor");
     pub const FINDING_EXECUTOR_TAIL: Path = Path::new("FindingExecutor (tail)");
@@ -1750,60 +1751,6 @@ impl Record for Answer {
     }
 }
 
-// Type: FindingAuthority.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct FindingAuthority {
-    pub source: Source,
-    pub lacks: Lacks,
-}
-
-// Record: FindingAuthority.
-impl FindingAuthority {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("Source"),
-        skein_codec::bounds::Node::Named("Lacks"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
-}
-
-impl Record for FindingAuthority {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_AUTHORITY_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAuthority")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAuthority")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.source, limits, out, paths::FINDING_AUTHORITY_SOURCE)?;
-        field::write(field::Nested, &self.lacks, limits, out, paths::FINDING_AUTHORITY_LACKS)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            source: field::read(field::Nested, limits, reader, paths::FINDING_AUTHORITY_SOURCE)?,
-            lacks: field::read(field::Nested, limits, reader, paths::FINDING_AUTHORITY_LACKS)?,
-        })
-    }
-}
-
 // Type: Charter.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Charter {
@@ -2066,6 +2013,65 @@ impl Record for AuthorityExecutor {
             3 => Ok(Self::Job(AuthorityJob::read(limits, reader)?)),
             4..=u8::MAX => Err(Problem { path: paths::AUTHORITY_EXECUTOR_TAG, reason: skein_codec::Reason::Tag }),
         }
+    }
+}
+
+// Type: FindingAuthority.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingAuthority {
+    pub source: Source,
+    pub lacks: Lacks,
+    pub executor: Option<AuthorityExecutor>,
+}
+
+// Record: FindingAuthority.
+impl FindingAuthority {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Source"),
+        skein_codec::bounds::Node::Named("Lacks"),
+        skein_codec::bounds::Node::Named("AuthorityExecutor"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for FindingAuthority {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_AUTHORITY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAuthority")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAuthority")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.source, limits, out, paths::FINDING_AUTHORITY_SOURCE)?;
+        field::write(field::Nested, &self.lacks, limits, out, paths::FINDING_AUTHORITY_LACKS)?;
+        field::write(field::Optional { item: field::Nested }, &self.executor, limits, out, paths::FINDING_AUTHORITY_EXECUTOR)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            source: field::read(field::Nested, limits, reader, paths::FINDING_AUTHORITY_SOURCE)?,
+            lacks: field::read(field::Nested, limits, reader, paths::FINDING_AUTHORITY_LACKS)?,
+            executor: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_AUTHORITY_EXECUTOR)?,
+        })
     }
 }
 
@@ -2588,7 +2594,7 @@ impl Finding {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 11;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for Finding {

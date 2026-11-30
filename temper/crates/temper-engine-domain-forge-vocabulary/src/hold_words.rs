@@ -31,25 +31,21 @@ pub fn findings(words: &mut List<u8>, findings: &[authority::Finding]) {
 fn finding(words: &mut List<u8>, value: &authority::Finding, role: Option<u32>) {
     let clause: &[u8] = match value {
         authority::Finding::Executor { source, executor: Some(executor) } => {
-            append_executor(words, *executor);
-            match source {
-                authority::Source::Task => b" is outside this task's own delegation, kept from when it was made; a restart on a build that brings it adds it once the project's policy holds it",
-                authority::Source::Role => {
-                    if let Some(role) = role {
-                        append(words, b" is outside role ");
-                        append(words, &decimal(u64::from(role)));
-                        b"'s delegation; the project's owners add it to the role"
-                    } else {
-                        b" is outside the project role's delegation; the project's owners add it to the role"
-                    }
-                }
-                authority::Source::Project => b" is outside the project's policy; its owners add it to the ceiling and the role",
-                authority::Source::Deployment => b" is outside the deployment's rules; an owner of the deployment adds it to the rules",
-            }
+            executor_refusal(words, *source, *executor, role);
+            return;
         }
         authority::Finding::Executor { executor: None, .. } => b"executor outside its delegation authority",
-        authority::Finding::Authority { lacks, .. } => {
-            authority_lacks(words, *lacks);
+        authority::Finding::Authority { source, lacks, executor } => {
+            let mut lacks = *lacks;
+            if lacks.executors
+                && let Some(executor) = executor
+            {
+                executor_refusal(words, *source, *executor, role);
+                lacks.executors = false;
+                authority_lacks(words, lacks, b"; lacks ");
+            } else {
+                authority_lacks(words, lacks, b"lacks ");
+            }
             return;
         }
         authority::Finding::Tasks { .. } => b"no remaining task authority",
@@ -79,7 +75,31 @@ fn finding(words: &mut List<u8>, value: &authority::Finding, role: Option<u32>) 
     append(words, clause);
 }
 
-fn authority_lacks(words: &mut List<u8>, lacks: authority::Lacks) {
+fn executor_refusal(
+    words: &mut List<u8>,
+    source: authority::Source,
+    executor: jig_domain_contract::ops::AuthorityExecutor,
+    role: Option<u32>,
+) {
+    append_executor(words, executor);
+    let clause: &[u8] = match source {
+        authority::Source::Task => b" is outside this task's own delegation, kept from when it was made; a restart on a build that brings it adds it once the project's policy holds it",
+        authority::Source::Role => {
+            if let Some(role) = role {
+                append(words, b" is outside role ");
+                append(words, &decimal(u64::from(role)));
+                b"'s delegation; the project's owners add it to the role"
+            } else {
+                b" is outside the project role's delegation; the project's owners add it to the role"
+            }
+        }
+        authority::Source::Project => b" is outside the project's policy; its owners add it to the ceiling and the role",
+        authority::Source::Deployment => b" is outside the deployment's rules; an owner of the deployment adds it to the rules",
+    };
+    append(words, clause);
+}
+
+fn authority_lacks(words: &mut List<u8>, lacks: authority::Lacks, prefix: &[u8]) {
     let mut first = true;
     for (missing, name) in [
         (lacks.tools, b"tool authority".as_slice()),
@@ -93,7 +113,7 @@ fn authority_lacks(words: &mut List<u8>, lacks: authority::Lacks) {
         (lacks.models, b"models"),
     ] {
         if missing {
-            append(words, if first { b"lacks " } else { b", " });
+            append(words, if first { prefix } else { b", " });
             append(words, name);
             first = false;
         }
@@ -257,6 +277,27 @@ mod tests {
             let finding = Finding::Executor { source, executor };
             findings_with_recovery(70, 8, &mut words, &[finding], Some(17));
             assert_eq!(words.as_slice().strip_suffix(TAIL), Some(expected));
+        }
+    }
+
+    #[test]
+    fn a_ceiling_hold_names_the_missing_executor_before_other_lacks() {
+        let charter = Some(Executor::Charter(19).contract());
+        for (source, executor, mixed, expected) in [
+            (Source::Project, charter, false, b"; charter 19 is outside the project's policy; its owners add it to the ceiling and the role".as_slice()),
+            (Source::Deployment, charter, false, b"; charter 19 is outside the deployment's rules; an owner of the deployment adds it to the rules"),
+            (Source::Role, charter, false, b"; charter 19 is outside the project role's delegation; the project's owners add it to the role"),
+            (Source::Deployment, charter, true, b"; charter 19 is outside the deployment's rules; an owner of the deployment adds it to the rules; lacks tool authority, task capacity"),
+            (Source::Deployment, None, false, b"; lacks executor authority"),
+            (Source::Deployment, None, true, b"; lacks tool authority, executor authority, task capacity"),
+        ] {
+            let lacks = authority::Lacks {
+                tools: mixed, grants: false, executors: true, tasks: mixed, depth: false,
+                spend: false, deadline: false, notes: false, models: false,
+            };
+            let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
+            findings(&mut words, &[Finding::Authority { source, lacks, executor }]);
+            assert_eq!(words.as_slice(), expected);
         }
     }
 

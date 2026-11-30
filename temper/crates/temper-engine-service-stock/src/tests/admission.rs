@@ -88,7 +88,7 @@ fn funding_only(findings: &Queue<authority::Finding>) -> bool {
     let mut found = false;
     for finding in findings {
         match *finding {
-            authority::Finding::Authority { source: authority::Source::Role, mut lacks } => {
+            authority::Finding::Authority { source: authority::Source::Role, mut lacks, .. } => {
                 if !lacks.spend {
                     return false;
                 }

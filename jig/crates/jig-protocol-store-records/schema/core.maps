@@ -56,12 +56,12 @@ enum Source = a::Source
 record Lacks = a::Lacks
 record Judge = a::Judge
 enum Answer = a::Answer
-record FindingAuthority
 record Charter stands for charter
 record Code stands for code
 record Role stands for role
 record AuthorityJob stands for kind
 enum AuthorityExecutor = o::AuthorityExecutor { charter tuple, procedure tuple, role tuple, job tuple }
+record FindingAuthority
 record FindingExecutor
 record FindingTasks
 record FindingSpend
