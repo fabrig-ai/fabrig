@@ -232,7 +232,8 @@ fn party_refused(why: jig_domain_people::Refusal) -> FindingRefusal {
         | Refusal::QuestionAnswered { .. }
         | Refusal::Concluded { .. }
         | Refusal::KeyConflict
-        | Refusal::LiveTasks { .. } => unreachable!("making a person task in a project"),
+        | Refusal::LiveTasks { .. }
+        | Refusal::NotAPerson { .. } => unreachable!("making a person task in a project"),
     };
     FindingRefusal::Words(skein_lib::bytes::concat(&[b"Refused: ", why]))
 }

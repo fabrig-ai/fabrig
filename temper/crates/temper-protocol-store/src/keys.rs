@@ -64,6 +64,7 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (PENDING_OFFER_DOCUMENTS, "temper.pending-offer-documents"),
         (ESCALATION, "temper.escalations"),
         (REPOSITORY_REVISION, "temper.repository-revision"),
+        (PERSON_LINK, "temper.person-links"),
         (127, "temper.history-project"),
         (128, "temper.landing-history"),
         (129, "temper.history-change"),
@@ -139,6 +140,7 @@ pub const PENDING_OFFER_DOCUMENTS: u8 = 58;
 pub const ESCALATION: u8 = 59;
 /// A writable repository's own revision (temper/docs/design/protocol/store.md, 2).
 pub const REPOSITORY_REVISION: u8 = 60;
+pub const PERSON_LINK: u8 = 61;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
 pub const HISTORY_EVENT: u8 = 128;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
@@ -287,6 +289,12 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         }
         forge::Key::RedNumber => {
             writer.tag(RED_NUMBER);
+        }
+        forge::Key::PersonLink { forge, person } => {
+            if *person == 0 {
+                return None;
+            }
+            writer.tag(PERSON_LINK).u64(u64::from(*forge)).u64(*person);
         }
         forge::Key::ForgeNumber => {
             writer.tag(FORGE_NUMBER);
@@ -499,6 +507,14 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
         },
         FORGE => forge::Key::Forge(u16::try_from(reader.u64()?).ok()?),
         FORGE_NUMBER => forge::Key::ForgeNumber,
+        PERSON_LINK => {
+            let forge = u16::try_from(reader.u64()?).ok()?;
+            let person = reader.u64()?;
+            if person == 0 {
+                return None;
+            }
+            forge::Key::PersonLink { forge, person }
+        }
         PLAYGROUND => forge::Key::Playground,
         0 => forge::Key::Call(forge::NamedCall {
             task: reader.u64()?,

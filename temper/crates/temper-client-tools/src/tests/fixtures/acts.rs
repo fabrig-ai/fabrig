@@ -7,14 +7,7 @@ pub(crate) const STOP_CALL: &[&str] = &["task", "stop", "41", "Parking", "the ta
 /// Kept operations from another party must stay parked while this party is live.
 pub(crate) const OTHER_PARTY: u64 = PARTY + 1;
 pub(crate) fn offered(acts: &[c::ActKind]) -> c::Task {
-    let mut task = goal(TASK, waiting_on_me());
-    task.acts = List::with_capacity(u32::try_from(acts.len()).expect("fixture offers fit"));
-    for act in acts {
-        task.acts
-            .push(c::Offered { act: *act, admission: c::Admission::Allowed, effect: None })
-            .expect("fixture offers");
-    }
-    task
+    documents::offered(goal(TASK, waiting_on_me()), acts)
 }
 pub(crate) fn message() -> (Harness, u32) {
     let mut root = signed_in(PARTY);
@@ -63,24 +56,16 @@ impl Harness {
 pub(crate) const LATER: u64 = 90_000_000_000;
 /// A second seed must differ for a drawn envelope key to differ.
 pub(crate) const OTHER_SEED: u64 = SEED + 1;
-/// One template and one charter suffice to authorize a chat.
-const CHAT_ENTRIES: u32 = 1;
-/// The ordinary bound is exercised exactly and one unit above it.
-pub(crate) const CHAT_BUDGET: u64 = 100;
-/// The hard ceiling remains above the ordinary bound so a proposal fits between.
-pub(crate) const CHAT_CEILING: u64 = 500;
+pub(crate) use temper_fixtures::tool_documents::CHAT_BUDGET;
+pub(crate) use temper_fixtures::tool_documents::CHAT_CEILING;
 /// One unit above a bound is its first excluded amount.
 pub(crate) const OVER_BOUND: u64 = 1;
-/// A nonzero span must survive both clock changes unchanged.
-pub(crate) const CHAT_SPAN: skein_lib::Duration = skein_lib::Duration::from_secs(60);
+pub(crate) use temper_fixtures::tool_documents::CHAT_SPAN;
 /// A different valid revision makes escalation arguments observable.
 pub(crate) const HOLD: u64 = 2;
-/// One proposal number is shared by both typed proposer fixtures.
-pub(crate) const PROPOSAL: u64 = 17;
-/// A fixed winner's wall prints 14:02 in UTC.
-pub(crate) const DECIDED_AT: Wall = Wall::from_nanos(50_520_000_000_000);
-/// The proposed recipient differs from both signed-in fixture parties.
-pub(crate) const RECIPIENT: u64 = 91;
+pub(crate) use temper_fixtures::tool_documents::DECIDED_AT;
+pub(crate) use temper_fixtures::tool_documents::PROPOSAL;
+pub(crate) use temper_fixtures::tool_documents::RECIPIENT;
 /// Shared keyed create form, with a project whose name is supplied in me.
 pub(crate) const CREATE_CHAT_CALL: &[&str] =
     &["chat", "start", "--template", "chat", "hello", "--project", "shop", "--key", "start-chat"];
@@ -124,52 +109,7 @@ pub(crate) const ACT_CALLS: &[&[&str]] = &[
     MEASURE_CALL,
 ];
 pub(crate) fn chat_me(budget: u64) -> c::Me {
-    let mut me = me(PARTY);
-    let mut authority = goal(TASK, waiting_on_me()).authority;
-    authority.cut = false;
-    authority.authority.delegation.depth = CHAT_ENTRIES;
-    let mut charters = List::with_capacity(CHAT_ENTRIES);
-    charters.push(1).expect("one charter");
-    let project = me.projects.get_mut(0).expect("one project");
-    project.creating = Some(c::Creating {
-        within: c::CreateBounds {
-            authority: Box::new(authority),
-            pool_left: CHAT_CEILING,
-            charters,
-            procedures: List::with_capacity(EMPTY),
-            latest: None,
-            budget: CHAT_BUDGET,
-            maximum_budget: CHAT_CEILING,
-            maximum_deadline: None,
-        },
-        beyond: c::Beyond::Proposed { to: c::Recipient::Party(RECIPIENT) },
-    });
-    project.templates = List::with_capacity(CHAT_ENTRIES);
-    project
-        .templates
-        .push(c::Template {
-            name: Some(b"chat".as_slice().into()),
-            resources: List::with_capacity(0),
-            number: jig_client::shapes::CHAT,
-            shown: document_text(b"chat"),
-            executor: c::TemplateExecutor::Charter(1),
-            contract: c::TaskContractDocument::Report { words: crate::limits::TEXT },
-            shallower: CHAT_ENTRIES,
-            budget: c::TemplateBudget::Amount(budget),
-            deadline: c::TemplateDeadline::Span(CHAT_SPAN),
-            tracked: None,
-            flags: c::TaskFlags {
-                ended_by: jig_client::contract::EndedBy::Result,
-                conversation: true,
-                listed: false,
-                retention: c::Retention::Kept,
-            },
-            label: jig_client::shapes::CHAT,
-            grace: Some(CHAT_SPAN),
-            llm: None,
-        })
-        .expect("one template");
-    me
+    documents::chat_me(budget, goal(TASK, waiting_on_me()).authority, LONG_WORDS, crate::limits::TEXT)
 }
 pub(crate) fn chat_root(budget: u64, seed: u64) -> Harness {
     let mut root = started_with(List::with_capacity(EMPTY), seed, false);
@@ -177,17 +117,7 @@ pub(crate) fn chat_root(budget: u64, seed: u64) -> Harness {
     root
 }
 pub(crate) fn proposal(proposer: c::Proposer, acts: &[c::ActKind]) -> c::ReadValue {
-    c::ReadValue::Proposal(Box::new(c::Proposal {
-        projects: List::with_capacity(0),
-        key: c::ProposalKey { proposer, number: PROPOSAL },
-        project: PROJECT,
-        reason: document_text(b"more time"),
-        action: c::ProposalAction::Batch(List::with_capacity(EMPTY)),
-        as_holder: true,
-        waiting: c::ProposalWaiting { holder: c::HistoryHolder::Person(PARTY), since: Wall::EPOCH },
-        funding: List::with_capacity(EMPTY),
-        acts: offered(acts).acts,
-    }))
+    documents::proposal(proposer, offered(acts).acts, LONG_WORDS)
 }
 pub(crate) fn act_document(call: &crate::jig::call::Call) -> c::ReadResult {
     if call.tool == crate::jig::rows::TAKE_AT

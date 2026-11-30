@@ -113,6 +113,9 @@ pub fn answer(record: &jig_client::Family, limits: &w::Limits, link: &link::Limi
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_) => return None,
     })
@@ -207,6 +210,9 @@ pub fn set_up_answer(record: &jig_client::Family, limits: &w::Limits) -> Option<
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_) => return None,
     })

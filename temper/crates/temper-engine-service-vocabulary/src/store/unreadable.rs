@@ -38,6 +38,7 @@ impl UnreadableRow {
             23 => "Landing",
             24 => "Receipt",
             keys::FORGE => "Forge",
+            keys::PERSON_LINK => "PersonLink",
             keys::FORGE_NUMBER => "ForgeNumber",
             keys::PLAYGROUND => "Playground",
             keys::TIER => "Tier",

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x03, 0x8e, 0x3f, 0x6f, 0xe3, 0x0d, 0xce, 0xb2, 0x30, 0xf6, 0x9d, 0x1e, 0x35, 0x65, 0x44, 0x30, 0x53, 0xd5, 0x42,
-    0xcd, 0x04, 0x52, 0x07, 0x32, 0x36, 0xee, 0x04, 0xc9, 0x49, 0x82, 0xb1, 0xbe,
+    0x03, 0xd6, 0x2c, 0xaa, 0xba, 0xae, 0xef, 0xb1, 0x67, 0xe1, 0xe5, 0x32, 0xdc, 0x05, 0x2c, 0x5b, 0xcc, 0xa0, 0xa8,
+    0x2c, 0x64, 0x0a, 0x48, 0x78, 0x13, 0x0f, 0xd3, 0x7a, 0xe0, 0xd8, 0x69, 0x00,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -36,6 +36,8 @@ pub struct Limits {
     pub first_ask_repository: u32,
     pub first_ask_label: u32,
     pub install_back_some: u32,
+    pub link_client_client_some: u32,
+    pub link_account_code_some: u32,
     pub trial_row_run_wait_some: u32,
     pub trials_rows: u32,
     pub approval_set_name: u32,
@@ -342,6 +344,8 @@ pub struct Limits {
     pub adopted_landing: u32,
     pub core_refused_refusal: u32,
     pub link_address: u32,
+    pub linked_login: u32,
+    pub linked_host: u32,
     pub reached_name: u32,
     pub page_rows: u32,
     pub checkpointed_name: u32,
@@ -443,6 +447,8 @@ pub const CEILINGS: Limits = Limits {
     first_ask_repository: 1_024,
     first_ask_label: 64,
     install_back_some: 512,
+    link_client_client_some: 2_048,
+    link_account_code_some: 255,
     trial_row_run_wait_some: 1_024,
     trials_rows: 64,
     approval_set_name: 40,
@@ -749,6 +755,8 @@ pub const CEILINGS: Limits = Limits {
     adopted_landing: 1_024,
     core_refused_refusal: 16_777_209,
     link_address: 2_048,
+    linked_login: 255,
+    linked_host: 2_048,
     reached_name: 1_024,
     page_rows: 100,
     checkpointed_name: 37,
@@ -850,6 +858,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "first_ask_repository",
     "first_ask_label",
     "install_back_some",
+    "link_client_client_some",
+    "link_account_code_some",
     "trial_row_run_wait_some",
     "trials_rows",
     "approval_set_name",
@@ -1156,6 +1166,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "adopted_landing",
     "core_refused_refusal",
     "link_address",
+    "linked_login",
+    "linked_host",
     "reached_name",
     "page_rows",
     "checkpointed_name",
@@ -1261,6 +1273,8 @@ impl Limits {
             self.first_ask_repository,
             self.first_ask_label,
             self.install_back_some,
+            self.link_client_client_some,
+            self.link_account_code_some,
             self.trial_row_run_wait_some,
             self.trials_rows,
             self.approval_set_name,
@@ -1567,6 +1581,8 @@ impl Limits {
             self.adopted_landing,
             self.core_refused_refusal,
             self.link_address,
+            self.linked_login,
+            self.linked_host,
             self.reached_name,
             self.page_rows,
             self.checkpointed_name,
@@ -1673,6 +1689,8 @@ impl Limits {
             first_ask_repository: self.first_ask_repository.min(most),
             first_ask_label: self.first_ask_label.min(most),
             install_back_some: self.install_back_some.min(most),
+            link_client_client_some: self.link_client_client_some.min(most),
+            link_account_code_some: self.link_account_code_some.min(most),
             trial_row_run_wait_some: self.trial_row_run_wait_some.min(most),
             trials_rows: self.trials_rows.min(most),
             approval_set_name: self.approval_set_name.min(most),
@@ -1979,6 +1997,8 @@ impl Limits {
             adopted_landing: self.adopted_landing.min(most),
             core_refused_refusal: self.core_refused_refusal.min(most),
             link_address: self.link_address.min(most),
+            linked_login: self.linked_login.min(most),
+            linked_host: self.linked_host.min(most),
             reached_name: self.reached_name.min(most),
             page_rows: self.page_rows.min(most),
             checkpointed_name: self.checkpointed_name.min(most),
@@ -2082,6 +2102,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FIRST_ASK_REPOSITORY,
     paths::FIRST_ASK_LABEL,
     paths::INSTALL_BACK,
+    paths::LINK_CLIENT_CLIENT,
+    paths::LINK_ACCOUNT_CODE,
     paths::TRIAL_ROW_RUN_WAIT,
     paths::TRIALS_ROWS,
     paths::APPROVAL_SET_NAME,
@@ -2388,6 +2410,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::ADOPTED_LANDING,
     paths::CORE_REFUSED_REFUSAL,
     paths::LINK_ADDRESS,
+    paths::LINKED_LOGIN,
+    paths::LINKED_HOST,
     paths::REACHED_NAME,
     paths::PAGE_ROWS,
     paths::CHECKPOINTED_NAME,
@@ -2538,6 +2562,12 @@ pub mod paths {
     pub const INSTALL_FORGE: Path = Path::new("Install.forge");
     pub const INSTALL_BACK: Path = Path::new("Install.back");
     pub const INSTALL_TAIL: Path = Path::new("Install (tail)");
+    pub const LINK_CLIENT_FORGE: Path = Path::new("LinkClient.forge");
+    pub const LINK_CLIENT_CLIENT: Path = Path::new("LinkClient.client");
+    pub const LINK_CLIENT_TAIL: Path = Path::new("LinkClient (tail)");
+    pub const LINK_ACCOUNT_FORGE: Path = Path::new("LinkAccount.forge");
+    pub const LINK_ACCOUNT_CODE: Path = Path::new("LinkAccount.code");
+    pub const LINK_ACCOUNT_TAIL: Path = Path::new("LinkAccount (tail)");
     pub const REACHABLE_FORGE: Path = Path::new("Reachable.forge");
     pub const REACHABLE_INSTALLATION: Path = Path::new("Reachable.installation");
     pub const REACHABLE_PAGE: Path = Path::new("Reachable.page");
@@ -4092,6 +4122,16 @@ pub mod paths {
     pub const CONNECT_REFUSED_TAIL: Path = Path::new("ConnectRefused (tail)");
     pub const LINK_ADDRESS: Path = Path::new("Link.address");
     pub const LINK_TAIL: Path = Path::new("Link (tail)");
+    pub const LINKED_FORGE: Path = Path::new("Linked.forge");
+    pub const LINKED_USER: Path = Path::new("Linked.user");
+    pub const LINKED_LOGIN: Path = Path::new("Linked.login");
+    pub const LINKED_HOST: Path = Path::new("Linked.host");
+    pub const LINKED_WAS: Path = Path::new("Linked.was");
+    pub const LINKED_FROM: Path = Path::new("Linked.from");
+    pub const LINKED_TAIL: Path = Path::new("Linked (tail)");
+    pub const LINK_REFUSAL_TAG: Path = Path::new("LinkRefusal (tag)");
+    pub const LINK_REFUSED_WHY: Path = Path::new("LinkRefused.why");
+    pub const LINK_REFUSED_TAIL: Path = Path::new("LinkRefused (tail)");
     pub const REACHED_ID: Path = Path::new("Reached.id");
     pub const REACHED_OWNER: Path = Path::new("Reached.owner");
     pub const REACHED_NAME: Path = Path::new("Reached.name");
@@ -5556,6 +5596,116 @@ impl Record for Install {
         Ok(Self {
             forge: field::read(field::U16, limits, reader, paths::INSTALL_FORGE)?,
             back: field::read(field::Optional { item: field::Bytes { limit: limits.install_back_some.min(CEILINGS.install_back_some) } }, limits, reader, paths::INSTALL_BACK)?,
+        })
+    }
+}
+
+// Type: LinkClient.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LinkClient {
+    pub forge: u16,
+    pub client: Option<Box<[u8]>>,
+}
+
+// Record: LinkClient.
+impl LinkClient {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, link_client_client_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 7;
+}
+
+impl Record for LinkClient {
+    type Limits = Limits;
+    const TAIL: Path = paths::LINK_CLIENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkClient")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkClient")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.forge, limits, out, paths::LINK_CLIENT_FORGE)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.link_client_client_some.min(CEILINGS.link_client_client_some) } }, &self.client, limits, out, paths::LINK_CLIENT_CLIENT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            forge: field::read(field::U16, limits, reader, paths::LINK_CLIENT_FORGE)?,
+            client: field::read(field::Optional { item: field::Bytes { limit: limits.link_client_client_some.min(CEILINGS.link_client_client_some) } }, limits, reader, paths::LINK_CLIENT_CLIENT)?,
+        })
+    }
+}
+
+// Type: LinkAccount.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LinkAccount {
+    pub forge: u16,
+    pub code: Option<Box<[u8]>>,
+}
+
+// Record: LinkAccount.
+impl LinkAccount {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, link_account_code_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 7;
+}
+
+impl Record for LinkAccount {
+    type Limits = Limits;
+    const TAIL: Path = paths::LINK_ACCOUNT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkAccount")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkAccount")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.forge, limits, out, paths::LINK_ACCOUNT_FORGE)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.link_account_code_some.min(CEILINGS.link_account_code_some) } }, &self.code, limits, out, paths::LINK_ACCOUNT_CODE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            forge: field::read(field::U16, limits, reader, paths::LINK_ACCOUNT_FORGE)?,
+            code: field::read(field::Optional { item: field::Bytes { limit: limits.link_account_code_some.min(CEILINGS.link_account_code_some) } }, limits, reader, paths::LINK_ACCOUNT_CODE)?,
         })
     }
 }
@@ -14787,6 +14937,8 @@ pub enum Request {
     StartWork(StartWork),
     MoveWork(MoveWork),
     AcceptOffer(AcceptOffer),
+    LinkClient(LinkClient),
+    LinkAccount(LinkAccount),
 }
 
 // Record: Request.
@@ -14822,7 +14974,9 @@ impl Request {
         skein_codec::bounds::Node::Named("StartWork"),
         skein_codec::bounds::Node::Named("MoveWork"),
         skein_codec::bounds::Node::Named("AcceptOffer"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] },
+        skein_codec::bounds::Node::Named("LinkClient"),
+        skein_codec::bounds::Node::Named("LinkAccount"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -14882,6 +15036,8 @@ impl Record for Request {
             Self::StartWork(value) => { field::put(out, &[27], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::MoveWork(value) => { field::put(out, &[28], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::AcceptOffer(value) => { field::put(out, &[29], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::LinkClient(value) => { field::put(out, &[30], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::LinkAccount(value) => { field::put(out, &[31], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -14918,7 +15074,9 @@ impl Record for Request {
             27 => Ok(Self::StartWork(StartWork::read(limits, reader)?)),
             28 => Ok(Self::MoveWork(MoveWork::read(limits, reader)?)),
             29 => Ok(Self::AcceptOffer(AcceptOffer::read(limits, reader)?)),
-            30..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            30 => Ok(Self::LinkClient(LinkClient::read(limits, reader)?)),
+            31 => Ok(Self::LinkAccount(LinkAccount::read(limits, reader)?)),
+            32..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -35193,6 +35351,213 @@ impl Record for Link {
     }
 }
 
+// Type: Linked.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Linked {
+    pub forge: u16,
+    pub user: u64,
+    pub login: Box<[u8]>,
+    pub host: Box<[u8]>,
+    pub was: Option<u64>,
+    pub from: Option<u64>,
+}
+
+// Record: Linked.
+impl Linked {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, linked_login) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, linked_host) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 36;
+}
+
+impl Record for Linked {
+    type Limits = Limits;
+    const TAIL: Path = paths::LINKED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Linked")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Linked")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.forge, limits, out, paths::LINKED_FORGE)?;
+        field::write(field::U64, &self.user, limits, out, paths::LINKED_USER)?;
+        field::write(field::Bytes { limit: limits.linked_login.min(CEILINGS.linked_login) }, &self.login, limits, out, paths::LINKED_LOGIN)?;
+        field::write(field::Bytes { limit: limits.linked_host.min(CEILINGS.linked_host) }, &self.host, limits, out, paths::LINKED_HOST)?;
+        field::write(field::Optional { item: field::U64 }, &self.was, limits, out, paths::LINKED_WAS)?;
+        field::write(field::Optional { item: field::U64 }, &self.from, limits, out, paths::LINKED_FROM)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            forge: field::read(field::U16, limits, reader, paths::LINKED_FORGE)?,
+            user: field::read(field::U64, limits, reader, paths::LINKED_USER)?,
+            login: field::read(field::Bytes { limit: limits.linked_login.min(CEILINGS.linked_login) }, limits, reader, paths::LINKED_LOGIN)?,
+            host: field::read(field::Bytes { limit: limits.linked_host.min(CEILINGS.linked_host) }, limits, reader, paths::LINKED_HOST)?,
+            was: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LINKED_WAS)?,
+            from: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LINKED_FROM)?,
+        })
+    }
+}
+
+// Type: LinkRefusal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LinkRefusal {
+    NotAPerson,
+    NotOffered,
+    InvalidClient,
+    NoClient,
+    NoWeb,
+    Busy,
+    UnknownCode,
+    Writer,
+    Full,
+}
+
+// Record: LinkRefusal.
+impl LinkRefusal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for LinkRefusal {
+    type Limits = Limits;
+    const TAIL: Path = paths::LINK_REFUSAL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkRefusal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkRefusal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::NotAPerson => field::put(out, &[0], paths::LINK_REFUSAL_TAG),
+            Self::NotOffered => field::put(out, &[1], paths::LINK_REFUSAL_TAG),
+            Self::InvalidClient => field::put(out, &[2], paths::LINK_REFUSAL_TAG),
+            Self::NoClient => field::put(out, &[3], paths::LINK_REFUSAL_TAG),
+            Self::NoWeb => field::put(out, &[4], paths::LINK_REFUSAL_TAG),
+            Self::Busy => field::put(out, &[5], paths::LINK_REFUSAL_TAG),
+            Self::UnknownCode => field::put(out, &[6], paths::LINK_REFUSAL_TAG),
+            Self::Writer => field::put(out, &[7], paths::LINK_REFUSAL_TAG),
+            Self::Full => field::put(out, &[8], paths::LINK_REFUSAL_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::LINK_REFUSAL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::NotAPerson),
+            1 => Ok(Self::NotOffered),
+            2 => Ok(Self::InvalidClient),
+            3 => Ok(Self::NoClient),
+            4 => Ok(Self::NoWeb),
+            5 => Ok(Self::Busy),
+            6 => Ok(Self::UnknownCode),
+            7 => Ok(Self::Writer),
+            8 => Ok(Self::Full),
+            9..=u8::MAX => Err(Problem { path: paths::LINK_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: LinkRefused.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LinkRefused {
+    pub why: LinkRefusal,
+}
+
+// Record: LinkRefused.
+impl LinkRefused {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("LinkRefusal"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for LinkRefused {
+    type Limits = Limits;
+    const TAIL: Path = paths::LINK_REFUSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkRefused")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LinkRefused")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.why, limits, out, paths::LINK_REFUSED_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            why: field::read(field::Nested, limits, reader, paths::LINK_REFUSED_WHY)?,
+        })
+    }
+}
+
 // Type: Reached.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Reached {
@@ -36012,6 +36377,9 @@ pub enum Outcome {
     WorkMoved(WorkMoved),
     OfferLanding(OfferLanding),
     LandRefused(LandRefused),
+    LinkClientKept,
+    Linked(Linked),
+    LinkRefused(LinkRefused),
 }
 
 // Record: Outcome.
@@ -36065,7 +36433,10 @@ impl Outcome {
         skein_codec::bounds::Node::Named("WorkMoved"),
         skein_codec::bounds::Node::Named("OfferLanding"),
         skein_codec::bounds::Node::Named("LandRefused"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("Linked"),
+        skein_codec::bounds::Node::Named("LinkRefused"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -36143,6 +36514,9 @@ impl Record for Outcome {
             Self::WorkMoved(value) => { field::put(out, &[45], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::OfferLanding(value) => { field::put(out, &[46], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::LandRefused(value) => { field::put(out, &[47], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::LinkClientKept => field::put(out, &[48], paths::OUTCOME_TAG),
+            Self::Linked(value) => { field::put(out, &[49], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::LinkRefused(value) => { field::put(out, &[50], paths::OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -36197,7 +36571,10 @@ impl Record for Outcome {
             45 => Ok(Self::WorkMoved(WorkMoved::read(limits, reader)?)),
             46 => Ok(Self::OfferLanding(OfferLanding::read(limits, reader)?)),
             47 => Ok(Self::LandRefused(LandRefused::read(limits, reader)?)),
-            48..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            48 => Ok(Self::LinkClientKept),
+            49 => Ok(Self::Linked(Linked::read(limits, reader)?)),
+            50 => Ok(Self::LinkRefused(LinkRefused::read(limits, reader)?)),
+            51..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -41097,6 +41474,11 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LimitsAnswer", nodes: LimitsAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "LimitsRead", nodes: LimitsRead::SHAPE },
     skein_codec::bounds::Declaration { name: "Link", nodes: Link::SHAPE },
+    skein_codec::bounds::Declaration { name: "LinkAccount", nodes: LinkAccount::SHAPE },
+    skein_codec::bounds::Declaration { name: "LinkClient", nodes: LinkClient::SHAPE },
+    skein_codec::bounds::Declaration { name: "LinkRefusal", nodes: LinkRefusal::SHAPE },
+    skein_codec::bounds::Declaration { name: "LinkRefused", nodes: LinkRefused::SHAPE },
+    skein_codec::bounds::Declaration { name: "Linked", nodes: Linked::SHAPE },
     skein_codec::bounds::Declaration { name: "LinkedDocument", nodes: LinkedDocument::SHAPE },
     skein_codec::bounds::Declaration { name: "Looked", nodes: Looked::SHAPE },
     skein_codec::bounds::Declaration { name: "Made", nodes: Made::SHAPE },
@@ -41359,6 +41741,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.first_ask_repository,
     CEILINGS.first_ask_label,
     CEILINGS.install_back_some,
+    CEILINGS.link_client_client_some,
+    CEILINGS.link_account_code_some,
     CEILINGS.trial_row_run_wait_some,
     CEILINGS.trials_rows,
     CEILINGS.approval_set_name,
@@ -41665,6 +42049,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.adopted_landing,
     CEILINGS.core_refused_refusal,
     CEILINGS.link_address,
+    CEILINGS.linked_login,
+    CEILINGS.linked_host,
     CEILINGS.reached_name,
     CEILINGS.page_rows,
     CEILINGS.checkpointed_name,

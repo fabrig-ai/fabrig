@@ -302,6 +302,9 @@ fn end_answer(outcome: &jig_client::Outcome, limits: Limits) -> Option<EndAnswer
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::RemoveRefused(_) => None,
     }
@@ -389,6 +392,9 @@ pub fn answer(value: &jig_client::Answered, limits: &Limits) -> Option<StartAnsw
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::Connecting

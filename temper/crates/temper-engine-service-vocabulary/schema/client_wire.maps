@@ -404,6 +404,7 @@ record Adopted by hand
 record CoreRefused by hand
 enum ForgeReason by hand
 enum ForgeRefusal = f::ForgeRefusal
+enum LinkRefusal = f::LinkRefusal
 record Reached by hand
 record Page = f::Page { rows slice }
 enum MakeRefusal = f::MakeRefusal

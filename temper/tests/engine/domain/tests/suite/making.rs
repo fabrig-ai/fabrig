@@ -38,6 +38,7 @@ fn driver_with_requests(granted: bool, requests: u32) -> Driver {
                 row: Box::new(forge::Stored::Forge(forge::ForgeRecord {
                     person: None,
                     git_program: None,
+                    link_client: None,
                     number: 1,
                     kind: forge::Kind::Forgejo,
                     mode: forge::Mode::Owned,

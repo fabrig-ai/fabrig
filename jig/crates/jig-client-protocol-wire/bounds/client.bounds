@@ -804,6 +804,7 @@ RefusalLiveTasks: ceilings encoded=264 decoded=256; at_most(3) encoded=32 decode
 RefusalLlm: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 RefusalMalformed: ceilings encoded=38 decoded=0; at_most(3) encoded=38 decoded=0
 RefusalMoved: ceilings encoded=16777231 decoded=16777216; at_most(3) encoded=21 decoded=3
+RefusalNotAPerson: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RefusalNotRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RefusalQuestionAnswered: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 RefusalRecipe: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3

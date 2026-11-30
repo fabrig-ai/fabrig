@@ -941,8 +941,7 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
     true
 }
 
-/// Judge settings at their entrances, not at acceptance of stored proposals
-/// (temper/docs/design/domain/agent/room.md, 4.1).
+/// Screen application-specific values before asking the core.
 fn party_act(
     domain: &mut Domain,
     mut act: Box<Act>,
@@ -950,7 +949,63 @@ fn party_act(
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
-    let refusal = match &carrying {
+    let refusal = if let Some(why) = roster_refusal(domain, &act) {
+        Some(why)
+    } else {
+        settings_carrying_refusal(domain, carrying.as_ref(), kinds)
+    };
+    if let Some(why) = refusal {
+        let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
+        let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
+            to: reply,
+            reply: people::Reply::Refused(why),
+        }));
+        assert!(now(domain, request), "party refusal door reserved");
+        return;
+    }
+    // Only a standalone message was redirected; a question answer or compound keeps its task.
+    if !act.compound
+        && let Some(Op::Message { task, kind: MessageKind::Words, .. }) = act.ops.get_mut(0)
+        && let Some(producer) = party_words_producer(domain, *task)
+    {
+        *task = producer;
+    }
+    domain.work.push(Work::Engine(core::Event::Party(party::In::Act { act, carrying, models })));
+}
+
+/// New and changed holdings must be people (temper/docs/design/domain/forge/adoption.md, 3).
+fn roster_refusal(domain: &Domain, act: &Act) -> Option<people::Refusal> {
+    let requests::ApplicationScope::Project(project) = act.scope else { return None };
+    let people = &domain.engine.core().people;
+    for op in &act.ops {
+        let Op::SetRoles { holdings } = op else { continue };
+        for holding in holdings {
+            let party = holding.person;
+            if people.role(party, project) == Some(holding.role) {
+                continue;
+            }
+            if people.kind(party) == Some(people::Kind::Service) {
+                return Some(people::Refusal::NotAPerson { party });
+            }
+            if let Some(identity) = people.identity(party)
+                && let Some((forge, user)) = forge::key_user(&identity.key)
+                && domain.forge.is_writer(forge, user)
+            {
+                return Some(people::Refusal::NotAPerson { party });
+            }
+        }
+    }
+    None
+}
+
+/// Judge settings at their entrances, not at acceptance of stored proposals
+/// (temper/docs/design/domain/agent/room.md, 4.1).
+fn settings_carrying_refusal(
+    domain: &mut Domain,
+    carrying: Option<&core::Carrying>,
+    kinds: Box<[crate::KindValue]>,
+) -> Option<people::Refusal> {
+    match carrying {
         Some(core::Carrying::Settings(change)) => {
             let refusal = settings_refusal(domain, &change.items, &kinds);
             domain.kinds = kinds;
@@ -974,24 +1029,7 @@ fn party_act(
             | core::Carrying::Application { .. },
         )
         | None => None,
-    };
-    if let Some(why) = refusal {
-        let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
-        let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
-            to: reply,
-            reply: people::Reply::Refused(why),
-        }));
-        assert!(now(domain, request), "settings refusal door reserved");
-        return;
     }
-    // Only a standalone message was redirected; a question answer or compound keeps its task.
-    if !act.compound
-        && let Some(Op::Message { task, kind: MessageKind::Words, .. }) = act.ops.get_mut(0)
-        && let Some(producer) = party_words_producer(domain, *task)
-    {
-        *task = producer;
-    }
-    domain.work.push(Work::Engine(core::Event::Party(party::In::Act { act, carrying, models })));
 }
 
 fn settings_refusal(

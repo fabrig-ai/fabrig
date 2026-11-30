@@ -402,10 +402,10 @@ fn signing_the_same_claims_twice_gives_equal_bytes() {
     let terms = openid_terms(None);
     let openid = terms.openid.as_ref().expect("OpenID");
     let account = Account { subject: openid.subject.clone(), email: None, name: None };
-    let first =
-        openid::token(openid, &limits(), b"client", &account, Some(b"sign-in-nonce"), Wall::EPOCH).expect("token");
-    let second =
-        openid::token(openid, &limits(), b"client", &account, Some(b"sign-in-nonce"), Wall::EPOCH).expect("token");
+    let first = openid::token(openid, &limits(), b"client", &account, [Some(b"sign-in-nonce"), None], Wall::EPOCH)
+        .expect("token");
+    let second = openid::token(openid, &limits(), b"client", &account, [Some(b"sign-in-nonce"), None], Wall::EPOCH)
+        .expect("token");
     assert_eq!(first, second);
 }
 #[test]
@@ -441,7 +441,7 @@ fn fault_document(fault: Fault, source: Source) -> Box<[u8]> {
             &limits(),
             b"client",
             issuer.account.as_ref().expect("account"),
-            Some(b"sign-in-nonce"),
+            [Some(b"sign-in-nonce"), None],
             Wall::from_nanos(100_000_000_000),
         )
         .expect("claims"),

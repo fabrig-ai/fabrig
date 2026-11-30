@@ -17,11 +17,9 @@ pub fn forge_person(
     forge: u16,
     user: u64,
 ) -> Option<(u64, people::Role)> {
-    if let Some(link) = connector.link(forge)
-        && link.user == user
-    {
-        let role = people.role(link.person, project)?;
-        return Some((link.person, role));
+    if let Some(person) = connector.linked_person(forge, user) {
+        let role = people.role(person, project)?;
+        return Some((person, role));
     }
     people.role_for_identity(forge::user_key(forge, user), project)
 }
@@ -35,9 +33,9 @@ pub fn person_forge_user(
     forge: u16,
     person: u64,
 ) -> Option<u64> {
-    let user = match connector.link(forge) {
-        Some(link) if link.person == person => link.user,
-        Some(_) | None => {
+    let user = match connector.linked_user(forge, person) {
+        Some(user) => user,
+        None => {
             let identity = people.identity(person)?;
             let (identity_forge, user) = forge::key_user(&identity.key)?;
             if identity_forge != forge {

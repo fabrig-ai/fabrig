@@ -6,6 +6,7 @@ use skein_forge::api::Repository;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RecordKind {
     Forge,
+    PersonLink,
     Call,
     ProposedEffect,
     Repository,
@@ -73,6 +74,7 @@ impl RecordKind {
             | RecordKind::LandingLog => true,
             RecordKind::Closer
             | RecordKind::Forge
+            | RecordKind::PersonLink
             | RecordKind::Call
             | RecordKind::ProposedEffect
             | RecordKind::Repository

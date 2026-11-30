@@ -54,6 +54,7 @@ pub fn validate_registration(registration: &Registration, limits: &ClientLimits,
     if sign_in {
         if registration.client_secret.is_none()
             && parse_redirect(&registration.redirect_uri, varying_port(registration)).is_err()
+            && (varying_port(registration) || !fixed_https_redirect(&registration.redirect_uri))
         {
             return Err(Failure::InvalidRedirect);
         }
@@ -78,6 +79,50 @@ pub fn validate_registration(registration: &Registration, limits: &ClientLimits,
     }
     validate_terms(registration, limits)?;
     Ok(())
+}
+
+// A hosted public client receives the exact address, never a caller-chosen port.
+// Loopback returns are admitted only by the HTTP rules in parse_redirect.
+#[expect(clippy::disallowed_methods, reason = "OAuth validates the registered HTTPS authority")]
+fn fixed_https_redirect(uri: &[u8]) -> bool {
+    let Some(rest) = uri.strip_prefix(b"https://") else { return false };
+    for byte in rest {
+        if !byte.is_ascii_graphic() || *byte == b'\\' {
+            return false;
+        }
+    }
+    let authority = endpoint_authority(rest);
+    if authority.contains(&b'@') || rest.get(authority.len()) != Some(&b'/') {
+        return false;
+    }
+    let (host, port) = if let Some(ipv6) = authority.strip_prefix(b"[") {
+        let Some(end) = bytes::find(ipv6, b"]") else { return false };
+        let Some(host) = ipv6.get(..end) else { return false };
+        let Ok(host) = core::str::from_utf8(host) else { return false };
+        let Some(port) = ipv6.get(end.saturating_add(1)..) else { return false };
+        let Ok(address) = Ipv6Addr::from_str(host) else { return false };
+        return !IpAddr::V6(address).to_canonical().is_loopback() && endpoint_port(port);
+    } else {
+        match bytes::find(authority, b":") {
+            Some(at) => (authority.get(..at), authority.get(at..)),
+            None => (Some(authority), Some(b"".as_slice())),
+        }
+    };
+    let (Some(host), Some(port)) = (host, port) else { return false };
+    let Ok(host) = core::str::from_utf8(host) else { return false };
+    // The last label of a localhost name is reserved for loopback (RFC 6761).
+    let host_without_root = host.strip_suffix('.').unwrap_or(host);
+    if let Some(label) = host_without_root.rsplit('.').next()
+        && label.eq_ignore_ascii_case("localhost")
+    {
+        return false;
+    }
+    if let Ok(address) = Ipv4Addr::from_str(host_without_root)
+        && address.is_loopback()
+    {
+        return false;
+    }
+    endpoint_port(port) && skein_tls::Name::new(host).is_some()
 }
 
 // oauth/README.md, section 1 requires HTTPS to name a host without userinfo, and
@@ -259,15 +304,23 @@ pub(crate) fn authorization_url(
             all.push(Some((name, value))).expect("measured URL fields");
         }
     }
-    let query = form_fields(all.as_slice(), limits.url_bytes)?;
-    let prefix = registration.authorization_url.len().checked_add(1).ok_or(Failure::Limit)?;
+    authorization_address(&registration.authorization_url, all.as_slice(), limits.url_bytes)
+}
+
+pub(crate) fn authorization_address(
+    endpoint: &[u8],
+    fields: &[Option<(&[u8], &[u8])>],
+    cap: u32,
+) -> Result<Box<[u8]>, Failure> {
+    let query = form_fields(fields, cap)?;
+    let prefix = endpoint.len().checked_add(1).ok_or(Failure::Limit)?;
     let length = prefix.checked_add(query.len()).ok_or(Failure::Limit)?;
-    if length > usize_of(limits.url_bytes) {
+    if length > usize_of(cap) {
         return Err(Failure::Limit);
     }
     let mut writer = Writer::new(length);
-    writer.put(&registration.authorization_url).expect("measured URL");
-    let separator = if registration.authorization_url.contains(&b'?') { b"&" } else { b"?" };
+    writer.put(endpoint).expect("measured URL");
+    let separator = if endpoint.contains(&b'?') { b"&" } else { b"?" };
     writer.put(separator).expect("measured URL");
     writer.put(&query).expect("measured URL");
     Ok(writer.finish())

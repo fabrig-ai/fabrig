@@ -505,15 +505,6 @@ impl Domain {
             out.push(Request::PartMarked { task: *task });
         }
     }
-    pub fn answer_finding(
-        &mut self,
-        request: skein_lib::Token,
-        token: skein_lib::Token,
-        answer: crate::Answered,
-        out: &mut Queue<Request>,
-    ) {
-        self.connect.answer(request, token, answer, out);
-    }
 }
 /// Filing and moves retain each goal once in member order (domain/red-findings.md, 3).
 pub(crate) fn blamed_landing(

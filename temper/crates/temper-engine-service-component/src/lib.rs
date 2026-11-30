@@ -230,6 +230,12 @@ pub enum Note {
         forge: u16,
         note: temper_engine_domain_forge::LinkNote,
     },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLink {
+        forge: u16,
+        person: u64,
+        note: temper_engine_domain_forge::PersonLinkNote,
+    },
     /// A train's task make was refused (domain/landing-forming.md, 3).
     LandingRefused {
         task: u64,

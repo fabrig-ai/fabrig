@@ -114,6 +114,7 @@ pub fn forge_record(number: u16) -> temper_engine_domain_forge::ForgeRecord {
     forge::ForgeRecord {
         person: None,
         git_program: None,
+        link_client: None,
         number,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Connected,
