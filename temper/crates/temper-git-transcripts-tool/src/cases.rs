@@ -169,6 +169,7 @@ pub(crate) fn record(forgejo: &Forgejo, instance: Instance, c: &mut Capture) -> 
     api(&f.instance, "PATCH", "/api/v1/repos/fixture/specimen", &json!({"name":"renamed"}))?;
     fetch(c, Some("fetch-renamed"), &f.store, &url, "refs/heads/main", identity)?;
     success(&local(c, &f, Some("read-message"), &["cat-file", "commit", &commit])?)?;
+    kept_snapshot(c, &f)?;
     let exit = fs::read(c.out.join("transcripts/fetch-renamed/exit"))?;
     let stderr = fs::read(c.out.join("transcripts/fetch-renamed/stderr"))?;
     let redirected = followed(&exit, &stderr);
@@ -198,6 +199,97 @@ pub(crate) fn record(forgejo: &Forgejo, instance: Instance, c: &mut Capture) -> 
     fs::write(c.out.join("facts.txt"), facts)?;
     f.instance.stop().map_err(|e| format!("{e:?}").into())
 }
+// temper/docs/design/protocol/git-operations.md, 1.7.
+fn kept_snapshot(c: &mut Capture, f: &Fixture) -> Result<()> {
+    let tip_tree = format!("{}^{{tree}}", f.topic);
+    let head = printed(c.execute(
+        None,
+        &f.repo,
+        &["commit-tree", &tip_tree, "-p", &f.base, "-p", &f.topic, "-F", "-"],
+        None,
+        true,
+        b"Kept merge\n",
+    )?)?;
+    success(&local(c, f, None, &["checkout", "--force", "--detach", &head])?)?;
+    success(&local(c, f, Some("commit-snapshot-head"), &["log", "-1", "--format=%H %P", "HEAD", "--"])?)?;
+    let absent = local(c, f, Some("commit-snapshot-no-merge"), &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"])?;
+    if absent.status.code() != Some(1) {
+        return Err("the kept merge must not have a MERGE_HEAD".into());
+    }
+    success(&c.execute(
+        Some("commit-snapshot-fetch"),
+        &f.repo,
+        &[
+            "fetch",
+            "--quiet",
+            "--prune",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--no-recurse-submodules",
+            "--",
+            &f.remote("renamed"),
+            "+refs/heads/*:refs/temper/delivery/heads/*",
+            "+refs/tags/*:refs/temper/delivery/tags/*",
+        ],
+        Some(f.identity()),
+        false,
+        b"",
+    )?)?;
+    success(&local(
+        c,
+        f,
+        Some("commit-snapshot-reachable"),
+        &["for-each-ref", "--count=1", "--format=%(objectname)", "--contains", &f.topic, "refs/temper/delivery/"],
+    )?)?;
+    let index = f.repo.join(".git/temper-scan");
+    fs::copy(f.repo.join(".git/index"), &index)?;
+    c.index = Some(fs::canonicalize(&index)?);
+    success(&local(c, f, Some("commit-snapshot-add"), &["add", "--all", "--", ".", ":(exclude,glob)**/.*.log"])?)?;
+    let tree = printed(local(c, f, Some("commit-snapshot-tree"), &["write-tree"])?)?;
+    let base = printed(local(c, f, Some("commit-snapshot-base"), &["merge-base", "--all", &f.base, &f.topic])?)?;
+    success(&local(
+        c,
+        f,
+        Some("commit-snapshot-read"),
+        &["read-tree", "-m", "-i", "--aggressive", &base, &tree, &f.topic],
+    )?)?;
+    success(&local(
+        c,
+        f,
+        Some("commit-snapshot-drops"),
+        &[
+            "diff-index",
+            "--cached",
+            "-r",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--ignore-submodules=none",
+            "--diff-filter=ADMT",
+            &tree,
+            "--",
+        ],
+    )?)?;
+    c.index = None;
+    fs::remove_file(index)?;
+    success(&local(
+        c,
+        f,
+        Some("commit-snapshot-unchanged"),
+        &[
+            "diff-tree",
+            "--quiet",
+            "-r",
+            "--no-renames",
+            "--no-ext-diff",
+            "--ignore-submodules=none",
+            &head,
+            &tree,
+            "--",
+        ],
+    )?)
+}
+
 fn store_clone(
     c: &mut Capture,
     f: &Fixture,
