@@ -818,6 +818,19 @@ pair = "process-temper"
 package = "temper-box"
 filter = "binary(=process) & test(/^cluster_turn::/)"
 
+# domain/startup.rs: the bundle startup check embeds a synthetic provider key.
+[[fixture]]
+paths = ["temper/bin/temper-box/tests/fixtures/provider/rsa-3072-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-box"
+filter = "binary(=domain) & test(=startup::a_bundle_with_a_forge_sign_in_entry_starts_before_any_forge_is_kept)"
+
+[[fixture]]
+paths = ["temper/bin/temper-box/tests/fixtures/provider/README.md"]
+disposition = "provenance"
+reason = "Source of the synthetic provider key fixture."
+
 # fixtures/b2.rs: suite/b2.rs calls the B2 builders.
 [[fixture]]
 paths = ["temper/tests/client/src/fixtures/*.rs"]

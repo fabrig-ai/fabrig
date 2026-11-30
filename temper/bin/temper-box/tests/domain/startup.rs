@@ -1022,7 +1022,7 @@ fn create_sign_in_credentials(
     use temper_engine_shell::forge_sign_in;
 
     // A committed, non-production key is linked into the test, never read at startup.
-    let key = include_bytes!("../../../../../jig/crates/jig-protocol-config/src/tests/keys/rsa-3072-pkcs8.pem");
+    let key = include_bytes!("../fixtures/provider/rsa-3072-pkcs8.pem");
     let mut writes = Vec::new();
     let mut inventory =
         BTreeMap::from([(root.join("google.secret"), Secret::new(support::forge_sign_in::GOOGLE_SECRET.into()))]);
