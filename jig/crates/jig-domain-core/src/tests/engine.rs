@@ -6,6 +6,7 @@ mod controls;
 mod hosts;
 mod start;
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::{
     Config, Core, Event, Limits, Request, Timer,
     engine::{self, Admit, Engine, In, Out},
@@ -547,9 +548,7 @@ fn a_notes_load_refuses_full_room_once_and_a_project_drop_retries_after_the_wind
     let mut seen = false;
     for output in &notes_request(&mut engine, &env, recall(call)) {
         no_store_request(output);
-        if let Out::Core(Request::Now(now)) = output
-            && let crate::Now::NoteBusy { to: waiter, key: held } = now.as_ref()
-        {
+        if let Out::Now(engine::Peer::Hosting(Assemble::NoteBusy { to: waiter, key: held })) = output {
             assert!(!seen, "one call pressure answer");
             assert_eq!(waiter, &ReplyTo::new(owner));
             assert_eq!(*held, key);

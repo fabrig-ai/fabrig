@@ -3,6 +3,7 @@ use crate::{Delivery, Domain, Event, Limits, Request, Work, link};
 use ::core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_core as core;
 use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{
     self, In, Out, Peer,
     host::{Answer, Assembled, Channel, Down, Ended, Hosting as HostWork},
@@ -364,12 +365,12 @@ fn route_claim(
         domain,
         env,
         decision,
-        core_request(core::Request::Held(Box::new(core::Held::Claimed(Box::new(core::Claimed {
+        core_request(core::Request::Held(Box::new(core::Held::Hosting(Assemble::Claimed(Box::new(core::Claimed {
             task: fixtures::RUN.raw(),
             attempt: fixtures::ATTEMPT.raw(),
             workspace,
             run,
-        }))))),
+        })))))),
         &mut fixtures::work(),
     );
 }
@@ -389,22 +390,19 @@ fn release_claimed(
     assert!(released.is_empty(), "the host start cannot leave before the claim commits");
     domain.journal.committed(commit.number);
     domain.journal.release(&mut released);
-    let Some(Delivery::Hosting(input @ HostWork::Assembled(_))) = released.pop() else {
+    let Some(Delivery::Hosting(input)) = released.pop() else {
         panic!("the released claim goes to the hosts' port");
     };
     let mut decision = domain.journal.decide();
     let out = match input {
-        HostWork::Assembled(Assembled::Run { assignment, .. }) => {
+        Assembled::Run { assignment, .. } => {
             // The engine tests drive the fleet's placement; this test drives
             // the root's encoding hand-out on either side of the commit.
             let mut out = Queue::uncapped();
             out.push(Out::Held(Peer::Host(CHANNEL, Down::Assign(assignment))));
             out
         }
-        input @ HostWork::Assembled(Assembled::Job(_)) => placed(domain, env, input),
-        HostWork::Answered { .. } | HostWork::Rendered { .. } | HostWork::Asked { .. } => {
-            unreachable!("a released claim assembles an assignment")
-        }
+        input @ Assembled::Job(_) => placed(domain, env, HostWork::Assembled(input)),
     };
     crate::routes::route_engine(domain, &mut decision, out, &mut fixtures::work());
     domain.journal.accept(decision);
@@ -701,6 +699,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 | Request::Deliver(_)
                 | Request::Account(_)
                 | Request::Now(_)
+                | Request::Assemble(_)
                 | Request::ApplicationNow(_)
                 | Request::Stop) => panic!("unexpected continuation output: {other:?}"),
             }

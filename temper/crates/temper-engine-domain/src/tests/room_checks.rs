@@ -799,8 +799,11 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             assert_eq!(to.into_token(), REPLY);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
-            let Some(crate::Work::Core(core::Event::Act { act, carrying: Some(core::Carrying::Proposed(_)), .. })) =
-                root.work.pop()
+            let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Act {
+                act,
+                carrying: Some(core::Carrying::Proposed(_)),
+                ..
+            }))) = root.work.pop()
             else {
                 panic!("the fitting overlay reaches jig")
             };

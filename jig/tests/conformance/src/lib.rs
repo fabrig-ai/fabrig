@@ -16,6 +16,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_fake_parties::{Act, Ask, Party, Role};
@@ -211,6 +212,7 @@ pub enum Delivery {
     Held(root::Delivery),
     /// A root observation that decides nothing.
     Now(core::Now),
+    Assemble(Assemble),
     Account(accounts::Request),
     Staged(jig_domain_contract::requests::Ask),
     /// A connector retains this event until a later engine can take it.
@@ -486,6 +488,7 @@ impl Application for Testing {
             root::Event::Timer(core::Timer::Fleet),
             root::Event::Timer(core::Timer::Tasks),
             root::Event::Timer(core::Timer::People),
+            root::Event::Timer(core::Timer::Answers),
             root::Event::ConnectorTimer { number: 1 },
             root::Event::ConnectorTimer { number: 2 },
         ]
@@ -561,6 +564,7 @@ impl Application for Testing {
 
                 root::Request::Staged(ask) => Output::Deliver(Delivery::Staged(ask)),
                 root::Request::Now(now) => Output::Deliver(Delivery::Now(now)),
+                root::Request::Assemble(value) => Output::Deliver(Delivery::Assemble(value)),
                 root::Request::Account(request) => Output::Deliver(Delivery::Account(request)),
                 root::Request::Busy { event } => Output::Deliver(Delivery::Busy(event)),
                 root::Request::Stop => Output::Stop,
@@ -601,18 +605,20 @@ impl Application for Testing {
         let Delivery::Held(mut delivery) = delivery else {
             return Ok(match delivery {
                 Delivery::Staged(ask) => peers.peers.take_up(ask).into_iter().map(Input::Event).collect(),
-                Delivery::Now(core::Now::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => peers
-                    .peers
-                    .protocol
-                    .settings_answer(
-                        to.into_token(),
-                        key,
-                        &core::SettingsAnswer::from_read(*answer).expect("settings answer"),
-                    )
-                    .into_iter()
-                    .map(Input::Event)
-                    .collect(),
-                Delivery::Now(core::Now::EffectAnswer { to, key, part }) => peers
+                Delivery::Assemble(Assemble::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => {
+                    peers
+                        .peers
+                        .protocol
+                        .settings_answer(
+                            to.into_token(),
+                            key,
+                            &core::SettingsAnswer::from_read(*answer).expect("settings answer"),
+                        )
+                        .into_iter()
+                        .map(Input::Event)
+                        .collect()
+                }
+                Delivery::Assemble(Assemble::Effect { to, key, part }) => peers
                     .peers
                     .protocol
                     .answer(to.into_token(), key, &part, false)
@@ -633,9 +639,9 @@ impl Application for Testing {
                     peers.busy_events.push(format!("{event:?}"));
                     Vec::new()
                 }
-                Delivery::Now(_) | Delivery::Account(accounts::Request::Signing(_) | accounts::Request::Closed) => {
-                    Vec::new()
-                }
+                Delivery::Now(_)
+                | Delivery::Assemble(_)
+                | Delivery::Account(accounts::Request::Signing(_) | accounts::Request::Closed) => Vec::new(),
                 Delivery::Account(_) => unreachable!("the accounts port sends only component requests"),
                 Delivery::Held(_) => unreachable!("held handled above"),
             });
@@ -716,7 +722,7 @@ impl Application for Testing {
                 store.ask(StoreOut::ConnectorLoad { number, after });
                 Vec::new()
             }
-            root::Delivery::Core(core::Held::CallAnswer { to, key, part }) => {
+            root::Delivery::Assemble(Assemble::Answer { to, key, part }) => {
                 let answer = peers.peers.protocol.answer(to.into_token(), key, &part, true);
                 peers.calls.push(part);
                 answer.into_iter().map(Input::Event).collect()
@@ -725,6 +731,7 @@ impl Application for Testing {
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Assemble(_)
             | root::Delivery::EngineApplication(_)
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }

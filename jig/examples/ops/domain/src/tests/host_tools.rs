@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use core::engine::host as port;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_link as host;
 use skein_lib::{Duration, Queue, Token, Wall};
 
@@ -72,7 +73,7 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
     let mut answered = false;
     for output in outputs {
         match output {
-            Output::Core(core::Held::CallAnswer { key: called, part, .. }) => {
+            Output::Assemble(Assemble::Answer { key: called, part, .. }) => {
                 assert_eq!(called, key);
                 assert_eq!(part, core::CallPart::Subscribed { subscription: 1 });
                 answered = true;
@@ -95,6 +96,7 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
             | Output::ToChild(_)
             | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
+            | Output::Assemble(_)
             | Output::Stop => {}
         }
     }

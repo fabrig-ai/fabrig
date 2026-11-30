@@ -23,6 +23,7 @@ pub(crate) mod timers;
 pub(crate) mod view;
 
 use crate::engine::application;
+use crate::engine::host::Hosting;
 pub use crate::vocabulary::{Event, Held, HoldingsNeed, Limits, Request, Timer, ToolKind};
 use crate::{
     CallHolder, CallKey, CallPart, Core, RoutedCall,
@@ -619,18 +620,16 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
     match event {
         Event::Application(input) => route_application(core, env, work, input),
         Event::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
-        Event::Act { act, carrying, models } => match act.by {
+        Event::Act { act, carrying, models } | Event::Hosting(Hosting::Act { act, carrying, models }) => match act.by {
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
             Actor::Procedure { task, step } => refuse_procedure_act(core, task, step, carrying),
         },
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
-        Event::SubscribeTopic { to, key, connector, topic, resources } => {
+        Event::Hosting(Hosting::Subscribe { to, key, connector, topic, resources }) => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
         }
-        Event::EffectDeadline if !core.ready() => stopping::empty(),
-        Event::EffectDeadline => crate::effects::deadline(core, env),
         Event::SignIn { reply_to, .. } if !core.ready() => {
             let mut out = Queue::uncapped();
             out.push(Request::Held(Box::new(Held::PeopleReply {
@@ -642,7 +641,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::SignIn { until, reply_to, identity, held } => sign_in(core, env, work, reply_to, identity, held, until),
         Event::PublicRead { reply, read } => crate::public::reads::start(core, reply, read),
         Event::PublicDurable { read } => crate::public::reads::durable(core, env, read),
-        Event::Read { reader, read } => crate::reads::start(core, env, work, reader, read),
+        Event::Read { reader, read } | Event::Hosting(Hosting::Read { reader, read }) => {
+            crate::reads::start(core, env, work, reader, read)
+        }
         Event::Watch { watcher, sign_in, subject, window } => open(core, env, watcher, sign_in, subject, window),
         Event::WatchRun { watcher, sign_in, task, turn, offset } => {
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)
@@ -674,9 +675,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
                 view::routes::Written { run, turn: views::TurnName { attempt: attempt.raw(), turn, retry }, offset };
             view::routes::run_text(core, env, written, text, call)
         }
-        Event::RunGuides { task, attempt, guides } => {
-            route_tasks(core, env, work, tasks::Event::RunGuides { task, attempt, guides })
-        }
+        Event::Tasks(event @ tasks::Event::RunGuides { .. }) => route_tasks(core, env, work, event),
         Event::Tasks(event) => {
             let mut out = route_tasks(core, env, work, event);
             crate::admission::deletion::advance(core, env, &mut out);
@@ -689,7 +688,12 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
-        Event::NamedAnswer { to, key, part } => route_named_answer(core, to, key, part),
+        Event::Hosting(Hosting::Decided { to, key, part }) => route_named_answer(core, to, key, part),
+        Event::Hosting(
+            Hosting::Assembled(_) | Hosting::Answered { .. } | Hosting::Rendered { .. } | Hosting::Asked { .. },
+        ) => {
+            unreachable!("host continuations enter through the engine")
+        }
         Event::Account(event) => route_account(core, env, work, event),
         Event::View(event) => route_view(core, env, event),
         Event::Notes(event) => route_notes(core, env, work, event),
@@ -783,6 +787,7 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
             assert!(work.is_empty(), "people expirations produce no sibling continuations");
             requests
         }
+        Timer::Answers => crate::effects::deadline(core, env),
         Timer::WaitBounds => crate::runs::waits::alarm::fire(core, env),
         Timer::Tasks => {
             let mut out = Queue::uncapped();

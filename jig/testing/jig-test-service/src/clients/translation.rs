@@ -41,14 +41,7 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
             Some(kit::Event::RunText { watcher, turn, from, to, text, cut, call, writing })
         }
         core::Now::Account(..) => unreachable!("accounts use the accounts port"),
-        core::Now::EffectAnswer { .. }
-        | core::Now::Read { .. }
-        | core::Now::SettledCallRefused { .. }
-        | core::Now::Application(_)
-        | core::Now::NoteBusy { .. }
-        | core::Now::DropAssignment { .. }
-        | core::Now::Host(_)
-        | core::Now::PartBusy { .. } => None,
+        core::Now::Hosting(_) | core::Now::Application(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => None,
     }
 }
 
@@ -74,6 +67,7 @@ pub(crate) fn application(value: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::CallAnswer { .. }
         | root::Delivery::AssignedJob { .. }
         | root::Delivery::Assigned { .. }
+        | root::Delivery::Assemble(_)
         | root::Delivery::Hosting(..)
         | root::Delivery::System { .. }
         | root::Delivery::LostRead { .. }

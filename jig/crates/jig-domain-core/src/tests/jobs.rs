@@ -1,5 +1,6 @@
 //! Job admission (jig/docs/design/domain/engine/executors.md, 5).
 use crate::documents::{TaskRunWait, TaskWaitRefused, run_wait};
+use crate::engine::host::Assemble;
 use crate::runs::delegation::job_member;
 use crate::tests::new_core;
 use crate::tests::*;
@@ -291,7 +292,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                     })),
             } => assert_eq!(named, attempt),
             Request::Held(held) => {
-                let Held::Claimed(claimed) = *held else { panic!("claimed job") };
+                let Held::Hosting(Assemble::Claimed(claimed)) = *held else { panic!("claimed job") };
                 let Claimed {
                     task: 1,
                     attempt: named,
@@ -363,7 +364,7 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     let mut selected = None;
     for request in &out {
         let Request::Held(held) = request else { continue };
-        let Held::Claimed(claimed) = held.as_ref() else { continue };
+        let Held::Hosting(Assemble::Claimed(claimed)) = held.as_ref() else { continue };
         let ClaimedRun::Job { grants, .. } = &claimed.run else { continue };
         selected = Some(grants);
     }
@@ -782,7 +783,7 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
             let mut dropped = false;
             for request in &resume_job(&mut core, &limits) {
                 if let Request::Now(now) = request
-                    && let Now::DropAssignment { task: 1 } = **now
+                    && let Now::Hosting(Assemble::Dropped { task: 1 }) = **now
                 {
                     dropped = true;
                 }
@@ -801,7 +802,7 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
                     dropped = true;
                 }
                 if let Request::Held(held) = request
-                    && let Held::Claimed(_) = *held
+                    && let Held::Hosting(Assemble::Claimed(_)) = *held
                 {
                     panic!("no handoff after losing placement");
                 }

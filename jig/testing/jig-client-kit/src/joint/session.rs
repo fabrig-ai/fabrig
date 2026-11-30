@@ -689,6 +689,7 @@ impl Session {
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
+            | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::System { .. }
             | root::Delivery::LostRead { .. }

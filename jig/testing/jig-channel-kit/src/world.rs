@@ -471,7 +471,7 @@ pub(crate) fn answer_parties(
                 let root::Event::Core(event) = *event else { return Err(format!("party port busy with {event:?}")) };
                 engine.party_in(event);
             }
-            PartyOutput::Held(_) | PartyOutput::Now(_) => {}
+            PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Assemble(_) => {}
         }
     }
     Ok(())

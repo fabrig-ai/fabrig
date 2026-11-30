@@ -14,6 +14,10 @@ pub fn moved_bytes(limits: &jig_protocol_config::Limits) -> u64 {
 
 /// Translate the core events the clients' component issues. An internal core
 /// event on this boundary aborts the component instead of deciding root work.
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "the client boundary does not name the core's private run text event"
+)]
 pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> {
     let value = match event {
         core::Event::Act { act, carrying, models } => {
@@ -58,23 +62,7 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         core::Event::Delivered { watcher } => root::PartyInput::Delivered { watcher },
         core::Event::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
         core::Event::Account(..) => unreachable!("accounts use the accounts port"),
-        core::Event::Application(_)
-        | core::Event::SettingsCommit { .. }
-        | core::Event::SubscribeTopic { .. }
-        | core::Event::PublicDurable { .. }
-        | core::Event::EffectStart { .. }
-        | core::Event::EffectDeadline
-        | core::Event::RunCall { .. }
-        | core::Event::RunInput { .. }
-        | core::Event::RunText { .. }
-        | core::Event::RunGuides { .. }
-        | core::Event::Tasks(..)
-        | core::Event::People(..)
-        | core::Event::Fleet(..)
-        | core::Event::NamedAnswer { .. }
-        | core::Event::View(..)
-        | core::Event::Notes(..)
-        | core::Event::Read { reader: core::reads::Reader::Run { .. }, .. } => return Err(Box::new(kit::Event::Abort)),
+        _ => return Err(Box::new(kit::Event::Abort)),
     };
     Ok(value)
 }

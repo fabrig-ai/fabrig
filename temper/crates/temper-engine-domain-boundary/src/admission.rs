@@ -202,12 +202,12 @@ pub fn completes(event: &Event) -> bool {
 fn worker_completes(worker: &WorkerInput) -> bool {
     match worker {
         WorkerInput::Call { .. } | WorkerInput::Ask { .. } => false,
-        WorkerInput::Guides { .. }
-        | WorkerInput::Asked { .. }
+        WorkerInput::Asked { .. }
         | WorkerInput::Opened { .. }
         | WorkerInput::DecodedSettingsNote { .. }
         | WorkerInput::RenderedHostCall { .. }
         | WorkerInput::Link { link: Link::Hello { .. } | Link::Lost | Link::Mismatch | Link::Ended { .. }, .. } => true,
         WorkerInput::Link { link: Link::Up { up, .. }, .. } => !up.new_work(),
+        WorkerInput::Link { link: Link::Decoded(input), .. } => !input.new_work(),
     }
 }

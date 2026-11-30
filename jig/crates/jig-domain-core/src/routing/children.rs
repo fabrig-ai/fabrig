@@ -1,6 +1,7 @@
 //! Fleet and account outputs translated for the root, with sibling continuations
 //! (`domain/engine/vocabulary.md`, section 1.4).
 
+use crate::engine::host::Assemble;
 use crate::host_work::HostWork;
 use crate::{
     Core, CoreRecord, Event, Held, Key, Limits, Now, Record, Request, Write,
@@ -188,7 +189,7 @@ pub(crate) fn tag_fleet(
             fleet::Request::Refused { to, run, attempt, refusal: fleet::Refusal::Recheck } => {
                 let _answered = to.into_token();
                 core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
-                out.push(Request::Now(Box::new(Now::DropAssignment { task: run.raw() })));
+                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
                 let token = core.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
@@ -217,7 +218,7 @@ pub(crate) fn tag_fleet(
                 let _answered = to.into_token();
                 let _: Option<u64> = core.unreported_restored.remove(&run.raw());
                 core.remember_unpriced_terminal(run, attempt, tasks::End::Refused);
-                out.push(Request::Now(Box::new(Now::DropAssignment { task: run.raw() })));
+                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
                 let token = core.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
@@ -331,7 +332,7 @@ pub(crate) fn tag_fleet(
                     for _ in 0..cancelled.len() {
                         pending.push(cancelled.pop().expect("cancelled placement outputs"));
                     }
-                    out.push(Request::Now(Box::new(Now::DropAssignment { task: run.raw() })));
+                    out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
                     continue;
                 }
                 super::view::routes::touch_number(core, &env.limits, run.raw());
@@ -830,7 +831,7 @@ pub(crate) fn route_fleet(
             },
             &mut out,
         );
-        out.push(Request::Now(Box::new(Now::DropAssignment { task: run.raw() })));
+        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
         return out;
     }
     if let fleet::Event::StartJob { job, adopt: false, .. } = &mut event {

@@ -1,8 +1,7 @@
 //! The core's held outputs, each released after its decision commits
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route, relay_call};
+use super::{Decision, Delivery, Domain, Env, Limits, emit};
 use jig_domain_core as core;
-use jig_domain_core::engine::host::Hosting;
 
 pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, held: core::Held) {
     match held {
@@ -28,19 +27,11 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             }
         }
         core::Held::CarriedUnused { number } => emit(decision, &env.limits, Delivery::CarriedUnused { number }),
-        core::Held::CallAnswer { to, key, part } => {
-            let to = super::host_route::bind_jig(domain, to, key);
-            let answer = forge_route::effect_answer(domain, key, &part);
-            relay_call(domain, &env.limits, decision, to, answer);
-        }
         core::Held::Result { person, task, words } => {
             emit(decision, &env.limits, Delivery::Result { person, task, words });
         }
-        core::Held::Claimed(claimed) => {
-            let assembled = crate::assemble::assemble(domain, *claimed);
-            emit(decision, &env.limits, Delivery::Hosting(Hosting::Assembled(assembled)));
-        }
-        core::Held::ReadUsage { .. }
+        core::Held::Hosting(_)
+        | core::Held::ReadUsage { .. }
         | core::Held::ReadList { .. }
         | core::Held::Sources { .. }
         | core::Held::PauseWorker { .. }

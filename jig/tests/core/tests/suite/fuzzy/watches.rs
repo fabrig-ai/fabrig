@@ -23,13 +23,18 @@ fn seeded_parties_take_frame_chat_tree_and_inbox_deliveries_at_their_own_pace() 
             world.store_delay = u32::try_from(rng.below(6)).expect("small delay");
             let mut burst = Vec::new();
             for turn in 1..=3 {
-                burst.push(root::Event::Text {
+                burst.push(jig_core_world::peers::piece(
+                    Token::new(7),
                     task,
                     attempt,
-                    turn,
-                    offset: 0,
-                    text: b"provisional".as_slice().into(),
-                });
+                    jig_domain_link::Piece {
+                        retry: 0,
+                        kind: jig_domain_link::LiveKind::Text,
+                        turn,
+                        offset: 0,
+                        bytes: b"provisional".as_slice().into(),
+                    },
+                ));
                 burst.push(root::Event::Core(core::Event::StreamDelivered { watcher: Token::new(5) }));
                 burst.push(root::Event::Turn {
                     opens_window: false,

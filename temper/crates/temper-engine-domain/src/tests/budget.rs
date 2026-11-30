@@ -3,6 +3,7 @@ use super::{agent_assignment, agent_claim, claim_requests, held_assignment, keep
 use crate::{Decision, Delivery, Domain, Event, Limits, Request, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
@@ -127,7 +128,7 @@ fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
     let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
     crate::route::route_core_requests(&mut domain, &env, &mut decision, claim_requests(claim));
     assert_eq!(domain.held_bytes(), 17);
-    now(&mut domain, &env, &mut decision, core::Now::DropAssignment { task });
+    now(&mut domain, &env, &mut decision, core::Now::Hosting(Assemble::Dropped { task }));
     assert_eq!(domain.held_bytes(), 0);
 }
 
@@ -153,7 +154,7 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
         match path {
             0 => {
                 keep_assignment(&mut domain, assignment);
-                now(&mut domain, &env, &mut decision, core::Now::DropAssignment { task: 1 });
+                now(&mut domain, &env, &mut decision, core::Now::Hosting(Assemble::Dropped { task: 1 }));
                 assert_eq!(domain.held_bytes(), 0);
             }
             1 => {

@@ -5,7 +5,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, Peer, application, host::Hosting};
+use jig_domain_core::engine::{self, In, Out, Peer, application, host::Assemble};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, List, Queue};
@@ -74,36 +74,7 @@ fn route_engine_outputs(
                 }
             }
             Out::Write(write) => route_request(domain, decision, core::Request::Write(write), work),
-            Out::Now(Peer::Application(report)) => match report {
-                application::Out::Start { phase } => {
-                    domain.start_phase = phase;
-                    domain.start_opened = phase.is_none();
-                }
-                application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
-                application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
-                application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
-                application::Out::Providers(_)
-                | application::Out::RestoreRefused
-                | application::Out::RequestRefused { .. } => {}
-                application::Out::Catalogue { models } => {
-                    domain.catalogue_pending = true;
-                    let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
-                    domain.now.push(crate::Request::StoreCatalogue { names });
-                    domain.now.push(crate::Request::ClientsCatalogue { models });
-                }
-                application::Out::BriefFailed { task, failure } => domain.brief_failures.push((task, failure)),
-                other @ (application::Out::Indexed { .. }
-                | application::Out::Recalled { .. }
-                | application::Out::NotesRefused { .. }
-                | application::Out::RecipesMoved { .. }
-                | application::Out::ChartersRefused { .. }) => domain.now.push(crate::Request::ApplicationNow(other)),
-                application::Out::ProjectMade { .. }
-                | application::Out::Acted { .. }
-                | application::Out::Drained
-                | application::Out::Restarting { .. } => {
-                    unreachable!("application output is held")
-                }
-            },
+            Out::Now(Peer::Application(report)) => application_now(domain, report),
             Out::Held(Peer::Application(value)) => match value {
                 application::Out::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
                 other @ (application::Out::Drained
@@ -124,6 +95,24 @@ fn route_engine_outputs(
                 | application::Out::RecipesMoved { .. }
                 | application::Out::ChartersRefused { .. } => unreachable!("application output is now"),
             },
+            Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
+                let assembled = crate::assemble::assemble(domain, *claimed);
+                hold(decision, Delivery::Hosting(assembled));
+            }
+            Out::Held(Peer::Hosting(value @ Assemble::Answer { .. })) => hold(decision, Delivery::Assemble(value)),
+            Out::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
+            Out::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
+            Out::Now(Peer::Hosting(
+                value @ (Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. }),
+            )) => domain.now.push(crate::Request::Assemble(value)),
+            Out::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
+            | Out::Held(Peer::Hosting(
+                Assemble::Dropped { .. }
+                | Assemble::Read { .. }
+                | Assemble::Effect { .. }
+                | Assemble::Refused { .. }
+                | Assemble::NoteBusy { .. },
+            )) => unreachable!("host assembly marks"),
             Out::Now(Peer::Account(request)) => domain.now.push(crate::Request::Account(request)),
             Out::Now(Peer::Host(channel, down)) => {
                 domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
@@ -150,6 +139,38 @@ fn route_engine_outputs(
     }
 }
 
+fn application_now(domain: &mut Domain, report: application::Out) {
+    match report {
+        application::Out::Start { phase } => {
+            domain.start_phase = phase;
+            domain.start_opened = phase.is_none();
+        }
+        application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
+        application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
+        application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
+        application::Out::Providers(_) | application::Out::RestoreRefused | application::Out::RequestRefused { .. } => {
+        }
+        application::Out::Catalogue { models } => {
+            domain.catalogue_pending = true;
+            let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
+            domain.now.push(crate::Request::StoreCatalogue { names });
+            domain.now.push(crate::Request::ClientsCatalogue { models });
+        }
+        application::Out::BriefFailed { task, failure } => domain.brief_failures.push((task, failure)),
+        other @ (application::Out::Indexed { .. }
+        | application::Out::Recalled { .. }
+        | application::Out::NotesRefused { .. }
+        | application::Out::RecipesMoved { .. }
+        | application::Out::ChartersRefused { .. }) => domain.now.push(crate::Request::ApplicationNow(other)),
+        application::Out::ProjectMade { .. }
+        | application::Out::Acted { .. }
+        | application::Out::Drained
+        | application::Out::Restarting { .. } => {
+            unreachable!("application output is held")
+        }
+    }
+}
+
 fn route_request(
     domain: &mut Domain,
     decision: &mut Decision<Write, Delivery>,
@@ -172,7 +193,7 @@ fn route_request(
         }
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
         core::Request::Held(held) => route_held(domain, decision, *held, work),
-        core::Request::Now(now) => route_now(domain, *now, work),
+        core::Request::Now(now) => route_now(domain, *now),
         core::Request::Ask { .. } => unreachable!("connector asks cross the engine port"),
     }
 }
@@ -190,30 +211,24 @@ fn route_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, hel
             .application_outcome(token)
             .expect("the connector retains every kept people token");
         hold(decision, Delivery::Application { to, number, outcome });
-    } else if let core::Held::Claimed(claimed) = held {
-        let assembled = crate::assemble::assemble(domain, *claimed);
-        hold(decision, Delivery::Hosting(Hosting::Assembled(assembled)));
     } else {
-        if let core::Held::Store(_) = held {
-            unreachable!("loads cross the store port");
+        if let core::Held::Store(_) | core::Held::Hosting(_) = held {
+            unreachable!("loads and host assembly cross their engine ports");
         }
         hold(decision, Delivery::Core(held));
     }
 }
 
-fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
+fn route_now(domain: &mut Domain, now: core::Now) {
     match now {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
-        core::Now::DropAssignment { .. } => {}
-        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("work belongs to the hosts' port"),
+        core::Now::Hosting(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
+            unreachable!("work belongs to the hosts' port")
+        }
         core::Now::Application(_) => unreachable!("application reports cross the port"),
-        other @ (core::Now::SettledCallRefused { .. }
-        | core::Now::EffectAnswer { .. }
-        | core::Now::Read { .. }
-        | core::Now::SignInRefused { .. }
-        | core::Now::WatchRefused { .. }
-        | core::Now::RunText { .. }) => domain.now.push(crate::Request::Now(other)),
+        other @ (core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. }) => {
+            domain.now.push(crate::Request::Now(other));
+        }
     }
 }
 

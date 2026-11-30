@@ -30,7 +30,18 @@ fn admitted_work_is_taken_at_the_watermark() {
     driver.fill_to_watermark();
     let returned = driver.returned;
     for event in [
-        root::Event::Text { task, attempt, turn: TURN, offset: 0, text: BODY.into() },
+        jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                retry: 0,
+                kind: jig_domain_link::LiveKind::Text,
+                turn: TURN,
+                offset: 0,
+                bytes: BODY.into(),
+            },
+        ),
         turn(task, attempt),
         answer(task, attempt),
         root::Event::Link {

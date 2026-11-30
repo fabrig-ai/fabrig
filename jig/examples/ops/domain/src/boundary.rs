@@ -3,7 +3,7 @@
 use crate::{Range, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::host::{self, Channel, Hosting};
+use jig_domain_core::engine::host::{self, Assembled, Channel, Hosting};
 use jig_domain_fleet as fleet;
 use jig_domain_link::LinkDown;
 use jig_ops_domain_infrastructure as infrastructure;
@@ -35,7 +35,7 @@ pub enum Released {
     /// One observability entry may now be made.
     Observability(observability::Event),
     /// A claimed run or job assembled for placement.
-    Hosting(Hosting),
+    Hosting(Assembled),
     /// Charter encoding failed for the committed assignment.
     Unencodable { channel: Channel, run: Token, attempt: Token },
     /// A durable engine output for a numbered connector.
@@ -189,6 +189,8 @@ pub enum Output {
     Store(core::engine::store::Out),
     /// Core output with no durable dependency, such as a view fact.
     Now(core::Now),
+    /// A host response for the protocol stand to render.
+    Assemble(host::Assemble),
     /// A report for the application, released at the engine's mark.
     EngineApplication(core::engine::application::Out),
     /// An immediate request to the accounts component.

@@ -3,7 +3,7 @@
 mod task_operations;
 
 use super::*;
-use crate::engine::application;
+use crate::engine::{application, host::Assemble};
 use crate::{Held, engine::Peer};
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
@@ -396,7 +396,10 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
             }
             Out::Core(Request::Ask { .. } | Request::Now(_)) | Out::Ask(..) | Out::Held(Peer::Store(_)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
-            Out::Now(_) | Out::Held(Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
+            Out::Now(_)
+            | Out::Held(
+                Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..) | Peer::Hosting(_),
+            ) => {
                 panic!("no start is driven")
             }
         }
@@ -604,13 +607,13 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
     let subscribe = |kind| Event::run_act(CALL, ReplyTo::new(OWNER), 1, ops::Op::Subscribe { kind }, None);
     for (call, subscribed, unsubscribed) in [
         (
-            Event::SubscribeTopic {
+            Event::Hosting(engine::host::Hosting::Subscribe {
                 to: ReplyTo::new(OWNER),
                 key: CALL,
                 connector: DECLARER.0,
                 topic: TOPIC,
                 resources: Box::new([effect()]),
-            },
+            }),
             Some(topics::Ask::Subscribed { request: OWNER, key: CALL, subscription: SUBSCRIPTION, topic: TOPIC }),
             Some(topics::Ask::Unsubscribed {
                 request: OWNER,
@@ -680,9 +683,7 @@ fn assert_subscription_answer(out: &Queue<Out>, key: crate::CallKey, ask: Option
             outputs.push(output);
             continue;
         }
-        if let Out::Core(Request::Held(held)) = output
-            && let Held::CallAnswer { .. } = held.as_ref()
-        {
+        if let Out::Held(Peer::Hosting(Assemble::Answer { .. })) = output {
             outputs.push(output);
         }
     }
@@ -696,8 +697,9 @@ fn assert_subscription_answer(out: &Queue<Out>, key: crate::CallKey, ask: Option
         panic!("{part:?} is recorded without further input: {out:?}");
     };
     assert_eq!((row.key, &row.part, &row.settled), (key, part, &None));
-    let Some(Out::Core(Request::Held(held))) = outputs.pop() else { panic!("held {part:?}: {out:?}") };
-    let Held::CallAnswer { to, key: answered, part: answer } = held.as_ref() else { panic!("call answer") };
+    let Some(Out::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = outputs.pop() else {
+        panic!("held {part:?}: {out:?}")
+    };
     assert_eq!((to, *answered, answer), (&ReplyTo::new(OWNER), key, part));
     assert!(outputs.pop().is_none(), "one answer and no other notification");
 }

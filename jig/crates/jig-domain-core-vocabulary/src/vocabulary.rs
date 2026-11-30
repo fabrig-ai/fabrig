@@ -96,8 +96,8 @@ pub enum ClaimedRun {
 /// Core output that must follow the decision's commit.
 #[derive(Hash, Debug)]
 pub enum Held {
+    Hosting(crate::engine::host::Assemble),
     Application(application::Out),
-    Claimed(Box<Claimed>),
     /// A contract release held until this decision is durable.
     Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
     /// Assemble the connector-owned document prepared for this delivery in the same decision.
@@ -215,12 +215,6 @@ pub enum Held {
         to: ReplyTo,
         reply: people::Reply,
     },
-    /// A named core call answer, assembled and delivered after its decision commits.
-    CallAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        part: CallPart,
-    },
     /// An ended task's result is delivered to its person requester.
     Result {
         person: u64,
@@ -325,31 +319,12 @@ pub enum WatchRefusal {
 /// Core output that follows no mutation.
 #[derive(Hash, Debug)]
 pub enum Now {
+    Hosting(crate::engine::host::Assemble),
     Application(application::Out),
     /// Immediate work consumed within the engine, never by a root.
     Host(crate::host_work::HostWork),
     PartBusy {
         key: crate::PartKey,
-    },
-    /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
-    Read {
-        to: ReplyTo,
-        key: CallKey,
-        kind: crate::reads::RunReadKind,
-        answer: Box<crate::reads::Answer>,
-    },
-    /// An effect wait or capacity refusal changed no durable state.
-    EffectAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        part: CallPart,
-    },
-    /// A settled answer exceeded its bounded record or no retained call owns it.
-    SettledCallRefused {
-        to: ReplyTo,
-        key: CallKey,
-        name: Box<[u8]>,
-        tool: Box<[u8]>,
     },
     /// A sign-in whose core-owned person or session counter is exhausted.
     SignInRefused {
@@ -372,15 +347,6 @@ pub enum Now {
         cut: bool,
         call: Option<views::Call>,
         writing: Option<views::WritingCall>,
-    },
-    /// The notes child could not serve this named call yet; the host retries its name.
-    NoteBusy {
-        to: ReplyTo,
-        key: CallKey,
-    },
-    /// Forget the application's assignment for a run the host never started.
-    DropAssignment {
-        task: u64,
     },
 }
 
@@ -478,7 +444,7 @@ pub struct CoreBriefBudgets {
 }
 
 /// A value an act names by its digest, kept only while the core decides.
-#[derive(Hash, Debug)]
+#[derive(Hash, Debug, PartialEq, Eq)]
 pub enum Carrying {
     Key(Carried),
     Settings(Box<crate::settings::Change>),
@@ -490,6 +456,7 @@ pub enum Carrying {
 /// One event routed to a child of the core.
 #[derive(Hash, Debug)]
 pub enum Event {
+    Hosting(crate::engine::host::Hosting),
     Application(application::In),
     /// Commit a restored release before opening; `room` is the settings restore's write budget.
     SettingsCommit {
@@ -512,16 +479,6 @@ pub enum Event {
         connector: u16,
         origin: crate::EffectOrigin,
     },
-    /// Subscribe to an offered connector topic after checking every read resource.
-    SubscribeTopic {
-        to: ReplyTo,
-        key: CallKey,
-        connector: u16,
-        topic: u64,
-        resources: Box<[authority::Effect]>,
-    },
-    /// Release effect answers whose absolute answer deadline has passed.
-    EffectDeadline,
     /// Allocate the person and session named by a new party sign-in.
     SignIn {
         reply_to: ReplyTo,
@@ -583,24 +540,12 @@ pub enum Event {
         text: Box<[u8]>,
         call: Option<views::Call>,
     },
-    /// Once per open attempt, the guides its host reports it read.
-    RunGuides {
-        task: u64,
-        attempt: u64,
-        guides: Box<[crate::Guide]>,
-    },
     /// Task lifecycle or hub work.
     Tasks(tasks::Event),
     /// Party identity or request.
     People(people::Event),
     /// Host, run or attempt.
     Fleet(fleet::Event),
-    /// One root-translated named-call answer that needs a durable core decision.
-    NamedAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        part: CallPart,
-    },
     /// An account refresh or grant.
     Account(accounts::Event),
     /// A live view.
@@ -668,6 +613,8 @@ pub enum Timer {
     Account,
     /// Ended work's serialized retention pass (protocol/store/retention.md, 5).
     Retention,
+    /// Effect answers whose absolute wall deadline has passed.
+    Answers,
 }
 
 impl Event {
@@ -698,32 +645,31 @@ impl Event {
             Self::Read { .. }
             | Self::PublicRead { .. }
             | Self::EffectStart { .. }
-            | Self::SubscribeTopic { .. }
             | Self::SignIn { .. }
             | Self::Watch { .. }
             | Self::WatchRun { .. } => true,
-            Self::Act { act, .. } => {
-                // Delegation can continue a batch whose input words were loaded by a connector.
-                if let ops::Actor::Run { .. } = act.by
-                    && let [ops::Op::Create { batch: ops::Batch::Tasks(_) }] = act.ops.as_slice()
-                {
-                    return false;
-                }
-                true
-            }
+            Self::Act { act, .. } => act_new_work(act),
+            Self::Hosting(event) => event.new_work(),
             Self::SettingsCommit { .. }
             | Self::PublicDurable { .. }
-            | Self::EffectDeadline
             | Self::Unwatch { .. }
             | Self::Delivered { .. }
             | Self::StreamDelivered { .. }
             | Self::RunCall { .. }
             | Self::RunInput { .. }
-            | Self::RunText { .. }
-            | Self::RunGuides { .. }
-            | Self::NamedAnswer { .. } => false,
+            | Self::RunText { .. } => false,
         }
     }
+}
+
+pub(crate) fn act_new_work(act: &ops::Act) -> bool {
+    // Delegation can continue a batch whose input words were loaded by a connector.
+    if let ops::Actor::Run { .. } = act.by
+        && let [ops::Op::Create { batch: ops::Batch::Tasks(_) }] = act.ops.as_slice()
+    {
+        return false;
+    }
+    true
 }
 
 fn tasks_new_work(event: &tasks::Event) -> bool {
@@ -970,7 +916,13 @@ impl Timer {
     pub const fn new_work(self) -> bool {
         match self {
             Self::Activate | Self::Tasks | Self::WaitBounds => true,
-            Self::People | Self::Fleet | Self::Brief | Self::Account | Self::Retention | Self::Resources => false,
+            Self::People
+            | Self::Fleet
+            | Self::Brief
+            | Self::Account
+            | Self::Retention
+            | Self::Resources
+            | Self::Answers => false,
         }
     }
 }
@@ -992,7 +944,7 @@ pub fn waits(timer: Timer) -> bool {
         | Timer::Fleet
         | Timer::Brief
         | Timer::Retention => true,
-        Timer::Account | Timer::Resources => false,
+        Timer::Account | Timer::Resources | Timer::Answers => false,
     }
 }
 

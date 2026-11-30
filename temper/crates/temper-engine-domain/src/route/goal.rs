@@ -324,19 +324,23 @@ pub(crate) fn request_words(
     recipe: Option<Box<[u8]>>,
 ) {
     let Some(row) = domain.engine.core().tasks.task(key.task) else {
-        domain.work.push(super::Work::Core(jig_domain_core::Event::NamedAnswer {
-            to,
-            key,
-            part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Unknown)),
-        }));
+        domain.work.push(super::Work::Engine(jig_domain_core::engine::In::Hosting(
+            jig_domain_core::engine::host::Hosting::Decided {
+                to,
+                key,
+                part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Unknown)),
+            },
+        )));
         return;
     };
     let tasks::Party::Person(person) = row.requester else {
-        domain.work.push(super::Work::Core(jig_domain_core::Event::NamedAnswer {
-            to,
-            key,
-            part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Executor)),
-        }));
+        domain.work.push(super::Work::Engine(jig_domain_core::engine::In::Hosting(
+            jig_domain_core::engine::host::Hosting::Decided {
+                to,
+                key,
+                part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Executor)),
+            },
+        )));
         return;
     };
     let read = Box::new(crate::boundary::GoalWords {
@@ -391,9 +395,11 @@ pub(crate) fn ready(domain: &mut Domain, env: &Env<Limits>, read: crate::boundar
             problem
         }
     };
-    domain.work.push(super::Work::Core(jig_domain_core::Event::NamedAnswer {
-        to,
-        key: read.key,
-        part: jig_domain_core::CallPart::DelegationRefused(problem),
-    }));
+    domain.work.push(super::Work::Engine(jig_domain_core::engine::In::Hosting(
+        jig_domain_core::engine::host::Hosting::Decided {
+            to,
+            key: read.key,
+            part: jig_domain_core::CallPart::DelegationRefused(problem),
+        },
+    )));
 }

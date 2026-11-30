@@ -21,14 +21,10 @@ fn current_stream(out: &[Request]) -> &Request {
             Request::Now(now) => match now.as_ref() {
                 Now::RunText { .. } => return request,
                 Now::Host(_)
-                | Now::EffectAnswer { .. }
-                | Now::Read { .. }
-                | Now::SettledCallRefused { .. }
+                | Now::Hosting(_)
                 | Now::SignInRefused { .. }
                 | Now::WatchRefused { .. }
                 | Now::Account(..)
-                | Now::NoteBusy { .. }
-                | Now::DropAssignment { .. }
                 | Now::PartBusy { .. }
                 | Now::Application(_) => {}
             },
@@ -64,13 +60,12 @@ fn has_watch_end(out: &[Request]) -> bool {
                 | Held::CarriedUnused { .. }
                 | Held::Delivery { .. }
                 | Held::Connector(_, _)
-                | Held::Claimed(_)
+                | Held::Hosting(_)
                 | Held::Assign { .. }
                 | Held::Grant { .. }
                 | Held::Inbound { .. }
                 | Held::Relay { .. }
                 | Held::PeopleReply { .. }
-                | Held::CallAnswer { .. }
                 | Held::NeedArrived { .. }
                 | Held::Result { .. }
                 | Held::Acknowledge { .. }

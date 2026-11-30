@@ -1,5 +1,6 @@
 //! Connector notifications and documents retain only their opaque owner references.
 
+use crate::engine::host::Assemble;
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops::{Batch, Op, Refused, Why};
@@ -231,7 +232,7 @@ fn projection_outcomes_settle_only_their_writers_without_holding_or_waking_a_pro
             );
             while let Some(request) = out.pop() {
                 if let Request::Held(held) = &request
-                    && let Held::CallAnswer { .. } = **held
+                    && let Held::Hosting(Assemble::Answer { .. }) = **held
                 {
                     panic!("projection answered a call");
                 }

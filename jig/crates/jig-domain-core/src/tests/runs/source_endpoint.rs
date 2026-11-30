@@ -2,6 +2,7 @@
 #![expect(clippy::disallowed_methods, reason = "stories build fixtures and inspect prepared charters")]
 use super::run_choice::{account, inventory, login, placement_fixture, placement_fleet};
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::tests::*;
 use jig_domain_link::{EndpointBound, Form, Grant, Hello, LoginState, Scheme, SourceName};
 
@@ -244,7 +245,7 @@ fn prepare_for(
     for request in out {
         match request {
             Request::Held(held) => {
-                if let Held::Claimed(claimed) = *held
+                if let Held::Hosting(Assemble::Claimed(claimed)) = *held
                     && let ClaimedRun::Agent { assignment, .. } = claimed.run
                 {
                     assert_eq!(claimed.attempt, attempt);
@@ -476,7 +477,7 @@ fn guide() -> Guide {
 }
 
 fn report(core: &mut Core, limits: &Limits, attempt: u64, guides: Box<[Guide]>) -> Box<[Request]> {
-    watch_outputs(core, limits, Event::RunGuides { task: TASK, attempt, guides })
+    watch_outputs(core, limits, Event::Tasks(tasks::Event::RunGuides { task: TASK, attempt, guides }))
 }
 
 #[test]

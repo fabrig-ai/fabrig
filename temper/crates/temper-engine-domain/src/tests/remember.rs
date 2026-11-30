@@ -360,7 +360,12 @@ fn a_remember_call_keeps_changes_and_drops_by_place() {
         let (mut domain, env, key) = root(tasks::Party::Person(PERSON));
         call(&mut domain, &env, key, action);
         load(&mut domain, count, true);
-        let Some(crate::Work::Core(core::Event::Act { act, carrying: None, .. })) = domain.work.pop() else {
+        let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Act {
+            act,
+            carrying: None,
+            ..
+        }))) = domain.work.pop()
+        else {
             panic!("{rule}: named write")
         };
         let ops::Actor::Run { call: found, reply: to } = act.by else { panic!("run actor") };

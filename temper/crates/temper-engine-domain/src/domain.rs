@@ -1447,10 +1447,6 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
         }
         if !domain.engine.core().settling() {
             forge_route::copy_idle::sweep(domain, env, &mut decision);
-            let routed =
-                crate::engine::step(&mut domain.engine, env, engine::In::Core(jig_domain_core::Event::EffectDeadline));
-            route_engine_requests(domain, env, &mut decision, routed);
-            route_into(domain, env, &mut decision);
         }
     }
     close(domain, env, decision, out);
@@ -1537,7 +1533,7 @@ fn released_into(
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
         Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
-        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting))),
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(*hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

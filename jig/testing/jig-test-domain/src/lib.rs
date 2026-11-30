@@ -17,7 +17,7 @@ extern crate alloc;
 use alloc::boxed::Box;
 use jig_domain_contract::{self as jig, Connector, Declaration, resources::ResourceKind};
 use jig_domain_core as core;
-use jig_domain_core::engine::host::{self, Channel, Hosting};
+use jig_domain_core::engine::host::{self, Assembled, Channel, Hosting};
 use jig_domain_core::engine::{self, Admit, Engine, In, application, store as engine_store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -101,6 +101,8 @@ pub enum Delivery {
     Resume(engine::Resume),
     /// Core-held party, task or view output.
     Core(core::Held),
+    /// A committed host answer to render.
+    Assemble(host::Assemble),
     /// A report for the application released by the decision.
     EngineApplication(application::Out),
     /// A connector continuation released back to its owner after the commit.
@@ -122,7 +124,7 @@ pub enum Delivery {
     /// A prepared worker assignment, after the claim is durable.
     Assigned { channel: Token, assignment: Assignment },
     /// A post-commit continuation inside the core's fleet.
-    Hosting(Hosting),
+    Hosting(Assembled),
     /// Connector output to its fake system.
     System { connector: u16, call: connector::SystemRequest },
     /// A fresh read owed after this run's loss committed.
@@ -160,6 +162,8 @@ pub enum Request {
     Staged(jig_domain_contract::requests::Ask),
     /// An immediate observation with no durability dependency.
     Now(core::Now),
+    /// A host response to render without waiting for a commit.
+    Assemble(host::Assemble),
     /// An immediate application response.
     ApplicationNow(application::Out),
     Account(jig_domain_accounts::Request),
@@ -242,8 +246,6 @@ pub enum Event {
     },
     /// The rendered answer to a read or an undecodable call, with no durable call record.
     CallAnswered { to: ReplyTo, call: core::SettledCall },
-    /// A scripted worker's provisional writing, named by its host.
-    Text { task: u64, attempt: u64, turn: u32, offset: u32, text: Box<[u8]> },
     /// A scripted worker's retained turn, including its opaque body.
     Turn {
         channel: Token,
@@ -571,12 +573,6 @@ impl Domain {
         [(1, connector::next_deadline(&self.first)), (2, connector::next_deadline(&self.second))]
     }
 
-    /// The core's retained effect reply deadline, including stale rights.
-    #[must_use]
-    pub fn effect_deadline(&self) -> Option<Wall> {
-        self.engine.core().effect_deadline()
-    }
-
     /// The accounts child, for a world that reads what a restart restored.
     #[must_use]
     pub fn accounts(&self) -> &jig_domain_accounts::Domain {
@@ -739,20 +735,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             decide(domain, env, Work::Engine(In::Hosting(Hosting::Answered { to, answer: Some(call) })));
         }
         Event::Connector { number, event } => decide(domain, env, Work::Connector { number, event }),
-        Event::Text { task, attempt, turn, offset, text } => decide(
-            domain,
-            env,
-            Work::Core(core::Event::RunText {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                turn,
-                // This finite scripted source supplies one initial completion.
-                retry: 0,
-                offset,
-                text,
-                call: None,
-            }),
-        ),
         Event::Turn { channel, task, attempt, turn, cumulative, read, transcript, opens_window, refused } => {
             let up = jig_domain_link::LinkUp::Turn {
                 run: Token::new(task),
@@ -1002,12 +984,13 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
             Delivery::Resume(resume) => decide(domain, env, Work::Engine(In::Resume(resume))),
             Delivery::Store(engine_store::Out::Switch) if domain.rehearsing => domain.rehearsed = true,
             Delivery::Core(held) => release_core(domain, env, held, out),
+            Delivery::Assemble(answer) => out.push(Request::Deliver(Delivery::Assemble(answer))),
             Delivery::Connector(number, released) => match number.0 {
                 1 => decide(domain, env, Work::Connector { number: 1, event: connector::Event::Released(released) }),
                 2 => decide(domain, env, Work::Connector { number: 2, event: connector::Event::Released(released) }),
                 _ => unreachable!("engine releases to a configured connector"),
             },
-            Delivery::Hosting(input) => step(domain, env, Event::Engine(In::Hosting(input))),
+            Delivery::Hosting(input) => step(domain, env, Event::Engine(In::Hosting(Hosting::Assembled(input)))),
             other @ (Delivery::Store(_)
             | Delivery::ConnectorLoad { .. }
             | Delivery::ApplicationDocument { .. }
@@ -1091,10 +1074,7 @@ fn timers_due(domain: &Domain, env: &Env<Limits>, admit: Admit, timer: Option<co
             return true;
         }
     }
-    match domain.effect_deadline() {
-        Some(due) => due <= env.wall,
-        None => false,
-    }
+    false
 }
 
 fn closing_connector(domain: &Domain) -> Option<u16> {

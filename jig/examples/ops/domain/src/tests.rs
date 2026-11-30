@@ -335,6 +335,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
             | Output::ToChild(_)
             | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
+            | Output::Assemble(_)
             | Output::Stop => panic!("one initial commit"),
         }
     }
@@ -402,6 +403,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 | Output::Host { .. }
                 | Output::EngineApplication(_)
                 | Output::ProjectMade { .. }
+                | Output::Assemble(_)
                 | Output::Stop) => panic!("empty restart has no other work: {other:?}"),
             }
         }
@@ -491,6 +493,7 @@ fn settle_with_core_rows(
                 | Output::Host { .. }
                 | Output::EngineApplication(_)
                 | Output::ProjectMade { .. }
+                | Output::Assemble(_)
                 | Output::Stop) => seen.push(other).unwrap(),
             }
         }
@@ -550,6 +553,7 @@ fn worker_hello() -> Event {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "keeps the fixture startup, sign-in and chat in order")]
 fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     use jig_domain_people as people;
     let (mut domain, env) = fixture();
@@ -625,6 +629,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
             | Output::ToChild(_)
             | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
+            | Output::Assemble(_)
             | Output::Stop => {}
         }
     }
@@ -807,6 +812,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             | Output::ToChild(_)
             | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
+            | Output::Assemble(_)
             | Output::Stop => {}
         }
     }

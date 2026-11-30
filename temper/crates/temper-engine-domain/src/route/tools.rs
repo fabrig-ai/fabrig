@@ -301,7 +301,7 @@ pub(crate) fn relay_payload(
 }
 
 fn named_answer(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, part: core::CallPart) {
-    domain.work.push(Work::Core(core::Event::NamedAnswer { to, key, part }));
+    domain.work.push(Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided { to, key, part })));
 }
 
 /// The core's successful newest-revision read supplies the document and family check;

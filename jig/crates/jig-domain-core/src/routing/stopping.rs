@@ -1,5 +1,7 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
 use crate::engine::application;
+use crate::engine::host::Assemble;
+use crate::engine::host::Hosting;
 use crate::host_work::HostWork;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
@@ -51,7 +53,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::
             out.push(forgotten.pop().expect("interrupted fleet output count"));
         }
         core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
-        out.push(Request::Now(Box::new(Now::DropAssignment { task: run.raw() })));
+        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
         let token = core.internal(super::flight::Internal::Acknowledge);
         super::children::append_tasks(
             core,
@@ -146,8 +148,9 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         Event::Application(input) => application_gate(input),
         Event::People(event) => people_gate(event),
         Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
-        Event::NamedAnswer { to, key, .. } => Err(continued_call(core, to, key)),
-        Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. } => Err(call(to)),
+        Event::Hosting(Hosting::Decided { to, key, .. }) => Err(continued_call(core, to, key)),
+        Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. }
+        | Event::Hosting(Hosting::Read { reader: crate::reads::Reader::Run { to, .. }, .. }) => Err(call(to)),
         Event::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
@@ -157,15 +160,21 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         | Event::PublicRead { .. }
         | Event::PublicDurable { .. }
         | Event::EffectStart { .. }
-        | Event::SubscribeTopic { .. }
-        | Event::EffectDeadline
+        | Event::Hosting(
+            Hosting::Act { .. }
+            | Hosting::Read { .. }
+            | Hosting::Subscribe { .. }
+            | Hosting::Assembled(_)
+            | Hosting::Answered { .. }
+            | Hosting::Rendered { .. }
+            | Hosting::Asked { .. },
+        )
         | Event::Unwatch { .. }
         | Event::Delivered { .. }
         | Event::StreamDelivered { .. }
         | Event::RunCall { .. }
         | Event::RunInput { .. }
         | Event::RunText { .. }
-        | Event::RunGuides { .. }
         | Event::Tasks(_)
         | Event::Account(_)
         | Event::View(_)

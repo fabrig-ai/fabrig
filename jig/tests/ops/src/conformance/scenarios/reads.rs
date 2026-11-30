@@ -164,6 +164,7 @@ pub(crate) fn load(store: &Store, output: &root::Output) -> Option<root::Event> 
                 ..
             },
         )
+        | root::Output::Assemble(_)
         | root::Output::Stop => None,
     }
 }

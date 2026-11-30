@@ -8,6 +8,7 @@ use jig_conformance::{
 };
 use jig_domain_contract::ops;
 use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -839,7 +840,7 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
                 messages: assignment.messages.iter().map(|message| message.name.raw()).collect(),
             });
         }
-        root::Output::Core(core::Held::CallAnswer { part, .. }) => state.parts.push(part.clone()),
+        root::Output::Assemble(Assemble::Answer { part, .. }) => state.parts.push(part.clone()),
         root::Output::Core(core::Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. }) => {
             state.answers.push(outcome.clone());
         }
@@ -872,6 +873,7 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
         | root::Output::Read { .. }
         | root::Output::Host { .. }
         | root::Output::ToChild(_)
+        | root::Output::Assemble(_)
         | root::Output::Stop => {}
     }
 }

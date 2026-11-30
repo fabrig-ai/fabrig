@@ -5,15 +5,12 @@ use jig_test_domain as root;
 use skein_lib::Token;
 
 fn report(world: &mut jig_core_world::world::World, task: u64, attempt: u64, retry: u32, text: &[u8]) {
-    world.send(root::Event::Core(core::Event::RunText {
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        turn: 1,
-        retry,
-        offset: 0,
-        text: text.into(),
-        call: None,
-    }));
+    world.send(jig_core_world::peers::piece(
+        Token::new(7),
+        task,
+        attempt,
+        jig_domain_link::Piece { turn: 1, retry, offset: 0, kind: jig_domain_link::LiveKind::Text, bytes: text.into() },
+    ));
 }
 
 #[test]

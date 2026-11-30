@@ -160,7 +160,7 @@ pub enum Delivery {
         code: u32,
     },
     /// Pass an assembled claim or settled reply to the engine after durability.
-    Hosting(jig_domain_core::engine::host::Hosting),
+    Hosting(Box<jig_domain_core::engine::host::Hosting>),
     /// A milestone part uses the store's ended-query joins, after preceding commits.
     PartLoad {
         waiter: Token,

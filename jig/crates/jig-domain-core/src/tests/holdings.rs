@@ -3,6 +3,7 @@ use super::{
     fill::{ask, goal, signed_in},
     *,
 };
+use crate::engine::host::Assemble;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 
@@ -365,7 +366,7 @@ fn refused_delegate(refused: Option<HoldingsRefusal>, expected: tasks::Problem) 
     let mut part = None;
     while let Some(next) = out.pop() {
         if let Request::Held(held) = next
-            && let Held::CallAnswer { part: value, .. } = *held
+            && let Held::Hosting(Assemble::Answer { part: value, .. }) = *held
         {
             assert!(part.replace(value).is_none(), "one terminal answer");
         }

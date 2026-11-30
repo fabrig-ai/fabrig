@@ -142,7 +142,12 @@ impl World {
                 | Out::Now(_)
                 | Out::Ask(..)
                 | Out::Held(
-                    Peer::Account(_) | Peer::Application(_) | Peer::Connector(..) | Peer::Store(_) | Peer::Host(..),
+                    Peer::Account(_)
+                    | Peer::Application(_)
+                    | Peer::Connector(..)
+                    | Peer::Store(_)
+                    | Peer::Host(..)
+                    | Peer::Hosting(_),
                 )) => {
                     panic!("not a start commit: {other:?}");
                 }

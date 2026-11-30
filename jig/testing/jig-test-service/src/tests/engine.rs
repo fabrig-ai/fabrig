@@ -972,7 +972,20 @@ fn completions_pass_a_held_call_in_order() {
             },
         },
         pass_call(task, attempt, b"second"),
-        root::Event::Text { task, attempt, turn: PASS_TURN, offset: 0, text: b"later".as_slice().into() },
+        root::Event::Link {
+            channel: skein_lib::Token::new(7),
+            link: root::link::Event::Up(jig_domain_link::LinkUp::Piece {
+                run: skein_lib::Token::new(task),
+                attempt: skein_lib::Token::new(attempt),
+                piece: jig_domain_link::Piece {
+                    turn: PASS_TURN,
+                    retry: 0,
+                    offset: 0,
+                    kind: jig_domain_link::LiveKind::Text,
+                    bytes: b"later".as_slice().into(),
+                },
+            }),
+        },
     ] {
         engine.events.push(event);
     }

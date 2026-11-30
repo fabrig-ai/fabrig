@@ -488,7 +488,6 @@ impl Clients {
             | root::Event::TopicCall { .. }
             | root::Event::EffectCall { .. }
             | root::Event::CallAnswered { .. }
-            | root::Event::Text { .. }
             | root::Event::Turn { .. }
             | root::Event::Answer { .. }
             | root::Event::Failed { .. } => None,
@@ -568,7 +567,6 @@ impl Clients {
             | root::Event::TopicCall { .. }
             | root::Event::EffectCall { .. }
             | root::Event::CallAnswered { .. }
-            | root::Event::Text { .. }
             | root::Event::Turn { .. }
             | root::Event::Answer { .. }
             | root::Event::Committed { .. }

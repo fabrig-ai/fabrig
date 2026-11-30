@@ -78,6 +78,11 @@ impl Link {
         self.bytes = self.bytes.checked_sub(bytes).expect("released bytes were retained");
     }
 
+    pub(super) fn drop_assignment(&mut self, task: u64) {
+        self.runs.remove(&task);
+        self.jobs.remove(&task);
+    }
+
     fn disconnect(&mut self, channel: Token) {
         self.channels.remove(&channel);
     }
@@ -124,7 +129,7 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Op
             fleet::Event::Lost { channel }
         }
         In::Mismatch => fleet::Event::Mismatch { channel },
-        In::Call(_) | In::Ask(_) => unreachable!("decoded calls and asks use their own ports"),
+        In::Call(_) | In::Ask(_) | In::Guides { .. } => unreachable!("decoded inputs use their own ports"),
         In::Up(up) => return incoming::up(link, channel, up),
         In::Ended(ended) => incoming::ended(channel, *ended),
     };

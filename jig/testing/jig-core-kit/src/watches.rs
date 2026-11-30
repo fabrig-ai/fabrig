@@ -194,7 +194,6 @@ impl Parties {
             | root::Event::ReadApplication { .. }
             | root::Event::Application { .. }
             | root::Event::Turn { .. }
-            | root::Event::Text { .. }
             | root::Event::Answer { .. }
             | root::Event::WriterRead { .. }
             | root::Event::Timer(_)
@@ -366,6 +365,7 @@ impl Parties {
             root::Delivery::Core(_)
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
+            | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }

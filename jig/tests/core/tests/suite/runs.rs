@@ -85,11 +85,11 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
     assert_eq!(world.host_calls[0].3.tool.as_ref(), b"deliver");
     assert_eq!(world.host_calls[0].3.input.as_ref(), b"opaque-input");
     assert!(world.host_calls[0].3.writes);
-    world.send(root::Event::Core(core::Event::NamedAnswer {
+    world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
         to: ReplyTo::new(right),
         key,
         part: core::CallPart::Unavailable,
-    }));
+    })));
     let evidence = Box::<[u8]>::from(&b"\x01opaque delivery evidence\x00"[..]);
     let settled = core::SettledCall {
         serial: 0,
@@ -293,11 +293,11 @@ fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
     for (completion, name) in [(4, &b"first"[..]), (2, &b"second"[..])] {
         let right = world.host_call(name, b"read", b"{}", false);
         let key = world.call_key(completion);
-        world.send(root::Event::Core(core::Event::NamedAnswer {
+        world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
             to: ReplyTo::new(right),
             key,
             part: core::CallPart::Unavailable,
-        }));
+        })));
         world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
             to: ReplyTo::new(right),
             key,

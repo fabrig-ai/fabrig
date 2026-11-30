@@ -8,6 +8,7 @@ use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_contract::{Ask, Connector, Up, parts, procedures};
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{In, Out, Peer, store};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
@@ -521,8 +522,7 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
         In::Connector(connector, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
     );
     while let Some(output) = ready.pop() {
-        if let Out::Core(core::Request::Held(held)) = output
-            && let core::Held::Claimed(claimed) = *held
+        if let Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) = output
             && let core::ClaimedRun::Agent { assignment, .. } = claimed.run
         {
             let [brief::GatherPlaced::Core { kind: brief::Core::Task, .. }, sections @ ..] = assignment.brief.as_ref()

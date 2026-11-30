@@ -116,10 +116,10 @@ pub(crate) fn call(
         requested,
         asked,
     };
-    domain.work.push(Work::Core(core::Event::Read {
+    domain.work.push(Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Read {
         reader: core::reads::Reader::Run { to: ReplyTo::new(right), key, standing: core::reads::Standing::Itself },
         read: read.into_read(),
-    }));
+    })));
 }
 
 pub(super) fn deliver(

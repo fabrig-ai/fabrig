@@ -1,5 +1,6 @@
 //! Admitted continuations and mixed facts at the root's watermark (domain/root.md, 3).
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use jig_ops_domain as root;
@@ -389,9 +390,9 @@ fn a_call_answer_and_its_released_callback_enter_under_pressure() {
     let index = driver
         .released
         .iter()
-        .position(|output| matches!(output, root::Output::Core(core::Held::CallAnswer { .. })))
+        .position(|output| matches!(output, root::Output::Assemble(Assemble::Answer { .. })))
         .expect("the admitted decoded call is decided");
-    let root::Output::Core(core::Held::CallAnswer { to, .. }) = driver.released.remove(index) else { unreachable!() };
+    let root::Output::Assemble(Assemble::Answer { to, .. }) = driver.released.remove(index) else { unreachable!() };
     driver.fill_to_watermark();
     let returned = driver.returned;
     driver.send(root::Event::CallAnswered {

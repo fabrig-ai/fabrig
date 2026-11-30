@@ -195,12 +195,11 @@ pub fn held_event(held: core::Held) -> Option<Event> {
         | core::Held::PublicRead { .. }
         | core::Held::PublicWait { .. }
         | core::Held::Applied { .. }
-        | core::Held::Claimed(_)
+        | core::Held::Hosting(_)
         | core::Held::Assign { .. }
         | core::Held::Grant { .. }
         | core::Held::Inbound { .. }
         | core::Held::Relay { .. }
-        | core::Held::CallAnswer { .. }
         | core::Held::NeedArrived { .. }
         | core::Held::Result { .. }
         | core::Held::Acknowledge { .. }
@@ -232,14 +231,9 @@ pub fn now_event(now: core::Now) -> Option<Event> {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::EffectAnswer { .. }
-        | core::Now::Read { .. }
-        | core::Now::SettledCallRefused { .. }
-        | core::Now::Application(_)
-        | core::Now::NoteBusy { .. }
-        | core::Now::DropAssignment { .. }
-        | core::Now::Host(_)
-        | core::Now::PartBusy { .. } => return None,
+        core::Now::Hosting(_) | core::Now::Application(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
+            return None;
+        }
     })
 }
 

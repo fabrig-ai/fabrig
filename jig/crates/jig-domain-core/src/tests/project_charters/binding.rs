@@ -2,6 +2,7 @@
 use super::*;
 use crate::documents::task_from_row;
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
@@ -605,7 +606,7 @@ fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
             {
                 return;
             }
-            if let Held::CallAnswer { part: CallPart::DelegationRefused(problem), .. } = held.as_ref()
+            if let Held::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = held.as_ref()
                 && path == Path::Run
                 && problem.why == tasks::Refusal::Executor
             {

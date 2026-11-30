@@ -1,6 +1,7 @@
 //! A preparation's connector port (jig/docs/design/domain/engine/briefs.md, 1.4).
 
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::engine::{self, Engine, In, Out};
 use crate::routing::run::{briefs::Sections, preparation};
 use crate::tests::*;
@@ -145,7 +146,7 @@ fn now(out: &[Out]) -> List<&Out> {
 
 pub(super) fn agent_assignment(request: &Request) -> Option<&Assignment> {
     if let Request::Held(held) = request
-        && let Held::Claimed(claimed) = held.as_ref()
+        && let Held::Hosting(Assemble::Claimed(claimed)) = held.as_ref()
         && let ClaimedRun::Agent { assignment, .. } = &claimed.run
     {
         return Some(assignment);
@@ -156,9 +157,7 @@ pub(super) fn agent_assignment(request: &Request) -> Option<&Assignment> {
 fn claimed(out: &[Out]) -> List<&Claimed> {
     let mut runs = List::with_capacity(u32::try_from(out.len()).unwrap());
     for request in out {
-        if let Out::Core(Request::Held(held)) = request
-            && let Held::Claimed(value) = held.as_ref()
-        {
+        if let Out::Held(engine::Peer::Hosting(Assemble::Claimed(value))) = request {
             runs.push(value.as_ref()).unwrap();
         }
     }
@@ -167,8 +166,8 @@ fn claimed(out: &[Out]) -> List<&Claimed> {
 
 fn brief_assignment(out: &[Out]) -> &Assignment {
     for request in out {
-        if let Out::Core(request) = request
-            && let Some(assignment) = agent_assignment(request)
+        if let Out::Held(engine::Peer::Hosting(Assemble::Claimed(value))) = request
+            && let ClaimedRun::Agent { assignment, .. } = &value.run
         {
             return assignment;
         }

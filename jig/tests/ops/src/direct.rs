@@ -291,6 +291,7 @@ impl Driver {
                 | root::Output::Read { .. }
                 | root::Output::EngineApplication(_)
                 | root::Output::ProjectMade { .. }
+                | root::Output::Assemble(_)
                 | root::Output::Stop) => self.released.push(other),
             }
         }

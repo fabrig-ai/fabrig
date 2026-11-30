@@ -14,14 +14,7 @@ pub fn class(event: &Event) -> Class {
         Event::Core(event) => Class::of(event.new_work()),
         Event::Engine(input) => Class::of(input.new_work()),
         Event::Timer(timer) => Class::of(timer.new_work()),
-        Event::Link { link, .. } => match link {
-            crate::link::Event::Call(_) | crate::link::Event::Ask(_) => Class::New,
-            crate::link::Event::Hello { .. }
-            | crate::link::Event::Lost
-            | crate::link::Event::Mismatch
-            | crate::link::Event::Ended(_) => Class::Admitted,
-            crate::link::Event::Up(record) => Class::of(record.new_work()),
-        },
+        Event::Link { link, .. } => Class::of(link.new_work()),
         Event::Connector { event, .. } => match event.admission_class() {
             Some(class) => class,
             None => unreachable!("settings routing: apps-world"),
@@ -51,7 +44,6 @@ pub fn class(event: &Event) -> Class {
         | Event::ConnectorPage { .. }
         | Event::StartPageRefused { .. }
         | Event::CallAnswered { .. }
-        | Event::Text { .. }
         | Event::Turn { .. }
         | Event::Answer { .. }
         | Event::Committed { .. }
@@ -105,7 +97,6 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
         | Event::TopicCall { .. }
         | Event::EffectCall { .. }
         | Event::CallAnswered { .. }
-        | Event::Text { .. }
         | Event::Turn { .. }
         | Event::Answer { .. }) => match class(&event) {
             Class::Admitted => {
@@ -191,7 +182,6 @@ fn split(domain: &mut Domain, event: Event) -> (Event, Option<Event>) {
         | Event::TopicCall { .. }
         | Event::EffectCall { .. }
         | Event::CallAnswered { .. }
-        | Event::Text { .. }
         | Event::Turn { .. }
         | Event::Answer { .. }
         | Event::Committed { .. }

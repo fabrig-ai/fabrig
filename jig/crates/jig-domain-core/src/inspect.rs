@@ -8,7 +8,8 @@ impl Core {
     /// For the inspection adapter: timers held for the next start (domain/testing-fakes.md, 1.1).
     #[must_use]
     pub fn inspection_timer_withheld(&self, timer: Timer) -> bool {
-        (self.stopping && timer.waits_while_stopping()) || (self.settling && timer.new_work())
+        (self.stopping && timer.waits_while_stopping())
+            || (self.settling && (timer.new_work() || timer == Timer::Answers))
     }
 
     /// The armed core bound of a task, separate from the tasks child's clocks.

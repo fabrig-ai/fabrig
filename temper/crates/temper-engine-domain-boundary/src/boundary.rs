@@ -216,6 +216,8 @@ pub enum Link {
         up: host::LinkUp,
         parts: Parts,
     },
+    /// A host input decoded at the protocol boundary, with no application parts.
+    Decoded(core::engine::host::In),
     /// A protocol-decoded answer and the part the root will stage for its connector.
     Ended {
         ended: Box<core::engine::host::Ended>,
@@ -424,8 +426,6 @@ pub enum Fact {
 pub enum WorkerInput {
     /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
-    /// A worker's prepared guide report, preceding its retained answer.
-    Guides { channel: Token, run: Token, attempt: Token, guides: Box<[jig_domain_tasks::Guide]> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
     Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer },
     /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).

@@ -11,6 +11,7 @@ mod classifiers;
 mod widening;
 mod widening_funds;
 
+use crate::engine::host::Assemble;
 use crate::{
     acts as offers,
     acts::{Act, Admission, Beyond, Bounds},
@@ -1444,7 +1445,7 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
         let mut part = None;
         for row in &out {
             if let Request::Held(held) = row
-                && let Held::CallAnswer { key: answered, part: answer, .. } = held.as_ref()
+                && let Held::Hosting(Assemble::Answer { key: answered, part: answer, .. }) = held.as_ref()
                 && *answered == key
             {
                 assert!(part.replace(answer.clone()).is_none());

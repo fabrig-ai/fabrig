@@ -7,7 +7,7 @@ use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     self, In, Out, Peer, application,
-    host::{self, Hosting},
+    host::{self, Assemble, Hosting},
     store,
 };
 use jig_ops_domain_connectors::Connector;
@@ -135,7 +135,7 @@ fn event_in(
         },
         Event::Released(released) => match released {
             Released::Core(event) => work.push(Work::Core(event)),
-            Released::Hosting(input) => work.push(Work::Engine(In::Hosting(input))),
+            Released::Hosting(input) => work.push(Work::Engine(In::Hosting(Hosting::Assembled(input)))),
             Released::Unencodable { channel, run, attempt } => {
                 work.push(Work::Engine(crate::link::invalid_assignment(channel, run, attempt)));
             }
@@ -273,6 +273,8 @@ fn engine_out(
                     unreachable!("application output is held")
                 }
             },
+            Out::Held(Peer::Hosting(value)) => hosting_held(decision, value),
+            Out::Now(Peer::Hosting(value)) => hosting_now(domain, value),
             Out::Held(Peer::Application(value)) => application_held(decision, value),
             Out::Now(Peer::Account(request)) => now(domain, Output::Account(request)),
             Out::Now(Peer::Host(channel, down)) => {
@@ -311,6 +313,28 @@ fn engine_out(
             }
             Out::Held(Peer::Store(load)) => held(decision, Output::Store(load)),
         }
+    }
+}
+
+fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
+    match value {
+        Assemble::Claimed(claimed) => child(decision, Released::Hosting(crate::assemble::assemble(*claimed))),
+        Assemble::Answer { .. } => held(decision, Output::Assemble(value)),
+        Assemble::Dropped { .. }
+        | Assemble::Read { .. }
+        | Assemble::Effect { .. }
+        | Assemble::Refused { .. }
+        | Assemble::NoteBusy { .. } => unreachable!("host output is now"),
+    }
+}
+
+fn hosting_now(domain: &mut Domain, value: Assemble) {
+    match value {
+        Assemble::Dropped { .. } => {}
+        Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. } | Assemble::NoteBusy { .. } => {
+            now(domain, Output::Assemble(value));
+        }
+        Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("host output is held"),
     }
 }
 
@@ -406,12 +430,7 @@ fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value:
         held(decision, Output::Application { to, outcome });
         return;
     }
-    if let core::Held::Claimed(claimed) = value {
-        child(decision, Released::Hosting(Hosting::Assembled(crate::assemble::assemble(*claimed))));
-        return;
-    }
-    if let core::Held::CallAnswer { .. }
-    | core::Held::Read { .. }
+    if let core::Held::Read { .. }
     | core::Held::Delivery { .. }
     | core::Held::WatchEnded { .. }
     | core::Held::PeopleReply { .. }
@@ -515,15 +534,12 @@ fn observability_out(
 fn core_now(domain: &mut Domain, value: core::Now) {
     match value {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::DropAssignment { .. } => {}
-        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
+        core::Now::Hosting(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
+            unreachable!("host work crosses the engine port")
+        }
         core::Now::Application(_) => unreachable!("application reports cross the engine port"),
-        other @ (core::Now::EffectAnswer { .. }
-        | core::Now::Read { .. }
-        | core::Now::NoteBusy { .. }
-        | core::Now::SettledCallRefused { .. }
-        | core::Now::SignInRefused { .. }
-        | core::Now::WatchRefused { .. }
-        | core::Now::RunText { .. }) => now(domain, Output::Now(other)),
+        other @ (core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. }) => {
+            now(domain, Output::Now(other));
+        }
     }
 }

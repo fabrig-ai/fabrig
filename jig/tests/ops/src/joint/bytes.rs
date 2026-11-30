@@ -663,6 +663,7 @@ impl Bytes {
             | root::Output::ToChild(_)
             | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }
+            | root::Output::Assemble(_)
             | root::Output::Stop => panic!("only public client packets enter the byte face"),
         }
     }

@@ -128,7 +128,7 @@ fn a_periodic_timer_loop_is_held_once() {
     let wall = plus(bound, 1);
     world.set_clock(now, wall);
     let env = Env { now, wall, limits: world.env().limits.core };
-    assert!(core::step(world.domain.core_mut(), &env, core::Event::EffectDeadline).is_empty());
+    assert!(core::fire(world.domain.core_mut(), &env, core::Timer::Answers).is_empty());
     let moment = Moment { seed, at: now, iteration: world.iterations() };
     let finding = jig_inspect::records(world.domain.core(), moment, wall).expect_err("untaken news bound");
     assert!(finding.contains(&format!("jig task {task}: news ")), "{finding}");

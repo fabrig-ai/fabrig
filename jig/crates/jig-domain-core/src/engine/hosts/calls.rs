@@ -1,12 +1,12 @@
 //! Decoded calls and answers (jig/docs/design/domain/engine/decoding.md, 2–3).
 
+use crate::engine::host::Assemble;
 use crate::engine::{
     Engine, Out, Peer, core_event,
     host::{Call, Channel, Decoded, Down},
 };
 use crate::reads::Reader;
-use crate::{CallKey, Core, CoreRecord, Event, Limits, Now, Record, Request, SettledAnswer, SettledCall, Write};
-use alloc::boxed::Box;
+use crate::{CallKey, Core, CoreRecord, Event, Limits, Record, SettledAnswer, SettledCall, Write};
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
@@ -103,12 +103,7 @@ pub(in crate::engine) fn rendered(
         Err(tool) => {
             let token = to.into_token();
             let name = copy_of(fleet::pending_call_name(&core.fleet, token).expect("rendered call is pending"));
-            out.push(Out::Core(Request::Now(Box::new(Now::SettledCallRefused {
-                to: ReplyTo::new(token),
-                key,
-                name,
-                tool,
-            }))));
+            out.push(Out::Now(Peer::Hosting(Assemble::Refused { to: ReplyTo::new(token), key, name, tool })));
         }
     }
 }

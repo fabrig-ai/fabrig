@@ -611,6 +611,7 @@ impl RequestWorld {
                     | root::Request::Deliver(_)
                     | root::Request::Account(_)
                     | root::Request::Now(_)
+                    | root::Request::Assemble(_)
                     | root::Request::ApplicationNow(_) => {}
                     other @ (root::Request::Stop | root::Request::Busy { .. } | root::Request::Staged(_)) => {
                         panic!("unexpected request: {other:?}");

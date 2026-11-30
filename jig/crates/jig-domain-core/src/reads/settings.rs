@@ -1,5 +1,6 @@
 //! Dense revision reads (domain/engine/settings-store.md, 1; client/domain/contract/reads.md, section 1).
 
+use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
 use crate::{
     Core, CoreRecord, Limits, Record, Request,
@@ -211,7 +212,7 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
 
 fn refused(to: ReplyTo, key: crate::CallKey, part: crate::CallPart) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(crate::Now::EffectAnswer { to, key, part })));
+    out.push(Request::Now(Box::new(crate::Now::Hosting(Assemble::Effect { to, key, part }))));
     out
 }
 

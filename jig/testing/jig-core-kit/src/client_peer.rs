@@ -111,6 +111,7 @@ impl ClientPeer {
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
+            | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::System { .. }
             | root::Delivery::LostRead { .. }
@@ -128,14 +129,9 @@ impl ClientPeer {
         match value {
             core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. } => true,
             core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-            core::Now::Host(_)
-            | core::Now::EffectAnswer { .. }
-            | core::Now::Read { .. }
-            | core::Now::SettledCallRefused { .. }
-            | core::Now::Application(_)
-            | core::Now::NoteBusy { .. }
-            | core::Now::DropAssignment { .. }
-            | core::Now::PartBusy { .. } => false,
+            core::Now::Host(_) | core::Now::Hosting(_) | core::Now::Application(_) | core::Now::PartBusy { .. } => {
+                false
+            }
         }
     }
 }

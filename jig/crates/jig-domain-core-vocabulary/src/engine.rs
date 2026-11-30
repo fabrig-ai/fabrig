@@ -7,7 +7,6 @@ use skein_lib::Token;
 
 /// An input from the root, addressed to the core or one of the ports.
 #[derive(Hash, Debug)]
-#[expect(clippy::large_enum_variant, reason = "the root moves a complete input by value")]
 pub enum In {
     Core(Event),
     Application(application::In),
@@ -32,12 +31,9 @@ impl In {
             Self::Core(event) => event.new_work(),
             Self::Application(event) => event.new_work(),
             Self::Account(event) => crate::vocabulary::account_new_work(event),
-            Self::Host(_, host::In::Call(_) | host::In::Ask(_)) => true,
-            Self::Host(_, host::In::Up(up)) => up.new_work(),
-            Self::Host(_, host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Ended(_))
-            | Self::Hosting(_)
-            | Self::Store(_)
-            | Self::Resume(_) => false,
+            Self::Host(_, input) => input.new_work(),
+            Self::Store(_) | Self::Resume(_) => false,
+            Self::Hosting(input) => input.new_work(),
             Self::Connector(_, up) => match up {
                 Up::Act { .. }
                 | Up::Topics(
@@ -133,6 +129,7 @@ pub enum Peer {
     Store(store::Out),
     Connector(Connector, Released),
     Host(host::Channel, host::Down),
+    Hosting(host::Assemble),
     /// The application itself.
     Application(application::Out),
     /// The engine itself, once the journal releases the continuation.

@@ -21,6 +21,7 @@ use jig_conformance::{Application, Clock, Input, Output, core::peers};
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_core::engine::application as application_port;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_ops_domain as root;
@@ -313,6 +314,7 @@ impl Application for Ops {
             root::Event::Timer(core::Timer::Fleet),
             root::Event::Timer(core::Timer::Account),
             root::Event::Timer(core::Timer::Brief),
+            root::Event::Timer(core::Timer::Answers),
             root::Event::ObservabilityTimer,
             root::Event::InfrastructureTimer,
         ]
@@ -378,6 +380,7 @@ impl Application for Ops {
                 | root::Output::Read { .. }
                 | root::Output::Host { .. }
                 | root::Output::ToChild(_)
+                | root::Output::Assemble(_)
                 | root::Output::EngineApplication(_)
                 | root::Output::ProjectMade { .. }) => outputs.push(Output::Deliver(Delivery::Root(Box::new(other)))),
             }
@@ -422,6 +425,8 @@ impl Application for Ops {
             Delivery::Root(mut root) => {
                 if let root::Output::Core(held) = root.as_mut() {
                     peers.observer.delivered(clock.now, held).map_err(finding)?;
+                } else if let root::Output::Assemble(held @ Assemble::Answer { .. }) = root.as_ref() {
+                    peers.observer.assembled(clock.now, held).map_err(finding)?;
                 } else if let root::Output::EngineApplication(
                     report @ (jig_domain_core::engine::application::Out::Acted { .. }
                     | jig_domain_core::engine::application::Out::Drained
@@ -656,27 +661,29 @@ impl Application for Ops {
                 observations::fact(&mut peers.observed, &event);
                 vec![Input::Event(root::Event::Observability(obs::Event::System(event)))]
             }
-            root::Output::Core(core::Held::CallAnswer { to, key, part }) => {
+            root::Output::Assemble(Assemble::Answer { to, key, part }) => {
                 if peers.scenario.is_some() {
                     return Ok(Vec::new());
                 }
                 vec![Input::Event(peers.protocol.answer(to, key, &part, true))]
             }
-            root::Output::Now(core::Now::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => peers
-                .protocol
-                .settings_answer(to, key, &core::SettingsAnswer::from_read(*answer).expect("settings answer"))
-                .into_iter()
-                .map(Input::Event)
-                .collect(),
-            root::Output::Now(core::Now::EffectAnswer { to, key, part }) => {
+            root::Output::Assemble(Assemble::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => {
+                peers
+                    .protocol
+                    .settings_answer(to, key, &core::SettingsAnswer::from_read(*answer).expect("settings answer"))
+                    .into_iter()
+                    .map(Input::Event)
+                    .collect()
+            }
+            root::Output::Assemble(Assemble::Effect { to, key, part }) => {
                 if let Some(state) = &mut peers.scenario {
                     state.answer(part);
                     return Ok(Vec::new());
                 }
                 vec![Input::Event(peers.protocol.answer(to, key, &part, false))]
             }
-            root::Output::Now(core::Now::NoteBusy { to, key }) => vec![Input::Event(peers.protocol.busy(to, key))],
-            root::Output::Now(core::Now::SettledCallRefused { to, key, name: _, tool }) => {
+            root::Output::Assemble(Assemble::NoteBusy { to, key }) => vec![Input::Event(peers.protocol.busy(to, key))],
+            root::Output::Assemble(Assemble::Refused { to, key, name: _, tool }) => {
                 vec![Input::Event(peers.protocol.refused(to, key, tool))]
             }
             root::Output::Account(accounts::Request::Component(request)) => {
@@ -779,7 +786,11 @@ impl Application for Ops {
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::EngineApplication(_)
-            | root::Output::ProjectMade { .. } => Vec::new(),
+            | root::Output::ProjectMade { .. }
+            | root::Output::Assemble(Assemble::Read { .. }) => Vec::new(),
+            root::Output::Assemble(Assemble::Claimed(_) | Assemble::Dropped { .. }) => {
+                unreachable!("assignments are assembled by the root")
+            }
             root::Output::Commit { .. } | root::Output::Stop => unreachable!("harness consumed commit/stop"),
         })
     }

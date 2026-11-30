@@ -27,6 +27,7 @@ mod start;
 mod translate;
 
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
 use crate::{
     Settings,
@@ -146,7 +147,7 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     }
     let out = watch_outputs(&mut core, &limits, action(ROOM_CALL));
     let [Request::Held(held)] = out.as_ref() else { panic!("replay with no writes: {out:?}") };
-    let Held::CallAnswer { to, key, part } = held.as_ref() else { panic!("retained call answer") };
+    let Held::Hosting(Assemble::Answer { to, key, part }) = held.as_ref() else { panic!("retained call answer") };
     assert_eq!((*key, part), (ROOM_CALL, &CallPart::Controlled));
     assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
     assert_eq!(core.pending_calls.len(), 1);
@@ -232,7 +233,7 @@ fn a_busy_effect_description_gives_back_only_its_own_place() {
         panic!("busy, without a call row: {out:?}")
     };
     assert_eq!(*dropped, owner);
-    let Now::EffectAnswer { to, key, part } = now.as_ref() else { panic!("retryable effect answer") };
+    let Now::Hosting(Assemble::Effect { to, key, part }) = now.as_ref() else { panic!("retryable effect answer") };
     assert_eq!((*key, part), (ROOM_NEXT, &CallPart::Unavailable));
     assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
     assert!(core.replay_call(ROOM_NEXT).is_none());

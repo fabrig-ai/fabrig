@@ -64,6 +64,16 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
         }
         In::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
         In::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, channel, *ask, out),
+        In::Host(channel, host::In::Guides { run, attempt, guides }) => {
+            if engine.core.fleet.owns_attempt(channel.0, run, attempt) {
+                let event = Event::Tasks(jig_domain_tasks::Event::RunGuides {
+                    task: run.raw(),
+                    attempt: attempt.raw(),
+                    guides,
+                });
+                core_event(engine, env, event, out);
+            }
+        }
         In::Host(channel, input) => {
             if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input) {
                 core_event(engine, env, event, out);
@@ -82,6 +92,14 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
         In::Hosting(host::Hosting::Asked { channel, run, attempt, number, answer }) => {
             let event = Event::Fleet(fleet::Event::Asked { channel: channel.0, run, attempt, number, answer });
             core_event(engine, env, event, out);
+        }
+        In::Hosting(
+            input @ (host::Hosting::Act { .. }
+            | host::Hosting::Read { .. }
+            | host::Hosting::Decided { .. }
+            | host::Hosting::Subscribe { .. }),
+        ) => {
+            core_event(engine, env, Event::Hosting(input), out);
         }
         In::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
             match engine.core.hosting.port.resume(resume.0) {
@@ -181,6 +199,10 @@ fn route(core: &mut Core, output: Out, events: &mut Queue<Event>, out: &mut Queu
                 hosts::now(&mut core.hosting.port, now, events, out);
             }
         }
+        Out::Now(Peer::Hosting(host::Assemble::Dropped { task })) => {
+            core.hosting.port.drop_assignment(task);
+            out.push(Out::Now(Peer::Hosting(host::Assemble::Dropped { task })));
+        }
         other @ (Out::Core(Request::Ask { .. } | Request::Write(_))
         | Out::Write(_)
         | Out::Ask(..)
@@ -210,6 +232,7 @@ fn output(request: Request) -> Out {
     match request {
         Request::Ask { connector, ask: Ask::Connector(ask) } => Out::Ask(Connector(connector), ask),
         Request::Held(held) => match *held {
+            Held::Hosting(value) => Out::Held(Peer::Hosting(value)),
             Held::Store(load) => Out::Held(Peer::Store(load)),
             Held::Connector(connector, released) => Out::Held(Peer::Connector(connector, released)),
             Held::Application(value) => Out::Held(Peer::Application(value)),
@@ -220,7 +243,6 @@ fn output(request: Request) -> Out {
             | Held::CarriedUnused { .. }
             | Held::Delivery { .. }
             | Held::WatchEnded { .. }
-            | Held::Claimed(_)
             | Held::Assign { .. }
             | Held::ReadUsage { .. }
             | Held::ReadList { .. }
@@ -233,7 +255,6 @@ fn output(request: Request) -> Out {
             | Held::Inbound { .. }
             | Held::Relay { .. }
             | Held::PeopleReply { .. }
-            | Held::CallAnswer { .. }
             | Held::Result { .. }
             | Held::Acknowledge { .. }
             | Held::TaskTerminalAcknowledged { .. }
@@ -254,15 +275,11 @@ fn output(request: Request) -> Out {
         Request::Now(now) => match *now {
             Now::Application(value) => Out::Now(Peer::Application(value)),
             Now::Account(request) => Out::Now(Peer::Account(request)),
+            Now::Hosting(value) => Out::Now(Peer::Hosting(value)),
             Now::Host(_)
             | Now::PartBusy { .. }
-            | Now::DropAssignment { .. }
-            | Now::Read { .. }
-            | Now::EffectAnswer { .. }
-            | Now::SettledCallRefused { .. }
             | Now::SignInRefused { .. }
             | Now::WatchRefused { .. }
-            | Now::NoteBusy { .. }
             | Now::RunText { .. } => Out::Core(Request::Now(now)),
         },
     }

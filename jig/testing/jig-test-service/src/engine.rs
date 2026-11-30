@@ -206,7 +206,6 @@ impl Engine {
             for (_, deadline) in self.domain.connector_deadlines() {
                 next = wall_deadline(next, deadline, &self.env);
             }
-            next = wall_deadline(next, self.domain.effect_deadline(), &self.env);
         }
         if let Some(accounts) = &self.accounts {
             next = skein_lib::earliest(next, accounts.next_deadline());
@@ -517,10 +516,5 @@ fn fire(engine: &mut Engine) {
             engine.step(root::Event::ConnectorTimer { number });
             return;
         }
-    }
-    if let Some(deadline) = engine.domain.effect_deadline()
-        && deadline <= engine.env.wall
-    {
-        engine.step(root::Event::Core(core::Event::EffectDeadline));
     }
 }

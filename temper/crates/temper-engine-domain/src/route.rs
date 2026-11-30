@@ -11,6 +11,7 @@ mod diagnostics;
 pub(crate) mod forge_route;
 pub(crate) mod held;
 pub(crate) mod host_route;
+pub(crate) mod hosting;
 pub(crate) mod land_offer;
 mod making;
 mod opened;
@@ -353,15 +354,6 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 domain.work.push(Work::EngineStore(store::In::Census(census)));
             }
         }
-        Event::Worker(crate::WorkerInput::Guides { channel, run, attempt, guides }) => {
-            if domain.worker_fleet().owns_attempt(channel, run, attempt) {
-                domain.work.push(Work::Core(core::Event::RunGuides {
-                    task: run.raw(),
-                    attempt: attempt.raw(),
-                    guides,
-                }));
-            }
-        }
         Event::Worker(crate::WorkerInput::Ask { asking, decoded }) => {
             domain.work.push(Work::WorkerAsk { asking, decoded });
         }
@@ -524,7 +516,7 @@ pub(crate) fn route_engine_requests(
                     held::held(domain, env, decision, output);
                 }
             }
-            core::Request::Now(output) => now::now(domain, env, decision, *output),
+            core::Request::Now(output) => now::now(domain, *output),
         }
     }
     crate::assemble::retire_document_titles(domain);
@@ -546,6 +538,8 @@ fn engine_output(
         Out::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
         }
+        Out::Now(Peer::Hosting(value)) => hosting::now(domain, env, decision, value),
+        Out::Held(Peer::Hosting(value)) => hosting::held(domain, env, decision, value),
         Out::Now(Peer::Account(request)) => {
             assert!(now(domain, Request::Account(request)), "admitted account output fits the door");
         }
@@ -780,7 +774,8 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
 
 fn run_act(domain: &mut Domain, to: ReplyTo, key: CallKey, op: Op, carrying: Option<core::Carrying>) {
     if let Some(event) = domain.engine.core().run_act(key, to, op, carrying) {
-        domain.work.push(Work::Core(event));
+        let core::Event::Act { act, carrying, models } = event else { unreachable!("translated run act") };
+        domain.work.push(Work::Engine(In::Hosting(core::engine::host::Hosting::Act { act, carrying, models })));
     }
 }
 

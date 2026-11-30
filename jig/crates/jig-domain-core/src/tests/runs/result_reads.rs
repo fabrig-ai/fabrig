@@ -176,7 +176,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
             Out::Write(_)
             | Out::Core(Request::Held(_) | Request::Ask { .. })
             | Out::Ask(..)
-            | Out::Held(Peer::Connector(..)) => {}
+            | Out::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
             Out::Now(_)
             | Out::Held(

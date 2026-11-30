@@ -1,4 +1,5 @@
 //! Task replies preserve their caller and choose one continuation.
+use crate::engine::host::Assemble;
 use crate::{
     engine::{self, Engine, In, Out},
     routing::flight::{Flight, Internal},
@@ -124,7 +125,7 @@ fn a_stale_reply_cannot_continue_the_flight_that_reuses_its_slot() {
     let mut out = outputs(&mut core, &limits, tasks::Request::Done { reply_to: ReplyTo::new(current) });
     assert_eq!(kept_call(&mut out).part, CallPart::Introduced);
     let Some(Request::Held(held)) = out.pop() else { panic!("named answer") };
-    let Held::CallAnswer { to, key: named, part } = *held else { panic!("call continuation") };
+    let Held::Hosting(Assemble::Answer { to, key: named, part }) = *held else { panic!("call continuation") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(named, key());
     assert_eq!(part, CallPart::Introduced);
@@ -241,7 +242,7 @@ fn an_effect_proposal_refusal_drops_the_connector_owner_before_answering_the_cal
     assert_eq!(owner, Token::new(88));
     assert_eq!(kept_call(&mut out).part, CallPart::ProposalRefused(problem.clone()));
     let Some(Request::Held(held)) = out.pop() else { panic!("call refused next") };
-    let Held::CallAnswer { to, part, .. } = *held else { panic!("named proposal refusal") };
+    let Held::Hosting(Assemble::Answer { to, part, .. }) = *held else { panic!("named proposal refusal") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(part, CallPart::ProposalRefused(problem));
     assert!(out.is_empty());
@@ -314,7 +315,7 @@ fn person_and_task_escalations_choose_their_own_terminal() {
     );
     assert_eq!(kept_call(&mut out).part, CallPart::PassedUp { task: 4 });
     let Some(Request::Held(held)) = out.pop() else { panic!("task escalation answer") };
-    let Held::CallAnswer { to, part, .. } = *held else { panic!("task escalation continuation") };
+    let Held::Hosting(Assemble::Answer { to, part, .. }) = *held else { panic!("task escalation continuation") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(part, CallPart::PassedUp { task: 4 });
     assert!(core.flights.is_empty());

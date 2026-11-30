@@ -1,17 +1,16 @@
 //! The core's immediate outputs: payload reads, preparation and the door
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{CallAnswer, Decision, Domain, Env, Limits, List, Request, forge, forge_route, relay_call};
+use super::{Domain, Env, Limits, List, Request, forge, forge_route};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 
-pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, now: core::Now) {
+pub(crate) fn now(domain: &mut Domain, now: core::Now) {
     match now {
-        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host continuations belong to the engine"),
-        core::Now::SettledCallRefused { to, tool, .. } => {
-            super::host_route::refused(&env.limits, decision, to, tool);
+        core::Now::Hosting(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
+            unreachable!("host continuations belong to the engine")
         }
         core::Now::SignInRefused { to } => {
             let _sent = super::now(domain, Request::Party(crate::PartyRequest::SignInRefused { to }));
@@ -24,45 +23,8 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
             let _sent = super::now(domain, request);
         }
-        core::Now::DropAssignment { task } => {
-            drop(domain.job_workspaces.remove(&task));
-            if let Some(parts) = domain.assignment_parts.remove(&task) {
-                let section_bytes = crate::budget::section_bytes(&parts.sections);
-                domain.release_bytes(section_bytes, "dropped assignment sections were held");
-                domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
-            }
-        }
-        core::Now::Read { to, key, kind, answer } => {
-            let to = super::host_route::bind_jig(domain, to, key);
-            match kind {
-                core::reads::RunReadKind::RelatedTaskText => {
-                    let core::reads::Answer::RelatedTaskText(answer) = *answer else {
-                        unreachable!("related task read")
-                    };
-                    super::host_route::read(domain, to, CallAnswer::TaskRead(answer));
-                }
-                core::reads::RunReadKind::Proposal => {
-                    let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
-                    super::see::proposal::answered(domain, to, Box::new(answer));
-                }
-                core::reads::RunReadKind::Settings => {
-                    let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
-                    super::host_route::settings(domain, to, Box::new(answer));
-                }
-                core::reads::RunReadKind::Requester => super::see::person::answered(domain, to, *answer),
-            }
-        }
-        core::Now::EffectAnswer { to, key, part } => {
-            let to = super::host_route::bind_jig(domain, to, key);
-            let answer = CallAnswer::from_core(&part).expect("effect wait answer");
-            relay_call(domain, &env.limits, decision, to, answer);
-        }
-        core::Now::NoteBusy { to, key } => {
-            let to = super::host_route::bind_jig(domain, to, key);
-            relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
-        }
-        core::Now::Application(_) => unreachable!("application reports cross the engine port"),
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
+        core::Now::Application(_) => unreachable!("application reports cross the engine port"),
     }
 }
 

@@ -1,8 +1,9 @@
 //! Hosts send records and receive held decisions through the engine's port.
 use super::{environment, fixtures};
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::{
-    CoreRecord, Event, Held, Limits, Now, Record, Request, SettledAnswer, SettledCall,
+    CoreRecord, Event, Held, Limits, Record, Request, SettledAnswer, SettledCall,
     engine::{
         self, Engine, In, Out, Peer, Resume,
         host::{self, Assembled, Channel, Down, Hosting, Job},
@@ -14,7 +15,7 @@ use crate::{
 };
 use core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_accounts as accounts;
-use jig_domain_contract::ops;
+use jig_domain_contract::{Connector, Up, ops, parts};
 use jig_domain_fleet as fleet;
 use jig_domain_link as link;
 use jig_domain_tasks as tasks;
@@ -24,6 +25,7 @@ use std::hash::DefaultHasher;
 const FIRST: Channel = Channel(Token::new(7));
 const SECOND: Channel = Channel(Token::new(8));
 pub(super) const RUN: Token = Token::new(2);
+const WORKSPACE: Connector = Connector(1);
 const JOB: link::JobBound =
     link::JobBound { kind: link::JobKind(9), spec: 20, result: 20, deadline: Duration::from_secs(2) };
 
@@ -106,7 +108,7 @@ fn first_view(engine: &Engine) -> Option<fleet::HostView> {
     None
 }
 
-fn committed_claim() -> (Engine, Env<Limits>, Assembled) {
+fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
     let (mut core, limits) = briefs::tree_with_sections(&[], tests::limits().brief);
     core.fleet = run_choice::placement_fleet(&core, &limits);
     run_choice::account(&mut core, &limits, accounts::Event::Want);
@@ -115,17 +117,55 @@ fn committed_claim() -> (Engine, Env<Limits>, Assembled) {
     let mut engine = Engine::from_core(core);
     hello(&mut engine, &env, FIRST, 0, Box::new([]));
     host(&mut engine, &env, FIRST, host::In::Up(link::LinkUp::Logins { logins: Box::new([]) }));
+    if guide_limit != 0 {
+        engine.core_mut().connector_recipients.plans.insert(WORKSPACE.0).unwrap();
+    }
+    let mut outputs = briefs::finish_index(&mut engine, &env, RUN.raw());
+    if guide_limit != 0 {
+        let task = RUN.raw();
+        let part = Token::new(10);
+        let planned = step(
+            &mut engine,
+            &env,
+            In::Connector(
+                WORKSPACE,
+                Up::Parts(parts::Up::Planned {
+                    task,
+                    sections: Box::new([]),
+                    workspace: parts::Workspace::Items(parts::Items {
+                        token: part,
+                        size: 0,
+                        writes: Box::new([]),
+                        holds: Box::new([]),
+                        credentials: Box::new([]),
+                        guide_limit,
+                    }),
+                }),
+            ),
+        );
+        let mut claim = None;
+        for output in &planned {
+            if let Out::Ask(WORKSPACE, jig_domain_contract::Ask::Parts(parts::Ask::Claim { attempt, .. })) = output {
+                assert!(claim.replace(*attempt).is_none(), "one workspace claim");
+            }
+        }
+        let attempt = claim.expect("the preparation asks for its workspace");
+        outputs = step(
+            &mut engine,
+            &env,
+            In::Connector(WORKSPACE, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
+        )
+        .into_boxed();
+    }
     let mut journal = Journal::uncapped(32, 0);
     let mut decision = journal.decide();
-    for out in briefs::finish_index(&mut engine, &env, RUN.raw()) {
+    for out in outputs {
         match out {
             Out::Write(write) => decision.push_write(write),
-            Out::Core(Request::Held(held)) => {
-                if let Held::Claimed(claimed) = *held {
-                    decision.push_held(claimed);
-                }
+            Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
+                decision.push_held(claimed);
             }
-            Out::Core(Request::Ask { .. } | Request::Now(_) | Request::Write(_))
+            Out::Core(Request::Held(_) | Request::Ask { .. } | Request::Now(_) | Request::Write(_))
             | Out::Ask(..)
             | Out::Held(_)
             | Out::Now(_) => {}
@@ -145,7 +185,11 @@ fn committed_claim() -> (Engine, Env<Limits>, Assembled) {
 }
 
 pub(super) fn assigned() -> (Engine, Env<Limits>, Token) {
-    let (mut engine, env, assembled) = committed_claim();
+    assigned_with_guides(0)
+}
+
+fn assigned_with_guides(guide_limit: u32) -> (Engine, Env<Limits>, Token) {
+    let (mut engine, env, assembled) = committed_claim(guide_limit);
     let Assembled::Run { assignment, .. } = &assembled else { panic!("an agent claim") };
     let attempt = Token::new(assignment.attempt);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
@@ -246,7 +290,7 @@ fn resume_from(out: &Queue<Out>) -> Resume {
 }
 
 fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
-    let (mut engine, env, assembled) = committed_claim();
+    let (mut engine, env, assembled) = committed_claim(0);
     let Assembled::Run { assignment, .. } = assembled else { panic!("a durable claim") };
     let attempt = Token::new(assignment.attempt);
     // The fleet has restarted; its worker lists the durable claim before adoption.
@@ -552,7 +596,7 @@ fn a_failed_run_uses_the_default_end_unless_the_application_read_it() {
     }
 }
 
-const CONNECTOR: jig_domain_contract::Connector = jig_domain_contract::Connector(8);
+const CONNECTOR: Connector = Connector(8);
 const OWNER: Token = Token::new(56);
 const DEADLINE: Duration = Duration::from_secs(30);
 
@@ -613,11 +657,9 @@ fn a_decoded_action_is_decided_and_relayed_once() {
                 }
                 decision.push_write(write);
             }
-            Out::Core(Request::Held(held)) => {
-                if let Held::CallAnswer { to, key: decided, .. } = *held {
-                    assert_eq!(decided, key);
-                    decision.push_held(to);
-                }
+            Out::Held(Peer::Hosting(Assemble::Answer { to, key: decided, .. })) => {
+                assert_eq!(decided, key);
+                decision.push_held(to);
             }
             Out::Now(Peer::Host(_, Down::Relayed { .. })) | Out::Held(Peer::Host(_, Down::Relayed { .. })) => {
                 panic!("no relay before the decision commits")
@@ -707,12 +749,121 @@ fn admit_staged(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[
     (to, key)
 }
 
+#[test]
+fn a_root_decides_a_named_call_and_gets_its_held_render_request() {
+    let (mut engine, env, attempt) = assigned();
+    let (to, key) = admit_staged(&mut engine, &env, attempt, b"translated call");
+    let reply = to.into_token();
+    let part = crate::CallPart::Unavailable;
+    let input = In::Hosting(Hosting::Decided { to: ReplyTo::new(reply), key, part: part.clone() });
+    assert!(!input.new_work(), "the admitted call is finishing");
+    let mut out = step(&mut engine, &env, input);
+    let Some(Out::Write(crate::Write::Save(Record::Core(CoreRecord::Call(row))))) = out.pop() else {
+        panic!("record the decision before asking for its rendering");
+    };
+    assert_eq!((row.key, row.part, row.settled), (key, part.clone(), None));
+    let Some(Out::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
+        panic!("the recorded answer is held on the hosting port");
+    };
+    assert_eq!((to.into_token(), answered, answer), (reply, key, part));
+    assert!(out.is_empty());
+}
+
+#[test]
+fn a_roots_run_read_is_answered_now_on_the_hosting_port() {
+    use crate::reads::{Answer, Read, Reader, RunReadKind, Standing, TaskTextField};
+    let (mut engine, env, attempt) = assigned();
+    let (to, key) = admit_staged(&mut engine, &env, attempt, b"translated read");
+    let reply = to.into_token();
+    let field = TaskTextField::Specification;
+    let input = In::Hosting(Hosting::Read {
+        reader: Reader::Run { to: ReplyTo::new(reply), key, standing: Standing::Itself },
+        read: Read::RelatedTaskText { task: RUN.raw(), field, from: 0, room: 80 },
+    });
+    assert!(input.new_work());
+    let mut out = step(&mut engine, &env, input);
+    let Some(Out::Now(Peer::Hosting(Assemble::Read { to, key: answered, kind, answer }))) = out.pop() else {
+        panic!("a run read has an immediate hosting answer");
+    };
+    assert_eq!((to.into_token(), answered, kind), (reply, key, RunReadKind::RelatedTaskText));
+    let Answer::RelatedTaskText(read) = *answer else { panic!("the translated task read") };
+    assert!(read.is_ok(), "a run can read its own specification: {read:?}");
+    assert!(out.is_empty(), "reading does not write or hold another output");
+}
+
+#[test]
+fn only_its_live_host_link_can_record_a_runs_guides() {
+    let (mut engine, env, attempt) = assigned_with_guides(1);
+    let guides = [crate::Guide {
+        workspace: "workspace".into(),
+        commit: "source".into(),
+        path: "AGENTS.md".into(),
+        digest: [1; 32],
+        bytes: 12,
+        whole: true,
+    }];
+    for (channel, reported, kept) in
+        [(FIRST, Token::new(attempt.raw() + 1), false), (SECOND, attempt, false), (FIRST, attempt, true)]
+    {
+        let input =
+            In::Host(channel, host::In::Guides { run: RUN, attempt: reported, guides: Box::new(guides.clone()) });
+        assert!(!input.new_work());
+        let out = step(&mut engine, &env, input);
+        if kept {
+            let mut recorded = None;
+            for output in &out {
+                if let Out::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Attempt(row)))) = output {
+                    assert!(recorded.replace(row).is_none(), "one recorded attempt");
+                }
+            }
+            let row = recorded.expect("the live attempt records its report");
+            assert_eq!((row.task, row.attempt), (RUN.raw(), attempt.raw()));
+            assert_eq!(row.sources.as_ref().expect("run sources").guides.as_deref(), Some(guides.as_slice()));
+        } else {
+            assert!(out.is_empty(), "a stale attempt or a different link records nothing");
+        }
+    }
+}
+
+#[test]
+fn a_wall_due_effect_answer_is_held_under_both_admissions() {
+    use engine::Admit;
+    const ENTRY: u64 = 1;
+    let deadline = Wall::from_nanos(10);
+    for admit in [Admit::All, Admit::Finishing] {
+        let (mut engine, mut env, attempt) = assigned();
+        let (to, key) = admit_staged(&mut engine, &env, attempt, b"kept effect");
+        let reply = to.into_token();
+        let part = crate::CallPart::Effect { connector: CONNECTOR.0, entry: ENTRY, deadline, outcome: None };
+        engine.core_mut().call_parts.insert(key, part.clone()).unwrap();
+        engine
+            .core_mut()
+            .effect_replies
+            .insert(ENTRY, crate::effects::Waiting::fixture(ReplyTo::new(reply), key, deadline))
+            .unwrap();
+        env.wall = Wall::from_nanos(9);
+        assert_eq!(
+            engine::next_deadline(&engine, env.now, env.wall, admit),
+            Some(env.now.saturating_add(Duration::from_nanos(1)))
+        );
+        assert_eq!(engine::due(&engine, env.now, env.wall, admit), None);
+        env.wall = Wall::from_nanos(11);
+        assert_eq!(engine::due(&engine, env.now, env.wall, admit), Some(crate::Timer::Answers));
+        let mut out = Queue::uncapped();
+        engine::fire(&mut engine, &env, crate::Timer::Answers, &mut out);
+        let Some(Out::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
+            panic!("the effect's deadline releases its retained answer through the journal");
+        };
+        assert_eq!((to.into_token(), answered, answer), (reply, key, part));
+        assert!(out.is_empty(), "the deadline does not write another answer");
+        assert_eq!(engine::due(&engine, env.now, env.wall, admit), None, "the timer is consumed");
+    }
+}
+
 fn retain_part(engine: &mut Engine, env: &Env<Limits>, to: ReplyTo, key: crate::CallKey) -> ReplyTo {
-    let out = step(engine, env, In::Core(Event::NamedAnswer { to, key, part: crate::CallPart::Unavailable }));
+    let out = step(engine, env, In::Hosting(Hosting::Decided { to, key, part: crate::CallPart::Unavailable }));
     for output in out.into_boxed() {
-        if let Out::Core(Request::Held(held)) = output
-            && let Held::CallAnswer { to, key: decided, .. } = *held
-        {
+        if let Out::Held(Peer::Hosting(Assemble::Answer { to, key: decided, .. })) = output {
             assert_eq!(decided, key);
             return to;
         }
@@ -743,8 +894,9 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
             &env,
             In::Hosting(Hosting::Rendered { to: ReplyTo::new(right), key, call: call.clone() }),
         );
-        let Some(Out::Core(Request::Now(refused))) = out.pop() else { panic!("one settlement refusal: {name:?}") };
-        let Now::SettledCallRefused { to, key: refused_key, name: refused_name, tool } = *refused else {
+        let Some(Out::Now(Peer::Hosting(Assemble::Refused { to, key: refused_key, name: refused_name, tool }))) =
+            out.pop()
+        else {
             panic!("settlement refusal address")
         };
         let token = to.into_token();

@@ -976,9 +976,7 @@ impl Observer {
             }
         }
         let mut requires = Vec::new();
-        if let core::Held::CallAnswer { key, .. } = delivery {
-            requires.push(call(*key));
-        } else if let core::Held::PeopleReply { to, reply } = delivery {
+        if let core::Held::PeopleReply { to, reply } = delivery {
             self.reply_receipts(to, reply, &mut requires)?;
             if let people::Reply::Outcome(people::Outcome::ProjectRemoved { project }) = reply {
                 self.observe(now, r::Observed::ProjectRemoved { project: *project })?;
@@ -989,6 +987,13 @@ impl Observer {
         }
         self.observe(now, r::Observed::Released { requires })
     }
+    /// Observe a host answer the root released for rendering.
+    pub fn assembled(&mut self, now: u64, value: &core::engine::host::Assemble) -> Result<(), String> {
+        let requires =
+            if let core::engine::host::Assemble::Answer { key, .. } = value { vec![call(*key)] } else { Vec::new() };
+        self.observe(now, r::Observed::Released { requires })
+    }
+
     /// Observe an application report released after the decision.
     pub fn application_delivered(&mut self, now: u64, report: &application::Out) -> Result<(), String> {
         if let application::Out::Acted { outcome: people::Outcome::ProjectRemoved { project }, .. } = report {

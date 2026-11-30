@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::application::Out as ApplicationOut;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_host as host;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -39,6 +40,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
 
         root::Request::Deliver(delivery) => deliver(engine, delivery),
         root::Request::Now(now) => immediate(engine, now),
+        root::Request::Assemble(value) => assemble(engine, value),
         root::Request::ApplicationNow(out) => match out {
             ApplicationOut::Indexed { .. } | ApplicationOut::Recalled { .. } | ApplicationOut::NotesRefused { .. } => {
                 stop::unavailable(engine, b"accounts");
@@ -104,6 +106,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
         }
         root::Delivery::Procedure { .. } => stop::unavailable(engine, b"procedures"),
         root::Delivery::Core(held) => core_held(engine, held),
+        root::Delivery::Assemble(value) => assemble(engine, value),
         root::Delivery::Host { channel, down } => host_notice(engine, channel, down),
         root::Delivery::Store(out) => crate::store::request(engine, jig_test_store::StoreOut::Engine(out)),
         root::Delivery::ConnectorLoad { number, after } => {
@@ -126,29 +129,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
                 workers.send(engine.env.now, channel, down, &engine.values, &mut engine.tools, &mut engine.events);
             }
         }
-        root::Delivery::AssignedJob { channel, job, items } => {
-            let parts: Box<[jig_protocol_worker_wire::Part]> = match items {
-                Some(bytes) => Box::new([jig_protocol_worker_wire::Part {
-                    token: job.workspace.as_ref().expect("job workspace items have a workspace").items,
-                    bytes,
-                }]),
-                None => Box::new([]),
-            };
-            let values = engine.values.grants(&job.grants, engine.env.now);
-            if let Some(workers) = &mut engine.workers {
-                workers.down(
-                    engine.env.now,
-                    jig_protocol_engine_workers::Event::Down {
-                        channel,
-                        down: jig_domain_host::LinkDown::AssignJob { job },
-                        parts,
-                        values,
-                    },
-                    &mut engine.tools,
-                    &mut engine.events,
-                );
-            }
-        }
+        root::Delivery::AssignedJob { channel, job, items } => assigned_job(engine, channel, job, items),
         root::Delivery::Assigned { channel, assignment } => {
             if let Some(workers) = &mut engine.workers {
                 workers.assignment(
@@ -179,6 +160,30 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
             core::SettledAnswer::Delivery { .. } => stop::unavailable(engine, b"workers"),
         },
+    }
+}
+
+fn assigned_job(engine: &mut Engine, channel: Token, job: host::JobAssignment, items: Option<Box<[u8]>>) {
+    let parts: Box<[jig_protocol_worker_wire::Part]> = match items {
+        Some(bytes) => Box::new([jig_protocol_worker_wire::Part {
+            token: job.workspace.as_ref().expect("job workspace items have a workspace").items,
+            bytes,
+        }]),
+        None => Box::new([]),
+    };
+    let values = engine.values.grants(&job.grants, engine.env.now);
+    if let Some(workers) = &mut engine.workers {
+        workers.down(
+            engine.env.now,
+            jig_protocol_engine_workers::Event::Down {
+                channel,
+                down: jig_domain_host::LinkDown::AssignJob { job },
+                parts,
+                values,
+            },
+            &mut engine.tools,
+            &mut engine.events,
+        );
     }
 }
 
@@ -246,10 +251,25 @@ fn immediate(engine: &mut Engine, now: core::Now) {
                 engine.outputs.push(PartyOutput::Now(value));
             }
         }
-        value @ core::Now::Read { kind: core::reads::RunReadKind::Requester, .. } => {
-            engine.outputs.push(PartyOutput::Now(value));
+        core::Now::Application(_) => unreachable!("application reports cross the port"),
+        core::Now::Hosting(_) => unreachable!("host assembly crosses the port"),
+        core::Now::Host(_) | core::Now::PartBusy { .. } => {
+            stop::invalid_restore(engine);
         }
-        core::Now::Read { to, key, kind, answer } => match kind {
+    }
+}
+
+fn assemble(engine: &mut Engine, value: Assemble) {
+    match value {
+        Assemble::Answer { to, key, part } => {
+            if let Some(event) = engine.tools.render(to, key, &part, true) {
+                engine.events.push(event);
+            }
+        }
+        value @ Assemble::Read { kind: core::reads::RunReadKind::Requester, .. } => {
+            engine.outputs.push(PartyOutput::Assemble(value));
+        }
+        Assemble::Read { to, key, kind, answer } => match kind {
             core::reads::RunReadKind::Settings => {
                 let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
                 if let Some(event) = engine.tools.settings_answer(to, key, &answer) {
@@ -265,16 +285,13 @@ fn immediate(engine: &mut Engine, now: core::Now) {
             core::reads::RunReadKind::RelatedTaskText => engine.tools.forget(key),
             core::reads::RunReadKind::Requester => unreachable!("requester read delivered to party output"),
         },
-        core::Now::EffectAnswer { to, key, part } => {
+        Assemble::Effect { to, key, part } => {
             if let Some(event) = engine.tools.render(to, key, &part, false) {
                 engine.events.push(event);
             }
         }
-        core::Now::NoteBusy { key, .. } | core::Now::SettledCallRefused { key, .. } => engine.tools.forget(key),
-        core::Now::Application(_) => unreachable!("application reports cross the port"),
-        core::Now::DropAssignment { .. } | core::Now::Host(_) | core::Now::PartBusy { .. } => {
-            stop::invalid_restore(engine)
-        }
+        Assemble::NoteBusy { key, .. } | Assemble::Refused { key, .. } => engine.tools.forget(key),
+        Assemble::Claimed(_) | Assemble::Dropped { .. } => unreachable!("the root owns assignment assembly"),
     }
 }
 
@@ -315,10 +332,6 @@ fn core_held(engine: &mut Engine, held: core::Held) {
     } else if let core::Held::NeedArrived { .. } = held {
     } else if let held @ (core::Held::Result { .. } | core::Held::SourceSignedOut { .. }) = held {
         engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
-    } else if let core::Held::CallAnswer { to, key, part } = held {
-        if let Some(event) = engine.tools.render(to, key, &part, true) {
-            engine.events.push(event);
-        }
     } else if let core::Held::Applied { .. }
     | core::Held::ApplicationDelivery { .. }
     | core::Held::ApplicationWatchEnded { .. } = held

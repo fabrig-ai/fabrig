@@ -308,6 +308,7 @@ impl Application for OpsApplication {
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
             | root::Output::Host { .. }
+            | root::Output::Assemble(_)
             | root::Output::ToChild(_)
             | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }
@@ -343,12 +344,11 @@ impl Application for OpsApplication {
                 | core::Held::PublicRead { .. }
                 | core::Held::PublicWait { .. }
                 | core::Held::Applied { .. }
-                | core::Held::Claimed(_)
+                | core::Held::Hosting(_)
                 | core::Held::Assign { .. }
                 | core::Held::Grant { .. }
                 | core::Held::Inbound { .. }
                 | core::Held::Relay { .. }
-                | core::Held::CallAnswer { .. }
                 | core::Held::NeedArrived { .. }
                 | core::Held::Result { .. }
                 | core::Held::Acknowledge { .. }
@@ -373,14 +373,7 @@ impl Application for OpsApplication {
                 | core::Held::Connector(_, _),
             )
             | root::Output::Now(
-                core::Now::Host(_)
-                | core::Now::EffectAnswer { .. }
-                | core::Now::Read { .. }
-                | core::Now::SettledCallRefused { .. }
-                | core::Now::Application(_)
-                | core::Now::NoteBusy { .. }
-                | core::Now::DropAssignment { .. }
-                | core::Now::PartBusy { .. },
+                core::Now::Host(_) | core::Now::Hosting(_) | core::Now::Application(_) | core::Now::PartBusy { .. },
             )
             | root::Output::IncidentAssociationRefused { .. }
             | root::Output::Account(_)
@@ -392,6 +385,7 @@ impl Application for OpsApplication {
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
             | root::Output::Host { .. }
+            | root::Output::Assemble(_)
             | root::Output::ToChild(_)
             | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }

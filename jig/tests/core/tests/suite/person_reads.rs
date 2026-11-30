@@ -5,6 +5,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{self, In, Out};
 use jig_domain_core::{self as core, reads};
 use jig_domain_people as people;
@@ -388,8 +389,12 @@ fn person_application_reads_reach_the_connector_as_the_person() {
             assert_eq!(party, PERSON);
             assert_eq!(received, window);
         } else {
-            let Out::Core(core::Request::Now(now)) = output else { panic!("unknown") };
-            let core::Now::Read { kind: reads::RunReadKind::Requester, answer, .. } = *now else {
+            let Out::Now(core::engine::Peer::Hosting(Assemble::Read {
+                kind: reads::RunReadKind::Requester,
+                answer,
+                ..
+            })) = output
+            else {
                 panic!("person answer")
             };
             assert_eq!(*answer, reads::Answer::None(reads::Why::Unknown));

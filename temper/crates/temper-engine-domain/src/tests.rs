@@ -498,7 +498,9 @@ fn agent_claim(
 
 fn claim_requests(claim: core::Claimed) -> Queue<core::Request> {
     let mut requests = Queue::with_capacity(1);
-    requests.push(core::Request::Held(Box::new(core::Held::Claimed(Box::new(claim)))));
+    requests.push(core::Request::Held(Box::new(core::Held::Hosting(core::engine::host::Assemble::Claimed(Box::new(
+        claim,
+    ))))));
     requests
 }
 
@@ -571,19 +573,18 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
     let to = Token::new(11);
     let address = b"returned opaque address".as_slice();
     let mut requests = Queue::uncapped();
-    requests.push(core::Request::Now(Box::new(core::Now::SettledCallRefused {
+    requests.push(core::Request::Now(Box::new(core::Now::Hosting(core::engine::host::Assemble::Refused {
         to: ReplyTo::new(to),
         key: core::CallKey { task: 3, attempt: 9, completion: 1, position: 0 },
         name: address.into(),
         tool: b"read".as_slice().into(),
-    })));
+    }))));
     crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
     accept_step(&mut domain, &env, decision);
     let mut out = Queue::uncapped();
     crate::decision::resume(&mut domain.journal, &mut out);
-    let Some(Output::Deliver(Delivery::Hosting(Hosting::Answered { to: right, answer }))) = out.pop() else {
-        panic!("a held retryable answer")
-    };
+    let Some(Output::Deliver(Delivery::Hosting(hosting))) = out.pop() else { panic!("a held retryable answer") };
+    let Hosting::Answered { to: right, answer } = *hosting else { panic!("refusal reply") };
     assert_eq!(right.into_token(), to);
     let delivery = crate::link::delivery(
         &mut domain,
@@ -688,9 +689,9 @@ fn prepared_assignment(domain: &mut crate::Domain, limits: &crate::JournalLimits
     loop {
         crate::decision::resume(&mut domain.journal, &mut out);
         let item = out.pop().expect("a prepared assignment in the journal");
-        if let Output::Deliver(Delivery::Hosting(core::engine::host::Hosting::Assembled(
-            core::engine::host::Assembled::Run { assignment, .. },
-        ))) = item
+        if let Output::Deliver(Delivery::Hosting(hosting)) = item
+            && let core::engine::host::Hosting::Assembled(core::engine::host::Assembled::Run { assignment, .. }) =
+                *hosting
         {
             return assignment;
         }

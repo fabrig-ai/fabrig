@@ -241,16 +241,18 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
     watch(&mut world, p, task, 10);
     watch(&mut world, q, task, 11);
     for (sequence, tool) in [(1, PRIVATE), (2, PUBLIC)] {
-        world.send(root::Event::Core(core::Event::RunInput {
-            run: Token::new(task),
-            attempt: Token::new(attempt),
-            turn: 1,
-            retry: 0,
-            offset: 0,
-            id: Box::new([sequence]),
-            tool: tool.into(),
-            input: INPUT.into(),
-        }));
+        world.send(jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                turn: 1,
+                retry: 0,
+                offset: 0,
+                kind: jig_domain_link::LiveKind::Input { call: Box::new([sequence]), tool: tool.into() },
+                bytes: INPUT.into(),
+            },
+        ));
         streams(&mut world, tool, true);
         for (signed, watcher, input) in [(p, 20, INPUT), (q, 21, if tool == PRIVATE { b"" } else { INPUT })] {
             let run = watch(&mut world, signed, task, watcher);

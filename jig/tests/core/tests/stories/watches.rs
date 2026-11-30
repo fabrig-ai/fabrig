@@ -127,7 +127,18 @@ fn a_run_s_text_streams_by_turn_and_is_replaced_by_the_committed_turn() {
     open(&mut world, 5, Watched::Run { task });
     let committed = world.store.applied;
     for (offset, text) in [(0, b"hello ".as_slice()), (6, b"world".as_slice())] {
-        world.send(root::Event::Text { task, attempt, turn: 1, offset, text: text.into() });
+        world.send(jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                retry: 0,
+                kind: jig_domain_link::LiveKind::Text,
+                turn: 1,
+                offset,
+                bytes: text.into(),
+            },
+        ));
         world.send(root::Event::Core(core::Event::StreamDelivered { watcher: Token::new(5) }));
     }
     assert_eq!(world.store.applied, committed, "provisional text writes nothing");

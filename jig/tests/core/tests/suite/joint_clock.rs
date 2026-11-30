@@ -215,7 +215,7 @@ fn joint_scheduler_resamples_the_effect_wall_after_correction_and_consumes_the_r
         proposal: None,
     });
     assert_eq!(world.answers.len(), 0);
-    assert_eq!(world.domain.effect_deadline(), Some(deadline));
+    assert_eq!(world.domain.core().effect_deadline(), Some(deadline));
     assert_eq!(world.next_due(), Some(Time::from_nanos(now.as_nanos() + 500)));
     let corrected = Wall::from_nanos(wall.as_nanos() - 100);
     let elapsed = Time::from_nanos(now.as_nanos() + 20);
@@ -232,7 +232,7 @@ fn joint_scheduler_resamples_the_effect_wall_after_correction_and_consumes_the_r
     assert!(matches!(world.answers[0].2, core::CallPart::Effect { outcome: None, .. }));
     assert_eq!(world.store.applied, applied, "deadline returns the previously committed part");
     assert_eq!(world.systems[0].observed().len(), makes, "deadline makes no new external effect");
-    assert_eq!(world.domain.effect_deadline(), None);
+    assert_eq!(world.domain.core().effect_deadline(), None);
     world.fire_due(Time::from_nanos(elapsed.as_nanos() + 601), deadline);
     assert_eq!(world.answers.len(), 1, "the original reply right is consumed once");
 }

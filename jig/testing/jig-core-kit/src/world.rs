@@ -9,6 +9,7 @@ use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
 use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::JobBound;
 use jig_domain_link::{Grant, Hello};
@@ -347,14 +348,7 @@ impl World {
         let (now, wall) = self.clocks();
         let mut next =
             engine::next_deadline(self.domain.engine(), now, wall, self.domain.timer_admission(&self.limits));
-        for deadline in self
-            .domain
-            .connector_deadlines()
-            .into_iter()
-            .map(|(_, deadline)| deadline)
-            .chain([self.domain.effect_deadline()])
-            .flatten()
-        {
+        for deadline in self.domain.connector_deadlines().into_iter().filter_map(|(_, deadline)| deadline) {
             let remaining = deadline.as_nanos().saturating_sub(wall.as_nanos());
             let due = Time::from_nanos(now.as_nanos().checked_add(remaining).expect("world deadline fits"));
             next = Some(next.map_or(due, |prior| prior.min(due)));
@@ -385,9 +379,6 @@ impl World {
             if deadline.is_some_and(|deadline| deadline <= wall) {
                 events.push(root::Event::ConnectorTimer { number });
             }
-        }
-        if self.domain.effect_deadline().is_some_and(|deadline| deadline <= wall) {
-            events.push(root::Event::Core(core::Event::EffectDeadline));
         }
         self.send_all(events);
     }
@@ -667,7 +658,7 @@ impl World {
                             crate::protocol::TakeUp::Dropped => {}
                         }
                     }
-                    root::Request::Now(core::Now::Read { to, key, kind, answer }) => {
+                    root::Request::Assemble(Assemble::Read { to, key, kind, answer }) => {
                         let token = to.into_token();
                         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peers| &mut peers.protocol);
                         match kind {
@@ -695,7 +686,7 @@ impl World {
                             core::reads::RunReadKind::RelatedTaskText => {}
                         }
                     }
-                    root::Request::Now(core::Now::EffectAnswer { to, key, part }) => {
+                    root::Request::Assemble(Assemble::Effect { to, key, part }) => {
                         let token = to.into_token();
                         if let Some(event) = self
                             .peers
@@ -707,6 +698,7 @@ impl World {
                         }
                         self.answers.push((token, key, part));
                     }
+                    root::Request::Assemble(_) => unreachable!("the root only forwards renderable host answers"),
                     root::Request::Account(accounts::Request::Component(request)) => {
                         self.account_request(request);
                     }
@@ -948,7 +940,7 @@ impl World {
     /// Cross the call's absolute deadline while its committed write is pending.
     pub fn deadline(&mut self) {
         self.wall += 1_000_000_000;
-        self.send(root::Event::Core(core::Event::EffectDeadline));
+        self.send(root::Event::Timer(core::Timer::Answers));
     }
 
     /// Deliver the system answers held past the caller's deadline.

@@ -102,11 +102,13 @@ pub(crate) fn take_read(domain: &mut Domain, waiter: Token) -> Option<Read> {
 pub(crate) fn goal_failed(domain: &mut Domain, waiter: Token) {
     let Some(Read::GoalWords(read)) = take_read(domain, waiter) else { return };
     domain.archive_reads.retire(Id::from_token(waiter));
-    domain.work.push(Work::Core(jig_domain_core::Event::NamedAnswer {
-        to: ReplyTo::new(read.to),
-        key: read.key,
-        part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Read)),
-    }));
+    domain.work.push(Work::Engine(jig_domain_core::engine::In::Hosting(
+        jig_domain_core::engine::host::Hosting::Decided {
+            to: ReplyTo::new(read.to),
+            key: read.key,
+            part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Read)),
+        },
+    )));
 }
 
 pub(crate) fn goal_loaded(domain: &mut Domain, waiter: Token, rows: Box<[Record]>, out: &mut Queue<Request>) {

@@ -95,6 +95,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
             link.disconnect(channel);
             (channel, Down::Refuse { hello })
         }
+        Held::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
         Held::Application(_) => unreachable!("classified by the application port"),
         Held::Connector(..)
         | Held::ApplicationDelivery { .. }
@@ -107,10 +108,8 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
         | Held::CarriedUnused { .. }
         | Held::Delivery { .. }
         | Held::WatchEnded { .. }
-        | Held::Claimed(_)
         | Held::SourceSignedOut { .. }
         | Held::PeopleReply { .. }
-        | Held::CallAnswer { .. }
         | Held::NeedArrived { .. }
         | Held::Result { .. } => {
             out.push(Out::Core(Request::Held(value)));
@@ -129,18 +128,10 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
             attempt: Token::new(key.attempt),
             part: key.number,
         })),
-        Now::DropAssignment { task } => {
-            link.runs.remove(&task);
-            link.jobs.remove(&task);
+        Now::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
+        Now::SignInRefused { .. } | Now::WatchRefused { .. } | Now::RunText { .. } => {
             out.push(Out::Core(Request::Now(value)));
         }
-        Now::Read { .. }
-        | Now::EffectAnswer { .. }
-        | Now::SettledCallRefused { .. }
-        | Now::SignInRefused { .. }
-        | Now::WatchRefused { .. }
-        | Now::NoteBusy { .. }
-        | Now::RunText { .. } => out.push(Out::Core(Request::Now(value))),
         Now::Application(_) => unreachable!("classified by the application port"),
     }
 }

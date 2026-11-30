@@ -47,9 +47,18 @@ impl Peers {
                     report: fleet::Report::Activity(fleet::Activity::Writing),
                 }))
             }
-            workers::Up::Text { task, attempt, turn, offset, text, .. } => {
-                root::Event::Text { task, attempt, turn, offset, text }
-            }
+            workers::Up::Text { channel, task, attempt, turn, offset, text } => piece(
+                Token::new(channel),
+                task,
+                attempt,
+                jig_domain_link::Piece {
+                    turn,
+                    retry: 0,
+                    offset: u64::from(offset),
+                    kind: jig_domain_link::LiveKind::Text,
+                    bytes: text,
+                },
+            ),
             workers::Up::Turn { channel, task, attempt, turn, spent, read, body, opens_window, refused } => {
                 root::Event::Turn {
                     channel: Token::new(channel),
@@ -164,5 +173,18 @@ impl Peers {
                 ))
             }
         }
+    }
+}
+
+/// A live piece on the worker link currently carrying the run.
+#[must_use]
+pub fn piece(channel: Token, task: u64, attempt: u64, piece: jig_domain_link::Piece) -> root::Event {
+    root::Event::Link {
+        channel,
+        link: root::link::Event::Up(jig_domain_link::LinkUp::Piece {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            piece,
+        }),
     }
 }

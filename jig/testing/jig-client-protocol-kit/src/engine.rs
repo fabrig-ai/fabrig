@@ -381,6 +381,7 @@ impl Engine {
                 | root::Delivery::CallAnswer { .. }
                 | root::Delivery::AssignedJob { .. }
                 | root::Delivery::Assigned { .. }
+                | root::Delivery::Assemble(_)
                 | root::Delivery::Hosting(_)
                 | root::Delivery::System { .. }
                 | root::Delivery::LostRead { .. }
@@ -445,7 +446,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::PublicDurable { .. }
         | core::Event::Act { .. }
         | core::Event::EffectStart { .. }
-        | core::Event::EffectDeadline
         | core::Event::SignIn { .. }
         | core::Event::Unwatch { .. }
         | core::Event::Delivered { .. }
@@ -453,12 +453,10 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::RunCall { .. }
         | core::Event::RunInput { .. }
         | core::Event::RunText { .. }
-        | core::Event::RunGuides { .. }
+        | core::Event::Hosting(_)
         | core::Event::Tasks(_)
         | core::Event::People(_)
         | core::Event::Fleet(_)
-        | core::Event::NamedAnswer { .. }
-        | core::Event::SubscribeTopic { .. }
         | core::Event::View(_)
         | core::Event::Notes(_) => None,
     }

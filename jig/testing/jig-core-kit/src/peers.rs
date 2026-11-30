@@ -2,6 +2,7 @@
 //! workers and parties retain their own observations; this world reads only
 //! released root outputs and durable store rows (`domain/testing.md`, 4, `domain/testing-fakes.md`, 1).
 use crate::Store;
+use jig_domain_core::engine::host::Assemble;
 mod delegation;
 mod worker;
 use delegation::delegate;
@@ -14,6 +15,7 @@ use jig_fake_workers as workers;
 use jig_test_domain as root;
 use skein_lib::{Duration, ReplyTo, Time, Token};
 use std::collections::BTreeMap;
+pub use worker::piece;
 
 type OpaqueName = (u64, u64, Box<[u8]>);
 
@@ -244,7 +246,7 @@ impl Peers {
             root::Delivery::Message { channel, task, attempt, word } => {
                 self.worker(channel.raw()).message(*task, *attempt, word.number, word.words.clone());
             }
-            root::Delivery::Core(core::Held::CallAnswer { key, part, .. }) => {
+            root::Delivery::Assemble(Assemble::Answer { key, part, .. }) => {
                 if let Some((channel, number)) = self.call_hosts.remove(key) {
                     let bytes = format!("{part:?}").into_bytes().into_boxed_slice();
                     self.worker(channel).call_answer(key.task, key.attempt, number, bytes);
@@ -273,6 +275,7 @@ impl Peers {
             root::Delivery::Application { .. }
             | root::Delivery::LostRead { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }

@@ -1,5 +1,6 @@
 //! Notes readers keep their preparations while waiting for the shared work lane.
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::{Form, Scheme};
@@ -55,7 +56,7 @@ fn planned(out: &[Request]) -> List<u64> {
     let mut tasks = List::with_capacity(TASKS);
     for request in out {
         if let Request::Held(held) = request
-            && let Held::Claimed(claimed) = held.as_ref()
+            && let Held::Hosting(Assemble::Claimed(claimed)) = held.as_ref()
         {
             tasks.push(claimed.task).expect("two fixture tasks");
         }

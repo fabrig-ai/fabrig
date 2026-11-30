@@ -2,6 +2,7 @@
 
 use crate::settings_support as support;
 use jig_core_world::world::{Setup, World};
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::{
     self as core,
     engine::{self, In, Out, Peer, host},
@@ -27,9 +28,10 @@ fn step_with_answer_cap(world: &mut World, input: In, cap: u32) -> Queue<Out> {
 
 fn related_text(world: &mut World, input: In, expected: core::CallKey) -> (ReplyTo, Answer) {
     let mut out = step(world, input);
-    let Some(Out::Core(core::Request::Now(now))) = out.pop() else { panic!("immediate read answer: {out:?}") };
-    let core::Now::Read { to, key, kind: RunReadKind::RelatedTaskText, answer } = *now else {
-        panic!("related task answer: {now:?}");
+    let Some(Out::Now(Peer::Hosting(Assemble::Read { to, key, kind: RunReadKind::RelatedTaskText, answer }))) =
+        out.pop()
+    else {
+        panic!("immediate related task answer: {out:?}");
     };
     assert_eq!(key, expected);
     assert!(out.is_empty(), "a live read emits no write or load");
@@ -52,7 +54,7 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
     let applied = world.store.applied;
     let (_, from_root) = related_text(
         &mut world,
-        In::Core(core::Event::Read {
+        In::Hosting(host::Hosting::Read {
             reader: Reader::Run { to: ReplyTo::new(ROOT_REPLY), key, standing: Standing::Itself },
             read: read.clone(),
         }),
@@ -113,15 +115,16 @@ fn a_run_task_text_uses_the_named_room_up_to_the_engine_cap() {
     for (room, bytes) in [(3, 3), (CAP, CAP), (CAP + 1, CAP)] {
         let mut out = step_with_answer_cap(
             &mut world,
-            In::Core(core::Event::Read {
+            In::Hosting(host::Hosting::Read {
                 reader: Reader::Run { to: ReplyTo::new(Token::new(800)), key, standing: Standing::Itself },
                 read: Read::RelatedTaskText { task, field: TaskTextField::Specification, from: 0, room },
             }),
             CAP,
         );
-        let Some(Out::Core(core::Request::Now(now))) = out.pop() else { panic!("task read: {out:?}") };
-        let core::Now::Read { answer, kind: RunReadKind::RelatedTaskText, .. } = *now else {
-            panic!("task read: {now:?}");
+        let Some(Out::Now(Peer::Hosting(Assemble::Read { answer, kind: RunReadKind::RelatedTaskText, .. }))) =
+            out.pop()
+        else {
+            panic!("task read: {out:?}");
         };
         let Answer::RelatedTaskText(text) = *answer else { panic!("task text: {answer:?}") };
         let text = text.expect("read direct delegate");
@@ -208,13 +211,14 @@ fn recall_replays_the_record_without_loading_notes_again() {
     let retry = Token::new(900);
     let mut out = step(
         &mut world,
-        In::Core(core::Event::Read {
+        In::Hosting(host::Hosting::Read {
             reader: Reader::Run { to: ReplyTo::new(retry), key, standing: Standing::Itself },
             read: Read::Recall { by: notes::Recall::Name { name }, page: 0 },
         }),
     );
-    let Some(Out::Core(core::Request::Held(held))) = out.pop() else { panic!("replayed answer, not a notes load") };
-    let core::Held::CallAnswer { to: echoed, key: repeated, part: replay } = *held else { panic!("recall replay") };
+    let Some(Out::Held(Peer::Hosting(Assemble::Answer { to: echoed, key: repeated, part: replay }))) = out.pop() else {
+        panic!("replayed answer, not a notes load");
+    };
     assert_eq!((echoed, repeated, replay), (ReplyTo::new(retry), key, part));
     assert!(out.is_empty(), "replay does not load notes or write another record");
     world.broken();

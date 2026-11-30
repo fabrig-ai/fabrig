@@ -2,6 +2,7 @@
 use super::{ReplyTo, Token, World, core, people, root, tasks};
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
+use jig_domain_core::engine::host::Assemble;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scenario {
@@ -219,11 +220,11 @@ impl Walking {
                     event: root::procedure_input(&context, code, jig_test_connector_kit::path(1, 1)),
                 });
             }
-            root::Delivery::Core(core::Held::CallAnswer { part: core::CallPart::Delegated(tasks), .. }) => {
+            root::Delivery::Assemble(Assemble::Answer { part: core::CallPart::Delegated(tasks), .. }) => {
                 assert_eq!(tasks.len(), 1);
                 self.procedure = Some(tasks[0].task);
             }
-            root::Delivery::Core(core::Held::CallAnswer {
+            root::Delivery::Assemble(Assemble::Answer {
                 part: core::CallPart::DelegationDenied { findings, .. },
                 ..
             }) => {
@@ -231,9 +232,7 @@ impl Walking {
                 assert!(!findings.is_empty(), "worker receives a reason for the atomic refusal");
                 self.batch_refusals += 1;
             }
-            root::Delivery::Core(core::Held::CallAnswer {
-                part: core::CallPart::DelegationRefused(problem), ..
-            }) => {
+            root::Delivery::Assemble(Assemble::Answer { part: core::CallPart::DelegationRefused(problem), .. }) => {
                 assert_eq!(self.scenario, Scenario::Batch);
                 assert_eq!(problem.why, tasks::Refusal::Batch);
                 self.batch_refusals += 1;
@@ -301,6 +300,7 @@ impl Walking {
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::Connector(..)
             | root::Delivery::Resume(_)

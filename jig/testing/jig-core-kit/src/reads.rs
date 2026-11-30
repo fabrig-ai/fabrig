@@ -88,7 +88,6 @@ impl Parties {
             | root::Event::WatchApplication { .. }
             | root::Event::Application { .. }
             | root::Event::Turn { .. }
-            | root::Event::Text { .. }
             | root::Event::Answer { .. }
             | root::Event::WriterRead { .. }
             | root::Event::Timer(_)

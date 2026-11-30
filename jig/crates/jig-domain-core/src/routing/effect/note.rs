@@ -2,6 +2,7 @@
 //! (`domain/engine/vocabulary.md`, section 1.4; `domain/people/acts.md`, section 1).
 
 use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::{
     CallPart, Core, Event, Key, Limits, Now, Record, Request, RoutedCall, Write,
     engine::store,
@@ -292,7 +293,7 @@ pub(crate) fn tag_notes(
                     notes::Refusal::Busy => {
                         core.release_pending_call(key);
                         if core.current_proof(key.task, key.attempt) {
-                            out.push(Request::Now(Box::new(Now::NoteBusy { to, key })));
+                            out.push(Request::Now(Box::new(Now::Hosting(Assemble::NoteBusy { to, key }))));
                         }
                     }
                     notes::Refusal::Oversized

@@ -8,6 +8,7 @@ use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_contract::{Up, effects};
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token};
@@ -728,7 +729,7 @@ fn a_kept_agent_effect_call_is_answered_with_its_pending_dependency() {
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        core::Request::Held(held) if matches!(held.as_ref(), core::Held::CallAnswer { key: named, part: core::CallPart::EffectRefused(why), .. } if *named == key && *why == problem)
+        core::Request::Held(held) if matches!(held.as_ref(), core::Held::Hosting(Assemble::Answer { key: named, part: core::CallPart::EffectRefused(why), .. }) if *named == key && *why == problem)
     )));
     assert_eq!(core.core().call_parts.get(&key), Some(&core::CallPart::EffectRefused(problem)));
 }
@@ -792,7 +793,7 @@ fn a_dependency_added_while_judges_answer_refuses_a_waiting_effect() {
     let outputs = verdict(&mut core, &env, judge);
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        core::Request::Held(held) if matches!(held.as_ref(), core::Held::CallAnswer { part: core::CallPart::EffectRefused(why), .. } if *why == problem)
+        core::Request::Held(held) if matches!(held.as_ref(), core::Held::Hosting(Assemble::Answer { part: core::CallPart::EffectRefused(why), .. }) if *why == problem)
     )));
     assert!(!outputs.iter().any(|request| matches!(
         request,

@@ -163,11 +163,11 @@ fn a_runs_write_answer_waits_for_an_unrelated_commit_in_flight() {
     world.turn(1, 1, None, b"unrelated turn");
     let right = world.host_call(b"write-held", b"write", b"{}", true);
     let key = world.call_key(2);
-    world.send(root::Event::Core(core::Event::NamedAnswer {
+    world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
         to: ReplyTo::new(right),
         key,
         part: core::CallPart::Unavailable,
-    }));
+    })));
     world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
@@ -337,6 +337,7 @@ fn submit_delayed_turn(world: &mut World, task: u64, attempt: u64) {
             | root::Request::Now(_)
             | root::Request::ApplicationNow(_)
             | root::Request::Busy { .. }
+            | root::Request::Assemble(_)
             | root::Request::Stop) => panic!("nothing leaves before the turn commit: {other:?}"),
         }
     }

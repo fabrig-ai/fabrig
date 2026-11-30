@@ -2,6 +2,7 @@
 use super::{Fault, ReplyTo, StoreOut, Token, World, connector, core, people, root};
 use jig_domain_contract as jig;
 use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::{Login, LoginState};
 impl World {
@@ -264,7 +265,7 @@ impl World {
             root::Delivery::Core(core::Held::Store(_)) => {
                 unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)");
             }
-            root::Delivery::Core(core::Held::CallAnswer { to, key, part }) => {
+            root::Delivery::Assemble(Assemble::Answer { to, key, part }) => {
                 let token = to.into_token();
                 assert!(
                     self.store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::Call(key)))),
@@ -295,6 +296,7 @@ impl World {
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }
             | root::Delivery::Core(_) => {}
+            root::Delivery::Assemble(_) => unreachable!("the root holds only decided host answers"),
             root::Delivery::Hosting(_) => panic!("root releases its fleet continuations internally"),
         }
         Ok(())

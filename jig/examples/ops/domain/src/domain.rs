@@ -400,10 +400,7 @@ fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
             return true;
         }
     }
-    match domain.engine.core().effect_deadline() {
-        Some(due) => due <= env.wall,
-        None => false,
-    }
+    false
 }
 
 pub(crate) fn write(domain: &mut Domain, decision: &mut Decision<Write, Output>, write: Write) {

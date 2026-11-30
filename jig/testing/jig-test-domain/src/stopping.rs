@@ -32,7 +32,6 @@ pub(super) fn defer(domain: &mut Domain, event: Event) -> Result<Event, ()> {
         | Event::Core(_)
         | Event::Credential { .. }
         | Event::CallAnswered { .. }
-        | Event::Text { .. }
         | Event::Turn { .. }
         | Event::Answer { .. }
         | Event::Committed { .. }
