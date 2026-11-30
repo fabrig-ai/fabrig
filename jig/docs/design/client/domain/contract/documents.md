@@ -20,7 +20,7 @@
     8), their role there and their pool, and `members`, a mark of the
     project's members and their roles that moves `me` when either changes;
     what waits for them, counted exactly (questions, proposals,
-    escalations, person tasks), and their updates unread, counted up to
+    escalations, person tasks, words), and their updates unread, counted up to
     a limit; their read position over results; each project's merged
     templates (`requests.md`, 6), and for each with one a `resolved_default: LlmChoice`
     beside them (`defaults`, by the template's number), separate from its
@@ -199,9 +199,18 @@
     (`../../../domain/engine/settings-proposals.md`, 1). `shows_in(project)` holds where `project` or
     `projects` names it; the `inbox` read's project filter is the same rule,
     and so is an inbox watched by project, whose rows carry their cards and
-    parts (`cards.md`);
-  - *a proposal, an escalation, a question, a person task, a result:* each
-    object whole, a proposal of settings naming its `projects`, empty for one of
+    parts (`cards.md`). Words for them are a need, `words`, naming the
+    task holding them and the message's number
+    (`../../../domain/people/README.md`, 5), marked read by a `Seen`
+    over that task's words (`requests.md`, 2). A client at an earlier
+    layout of jig's wire never meets one: its hello finds the engine's
+    layout another, and it is out of date, sending nothing until it
+    updates as its application says
+    (`../../../protocol/client/versions.md`, 1);
+  - *a proposal, an escalation, a question, a person task, words, a result:* each
+    object whole, words with their sender, the task they were addressed
+    to where they passed up, their time and their text cut as a
+    question's is, a proposal of settings naming its `projects`, empty for one of
     the deployment's (`../../../domain/engine/settings-proposals.md`, 1), with the acts the party may make on it and what each
     would do; a question's words within the document's text bound, cut
     at a character's boundary and saying so (3), their whole in the
