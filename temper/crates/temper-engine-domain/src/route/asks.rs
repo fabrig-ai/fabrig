@@ -507,6 +507,7 @@ pub(super) fn connector_ask(
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
         )
+        | Ask::Effects(effects::Ask::ProjectRoster { .. })
         | Ask::Resources(resources::Ask::TaskHold { .. } | resources::Ask::TaskHoldRefused { .. }) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {

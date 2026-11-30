@@ -461,6 +461,20 @@ pub(crate) fn make_service_request(
     }
 }
 
+impl Core {
+    pub(crate) fn connector_permission_roles(&self, project: u32, connector: u16) -> Box<[people::PermissionRole]> {
+        let mut roles = List::uncapped();
+        if let Some(mappings) = self.permission_roles.get(&project) {
+            for &mapping in mappings {
+                if mapping.connector == connector {
+                    roles.push(mapping).expect("uncapped permission roles");
+                }
+            }
+        }
+        roles.into_boxed()
+    }
+}
+
 pub(crate) fn adopt_request(
     core: &mut Core,
     env: &Env<Limits>,
@@ -478,6 +492,7 @@ pub(crate) fn adopt_request(
                     request,
                     application: core.application_part_request(request),
                     project,
+                    permission_roles: core.connector_permission_roles(project, adoption.resource.connector),
                     adoption,
                 }),
             )));

@@ -206,6 +206,7 @@ fn effects(
     out: &mut Queue<Out>,
 ) {
     let event = match ask {
+        effects::Ask::ProjectRoster { .. } => return,
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("infrastructure does not ask for outbox numbers")
         }
@@ -227,7 +228,7 @@ fn effects(
             };
             Event::Describe { token: owner, effect }
         }
-        effects::Ask::DescribeProposal { owner, proposal } => {
+        effects::Ask::DescribeProposal { owner, proposal, .. } => {
             Event::DescribeProposal { token: owner, number: proposal }
         }
         effects::Ask::KeepProposal { owner, proposal, task, .. } => {

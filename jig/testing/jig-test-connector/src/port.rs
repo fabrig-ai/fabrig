@@ -637,6 +637,7 @@ fn effect_ask(
 ) {
     let mut release = None;
     let event = match ask {
+        effects::Ask::ProjectRoster { .. } => return,
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("the test connector does not ask for outbox numbers")
         }
@@ -652,10 +653,10 @@ fn effect_ask(
             };
             Event::Describe { token: owner, effect }
         }
-        effects::Ask::DescribeProposal { owner, proposal } => {
+        effects::Ask::DescribeProposal { owner, proposal, .. } => {
             Event::DescribeProposal { token: owner, number: proposal }
         }
-        effects::Ask::Keep { owner, entry, task, key, project: _ } => {
+        effects::Ask::Keep { owner, entry, task, key, .. } => {
             domain.port.effect_tasks.remove(&owner);
             let origin = match key.origin {
                 effects::EffectPurpose::Call { attempt, completion, position } => {
@@ -689,7 +690,7 @@ fn effect_ask(
             release = Some(task);
             Event::Unnamed { task }
         }
-        effects::Ask::Judge { owner, judge, state, resources } => {
+        effects::Ask::Judge { owner, judge, state, resources, .. } => {
             judge_effect(domain, env, owner, judge, state, resources, raw, out);
             return;
         }
@@ -799,7 +800,7 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             out.push(Out::ReadAnswered { reply, answer });
             return;
         }
-        parts::Ask::Document { watcher, scope, subject, party, window } => {
+        parts::Ask::Document { watcher, scope, subject, party, window, .. } => {
             Event::Document { watcher, scope: scope_of(scope), subject, party, window: window_of(window) }
         }
         parts::Ask::Plan(preparation) => {

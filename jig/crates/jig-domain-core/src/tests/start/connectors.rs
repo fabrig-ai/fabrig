@@ -38,14 +38,16 @@ fn name(connector: u16) -> tasks::Name {
 }
 
 fn to_connectors(core: &mut Core, env: &Env<crate::Limits>) {
-    {
-        let mut out = Queue::uncapped();
-        step_phase(core.start_done(env, Phase::LoadCore, &mut out), Phase::LoadInbox);
-        step_phase(core.start_done(env, Phase::LoadInbox, &mut out), Phase::RestoreConnector { connector: 1 });
-        while let Some(request) = out.pop() {
-            crate::tests::start::worker_table(&request);
-        }
+    let mut out = Queue::uncapped();
+    step_phase(core.start_done(env, Phase::LoadCore, &mut out), Phase::LoadInbox);
+    while let Some(request) = out.pop() {
+        crate::tests::start::worker_table(&request);
     }
+    step_phase(core.start_done(env, Phase::LoadInbox, &mut out), Phase::RestoreConnector { connector: 1 });
+    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { .. })))) = out.pop() else {
+        panic!("the application hears the sole owner before the first connector restores");
+    };
+    assert!(out.is_empty());
 }
 
 #[test]

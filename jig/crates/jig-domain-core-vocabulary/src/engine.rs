@@ -85,7 +85,8 @@ fn connector_class(up: &Up) -> Class {
         },
         Up::Effects(up) => match up {
             effects::Up::Start { .. } => Class::New,
-            effects::Up::EntryNumbers(_)
+            effects::Up::ProjectRoster { .. }
+            | effects::Up::EntryNumbers(_)
             | effects::Up::Owner { .. }
             | effects::Up::Described { .. }
             | effects::Up::Refused { .. }

@@ -42,6 +42,7 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
             subject: OWNER,
             party: PERSON,
             window: parts::Window { rows: DOCUMENT_ROWS, after: None },
+            rosters: Box::new([]),
         }),
         Ask::Procedures(procedures::Ask::StepRefused {
             task: TASK,

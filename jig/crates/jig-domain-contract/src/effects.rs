@@ -408,15 +408,35 @@ pub enum Ask {
     /// Judgement: describe this effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
     Describe { owner: Token },
     /// Judgement: describe the kept proposal's effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
-    DescribeProposal { owner: Token, proposal: u64 },
+    DescribeProposal {
+        owner: Token,
+        proposal: u64,
+        /// The proposing run's call, absent for a procedure proposal.
+        call: Option<CallKey>,
+    },
     /// Judgement: judge the requirement for this state and resources, answered by `Up::Verdict`.
-    Judge { owner: Token, judge: Judge, state: [u8; 32], resources: Box<[Name]> },
+    Judge { owner: Token, judge: Judge, state: [u8; 32], resources: Box<[Name]>, roster: crate::settings::Roster },
     /// Notification: keep the effect under its outbox key; no answer.
-    Keep { owner: Token, entry: u64, task: u64, key: EffectKey, project: Option<u32> },
+    Keep {
+        owner: Token,
+        entry: u64,
+        task: u64,
+        key: EffectKey,
+        project: Option<u32>,
+        roster: Option<crate::settings::Roster>,
+    },
     /// Notification: keep the effect under its proposal number; no answer.
     KeepProposal { owner: Token, proposal: u64, task: u64, project: u32 },
     /// Notification: drop the effect with its reason and findings; no answer.
-    Drop { owner: Token, answer: Answer, findings: Box<[Finding]>, why: EffectRefusal },
+    Drop {
+        owner: Token,
+        answer: Answer,
+        findings: Box<[Finding]>,
+        why: EffectRefusal,
+        roster: Option<crate::settings::Roster>,
+    },
+    /// The answer to `Up::ProjectRoster` in the same step.
+    ProjectRoster { request: Token, roster: crate::settings::Roster },
     /// Notification: drop a terminal proposal's effect; no answer.
     DropProposal { proposal: u64 },
     /// Operation that ends later: resolve an uncertain entry, answered by `Up::Outbox`.
@@ -430,6 +450,8 @@ pub enum Ask {
 /// An effect connector's answers, outbox outcomes and effect starts.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Consult the project's current members; answered by `Ask::ProjectRoster`.
+    ProjectRoster { request: Token, project: u32 },
     /// Number or report the connector's own outbox entries.
     EntryNumbers(EntryNumbers),
     /// The effect's description.

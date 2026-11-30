@@ -356,7 +356,15 @@ pub const DOCUMENT_PRIORITY: u16 = 5;
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Judgement: make the party's document, answered by `Up::Made`.
-    Document { watcher: Token, scope: ApplicationScope, subject: Token, party: u64, window: Window },
+    Document {
+        watcher: Token,
+        scope: ApplicationScope,
+        subject: Token,
+        party: u64,
+        window: Window,
+        /// Project rosters the watcher belongs to, within the document's scope.
+        rosters: Box<[crate::settings::Roster]>,
+    },
     /// Notification: drop the subject's binding; no answer.
     DropDocument { subject: Token },
     /// Notification: answer the party's read with the connector's own held output, not an `Up`.

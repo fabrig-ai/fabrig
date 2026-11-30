@@ -67,7 +67,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             domain.settings_kept = kept;
             domain.settings_unnamed = unnamed;
         }
-        Out::SettingsHead { .. } => {}
+        Out::SettingsHead { .. } | Out::SoleOwner { .. } => {}
         Out::CaughtUp { connector } => {
             domain.caught_up.insert(connector).expect("one catch-up per configured connector");
         }
@@ -190,6 +190,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | Out::SettingsHead { .. }
         | Out::CaughtUp { .. }
         | Out::FundingPeriod { .. }
+        | Out::SoleOwner { .. }
         | Out::Status { .. }
         | Out::Catalogue { .. }
         | Out::RecipesMoved { .. }

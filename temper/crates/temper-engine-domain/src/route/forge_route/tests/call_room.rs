@@ -174,6 +174,7 @@ fn keep(
             entry: ENTRY,
             task: key.task,
             project: None,
+            roster: None,
             key: jig_domain_core::EffectKey {
                 deployment: domain.engine.core().counters.deployment().id,
                 task: key.task,
@@ -358,7 +359,13 @@ fn a_call_ending_without_an_entry_returns_room_and_asks_the_first_waiter() {
                 &mut domain,
                 &env,
                 &mut decision,
-                Ask::Drop { owner, answer: ending, findings: Box::new([]), why: EffectRefusal::Authority },
+                Ask::Drop {
+                    owner,
+                    answer: ending,
+                    findings: Box::new([]),
+                    why: EffectRefusal::Authority,
+                    roster: None,
+                },
             );
         }
         assert!(domain.forge_effects.is_empty());
@@ -413,7 +420,7 @@ fn a_proposal_description_waits_for_room_and_reserves_its_acceptance() {
         assert_eq!((number, echoed), (connector, request));
         assert!(out.is_empty());
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        ask(&mut domain, &env, &mut decision, Ask::DescribeProposal { owner, proposal: 71 });
+        ask(&mut domain, &env, &mut decision, Ask::DescribeProposal { owner, proposal: 71, call: Some(key) });
         if full {
             let Some(Work::Connector(_, Up::Effects(effects::Up::Busy { owner: received }))) = domain.work.pop() else {
                 panic!("jig answers a busy acceptance Wait, retaining its proposal")

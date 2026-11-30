@@ -44,6 +44,7 @@ pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
                 template_overrides: core.template_overrides.get(&number).cloned().unwrap_or_default(),
                 staged_template_overrides,
                 charter_set,
+                older_charter_sets: core.older_project_charter_sets(number),
             })
             .expect("one entry per project");
     }

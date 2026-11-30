@@ -139,6 +139,27 @@ pub(crate) fn route_view(core: &mut Core, env: &Env<Limits>, event: views::Event
 }
 pub(crate) use super::marks::{touch_number, touch_people_row, touch_task};
 
+fn document_rosters(
+    core: &Core,
+    scope: contract::requests::ApplicationScope,
+    party: u64,
+) -> Box<[contract::settings::Roster]> {
+    use crate::settings::facts::roster;
+    use contract::requests::ApplicationScope;
+    match scope {
+        ApplicationScope::Project(project) => Box::new([roster(core, project)]),
+        ApplicationScope::Deployment => Box::new([]),
+        ApplicationScope::Own => {
+            let Some(roles) = core.people.project_roles(party) else { return Box::new([]) };
+            let mut rosters = List::with_capacity(roles.len());
+            for role in &roles {
+                rosters.push(roster(core, role.project)).expect("one roster per project role");
+            }
+            rosters.into_boxed()
+        }
+    }
+}
+
 // Construct and move each document into the decision that asked for it.
 #[expect(clippy::too_many_lines, reason = "watch construction and delivery share one bounded scratch")]
 pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<views::Request>) -> Queue<Output> {
@@ -153,7 +174,14 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 {
                     out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),
-                        contract::Ask::Parts(contract::parts::Ask::Document { watcher, scope, subject, party, window }),
+                        contract::Ask::Parts(contract::parts::Ask::Document {
+                            watcher,
+                            scope,
+                            subject,
+                            party,
+                            window,
+                            rosters: document_rosters(core, scope, party),
+                        }),
                     )));
                     continue;
                 }

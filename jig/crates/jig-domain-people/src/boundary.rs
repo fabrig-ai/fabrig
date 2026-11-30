@@ -491,12 +491,7 @@ pub enum Request {
     NeedArrived { party: u64, project: u32, task: u64, needs: u32 },
 }
 
-/// One party's membership in one project, borrowed through a bounded read.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct ProjectRole {
-    pub project: u32,
-    pub role: Role,
-}
+pub use jig_domain_contract::requests::ProjectRole;
 
 /// Maximum explicit account uses (domain/accounts-uses.md, 1.2).
 pub const USES: u32 = 16;

@@ -63,7 +63,7 @@ fn route_engine_outputs(
             core::Request::Write(write) => store_write(domain, decision, write),
             core::Request::Now(Peer::Application(report)) => application_now(domain, report),
             core::Request::Held(Peer::Application(value)) => match value {
-                application::Out::FundingPolicy { .. } => {}
+                application::Out::FundingPolicy { .. } | application::Out::SoleOwner { .. } => {}
                 application::Out::Facts { .. } | application::Out::TaskWatch(_) => {
                     unreachable!("no in-process consumer")
                 }
@@ -173,6 +173,7 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         | application::Out::SettingsHead { .. }
         | application::Out::CaughtUp { .. }
         | application::Out::FundingPolicy { .. }
+        | application::Out::SoleOwner { .. }
         | application::Out::FundingPeriod { .. }
         | application::Out::Status { .. } => {}
         application::Out::Catalogue { models } => {

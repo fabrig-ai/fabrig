@@ -3098,6 +3098,7 @@ fn an_application_watch_asks_its_connector_with_the_clamped_window() {
             subject: got_subject,
             party,
             window,
+            ..
         }),
     )) = &out[0]
     else {

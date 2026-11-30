@@ -756,7 +756,20 @@ pub(crate) fn tag_people_part(
     assert!(pending.is_empty(), "party_routes_drained");
     // ReadingLost from the roster must reach the old requester's tree first.
     for project in rosters.into_boxed() {
+        if project == people::DEPLOYMENT {
+            core.tell_sole_owner(false, &mut routed.out);
+        }
         routed.work.push(Work::MoveStanding { project, preferred: None, period: None });
     }
     routed.finish(work)
+}
+
+impl Core {
+    pub(crate) fn tell_sole_owner(&mut self, starting: bool, out: &mut Queue<Output>) {
+        let person = self.people.sole_owner();
+        if starting || (self.opened && person != self.told_sole_owner) {
+            self.told_sole_owner = person;
+            out.push(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { person }))));
+        }
+    }
 }

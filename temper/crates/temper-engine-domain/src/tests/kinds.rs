@@ -98,6 +98,7 @@ fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts> {
                 template_overrides: Box::default(),
                 staged_template_overrides: None,
                 charter_set: None,
+                older_charter_sets: Box::new([]),
             })
             .unwrap();
     }
@@ -1721,6 +1722,9 @@ fn a_task_owned_follows_hold_is_admitted_only_for_a_project_owner() {
                     login: Box::new([]),
                     kind: jig_domain_contract::requests::PartyKind::Person,
                     deployment_role: None,
+                    project_roles: Box::new([]),
+                    creating_offer: None,
+                    roster: None,
                 },
                 retention: skein_lib::Duration::from_secs(60),
             }),
@@ -1997,6 +2001,7 @@ fn a_dependency_cannot_name_a_closed_project() {
         template_overrides: Box::default(),
         staged_template_overrides: None,
         charter_set: None,
+        older_charter_sets: Box::new([]),
     };
     for open in [false, true] {
         domain.kinds = Box::new([KindValue {
@@ -2128,6 +2133,9 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
                     login: Box::new([]),
                     kind: jig_domain_contract::requests::PartyKind::Person,
                     deployment_role: None,
+                    project_roles: Box::new([]),
+                    creating_offer: None,
+                    roster: None,
                 },
                 retention: skein_lib::Duration::from_secs(60),
             }),

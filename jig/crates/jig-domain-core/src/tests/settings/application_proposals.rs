@@ -562,6 +562,7 @@ fn proposal_judge_carries_staged_templates_and_scoped_members() {
             template_overrides: Box::default(),
             staged_template_overrides: None,
             charter_set: None,
+            older_charter_sets: Box::new([]),
         }),
     );
     assert_eq!(

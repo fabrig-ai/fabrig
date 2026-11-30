@@ -244,6 +244,7 @@ pub(crate) fn engine_out(
                 | application::Out::SettingsHead { .. }
                 | application::Out::CaughtUp { .. }
                 | application::Out::FundingPolicy { .. }
+                | application::Out::SoleOwner { .. }
                 | application::Out::FundingPeriod { .. }
                 | application::Out::Status { .. }
                 | application::Out::Catalogue { .. }
@@ -346,7 +347,7 @@ fn hosting_now(domain: &mut Domain, value: Assemble) {
 
 fn application_held(decision: &mut Decision<Write, Output>, value: application::Out) {
     match value {
-        application::Out::FundingPolicy { .. } => {}
+        application::Out::FundingPolicy { .. } | application::Out::SoleOwner { .. } => {}
         application::Out::Facts { .. } | application::Out::TaskWatch(_) => unreachable!("no in-process consumer"),
         application::Out::ProjectMade { project, .. } => held(decision, Output::ProjectMade { project }),
         other @ (application::Out::Drained
