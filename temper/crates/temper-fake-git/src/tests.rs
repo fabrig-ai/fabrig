@@ -17,6 +17,7 @@ use temper_worker_protocol_git::{
 mod copies;
 mod disk;
 mod net;
+mod replay;
 use disk::Disk;
 use net::{Net, Response};
 const REMOTE: &[u8] = b"http://127.0.0.1:3000/acme/app.git";
@@ -110,6 +111,9 @@ fn spawn(command: &Command) -> k::Spawn {
         Command::Tracked { .. } => Some(temper_worker_domain_checkout::git::Kind::DiffPaths),
         Command::Origin { .. } => Some(temper_worker_domain_checkout::git::Kind::Look),
     };
+    spawn_with_kind(command, kind)
+}
+fn spawn_with_kind(command: &Command, kind: Option<temper_worker_domain_checkout::git::Kind>) -> k::Spawn {
     let identity = Identity {
         token: Secret::new(b"route-only-token".as_slice().into()),
         login: b"worker".as_slice().into(),
@@ -311,9 +315,6 @@ fn tree(content: &[u8]) -> Box<[api::File]> {
 fn branch() -> Call {
     Call::Branch { repository: b"acme/app".as_slice().into(), branch: b"main".as_slice().into() }
 }
-fn branch_answer() -> (Call, Response) {
-    (branch(), Response::Answer(RemoteAnswer::Commit(BASE)))
-}
 fn ancestor() -> Call {
     Call::Ancestor { ancestor: BASE, commit: TOPIC }
 }
@@ -349,11 +350,11 @@ fn push_command() -> Command {
     }
 }
 fn push_call() -> Call {
-    Call::Push {
+    Call::PushWithLease {
         repository: b"acme/app".as_slice().into(),
         branch: b"main".as_slice().into(),
         commit: TOPIC,
-        expected: Some(BASE),
+        expected: BASE,
     }
 }
 fn create_command() -> Command {
@@ -425,7 +426,10 @@ fn missed_calls_replay_the_scanned_checkout_and_make_each_write_once() {
         (
             "push",
             push_command(),
-            vec![branch_answer(), (push_call(), Response::Answer(RemoteAnswer::Pushed(api::Pushed::Pushed)))],
+            vec![
+                (push_call(), Response::Answer(RemoteAnswer::Pushed(api::Pushed::Pushed))),
+                (ancestor(), Response::Answer(RemoteAnswer::Ancestor(true))),
+            ],
             b"repo/file",
             b"base\n",
         ),
@@ -764,21 +768,10 @@ fn an_out_of_order_replay_names_the_requested_and_logged_calls() {
 
 #[test]
 fn a_lost_push_answer_does_not_send_the_write_again() {
-    let call = Call::Push {
-        repository: b"acme/app".as_slice().into(),
-        branch: b"main".as_slice().into(),
-        commit: TOPIC,
-        expected: Some(BASE),
-    };
-    let command = Command::Push {
-        remote: REMOTE.into(),
-        commit: commit(TOPIC),
-        branch: b"main".as_slice().into(),
-        expected: Some(commit(BASE)),
-    };
-    let (answer, _, net) = run(&command, vec![branch_answer(), (call.clone(), Response::Reset)]);
+    let call = push_call();
+    let (answer, _, net) = run(&push_command(), vec![(call.clone(), Response::Reset)]);
     assert_eq!(answer.exit, 128);
-    assert_eq!(net.seen, [branch(), call]);
+    assert_eq!(net.seen, [call]);
     assert_eq!(
         output::classify(&answer.stderr, temper_worker_domain_checkout::git::Kind::Push),
         temper_worker_domain_checkout::git::Fault::Unreachable

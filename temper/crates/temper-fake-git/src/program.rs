@@ -109,11 +109,6 @@ impl<T: Transport> Git<T> {
                 jobs.push_back(Job::Input(*pipes.get(&0).expect("git stdin")));
             }
             match &checked.command {
-                Command::Copy(
-                    CopyCommand::Quit | CopyCommand::Replay { .. } | CopyCommand::Head | CopyCommand::Abort { .. },
-                ) => {
-                    unreachable!("replay is not admitted by fake git")
-                }
                 Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
                 Command::Contents(_) | Command::TreeMerge(_) => unreachable!("not admitted by fake git"),
@@ -143,7 +138,11 @@ impl<T: Transport> Git<T> {
                 | Command::DiffPaths { .. }
                 | Command::GoalTree { .. }
                 | Command::Copy(
-                    CopyCommand::HookDirectory { .. } | CopyCommand::HookEntries { .. } | CopyCommand::HookLink { .. },
+                    CopyCommand::Quit
+                    | CopyCommand::Head
+                    | CopyCommand::HookDirectory { .. }
+                    | CopyCommand::HookEntries { .. }
+                    | CopyCommand::HookLink { .. },
                 )
                 | Command::DiffIndex { .. }
                 | Command::WriteTree
@@ -159,7 +158,7 @@ impl<T: Transport> Git<T> {
                 }),
                 Command::CheckOut { .. }
                 | Command::Clean
-                | Command::Copy(CopyCommand::Clean)
+                | Command::Copy(CopyCommand::Clean | CopyCommand::Replay { .. } | CopyCommand::Abort { .. })
                 | Command::Merge { .. }
                 | Command::Add => {
                     jobs.push_back(Job::Scan(checked.at.to_vec()));
@@ -216,9 +215,9 @@ impl<T: Transport> Git<T> {
             Command::Clean | Command::Copy(CopyCommand::Clean) | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"
             }
-            Command::CheckOut { .. } | Command::Merge { .. } => {
-                name == b"objects" || name == b"temper-index" || name == b"temper-conflicts"
-            }
+            Command::CheckOut { .. }
+            | Command::Copy(CopyCommand::Replay { .. } | CopyCommand::Abort { .. })
+            | Command::Merge { .. } => name == b"objects" || name == b"temper-index" || name == b"temper-conflicts",
             Command::Reds(command) => match command {
                 temper_worker_protocol_git::reds::CheckCommand::Pin
                 | temper_worker_protocol_git::reds::CheckCommand::Base { .. } => name == b"refs",
@@ -232,9 +231,7 @@ impl<T: Transport> Git<T> {
             | Command::SnapshotHead
             | Command::MergeHistory { .. }
             | Command::SnapshotMerge { .. }
-            | Command::Copy(
-                CopyCommand::Quit | CopyCommand::Replay { .. } | CopyCommand::Head | CopyCommand::Abort { .. },
-            )
+            | Command::Copy(CopyCommand::Quit | CopyCommand::Head)
             | Command::IsAncestor { .. } => false,
             Command::Copy(
                 CopyCommand::HookDirectory { .. } | CopyCommand::HookEntries { .. } | CopyCommand::HookLink { .. },
@@ -576,6 +573,17 @@ impl<T: Transport> Git<T> {
         }
     }
     fn changes(&mut self) {
+        let checked = self.checked.as_ref().expect("applying a checked invocation");
+        let state = matches!(checked.command, Command::Copy(CopyCommand::Replay { .. } | CopyCommand::Abort { .. }))
+            .then(|| crate::answer::meta(&self.checkout, &checked.at, crate::answer::replay::ORIGINAL_HEAD));
+        let replaying = matches!(checked.command, Command::Copy(CopyCommand::Replay { .. }));
+        if let Some(state) = state.as_ref().filter(|_| replaying) {
+            // A cut while writing the changes must leave the original head. A
+            // replay cut during a transport call has not changed the checkout.
+            let head = crate::answer::meta(&self.checkout, &checked.at, b"temper-head");
+            let original = self.files.get(&head).expect("replay starts from the scanned head");
+            self.jobs.push_back(Job::WriteOpen(state.clone(), original.clone(), false));
+        }
         let mut after = nodes(&mut self.checkout);
         for (path, kind) in &self.before {
             if after.get(path) == Some(&k::Kind::Other) && *kind == k::Kind::Symlink {
@@ -585,7 +593,7 @@ impl<T: Transport> Git<T> {
         let mut remove: Vec<_> = self
             .before
             .iter()
-            .filter(|(path, kind)| after.get(*path) != Some(*kind))
+            .filter(|(path, kind)| after.get(*path) != Some(*kind) && state.as_ref() != Some(*path))
             .map(|(path, kind)| (path.clone(), *kind == k::Kind::Directory))
             .collect();
         remove.sort_by_key(|(path, _)| std::cmp::Reverse(path.len()));
@@ -598,13 +606,19 @@ impl<T: Transport> Git<T> {
             }
         }
         for (path, bytes) in self.checkout.files() {
-            if self.files.get(path).map(Vec::as_slice) != Some(bytes) {
+            if self.files.get(path).map(Vec::as_slice) != Some(bytes) && !(replaying && state.as_deref() == Some(path))
+            {
                 self.jobs.push_back(Job::WriteOpen(
                     path.to_vec(),
                     bytes.to_vec(),
                     self.before.get(path) == Some(&k::Kind::File),
                 ));
             }
+        }
+        if let Some(state) = state
+            && !after.contains_key(&state)
+        {
+            self.jobs.push_back(Job::Remove(state, false));
         }
     }
     fn close_owned(&mut self) {

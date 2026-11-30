@@ -9,20 +9,28 @@ use temper_worker_checkout_world::{
     hosted::{self, Scenario},
     translate,
 };
-use temper_worker_domain_checkout::{FinishHook, git};
-use temper_worker_protocol_git::sequence::{self, Next};
+use temper_worker_domain_checkout::{FinishHook, Limits, git};
+use temper_worker_protocol_git::{
+    invocation::Command,
+    sequence::{self, Next},
+};
 
 fn place() -> git::Place {
     git::Place { workspace: Token::new(1), repository: b"specimen".as_slice().into(), git: None }
 }
 
 fn run(scenario: &mut Scenario, op: &git::Op) -> git::Done {
+    const COPY_LIMITS: Limits = Limits { conflicts: 1, path_bytes: 4, ..LIMITS };
     let mut next = sequence::first(op);
     while let Next::Run(command) = next {
-        let answer = hosted::apply(scenario, &command);
-        next = sequence::after(op, &command, answer.exit, &answer.stdout, &answer.stderr, 0, &LIMITS);
+        let answer = if matches!(op, git::Op::Replay { .. }) {
+            hosted::apply_replay(scenario, &command)
+        } else {
+            hosted::apply(scenario, &command)
+        };
+        next = sequence::after(op, &command, answer.exit, &answer.stdout, &answer.stderr, 0, &COPY_LIMITS);
     }
-    let Next::End(done) = next else { panic!("a copy checkout or hook read ends after its invocations") };
+    let Next::End(done) = next else { panic!("the copy operation ends after its invocations") };
     done
 }
 
@@ -81,8 +89,137 @@ fn the_finish_receipt_reads_the_commit_not_the_working_hooks() {
 }
 
 fn remember(scenario: &mut Scenario, tree: Tree) -> u64 {
-    let tip = scenario.transport.store(scenario.base, None, true, tree, b"new committed hooks").expect("new object");
+    remember_on(scenario, scenario.base, tree, b"new committed hooks")
+}
+
+fn remember_on(scenario: &mut Scenario, parent: u64, tree: Tree, message: &[u8]) -> u64 {
+    let tip = scenario.transport.store(parent, None, true, tree, message).expect("new object");
     let directory = local::directory(&scenario.checkout, &scenario.at);
     scenario.checkout.write(&[directory.as_slice(), format!("/objects/{tip}").as_bytes()].concat(), b"");
     tip
+}
+
+fn replay(scenario: &mut Scenario, from: u64, onto: u64) -> git::Done {
+    run(
+        scenario,
+        &git::Op::Replay {
+            at: place(),
+            from: translate::commit(from),
+            onto: translate::commit(onto),
+            identity: 1,
+            account: None,
+        },
+    )
+}
+
+fn check_out(scenario: &mut Scenario, head: u64) {
+    assert_eq!(hosted::apply(scenario, &Command::CheckOut { commit: translate::commit(head) }).exit, 0);
+}
+
+fn worktree(scenario: &Scenario) -> Tree {
+    let mut tree = scenario.checkout.tree(&scenario.at);
+    tree.retain(|path, _| !in_git(path));
+    tree
+}
+
+fn land(scenario: &mut Scenario) -> u64 {
+    let mut landed = scenario.transport.tree(scenario.base);
+    landed.insert(b"conflict.txt".to_vec(), b"landed\n".to_vec());
+    remember_on(scenario, scenario.base, landed, b"landed offer")
+}
+
+fn two_saves(scenario: &mut Scenario) -> (u64, u64) {
+    let from = scenario.topic;
+    let mut tree = scenario.transport.tree(from);
+    tree.insert(b"save.txt".to_vec(), b"first\n".to_vec());
+    let first = remember_on(scenario, from, tree.clone(), b"first save");
+    tree.insert(b"save.txt".to_vec(), b"second\n".to_vec());
+    let second = remember_on(scenario, first, tree, b"second save");
+    (from, second)
+}
+
+#[test]
+fn copy_replay_replays_both_saves_onto_the_landed_head() {
+    let mut scenario = hosted::scenario();
+    let (from, copy) = two_saves(&mut scenario);
+    let onto = land(&mut scenario);
+    check_out(&mut scenario, copy);
+
+    let git::Done::Replayed { commit } = replay(&mut scenario, from, onto) else { panic!("both saves replay") };
+    let head = translate::fake(commit);
+    let first = scenario.transport.parent(head).expect("second save's parent");
+    assert_eq!(scenario.transport.parent(first), Some(onto));
+    assert_eq!(scenario.transport.message(first), b"first save");
+    assert_eq!(scenario.transport.message(head), b"second save");
+    assert_ne!(head, copy);
+    let tree = worktree(&scenario);
+    assert_eq!(tree, scenario.transport.tree(head));
+    assert_eq!(tree.get(b"save.txt".as_slice()).map(Vec::as_slice), Some(b"second\n".as_slice()));
+    assert_eq!(tree.get(b"conflict.txt".as_slice()).map(Vec::as_slice), Some(b"landed\n".as_slice()));
+}
+
+#[test]
+fn copy_replay_conflict_restores_the_copy() {
+    let mut scenario = hosted::scenario();
+    let from = scenario.topic;
+    let mut tree = scenario.transport.tree(from);
+    tree.insert(b"file".to_vec(), b"copy\n".to_vec());
+    let copy = remember_on(&mut scenario, from, tree.clone(), b"conflicting save");
+    let base = scenario.base;
+    let mut landed = scenario.transport.tree(base);
+    landed.insert(b"file".to_vec(), b"landed\n".to_vec());
+    let onto = remember_on(&mut scenario, base, landed, b"landed offer");
+    check_out(&mut scenario, copy);
+
+    assert_eq!(
+        replay(&mut scenario, from, onto),
+        git::Done::Conflicted { files: Box::new([b"file".as_slice().into()]), cut: false }
+    );
+    assert_eq!(worktree(&scenario), tree);
+    assert_eq!(
+        scenario.checkout.content(&[scenario.at.as_slice(), b"/.git/temper-head"].concat()),
+        Some(copy.to_le_bytes().as_slice())
+    );
+}
+
+#[test]
+fn copy_rewind_moves_only_the_leased_branch() {
+    let mut scenario = hosted::scenario();
+    let (from, copy) = two_saves(&mut scenario);
+    let onto = land(&mut scenario);
+    let remote: Box<[u8]> = scenario.remote.clone().into();
+    let branch: Box<[u8]> = b"topic".as_slice().into();
+    assert_eq!(
+        hosted::apply(
+            &mut scenario,
+            &Command::Push {
+                remote: remote.clone(),
+                branch: branch.clone(),
+                commit: translate::commit(copy),
+                expected: None,
+            }
+        )
+        .exit,
+        0
+    );
+    check_out(&mut scenario, copy);
+    let git::Done::Replayed { commit } = replay(&mut scenario, from, onto) else { panic!("both saves replay") };
+    let head = translate::fake(commit);
+    assert!(!scenario.transport.is_ancestor(copy, head));
+
+    for (expected, done, tip) in [(from, git::Done::Rejected, copy), (copy, git::Done::Succeeded, head)] {
+        let push = git::Op::Push {
+            at: place(),
+            remote: remote.clone(),
+            branch: branch.clone(),
+            commit,
+            expected: Some(translate::commit(expected)),
+            rewind: true,
+            lazy_blobs: false,
+            identity: 1,
+            account: None,
+        };
+        assert_eq!(run(&mut scenario, &push), done);
+        assert_eq!(scenario.transport.branch(&remote, &branch), Some(tip));
+    }
 }

@@ -145,8 +145,17 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
         return Err(Refusal::Broken("commit author"));
     }
     let credential = if remote(&command).is_some()
-        || matches!(command, Command::CheckOut { .. } | Command::Merge { .. } | Command::MergeHistory { .. })
-        || (matches!(command, Command::IsAncestor { .. }) && env.contains_key(b"GIT_CONFIG_COUNT".as_slice()))
+        || matches!(
+            command,
+            Command::CheckOut { .. }
+                | Command::Merge { .. }
+                | Command::MergeHistory { .. }
+                | Command::Copy(CopyCommand::Replay { .. } | CopyCommand::Abort { .. })
+        )
+        || (matches!(
+            command,
+            Command::IsAncestor { .. } | Command::Unmerged | Command::Copy(CopyCommand::Quit | CopyCommand::Head)
+        ) && env.contains_key(b"GIT_CONFIG_COUNT".as_slice()))
     {
         Some(read_credential(&mut env, spawn)?)
     } else {
@@ -432,6 +441,30 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
         }
         [b"clean", b"-ffdxq"] => Command::Clean,
         [b"clean", b"-ffdq"] => Command::Copy(CopyCommand::Clean),
+        [b"rebase", b"--quit"] => Command::Copy(CopyCommand::Quit),
+        [
+            b"-c",
+            b"remote.origin.promisor=true",
+            b"rebase",
+            b"--quiet",
+            b"--no-rebase-merges",
+            b"--no-autostash",
+            b"--no-update-refs",
+            b"--no-autosquash",
+            b"--no-fork-point",
+            b"--no-gpg-sign",
+            b"--reapply-cherry-picks",
+            b"--empty=keep",
+            b"--force-rebase",
+            b"--onto",
+            onto,
+            from,
+        ] => Command::Copy(CopyCommand::Replay { from: invocation::object(from)?, onto: invocation::object(onto)? }),
+        [b"rev-parse", b"--verify", b"HEAD"] => Command::Copy(CopyCommand::Head),
+        [b"-c", b"remote.origin.promisor=true", b"rebase", b"--abort"] => {
+            // The conflict report is sequence state, never part of argv.
+            Command::Copy(CopyCommand::Abort { files: Box::new([]), cut: false })
+        }
         [b"ls-tree", b"-z", commit, b"--", b".temper/hooks"] => {
             Command::Copy(CopyCommand::HookDirectory { commit: invocation::object(commit)? })
         }

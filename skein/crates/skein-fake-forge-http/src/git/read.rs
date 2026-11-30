@@ -184,7 +184,7 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
             })
         }
         Name::Create | Name::Push => {
-            let optional: &[&[u8]] = if name == Name::Push { &[b"expected"] } else { &[] };
+            let optional: &[&[u8]] = if name == Name::Push { &[b"expected", b"lease"] } else { &[] };
             let m = object(doc, 0, &[b"repository", b"branch", b"commit"], optional)?;
             let repository = string(doc, m.at(0)?, strings)?;
             let branch = string(doc, m.at(1)?, strings)?;
@@ -192,15 +192,21 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
             if name == Name::Create {
                 Ok(Call::Create { repository, branch, commit })
             } else {
-                Ok(Call::Push {
-                    repository,
-                    branch,
-                    commit,
-                    expected: match m.find(3) {
-                        Some(at) => Some(number(doc, at)?),
-                        None => None,
-                    },
-                })
+                match (m.find(3), m.find(4)) {
+                    (None, Some(at)) => {
+                        Ok(Call::PushWithLease { repository, branch, commit, expected: number(doc, at)? })
+                    }
+                    (expected, None) => Ok(Call::Push {
+                        repository,
+                        branch,
+                        commit,
+                        expected: match expected {
+                            Some(at) => Some(number(doc, at)?),
+                            None => None,
+                        },
+                    }),
+                    (Some(_), Some(_)) => Err(()),
+                }
             }
         }
         Name::Branch => {
