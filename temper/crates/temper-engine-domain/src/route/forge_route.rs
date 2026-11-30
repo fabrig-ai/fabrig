@@ -5166,6 +5166,7 @@ fn outputs_judging(
             forge::Request::HistoryPage { read, answer } => {
                 super::kinds::history_answer(domain, env, decision, read, answer);
             }
+            forge::Request::StartupWarning { line } => domain.startup_warnings.push(line),
             forge::Request::LandingRead(note) => super::diagnostics::emit(domain, crate::Fact::LandingRead(note)),
             forge::Request::LinkDisagreed { change, named, landing } => {
                 super::diagnostics::emit(domain, crate::Fact::LinkDisagreed { change, named, landing });

@@ -80,7 +80,7 @@ impl Domain {
     }
 }
 
-fn writable(d: &Domain, repository: Repository) -> Option<&crate::Repository> {
+pub(crate) fn writable(d: &Domain, repository: Repository) -> Option<&crate::Repository> {
     let row = d.repository(repository)?;
     if d.is_writable(row, row.project) && !d.repository_revisions.provisional.contains_key(&repository) {
         d.configured(repository.forge)?;

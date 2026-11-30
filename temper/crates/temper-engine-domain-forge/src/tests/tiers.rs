@@ -250,7 +250,9 @@ fn a_tier_waits_for_a_gate_and_restored_tiers_reserve_the_workflow() {
 }
 
 fn dispatching() -> Domain {
-    let mut d = configured(None);
+    dispatching_in(configured(None))
+}
+fn dispatching_in(mut d: Domain) -> Domain {
     baseline(&mut d);
     attach(&mut d, 1, TIER_TASK);
     settled_step(&mut d, OPEN, false);
@@ -1573,4 +1575,26 @@ fn a_head_sweep_keeps_a_tiers_live_run_and_retained_probe() {
     assert!(!d.heads.contains_key(&run));
     assert!(!d.heads.contains_key(&probe));
     assert_eq!(out.len(), 2);
+}
+
+#[test]
+fn a_tier_uses_its_file_retry_limit() {
+    use super::ci_start::restore_ci;
+    const FILE: &[u8] = b"[[tiers]]\nname = 'browser'\nworkflow = 'tier.yml'\nartifact = 'report'\nformat = 'lines'\ntier_retries = 1\n";
+    let mut d = restoring(None);
+    restore_ci(&mut d, FILE, crate::settings::ProjectLanding::default(), Box::new([]));
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    let mut d = dispatching_in(d);
+    outcome(&mut d, DISPATCH, skein_forge_client::Outcome::Failed(api::Error::Missing));
+    settled_step(&mut d, DISPATCH + 1, false);
+    outcome(&mut d, DISPATCH + 1, skein_forge_client::Outcome::Failed(api::Error::Missing));
+    let out = settled_step(&mut d, DISPATCH + 2, false);
+    let kind = b"workflow tier.yml not found at 0404040404040404040404040404040404040404040404040404040404040404";
+    assert_eq!(
+        choice(&out),
+        Some(&TierDecision::Held {
+            words: join_words(&[b"Tier browser run 1 held after 2 runner faults, last: ", kind]),
+        })
+    );
 }

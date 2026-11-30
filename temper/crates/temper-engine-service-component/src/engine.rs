@@ -417,6 +417,10 @@ impl Engine {
             self.notes.push(note);
         }
         self.facts_waiting = false;
+        for _ in 0..self.notes.room() {
+            let Some(line) = self.domain.pop_startup_warning() else { break };
+            self.notes.push(crate::Note::StartupWarning { line });
+        }
         for _ in 0..root::FACTS {
             if self.notes.room() == 0 {
                 self.facts_waiting = true;

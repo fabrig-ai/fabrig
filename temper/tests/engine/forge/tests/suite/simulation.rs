@@ -1583,6 +1583,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::ConversionAskDropped { .. }
                 | top::Request::LandingUnmade { .. }
                 | top::Request::LandingRead(_)
+                | top::Request::StartupWarning { .. }
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
                 | top::Request::Decided { .. }

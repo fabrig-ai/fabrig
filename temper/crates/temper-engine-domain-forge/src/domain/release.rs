@@ -361,6 +361,7 @@ fn outputs(
             | Request::ConversionAskDropped { .. }
             | Request::LandingUnmade { .. }
             | Request::LandingRead(_)
+            | Request::StartupWarning { .. }
             | Request::HoldDropped { .. }
             | Request::LinkNoted { .. }) => emit(out, other),
         }

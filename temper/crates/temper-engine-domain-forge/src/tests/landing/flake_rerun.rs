@@ -52,7 +52,7 @@ fn gate_with_flakes(flakes: crate::settings::Flakes) -> (Domain, ReceiptKey, api
             },
         );
     }
-    d.restore_landing_settings();
+    d.restore_landing_settings(&mut Queue::uncapped());
     seed_flake(&mut d);
     begin_reporting_gate(&mut d, 91);
     (d, key, run)

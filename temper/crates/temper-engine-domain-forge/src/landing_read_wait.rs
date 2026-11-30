@@ -531,8 +531,12 @@ pub(crate) fn clocked_gate<'a>(
     Some(flight)
 }
 
-pub(crate) fn gate_deadline(d: &Domain, row: &LandingRow, flight: &crate::runs::Follow) -> Option<Wall> {
-    flight.gate_deadline(d, d.landing_gate_timeout(row.landing.project), d.landing.limits.change_policy.runner_wait)
+pub(crate) fn gate_deadline(d: &Domain, row: &LandingRow, gate: u16, flight: &crate::runs::Follow) -> Option<Wall> {
+    flight.gate_deadline(
+        d,
+        d.landing_gate_timeout(row.landing.project, flight.repository, gate),
+        d.landing.limits.change_policy.runner_wait,
+    )
 }
 
 /// A run wait keeps its poll, but must confirm a timeout even if the poll is later.
@@ -543,7 +547,7 @@ pub(super) fn gate_wake(d: &Domain, task: u64) -> Option<Wall> {
     }
     let on = row.waiting?;
     match on {
-        policy::Awaited::Run { member, gate } => gate_deadline(d, row, clocked_gate(d, row, member, gate)?),
+        policy::Awaited::Run { member, gate } => gate_deadline(d, row, gate, clocked_gate(d, row, member, gate)?),
         policy::Awaited::Ready { .. }
         | policy::Awaited::Judgement { .. }
         | policy::Awaited::Prepare

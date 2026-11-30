@@ -68,14 +68,10 @@ struct Walk {
 
 pub(crate) fn configured_all(d: &Domain, repository: Repository) -> &[Tier] {
     let Some(adopted) = d.repositories.get(&repository) else { return &[] };
-    if let Some((_, repositories, _, _, _, _, _)) = d.landing.projects.get(&adopted.project) {
-        for row in repositories {
-            if row.repository == repository {
-                return &row.tiers;
-            }
-        }
+    match d.repository_gates(adopted.project, repository) {
+        Some(checks) => &checks.tiers,
+        None => &[],
     }
-    &[]
 }
 pub(crate) fn setting<'a>(d: &'a Domain, repository: Repository, name: &[u8]) -> Option<(u16, &'a Tier)> {
     for (index, tier) in configured_all(d, repository).iter().enumerate() {
@@ -285,10 +281,15 @@ fn empty(repository: Repository, tier: Box<[u8]>) -> TierRow {
 fn save(row: &TierRow, out: &mut Queue<Request>) {
     out.push(Request::Save { read_afresh: None, release: None, record: Stored::Tier(row.clone()) });
 }
-fn settings(d: &Domain, repository: Repository) -> p::Settings {
-    d.after_landing(d.repositories.get(&repository).expect("adopted tier").project)
-        .expect("configured tier settings")
-        .verdict
+fn settings(d: &Domain, row: &TierRow) -> p::Settings {
+    let project = d.repositories.get(&row.repository).expect("adopted tier").project;
+    let mut settings = d.after_landing(project).expect("configured tier settings").verdict;
+    if let Some((tier, _)) = setting(d, row.repository, &row.tier)
+        && let Some(retries) = d.tier_retries(project, row.repository, tier)
+    {
+        settings.retries = u32::from(retries);
+    }
+    settings
 }
 fn receipt_key(d: &Domain, row: &TierRow, key: Commit) -> crate::ReceiptKey {
     crate::ReceiptKey {
@@ -372,7 +373,7 @@ pub(crate) fn start_due(d: &mut Domain, env: &Env<Limits>, repository: Repositor
                 row.pending = Box::new([]);
             }
             let range = range.into_boxed();
-            let next = p::start(&row.record, target.commit, tip_key, range, None, &settings(d, repository));
+            let next = p::start(&row.record, target.commit, tip_key, range, None, &settings(d, &row));
             let p::Next::Dispatch(run) = next else { unreachable!("a run without a receipt dispatches") };
             row.many = None;
             row.result = d.landing.receipts.get(&receipt_key(d, &row, tip_key)).cloned();
@@ -829,7 +830,7 @@ fn advance(
     {
         crate::landing::put_receipt(d, env, receipt_key(d, row, run.key), receipt.clone(), out);
     }
-    match p::step(&row.record, run, outcome, &settings(d, row.repository)) {
+    match p::step(&row.record, run, outcome, &settings(d, row)) {
         p::Next::Dispatch(next) => {
             if next.part == run.part {
                 let attempt =
@@ -1045,14 +1046,7 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
     let result = row.result.as_ref().expect("terminal receipt");
     let run = row.record.run.as_ref().expect("live range");
     let next = if row.received {
-        p::start(
-            &row.record,
-            run.tip,
-            run.key,
-            run.landings.clone(),
-            Some(cached(result)),
-            &settings(d, row.repository),
-        )
+        p::start(&row.record, run.tip, run.key, run.landings.clone(), Some(cached(result)), &settings(d, row))
     } else {
         p::step(
             &row.record,
@@ -1061,7 +1055,7 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
                 p::Receipt::Passed => p::Outcome::Passed,
                 p::Receipt::Failed(failures) => p::Outcome::Failed(failures),
             },
-            &settings(d, row.repository),
+            &settings(d, row),
         )
     };
     let p::Next::Judged(verdict) = next else { unreachable!("saved final observation judges the committed part") };
@@ -1203,7 +1197,7 @@ fn cached_part(d: &Domain, row: &mut TierRow) {
         run.key,
         run.landings.clone(),
         Some(cached(row.result.as_ref().expect("cached receipt"))),
-        &settings(d, row.repository),
+        &settings(d, row),
     );
     match next {
         p::Next::Dispatch(run) => {

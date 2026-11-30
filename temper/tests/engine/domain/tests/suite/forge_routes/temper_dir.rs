@@ -277,3 +277,38 @@ fn the_root_gives_its_forge_the_project_signers_at_adoption_start_and_revision()
     assert_eq!(world.root.temper_signers(1, forge), &unavailable, "new settings revision");
     world.close();
 }
+
+#[test]
+fn a_saved_ci_file_supplies_repository_gates_after_restart() {
+    const PATH: &[u8] = b".temper/ci.toml";
+    const WORKFLOW: &[u8] = b".forgejo/workflows/alpha.yml";
+    const CI: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
+    let mut world = world_with_sign_off(false);
+    for (path, content) in [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)] {
+        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, content, 1)
+            .expect("repository holds the file before being adopted");
+    }
+    world.adopt();
+    settle(&mut world);
+    let repository = forge_world::REPO;
+    let row = world
+        .store
+        .rows
+        .values()
+        .find_map(|record| match record {
+            Record::Forge { row, .. } => match row.as_ref() {
+                forge_top::Stored::RepositoryRevision(row) if row.repository == repository => Some(row),
+                _ => None,
+            },
+            Record::Core(_) => None,
+        })
+        .expect("adoption's read saved its own revision");
+    assert_eq!(row.ci(), Some(CI), "the read was saved before the restart: {row:?}");
+    assert!(world.root.inspection_repository_gates(1, repository).is_none());
+    world.drain_cut();
+    world.restart_same();
+    world.until(Until::Ready);
+    let checks = world.root.inspection_repository_gates(1, repository).expect("the start took CI checks");
+    assert_eq!(checks.gates.iter().map(|gate| gate.name.as_ref()).collect::<Vec<_>>(), [b"alpha".as_slice()]);
+    world.close();
+}

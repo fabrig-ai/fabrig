@@ -2192,6 +2192,14 @@ pub struct DotTemperRefusal {
     pub words: Box<[u8]>,
 }
 
+/// The repository's own revision whose file supplied this start's gates and tiers
+/// (temper/docs/design/domain/landing-settings.md, 1.4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ChecksRevision {
+    pub number: u64,
+    pub commit: skein_forge::api::Commit,
+}
+
 /// A writable repository's own revision (temper/docs/design/domain/forge/temper-dir.md, 3.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepositoryRevision {
@@ -3850,6 +3858,9 @@ pub enum Request {
         carried: jig_domain_core_vocabulary::Carried,
     },
     LandingRead(LandingReadNote),
+    StartupWarning {
+        line: Box<[u8]>,
+    },
     /// A stored link disagreed with the rows, or an old ask could not fit (domain/landing-members.md, 4.2).
     LinkDisagreed {
         change: u64,

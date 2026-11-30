@@ -11817,7 +11817,7 @@ pub(super) fn restored(
         }
     }
     d.rebuild_settings();
-    d.restore_landing_settings();
+    d.restore_landing_settings(out);
     crate::landing_log::restored(d, out);
     d.restore_phase = RestorePhase::Restoring;
     d.restart_reads_started = false;
