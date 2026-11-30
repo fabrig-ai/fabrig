@@ -1,8 +1,14 @@
 # vocabulary: status
 
-2026-11-29. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-
+- **Not yet:**
+  2.1: `idle(engine)` in the draft's meaning, owing no finishing and no
+  fleet work ready to resume, in place of the core's broader quiescence.
+  [in flight: change 25894]
+  2.1: `Class` and `class` in the vocabulary, the four ports' `class`,
+  no input's `new_work` and no class in `jig-domain-link`.
+  [in flight: change 25898]
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.
   1: the root interface has no text for public `Core::effect_owner` and
