@@ -3,9 +3,6 @@
 2026-11-21. Where temper's code lags or departs from [journey-walks.md](journey-walks.md).
 
 - **Not yet:**
-  - 5: `temper-client-walk` and `temper-client-journeys` read the
-    checkout they were built from, by paths fixed at build, and some of
-    their tests read the real tree. [in flight: change 25204]
   - 5.2: `pages` leaves directories without a version-2 `walk`
     untouched, including their numbered pages, rather than removing
     pages from a directory with no `walk`. The selection is
