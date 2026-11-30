@@ -3,9 +3,6 @@
 2026-11-30. Where the tree's code lags or departs from [authority-checks.md](authority-checks.md).
 
 
-- **Not yet:** 1.1, *A missing executor is named*: a ceiling's refusal for a delegate's own delegation (`Finding::Authority` with `lacks.executors`) names no executor, so its words say only `missing executor permission (rules.ceiling.delegation.kinds)` (`jig-domain-authority/src/check.rs`, `ceilings`) [in flight: change 27735]
-- **Not yet:** 1.1, *A missing executor is named*: a delegate composed from its creator's own authority still meets the ceiling check with what the ceilings no longer hold, since there is no `Core::handed_down` [in flight: change 27734]
-- **Not yet:** 1.1, *A missing executor is named*: `Finding::Executor` names only its source, not the executor, so no refusal's words can name it (`jig-domain-contract/src/effects.rs`) [in flight: change 27634]
 - **Not yet:** 1.3: a delegating task whose half is at or below the deployment's minimum for a run takes what it has left, capped, for its run's share; `run_spend` still gives it half [in flight: change 15]
 - **Not yet:** 1.3: a run short of its budget waits while something may still free one, such as a live delegate's unspent reservation; the core holds its task for its budget at once (`runs/state.rs`, `denied`), and holds it so the same where it may delegate.
 - **Not yet:** 1.3: the application credentials table refuses a new number past `accounts.credentials`, naming the table and its limit; `credential` drops the new number without emitting `Granted` or a refusal. A held number can still be renewed.
