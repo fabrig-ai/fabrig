@@ -116,7 +116,7 @@ Patterns, not a procedure: take what fits this goal, skip what would be overkill
 - **A request with no design** (one made of documents): write none, say so in your report note, and make its changes.
 - **Never park with design unfinished:** the coordinator doesn't read this part. While waiting, even for your person's answer or a change that must land before delivery, `subscribe` and go on with independent work.
 - **A reverse-dependency survey** takes the tests that read a site from `.config/gate/read-by-tests.txt`'s globs.
-- **Fewer concepts** counts test kits' public types too, and your note lists each second type kept for a concept, with why (`AGENTS.md`, section 2).
+- **Fewer concepts** counts test kits' public types too, and your note lists each second type kept for a concept, with why (`DESIGN.md`, section 1).
 - **Shares:** give each live sibling its share of what both allocate (id ranges, style tokens, a count), since implementers can't reach each other.
 
 ## part, on: first, question, question_answered, question_ended, question_owed

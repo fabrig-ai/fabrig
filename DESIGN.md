@@ -17,6 +17,8 @@ Each tree's `docs/design/` holds three layers, and each one's status says where 
 
 A goal that writes code keeps a lasting design, lean as `temper/docs/design/draft/design-economy.md` says: what it keeps and leaves to the code, and the goal's contracts document, its section 4; a concept and the note's count, its 5; detail on demand and where each correction goes, its 6. No goal edits a draft's text.
 
+A design keeps skein's rules for code (`skein/docs/foundation/programming-model.md`, 4.6, 10.2 and 10.3): a contract names no generic item, function pointer or closure for step code; types that share a shape stay concrete, one record where they mean the same thing, in the lowest vocabulary all their users may name, and a record each where they don't; only a mechanism no area owns, a container or an algorithm over one, goes into skein's lib; a layer keeps a type of its own for a concept only where it adds a meaning, a check or a projection, otherwise naming the owner's values, from the owner's vocabulary where a machine names them, and a format's version lives in the code that writes it. Upgrades are supported as far as dev.fabrig.ai needs them (`skein/docs/design/data/codec/README.md`): each build reads the store and talks to the workers of the build dev.fabrig.ai runs, and keeps no code for an older layout; a change no bridge carries is breaking, every part restarting together at the next redeploy, and taking one is the user's.
+
 ## 2. Status files
 
 Beside every draft and every design document is its status file, `<name>.status.md`. It is dated and records only the gaps as they stand now, by section of its document, never history: what is built or landed leaves it, and git keeps the record. A document with no gap has a status that says so.
