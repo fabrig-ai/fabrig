@@ -45,6 +45,9 @@ impl HostWork {
 /// Translate stateful host work only for outputs that survived start filtering.
 /// Process it at its position in the batch, then drain immediate follow-ups.
 pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out: &mut Queue<Request>) {
+    if batch.is_empty() {
+        return;
+    }
     let mut pending = Queue::uncapped();
     emit_batch(core, batch, &mut pending, out);
     for _ in 0..env.limits.routes {

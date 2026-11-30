@@ -2,6 +2,19 @@
 use crate::{Core, Record, Timer};
 use skein_lib::{Duration, Time, Wall};
 
+// Selection order, not chronological order. Activation is examined first.
+const CHILD_TIMERS: [Timer; 9] = [
+    Timer::People,
+    Timer::WaitBounds,
+    Timer::Tasks,
+    Timer::Resources,
+    Timer::Fleet,
+    Timer::Brief,
+    Timer::Account,
+    Timer::Retention,
+    Timer::Answers,
+];
+
 impl Core {
     /// Earliest child alarm at the supplied clocks. Paused stopping timers wait.
     #[must_use]
@@ -27,44 +40,44 @@ impl Core {
         self.due_timer(now, wall, false)
     }
 
-    fn deadlines(&self, now: Time, wall: Wall) -> [(Timer, Option<Time>); 9] {
-        let saved = match self.people.next_wall_expiry() {
-            Some(expiry) if self.people.ready() => {
-                Some(now.saturating_add(Duration::from_nanos(expiry.as_nanos().saturating_sub(wall.as_nanos()))))
+    fn child_deadline(&self, timer: Timer, now: Time, wall: Wall) -> Option<Time> {
+        match timer {
+            Timer::People => {
+                let saved = match self.people.next_wall_expiry() {
+                    Some(expiry) if self.people.ready() => Some(wall_time(now, wall, expiry)),
+                    Some(_) | None => None,
+                };
+                earliest(self.people.next_deadline(), saved)
             }
-            Some(_) | None => None,
-        };
-        let answers = if self.ready() {
-            match self.effect_deadline() {
-                Some(deadline) => {
-                    Some(now.saturating_add(Duration::from_nanos(deadline.as_nanos().saturating_sub(wall.as_nanos()))))
+            Timer::WaitBounds => self.wait_alarms.next(now, wall),
+            Timer::Tasks => self.tasks.next_deadline(),
+            Timer::Resources => crate::effects::resources::next_deadline(self),
+            Timer::Fleet => self.fleet.next_deadline(),
+            Timer::Brief => self.brief.next_deadline(),
+            Timer::Account => self.accounts.next_deadline(),
+            Timer::Retention => {
+                if self.ready() && self.start_opened() && !self.settling {
+                    self.erasures.deadline()
+                } else {
+                    None
                 }
-                None => None,
             }
-        } else {
-            None
-        };
-        [
-            (Timer::People, earliest(self.people.next_deadline(), saved)),
-            (Timer::WaitBounds, self.wait_alarms.next(now, wall)),
-            (Timer::Tasks, self.tasks.next_deadline()),
-            (Timer::Resources, crate::effects::resources::next_deadline(self)),
-            (Timer::Fleet, self.fleet.next_deadline()),
-            (Timer::Brief, self.brief.next_deadline()),
-            (Timer::Account, self.accounts.next_deadline()),
-            (
-                Timer::Retention,
-                if self.ready() && self.start_opened() && !self.settling { self.erasures.deadline() } else { None },
-            ),
-            (Timer::Answers, answers),
-        ]
+            Timer::Answers => {
+                if !self.ready() {
+                    return None;
+                }
+                let deadline = self.effect_deadline()?;
+                Some(wall_time(now, wall, deadline))
+            }
+            Timer::Activate | Timer::Advance => unreachable!("not a child timer"),
+        }
     }
 
     fn deadline(&self, now: Time, wall: Wall, new_work: bool) -> Option<Time> {
         let mut next = None;
-        for (timer, deadline) in self.deadlines(now, wall) {
+        for timer in CHILD_TIMERS {
             if self.timer_runs(timer, new_work) {
-                next = earliest(next, deadline);
+                next = earliest(next, self.child_deadline(timer, now, wall));
             }
         }
         // Activation can only contribute `now`; it cannot improve an earlier alarm.
@@ -84,9 +97,9 @@ impl Core {
     }
 
     fn ordinary_due(&self, now: Time, wall: Wall, new_work: bool) -> Option<Timer> {
-        for (timer, deadline) in self.deadlines(now, wall) {
+        for timer in CHILD_TIMERS {
             if self.timer_runs(timer, new_work)
-                && let Some(deadline) = deadline
+                && let Some(deadline) = self.child_deadline(timer, now, wall)
                 && deadline <= now
             {
                 return Some(timer);
@@ -109,6 +122,10 @@ impl Core {
         let marked = core::mem::replace(&mut self.ended_groups.changed, false);
         if wrote || marked || self.counters.dirty() { Some(self.counters.commit_record()) } else { None }
     }
+}
+
+fn wall_time(now: Time, wall: Wall, deadline: Wall) -> Time {
+    now.saturating_add(Duration::from_nanos(deadline.as_nanos().saturating_sub(wall.as_nanos())))
 }
 
 fn earliest(left: Option<Time>, right: Option<Time>) -> Option<Time> {

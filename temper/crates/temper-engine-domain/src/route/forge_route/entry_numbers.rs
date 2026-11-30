@@ -31,6 +31,7 @@ pub(super) enum Change {
 pub(super) fn reserve(domain: &mut Domain, env: &Env<Limits>, resume: Candidate) -> bool {
     let request = next_request(domain);
     let Some(entry) = numbered(domain, env, request, EntryNumbers::Reserve { request }) else { return false };
+    domain.entry_review_owed = true;
     let event = match resume {
         Candidate::Project { repository, view } => forge::Event::Project { entry, repository, view },
         Candidate::ProjectDesired { goal } => forge::Event::ProjectDesired { entry, goal },
@@ -117,10 +118,17 @@ pub(super) fn keep(domain: &mut Domain, env: &Env<Limits>, entry: u64) {
 }
 
 pub(in crate::route) fn retain(domain: &mut Domain, env: &Env<Limits>) {
+    // Only a successful reservation can leave a candidate above the allocated rows.
+    if !domain.entry_review_owed {
+        return;
+    }
     let connector = Connector(domain.config.forge_connector);
     let mut out = step(domain, env, connector, EntryNumbers::Review);
     let through = match out.pop() {
-        None => return,
+        None => {
+            domain.entry_review_owed = false;
+            return;
+        }
         Some(engine::Request::Ask(to, Ask::Effects(effects::Ask::EntryCandidateCeiling { through }))) => {
             assert_eq!(to, connector, "ceiling to the requesting connector");
             through
@@ -130,6 +138,7 @@ pub(in crate::route) fn retain(domain: &mut Domain, env: &Env<Limits>) {
     assert!(out.is_empty(), "the review gives only the reserved ceiling");
     let last = domain.forge.last_change_candidate(through);
     report(domain, env, EntryNumbers::Held { last });
+    domain.entry_review_owed = last != 0;
 }
 
 fn next_request(domain: &mut Domain) -> Token {

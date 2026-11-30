@@ -215,6 +215,11 @@ fn done(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Output
 }
 
 fn append_requests(mut requests: Queue<Output>, out: &mut Queue<Output>) {
+    if !requests.is_empty() && out.is_empty() && requests.capacity() <= out.capacity() {
+        requests.raise(out.capacity());
+        *out = requests;
+        return;
+    }
     for _ in 0..requests.len() {
         out.push(requests.pop().expect("start request count"));
     }

@@ -261,7 +261,7 @@ pub(crate) fn engine_out(
                 now(domain, output);
             }
             core::Request::Held(Peer::Host(channel, down)) => {
-                held(decision, crate::link::delivery(domain, env, channel, down))
+                held(decision, crate::link::delivery(domain, env, channel, down));
             }
             core::Request::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
             | core::Request::Held(Peer::Account(_)) => {

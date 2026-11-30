@@ -193,7 +193,7 @@ fn forget(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task:
 }
 
 pub(crate) fn reconcile(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
-    if domain.start_phase().is_some() || !domain.forge.fresh_reads_in() {
+    if domain.forge_limit_holds.is_empty() || domain.start_phase().is_some() || !domain.forge.fresh_reads_in() {
         return;
     }
     for row in domain.forge_limit_holds() {

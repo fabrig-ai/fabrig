@@ -430,8 +430,12 @@ pub(crate) fn route_engine_requests(
     decision: &mut Decision,
     mut outputs: Queue<core::Request>,
 ) {
-    let mut job_answer = None;
     forge_route::limit_holds::reconcile(domain, env, decision);
+    if outputs.is_empty() {
+        crate::assemble::retire_document_titles(domain);
+        return;
+    }
+    let mut job_answer = None;
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     let amended = crate::decided::amended(&outputs);
