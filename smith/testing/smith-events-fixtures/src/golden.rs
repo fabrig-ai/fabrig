@@ -242,16 +242,19 @@ pub const V4: &[(&str, &str)] = v4_rows![
     "verdict_written",
 ];
 
+/// Returns the whole text of a version-four golden by file stem, or `None` if not found.
+#[must_use]
+pub fn find_v4(stem: &str) -> Option<&'static str> {
+    V4.binary_search_by(|(name, _)| name.cmp(&stem)).ok().map(|index| V4[index].1)
+}
+
 /// The whole text of a version-four golden, named by its file stem.
 ///
 /// # Panics
 /// Panics if no golden has that stem.
 #[must_use]
 pub fn v4(stem: &str) -> &'static str {
-    let index = V4
-        .binary_search_by(|(name, _)| name.cmp(&stem))
-        .unwrap_or_else(|_| panic!("no version-four event golden for {stem}"));
-    V4[index].1
+    find_v4(stem).unwrap_or_else(|| panic!("no version-four event golden for {stem}"))
 }
 
 /// The frozen line whose version the version-four reader does not support.

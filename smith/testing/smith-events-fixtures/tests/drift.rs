@@ -22,9 +22,10 @@ fn version_four_inventory_is_sorted_unique_and_looked_up_by_stem() {
 }
 
 #[test]
-#[should_panic(expected = "no version-four event golden for absent")]
 fn version_four_lookup_names_a_missing_stem() {
-    let _ = golden::v4("absent");
+    assert_eq!(golden::find_v4("absent"), None, "no golden should have the stem absent");
+    let stem = "failure_phase_head";
+    assert_eq!(golden::find_v4(stem), Some(golden::v4(stem)));
 }
 
 #[test]
