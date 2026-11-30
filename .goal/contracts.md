@@ -1,0 +1,195 @@
+# The conformance kit answers jig's ports: contracts
+
+The shapes this goal's changes share, binding while the goal runs
+(`temper/docs/design/draft/design-economy.md`, 4.3). The lasting design is
+`jig/docs/design/domain/testing.md`, 5 to 5.3, and
+`jig/docs/design/domain/testing-fakes.md`, 1; nothing lasting cites this file.
+`core` below is `jig_domain_core_vocabulary`, its engine's port values at
+`core::engine::{store, host, party, application}`, and `Event`, `Peer` and
+`Timer` the engine's.
+
+## 1. The application's root: `Application`
+
+In `jig/testing/jig-conformance/src/harness.rs`, replacing today's 26
+functions. Ordinary Rust, as every world is.
+
+```rust
+pub trait Application: Sized {
+    /// Its root.
+    type Domain;
+    /// Its scenario's configuration, kept for cold starts and fresh fakes.
+    type Config: Clone;
+    /// Its store, which the kit drives (section 3).
+    type Store: Durable;
+    /// Its systems' fakes and its protocol's stand (section 4).
+    type Systems: Systems<Self>;
+    /// Its root's input.
+    type Event: Debug;
+    /// Its root's released outputs, but the commits and the stop.
+    type Output: Debug;
+
+    /// A fresh root from the configuration.
+    fn build(config: &Self::Config) -> Self::Domain;
+    /// One input, or one commit's answer, as one of its decisions.
+    fn step(domain: &mut Self::Domain, config: &Self::Config, clock: Clock, input: Input<Self::Event>);
+    /// What its journal releases now, in its order: commits, outputs, its stop.
+    fn release(domain: &mut Self::Domain, config: &Self::Config, clock: Clock)
+        -> Vec<Output<<Self::Store as Durable>::Write, Self::Output>>;
+    /// What it owes now without an input: a timer of jig's or a connector's
+    /// come due, under the admission it keeps, or its own work held back.
+    /// None: nothing until an input or a later deadline.
+    fn due(domain: &Self::Domain, clock: Clock) -> Option<Self::Event>;
+    /// Its iteration's reclaim point.
+    fn reclaim(domain: &mut Self::Domain);
+    /// Where one released output goes (section 2).
+    fn peer(output: Self::Output) -> Played<Self>;
+    /// One of the engine's inputs, as its root's event.
+    fn event(input: core::Event) -> Self::Event;
+}
+```
+
+- `Clock`, `Input<E>` (`Event`, `Committed(n)`, `Failed(n)`) and
+  `Output<W, D>` (`Commit { number, writes }`, `Deliver(D)`, `Stop`) are
+  today's.
+- A change may add an argument a function needs (the configuration, the
+  clock), and says so; it adds no function.
+- **The start's reports:** a root releases the engine's
+  `application::Out::Start` and `Refused` as it releases any peer's output,
+  so that `peer` gives them to the kit; a root that also acts on them itself
+  keeps doing so.
+
+## 2. Where a released output goes: `Played`
+
+```rust
+pub enum Played<A: Application> {
+    /// One of jig's peers, which the kit plays.
+    Peer(core::Peer),
+    /// The root's own continuation, stepped next as its journal released it.
+    Back(A::Event),
+    /// The application's own: `Systems::deliver` takes it.
+    Own(A::Output),
+}
+```
+
+- The kit plays `Peer::Store`, `Host`, `Party`, `Account`, `Application`
+  and `Resume`, and observes `Peer::Hosting`, then gives it to
+  `Systems::hosting`. `Peer::Connector` is the root's own: an adapter gives
+  it back as `Back`; the kit panics on one, naming the adapter's mistake.
+- An application whose world plays a party another way (`ops`'s joint
+  world, a client over its bytes) gives that party's outputs as `Own`.
+
+## 3. Its store: `Durable`, grown
+
+Today's eight functions stay. Four join them:
+
+```rust
+pub trait Durable: Sized {
+    type Write;
+    // submit, tick, release_held, crash, fork, applied, idle, holding: as today
+    /// Whether a generation is pending as the store opens.
+    fn pending(&self) -> bool;
+    /// One of the engine's loads, or its switch, carried to the store.
+    fn ask(&mut self, out: core::engine::store::Out);
+    /// The store's answers ready now, in the order it gave them.
+    fn answers(&mut self) -> Vec<core::engine::store::In>;
+    /// jig's rows and the commits not yet durable, with the application's
+    /// connectors' evidence, for the referee.
+    fn view(&self) -> crate::core::Store<'_>;
+}
+```
+
+- While an adopter is not yet moved, a store it alone uses may leave the
+  four to defaults that panic naming the store; the last change removes
+  the defaults.
+- A store the application asks for its own records (a connector's restore,
+  temper's own pages) is asked through `Systems::deliver`, which holds the
+  store.
+
+## 4. Its fakes and its protocol's stand: `Systems`
+
+```rust
+pub trait Systems<A: Application>: Sized {
+    /// Fresh fakes from the configuration and the seed: every run and every rehearsal.
+    fn new(config: &A::Config, seed: u64) -> Self;
+    /// One of the application's own outputs.
+    fn deliver(&mut self, store: &mut A::Store, clock: Clock, output: A::Output)
+        -> Result<Vec<A::Event>, Violation>;
+    /// What the engine asks the application to put together or render for a host.
+    fn hosting(&mut self, store: &A::Store, clock: Clock, assemble: core::engine::host::Assemble)
+        -> Result<Vec<A::Event>, Violation>;
+    /// A scripted worker's opaque call, to decode.
+    fn call(&mut self, store: &A::Store, clock: Clock, call: Opaque) -> Result<Vec<A::Event>, Violation>;
+    /// What its systems say unasked: news, faults, delayed answers.
+    fn poll(&mut self, store: &mut A::Store, clock: Clock, ready: bool)
+        -> Result<Vec<A::Event>, Violation>;
+    /// What its fakes saw and its own durable evidence, in the referee's terms, in arrival order.
+    fn observed(&mut self, store: &A::Store, clock: Clock) -> Result<Vec<Observed>, Violation>;
+    /// A cold start: keep what was seen, drop correlation, reconnect.
+    fn cold(&mut self, store: &A::Store, clock: Clock) -> Result<(), Violation>;
+}
+
+/// A scripted worker's call that isn't one of jig's operations or reads.
+pub struct Opaque {
+    pub channel: core::engine::host::Channel,
+    pub run: Token,
+    pub attempt: Token,
+    pub name: Box<[u8]>,
+    pub tool: Box<[u8]>,
+    pub input: Box<[u8]>,
+    pub writes: bool,
+}
+```
+
+## 5. The scenario's data: `Fixture`
+
+```rust
+pub struct Fixture<A: Application> {
+    /// Its store, holding the scenario's starting rows.
+    pub store: A::Store,
+    /// jig's evidence, configured from the core's configuration and the
+    /// connectors' policy; its referee's policy is the scenario's.
+    pub observer: crate::core::Observer,
+    /// The scripted workers: each one's channel, slots and scripts.
+    pub workers: Box<[Worker]>,
+    /// The scripted parties: each one's identity and scripts; none where
+    /// the world plays its parties another way.
+    pub parties: Box<[Party]>,
+    /// Given at each opening, but a period the store already holds.
+    pub opening: Box<[core::Event]>,
+    /// The accounts' component's grants.
+    pub validity: Duration,
+    /// The heap ceiling (`jig/docs/design/domain/testing.md`, 6, bounded).
+    pub maximum: u64,
+}
+```
+
+`Worker` and `Party` are the kit's descriptions over `jig_fake_workers` and
+`jig_fake_parties`, as the first change defines them.
+
+## 6. What a story calls: `Harness`
+
+```rust
+impl<A: Application> Harness<A> {
+    pub fn new(config: A::Config, fixture: Fixture<A>, seed: u64) -> Self;
+    pub fn with_trace(config: A::Config, fixture: Fixture<A>, seed: u64, enabled: bool) -> Self;
+    /// The application's own input.
+    pub fn send(&mut self, event: A::Event);
+    /// An input to one of jig's ports, its evidence recorded before the root takes it.
+    pub fn give(&mut self, input: core::Event);
+}
+```
+
+- `peers` is the kit's `Peers`: the scripted workers and parties, the
+  accounts' component, where the start stands, and jig's ledgers a story
+  reads (assignments a worker took, the start's phases, the drained
+  commits). `domain`, `systems`, `store`, `referee` and `trace` stay public;
+  the rest of today's surface (`advance`, `crash`, `cut`, `fork_cuts`,
+  `release_commits`, `iterate`, `drain`, `finish`, `check_store`,
+  `store_checks`, `cold_snapshot`, `from_snapshot`, `outcome`) stays.
+- `advance(nanos)` moves the clock alone; timers come from `Application::due`.
+
+## 7. While the adopters move
+
+`jig_conformance::legacy` holds today's `Application` and `Harness`,
+unchanged, and what only they use, for an adopter not yet moved; the
+shared adversarial scenarios run on both. The last change deletes it.

@@ -22,12 +22,6 @@ and world-cost work.
   Its second cut is the last removal, and fuzzy retains every cut with the
   same recovery checks. No reason for the first cut's substitution is
   recorded; the named removal remains required.
-- **Departs:** 5: `jig_conformance::core` answers the core's accounts and
-  builds its store view and snapshot, but an adapter still writes the core's
-  arms in `deliver`, `poll`, `inbound`, `cold` and `observed` among its own
-  (`jig/docs/development/debt/D030-conformance-not-drop-in.md`), because
-  decoding reads `jig-protocol-charter`, which links smith, and the first period
-  and `Drained` differ between adopters in events the referee sees.
 - **Departs:** 3: the brief and notes worlds do not check the heap at each
   iteration as section 2 requires. Their suite entry points install the
   counting allocator and their fuzzy exercises use seeds, but
