@@ -5972,6 +5972,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                     None
                 },
             }),
+            answered: None,
         })
         .expect("four Home decisions");
     }

@@ -96,8 +96,9 @@ pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use away::{
     AWAY_SUBJECT, AskedView, Away, AwaysView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
-    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecidedEnd, DecidedTask,
-    DecisionView, DecisionsView, OverturnAnswer, SetAwayAnswer, decided_subject,
+    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecidedEnd, DecidedFeedback,
+    DecidedTask, DecisionAnswer, DecisionView, DecisionsView, OverturnAnswer, QuestionDecision, SetAwayAnswer,
+    Suggestion, decided_answer_bytes, decided_subject,
 };
 pub use brief_words::{BriefFate, BriefUnread};
 pub use closer::CloserRow;
@@ -753,6 +754,17 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             for option in &row.options {
                 bytes = bytes.checked_add(skein_lib::len_u64(option.len()))?;
             }
+            if let Some(answered) = &row.answered
+                && let Some(head) = &answered.head
+            {
+                bytes = bytes.checked_add(skein_lib::len_u64(head.len()))?;
+            }
+            if let Some(suggestion) = &row.suggestion {
+                bytes = bytes.checked_add(skein_lib::len_u64(suggestion.why.len()))?;
+                for option in &suggestion.options {
+                    bytes = bytes.checked_add(skein_lib::len_u64(option.len()))?;
+                }
+            }
             Some(bytes)
         }
         Stored::PersonBrief(row) => Some(match &row.brief {
@@ -774,10 +786,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             CallPayload::Finding(reply) => {
                 u64::try_from(size_of_val(reply.as_ref())).ok()?.checked_add(findings::reply_bytes(reply)?)
             }
-            CallPayload::Decided { took, .. } => Some(match took {
-                Some(words) => skein_lib::len_u64(words.len()),
-                None => 0,
-            }),
+            CallPayload::Decided { took, feedback, .. } => decided_answer_bytes(took.as_deref(), feedback.as_ref()),
             CallPayload::Effect { .. } | CallPayload::Refused(_) => Some(0),
             CallPayload::Read(answer) => match answer.as_ref() {
                 Ok(answer) => skein_forge::measure::answer(answer),

@@ -63,11 +63,12 @@ pub(crate) fn decided(
     task: u64,
     always: bool,
     work_classes: Option<Classes>,
+    answered: Option<DecisionAnswer>,
     call: DecidedCall,
     out: &mut Queue<Request>,
 ) {
     let Some(words) = call.options.get(usize::from(call.took)) else {
-        out.push(Request::Decided { to, key, took: None, reach: None });
+        out.push(Request::Decided { to, key, took: None, reach: None, question: None });
         return;
     };
     let away = match d.aways.get(&(party, project)) {
@@ -110,15 +111,30 @@ pub(crate) fn decided(
             if swept {
                 out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
             }
-            out.push(Request::Decided { to, key, took: None, reach: Some(reach) });
+            out.push(Request::Decided { to, key, took: None, reach: Some(reach), question: None });
             return;
         };
         d.decisions.remove(&(project, number));
         out.push(Request::Erase { key: Key::Decided { project, number } });
     }
     let number = highest.checked_add(1).expect("project decision number fits u32");
-    let (options, index, why) =
-        if took.is_some() { (call.options, Some(call.took), call.why) } else { (Box::default(), None, Box::default()) };
+    let question = match &answered {
+        Some(answered) if took.is_some() => Some(QuestionDecision::Answer {
+            asker: answered.asker,
+            question: answered.question,
+            words: skein_lib::bytes::concat(&[words, b"\n\n", &call.why]),
+        }),
+        Some(answered) => Some(QuestionDecision::Suggest { question: answered.question, choice: words.clone() }),
+        None => None,
+    };
+    let (options, index, why, suggestion) = if took.is_some() {
+        (call.options, Some(call.took), call.why, None)
+    } else if answered.is_some() {
+        let suggestion = Suggestion { options: call.options, took: call.took, why: call.why };
+        (Box::default(), None, Box::default(), Some(suggestion))
+    } else {
+        (Box::default(), None, Box::default(), None)
+    };
     let row = Decided {
         project,
         number,
@@ -131,11 +147,13 @@ pub(crate) fn decided(
         why,
         overturned: false,
         reach,
+        answered,
+        suggestion,
     };
     d.decisions.insert((project, number), row.clone()).expect("admitted project's decision room");
     out.push(Request::Save { record: Stored::Decided(row), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
-    out.push(Request::Decided { to, key, took, reach: Some(reach) });
+    out.push(Request::Decided { to, key, took, reach: Some(reach), question });
 }
 
 /// Use the work's kinds and the project's sets (temper/docs/design/domain/ways/README.md, 8).
@@ -242,6 +260,29 @@ impl Domain {
         }
         false
     }
+    /// The pushed head visible to the forge at judgement, for a change's question alone.
+    #[must_use]
+    pub fn question_head(&self, asker: u64) -> Option<Box<[u8]>> {
+        let row = self.change(asker)?;
+        let name = crate::tiers::name(row.repository, &row.branch);
+        let head = self.branch_head(&name).or(row.change.last_head)?;
+        Some(crate::commit_text(&head))
+    }
+
+    /// Whether a kept judgement already names this chat's question.
+    #[must_use]
+    pub fn judged_question(&self, project: u32, chat: u64, question: u64) -> bool {
+        for (_, row) in self.decisions.range((project, 0)..=(project, u32::MAX)) {
+            if row.task == chat
+                && let Some(answered) = &row.answered
+                && answered.question == question
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     pub(crate) fn decisions_view(&self, project: u32, party: u64) -> DecisionsView {
         let shown = u32::try_from(DECISIONS_SHOWN).expect("document bound fits");
         let mut rows = List::with_capacity(shown);
@@ -268,6 +309,7 @@ impl Domain {
                         overturned: row.overturned,
                         reach: row.reach,
                         facts: None,
+                        answered: row.answered.clone(),
                     })
                     .expect("document room checked");
                 }
@@ -277,7 +319,14 @@ impl Domain {
                         continue;
                     }
                     asked
-                        .push(AskedView { number: row.number, task: row.task, at: row.at, reach: row.reach })
+                        .push(AskedView {
+                            number: row.number,
+                            task: row.task,
+                            at: row.at,
+                            reach: row.reach,
+                            answered: row.answered.clone(),
+                            suggestion: row.suggestion.clone(),
+                        })
                         .expect("document room checked");
                 }
             }

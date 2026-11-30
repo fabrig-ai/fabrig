@@ -43,7 +43,7 @@ BranchesAnswer: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 d
 Bypass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Cached: ceilings encoded=7864519 decoded=7864320; at_most(3) encoded=241 decoded=42
 Call: ceilings encoded=1073746039 decoded=1073758384; at_most(3) encoded=178 decoded=233
-CallDecided: ceilings encoded=134 decoded=120; at_most(3) encoded=17 decoded=3
+CallDecided: ceilings encoded=268 decoded=240; at_most(3) encoded=35 decoded=6
 CallEffect: ceilings encoded=85 decoded=0; at_most(3) encoded=85 decoded=0
 CallFollow: ceilings encoded=8201 decoded=8192; at_most(3) encoded=12 decoded=3
 CallPayload: ceilings encoded=1073746015 decoded=1073758384; at_most(3) encoded=154 decoded=233
@@ -132,7 +132,12 @@ CopyWriteOffer: ceilings encoded=335347 decoded=339520; at_most(3) encoded=382 d
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9
-Decided: ceilings encoded=1599 decoded=1616; at_most(3) encoded=82 decoded=63
+Decided: ceilings encoded=2839 decoded=2896; at_most(3) encoded=141 decoded=126
+DecidedAnswer: ceilings encoded=85 decoded=64; at_most(3) encoded=24 decoded=3
+DecidedChoice: ceilings encoded=132 decoded=120; at_most(3) encoded=15 decoded=3
+DecidedDestination: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
+DecidedFeedback: ceilings encoded=133 decoded=120; at_most(3) encoded=17 decoded=3
+DecidedQuestionNumber: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Delegate: ceilings encoded=139 decoded=64; at_most(3) encoded=123 decoded=48
 DelegateGate: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 DelegateRef: ceilings encoded=147 decoded=64; at_most(3) encoded=131 decoded=48
@@ -601,6 +606,7 @@ StatusRunning: ceilings encoded=66 decoded=0; at_most(3) encoded=66 decoded=0
 StatusesAnswer: ceilings encoded=2097158 decoded=2097152; at_most(3) encoded=9 decoded=3
 Step: ceilings encoded=1048584 decoded=1048576; at_most(3) encoded=11 decoded=3
 Subscriber: ceilings encoded=4726829 decoded=4739072; at_most(3) encoded=118 decoded=84
+Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 Summary: ceilings encoded=5242923 decoded=5242880; at_most(3) encoded=55 decoded=12
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TaskRelease: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0

@@ -613,7 +613,7 @@ pub fn payloads() -> List<top::CallPayload> {
                 away: false,
             }),
         ] {
-            rows.push(top::CallPayload::Decided { took: took.clone(), reach }).expect("fixture room");
+            rows.push(top::CallPayload::Decided { took: took.clone(), reach, feedback: None }).expect("fixture room");
         }
     }
     for made in [

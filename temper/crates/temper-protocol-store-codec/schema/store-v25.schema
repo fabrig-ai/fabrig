@@ -166,7 +166,11 @@ enum ReachClass { decide, ask, ask_away, wait }
 record ReachSet { number: u8 }
 enum ReachReason { kind, set: ReachSet, always }
 record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool }
-record CallDecided { took: option bytes 120 reach: option Reach }
+record DecidedQuestionNumber { question: u64 }
+record DecidedDestination { asker: u64 question: u64 }
+record DecidedChoice { question: u64 choice: bytes 120 }
+enum DecidedFeedback { not_copy, not_open: DecidedQuestionNumber, not_work: DecidedQuestionNumber, already_judged: DecidedQuestionNumber, answered: DecidedDestination, meanwhile: DecidedQuestionNumber, not_sent: DecidedQuestionNumber, suggested: DecidedChoice }
+record CallDecided { took: option bytes 120 reach: option Reach feedback: option DecidedFeedback = none }
 record NamedCall { task: u64 attempt: u64 completion: u32 position: u32 }
 
 
@@ -540,7 +544,9 @@ record PersonBrief { party: u64 project: u32 brief: option StatusBrief running: 
 record Looked { party: u64 project: u32 previous: option u64 latest: u64 seen: u64 next_seen: u64 seen_main: u64 = 0 next_seen_main: u64 = 0 }
 
 record Away { party: u64 project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }
-record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach }
+record DecidedAnswer { asker: u64 question: u64 head: option bytes 64 }
+record Suggestion { options: list 6 bytes 120 took: u8 why: bytes 400 }
+record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach answered: option DecidedAnswer = none suggestion: option Suggestion = none }
 
 enum ClosingStep { close, land, catch_up }
 record ClosingRun { step: ClosingStep change: u64 }

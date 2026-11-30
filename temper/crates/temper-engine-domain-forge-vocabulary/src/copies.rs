@@ -204,6 +204,27 @@ pub struct OlderOffer {
 }
 
 impl CopyRecord {
+    /// An offer's started task is a root of this chat's work (temper/docs/design/domain/copies/following.md, 2).
+    #[must_use]
+    pub fn started(&self, task: u64) -> bool {
+        if let Some(offer) = &self.offer
+            && offer.state.started() == Some(task)
+        {
+            return true;
+        }
+        for entry in &self.offers {
+            if entry.offer.state.started() == Some(task) {
+                return true;
+            }
+        }
+        for entry in &self.older_offers {
+            if entry.started == Some(task) {
+                return true;
+            }
+        }
+        false
+    }
+
     #[must_use]
     pub fn offer(&self, number: u32) -> Option<&CopyOffer> {
         if let Some(offer) = &self.offer

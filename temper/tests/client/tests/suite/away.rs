@@ -206,6 +206,7 @@ impl Story {
                 kind: temper_protocol_reaches::Kind::Implementation,
                 paths: Box::new([]),
                 under: 0,
+                answers: None,
             }),
         ) else {
             panic!("tool answer")

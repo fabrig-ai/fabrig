@@ -366,7 +366,7 @@ pub fn domain(name: &str) -> Domain {
                                     number: 1,
                                     task,
                                     at: 0,
-                                    reach: temper_protocol_reaches::reach_record(&reach),
+                                    reach: temper_protocol_reaches::reach_record(&reach), answered: None, suggestion: None,
                                 },
                         )
                         .expect("one asked row");

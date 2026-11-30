@@ -2511,8 +2511,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::Overturn { request, token, party, project, number } => {
             crate::away::overturn(d, request, token, party, project, number, out);
         }
-        Event::Decided { to, key, party, project, task, always, work_classes, call } => {
-            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, call, out);
+        Event::Decided { to, key, party, project, task, always, work_classes, answered, call } => {
+            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answered, call, out);
         }
         Event::Looked { request, token, party, project } => {
             crate::status::looked(d, env, request, token, party, project, out);

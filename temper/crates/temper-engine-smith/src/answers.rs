@@ -736,6 +736,66 @@ fn ask_reason(text: &mut Text, reach: Option<temper_protocol_reaches::Reach>) ->
     }
 }
 
+fn decided_feedback(
+    mut text: Text,
+    feedback: &temper_engine_domain_forge::DecidedFeedback,
+    choice: Option<&[u8]>,
+    reach: Option<temper_protocol_reaches::Reach>,
+) -> Result<HostAnswer, Problem> {
+    use temper_engine_domain_forge::DecidedFeedback;
+    let error = match feedback {
+        DecidedFeedback::NotCopy => {
+            text.add(b"answers: only a chat answers its work's questions")?;
+            true
+        }
+        DecidedFeedback::NotOpen(question) => refused_question(&mut text, *question, b" is not open in your inbox")?,
+        DecidedFeedback::NotWork(question) => refused_question(&mut text, *question, b" is not from your work")?,
+        DecidedFeedback::AlreadyJudged(question) => {
+            refused_question(&mut text, *question, b" was judged by your call already")?
+        }
+        DecidedFeedback::Answered { asker, question } => {
+            text.add(b"Decided: your answer ")?;
+            text.add(choice.ok_or(Problem::Missing(b"the taken option"))?)?;
+            text.add(b" went to task ")?;
+            text.number(*asker)?;
+            text.add(b"'s question ")?;
+            text.number(*question)?;
+            text.add(b".")?;
+            false
+        }
+        DecidedFeedback::Meanwhile(question) => {
+            text.add(b"Decided, but question ")?;
+            text.number(*question)?;
+            text.add(b" was answered meanwhile.")?;
+            false
+        }
+        DecidedFeedback::NotSent(question) => {
+            text.add(b"Decided, but question ")?;
+            text.number(*question)?;
+            text.add(b" could not be answered.")?;
+            true
+        }
+        DecidedFeedback::Suggested { question, choice } => {
+            text.add(b"Ask: ")?;
+            ask_reason(&mut text, reach)?;
+            text.add(b". Your suggestion ")?;
+            text.add(choice)?;
+            text.add(b" waits beside question ")?;
+            text.number(*question)?;
+            text.add(b" for your person.")?;
+            false
+        }
+    };
+    text.finish(error)
+}
+
+fn refused_question(text: &mut Text, question: u64, reason: &[u8]) -> Result<bool, Problem> {
+    text.add(b"answers: question ")?;
+    text.number(question)?;
+    text.add(reason)?;
+    Ok(true)
+}
+
 #[expect(clippy::too_many_lines, reason = "one exhaustive durable answer vocabulary")]
 fn rendered(
     answer: &CallAnswer,
@@ -749,7 +809,10 @@ fn rendered(
         CallAnswer::Red(answer) => return Ok(crate::red::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Finding(answer) => return Ok(crate::finding::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Follow(answer) => return Ok(crate::follow::render(answer, HostAnswer::CAPACITY)),
-        CallAnswer::Decided { took: choice, reach } => {
+        CallAnswer::Decided { took: choice, reach, feedback } => {
+            if let Some(feedback) = feedback {
+                return decided_feedback(text, feedback, choice.as_deref(), *reach);
+            }
             match choice {
                 Some(words) => {
                     text.add(b"Decided: carry on with ")?;

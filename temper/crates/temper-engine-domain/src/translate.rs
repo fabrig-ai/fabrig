@@ -107,7 +107,7 @@ pub(crate) fn call_payload_answer(payload: forge::CallPayload) -> CallAnswer {
         }
         forge::CallPayload::Red(reply) => CallAnswer::Red(Box::new(crate::RedToolAnswer::Write(*reply))),
         forge::CallPayload::Finding(reply) => CallAnswer::Finding(Box::new(crate::FindingToolAnswer::Write(*reply))),
-        forge::CallPayload::Decided { took, reach } => CallAnswer::Decided { took, reach },
+        forge::CallPayload::Decided { took, reach, feedback } => CallAnswer::Decided { took, reach, feedback },
         forge::CallPayload::Effect { entry, deadline, outcome } => CallAnswer::ForgeEffect { entry, deadline, outcome },
         forge::CallPayload::Refused(error) => CallAnswer::ForgeEffectRefused(error),
         forge::CallPayload::Read(answer) => CallAnswer::ForgeRead(answer),
@@ -139,7 +139,7 @@ pub(crate) fn keep_connector_answer(
                 unreachable!("finding reads are not recorded")
             }
         },
-        CallAnswer::Decided { took, reach } => forge::CallPayload::Decided { took, reach },
+        CallAnswer::Decided { took, reach, feedback } => forge::CallPayload::Decided { took, reach, feedback },
         CallAnswer::ForgeEffect { entry, deadline, outcome } => forge::CallPayload::Effect { entry, deadline, outcome },
         CallAnswer::ForgeEffectRefused(error) => forge::CallPayload::Refused(error),
         CallAnswer::ForgeRead(answer) => forge::CallPayload::Read(answer),

@@ -24,6 +24,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v13.txt"),
     include_str!("../contract/host-tools-v14.txt"),
     include_str!("../contract/host-tools-v15.txt"),
+    include_str!("../contract/host-tools-v16.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -275,6 +276,8 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 11, tool: b"decided", map: identity },
     Adapter { version: 12, tool: b"decided", map: identity },
     Adapter { version: 13, tool: b"decided", map: identity },
+    Adapter { version: 14, tool: b"decided", map: identity },
+    Adapter { version: 15, tool: b"decided", map: identity },
 ];
 const CONTRACT: Contract =
     Contract { floor: crate::wire::FLOOR, current: crate::wire::VERSION, kept: KEPT, adapters: ADAPTERS };

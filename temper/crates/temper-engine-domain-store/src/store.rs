@@ -56,6 +56,7 @@ pub enum CallAnswer {
     Decided {
         took: Option<Box<[u8]>>,
         reach: Option<temper_protocol_reaches::Reach>,
+        feedback: Option<temper_engine_domain_forge::DecidedFeedback>,
     },
     /// A fresh task read; it never becomes a durable call part.
     TaskRead(Box<Result<jig_domain_core::reads::run_task::TaskRead, jig_domain_tasks::Refusal>>),
@@ -1096,10 +1097,9 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
                 unreachable!("finding reads have no retained answer")
             }
         },
-        CallAnswer::Decided { took, .. } => Some(match took {
-            Some(words) => skein_lib::len_u64(words.len()),
-            None => 0,
-        }),
+        CallAnswer::Decided { took, feedback, .. } => {
+            temper_engine_domain_forge::decided_answer_bytes(took.as_deref(), feedback.as_ref())
+        }
         CallAnswer::Document(documented) => documented_bytes(documented),
         CallAnswer::Remember(remembered) => remembered_bytes(remembered),
         CallAnswer::Parts(parts) => {

@@ -46,9 +46,20 @@ fn paths(run: &engine::Assignment) -> (Box<[u8]>, Box<[u8]>) {
 }
 
 pub(super) fn deliver_exit(world: &mut World, run: &engine::Assignment, way: &[u8], edit: &[u8]) -> u64 {
+    deliver_exit_with_body(world, run, way, edit, b"Checked changes")
+}
+
+pub(super) fn deliver_exit_with_body(
+    world: &mut World,
+    run: &engine::Assignment,
+    way: &[u8],
+    edit: &[u8],
+    body: &[u8],
+) -> u64 {
     let (branch, offer_ref) = paths(run);
     let commit = world.run_push_edit(run, &branch, b"chat.txt", edit, 1);
     let mut facts = offer_facts(wire::FinishHook::Same, Some(way), Some(HOOK));
+    facts.body = body.into();
     facts.goals = if way == MILE { goals_on_wire(GOALS) } else { wire::DeliveryGoals::None };
     assert_eq!(
         deliver_as(world, run, commit, facts),

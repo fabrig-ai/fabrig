@@ -4035,6 +4035,13 @@ fn their_documents_encode() {
         assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off, main: 2 }]);
     }
     for overturned in [false, true] {
+        let linked =
+            overturned.then_some(forge::DecisionAnswer { asker: 61, question: 78, head: Some(Box::from([b'3'; 64])) });
+        let suggestion = overturned.then_some(forge::Suggestion {
+            options: Box::new([b"First".as_slice().into(), b"Second".as_slice().into()]),
+            took: 1,
+            why: b"Fits".as_slice().into(),
+        });
         let row = forge::DecisionView {
             number: 12,
             task: 51,
@@ -4057,6 +4064,7 @@ fn their_documents_encode() {
                 milestone: Some(forge::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
                 ended: Some(forge::DecidedEnd { at: skein_lib::Wall::from_nanos(46), done: true }),
             }),
+            answered: linked.clone(),
         };
         let bytes = family::document(
             forge::Document::Decisions(forge::DecisionsView {
@@ -4075,6 +4083,8 @@ fn their_documents_encode() {
                         matched: 0,
                         away: false,
                     },
+                    answered: linked.clone(),
+                    suggestion: suggestion.clone(),
                 }]),
                 cut: overturned,
             }),
@@ -4085,7 +4095,21 @@ fn their_documents_encode() {
         let got = wire::decode_decisions(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.project, PROJECT);
         assert_eq!(got.cut, overturned);
+        let answered = match linked {
+            Some(linked) => Some(w::Answered { asker: linked.asker, question: linked.question, head: linked.head }),
+            None => None,
+        };
+        let suggestion = match suggestion {
+            Some(suggestion) => Some(w::Suggestion {
+                options: List::from_boxed(suggestion.options),
+                took: suggestion.took,
+                why: suggestion.why,
+            }),
+            None => None,
+        };
         assert_eq!(got.asked.len(), 1);
+        assert_eq!(got.asked.as_slice()[0].answered, answered);
+        assert_eq!(got.asked.as_slice()[0].suggestion, suggestion);
         assert_eq!(
             (got.asked.as_slice()[0].number, got.asked.as_slice()[0].task, got.asked.as_slice()[0].at),
             (13, 52, 45)
@@ -4126,6 +4150,7 @@ fn their_documents_encode() {
                     milestone: Some(w::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
                     ended: Some(w::DecidedEnd { at: 46, done: true }),
                 }),
+                answered,
             }]
         );
     }

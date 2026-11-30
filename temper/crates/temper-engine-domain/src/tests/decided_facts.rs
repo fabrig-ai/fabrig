@@ -77,6 +77,8 @@ impl World {
                             matched: 0,
                             away: false,
                         },
+                        answered: None,
+                        suggestion: None,
                     })),
                 })
                 .unwrap();

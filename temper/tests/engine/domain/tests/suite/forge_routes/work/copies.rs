@@ -286,6 +286,7 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
         assert!(charter.grants.save);
         assert!(charter.grants.tools.modify);
         assert_eq!(charter.grants.tools.shell, shell);
+        assert!(charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"decided"));
         reply(&mut world, &run, engine::Parts::none());
         world.close();
     }

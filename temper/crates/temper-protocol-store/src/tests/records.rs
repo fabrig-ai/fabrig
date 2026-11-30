@@ -3497,6 +3497,8 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
             matched: 0,
             away: false,
         },
+        answered: None,
+        suggestion: None,
     }
 }
 #[test]

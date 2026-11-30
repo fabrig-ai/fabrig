@@ -303,6 +303,7 @@ fn decision_row(task: u64, wall: Wall) -> w::Decision {
             away: false,
         },
         facts: Some(w::DecidedTask { title: title.as_bytes().into(), milestone: None, ended: None }),
+        answered: None,
     }
 }
 pub(crate) fn needs_decisions(project: u32) -> Box<[u8]> {
@@ -354,6 +355,7 @@ fn decisions(name: &str, project: u32) -> Box<[u8]> {
                     away: false,
                 },
                 facts: Some(w::DecidedTask { title: b"coupons goal".as_slice().into(), milestone: None, ended: None }),
+                answered: None,
             }
         } else {
             decision_row(101, now(name))

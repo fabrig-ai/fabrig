@@ -223,7 +223,7 @@ fn store_decoders_never_panic_and_reencode_the_same() {
             outcome: Some(skein_forge_client::Outcome::Queued),
         },
         forge::CallPayload::Read(Box::new(Ok(skein_forge::api::Answer::Queued))),
-        forge::CallPayload::Decided { took: None, reach: None },
+        forge::CallPayload::Decided { took: None, reach: None, feedback: None },
         forge::CallPayload::Decided {
             took: Some(Box::from(b"Small".as_slice())),
             reach: Some(temper_protocol_reaches::Reach {
@@ -235,6 +235,7 @@ fn store_decoders_never_panic_and_reencode_the_same() {
                 matched: 0,
                 away: false,
             }),
+            feedback: None,
         },
         forge::CallPayload::Read(Box::new(Err(skein_forge::api::Error::NotInstalled))),
     ] {
@@ -783,6 +784,8 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
             matched: u8::try_from(rng.below(64)).expect("six bits"),
             away: rng.below(2) == 0,
         },
+        answered: None,
+        suggestion: None,
     });
     row_and_key(mutations, &row, rng, bounds);
     if let forge::Stored::Decided(mut row) = row {

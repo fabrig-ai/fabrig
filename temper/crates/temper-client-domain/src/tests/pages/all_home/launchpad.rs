@@ -336,6 +336,8 @@ fn launchpad_decided_prioritizes_root_then_distinct_open_needs_then_me_to_four()
             task: u64::from(THIRD),
             at: 0,
             reach: temper_protocol_reaches::reach_record(&reach),
+            answered: None,
+            suggestion: None,
         })
         .expect("fixture rows grow");
     fixture.family(

@@ -272,6 +272,8 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
                 matched: 0,
                 away: false,
             },
+            answered: None,
+            suggestion: None,
         }),
         RecordKind::Device => Stored::Device(Device {
             party: n,

@@ -3,6 +3,7 @@
 2026-11-30. Where the tree's code lags or departs from [tools.md](tools.md).
 
 - **Not yet:** 7, the `decided` bullet: `answers`, a chat's question of its work named, refused at decoding [in flight: change 26619].
+- **Design departs:** 7, *decided*: the stock copy chat inherits a coder’s tools, so it is offered `decided` under Message, in its `answers` form alone, and not under the control family.
 
 
 

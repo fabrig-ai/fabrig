@@ -2424,6 +2424,67 @@ pub fn reach_reason_to_domain(record: crate::v25::ReachReason) -> temper_protoco
 }
 
 #[must_use]
+pub fn decided_feedback_to_record(value: &temper_engine_domain_forge_vocabulary::DecidedFeedback) -> crate::v25::DecidedFeedback {
+    match value {
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::NotCopy => crate::v25::DecidedFeedback::NotCopy,
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::NotOpen(held) => crate::v25::DecidedFeedback::NotOpen(crate::v25::DecidedQuestionNumber { question: *held }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::NotWork(held) => crate::v25::DecidedFeedback::NotWork(crate::v25::DecidedQuestionNumber { question: *held }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::AlreadyJudged(held) => crate::v25::DecidedFeedback::AlreadyJudged(crate::v25::DecidedQuestionNumber { question: *held }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::Answered { asker: field_000000, question: field_000001 } => crate::v25::DecidedFeedback::Answered(crate::v25::DecidedDestination {
+            asker: *field_000000,
+            question: *field_000001
+        }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::Meanwhile(held) => crate::v25::DecidedFeedback::Meanwhile(crate::v25::DecidedQuestionNumber { question: *held }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::NotSent(held) => crate::v25::DecidedFeedback::NotSent(crate::v25::DecidedQuestionNumber { question: *held }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::Suggested { question: field_000000, choice: field_000001 } => crate::v25::DecidedFeedback::Suggested(crate::v25::DecidedChoice {
+            question: *field_000000,
+            choice: field_000001.clone()
+        }),
+    }
+}
+
+#[must_use]
+pub fn decided_feedback_to_domain(record: crate::v25::DecidedFeedback) -> temper_engine_domain_forge_vocabulary::DecidedFeedback {
+    match record {
+        crate::v25::DecidedFeedback::NotCopy => temper_engine_domain_forge_vocabulary::DecidedFeedback::NotCopy,
+        crate::v25::DecidedFeedback::NotOpen(held) => temper_engine_domain_forge_vocabulary::DecidedFeedback::NotOpen({
+            let crate::v25::DecidedQuestionNumber { question: held } = held;
+            held
+        }),
+        crate::v25::DecidedFeedback::NotWork(held) => temper_engine_domain_forge_vocabulary::DecidedFeedback::NotWork({
+            let crate::v25::DecidedQuestionNumber { question: held } = held;
+            held
+        }),
+        crate::v25::DecidedFeedback::AlreadyJudged(held) => temper_engine_domain_forge_vocabulary::DecidedFeedback::AlreadyJudged({
+            let crate::v25::DecidedQuestionNumber { question: held } = held;
+            held
+        }),
+        crate::v25::DecidedFeedback::Answered(held) => {
+            let crate::v25::DecidedDestination { asker: field_000000, question: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::DecidedFeedback::Answered {
+                asker: field_000000,
+                question: field_000001
+            }
+        },
+        crate::v25::DecidedFeedback::Meanwhile(held) => temper_engine_domain_forge_vocabulary::DecidedFeedback::Meanwhile({
+            let crate::v25::DecidedQuestionNumber { question: held } = held;
+            held
+        }),
+        crate::v25::DecidedFeedback::NotSent(held) => temper_engine_domain_forge_vocabulary::DecidedFeedback::NotSent({
+            let crate::v25::DecidedQuestionNumber { question: held } = held;
+            held
+        }),
+        crate::v25::DecidedFeedback::Suggested(held) => {
+            let crate::v25::DecidedChoice { question: field_000000, choice: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::DecidedFeedback::Suggested {
+                question: field_000000,
+                choice: field_000001
+            }
+        },
+    }
+}
+
+#[must_use]
 pub fn named_call_to_record(value: &temper_engine_domain_forge_vocabulary::NamedCall) -> crate::v25::NamedCall {
     let temper_engine_domain_forge_vocabulary::NamedCall { task: field_000000, attempt: field_000001, completion: field_000002, position: field_000003 } = value;
     crate::v25::NamedCall {
@@ -8651,6 +8712,75 @@ pub fn away_to_domain(record: crate::v25::Away) -> temper_engine_domain_forge_vo
 }
 
 #[must_use]
+pub fn decided_answer_to_record(value: &temper_engine_domain_forge_vocabulary::DecisionAnswer) -> crate::v25::DecidedAnswer {
+    let temper_engine_domain_forge_vocabulary::DecisionAnswer { asker: field_000000, question: field_000001, head: field_000002 } = value;
+    crate::v25::DecidedAnswer {
+        asker: *field_000000,
+        question: *field_000001,
+        head: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn decided_answer_to_domain(record: crate::v25::DecidedAnswer) -> temper_engine_domain_forge_vocabulary::DecisionAnswer {
+    let crate::v25::DecidedAnswer { asker: field_000000, question: field_000001, head: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::DecisionAnswer {
+        asker: field_000000,
+        question: field_000001,
+        head: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn suggestion_to_record(value: &temper_engine_domain_forge_vocabulary::Suggestion) -> Result<crate::v25::Suggestion, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::Suggestion { options: field_000000, took: field_000001, why: field_000002 } = value;
+    Ok(crate::v25::Suggestion {
+        options: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::SUGGESTION_OPTIONS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        took: *field_000001,
+        why: field_000002.clone()
+    })
+}
+
+#[must_use]
+pub fn suggestion_to_domain(record: crate::v25::Suggestion) -> temper_engine_domain_forge_vocabulary::Suggestion {
+    let crate::v25::Suggestion { options: field_000000, took: field_000001, why: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::Suggestion {
+        options: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        took: field_000001,
+        why: field_000002
+    }
+}
+
+#[must_use]
 pub fn closing_step_to_record(value: &temper_engine_domain_forge_closer::Step) -> crate::v25::ClosingStep {
     match value {
         temper_engine_domain_forge_closer::Step::Close => crate::v25::ClosingStep::Close,
@@ -12032,7 +12162,7 @@ pub fn call_payload_to_record(value: &temper_engine_domain_forge_vocabulary::Cal
         }),
         temper_engine_domain_forge_vocabulary::CallPayload::Refused(held) => crate::v25::CallPayload::Refused(crate::v25::ErrorValue { error: crate::records::by_hand::error_to_record(held) }),
         temper_engine_domain_forge_vocabulary::CallPayload::Read(held) => crate::v25::CallPayload::Read(crate::v25::CallRead { result: crate::records::by_hand::read_result_to_record(held)? }),
-        temper_engine_domain_forge_vocabulary::CallPayload::Decided { took: field_000000, reach: field_000001 } => crate::v25::CallPayload::Decided(crate::v25::CallDecided {
+        temper_engine_domain_forge_vocabulary::CallPayload::Decided { took: field_000000, reach: field_000001, feedback: field_000002 } => crate::v25::CallPayload::Decided(crate::v25::CallDecided {
             took: match field_000000 {
                 Some(item) => {
                     let converted = item.clone();
@@ -12043,6 +12173,13 @@ pub fn call_payload_to_record(value: &temper_engine_domain_forge_vocabulary::Cal
             reach: match field_000001 {
                 Some(item) => {
                     let converted = crate::records::by_hand::reach_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            feedback: match field_000002 {
+                Some(item) => {
+                    let converted = decided_feedback_to_record(item);
                     Some(converted)
                 }
                 None => None,
@@ -12088,7 +12225,7 @@ pub fn call_payload_to_domain(record: crate::v25::CallPayload, context: &crate::
             crate::records::by_hand::read_result_to_domain(held, context)?
         })),
         crate::v25::CallPayload::Decided(held) => {
-            let crate::v25::CallDecided { took: field_000000, reach: field_000001 } = held;
+            let crate::v25::CallDecided { took: field_000000, reach: field_000001, feedback: field_000002 } = held;
             temper_engine_domain_forge_vocabulary::CallPayload::Decided {
                 took: match field_000000 {
                     Some(item) => {
@@ -12100,6 +12237,13 @@ pub fn call_payload_to_domain(record: crate::v25::CallPayload, context: &crate::
                 reach: match field_000001 {
                     Some(item) => {
                         let converted = crate::records::by_hand::reach_to_domain(item)?;
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                feedback: match field_000002 {
+                    Some(item) => {
+                        let converted = decided_feedback_to_domain(item);
                         Some(converted)
                     }
                     None => None,

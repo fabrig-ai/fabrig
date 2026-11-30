@@ -96,8 +96,9 @@ pub use devices::{
 pub mod findings;
 pub use away::{
     AWAY_SUBJECT, AskedView, Away, AwaysView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
-    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecisionView, DecisionsView,
-    OverturnAnswer, SetAwayAnswer, decided_subject,
+    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecidedFeedback, DecisionAnswer,
+    DecisionView, DecisionsView, OverturnAnswer, QuestionDecision, SetAwayAnswer, Suggestion, decided_answer_bytes,
+    decided_subject,
 };
 pub use findings::{
     AreaRow, BlameAct, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingDone, FindingKind,

@@ -2155,10 +2155,21 @@ pub struct NamedCall {
 /// The connector's part of a named answer; core decisions remain outside it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CallPayload {
-    Follow { follow: u32, refusal: Option<Box<[u8]>> },
+    Follow {
+        follow: u32,
+        refusal: Option<Box<[u8]>>,
+    },
     Finding(Box<crate::FindingReply>),
-    Decided { took: Option<Box<[u8]>>, reach: Option<temper_protocol_reaches::Reach> },
-    Effect { entry: u64, deadline: skein_lib::Wall, outcome: Option<skein_forge_client::Outcome> },
+    Decided {
+        took: Option<Box<[u8]>>,
+        reach: Option<temper_protocol_reaches::Reach>,
+        feedback: Option<crate::DecidedFeedback>,
+    },
+    Effect {
+        entry: u64,
+        deadline: skein_lib::Wall,
+        outcome: Option<skein_forge_client::Outcome>,
+    },
     Refused(skein_forge::api::Error),
     Read(Box<Result<skein_forge::api::Answer, skein_forge::api::Error>>),
     Red(Box<crate::RedReply>),
@@ -2631,6 +2642,7 @@ pub enum Event {
         task: u64,
         always: bool,
         work_classes: Option<temper_protocol_reaches::Classes>,
+        answered: Option<crate::DecisionAnswer>,
         call: crate::DecidedCall,
     },
     MakingStarted {
@@ -3418,6 +3430,7 @@ pub enum Request {
         key: NamedCall,
         took: Option<Box<[u8]>>,
         reach: Option<temper_protocol_reaches::Reach>,
+        question: Option<crate::QuestionDecision>,
     },
     MakingCopied {
         key: crate::MakingKey,

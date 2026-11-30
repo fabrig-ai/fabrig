@@ -152,6 +152,7 @@ fn deliver_decided(root: &mut d::Domain, watch: skein_lib::Token) {
         overturned: false,
         reach: temper_protocol_reaches::reach_record(&reach),
         facts: None,
+        answered: None,
     };
     let document = w::Decisions {
         project: f::PROJECT,

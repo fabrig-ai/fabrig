@@ -5212,8 +5212,8 @@ fn outputs_judging(
             forge::Request::LinkNoted { forge, note } => {
                 super::diagnostics::emit(domain, crate::Fact::ForgeLink { forge, note });
             }
-            forge::Request::Decided { to, key, took, reach } => {
-                decide_call(domain, &env.limits, decision, to, core_call(key), CallAnswer::Decided { took, reach });
+            forge::Request::Decided { to, key, took, reach, question } => {
+                super::decided::judged(domain, env, decision, to, core_call(key), took, reach, question);
             }
 
             forge::Request::MakingCopied { key } => {
@@ -6259,8 +6259,13 @@ pub(crate) fn effect_answer(domain: &Domain, key: CallKey, part: &jig_domain_cor
         jig_domain_core::CallPart::Connector { .. } => {
             connector_answer(domain, key).expect("connector owns its answer")
         }
+        jig_domain_core::CallPart::Sent { .. }
+        | jig_domain_core::CallPart::MessageRefused(_)
+        | jig_domain_core::CallPart::ToolDenied { .. } => match connector_answer(domain, key) {
+            Some(answer @ CallAnswer::Decided { .. }) => answer,
+            Some(_) | None => CallAnswer::from_core(part).expect("core owns its answer"),
+        },
         jig_domain_core::CallPart::EffectDenied { .. }
-        | jig_domain_core::CallPart::ToolDenied { .. }
         | jig_domain_core::CallPart::EscalationDecided { .. }
         | jig_domain_core::CallPart::EscalationRefused(_)
         | jig_domain_core::CallPart::Proposed { .. }
@@ -6274,9 +6279,7 @@ pub(crate) fn effect_answer(domain: &Domain, key: CallKey, part: &jig_domain_cor
         | jig_domain_core::CallPart::EffectRefused(_)
         | jig_domain_core::CallPart::ControlRefused(_)
         | jig_domain_core::CallPart::ControlDenied { .. }
-        | jig_domain_core::CallPart::Sent { .. }
         | jig_domain_core::CallPart::Introduced
-        | jig_domain_core::CallPart::MessageRefused(_)
         | jig_domain_core::CallPart::Subscribed { .. }
         | jig_domain_core::CallPart::Unsubscribed
         | jig_domain_core::CallPart::SubscriptionRefused(_)

@@ -254,7 +254,9 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
+    assert_eq!(wire::VERSION, 16);
     for version in wire::FLOOR..wire::VERSION {
+        assert!(!CONTRACT.unchanged(version, b"decided"));
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };

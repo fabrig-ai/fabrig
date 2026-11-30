@@ -31,6 +31,8 @@ fn decision(number: u32) -> Decided {
         why: Box::from(b"Because".as_slice()),
         overturned: false,
         reach: reach(Kind::Retry, Class::Decide, false, Reason::Kind),
+        answered: None,
+        suggestion: None,
     }
 }
 fn call(kind: Kind) -> DecidedCall {
@@ -43,6 +45,7 @@ fn call(kind: Kind) -> DecidedCall {
         kind,
         paths: Box::new([]),
         under: 0,
+        answers: None,
     }
 }
 fn run(d: &mut Domain, wall: Wall, event: Event) -> Box<[Request]> {
@@ -92,6 +95,7 @@ fn decide_event(call: DecidedCall, work_classes: Option<Classes>) -> Event {
         task: KEY.task,
         always: false,
         work_classes,
+        answered: None,
         call,
     }
 }
@@ -100,7 +104,7 @@ fn reply(took: Option<&[u8]>, reach: Option<Reach>) -> Request {
         Some(words) => Some(Box::from(words)),
         None => None,
     };
-    Request::Decided { to: ReplyTo::new(REQUEST), key: KEY, took, reach }
+    Request::Decided { to: ReplyTo::new(REQUEST), key: KEY, took, reach, question: None }
 }
 fn overturn(d: &mut Domain, party: u64, number: u32) -> Box<[Request]> {
     outputs(d, Event::Overturn { request: REQUEST, token: ANSWER, party, project: PROJECT, number })
@@ -524,6 +528,7 @@ fn decisions_say_the_options_words() {
                     overturned: false,
                     reach: decision(1).reach,
                     facts: None,
+                    answered: None,
                 },
                 DecisionView {
                     number: 3,
@@ -535,6 +540,7 @@ fn decisions_say_the_options_words() {
                     overturned: true,
                     reach: decision(3).reach,
                     facts: None,
+                    answered: None,
                 },
             ]),
             asked: Box::new([]),

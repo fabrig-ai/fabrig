@@ -197,6 +197,10 @@ enum ReachClass = temper_protocol_reaches::Class
 record ReachSet stands for number
 enum ReachReason = temper_protocol_reaches::Reason { set tuple }
 record Reach by hand
+record DecidedQuestionNumber stands for question
+record DecidedDestination
+record DecidedChoice
+enum DecidedFeedback = d::DecidedFeedback { not_open tuple, not_work tuple, already_judged tuple, meanwhile tuple, not_sent tuple }
 record CallDecided
 record NamedCall = d::NamedCall
 record LiveBranch stands for branch
@@ -530,6 +534,8 @@ record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s
 record PersonBrief = d::PersonBrief { unpaid via s::wall }
 record Looked = d::Looked { previous via s::wall, latest via s::wall }
 record Away = d::Away { since via s::wall, until via s::wall, off via s::wall }
+record DecidedAnswer = d::DecisionAnswer
+record Suggestion = d::Suggestion { options slice }
 record Decided by hand
 enum ClosingStep = o::Step
 record ClosingRun = o::Running

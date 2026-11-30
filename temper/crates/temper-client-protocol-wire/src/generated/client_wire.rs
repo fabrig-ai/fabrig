@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x18, 0x09, 0x9a, 0x03, 0x8e, 0x5e, 0x8e, 0x16, 0xac, 0xe3, 0xf4, 0x85, 0xff, 0xe0, 0x20, 0x79, 0x96, 0x8c, 0xea,
-    0xe7, 0x2e, 0x73, 0x3e, 0x10, 0xeb, 0xa5, 0x23, 0x31, 0xc0, 0x95, 0x8e, 0x00,
+    0xfb, 0x06, 0x0f, 0xd2, 0xb1, 0x93, 0x47, 0x79, 0xec, 0xd3, 0x27, 0xb7, 0x85, 0xbc, 0xd7, 0xc4, 0x8a, 0x36, 0x7d,
+    0xa9, 0xd8, 0xfb, 0x69, 0x83, 0xb6, 0xac, 0x0f, 0x77, 0xe8, 0xf1, 0xe2, 0xd2,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -52,6 +52,10 @@ pub struct Limits {
     pub aways_rows: u32,
     pub change_from_title: u32,
     pub decided_task_title: u32,
+    pub answered_head_some: u32,
+    pub suggestion_options: u32,
+    pub suggestion_options_item: u32,
+    pub suggestion_why: u32,
     pub decision_question: u32,
     pub decision_took: u32,
     pub decision_why: u32,
@@ -450,6 +454,10 @@ pub const CEILINGS: Limits = Limits {
     aways_rows: 1_024,
     change_from_title: 256,
     decided_task_title: 256,
+    answered_head_some: 64,
+    suggestion_options: 6,
+    suggestion_options_item: 120,
+    suggestion_why: 400,
     decision_question: 400,
     decision_took: 120,
     decision_why: 400,
@@ -848,6 +856,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "aways_rows",
     "change_from_title",
     "decided_task_title",
+    "answered_head_some",
+    "suggestion_options",
+    "suggestion_options_item",
+    "suggestion_why",
     "decision_question",
     "decision_took",
     "decision_why",
@@ -1250,6 +1262,10 @@ impl Limits {
             self.aways_rows,
             self.change_from_title,
             self.decided_task_title,
+            self.answered_head_some,
+            self.suggestion_options,
+            self.suggestion_options_item,
+            self.suggestion_why,
             self.decision_question,
             self.decision_took,
             self.decision_why,
@@ -1653,6 +1669,10 @@ impl Limits {
             aways_rows: self.aways_rows.min(most),
             change_from_title: self.change_from_title.min(most),
             decided_task_title: self.decided_task_title.min(most),
+            answered_head_some: self.answered_head_some.min(most),
+            suggestion_options: self.suggestion_options.min(most),
+            suggestion_options_item: self.suggestion_options_item.min(most),
+            suggestion_why: self.suggestion_why.min(most),
             decision_question: self.decision_question.min(most),
             decision_took: self.decision_took.min(most),
             decision_why: self.decision_why.min(most),
@@ -2053,6 +2073,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AWAYS_ROWS,
     paths::CHANGE_FROM_TITLE,
     paths::DECIDED_TASK_TITLE,
+    paths::ANSWERED_HEAD,
+    paths::SUGGESTION_OPTIONS,
+    paths::SUGGESTION_OPTIONS,
+    paths::SUGGESTION_WHY,
     paths::DECISION_QUESTION,
     paths::DECISION_TOOK,
     paths::DECISION_WHY,
@@ -2619,6 +2643,14 @@ pub mod paths {
     pub const DECIDED_TASK_MILESTONE: Path = Path::new("DecidedTask.milestone");
     pub const DECIDED_TASK_ENDED: Path = Path::new("DecidedTask.ended");
     pub const DECIDED_TASK_TAIL: Path = Path::new("DecidedTask (tail)");
+    pub const ANSWERED_ASKER: Path = Path::new("Answered.asker");
+    pub const ANSWERED_QUESTION: Path = Path::new("Answered.question");
+    pub const ANSWERED_HEAD: Path = Path::new("Answered.head");
+    pub const ANSWERED_TAIL: Path = Path::new("Answered (tail)");
+    pub const SUGGESTION_OPTIONS: Path = Path::new("Suggestion.options");
+    pub const SUGGESTION_TOOK: Path = Path::new("Suggestion.took");
+    pub const SUGGESTION_WHY: Path = Path::new("Suggestion.why");
+    pub const SUGGESTION_TAIL: Path = Path::new("Suggestion (tail)");
     pub const DECISION_NUMBER: Path = Path::new("Decision.number");
     pub const DECISION_TASK: Path = Path::new("Decision.task");
     pub const DECISION_AT: Path = Path::new("Decision.at");
@@ -2628,11 +2660,14 @@ pub mod paths {
     pub const DECISION_OVERTURNED: Path = Path::new("Decision.overturned");
     pub const DECISION_REACH: Path = Path::new("Decision.reach");
     pub const DECISION_FACTS: Path = Path::new("Decision.facts");
+    pub const DECISION_ANSWERED: Path = Path::new("Decision.answered");
     pub const DECISION_TAIL: Path = Path::new("Decision (tail)");
     pub const ASKED_NUMBER: Path = Path::new("Asked.number");
     pub const ASKED_TASK: Path = Path::new("Asked.task");
     pub const ASKED_AT: Path = Path::new("Asked.at");
     pub const ASKED_REACH: Path = Path::new("Asked.reach");
+    pub const ASKED_ANSWERED: Path = Path::new("Asked.answered");
+    pub const ASKED_SUGGESTION: Path = Path::new("Asked.suggestion");
     pub const ASKED_TAIL: Path = Path::new("Asked (tail)");
     pub const DECISIONS_PROJECT: Path = Path::new("Decisions.project");
     pub const DECISIONS_ROWS: Path = Path::new("Decisions.rows");
@@ -7971,6 +8006,124 @@ impl Record for DecidedTask {
     }
 }
 
+// Type: Answered.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Answered {
+    pub asker: u64,
+    pub question: u64,
+    pub head: Option<Box<[u8]>>,
+}
+
+// Record: Answered.
+impl Answered {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, answered_head_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 21;
+}
+
+impl Record for Answered {
+    type Limits = Limits;
+    const TAIL: Path = paths::ANSWERED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Answered")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Answered")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.asker, limits, out, paths::ANSWERED_ASKER)?;
+        field::write(field::U64, &self.question, limits, out, paths::ANSWERED_QUESTION)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.answered_head_some.min(CEILINGS.answered_head_some) } }, &self.head, limits, out, paths::ANSWERED_HEAD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            asker: field::read(field::U64, limits, reader, paths::ANSWERED_ASKER)?,
+            question: field::read(field::U64, limits, reader, paths::ANSWERED_QUESTION)?,
+            head: field::read(field::Optional { item: field::Bytes { limit: limits.answered_head_some.min(CEILINGS.answered_head_some) } }, limits, reader, paths::ANSWERED_HEAD)?,
+        })
+    }
+}
+
+// Type: Suggestion.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Suggestion {
+    pub options: List<Box<[u8]>>,
+    pub took: u8,
+    pub why: Box<[u8]>,
+}
+
+// Record: Suggestion.
+impl Suggestion {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, suggestion_options_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, suggestion_options), item: 0, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, suggestion_why) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for Suggestion {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUGGESTION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Suggestion")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Suggestion")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.suggestion_options.min(CEILINGS.suggestion_options), minimum: 4, item: field::Bytes { limit: limits.suggestion_options_item.min(CEILINGS.suggestion_options_item) } }, &self.options, limits, out, paths::SUGGESTION_OPTIONS)?;
+        field::write(field::U8, &self.took, limits, out, paths::SUGGESTION_TOOK)?;
+        field::write(field::Bytes { limit: limits.suggestion_why.min(CEILINGS.suggestion_why) }, &self.why, limits, out, paths::SUGGESTION_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            options: field::read(field::Sequence { limit: limits.suggestion_options.min(CEILINGS.suggestion_options), minimum: 4, item: field::Bytes { limit: limits.suggestion_options_item.min(CEILINGS.suggestion_options_item) } }, limits, reader, paths::SUGGESTION_OPTIONS)?,
+            took: field::read(field::U8, limits, reader, paths::SUGGESTION_TOOK)?,
+            why: field::read(field::Bytes { limit: limits.suggestion_why.min(CEILINGS.suggestion_why) }, limits, reader, paths::SUGGESTION_WHY)?,
+        })
+    }
+}
+
 // Type: Decision.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Decision {
@@ -7983,6 +8136,7 @@ pub struct Decision {
     pub overturned: bool,
     pub reach: Reach,
     pub facts: Option<DecidedTask>,
+    pub answered: Option<Answered>,
 }
 
 // Record: Decision.
@@ -7998,11 +8152,13 @@ impl Decision {
         skein_codec::bounds::Node::Named("Reach"),
         skein_codec::bounds::Node::Named("DecidedTask"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9] },
+        skein_codec::bounds::Node::Named("Answered"),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 69;
+    pub const ENCODED_AT_ZERO: u64 = 91;
 }
 
 impl Record for Decision {
@@ -8036,6 +8192,7 @@ impl Record for Decision {
         field::write(field::Boolean, &self.overturned, limits, out, paths::DECISION_OVERTURNED)?;
         field::write(field::Nested, &self.reach, limits, out, paths::DECISION_REACH)?;
         field::write(field::Optional { item: field::Nested }, &self.facts, limits, out, paths::DECISION_FACTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.answered, limits, out, paths::DECISION_ANSWERED)?;
         Ok(())
     }
 
@@ -8050,6 +8207,7 @@ impl Record for Decision {
             overturned: field::read(field::Boolean, limits, reader, paths::DECISION_OVERTURNED)?,
             reach: field::read(field::Nested, limits, reader, paths::DECISION_REACH)?,
             facts: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECISION_FACTS)?,
+            answered: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECISION_ANSWERED)?,
         })
     }
 }
@@ -8061,6 +8219,8 @@ pub struct Asked {
     pub task: u64,
     pub at: u64,
     pub reach: Reach,
+    pub answered: Option<Answered>,
+    pub suggestion: Option<Suggestion>,
 }
 
 // Record: Asked.
@@ -8070,11 +8230,15 @@ impl Asked {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("Reach"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Named("Answered"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("Suggestion"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 28;
+    pub const ENCODED_AT_ZERO: u64 = 60;
 }
 
 impl Record for Asked {
@@ -8103,6 +8267,8 @@ impl Record for Asked {
         field::write(field::U64, &self.task, limits, out, paths::ASKED_TASK)?;
         field::write(field::U64, &self.at, limits, out, paths::ASKED_AT)?;
         field::write(field::Nested, &self.reach, limits, out, paths::ASKED_REACH)?;
+        field::write(field::Optional { item: field::Nested }, &self.answered, limits, out, paths::ASKED_ANSWERED)?;
+        field::write(field::Optional { item: field::Nested }, &self.suggestion, limits, out, paths::ASKED_SUGGESTION)?;
         Ok(())
     }
 
@@ -8112,6 +8278,8 @@ impl Record for Asked {
             task: field::read(field::U64, limits, reader, paths::ASKED_TASK)?,
             at: field::read(field::U64, limits, reader, paths::ASKED_AT)?,
             reach: field::read(field::Nested, limits, reader, paths::ASKED_REACH)?,
+            answered: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ASKED_ANSWERED)?,
+            suggestion: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ASKED_SUGGESTION)?,
         })
     }
 }
@@ -8165,8 +8333,8 @@ impl Record for Decisions {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::DECISIONS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::DECISIONS_PROJECT)?;
-        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 41, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
-        field::write(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 27, item: field::Nested }, &self.asked, limits, out, paths::DECISIONS_ASKED)?;
+        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 42, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
+        field::write(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 29, item: field::Nested }, &self.asked, limits, out, paths::DECISIONS_ASKED)?;
         field::write(field::Boolean, &self.cut, limits, out, paths::DECISIONS_CUT)?;
         Ok(())
     }
@@ -8175,8 +8343,8 @@ impl Record for Decisions {
         field::version(reader, VERSION, paths::DECISIONS_VERSION)?;
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::DECISIONS_PROJECT)?,
-            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 41, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
-            asked: field::read(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 27, item: field::Nested }, limits, reader, paths::DECISIONS_ASKED)?,
+            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 42, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
+            asked: field::read(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 29, item: field::Nested }, limits, reader, paths::DECISIONS_ASKED)?,
             cut: field::read(field::Boolean, limits, reader, paths::DECISIONS_CUT)?,
         })
     }
@@ -40336,6 +40504,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AgentFigures", nodes: AgentFigures::SHAPE },
     skein_codec::bounds::Declaration { name: "AgentLimits", nodes: AgentLimits::SHAPE },
     skein_codec::bounds::Declaration { name: "Answer", nodes: Answer::SHAPE },
+    skein_codec::bounds::Declaration { name: "Answered", nodes: Answered::SHAPE },
     skein_codec::bounds::Declaration { name: "AppWay", nodes: AppWay::SHAPE },
     skein_codec::bounds::Declaration { name: "Approval", nodes: Approval::SHAPE },
     skein_codec::bounds::Declaration { name: "ApprovalPerson", nodes: ApprovalPerson::SHAPE },
@@ -40848,6 +41017,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StockWay", nodes: StockWay::SHAPE },
     skein_codec::bounds::Declaration { name: "Stop", nodes: Stop::SHAPE },
     skein_codec::bounds::Declaration { name: "Stopped", nodes: Stopped::SHAPE },
+    skein_codec::bounds::Declaration { name: "Suggestion", nodes: Suggestion::SHAPE },
     skein_codec::bounds::Declaration { name: "SupersededOffer", nodes: SupersededOffer::SHAPE },
     skein_codec::bounds::Declaration { name: "TaskDetailsAnswer", nodes: TaskDetailsAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "TaskDetailsRead", nodes: TaskDetailsRead::SHAPE },
@@ -40944,6 +41114,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.aways_rows,
     CEILINGS.change_from_title,
     CEILINGS.decided_task_title,
+    CEILINGS.answered_head_some,
+    CEILINGS.suggestion_options,
+    CEILINGS.suggestion_options_item,
+    CEILINGS.suggestion_why,
     CEILINGS.decision_question,
     CEILINGS.decision_took,
     CEILINGS.decision_why,

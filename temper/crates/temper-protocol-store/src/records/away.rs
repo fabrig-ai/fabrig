@@ -1,6 +1,7 @@
 //! Away and decision families (temper/docs/design/protocol/store.md, 2).
 use super::w;
 use crate::Undecodable;
+use alloc::boxed::Box;
 use skein_codec::Record;
 use skein_lib::{List, Reader, Wall, Writer};
 use temper_engine_domain_forge_vocabulary as d;
@@ -28,14 +29,38 @@ pub(super) fn encode_decided(row: &d::Decided) -> w::Decided {
         why: row.why.clone(),
         overturned: row.overturned,
         reach: encode_reach(row.reach),
+        answered: match &row.answered {
+            Some(answered) => Some(crate::generated::store::decided_answer_to_record(answered)),
+            None => None,
+        },
+        suggestion: match &row.suggestion {
+            Some(suggestion) => {
+                Some(crate::generated::store::suggestion_to_record(suggestion).expect("admitted options"))
+            }
+            None => None,
+        },
     }
 }
 pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable> {
-    let w::Decided { project, number, party, task, at, question, options, took, why, overturned, reach } = row;
+    let w::Decided {
+        project,
+        number,
+        party,
+        task,
+        at,
+        question,
+        options,
+        took,
+        why,
+        overturned,
+        reach,
+        answered,
+        suggestion,
+    } = row;
     let options = options.into_boxed();
     match took {
         Some(index) => {
-            if !d::DECIDED_OPTIONS.contains(&options.len()) || options.get(usize::from(index)).is_none() {
+            if suggestion.is_some() || !valid_choice(options.as_ref(), index) {
                 return Err(Undecodable::Malformed);
             }
         }
@@ -44,6 +69,16 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
                 return Err(Undecodable::Malformed);
             }
         }
+    }
+    if let Some(suggestion) = &suggestion
+        && (answered.is_none() || !valid_choice(suggestion.options.as_slice(), suggestion.took))
+    {
+        return Err(Undecodable::Malformed);
+    }
+    if let Some(answered) = &answered
+        && (answered.asker == 0 || answered.question == 0 || (took.is_none() && suggestion.is_none()))
+    {
+        return Err(Undecodable::Malformed);
     }
     let reach = decode_reach(reach)?;
     Ok(d::Decided {
@@ -58,7 +93,19 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
         why,
         overturned,
         reach,
+        answered: match answered {
+            Some(answered) => Some(crate::generated::store::decided_answer_to_domain(answered)),
+            None => None,
+        },
+        suggestion: match suggestion {
+            Some(suggestion) => Some(crate::generated::store::suggestion_to_domain(suggestion)),
+            None => None,
+        },
     })
+}
+
+fn valid_choice(options: &[Box<[u8]>], took: u8) -> bool {
+    d::DECIDED_OPTIONS.contains(&options.len()) && options.get(usize::from(took)).is_some()
 }
 
 pub(super) fn encode_reach(reach: temper_protocol_reaches::Reach) -> w::Reach {

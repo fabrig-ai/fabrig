@@ -73,7 +73,31 @@ pub(super) fn tool(kind: temper_protocol_reaches::Kind) -> engine::Tool {
         kind,
         paths: Box::new([]),
         under: 0,
+        answers: None,
     })
+}
+
+pub(super) fn question_tool(question: u64) -> engine::Tool {
+    let engine::Tool::Decided(mut call) = tool(Kind::Implementation) else { unreachable!("decided call") };
+    call.answers = Some(question);
+    engine::Tool::Decided(call)
+}
+
+pub(super) fn assert_feedback(answer: &engine::CallAnswer, words: &str, error: bool) {
+    let answer = temper_engine_smith::answer_for_decided(answer, engine::AskHow::None);
+    assert_eq!(String::from_utf8_lossy(answer.text()), words);
+    assert_eq!(answer.error(), error);
+}
+
+#[test]
+fn a_goal_and_an_ordinary_chat_cannot_name_questions_with_decided() {
+    for tracked in [true, false] {
+        let (mut world, run) = start(tracked, b"Make a small fix");
+        let answer = world.scripted_call(&run, CALL, question_tool(1));
+        assert_feedback(&answer, "answers: only a chat answers its work's questions", true);
+        assert_eq!(rows(&world), []);
+        world.close();
+    }
 }
 
 pub(super) fn rows(world: &World) -> Vec<forge_top::Decided> {
@@ -274,7 +298,7 @@ fn assert_answer(world: &World, answer: &engine::CallAnswer, expected: Option<Re
             ),
         }
     };
-    assert_eq!(*answer, engine::CallAnswer::Decided { took, reach: expected });
+    assert_eq!(*answer, engine::CallAnswer::Decided { took, reach: expected, feedback: None });
     let event = temper_engine_service_vocabulary::tools::render_for_task_page(
         ReplyTo::new(Token::new(1)),
         answer,
