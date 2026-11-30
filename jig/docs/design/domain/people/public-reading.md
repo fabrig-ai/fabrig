@@ -182,9 +182,10 @@ every signed-in one. Every figure below is the deployment's
   it, and the ceiling within the bytes' burst, or the start is refused.
 - **Behind every signed-in request:** the engine's root admits a public
   read only while its backlog is under the public watermark, lower than
-  the one that admits every other new work, and only while the core
-  holds fewer public reads than its own limit (../root.md, sections 3 and
-  10). Load from signed-in parties refuses public reads first.
+  the one that admits every other new work (../root.md, sections 3 and
+  10); the reads in flight are the room above, and the engine answers
+  busy a read it has no room to hold. Load from signed-in parties
+  refuses public reads first.
 - **Protected capacity:** a public read loads nothing from the store,
   reading the public index alone (9); its work is bounded per read
   (9), so its share of the loop is bounded by its rate; its memory

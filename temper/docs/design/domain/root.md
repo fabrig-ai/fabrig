@@ -39,7 +39,7 @@ and the agent agent/README.md. What is still open is listed in section 12.
 - **Admitted by a watermark.** New external work waits while the root's
   backlog (its journal's, its work queue's, its queued store answers') is
   at its watermark; whatever finishes admitted work is always taken, and
-  an event that carries both is split. No route reserves room, and its
+  no event carries both (section 4). No route reserves room, and its
   orders are stated and tested (section 4; skein's programming-model.md,
   7.1 and 7.2).
 - **On jig's rails.** The engine's world runs the root with its real

@@ -25,7 +25,9 @@ more than one world needs them (skein/docs/foundation/testing-strategy.md, secti
   conditions, late copies and uncertainty, requirements guarded and
   observed, judged on its facts, procedures that step, wait, delegate,
   amend, cancel with a grace, message and finish, topics with classified
-  news, some offered to agents, drift, kinds of settings of its own,
+  news, some offered to agents, drift, a read of another hand's change
+  arriving as its settlement, then its drift, judged against the state
+  kept before it (`connectors.md`, 11), kinds of settings of its own,
   judged on its facts, accepting or refusing as the seed draws, and a
   fake system beneath it that reports what it saw. The core's world runs two of them, so that
   judges, resources and kinds cross connectors, with names and kinds
