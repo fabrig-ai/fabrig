@@ -92,6 +92,177 @@ fn a_deferred_relay_question_is_the_changes_first_wait() {
     world.close();
 }
 
+#[test]
+fn a_goal_defers_a_relayed_question_until_its_requester_answers() {
+    const ASK_REQUESTER: u64 = 111;
+    const DEFER_RELAY: u64 = 112;
+    const ANSWER_RELAY: u64 = 113;
+    const REPLY: &[u8] = b"Use the measurements as given.";
+    const QUIET_TICKS: u32 = 10;
+    let (mut world, milestone, goal, change) = work::milestone_goal_with_relay();
+    assert_eq!(goal.charter, 5);
+    assert_eq!(live_task(&world, goal.task).requester, tasks::Party::Task(milestone));
+    let project = live_task(&world, goal.task).project;
+    let producer = goal_questions::next_producer(&mut world, change);
+    let (asked, relay) = ask_relay(&mut world, &producer, change, goal.task);
+    world.scripted_read_inbox(&goal);
+    assert!(holding(&world, goal.task, relay).seen);
+    let answer = world.scripted_call(
+        &goal,
+        ASK_REQUESTER,
+        engine::Tool::Message {
+            target: milestone,
+            form: engine::MessageForm::Question,
+            words: b"Should we use the measurements as given?".as_slice().into(),
+        },
+    );
+    let engine::CallAnswer::Sent { message: question, deferred: false } = answer else {
+        panic!("the goal asks its requester: {answer:?}");
+    };
+    let requester_question = WaitObject::Entry {
+        kind: people::EntryKind::Question { message: question },
+        at: tasks::EscalationHolder::Person(match live_task(&world, milestone).requester {
+            tasks::Party::Person(person) => person,
+            other => panic!("the gathering's requester is a person: {other:?}"),
+        }),
+    };
+    assert!(change_document(&mut world, goal.task).waits.iter().any(|wait| {
+        wait.kind == WaitKind::Party
+            && wait.object == requester_question
+            && matches!(wait.bound, jig_domain_core::Bound::At { .. })
+    }));
+    let before = change_document(&mut world, change).wait.expect("the relay's first wait before deferral");
+    assert_eq!(before.kind, WaitKind::Question);
+    assert_eq!(before.object, WaitObject::Question { number: relay, answerer: goal.task });
+    assert!(before.deferral.is_none());
+    let until = tasks::DeferUntil::Answer { question };
+    let before_act = world.env.wall;
+    let answer = world.scripted_call(
+        &goal,
+        DEFER_RELAY,
+        engine::Tool::Message {
+            target: change,
+            form: engine::MessageForm::Defer { question: relay, until },
+            words: REASON.as_bytes().into(),
+        },
+    );
+    let rendered = temper_engine_smith::answer(&answer);
+    assert!(!rendered.error(), "{answer:?}");
+    assert_eq!(rendered.text(), format!("Question {relay} deferred").as_bytes());
+    let since = holding(&world, goal.task, relay).deferral.as_ref().expect("committed deferral").since;
+    assert!((before_act..=world.env.wall).contains(&since));
+    let expected = Wait { deferral: Some(WaitDeferral { until, words: REASON.as_bytes().into(), since }), ..before };
+
+    park(&mut world, &goal);
+    world.until(Until::Ready);
+    for _ in 0..QUIET_TICKS {
+        world.tick();
+        assert_eq!(live_task(&world, goal.task).phase, tasks::Phase::Active(tasks::Active::Idle));
+        assert!(world.assigned.iter().all(|run| run.task != goal.task || run.attempt <= goal.attempt));
+        let holding = holding(&world, goal.task, relay);
+        assert_eq!(holding.reminder, None, "no reminder for the deferred relay");
+        assert!(!holding.reminded);
+    }
+
+    let task = change_document(&mut world, change);
+    assert_eq!(task.wait.as_ref(), Some(&expected));
+    assert_eq!(task.waits.as_slice().first(), Some(&expected));
+    assert_eq!(line_wait(&mut world, project, goal.task, change), Some(expected.clone()));
+    assert_eq!(
+        project_waits(&mut world, project, change, &expected.object).as_slice(),
+        std::slice::from_ref(&expected)
+    );
+    assert_printed_deferral(&mut world, project, change, producer.task, asked, question, since);
+
+    b2_tree::person_answers_with(&mut world, milestone, question, REPLY);
+    let resumed = met_run(&mut world, &goal, change, relay, question);
+    world.goal_answer(&resumed, ANSWER_RELAY, change, relay, REPLY);
+    goal_questions::resumed(&mut world, &producer, change, asked, REPLY);
+    assert!(!change_document(&mut world, change).waits.iter().any(|wait| wait.object == expected.object));
+    assert_eq!(project_waits(&mut world, project, change, &expected.object).as_slice(), &[]);
+    world.oracle_settle();
+}
+
+fn park(world: &mut World, run: &engine::Assignment) {
+    park_after_turn(world, run, None, live_task(world, run.task).turn);
+}
+
+fn ask_relay(world: &mut World, producer: &engine::Assignment, change: u64, goal: u64) -> (u64, u64) {
+    const WORDS: &[u8] = b"Which measurements should I use?";
+    let asked = world.producer_question(producer, 110, WORDS);
+    park(world, producer);
+    world.until(Until::Ready);
+    let relay = questions::replies(world, goal, change)
+        .into_iter()
+        .find(|word| word.kind == tasks::MessageKind::Question && word.words.as_ref() == WORDS)
+        .expect("the goal receives the change's relay")
+        .number;
+    assert_ne!(asked, relay);
+    (asked, relay)
+}
+
+fn assert_printed_deferral(
+    world: &mut World,
+    project: u32,
+    change: u64,
+    producer: u64,
+    asked: u64,
+    question: u64,
+    since: skein_lib::Wall,
+) {
+    use temper_engine_domain_world::tier_task_show::{show_change, show_project_waits};
+    let at = since.utc_second();
+    let minute = std::str::from_utf8(&at[..16]).expect("UTC minute").replace('T', " ");
+    let text = format!("deferred since {minute} UTC: waiting for the answer to question {question}, because {REASON}");
+    for (printed, prefix) in [
+        (show_change(world, change), format!("  producer question {asked} of task {producer} · asked of requester, ")),
+        (show_project_waits(world, project), format!("{change} ")),
+    ] {
+        assert_eq!(printed.status, 0, "{printed:?}");
+        let stdout = std::str::from_utf8(&printed.stdout).expect("ctl text");
+        assert!(stdout.lines().any(|line| line.starts_with(&prefix) && line.contains(&text)), "{stdout}");
+    }
+}
+
+fn met_run(world: &mut World, goal: &engine::Assignment, change: u64, relay: u64, question: u64) -> engine::Assignment {
+    world.until(Until::Ready);
+    let run = world
+        .assigned
+        .iter()
+        .rev()
+        .find(|run| run.task == goal.task && run.attempt > goal.attempt)
+        .expect("a new goal run after the requester answers");
+    assert!(!run.messages.iter().any(|word| word.kind == tasks::MessageKind::QuestionReminder { question: relay }));
+    let met = format!(
+        "Your deferral of question {relay} is met: the answer to question {question} has come. You deferred it because {REASON}. Answer it, or defer it again."
+    );
+    assert!(
+        run.messages.iter().any(|word| word.from == tasks::Party::Task(change)
+            && word.kind == tasks::MessageKind::DeferralMet { question: relay }
+            && word.words.as_ref() == met.as_bytes()),
+        "{:?}",
+        run.messages
+    );
+    assert!(live_task(world, goal.task).reasons.contains(tasks::Reasons::QUESTION));
+    let waiting = run
+        .sections
+        .iter()
+        .find_map(|section| match &section.body {
+            engine::BriefBody::Text(text)
+                if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Waiting) =>
+            {
+                Some(text.as_ref())
+            }
+            _ => None,
+        })
+        .expect("the met deferral is still in the brief");
+    let entry = format!(
+        "Task {change} asks (question {relay}); answer with message target={change}, form=answer, question={relay}:\nDeferred until the answer to question {question}, because {REASON}. It is met.\n"
+    );
+    assert!(skein_lib::bytes::find(waiting, entry.as_bytes()).is_some(), "{}", String::from_utf8_lossy(waiting));
+    run.clone()
+}
+
 fn change_document(world: &mut World, change: u64) -> Box<Task> {
     let reads::Answer::Document(document) = world.party_read(reads::Read::Task { task: change }) else {
         panic!("change document")

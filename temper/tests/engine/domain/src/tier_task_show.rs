@@ -42,7 +42,21 @@ pub fn show_json(world: &mut World, task: u64) -> temper_client_tools::jig::Prin
     show_format(world, task, true, false)
 }
 
+/// Read the forge panel and its task through ctl's change command.
+pub fn show_change(world: &mut World, task: u64) -> temper_client_tools::jig::Printed {
+    show_format(world, task, false, true)
+}
+
+/// Read the project's first waits page through ctl.
+pub fn show_project_waits(world: &mut World, project: u32) -> temper_client_tools::jig::Printed {
+    print(world, &[b"waits", b"--project", project.to_string().as_bytes()], false)
+}
+
 fn show_format(world: &mut World, task: u64, json_output: bool, change: bool) -> temper_client_tools::jig::Printed {
+    print(world, &[if change { b"change" } else { b"task" }, b"show", task.to_string().as_bytes()], json_output)
+}
+
+fn print(world: &mut World, argv: &[&[u8]], json_output: bool) -> temper_client_tools::jig::Printed {
     let env = Env {
         limits: root::Limits::new(temper_client_tools::limits::client(), temper_client_tools::limits::tools()),
         now: world.env.now,
@@ -71,11 +85,7 @@ fn show_format(world: &mut World, task: u64, json_output: bool, change: bool) ->
         },
         &mut out,
     );
-    let number = task.to_string();
-    let Parsed::Call { call, json } =
-        temper_client_tools::table::parse(&[if change { b"change" } else { b"task" }, b"show", number.as_bytes()])
-            .expect("task show")
-    else {
+    let Parsed::Call { call, json } = temper_client_tools::table::parse(argv).expect("ctl read") else {
         panic!("call")
     };
     root::step(
@@ -93,7 +103,7 @@ fn show_format(world: &mut World, task: u64, json_output: bool, change: bool) ->
         let Some(event) = response(world, request) else { continue };
         root::step(&mut root, &env, root::Event::Client { event }, &mut out);
     }
-    panic!("ctl task show did not finish");
+    panic!("ctl read did not finish: {argv:?}");
 }
 
 fn source_read(what: &c::Read) -> reads::Read {
@@ -182,10 +192,84 @@ fn answer(world: &mut World, read: reads::Read) -> c::ReadValue {
             .expect("document fits"),
     );
     wire.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("measured document");
+    client_value(world, &bytes.finish())
+}
+
+fn client_value(world: &World, bytes: &[u8]) -> c::ReadValue {
     let mut preset = temper_client_tools::limits::client().client;
     preset.domain.text = preset.domain.text.min(world.env.limits.documents.text_bytes);
     let limits = jig_client_protocol_link::Limits::new(preset.domain, preset.exchanges).expect("client limits");
-    jig_client_protocol_link::translate::reads::value(&bytes.finish(), &limits).expect("client translation")
+    jig_client_protocol_link::translate::reads::value(bytes, &limits).expect("client translation")
+}
+
+// The engine client component owns conversion of the waits page and its cursor.
+fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
+    use jig_protocol_engine_clients as engine;
+    use skein_lib::{Reader, Secret, Token};
+
+    let env = Env { now: world.env.now, wall: world.env.wall, limits: jig_engine_clients_kit::fixtures::limits() };
+    let mut out = Queue::uncapped();
+    let mut component = engine::Component::new(jig_engine_clients_kit::fixtures::settings(), &env, &mut out)
+        .expect("engine client component");
+    out.clear();
+    let limits = &env.limits.wire;
+    let record = jig_client_protocol_link::translate::reads::read(read).encode(limits).expect("wire read");
+    let owned = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record };
+    let sign_in = world.signed_in.expect("owner session");
+    let credential = [sign_in.to_be_bytes().as_slice(), &[7; 32]].concat();
+    let exchange = Token::new(1);
+    component.down(
+        &env,
+        engine::Event::Transport(engine::FromTransport::Exchange {
+            exchange,
+            credential: Some(Secret::new(credential.clone().into_boxed_slice())),
+            via: engine::Via::Listener,
+            source: None,
+            browser: false,
+            message: engine::Message::Read(owned.encode(limits).expect("owned read")),
+        }),
+        &mut out,
+    );
+    let Some(engine::Request::Secrets(engine::SecretsRequest::Get { owner })) = out.pop() else {
+        panic!("waits credential lookup")
+    };
+    assert_eq!(owner, engine::SecretOwner::SignIn(sign_in));
+    component.down(
+        &env,
+        engine::Event::Secrets(engine::SecretsAnswer::Got {
+            owner,
+            value: Some(engine::Kept {
+                digest: Secret::new(Box::new(skein_lib::sha256::digest(&credential))),
+                expires: Wall::from_nanos(u64::MAX),
+            }),
+        }),
+        &mut out,
+    );
+    assert!(component.up(&env, &mut out));
+    let Some(engine::Request::Party(request)) = out.pop() else { panic!("engine project waits read") };
+    let jig_domain_core::engine::party::In::Read { reader: reads::Reader::Party { reply, sign_in: reader }, read } =
+        *request
+    else {
+        panic!("party read")
+    };
+    assert_eq!(reader, sign_in);
+    assert!(matches!(read, reads::Read::Waits { .. }));
+    let answer = world.party_read(read);
+    component.down(&env, engine::Event::Read { reply, answer }, &mut out);
+    assert!(component.up(&env, &mut out));
+    let Some(engine::Request::Transport(engine::ToTransport::Reply {
+        exchange: answered,
+        reply: engine::Reply::Record(bytes),
+    })) = out.pop()
+    else {
+        panic!("engine waits reply: {out:?}")
+    };
+    assert_eq!(answered, exchange);
+    let w::ReadAnswer::Value(answer) = w::ReadAnswer::decode(limits, &mut Reader::new(&bytes)).expect("wire answer")
+    else {
+        panic!("waits read returned no value")
+    };
+    client_value(world, &answer.record)
 }
 
 fn response(world: &mut World, request: root::Request) -> Option<client::Event> {
@@ -199,12 +283,15 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
         root::Request::Unlinked {
             request:
                 client::UnlinkedRequest::Down { down: client::Down::Read { read, what: client::Readable::Jig(what) } },
-        } => client::Event::Up {
-            up: client::Up::ReadDone {
-                read,
-                result: client::Readout::Jig(c::ReadResult::Value(answer(world, source_read(&what)))),
-            },
-        },
+        } => {
+            let value = match &what {
+                c::Read::Waits { .. } => waits_answer(world, &what),
+                _ => answer(world, source_read(&what)),
+            };
+            client::Event::Up {
+                up: client::Up::ReadDone { read, result: client::Readout::Jig(c::ReadResult::Value(value)) },
+            }
+        }
 
         root::Request::Unlinked {
             request:
@@ -273,7 +360,7 @@ fn panel(world: &mut World, watch: skein_lib::Token, record: &client::Family) ->
         sign_in: world.signed_in.expect("owner"),
         subject: jig_domain_core::documents::Watched::Application {
             scope: jig_domain_people::ApplicationScope::Project(1),
-            connector: 0,
+            connector: world.forge_connector(),
             subject: skein_lib::Token::new(subject.task),
         },
         window: jig_domain_core::documents::Window { rows: 0, after: None },
