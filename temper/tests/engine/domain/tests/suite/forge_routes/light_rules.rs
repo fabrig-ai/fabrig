@@ -55,10 +55,20 @@ pub(super) fn pushed_path_change_in(
 }
 
 pub(super) fn pushed_path_change_with_base_edit(
+    world: World,
+    landing: &[u8],
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+) -> (World, u64, u64, u64) {
+    pushed_path_change_as(world, landing, edits, base_edit, None)
+}
+
+pub(super) fn pushed_path_change_as(
     mut world: World,
     landing: &[u8],
     edits: &[(&[u8], &[u8])],
     base_edit: Option<&[u8]>,
+    pull_author: Option<u64>,
 ) -> (World, u64, u64, u64) {
     world.adopt();
     let start = world.fake.branch(b"org/repo", b"main").expect("initial main");
@@ -124,6 +134,21 @@ pub(super) fn pushed_path_change_with_base_edit(
         ),
         raw::Answer::Done
     );
+    if let Some(author) = pull_author {
+        assert!(matches!(
+            world.external(
+                author,
+                raw::Op::Write(raw::Write::OpenPull {
+                    opens_empty: false,
+                    title: b"Small fix".as_slice().into(),
+                    body: Box::new([]),
+                    head: branch,
+                    base: landing.into(),
+                })
+            ),
+            raw::Answer::Created(_)
+        ));
+    }
     let event = world.protocol.answer(
         CHANNEL,
         producer.task,

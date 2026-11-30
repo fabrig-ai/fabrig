@@ -56,7 +56,7 @@ pub(crate) fn document(
         Err(why) => (None, why),
     };
     if let Some(Document::Changes(view)) = &mut panel {
-        crate::changes_from::fill(domain, env, decision, party, view);
+        crate::changes_from::fill(domain, env, decision, view);
     }
     if let Some(Document::Decisions(view)) = &mut panel {
         crate::decided::fill(domain, env, decision, view);

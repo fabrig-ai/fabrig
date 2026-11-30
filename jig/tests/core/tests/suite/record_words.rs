@@ -9,6 +9,13 @@ use jig_test_domain as root;
 use skein_lib::{List, ReplyTo, Token};
 
 fn goal(seed: u64, message_family: bool) -> (World, (u64, u64)) {
+    let (mut world, run, requester) = recording_run(seed, message_family);
+    per_wake::park(&mut world, requester, None);
+    directing_words(&mut world, run);
+    (world, run)
+}
+
+fn recording_run(seed: u64, message_family: bool) -> (World, (u64, u64), (u64, u64)) {
     let mut setup = per_wake::setup(seed, true);
     let config = &mut setup.configuration.as_mut().expect("per-wake settings").core;
     config.defaults.charters[0].policy.resume = false;
@@ -33,9 +40,7 @@ fn goal(seed: u64, message_family: bool) -> (World, (u64, u64)) {
     }
     let task = fixtures::delegate(&mut world, requester, 1, member);
     let run = (task, fixtures::live_row(&world, task).attempt);
-    per_wake::park(&mut world, requester, None);
-    directing_words(&mut world, run);
-    (world, run)
+    (world, run, requester)
 }
 
 fn directing_words(world: &mut World, run: (u64, u64)) {
@@ -101,6 +106,58 @@ fn note(name: u64, recalled: Option<u32>, records: Box<[u64]>, lines: bool) -> o
         }
     } else {
         ops::Op::Note { entry, recalled, records }
+    }
+}
+
+#[test]
+fn mark_read_and_note_records_remove_an_answer_before_the_next_brief() {
+    for notes in [false, true] {
+        let (mut world, run, requester) = recording_run(947, true);
+        let question = per_wake::question_from(&mut world, run, requester.0);
+        let sent = call(
+            &mut world,
+            requester,
+            2,
+            ops::Op::Message {
+                task: run.0,
+                kind: tasks::MessageKind::Answer { question: question.number },
+                words: b"carry this into the plan".as_slice().into(),
+            },
+        );
+        let answer = fixtures::live_row(&world, run.0).inbox[0].clone();
+        assert_eq!(answer.kind, tasks::MessageKind::Answer { question: question.number }, "{sent:?}");
+        per_wake::turn(&mut world, run, Some(answer.number));
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded.as_ref(), std::slice::from_ref(&answer));
+        if notes {
+            let written = call(&mut world, run, 2, note(0, None, Box::new([answer.number]), false));
+            assert!(matches!(written, core::CallPart::NoteWritten { recorded, unknown, .. }
+                if recorded.as_ref() == [answer.number] && unknown.is_empty()));
+        } else {
+            assert_eq!(
+                call(&mut world, run, 2, ops::Op::MarkRead { messages: Box::new([answer.number]) }),
+                core::CallPart::WordsRecorded { recorded: Box::new([answer.number]), unknown: Box::new([]) }
+            );
+        }
+        assert!(fixtures::live_row(&world, run.0).unrecorded.is_empty());
+        let assignments = world.assignments.len();
+        per_wake::park(&mut world, run, None);
+        assert_eq!(world.assignments.len(), assignments, "recording prevents the idle wake");
+        fixtures::ask(
+            &mut world,
+            93,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Message { task: run.0, kind: tasks::MessageKind::Words, words: b"new work".as_slice().into() },
+            ),
+        );
+        let next = world.assignment();
+        assert_eq!(next.task, run.0);
+        assert!(next.attempt > run.1);
+        assert!(!next.brief.iter().any(|section| matches!(
+            section,
+            jig_domain_brief::GatherPlaced::Core { kind: jig_domain_brief::Core::Waiting, .. }
+        )));
+        world.close();
     }
 }
 

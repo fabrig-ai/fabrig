@@ -407,7 +407,7 @@ pub struct TaskRecord {
     pub last_message: u64,
     /// Whole unread words in increasing root message order.
     pub inbox: Box<[Word]>,
-    /// Directing words taken by a run but not recorded, in increasing message order
+    /// Directing words and answers taken by a run but not recorded, in increasing message order
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     pub unrecorded: Box<[Word]>,
     /// Resource names with saved state, ordered and unique.
@@ -434,7 +434,7 @@ pub struct TaskRecord {
     pub room_wait: Option<crate::RoomWait>,
     /// A question-form message to its requester has been admitted; never cleared.
     pub asked_requester: bool,
-    /// Newest unrecorded words that woke an idle park; 0 for none, never lowered
+    /// Newest unrecorded message that woke an idle park; 0 for none, never lowered
     /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
     pub words_woken: u64,
     /// Current attempt (domain/tasks/lifecycle.md, 12.1).
@@ -1291,7 +1291,7 @@ pub enum Event {
 /// saves/erases with effects and delays outward replies until durability. (domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
-    /// Numbers recorded, and numbers naming none of this task's unrecorded words
+    /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     WordsRecorded {
         reply_to: ReplyTo,

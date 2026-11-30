@@ -843,7 +843,7 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
                 || !fence_takes(word.number, number, outstanding, &task.refused)
             {
                 kept.push(word).expect("retained subset fits");
-            } else if keeps_words && crate::directing_words(task, &word) {
+            } else if keeps_words && crate::words::keep_after_read(task, &word) {
                 unrecorded.insert(word.number, word);
             }
         }

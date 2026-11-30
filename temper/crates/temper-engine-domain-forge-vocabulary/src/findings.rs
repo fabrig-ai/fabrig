@@ -469,6 +469,7 @@ pub struct FindingRow {
     pub goal: Option<u64>,
     pub reason: Option<Box<[u8]>>,
     pub cleared: Option<FindingClearing>,
+    pub no_longer_run: Option<Box<[u8]>>,
 }
 /// Clearing shown beside a finding (domain/red-findings.md, 6 and 10).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -529,6 +530,7 @@ impl Finding {
                 }),
                 None => None,
             },
+            no_longer_run: None,
         }
     }
 }

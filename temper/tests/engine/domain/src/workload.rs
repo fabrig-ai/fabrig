@@ -43,13 +43,106 @@ pub struct Run {
     pub left: Vec<temper_workload::outcome::Left>,
 }
 
-/// The engine adapter's four bounded tables (workloads.md, 2.4).
+/// Adopt writable repositories during the bounds workload's setup and sample their durable table.
+fn fill_repository_revisions(world: &mut World) -> Result<(), String> {
+    use skein_world::inspect::{Entry, Inspection, Release, Table};
+    let capacity = world.env.limits.forge.repositories;
+    world.until(crate::forge_routes::Until::ForgeReplies);
+    for index in 1..capacity {
+        adopt_bound_repository(world, index);
+    }
+    let entries = world
+        .store
+        .rows
+        .values()
+        .filter_map(|record| match record {
+            Record::Forge { row } => match row.as_ref() {
+                forge::Stored::RepositoryRevision(revision) => Some(revision),
+                _ => None,
+            },
+            Record::Core(_) => None,
+        })
+        .map(|revision| {
+            assert!(revision.number > 0 && revision.commit.is_some() && revision.refused.is_none());
+            assert_eq!(world.root.forge().repository_revision(revision.repository), Some(revision));
+            Entry {
+                key: format!("repository {:?}", revision.repository),
+                rule: "the repository's release",
+                release: Release::Pending,
+            }
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(entries.len(), skein_lib::usize_of(capacity), "every adopted repository was observed");
+    let mut inspection = Inspection::new("engine workload", &[]);
+    inspection.table(Table {
+        name: REPOSITORY_REVISIONS.name,
+        capacity: u64::from(capacity),
+        entries,
+        refused: Vec::new(),
+    });
+    let (_, ledger) = world.bounds.as_mut().expect("a bounds workload samples its tables");
+    ledger.saturation(&[REPOSITORY_REVISIONS], &[&inspection], world.env.now)
+}
+
+fn adopt_bound_repository(world: &mut World, index: u32) {
+    use skein_fake_forge_domain::api as raw;
+    let name = format!("bound-{index}");
+    let full = format!("org/{name}");
+    fake::repository(
+        &mut world.fake,
+        &world.fake_env.limits,
+        raw::Setup {
+            id: 10 + index,
+            name: full.as_bytes().into(),
+            default: b"main".as_slice().into(),
+            tree: Box::default(),
+            labels: Box::default(),
+            workflows: Box::default(),
+            protection: None,
+            hooked: false,
+            checks: raw::Checks {
+                contexts: Box::default(),
+                cues: Box::default(),
+                latency_min: Duration::ZERO,
+                latency_max: Duration::ZERO,
+                silent: 0,
+                passes: 1000,
+                reruns: 0,
+                cue: None,
+            },
+        },
+    );
+    fake::grant(&mut world.fake, full.as_bytes(), 1, raw::Permission::Admin);
+    let mut adoption = crate::fixtures::adoption(temper_engine_forge_world::REPO.forge);
+    adoption.home = false;
+    adoption.name = name.into_bytes().into_boxed_slice();
+    let mut key = [0; 16];
+    key[..4].copy_from_slice(&index.to_be_bytes());
+    world.adopted.clear();
+    world.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: people::ApplicationScope::Project(adoption.project),
+        reply_to: ReplyTo::new(Token::new(700 + u64::from(index))),
+        sign_in: world.signed_in.expect("workload owner session"),
+        key,
+        digest: [0; 32],
+        carried: None,
+        request: engine::Application::Forge(forge::Ask::Adopt(adoption)),
+    }));
+    world.until(crate::forge_routes::Until::Adopted);
+    assert!(matches!(world.adopted.as_slice(), [forge::ApplicationOutcome::Adopted(_)]), "{full}: {:?}", world.adopted);
+    world.until(crate::forge_routes::Until::ForgeReplies);
+}
+
+/// The engine adapter's transient tables (workloads.md, 2.4).
 const TABLE_BOUNDS: [Kind; 4] = [
     temper_faults::bounds::FORGE_WRITE_ENTRIES,
     temper_faults::bounds::FORGE_READ_ADMISSIONS,
     temper_faults::bounds::BRANCH_HOLDS,
     temper_faults::bounds::LANDING_ROWS,
 ];
+
+/// The durable table's bound, sampled once the workload has adopted its repositories.
+pub const REPOSITORY_REVISIONS: Kind = temper_faults::bounds::table("repository revisions");
 
 /// Run the engine shape without faults (`temper/docs/design/testing/workloads.md`, 9).
 pub fn without_acts(streams: &Streams) -> Result<Run, String> {
@@ -87,15 +180,21 @@ pub fn run_bounds_with_reply_delay(
     limits: &engine::Limits,
     delay: Duration,
 ) -> Result<Run, String> {
-    run_injected(
-        *streams,
-        Workload::draw(streams, &ENGINE),
-        Vec::new(),
-        sweep,
-        Some(TableStory { limits, delay }),
-        None,
-        &mut |_, _, _, _| {},
-    )
+    run_tables(*streams, sweep, TableStory { limits, delay, revisions: false })
+}
+
+/// Fill the durable revision table as well as the transient tables in the same seed.
+pub fn run_all_bounds(
+    streams: &Streams,
+    sweep: &Sweep,
+    limits: &engine::Limits,
+    delay: Duration,
+) -> Result<Run, String> {
+    run_tables(*streams, sweep, TableStory { limits, delay, revisions: true })
+}
+
+fn run_tables(streams: Streams, sweep: &Sweep, story: TableStory<'_>) -> Result<Run, String> {
+    run_injected(streams, Workload::draw(&streams, &ENGINE), Vec::new(), sweep, Some(story), None, &mut |_, _, _, _| {})
 }
 
 /// Replay the same workload and acts, optionally enabling the engine restart family.
@@ -113,6 +212,7 @@ pub fn with_restarts(
 struct TableStory<'a> {
     limits: &'a engine::Limits,
     delay: Duration,
+    revisions: bool,
 }
 
 fn run_injected(
@@ -156,6 +256,7 @@ fn run_injected(
 struct Driver {
     world: World,
     workload: Workload,
+    repository: Option<&'static [u8]>,
     // A train drawn with one dependency common to all members uses that change's ending,
     // rather than the person's latch, to release the members together.
     cohort: Option<(String, String)>,
@@ -205,12 +306,7 @@ impl Driver {
         bounds: Option<TableStory<'_>>,
         injector: Option<crate::forge_routes::restarts::Injector>,
     ) -> Result<Self, String> {
-        let mut world = setup(streams, &workload, bounds);
-        if let Some(injector) = injector {
-            world.workload_deadlines = Some(crate::outcome::Deadlines::default());
-            world.inject_restarts(injector);
-        }
-        world.adopt();
+        let mut world = setup(streams, &workload, bounds, injector)?;
         let mut sessions = BTreeMap::new();
         sessions.insert(Party::First, world.signed_in.expect("first session"));
         // The second owner signs in separately; parties share no session.
@@ -280,6 +376,7 @@ impl Driver {
             cohort: drawn_cohort(&workload),
             world,
             workload,
+            repository: bounds.is_some_and(|story| story.revisions).then_some(b"org/repo"),
             names: Names::new(),
             sessions,
             goals: BTreeMap::new(),
@@ -766,7 +863,8 @@ impl Driver {
                     })
                     .map(|name| engine::ChangeAfter::Task(self.names.task(name).expect("earlier change named")))
                     .collect();
-                let mut change = engine::ChangeCall::words(next.name.as_bytes().into(), None);
+                let mut change =
+                    engine::ChangeCall::words(next.name.as_bytes().into(), self.repository.map(Into::into));
                 change.after = after;
                 change.questions = Some(engine::ChangeQuestions::Up);
                 let task = delegated(self.call(run, engine::Tool::Change { changes: Box::new([change]) }))?;
@@ -1215,7 +1313,12 @@ fn shared_dependency(goal: &temper_workload::draw::Goal) -> Option<&str> {
     goal.changes.iter().all(|change| change.after.as_slice() == [dependency.as_str()]).then_some(dependency)
 }
 
-fn setup(streams: Streams, workload: &Workload, bounds: Option<TableStory<'_>>) -> World {
+fn setup(
+    streams: Streams,
+    workload: &Workload,
+    bounds: Option<TableStory<'_>>,
+    injector: Option<crate::forge_routes::restarts::Injector>,
+) -> Result<World, String> {
     let limits = bounds.map_or_else(crate::forge_routes::box_limits, |story| *story.limits);
     let model = crate::walking::charter().policy.model;
     let mut defaults = temper_engine_service_stock::stock::with_models(
@@ -1249,6 +1352,7 @@ fn setup(streams: Streams, workload: &Workload, bounds: Option<TableStory<'_>>) 
         &limits,
         StoryLimits {
             scheduling_seed: Some(streams.seed_of(Stream::Scheduling, "engine")),
+            forge_peer_repositories: bounds.filter(|story| story.revisions).map(|_| limits.forge.repositories),
             // Each input file, its repair and its prepared prefix; goal landings add two commits apiece.
             forge_files: Some(
                 u32::try_from(
@@ -1306,7 +1410,15 @@ fn setup(streams: Streams, workload: &Workload, bounds: Option<TableStory<'_>>) 
     let delay = bounds.map_or(Duration::ZERO, |story| story.delay);
     world.fake_env.limits.latency_min = delay.saturating_add(Duration::from_millis(1));
     world.fake_env.limits.latency_max = delay.saturating_add(Duration::from_millis(5));
-    world
+    if let Some(injector) = injector {
+        world.workload_deadlines = Some(crate::outcome::Deadlines::default());
+        world.inject_restarts(injector);
+    }
+    world.adopt();
+    if bounds.is_some_and(|story| story.revisions) {
+        fill_repository_revisions(&mut world)?;
+    }
+    Ok(world)
 }
 
 pub(crate) fn task(world: &World, number: u64) -> Option<&tasks::TaskRecord> {

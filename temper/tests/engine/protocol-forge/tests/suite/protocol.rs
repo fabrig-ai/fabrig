@@ -587,6 +587,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ChoosePlace { .. }
                 | top::Request::ChangeDecision { .. }
                 | top::Request::ReplayJudgement { .. }
+                | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::Resource { .. }
@@ -651,6 +652,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ConversionAskDropped { .. }
                 | top::Request::LandingUnmade { .. }
                 | top::Request::LandingRead(_)
+                | top::Request::StartupWarning { .. }
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
                 | top::Request::Decided { .. }

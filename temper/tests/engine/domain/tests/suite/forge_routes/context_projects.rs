@@ -134,7 +134,8 @@ fn adopt_pair_workflows(
             "{:?}",
             world.adopted
         );
-        world.until(Until::Ready);
+        // Each adoption begins with the forge available for the next lookup.
+        world.until(Until::ForgeReplies);
     }
 }
 

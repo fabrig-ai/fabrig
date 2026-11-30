@@ -394,7 +394,7 @@ fn answer_person_task(front: &mut Joint, goal: u64, probe: &mut Probe) {
         .expect("choice press");
     Temper::step(&mut probe.0, &env(), Event::Act { action }.into(), &mut probe.1);
     pump(front, probe);
-    assert!(probe.0.person().pages().needs().held(object));
+    assert!(probe.0.person().pages().needs().held(needs::Subject::Object(object)));
     let mut due = env();
     due.now = due.now.saturating_add(needs::HOLD);
     due.wall = Wall::from_nanos(needs::HOLD.as_nanos());

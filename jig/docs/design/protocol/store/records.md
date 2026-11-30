@@ -239,6 +239,22 @@ follow from the limits that bound each kind (4).
   (`../../domain/tasks/messages.md`, 5). It is an added `droppable`
   member with default none: a store an earlier build wrote holds no
   mark, and a build before it drops one, the word kept.
+- **Kept answers beside them.** The answers a task keeps unrecorded
+  (`../../domain/tasks/messages.md`, 2) are stored in
+  `TaskInterests.unrecorded_answers`, a list of whole `Word`s, oldest
+  first, bounded as the inbox's list is: an added `droppable` member
+  whose default is the empty list, so no version moves and no patch is
+  written (`layouts.md`, 5.6). Encoding puts each unrecorded `Word` of
+  the `answer` kind there and every other in the inbox's list, and
+  decoding merges the two into the task's one list of unrecorded
+  messages, in their numbers' order. A record an earlier build wrote
+  reads with none; a build without the member drops them as it reads a
+  later record, its runs hearing no kept answer, and `words_woken`
+  stays as it was written. Not an `InboxItem::unrecorded`: a build
+  without the rule reads every one of those as words, shows it as
+  words, gives its run `words` and lists it in the task's document. As
+  kept answers count in the inbox's bound, what a record holds is no
+  larger; the schema's ceiling grows by the list's.
 - **A parked task's `news` wait keeps its *since*.** The tasks family's
   `TaskRun` keeps `news_wait`, an option of `NewsWait { since,
   quiet_wakes }`: when the task's `news` wait began, a `u64` of wall

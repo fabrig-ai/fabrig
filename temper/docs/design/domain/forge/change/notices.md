@@ -89,7 +89,8 @@ sender here is a task; a party's words to a change are
   waits read and the task's line name its blocker and *since* too
   (`../../../draft/bounded-waits.md`, 9): `step at producing: held
   answer to question Q, task D · since WALL · no bound: behind task D`,
-  or `..., message room of task C · since WALL · no bound: no deadline`.
+  or `..., message room of task C · since WALL · holds at WALL`, held
+  at the step figure (`../waits.md`, 4 and 6).
 
 ## 3. An answer or words a relay doesn't take
 

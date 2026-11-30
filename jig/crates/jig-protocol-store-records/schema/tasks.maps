@@ -345,8 +345,8 @@ record TaskHistory by hand # part of the flat TaskRecord
 record TaskRun by hand # part of the flat TaskRecord
 record Added = d::Added { at via s::wall }
 record TaskDefinition by hand # part of the flat TaskRecord
-enum InboxItem by hand # three domain lists share the stored inbox list
-record TaskInterests by hand # part of the flat TaskRecord, with the joined inbox
+enum InboxItem by hand # waiting messages, credits and unrecorded words share this list
+record TaskInterests by hand # part of the flat TaskRecord, with kept answers stored beside the inbox
 record RoomProject stands for project
 enum LiveRoom = d::LiveRoom { project tuple }
 record RoomWait = d::RoomWait

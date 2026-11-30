@@ -116,6 +116,7 @@ fn client_wire_decoders_never_panic_and_reencode_the_same() {
         forge_charter(&encoded);
         mutations.judge(temper_codecs_world::mutated(&mut rng, &encoded), |bytes| forge_charter(&bytes));
         let record = v1::SettingAnswer {
+            files: List::with_capacity(0),
             value: if rng.chance(500) {
                 Some(temper_codecs_world::drawn(&mut rng, 64).into_boxed_slice())
             } else {

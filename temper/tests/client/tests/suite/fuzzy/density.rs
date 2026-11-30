@@ -107,7 +107,10 @@ impl World {
                         let object = c::ObjectKey::Question { task: *task, message: *message };
                         self.observed.insert("sent answer");
                         assert!(self.answered.contains(&object), "only an answered card sends");
-                        assert!(!self.root.pages().needs().held(object), "the held deadline fired");
+                        assert!(
+                            !self.root.pages().needs().held(needs::Subject::Object(object)),
+                            "the held deadline fired"
+                        );
                         self.pending.push(Up::Answer {
                             attempt: *attempt,
                             envelope: RequestEnvelope::Final,
@@ -403,7 +406,11 @@ impl World {
             value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("bounded density fixture");
             return Some(Readout::Family {
                 family: wire::FORGE,
-                record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) })),
+                record: Some(wire::setting_answer(&w::SettingAnswer {
+                    files: List::with_capacity(0),
+                    revision: None,
+                    value: Some(writer.finish()),
+                })),
             });
         }
         None
@@ -995,14 +1002,17 @@ fn sweep(seed: u64, words: &temper_client_view::words::Words) -> BTreeSet<&'stat
                     world.observed.insert("held answer");
                     world.answered.push(QUESTION);
                     world.act(needs::Act::Choose { object: QUESTION, words: b"Small".as_slice().into() });
-                    assert!(world.root.pages().needs().held(QUESTION), "choice is held before sending");
+                    assert!(
+                        world.root.pages().needs().held(needs::Subject::Object(QUESTION)),
+                        "choice is held before sending"
+                    );
                 }
             }
             10 => {
-                if world.root.pages().needs().held(QUESTION) {
+                if world.root.pages().needs().held(needs::Subject::Object(QUESTION)) {
                     world.observed.insert("undone answer");
                     world.answered.retain(|object| *object != QUESTION);
-                    world.act(needs::Act::Undo { object: QUESTION });
+                    world.act(needs::Act::Undo { subject: needs::Subject::Object(QUESTION) });
                 }
             }
             11 => {

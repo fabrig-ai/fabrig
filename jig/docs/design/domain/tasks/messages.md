@@ -148,6 +148,45 @@ again when a run leaves one undecided only as 6 says.
     nowhere a later run reads (dev.fabrig.ai, 2026-11-18: two of four
     asks dropped by one goal; two messages lost by another whose hung
     run was stopped).
+- **Answers to its own questions stay until a run records them.** In a
+  task that keeps words, an answer (1) to a question the task asked is
+  kept when a turn's fence takes it, as directing words are: whole,
+  beside its unrecorded words and in one order with them, oldest first,
+  until a run of the task records it, by naming it in `mark_read` or in
+  a note's `records`, as words are recorded. The answer settled its
+  question when it was delivered (`lifecycle-endings.md`, 1); keeping it
+  settles nothing more. Every other kind that tells of a question, a
+  passed-up question's answer or a question's end among them, is taken
+  as before.
+  - *Within the inbox's bound,* counted as unrecorded words are: the
+    slot and the bytes it took when it was admitted, in the room its
+    open question kept, stay counted until it is recorded. So a kept
+    answer is never refused and needs no room of its own, and words or
+    a question past the bound are refused at their sender's entrance.
+  - *In front of every run:* every run that starts from a brief shows it
+    whole, naming the question it answers (../engine/briefs.md, 1.3),
+    and one left unrecorded by a run that parks idle wakes the task
+    once, as words do (`lifecycle.md`, 2). It gives its runs no reason:
+    `answer` is always offered and chooses no part (6), so a run it
+    wakes reads what its other reasons choose, and `words` stays the
+    reason of words alone. The task's document lists its words alone
+    (`../../client/domain/contract/documents.md`, section 1). Kept
+    answers end with the task.
+  - *Elsewhere, as before:* a task that keeps no words, a conversation,
+    a standing task, one ended by its requester or one whose runs
+    resume, takes an answer at its fence as every message is taken: its
+    person, its session or its window holds it.
+  - *Across builds:* kept answers are stored in a member of their own,
+    droppable (`../../protocol/store/records.md`, 1), so a store an
+    earlier build wrote reads with none, and a build without the member
+    drops them and keeps today's rule. Stored among the unrecorded
+    words, they would read as words to a build without this rule.
+  - *Why:* a run that read the answer to its question and then wrote
+    its note as still waiting left the answer nowhere a later run reads
+    (dev.fabrig.ai, 2026-11-29: a goal read its answer at turn 41 of a
+    long run and noted it pending; every later run trusted the note, and
+    the goal waited three hours on an answered question, its closer held
+    on the note's `Left:` line).
 - **Within what a run reads.** Every message an inbox admits fits a
   run's message bound as it is rendered (smith's `protocol/limits-derivation.md`,
   1.9), so no run refuses one as too large: words and questions larger

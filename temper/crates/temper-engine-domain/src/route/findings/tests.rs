@@ -9,6 +9,8 @@ use super::*;
 use crate::tests::{funded_task, plain_task_batch};
 use jig_domain_core::test_access;
 use skein_lib::{ReplyTo, Token};
+mod retired_tier;
+
 fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label: u32, source: &tasks::TaskRecord) {
     let source = source.clone();
     let mut out = Queue::uncapped();

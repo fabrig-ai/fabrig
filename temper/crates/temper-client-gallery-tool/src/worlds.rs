@@ -1061,7 +1061,8 @@ fn world_in_layout(
                                     Some(settings_bytes(name, setting.kind))
                                 }
                             });
-                            let value = v1::SettingAnswer { revision: None, value: bytes };
+                            let value =
+                                v1::SettingAnswer { files: List::with_capacity(0), revision: None, value: bytes };
                             step(
                                 &mut root,
                                 Event::Client {
@@ -5141,7 +5142,7 @@ pub(super) fn project_ways(
             .expect("ways fit"),
     );
     ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured ways");
-    let value = v::SettingAnswer { revision: None, value: Some(writer.finish()) };
+    let value = v::SettingAnswer { files: List::with_capacity(0), revision: None, value: Some(writer.finish()) };
     step(
         root,
         Event::Client {
@@ -5158,7 +5159,7 @@ pub(super) fn project_ways(
 
 pub(super) fn project_classes(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as v};
-    let value = v::SettingAnswer { revision: None, value: None };
+    let value = v::SettingAnswer { files: List::with_capacity(0), revision: None, value: None };
     step(
         root,
         Event::Client {

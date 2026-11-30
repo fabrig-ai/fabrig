@@ -1,10 +1,10 @@
 //! Session state for what needs the person (temper/docs/design/client/pages/README.md, temper/docs/design/client/root.md, 1.6).
 use super::{
-    Pages, Request,
+    Pages, Request, findings,
     inbox::{Card, Inbox},
 };
 use crate::pages::Root;
-use crate::{Address, Limits, acts, address::Filter, forge::approvals::Approvals, owner::Owner};
+use crate::{Address, Limits, acts, address::Filter, forge, forge::approvals::Approvals, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{
     Client, Handle, Key, Latest, Outcome, State, Told,
@@ -24,7 +24,7 @@ const CAPACITY: u32 = 64;
 #[derive(Clone, Copy, Debug)]
 pub enum Need<'a> {
     Card(&'a Card),
-    Approval(&'a crate::forge::approvals::Row),
+    Approval(&'a forge::approvals::Row),
 }
 impl Need<'_> {
     /// The card's object, or `ObjectKey::Task` of the change.
@@ -166,13 +166,19 @@ pub enum Act {
     Dismiss,
     SendReply { object: ObjectKey },
     Later { object: ObjectKey },
-    Undo { object: ObjectKey },
+    Undo { subject: Subject },
     Open { object: ObjectKey },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Label {
     Choice(Box<[u8]>),
     Reply(Box<[u8]>),
+    Backlog,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Subject {
+    Object(ObjectKey),
+    Finding(findings::Id),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
@@ -180,14 +186,19 @@ pub enum Label {
     reason = "the line is public; its held send and correlation are session bookkeeping"
 )]
 pub struct Answered {
-    pub object: ObjectKey,
+    pub subject: Subject,
     pub project: u32,
     pub title: Box<[u8]>,
     pub label: Label,
     pub at: Wall,
-    held: Option<(Text, Time)>,
-    revision: Option<contract::Revision>,
+    held: Option<(jig_client::Ask, Time)>,
     key: Option<Key>,
+}
+impl Answered {
+    #[must_use]
+    pub const fn held(&self) -> bool {
+        self.held.is_some()
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Toasted {
@@ -228,7 +239,7 @@ pub enum Toasted {
     OverturnEnded,
     OverturnAlready,
     Answered {
-        object: ObjectKey,
+        subject: Subject,
         label: Label,
     },
     Later,
@@ -315,7 +326,7 @@ pub struct Session {
     later: List<ObjectKey>,
     refused: List<(ObjectKey, Outcome)>,
     pub(super) at: Option<ObjectKey>,
-    pub(super) findings: super::findings::Store,
+    pub(super) findings: findings::Store,
     reply: Option<ObjectKey>,
     pub reply_beyond: u64,
     toast: Option<(Toasted, Time)>,
@@ -329,7 +340,7 @@ impl Default for Session {
             later: List::with_capacity(CAPACITY),
             refused: List::with_capacity(CAPACITY),
             at: None,
-            findings: super::findings::Store::new(),
+            findings: findings::Store::new(),
             reply: None,
             reply_beyond: 0,
             toast: None,
@@ -366,7 +377,7 @@ impl Session {
         let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = document.latest else { return Count::default() };
         let mut count = 0_u32;
         for row in &inbox.needs {
-            if row.shows_in(project) && self.line(row.card_key()).is_none() {
+            if row.shows_in(project) && !self.answered_here(row.card_key()) {
                 count = count.checked_add(1).expect("inbox rows fit");
             }
         }
@@ -376,7 +387,7 @@ impl Session {
             }
         }
         Count {
-            count: count.checked_add(self.findings.count(Some(project))).expect("needs fit"),
+            count: count.checked_add(self.finding_count(Some(project))).expect("needs fit"),
             cut: (inbox.next.is_some() && inbox.updates.is_empty())
                 || approvals.more() > 0
                 || self.findings.cut(Some(project)),
@@ -392,7 +403,7 @@ impl Session {
         let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = document.latest else { return Count::default() };
         let mut count = 0_u32;
         for row in &inbox.needs {
-            if self.line(row.card_key()).is_none() {
+            if !self.answered_here(row.card_key()) {
                 count = count.checked_add(1).expect("inbox rows fit");
             }
         }
@@ -400,7 +411,7 @@ impl Session {
             count = count.checked_add(1).expect("approval rows fit");
         }
         Count {
-            count: count.checked_add(self.findings.count(None)).expect("needs fit"),
+            count: count.checked_add(self.finding_count(None)).expect("needs fit"),
             cut: (inbox.next.is_some() && inbox.updates.is_empty()) || approvals.more() > 0 || self.findings.cut(None),
         }
     }
@@ -409,7 +420,7 @@ impl Session {
         let mut cards = List::with_capacity(inbox.cards.len());
         for later in [false, true] {
             for card in inbox.needs() {
-                if self.line(card.object).is_none() && self.later(card.object) == later {
+                if !self.answered_here(card.object) && self.later(card.object) == later {
                     cards.push(card).expect("inbox cards fit");
                 }
             }
@@ -441,7 +452,7 @@ impl Session {
             .expect("inbox and approvals fit");
         let mut needs = List::with_capacity(capacity);
         for card in inbox.needs() {
-            if self.line(card.object).is_none() {
+            if !self.answered_here(card.object) {
                 needs.push(Need::Card(card)).expect("inbox cards fit");
             }
         }
@@ -467,7 +478,10 @@ impl Session {
         open.first().copied()
     }
     pub(crate) fn answered_here(&self, object: ObjectKey) -> bool {
-        self.line(object).is_some()
+        self.line(Subject::Object(object)).is_some()
+    }
+    pub(super) fn finding_answered(&self, id: findings::Id) -> bool {
+        self.line(Subject::Finding(id)).is_some()
     }
     #[must_use]
     pub fn later(&self, object: ObjectKey) -> bool {
@@ -478,16 +492,16 @@ impl Session {
         self.reply == Some(object)
     }
     #[must_use]
-    pub fn held(&self, object: ObjectKey) -> bool {
-        match self.line(object) {
-            Some(line) => line.held.is_some(),
+    pub fn held(&self, subject: Subject) -> bool {
+        match self.line(subject) {
+            Some(line) => line.held(),
             None => false,
         }
     }
     #[expect(clippy::manual_find, reason = "the step subset uses explicit bounded traversal without closures")]
-    fn line(&self, object: ObjectKey) -> Option<&Answered> {
+    fn line(&self, subject: Subject) -> Option<&Answered> {
         for line in &self.answered {
-            if line.object == object {
+            if line.subject == subject {
                 return Some(line);
             }
         }
@@ -581,35 +595,48 @@ impl Session {
             self.reply_beyond = 0;
         }
     }
-    pub(super) fn told(&mut self, told: &Told) -> bool {
-        match told {
-            Told::Answered { key, outcome } => {
-                for index in 0..self.answered.len() {
-                    if self.answered.get(index).expect("bounded line").key == Some(*key) {
-                        if done(outcome) {
-                            self.answered.get_mut(index).expect("matched line").key = None;
-                        } else {
-                            let object = remove_answered(&mut self.answered, index).object;
-                            clear_refused(self, object);
-                            if self.refused.room() == 0 {
-                                remove_refused(&mut self.refused, 0);
-                            }
-                            self.refused.push((object, outcome.clone())).expect("room for refusal");
-                        }
-                        return true;
-                    }
-                }
-                false
-            }
+    pub(super) fn told(&mut self, told: &Told, client: &Client, limits: forge::Limits) -> bool {
+        let key = match told {
+            Told::Answered { key, .. } | Told::Pending { key } => *key,
             Told::Link { .. }
-            | Told::Pending { .. }
             | Told::Kept { .. }
             | Told::Dropped { .. }
             | Told::Changed { .. }
             | Told::Text { .. }
             | Told::Ended { .. }
-            | Told::Page { .. } => false,
+            | Told::Page { .. } => return self.findings.told(told, client, limits),
+        };
+        for index in 0..self.answered.len() {
+            let line = self.answered.get_mut(index).expect("bounded line");
+            if line.key != Some(key) {
+                continue;
+            }
+            match line.subject {
+                Subject::Object(object) => {
+                    let Told::Answered { outcome, .. } = told else { return false };
+                    if done(outcome) {
+                        line.key = None;
+                    } else {
+                        remove_answered(&mut self.answered, index);
+                        clear_refused(self, object);
+                        if self.refused.room() == 0 {
+                            remove_refused(&mut self.refused, 0);
+                        }
+                        self.refused.push((object, outcome.clone())).expect("room for refusal");
+                    }
+                }
+                Subject::Finding(id) => {
+                    let Some(outcome) = findings::send_outcome(told, client, key) else { return true };
+                    if self.findings.backlog_answered(id, outcome, limits) {
+                        line.key = None;
+                    } else {
+                        remove_answered(&mut self.answered, index);
+                    }
+                }
+            }
+            return true;
         }
+        self.findings.told(told, client, limits)
     }
 }
 fn done(outcome: &Outcome) -> bool {
@@ -752,7 +779,7 @@ fn question_on(object: ObjectKey, words: Text, revision: Option<contract::Revisi
 }
 fn answerable(pages: &Pages, object: ObjectKey) -> Option<&Card> {
     for card in &pages.inbox.as_ref()?.cards {
-        if card.object == object && card.key.is_none() && card.project.is_some() && pages.needs.line(object).is_none() {
+        if card.object == object && card.key.is_none() && card.project.is_some() && !pages.needs.answered_here(object) {
             let page = card.page.as_ref()?;
             words_title(page)?;
             match object {
@@ -820,39 +847,64 @@ fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectK
     let title = title.bytes().into();
     let revision = acts::revision(page);
     let Ok(words) = Text::new(words, bound) else {
-        pages.needs.toast = Some((Toasted::NotSent, env.now.saturating_add(TOAST)));
+        pages.needs.say(Toasted::NotSent, env.now);
         return;
     };
-    if !make_room(&mut pages.needs) {
-        pages.needs.toast = Some((Toasted::NotSent, env.now.saturating_add(TOAST)));
+    let label = if reply { Label::Reply(reply_label(words.bytes())) } else { Label::Choice(Box::from(words.bytes())) };
+    let on = question_on(object, words, revision).expect("only questions and person tasks in words are held");
+    let request = jig_client::Ask::Jig(Box::new(contract::Ask::Answer { project, on }));
+    if !hold(&mut pages.needs, env, Subject::Object(object), project, title, label, request) {
         return;
     }
-    let label = if reply { Label::Reply(reply_label(words.bytes())) } else { Label::Choice(Box::from(words.bytes())) };
-    pages
-        .needs
-        .answered
-        .push(Answered {
-            object,
-            project,
-            title,
-            label: label.clone(),
-            at: env.wall,
-            held: Some((words, env.now.saturating_add(HOLD))),
-            revision,
-            key: None,
-        })
-        .expect("room for answer");
-    pages.needs.toast = Some((Toasted::Answered { object, label }, env.now.saturating_add(TOAST)));
     pages.needs.cleared(object);
     clear_later(&mut pages.needs, object);
     if reply && let Some(card) = card_mut(pages, object) {
         card.words = None;
     }
 }
-fn undoable(session: &Session, object: ObjectKey, now: Time) -> Option<u32> {
+pub(super) fn backlog(
+    session: &mut Session,
+    env: &Env<Limits>,
+    id: findings::Id,
+    title: Box<[u8]>,
+    request: jig_client::Ask,
+) {
+    hold(session, env, Subject::Finding(id), id.project, title, Label::Backlog, request);
+}
+fn hold(
+    session: &mut Session,
+    env: &Env<Limits>,
+    subject: Subject,
+    project: u32,
+    title: Box<[u8]>,
+    label: Label,
+    request: jig_client::Ask,
+) -> bool {
+    if !make_room(session) {
+        session.say(Toasted::NotSent, env.now);
+        return false;
+    }
+    let deadline = env.now.saturating_add(HOLD);
+    let toast_deadline = if label == Label::Backlog { deadline } else { env.now.saturating_add(TOAST) };
+    session
+        .answered
+        .push(Answered {
+            subject,
+            project,
+            title,
+            label: label.clone(),
+            at: env.wall,
+            held: Some((request, deadline)),
+            key: None,
+        })
+        .expect("room for answer");
+    session.toast = Some((Toasted::Answered { subject, label }, toast_deadline));
+    true
+}
+fn undoable(session: &Session, subject: Subject, now: Time) -> Option<u32> {
     for index in 0..session.answered.len() {
         let line = session.answered.get(index).expect("bounded line");
-        if line.object == object
+        if line.subject == subject
             && let Some((_, deadline)) = &line.held
             && now < *deadline
         {
@@ -885,9 +937,10 @@ pub(crate) fn act(
     out: &mut Queue<Request>,
 ) {
     let closing = match &act {
-        Act::Choose { object, .. } | Act::SendReply { object } | Act::Later { object } | Act::Undo { object } => {
-            Some(*object)
-        }
+        Act::Choose { object, .. }
+        | Act::SendReply { object }
+        | Act::Later { object }
+        | Act::Undo { subject: Subject::Object(object) } => Some(*object),
         Act::Open { object } => {
             if let Some(open) = &pages.stop_asking
                 && open.object() != *object
@@ -896,7 +949,7 @@ pub(crate) fn act(
             }
             None
         }
-        Act::OpenReply { .. } | Act::CancelReply | Act::Dismiss => None,
+        Act::OpenReply { .. } | Act::CancelReply | Act::Dismiss | Act::Undo { subject: Subject::Finding(_) } => None,
     };
     if let Some(object) = closing
         && let Some(open) = &pages.stop_asking
@@ -944,51 +997,22 @@ pub(crate) fn act(
             pages.needs.cleared(object);
             pages.needs.toast = Some((Toasted::Later, env.now.saturating_add(TOAST)));
         }
-        Act::Undo { object } => {
-            let Some(index) = undoable(&pages.needs, object, env.now) else { return };
+        Act::Undo { subject } => {
+            let Some(index) = undoable(&pages.needs, subject, env.now) else { return };
             let line = remove_answered(&mut pages.needs.answered, index);
-            match line.label {
-                Label::Reply(_) => {
-                    if let Some(card) = card_mut(pages, object) {
-                        card.words = match line.held {
-                            Some((words, _)) => Some(words),
-                            None => None,
-                        };
-                    }
-                }
-                Label::Choice(_) => {}
+            if let (Subject::Object(object), Label::Reply(_), Some((jig_client::Ask::Jig(request), _))) =
+                (subject, line.label, line.held)
+                && let contract::Ask::Answer { on, .. } = *request
+                && let contract::AnswerOn::Question { words, .. }
+                | contract::AnswerOn::Person { answer: contract::PersonAnswer::Words(words), .. } = on
+                && let Some(card) = card_mut(pages, object)
+            {
+                card.words = Some(words);
             }
-            if let Some((toast, _)) = &pages.needs.toast {
-                match toast {
-                    Toasted::Answered { object: toasted, .. } => {
-                        if *toasted == object {
-                            pages.needs.toast = None;
-                        }
-                    }
-                    Toasted::TellFiled { .. }
-                    | Toasted::AreaHanded { .. }
-                    | Toasted::AreasGivenBack { .. }
-                    | Toasted::AreasProposed
-                    | Toasted::StopApplied
-                    | Toasted::StopProposed
-                    | Toasted::KeptAsking
-                    | Toasted::KeepAskingRefused
-                    | Toasted::Way { .. }
-                    | Toasted::AwayOn { .. }
-                    | Toasted::AwayOff
-                    | Toasted::AwayAll { .. }
-                    | Toasted::AwayRefused
-                    | Toasted::Overturned
-                    | Toasted::OverturnEnded
-                    | Toasted::OverturnAlready
-                    | Toasted::Later
-                    | Toasted::NotSent
-                    | Toasted::Paused
-                    | Toasted::LeftTalk
-                    | Toasted::Resumed
-                    | Toasted::Proposed { .. }
-                    | Toasted::Refused { .. } => {}
-                }
+            if let Some((Toasted::Answered { subject: toasted, .. }, _)) = &pages.needs.toast
+                && *toasted == subject
+            {
+                pages.needs.toast = None;
             }
         }
         Act::Open { object } => {
@@ -1080,17 +1104,14 @@ pub(super) fn fire(pages: &mut Pages, env: &Env<Limits>, out: &mut Queue<Request
             && env.now >= *deadline
         {
             changed = true;
-            let (words, _) = line.held.take().expect("due answer");
-            let on = question_on(line.object, words, line.revision)
-                .expect("only questions and person tasks in words are held");
+            let (request, _) = line.held.take().expect("due answer");
             pages.serial = pages.serial.checked_add(1).expect("pages keys fit");
             let key = Key { asker: Owner::Pages.asker(), number: pages.serial };
             line.key = Some(key);
-            out.push(Request::Client(jig_client::Event::Send {
-                key,
-                name: None,
-                request: jig_client::Ask::Jig(Box::new(contract::Ask::Answer { project: line.project, on })),
-            }));
+            if let Subject::Finding(id) = line.subject {
+                pages.needs.findings.sent(id, key);
+            }
+            out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
         }
     }
     changed

@@ -476,7 +476,7 @@ fn tell_field_keeps_words_and_sends_only_a_nonblank_reply() {
             event(&mut root, Event::Act { action }, &mut Queue::uncapped());
             let lines = root.pages().needs().answered(f::NOW, needs::ANSWERED_ON_NEEDS, None);
             assert_eq!(lines[0].label, needs::Label::Reply(words.as_bytes().into()));
-            assert_eq!(lines[0].object, object(1));
+            assert_eq!(lines[0].subject, needs::Subject::Object(object(1)));
             assert_eq!(
                 root.pages().needs().shown(root.pages().inbox().unwrap(), root.forge().approvals()).unwrap().object(),
                 object(2)
@@ -729,7 +729,10 @@ fn answered_lines_have_links_labels_and_undo_only_during_hold() {
             Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: f::INBOX_TASK } }))
         );
         assert!(main(&view).iter().any(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Undo")));
-        assert_eq!(press(&mut view, b"Undo"), expected(needs::Act::Undo { object: object(1) }));
+        assert_eq!(
+            press(&mut view, b"Undo"),
+            expected(needs::Act::Undo { subject: needs::Subject::Object(object(1)) })
+        );
         d::fire(
             &mut root,
             &Env { now: Time::ZERO.saturating_add(needs::HOLD), wall: f::NOW, limits: f::domain_limits() },
@@ -739,6 +742,58 @@ fn answered_lines_have_links_labels_and_undo_only_during_hold() {
         assert!(has(&view, label.as_bytes()));
         assert!(f::find(view.tree(), Role::Button, b"Undo").is_none());
     }
+}
+
+#[test]
+fn finding_backlog_has_a_plain_title_and_undo_while_held() {
+    use pages::findings::{Act as F, Id};
+    let rows = f::groups::bugs();
+    let [row, ..] = rows.as_ref() else { panic!("finding fixture") };
+    let id = Id { project: f::groups::PROJECT, number: row.number };
+    let title = row.title.as_ref();
+    let mut root = f::groups::fixture(&[], &[], &rows[..1], false);
+    let backlog = d::Action::Pages(pages::Act::Finding(F::Backlog { id }));
+    let undo = expected(needs::Act::Undo { subject: needs::Subject::Finding(id) });
+    let mut env = Env { now: Time::ZERO, wall: f::groups::NOW, limits: f::domain_limits() };
+    let mut out = Queue::uncapped();
+    for undone in [true, false] {
+        let mut view = f::browser_page_view(&root);
+        let action = press(&mut view, b"Backlog");
+        assert_eq!(action, backlog);
+        d::step(&mut root, &env, Event::Act { action }, &mut out);
+        assert!(out.is_empty());
+
+        let mut view = f::browser_page_view(&root);
+        assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.").is_some());
+        let tree = view.tree();
+        let toast = super::inbox::subtree(tree, super::inbox::styled(tree, look::TOAST));
+        assert_eq!(f::nodes_text(toast).as_ref(), b"Answered: Backlog");
+        let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::ANSWERED));
+        assert_eq!(f::nodes_text(line).as_ref(), b"The model picker keeps a later choice:Backlog");
+        assert!(f::find(tree, Role::Link, title).is_none());
+        let button =
+            line.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Undo")).unwrap().id;
+        let action = crate::act(&mut view, button, Act::Press).unwrap();
+        assert_eq!(action, undo);
+        if undone {
+            d::step(&mut root, &env, Event::Act { action }, &mut out);
+            assert!(out.is_empty());
+            let view = f::browser_page_view(&root);
+            assert!(f::find(view.tree(), Role::Heading { level: 1 }, title).is_some());
+            assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::TOAST)));
+            assert!(f::find(view.tree(), Role::Button, b"Undo").is_none());
+        }
+    }
+    env.now = env.now.saturating_add(needs::HOLD);
+    d::fire(&mut root, &env, &mut out);
+    let _attempt = f::goal::sent_attempt(out);
+    let view = f::browser_page_view(&root);
+    let tree = view.tree();
+    let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::ANSWERED));
+    assert_eq!(f::nodes_text(line).as_ref(), b"The model picker keeps a later choice:Backlog");
+    assert!(f::find(tree, Role::Link, title).is_none());
+    assert!(f::find(tree, Role::Button, b"Undo").is_none());
+    assert!(f::find(tree, Role::Button, b"Backlog").is_none());
 }
 
 #[test]
@@ -1760,7 +1815,7 @@ fn deciding_reasons_keep_their_value_and_confirmation_over_the_page() {
         }
         let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
         assert!(card.key.is_some());
-        assert!(!root.pages().needs().held(row.0));
+        assert!(!root.pages().needs().held(needs::Subject::Object(row.0)));
         assert!(root.pages().needs().answered(f::NOW, needs::ANSWERED_ON_NEEDS, None).is_empty());
     }
 }

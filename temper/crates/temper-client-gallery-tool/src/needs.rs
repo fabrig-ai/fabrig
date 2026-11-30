@@ -5,7 +5,7 @@ use crate::{
     worlds,
 };
 use jig_client::contract as c;
-use skein_lib::{Duration, List, Queue, Wall, Writer};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall, Writer};
 use temper_client_domain::{
     Action, Address, Domain, Event, Request,
     address::Filter,
@@ -629,7 +629,11 @@ fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queu
             .expect("classes bytes"),
     );
     record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-    let document = w::SettingAnswer { revision: root.forge().settings_newest(), value: Some(writer.finish()) };
+    let document = w::SettingAnswer {
+        files: List::with_capacity(0),
+        revision: root.forge().settings_newest(),
+        value: Some(writer.finish()),
+    };
     driver::step(
         root,
         Event::Client {
@@ -664,6 +668,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     };
     let area = w::AreaRow {
         name: b"view".as_slice().into(),
@@ -711,6 +716,15 @@ fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
     }
     if name == "needs-finding-refused" {
         driver::step(root, Event::Act { action: Action::Pages(Act::Finding(F::Backlog { id: ID })) }, out);
+        temper_client_domain::fire(
+            root,
+            &Env {
+                now: Time::ZERO.saturating_add(needs::HOLD),
+                wall: worlds::now(World::Solo),
+                limits: driver::limits(),
+            },
+            out,
+        );
     }
     while let Some(request) = out.pop() {
         match driver::down(request) {

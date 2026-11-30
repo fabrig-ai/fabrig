@@ -65,7 +65,7 @@ pub fn main(
         ask::text(b, Role::Heading { level: 1 }, &w.say(Word::InboxNeedsEmpty, &[]), look::FLOW_Q);
         ask::text(b, Role::Paragraph, &w.say(Word::NeedsDone, &[]), look::HOME_LEDE);
         b.close();
-        ask::answered_lines(b, root, &lines, w, bindings);
+        ask::answered_lines(b, &lines, w, bindings);
         if let Some(address) = home_address(root) {
             b.open(Role::Paragraph);
             crate::bindings::link(b, &w.say(Word::RailHome, &[]), bindings.insert(Act::Go { address }));
@@ -235,7 +235,7 @@ fn flow(
         b.open(Role::Slot);
         b.style(look::ANSWERED_SECTION);
         ask::text(b, Role::Heading { level: 2 }, &w.say(Word::NeedsAnswered, &[]), look::HOME_HEAD);
-        ask::answered_lines(b, root, lines, w, bindings);
+        ask::answered_lines(b, lines, w, bindings);
         b.close();
     }
 }

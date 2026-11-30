@@ -529,6 +529,115 @@ fn own_commands(words: &crate::words::Words) {
 }
 
 #[test]
+fn commands_before_landing_match_their_help() {
+    use crate::{BoxStage, Local, Own, Told, Tui};
+    let words = f::words();
+    for (name, front, set_up, stage) in [
+        ("downloading", true, false, BoxStage::Fetching { done: 1, total: None }),
+        ("running welcome", true, false, BoxStage::Running),
+        ("starting", true, true, BoxStage::Starting),
+        ("connecting", false, false, BoxStage::Finding),
+        ("project without me", false, false, BoxStage::Finding),
+    ] {
+        let mut root = match name {
+            "running welcome" => f::live(None).0,
+            "project without me" => {
+                let mut home = root(true, true, false, false, false, true);
+                f::client(&mut home, jig_client::Event::Unwatch { handle: d::pages::me_handle() });
+                assert!(home.pages().project().is_some(), "the project survives an unread me");
+                home
+            }
+            _ => f::signed_out(),
+        };
+        let mut tui = Tui::new(f::ADDRESS);
+        if front {
+            tui.step(Told::Front { set_up, box_log: Box::default(), site: Box::default() });
+            tui.step(Told::Stage { stage, at: f::NOW });
+        }
+        tui.step(Told::Local { local: Local::Signing });
+        assert!(crate::landing(&root), "{name}");
+        assert!(!crate::sign_in_drawn(&root, &tui), "{name}");
+        assert_eq!(crate::offered(&root, &words).as_ref(), &[Command::Help, Command::Exit], "{name}");
+        assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Theme], "{name}");
+        check_startup_commands(&mut root, &mut tui, &words, name, front);
+    }
+}
+
+fn check_startup_commands(
+    root: &mut Domain,
+    tui: &mut crate::Tui,
+    words: &crate::words::Words,
+    name: &str,
+    front: bool,
+) {
+    use crate::view::foot;
+    let theme = (b"/theme".as_slice(), b"Auto, light or dark".as_slice());
+    let help = (b"/help".as_slice(), b"Commands and keys".as_slice());
+    let log = (b"/log".as_slice(), b"The box's recent log".as_slice());
+    let quit = (b"/quit".as_slice(), if front { b"Close temper and stop the box".as_slice() } else { b"Close temper" });
+    let all_front = [theme, help, log, quit];
+    let all_other = [theme, help, quit];
+    let all = if front { all_front.as_slice() } else { all_other.as_slice() };
+    for (prefix, expected) in [
+        (b"/".as_slice(), all),
+        (b"/l", if front { core::slice::from_ref(&log) } else { &[] }),
+        (b"/q", core::slice::from_ref(&quit)),
+        (b"/w", &[]),
+        (b"/n", &[]),
+        (b"/e", &[]),
+        (b"/exit", &[]),
+        (b"/x", &[]),
+        (b"/theme x", &[]),
+    ] {
+        if root.pages().chats().is_some() {
+            f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: prefix.into() }) });
+        } else {
+            tui.step(crate::Told::CommandWords { value: prefix.into() });
+        }
+        let part = foot::read(root, tui, words, f::NOW);
+        if expected.is_empty() {
+            assert!(part.list.is_none(), "{name}: {prefix:?}");
+        } else {
+            let items = part.list.expect("command list").items;
+            assert_eq!(items.len(), expected.len(), "{name}: {prefix:?}");
+            for (item, (command, description)) in items.iter().zip(expected) {
+                assert_eq!(item.name.as_ref(), *command, "{name}: {prefix:?}");
+                assert_eq!(item.words.as_ref(), *description, "{name}: {prefix:?}");
+            }
+        }
+    }
+    f::event(
+        root,
+        Event::Act {
+            action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Help })),
+        },
+    );
+    let notes = foot::read_notes(root, tui, words);
+    let mut lines = notes.lines.iter();
+    for (command, description) in all {
+        let line = lines.next().expect("help command line");
+        assert_eq!(line.get(..command.len()), Some(*command), "{name}");
+        let padding = 8_usize.checked_sub(command.len()).expect("the longest command is six bytes");
+        assert_eq!(line.get(command.len()..8), b"    ".get(..padding), "{name}: padding");
+        assert_eq!(line.get(8..), Some(*description), "{name}");
+    }
+    for key in [
+        Some(b"Enter sends".as_slice()),
+        Some(b"Tab completes a command"),
+        root.pages().project().is_some().then_some("↑ reaches the list".as_bytes()),
+        Some(b"PgUp and PgDn read back"),
+        Some(b"Esc closes a list"),
+        Some(if front { b"Ctrl+C closes temper and stops the box" } else { b"Ctrl+C closes temper" }),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        assert_eq!(lines.next().expect("help key line").as_ref(), key, "{name}");
+    }
+    assert_eq!(lines.next(), None, "{name}");
+}
+
+#[test]
 fn theme_is_own_on_every_screen() {
     for (name, project, chat, signed_out, front) in [
         ("project", true, false, false, false),
@@ -552,7 +661,7 @@ fn theme_is_own_on_every_screen() {
         tui.step(crate::Told::CommandWords { value: b"/".as_slice().into() });
         assert!(!crate::offered(&root, &words).contains(&Command::Theme), "{name}");
         assert!(crate::offered_own(&root, &tui).contains(&crate::Own::Theme), "{name}");
-        if signed_out {
+        if crate::sign_in_drawn(&root, &tui) {
             assert!(crate::view::foot::read(&root, &tui, &words, f::NOW).list.is_none(), "{name}");
             continue;
         }

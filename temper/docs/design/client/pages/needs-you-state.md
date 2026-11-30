@@ -79,9 +79,10 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     (Home's headline and head, this page's intro and head, the rail's count
     on the page, below) takes it from the one `findings::Session::counted`,
     so two of them never say two counts of the same needs.
-  - *Answered,* a bounded list: each card's object, project, title,
-    label and when. The label is the choice's words, or `Replied: “…”`,
-    its words cut at 57 characters plus "…" past 60. A line shows on
+  - *Answered,* a bounded list: each card's object or finding, project,
+    title, label and when. The label is the choice's words, `Replied: “…”`
+    (its words cut at 57 characters plus "…" past 60), or "Backlog".
+    A line shows on
     *Needs you* for 10 minutes and on Home for 2, and an answered card
     leaves the open ones at once.
   - *At,* the card a Home row asked for, until it is answered or marked
@@ -95,9 +96,16 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     or the reply's; after that its line shows no "Undo". A refused answer
     puts the card back with the refusal's words on it, as does an answer
     the engine did not keep. A tab closed inside the 5 seconds sends
-    nothing and the question stays open. Accept, Reject, Release, Leave
-    held, Take and Hand back send at once, with no Undo, and leave no
-    answered line.
+    nothing and the question stays open. A finding's "Backlog" is held
+    the same way, in the same list and deadline (`home-findings.md`, 1,
+    *A finding's own card*): its card leaves the open ones at once, with
+    the toast "Answered: Backlog" and its "Undo", and its answered line
+    is the finding's title, as text, then "Backlog". Undo restores the
+    card and sends nothing. At 5 seconds its `TriageFinding` goes, and a
+    refusal, or an outcome the card can't confirm, puts the card back as
+    a finding's send does. Accept, Reject, Release, Leave held, Take and
+    Hand back send at once, as do a finding's Hand on, Route to a goal
+    and Drop with reason, with no Undo and no answered line.
   - *A press stays under the finger.* When the inbox's document changes,
     a card still in it keeps the page it shows until its new read answers,
     and keeps it if that read fails. At a filtered address the cards stay
@@ -109,7 +117,8 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     answers already held) moves nothing and says so, in the toast "That
     answer wasn't sent. Press it again.": an answer never goes unsent with
     nothing shown.
-  - *The toast,* one at a time, 4.5 seconds, with one optional act; drawn
+  - *The toast,* one at a time, 4.5 seconds (5 for Backlog, until the
+    send), with one optional act; drawn
     with the status role at the end of the frame, in a region named "Notices"
     (skein's `ui/README.md`, 12: a page's child is a landmark) that has
     no look of its own, in the mock's `.toast`:

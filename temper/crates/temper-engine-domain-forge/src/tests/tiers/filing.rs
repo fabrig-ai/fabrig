@@ -305,18 +305,42 @@ fn flakes_are_counted_once_per_open_holder_and_the_rest_filed_not_red() {
     assert!(out.iter().any(|request| matches!(request, Request::Save { record: Stored::Finding(row), .. } if row.number == open.number && row.seen == Some(2))));
 }
 
-#[test]
-fn a_run_that_only_flakes_files_without_log_reads() {
+fn passed_rerun() -> (Domain, Vec<VerdictFiling>) {
     let mut d = one();
     d.tiers.get_mut(&(REPO, TIER.into())).unwrap().result.as_mut().unwrap().failures = Some(failures(&[]));
     d.tiers.get_mut(&(REPO, TIER.into())).unwrap().result.as_mut().unwrap().passed = true;
     let out = settled_step(&mut d, RELEASE, false);
     assert!(d.tier_ops.reads.is_empty());
-    let calls = calls(&out);
+    (d, calls(&out))
+}
+
+#[test]
+fn a_run_that_only_flakes_files_without_log_reads() {
+    let (_, calls) = passed_rerun();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].kind, FindingKind::Flake);
     assert_eq!(calls[0].title.as_ref(), b"2 tests flaked in browser run 1");
     assert_eq!(calls[0].signature, signature(&[A, B], false));
+}
+
+#[test]
+fn a_filed_tier_flake_names_its_tier_after_removal_at_restart() {
+    let (mut d, calls) = passed_rerun();
+    let [filing] = calls.as_slice() else { panic!("one flake filing") };
+    let write = d.prepare_verdict_filing(&LIMITS, env().wall, Filer::Task(TIER_TASK), filing).unwrap();
+    let row = write.row.clone();
+    d.commit_finding(&LIMITS, write, &mut Queue::uncapped());
+    let holder = Holder::Role(0);
+    assert_eq!(d.finding_row(&row, holder).no_longer_run, None);
+
+    let mut restarted = domain();
+    for record in [Stored::Repository(adopted()), Stored::Tier(super::row(&d).clone()), Stored::Finding(row.clone())] {
+        outputs(&mut restarted, Event::Restore { record });
+    }
+    outputs(&mut restarted, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    let kept = restarted.finding(row.project, row.number).expect("kept tier flake");
+    assert_eq!(kept, &row);
+    assert_eq!(restarted.finding_row(kept, holder).no_longer_run.as_deref(), Some(TIER));
 }
 
 #[test]
