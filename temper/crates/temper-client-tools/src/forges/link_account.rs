@@ -239,7 +239,9 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
 fn refusal(why: w::LinkRefusal) -> (&'static [u8], &'static [u8]) {
     match why {
         w::LinkRefusal::NotAPerson => (b"not_a_person", b"not a person"),
-        w::LinkRefusal::NotOffered => (b"not_offered", b"not offered"),
+        w::LinkRefusal::NotOffered => {
+            (b"not_offered", b"not offered on this forge yet: a person links their own account on a connected Forgejo")
+        }
         w::LinkRefusal::InvalidClient => {
             (b"invalid_client", b"client ID must be 1 to 255 printable ASCII bytes without spaces")
         }

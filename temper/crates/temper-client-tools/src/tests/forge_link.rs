@@ -83,7 +83,12 @@ fn the_link_tools_print_each_refusal_and_exit_two() {
             "no such forge",
         ),
         (START, refused(w::LinkRefusal::NotAPerson), "not_a_person", "not a person"),
-        (START, refused(w::LinkRefusal::NotOffered), "not_offered", "not offered"),
+        (
+            START,
+            refused(w::LinkRefusal::NotOffered),
+            "not_offered",
+            "not offered on this forge yet: a person links their own account on a connected Forgejo",
+        ),
         (
             KEEP,
             refused(w::LinkRefusal::InvalidClient),
