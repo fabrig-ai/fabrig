@@ -6,3 +6,6 @@
   notices: a successful read carries its typed call alone
   (`temper-engine-smith`'s settings read). Format 1 has no moves, so no
   notices arise.
+- **Not yet:** 7: the frozen fixtures still lie under
+  `temper/docs/examples/formats/`, which the history check names,
+  and their readers reach them by path. [in flight: change 25201]
