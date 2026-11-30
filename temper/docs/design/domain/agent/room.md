@@ -6,7 +6,8 @@ in rendered bytes (1), and the charter allowance the engine fits a charter
 to, in decoded ownership and in encoded bytes (2). This document says how
 the engine fits a brief to what the rest leaves, what a refusal names when
 the rest alone doesn't fit (3), and how a charter is checked before a run
-meets it (4). The tools themselves are `tools.md`'s; this is written from
+meets it, by one measure the start, the settings' entrances and the
+check of a project's words share (4). The tools themselves are `tools.md`'s; this is written from
 `../../draft/archive/tools-by-role.md`, 6.
 
 ## 1. The host part's budget
@@ -151,10 +152,26 @@ the refusal says what didn't fit, never a bare "assignment cannot encode".
 ### 4.1 The entrances
 
 At start, and at temper's three entrances of a change of settings that
-touches a charter (the engine's `ChangeSettings` and `ProposeSettings`
-routes and a run's `propose_settings`), temper checks each charter it is
-given twice: its rendered room (4.2) and its fixed part (4.3).
+touches a charter, a model or the limits (the engine's `ChangeSettings`
+and `ProposeSettings` routes and a run's `propose_settings`), temper
+checks each charter it is given, or that the change would move, twice:
+its rendered room (4.2) and its fixed part (4.3). The start, the
+entrances and the check of a project's words (4.6) judge by one measure:
+the same wakes, the same costs, the charter as its runs carry it.
 
+- **As its runs carry it:** a charter is judged with its models
+  resolved as jig resolves a run's (jig's
+  `domain/engine/settings-catalogue.md`, 1, *A charter's models are
+  names, resolved*): its named choices, withdrawn ones dropped, and with
+  `rest` every other eligible model within `settings.alternatives` and
+  `run_bytes`, over the catalogue and limits it will meet: at the start
+  the configured ones, then the restored ones; at an entrance those the
+  change would make, the change's own items over the current settings.
+  So a change of a model or of the limits alone is judged too, on each
+  charter whose resolution it moves, and a refusal for it names the
+  item, as a charter item's does (below). Judging the charter as set
+  priced fewer models than a run carries, which is how an engine's
+  start admitted a charter the check of a project's words refused.
 - **Overlays.** An item setting an overlay is judged on the charter it
   makes over the charter's current default (jig's
   `domain/engine/overlays.md`, 1).
@@ -212,7 +229,7 @@ allowance (2), in decoded ownership or in encoded bytes: the comparison
   reads them. A charter with no parts reads the same on every wake.
 - **What it counts,** on that wake, beside those instructions:
   - its main model's name and effort, and each alternative model's name,
-    effort and fixed cost;
+    effort and fixed cost, the models resolved (4.1);
   - the declarations it is offered: the tools declared whatever its
     families, and those of each family its `tools` names, at the widest
     authority (`tools.md`); an asking charter's own tools and, where it
@@ -351,6 +368,40 @@ pub struct HostPart {
   families`. The refusal (`temper-engine-domain`'s `room::Unfit`) carries
   the floor's figure beside the allowance, zero where the allowance itself
   was passed, and its words follow from which was.
+
+### 4.6 The room a project's words get
+
+The deployment's charters the root gives the forge
+(`../../protocol/temper-dir.md`, 8.1) carry, for each named charter, the
+room it leaves a project's charter run by its settings, by this
+section's measure, so that a project's file that passes is a charter
+every run of it can carry:
+
+- **The charter as its runs carry it:** the newest charter by that name,
+  resolved (4.1), with its overlay's words in place of its own, since a
+  bound run reads the project's words, then the overlay's
+  (jig's `domain/engine/project-charters.md`, 5).
+- **On each wake 4.3 judges,** the most bytes the project's words on that
+  wake may take: its instructions and each of its parts whose `on`
+  meets the wake, joined as jig joins them, a blank line before each part
+  and between its instructions and the overlay's. The room is what keeps
+  that charter's fixed part on the wake within its allowance and its
+  floor (4.3), in owned and in encoded bytes, and, where the rendered
+  check runs, its host part's 2,048 bytes for the brief (4.2): the
+  smallest of the three, beside the measure that sets it, owned before
+  encoded before rendered among equals. A word's byte counts one in each
+  measure; what an encoding adds as the words grow is reserved at its
+  largest, so a file within the room is within the fit.
+- **Whole,** jig's bounds on a bound charter (jig's
+  `domain/engine/project-charters.md`, 6), which count every part
+  whatever wakes select it: the most bytes all the project's words may
+  take, each part priced as jig prices one, within `core.run_bytes`,
+  and the most parts, within `tasks.charter_parts`, the overlay's
+  counted.
+- **None where nothing fits:** a wake on which the charter with no
+  project words already fails has no room, and the whole none where the
+  overlay alone passes jig's bounds; a file run by that charter then
+  fails whatever it holds.
 
 ## 5. Open questions
 

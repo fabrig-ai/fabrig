@@ -1,6 +1,6 @@
 # A repository's `.temper/`
 
-Provisional, 2026-11-28, revised 2026-11-29, from `../draft/ways-temper-dir.md`, sections 1,
+Provisional, 2026-11-28, revised 2026-11-30, from `../draft/ways-temper-dir.md`, sections 1,
 6 and 8 (`../draft/ways.execution.md`, W2), and `../draft/one-door.md`,
 7 (`../draft/one-door.execution.md`, C1). What temper reads of a
 repository's `.temper/` and the one judgement it makes of it: its
@@ -230,9 +230,16 @@ this judgement's, at its line. Missing, it is silent.
   which this deployment's settings don't offer``, or, with no
   `settings`, ``.temper/charters/careful.md: no `settings`, and this
   deployment offers no charter `careful` ``; then its words within the
-  room that charter leaves them: ``.temper/charters/implementer.md: its
-  words take 70,112 bytes and 3 parts; charter `implementer` leaves
-  them 52,000 bytes and 8 parts``. Past the files, the charters' count
+  room that charter leaves them (`../domain/agent/room.md`, 4.6): whole,
+  within jig's bounds, ``.temper/charters/implementer.md: its words take
+  70,112 bytes and 3 parts on every wake, as jig counts a run's; charter
+  `implementer` leaves them 52,000 bytes and 8 parts``; then on each wake
+  that section judges, in its order, the instructions and the parts
+  whose `on` meets the wake, ``.temper/charters/goal.md: on a first wake
+  its words take 27,578 bytes owned; charter `goal` leaves them
+  25,081``, the wake spelt as a refusal of `room.md`, 4.5 spells it and
+  the measure the one that sets the room. A file has one such fault,
+  the first that fails, the whole before the wakes. Past the files, the charters' count
   within the deployment's: ``.temper/charters/: 40 charters; this
   deployment's tasks hold at most 32``.
 - **Its order** is the reader's: entries before files; paths in byte
@@ -252,14 +259,16 @@ this judgement's, at its line. Missing, it is silent.
 
 - **What they are:** for each charter the newest settings offer that has
   a name (`jig/docs/design/domain/engine/settings.md`, 1, *Names*), its
-  name and the room it leaves a project's words: the most bytes and the
-  most parts a project's charter run by its settings may hold, so that
-  the charter jig composes (`jig/docs/design/domain/engine/project-charters.md`,
-  5) passes jig's bounds, `core.run_bytes` and `tasks.charter_parts`,
-  and the room temper gives a received charter
-  (`../domain/agent/room.md`, 4), once that charter's own fields and its
-  overlay's words are counted; the words counted as jig counts a
-  charter's, its instructions and each part with what joins it. Beside
+  name and the room it leaves a project's words, by the one measure the
+  engine's start and the settings' entrances judge a charter by
+  (`../domain/agent/room.md`, 4.6): whole, the most bytes and parts a
+  project's charter run by its settings may hold so that the charter
+  jig composes (`jig/docs/design/domain/engine/project-charters.md`, 5)
+  passes jig's bounds, `core.run_bytes` and `tasks.charter_parts`, the
+  words counted as jig counts a charter's, its instructions and each
+  part with what joins it; and on each wake that section judges, the
+  most bytes its words on that wake may take, with the measure that sets
+  it; none where nothing fits. Beside
   them, `tasks.charters`, the most charters a project may keep, and the
   floor's reviewer as a work's path takes it (its name, words and parts),
   so that a nested path (`way-file.md`, 9) is counted against the tree's
@@ -268,10 +277,31 @@ this judgement's, at its line. Missing, it is silent.
   start, before the forge's first read, and in each decision that makes a
   settings revision. The forge keeps the last in memory, never in the
   store, and judges every tree against it.
-- **A settings change after a revision** judges nothing again: the
-  revision stands, and the binding refuses what no longer fits
-  (`jig/docs/design/domain/engine/project-charters.md`, 6) until the next
-  read.
+- **A settings change is judged against every project's `.temper/`:** at
+  the entrances that judge a charter's room (`../domain/agent/room.md`,
+  4.1), a change that would move the deployment's charters is judged
+  against each project's current repository revision
+  (`../domain/forge/temper-dir.md`, 3) that holds temper's method: its
+  files judged as section 8 judges a tree, against the deployment's
+  charters now and against those the change would make, its listing the
+  revision's files, each a regular file, with no `hooks/`, its home the
+  project's. Where the revision judges with no fault now and would fault
+  then, the change is refused as a charter left too little room is
+  (`../domain/agent/room.md`, 4.1), naming the first of its items that
+  touches a charter, a model or the limits, its words ``project NAME's
+  .temper/ at COMMIT would fail: PATH:LINE: WHY``, NAME the project's
+  name, COMMIT the revision's at 12 hexadecimal digits and the fault the
+  first the judgement gives; the first such project in number order is
+  named. So a revision that passed passes still, and the binding
+  (`jig/docs/design/domain/engine/project-charters.md`, 6) refuses
+  nothing a read admitted.
+- **What isn't judged again:** a proposal's acceptance, as for a
+  charter's room (`../domain/agent/room.md`, 4.1). A revision a landing
+  moved between a proposal and its acceptance is judged at the next
+  read and at the next check before landing, against the charters then,
+  where a fault the base has is held for a person and repairs no change
+  (`../domain/forge/temper-dir.md`, 4); and an engine's start, whose
+  defaults may move, reads each home again (there, 2).
 
 ## 9. Testing
 
@@ -282,7 +312,13 @@ Focused, with fuzzy where it says, in the judgement's crate.
 - **A charter's file:** front matter with `format` and `settings` in
   either order, and with neither; parts with one and several reasons;
   instructions alone; and the writer's text of any instructions and
-  parts reading back to them, fuzzy too.
+  parts reading back to them, fuzzy too. Its room: parts on reasons no
+  wake joins judged apart and parts a wake joins summed, each wake and
+  the whole at exactly its room and a byte past it, each refusal naming
+  its wake, measure and figures.
+- **A settings change** refused for a project whose current revision it
+  would fail, naming the project and the file, and admitted where the
+  revision faults already or the change moves no charter's room.
 - **The fixtures** of 7 read with no fault.
 - **Order and bound:** a tree with more than 16 faults names the first
   16, in order, and the count past them.
