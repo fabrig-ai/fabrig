@@ -227,7 +227,7 @@ fn route(core: &mut Core, request: Request, events: &mut Queue<Event>, out: &mut
             | Held::Cancel { .. }
             | Held::Refuse { .. }
             | Held::TurnBusy { .. }
-            | Held::StopRun { .. } => hosts::held(&mut core.hosting.port, held, out),
+            | Held::StopRun { .. } => hosts::held(&mut core.hosting.port, *held, out),
         },
         Request::Now(now) => match *now {
             Now::Party(value) => out.push(Out::Now(Peer::Party(value))),
@@ -240,7 +240,7 @@ fn route(core: &mut Core, request: Request, events: &mut Queue<Event>, out: &mut
                 out.push(Out::Now(Peer::Hosting(value)));
             }
             Now::Host(HostWork::CallBusy { to }) => hosts::calls::answered(core, to, None, out),
-            Now::Host(_) | Now::PartBusy { .. } => hosts::now(&mut core.hosting.port, now, events, out),
+            Now::Host(_) | Now::PartBusy { .. } => hosts::now(&mut core.hosting.port, *now, events, out),
         },
     }
 }

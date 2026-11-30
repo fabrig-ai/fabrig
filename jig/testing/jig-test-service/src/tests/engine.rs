@@ -1087,7 +1087,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
         unreachable!("fixture creates one task")
     };
     batch[0].flags.conversation = false;
-    driven.party(core::Event::Act {
+    driven.party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act {
             by: jig_domain_contract::ops::Actor::Party {
                 reply: skein_lib::ReplyTo::new(skein_lib::Token::new(PASS_CHAT)),

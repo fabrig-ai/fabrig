@@ -9,15 +9,14 @@ use crate::{
     },
     host_work::HostWork,
 };
-use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
 use skein_lib::{Queue, Token};
 
 /// Translate host outputs and hold each fleet callback until release.
-pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue<Out>) {
+pub(in crate::engine) fn held(link: &mut Link, value: Held, out: &mut Queue<Out>) {
     // Held notices can outlive their link; the protocol drops them for a closed link.
-    let (channel, down) = match *value {
+    let (channel, down) = match value {
         Held::ReadUsage { channel, read, source } => (channel, Down::Link(wire::LinkDown::ReadUsage { read, source })),
         Held::ReadList { channel, read, endpoint, grant } => {
             (channel, Down::Link(wire::LinkDown::ReadList { read, endpoint, grant }))
@@ -104,8 +103,8 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
     out.push(Out::Held(Peer::Host(Channel(channel), down)));
 }
 
-pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
-    match *value {
+pub(in crate::engine) fn now(link: &mut Link, value: Now, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
+    match value {
         Now::Host(pending_work) => work(link, pending_work, out),
         Now::Account(_) => unreachable!("accounts use the accounts port"),
         Now::PartBusy { key } => pending.push(Event::Fleet(fleet::Event::PartBusy {
