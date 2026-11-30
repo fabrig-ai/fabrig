@@ -11,13 +11,14 @@ use temper_protocol_temper_dir::CI_TOML;
 
 const STAMP: u64 = 7;
 const TIP: api::Commit = [0xab; 32];
+pub(crate) const CHECKS: ChecksRevision = ChecksRevision { number: STAMP, commit: TIP };
 const ONE_GATE: Limits = Limits { gates: 1, ..LIMITS };
 const STOCK: &[u8] = b"stock";
 const ALPHA: &[u8] = b"alpha";
 const BETA: &[u8] = b"beta";
 const BROWSER: &[u8] = b"browser";
 const TIER: &str = "[[tiers]]\nname = 'browser'\nworkflow = 'tier.yml'\nartifact = 'report'\nformat = 'lines'\n";
-pub(super) const EMPTY_CI: &[u8] = b"format = 1\n";
+pub(crate) const EMPTY_CI: &[u8] = b"format = 1\n";
 
 pub(super) fn setting(kind: u32, value: Value) -> Stored {
     Stored::Setting(SettingRow {
@@ -26,7 +27,7 @@ pub(super) fn setting(kind: u32, value: Value) -> Stored {
     })
 }
 
-pub(super) fn stored_gates(tiers: Box<[Tier]>) -> Stored {
+pub(crate) fn stored_gates(tiers: Box<[Tier]>) -> Stored {
     setting(
         5,
         Value::Gates(ProjectGates {
@@ -46,7 +47,7 @@ pub(super) fn stored_gates(tiers: Box<[Tier]>) -> Stored {
     )
 }
 
-pub(super) fn revision(file: Option<&[u8]>) -> Stored {
+pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
     Stored::RepositoryRevision(RepositoryRevision {
         repository: REPO,
         project: PROJECT,
@@ -103,7 +104,7 @@ fn start_takes_only_the_files_checks_in_order() {
     assert_eq!(member.gates.len(), [ALPHA, BETA].len());
     let configured = crate::tiers::configured_all(&d, REPO);
     assert_eq!(configured.iter().map(|tier| tier.name.as_ref()).collect::<Vec<_>>(), [BROWSER]);
-    assert_eq!(d.checks_revision(REPO), Some(ChecksRevision { number: STAMP, commit: TIP }));
+    assert_eq!(d.checks_revision(REPO), Some(CHECKS));
 }
 
 #[test]
@@ -150,7 +151,7 @@ fn a_saved_read_waits_for_the_next_start() {
         env(),
     );
     let records = || vec![Stored::Repository(adopted_row(REPO, false)), stored_gates(Box::new([]))];
-    w.restart_rows(records());
+    w.restart_rows(&records());
     w.settle();
     let saved = w.saved_repositories.last().expect("read saved").clone();
     assert_eq!(saved.ci(), Some(GATE_A.as_bytes()));
@@ -159,7 +160,7 @@ fn a_saved_read_waits_for_the_next_start() {
     let expected = ChecksRevision { number: saved.number, commit: saved.commit.expect("a last good commit") };
     let mut rows = records();
     rows.push(Stored::RepositoryRevision(saved));
-    w.restart_rows(rows);
+    w.restart_rows(&rows);
     assert_eq!(gates(&w.d), [ALPHA]);
     assert_eq!(w.d.checks_revision(REPO), Some(expected));
 }

@@ -5431,8 +5431,26 @@ pub fn landing_flake_rerun_to_domain(record: crate::v25::LandingFlakeRerun) -> t
     }
 }
 
+#[must_use]
+pub fn checks_revision_to_record(value: &temper_engine_domain_forge_vocabulary::ChecksRevision) -> crate::v25::ChecksRevision {
+    let temper_engine_domain_forge_vocabulary::ChecksRevision { number: field_000000, commit: field_000001 } = value;
+    crate::v25::ChecksRevision {
+        number: *field_000000,
+        commit: *field_000001
+    }
+}
+
+#[must_use]
+pub fn checks_revision_to_domain(record: crate::v25::ChecksRevision) -> temper_engine_domain_forge_vocabulary::ChecksRevision {
+    let crate::v25::ChecksRevision { number: field_000000, commit: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::ChecksRevision {
+        number: field_000000,
+        commit: field_000001
+    }
+}
+
 pub fn landing_follow_to_record(value: &temper_engine_domain_forge_vocabulary::LandingFollow) -> Result<crate::v25::LandingFollow, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::LandingFollow { entry: field_000000, dispatch: field_000001, start: field_000002, since: field_000003, wall: field_000004, try_number: field_000005, failed: field_000006, reruns: field_000007 } = value;
+    let temper_engine_domain_forge_vocabulary::LandingFollow { entry: field_000000, dispatch: field_000001, start: field_000002, since: field_000003, wall: field_000004, try_number: field_000005, failed: field_000006, reruns: field_000007, checks: field_000008 } = value;
     Ok(crate::v25::LandingFollow {
         entry: landing_entry_to_record(field_000000),
         dispatch: match field_000001 {
@@ -5474,13 +5492,20 @@ pub fn landing_follow_to_record(value: &temper_engine_domain_forge_vocabulary::L
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        checks: match field_000008 {
+            Some(item) => {
+                let converted = checks_revision_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[must_use]
 pub fn landing_follow_to_domain(record: crate::v25::LandingFollow) -> temper_engine_domain_forge_vocabulary::LandingFollow {
-    let crate::v25::LandingFollow { entry: field_000000, dispatch: field_000001, start: field_000002, since: field_000003, wall: field_000004, try_number: field_000005, failed: field_000006, reruns: field_000007 } = record;
+    let crate::v25::LandingFollow { entry: field_000000, dispatch: field_000001, start: field_000002, since: field_000003, wall: field_000004, try_number: field_000005, failed: field_000006, reruns: field_000007, checks: field_000008 } = record;
     temper_engine_domain_forge_vocabulary::LandingFollow {
         entry: landing_entry_to_domain(field_000000),
         dispatch: match field_000001 {
@@ -5522,6 +5547,13 @@ pub fn landing_follow_to_domain(record: crate::v25::LandingFollow) -> temper_eng
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        checks: match field_000008 {
+            Some(item) => {
+                let converted = checks_revision_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
     }
 }

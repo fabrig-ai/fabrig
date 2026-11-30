@@ -1866,6 +1866,7 @@ pub struct LandingFollow {
     pub try_number: u16,
     pub failed: bool,
     pub reruns: Box<[skein_forge::api::JobAttempt]>,
+    pub checks: Option<ChecksRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingDispatch {
@@ -2192,13 +2193,7 @@ pub struct DotTemperRefusal {
     pub words: Box<[u8]>,
 }
 
-/// The repository's own revision whose file supplied this start's gates and tiers
-/// (temper/docs/design/domain/landing-settings.md, 1.4).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct ChecksRevision {
-    pub number: u64,
-    pub commit: skein_forge::api::Commit,
-}
+pub use temper_engine_domain_forge_tiers::ChecksRevision;
 
 /// A writable repository's own revision (temper/docs/design/domain/forge/temper-dir.md, 3.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -4095,6 +4090,7 @@ pub struct LoggedLanding {
     pub at: skein_lib::Wall,
     pub changes: Box<[LoggedChange]>,
     pub tiers: Box<[LoggedTier]>,
+    pub checks: Option<ChecksRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedTier {

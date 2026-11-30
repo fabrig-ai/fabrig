@@ -27,6 +27,13 @@ fn signature_test_ids_fit_the_store_ceiling() {
 }
 
 #[test]
+fn a_tier_run_round_trips_with_or_without_checks() {
+    for checks in [None, Some(fixtures::CHECKS)] {
+        round_trip(fixtures::tier_with_checks(checks), 28);
+    }
+}
+
+#[test]
 fn the_last_judged_run_number_round_trips_including_earlier_absence() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     for number in [None, Some(0), Some(u64::MAX)] {

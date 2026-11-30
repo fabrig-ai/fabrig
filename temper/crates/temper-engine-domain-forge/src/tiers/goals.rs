@@ -168,7 +168,7 @@ pub(super) fn start_due(
                 // Goal runs never reuse content receipts; their immutable tip identifies the dispatch.
                 let next = p::start(&row.record, tip, tip, Box::new([]), None, &settings);
                 let p::Next::Dispatch(run) = next else { unreachable!("a goal run takes no receipt") };
-                row.record.run = Some(run);
+                row.record.run = Some(p::Run { checks: d.checks_revision(repository), ..run });
                 row.goal = Some(goal);
                 row.requested = false;
                 row.cancelled = false;

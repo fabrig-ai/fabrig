@@ -2288,14 +2288,14 @@ fn a_landing_runs_execution_clock_round_trips() {
     assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
 }
 
-#[test]
-fn a_landing_follow_round_trips_without_an_outbox_entry() {
+pub(super) fn landing_follow(checks: Option<forge::ChecksRevision>) -> forge::Stored {
     use skein_lib::{Time, Wall};
     let forge::Stored::Landing(mut row) = landing_with_clock(None) else { unreachable!() };
     let mut entry = *row.entries.first().expect("fixture run");
     entry.operation = forge::Operation::Rerun;
     row.entries = Box::new([]);
     row.keep_follows(Box::new([forge::LandingFollow {
+        checks,
         entry,
         dispatch: Some(forge::LandingDispatch {
             workflow: b"gate.yml".as_slice().into(),
@@ -2312,9 +2312,16 @@ fn a_landing_follow_round_trips_without_an_outbox_entry() {
         failed: false,
         reruns: Box::new([skein_forge::api::JobAttempt { head: [5; 32], run: 23, job: 29, attempt: 1 }]),
     }]));
-    let stored = forge::Stored::Landing(row);
+    forge::Stored::Landing(row)
+}
+
+#[test]
+fn a_landing_follow_round_trips_with_or_without_checks() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
-    assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    for checks in [None, Some(fixtures::CHECKS)] {
+        let stored = landing_follow(checks);
+        assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    }
 }
 
 #[test]
@@ -3201,6 +3208,7 @@ fn landing_log(landings: u32, members: u32, branch_bytes: u32) -> forge::Stored 
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: vec![
             forge::LoggedLanding {
+                checks: None,
                 tiers: Box::new([]),
                 commit: [7; 32],
                 branch: vec![b'x'; usize::try_from(branch_bytes).unwrap()].into(),
@@ -3228,11 +3236,27 @@ fn landing_log(landings: u32, members: u32, branch_bytes: u32) -> forge::Stored 
     })
 }
 
+pub(super) fn logged_landing(checks: Option<forge::ChecksRevision>) -> forge::Stored {
+    let mut row = landing_log(1, 1, 1);
+    let forge::Stored::LandingLog(log) = &mut row else { unreachable!() };
+    log.landings[0].checks = checks;
+    row
+}
+
+#[test]
+fn a_logged_landing_round_trips_with_or_without_checks() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    for checks in [None, Some(fixtures::CHECKS)] {
+        let stored = logged_landing(checks);
+        assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    }
+}
+
 #[test]
 fn landing_logs_round_trip_and_refuse_each_configured_bound() {
     assert_eq!(v25::CEILINGS.logged_red_tests, forge::LOGGED_TESTS);
     let limits = fixtures::LIMITS;
-    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_149);
+    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_165);
     let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
     for extra in [0, 1] {
         for row in [

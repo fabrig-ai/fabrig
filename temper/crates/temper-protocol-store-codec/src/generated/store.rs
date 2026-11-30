@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x31, 0x93, 0xd5, 0xf6, 0x1f, 0x55, 0x08, 0x28, 0xe0, 0xf0, 0x63, 0x0b, 0xa5, 0x05, 0xcc, 0xcc, 0x75, 0x61, 0xb9,
-    0x5c, 0xd2, 0x48, 0x6e, 0x54, 0x90, 0x5a, 0x59, 0xb0, 0x9a, 0xdc, 0xfc, 0x60,
+    0xb9, 0x3c, 0x45, 0x9c, 0x71, 0x7a, 0x6f, 0xc0, 0xe1, 0xb2, 0x32, 0xe7, 0xb4, 0x98, 0x11, 0x0d, 0x93, 0xd6, 0x64,
+    0xa3, 0xd8, 0xdf, 0x2e, 0x98, 0xc1, 0xf3, 0x4e, 0x0f, 0xcc, 0x99, 0x85, 0x5e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3928,6 +3928,9 @@ pub mod paths {
     pub const LANDING_FLAKE_RERUN_REDISPATCH: Path = Path::new("LandingFlakeRerun.redispatch");
     pub const LANDING_FLAKE_RERUN_ENDED: Path = Path::new("LandingFlakeRerun.ended");
     pub const LANDING_FLAKE_RERUN_TAIL: Path = Path::new("LandingFlakeRerun (tail)");
+    pub const CHECKS_REVISION_NUMBER: Path = Path::new("ChecksRevision.number");
+    pub const CHECKS_REVISION_COMMIT: Path = Path::new("ChecksRevision.commit");
+    pub const CHECKS_REVISION_TAIL: Path = Path::new("ChecksRevision (tail)");
     pub const LANDING_FOLLOW_ENTRY: Path = Path::new("LandingFollow.entry");
     pub const LANDING_FOLLOW_DISPATCH: Path = Path::new("LandingFollow.dispatch");
     pub const LANDING_FOLLOW_START: Path = Path::new("LandingFollow.start");
@@ -3936,6 +3939,7 @@ pub mod paths {
     pub const LANDING_FOLLOW_TRY_NUMBER: Path = Path::new("LandingFollow.try_number");
     pub const LANDING_FOLLOW_FAILED: Path = Path::new("LandingFollow.failed");
     pub const LANDING_FOLLOW_RERUNS: Path = Path::new("LandingFollow.reruns");
+    pub const LANDING_FOLLOW_CHECKS: Path = Path::new("LandingFollow.checks");
     pub const LANDING_FOLLOW_TAIL: Path = Path::new("LandingFollow (tail)");
     pub const LANDING_FOLLOWS_ITEMS: Path = Path::new("LandingFollows.items");
     pub const LANDING_FOLLOWS_TAIL: Path = Path::new("LandingFollows (tail)");
@@ -4012,6 +4016,7 @@ pub mod paths {
     pub const TIER_RUN_LANDINGS: Path = Path::new("TierRun.landings");
     pub const TIER_RUN_PART: Path = Path::new("TierRun.part");
     pub const TIER_RUN_FAULTS: Path = Path::new("TierRun.faults");
+    pub const TIER_RUN_CHECKS: Path = Path::new("TierRun.checks");
     pub const TIER_RUN_TAIL: Path = Path::new("TierRun (tail)");
     pub const TIER_RECORD_SEQUENCE: Path = Path::new("TierRecord.sequence");
     pub const TIER_RECORD_JUDGED: Path = Path::new("TierRecord.judged");
@@ -4368,6 +4373,7 @@ pub mod paths {
     pub const LOGGED_LANDING_AT: Path = Path::new("LoggedLanding.at");
     pub const LOGGED_LANDING_CHANGES: Path = Path::new("LoggedLanding.changes");
     pub const LOGGED_LANDING_TIERS: Path = Path::new("LoggedLanding.tiers");
+    pub const LOGGED_LANDING_CHECKS: Path = Path::new("LoggedLanding.checks");
     pub const LOGGED_LANDING_TAIL: Path = Path::new("LoggedLanding (tail)");
     pub const MILESTONE_LANDING_AT: Path = Path::new("MilestoneLanding.at");
     pub const MILESTONE_LANDING_GOAL: Path = Path::new("MilestoneLanding.goal");
@@ -26614,6 +26620,60 @@ impl Record for LandingFlakeRerun {
     }
 }
 
+// Type: ChecksRevision.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChecksRevision {
+    pub number: u64,
+    pub commit: [u8; 32],
+}
+
+// Record: ChecksRevision.
+impl ChecksRevision {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for ChecksRevision {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHECKS_REVISION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChecksRevision")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChecksRevision")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.number, limits, out, paths::CHECKS_REVISION_NUMBER)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::CHECKS_REVISION_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U64, limits, reader, paths::CHECKS_REVISION_NUMBER)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::CHECKS_REVISION_COMMIT)?,
+        })
+    }
+}
+
 // Type: LandingFollow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LandingFollow {
@@ -26625,6 +26685,7 @@ pub struct LandingFollow {
     pub try_number: u16,
     pub failed: bool,
     pub reruns: List<JobAttempt>,
+    pub checks: Option<ChecksRevision>,
 }
 
 // Record: LandingFollow.
@@ -26643,11 +26704,13 @@ impl LandingFollow {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("JobAttempt"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_follow_reruns), item: 11, size: size_of::<JobAttempt>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 8, 9, 10, 12] },
+        skein_codec::bounds::Node::Named("ChecksRevision"),
+        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 8, 9, 10, 12, 14] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 196;
+    pub const ENCODED_AT_ZERO: u64 = 237;
 }
 
 impl Record for LandingFollow {
@@ -26680,6 +26743,7 @@ impl Record for LandingFollow {
         field::write(field::U16, &self.try_number, limits, out, paths::LANDING_FOLLOW_TRY_NUMBER)?;
         field::write(field::Boolean, &self.failed, limits, out, paths::LANDING_FOLLOW_FAILED)?;
         field::write(field::Sequence { limit: limits.landing_follow_reruns.min(CEILINGS.landing_follow_reruns), minimum: 52, item: field::Nested }, &self.reruns, limits, out, paths::LANDING_FOLLOW_RERUNS)?;
+        field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::LANDING_FOLLOW_CHECKS)?;
         Ok(())
     }
 
@@ -26693,6 +26757,7 @@ impl Record for LandingFollow {
             try_number: field::read(field::U16, limits, reader, paths::LANDING_FOLLOW_TRY_NUMBER)?,
             failed: field::read(field::Boolean, limits, reader, paths::LANDING_FOLLOW_FAILED)?,
             reruns: field::read(field::Sequence { limit: limits.landing_follow_reruns.min(CEILINGS.landing_follow_reruns), minimum: 52, item: field::Nested }, limits, reader, paths::LANDING_FOLLOW_RERUNS)?,
+            checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_FOLLOW_CHECKS)?,
         })
     }
 }
@@ -27896,6 +27961,7 @@ pub struct TierRun {
     pub landings: List<TierLanding>,
     pub part: TierPart,
     pub faults: u32,
+    pub checks: Option<ChecksRevision>,
 }
 
 // Record: TierRun.
@@ -27908,11 +27974,13 @@ impl TierRun {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, tier_run_landings), item: 3, size: size_of::<TierLanding>() },
         skein_codec::bounds::Node::Named("TierPart"),
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6] },
+        skein_codec::bounds::Node::Named("ChecksRevision"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 115;
+    pub const ENCODED_AT_ZERO: u64 = 156;
 }
 
 impl Record for TierRun {
@@ -27943,6 +28011,7 @@ impl Record for TierRun {
         field::write(field::Sequence { limit: limits.tier_run_landings.min(CEILINGS.tier_run_landings), minimum: 64, item: field::Nested }, &self.landings, limits, out, paths::TIER_RUN_LANDINGS)?;
         field::write(field::Nested, &self.part, limits, out, paths::TIER_RUN_PART)?;
         field::write(field::U32, &self.faults, limits, out, paths::TIER_RUN_FAULTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::TIER_RUN_CHECKS)?;
         Ok(())
     }
 
@@ -27954,6 +28023,7 @@ impl Record for TierRun {
             landings: field::read(field::Sequence { limit: limits.tier_run_landings.min(CEILINGS.tier_run_landings), minimum: 64, item: field::Nested }, limits, reader, paths::TIER_RUN_LANDINGS)?,
             part: field::read(field::Nested, limits, reader, paths::TIER_RUN_PART)?,
             faults: field::read(field::U32, limits, reader, paths::TIER_RUN_FAULTS)?,
+            checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TIER_RUN_CHECKS)?,
         })
     }
 }
@@ -27986,7 +28056,7 @@ impl TierRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 207;
+    pub const ENCODED_AT_ZERO: u64 = 248;
 }
 
 impl Record for TierRecord {
@@ -33960,6 +34030,7 @@ pub struct LoggedLanding {
     pub at: u64,
     pub changes: List<LoggedChange>,
     pub tiers: List<LoggedTier>,
+    pub checks: Option<ChecksRevision>,
 }
 
 // Record: LoggedLanding.
@@ -33972,11 +34043,13 @@ impl LoggedLanding {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, logged_landing_changes), item: 3, size: size_of::<LoggedChange>() },
         skein_codec::bounds::Node::Named("LoggedTier"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, logged_landing_tiers), item: 5, size: size_of::<LoggedTier>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+        skein_codec::bounds::Node::Named("ChecksRevision"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 52;
+    pub const ENCODED_AT_ZERO: u64 = 93;
 }
 
 impl Record for LoggedLanding {
@@ -34006,6 +34079,7 @@ impl Record for LoggedLanding {
         field::write(field::U64, &self.at, limits, out, paths::LOGGED_LANDING_AT)?;
         field::write(field::Sequence { limit: limits.logged_landing_changes.min(CEILINGS.logged_landing_changes), minimum: 26, item: field::Nested }, &self.changes, limits, out, paths::LOGGED_LANDING_CHANGES)?;
         field::write(field::Sequence { limit: limits.logged_landing_tiers.min(CEILINGS.logged_landing_tiers), minimum: 5, item: field::Nested }, &self.tiers, limits, out, paths::LOGGED_LANDING_TIERS)?;
+        field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::LOGGED_LANDING_CHECKS)?;
         Ok(())
     }
 
@@ -34016,6 +34090,7 @@ impl Record for LoggedLanding {
             at: field::read(field::U64, limits, reader, paths::LOGGED_LANDING_AT)?,
             changes: field::read(field::Sequence { limit: limits.logged_landing_changes.min(CEILINGS.logged_landing_changes), minimum: 26, item: field::Nested }, limits, reader, paths::LOGGED_LANDING_CHANGES)?,
             tiers: field::read(field::Sequence { limit: limits.logged_landing_tiers.min(CEILINGS.logged_landing_tiers), minimum: 5, item: field::Nested }, limits, reader, paths::LOGGED_LANDING_TIERS)?,
+            checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LOGGED_LANDING_CHECKS)?,
         })
     }
 }
@@ -34320,14 +34395,14 @@ impl Record for LandingLog {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.repository, limits, out, paths::LANDING_LOG_REPOSITORY)?;
-        field::write(field::Sequence { limit: limits.landing_log_landings.min(CEILINGS.landing_log_landings), minimum: 52, item: field::Nested }, &self.landings, limits, out, paths::LANDING_LOG_LANDINGS)?;
+        field::write(field::Sequence { limit: limits.landing_log_landings.min(CEILINGS.landing_log_landings), minimum: 53, item: field::Nested }, &self.landings, limits, out, paths::LANDING_LOG_LANDINGS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             repository: field::read(field::Nested, limits, reader, paths::LANDING_LOG_REPOSITORY)?,
-            landings: field::read(field::Sequence { limit: limits.landing_log_landings.min(CEILINGS.landing_log_landings), minimum: 52, item: field::Nested }, limits, reader, paths::LANDING_LOG_LANDINGS)?,
+            landings: field::read(field::Sequence { limit: limits.landing_log_landings.min(CEILINGS.landing_log_landings), minimum: 53, item: field::Nested }, limits, reader, paths::LANDING_LOG_LANDINGS)?,
         })
     }
 }
@@ -45744,7 +45819,7 @@ impl TierRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 766;
+    pub const ENCODED_AT_ZERO: u64 = 807;
 }
 
 impl Record for TierRow {
@@ -48513,6 +48588,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CharterWords", nodes: CharterWords::SHAPE },
     skein_codec::bounds::Declaration { name: "Check", nodes: Check::SHAPE },
     skein_codec::bounds::Declaration { name: "ChecksAnswer", nodes: ChecksAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChecksRevision", nodes: ChecksRevision::SHAPE },
     skein_codec::bounds::Declaration { name: "Ci", nodes: Ci::SHAPE },
     skein_codec::bounds::Declaration { name: "CiRecheck", nodes: CiRecheck::SHAPE },
     skein_codec::bounds::Declaration { name: "CiState", nodes: CiState::SHAPE },

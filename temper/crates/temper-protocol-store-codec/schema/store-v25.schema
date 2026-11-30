@@ -379,7 +379,8 @@ record ReceiptName { name: bytes 32 }
 enum ReceiptCheck { gate: ReceiptName, tier: ReceiptName }
 record ReceiptKey { project: u32 repository: Repository check_name: ReceiptCheck key: fixed 32 }
 record LandingFlakeRerun { key: ReceiptKey run: u64 findings: list 64 u32 pending: list 16 JobAttempt redispatch: bool ended: bool = false }
-record LandingFollow { entry: LandingEntry dispatch: option DispatchWrite start: option u64 since: option u64 wall: option u64 try_number: u16 failed: bool reruns: list 65536 JobAttempt }
+record ChecksRevision { number: u64 commit: fixed 32 }
+record LandingFollow { entry: LandingEntry dispatch: option DispatchWrite start: option u64 since: option u64 wall: option u64 try_number: u16 failed: bool reruns: list 65536 JobAttempt checks: option ChecksRevision = none }
 record LandingFollows { items: bytes 2097152 pieces LandingFollow }
 record LandingRow { read_hold: option bytes 256 = none last_event: option u64 = none turn_since: option u64 = none waiting: option LandingAwaited = none room: option u64 = none job: option HistoryJobRecord landing: LandingState asks: list 64 LandingAskSlot entries: list 65536 LandingEntry flake_reruns: list 65536 LandingFlakeRerun = [] follows: option LandingFollows = none gate_hold: option bytes 512 = none }
 record ReceiptRun { id: u64 number: u64 url: bytes 2048 }
@@ -401,7 +402,7 @@ record TierFinding { failing: Failures flakes: list 1024 FailingTest blamed: lis
 record TierGroup { low: u32 high: u32 tests: list 1024 u16 }
 record TierProbe { landing: u32 low: u32 high: u32 tests: TierSelection waiting: list 1537 TierGroup finding: TierFinding }
 enum TierPart { whole, rerun: TierTests, probe: TierProbe }
-record TierRun { number: u64 tip: fixed 32 key: fixed 32 landings: list 1537 TierLanding part: TierPart faults: u32 }
+record TierRun { number: u64 tip: fixed 32 key: fixed 32 landings: list 1537 TierLanding part: TierPart faults: u32 checks: option ChecksRevision = none }
 record TierRecord { sequence: u64 judged: option TierJudged failing: Failures flakes: list 1024 TierFlake run: option TierRun last_run: option u64 = none }
 record TierPending { commit: fixed 32 key: option fixed 32 }
 record TierBranchEntry { entry: u64 }
@@ -521,7 +522,7 @@ record LoggedMany { more: u32 cut: bool }
 record LoggedRed { run: u64 failing: option u32 tests: list 64 FailingTest = [] many: option LoggedMany }
 enum LoggedVerdict { verifying, cleared: LoggedCleared, red: LoggedRed }
 record LoggedTier { tier: bytes 32 verdict: LoggedVerdict }
-record LoggedLanding { commit: fixed 32 branch: bytes 4096 at: u64 changes: list 64 LoggedChange tiers: list 32 LoggedTier = [] }
+record LoggedLanding { commit: fixed 32 branch: bytes 4096 at: u64 changes: list 64 LoggedChange tiers: list 32 LoggedTier = [] checks: option ChecksRevision = none }
 record MilestoneLanding { at: u64 goal: u64 change: u64 }
 enum MilestoneOutcome { complete, ended, closed }
 record MilestoneEnd { at: u64 outcome: MilestoneOutcome done: u32 failed: u32 closed: u32 spent: u64 }

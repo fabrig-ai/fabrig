@@ -78,6 +78,7 @@ pub(super) fn landing_log() -> (d::Stored, d::Stored) {
     let log = d::LandingLog {
         repository: fixtures::REPO,
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: Wall::from_nanos(123),

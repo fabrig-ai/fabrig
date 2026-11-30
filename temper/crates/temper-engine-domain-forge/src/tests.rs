@@ -22,7 +22,7 @@ mod check_temper_dir;
 #[path = "tests/brief.rs"]
 mod ci_brief;
 mod ci_checks;
-mod ci_start;
+pub(crate) mod ci_start;
 mod close_delegate;
 mod closer;
 mod completed_reads;

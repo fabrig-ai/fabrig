@@ -1578,11 +1578,40 @@ fn a_head_sweep_keeps_a_tiers_live_run_and_retained_probe() {
 }
 
 #[test]
+fn a_tier_run_keeps_its_checks_revision_across_restart() {
+    use super::ci_start::{CHECKS, restore_ci};
+    for (file, expected) in [(Some(RETRY_TIER_FILE), Some(CHECKS)), (None, None)] {
+        let mut d = restoring(None);
+        if let Some(file) = file {
+            restore_ci(&mut d, file, crate::settings::ProjectLanding::default(), Box::new([]));
+        }
+        outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        outputs(&mut d, Event::CatchUp);
+        let out = baseline(&mut d);
+        let saved = out
+            .iter()
+            .rev()
+            .find_map(|request| match request {
+                Request::Save { record: Stored::Tier(row), .. } if row.record.run.is_some() => Some(row.clone()),
+                _ => None,
+            })
+            .expect("saved run");
+        assert_eq!(saved.record.run.as_ref().unwrap().checks, expected);
+        let mut cold = restoring(None);
+        outputs(&mut cold, Event::Restore { record: Stored::Tier(saved) });
+        outputs(&mut cold, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        assert_eq!(row(&cold).record.run.as_ref().unwrap().checks, expected);
+    }
+}
+
+const RETRY_TIER_FILE: &[u8] =
+    b"[[tiers]]\nname = 'browser'\nworkflow = 'tier.yml'\nartifact = 'report'\nformat = 'lines'\ntier_retries = 1\n";
+
+#[test]
 fn a_tier_uses_its_file_retry_limit() {
     use super::ci_start::restore_ci;
-    const FILE: &[u8] = b"[[tiers]]\nname = 'browser'\nworkflow = 'tier.yml'\nartifact = 'report'\nformat = 'lines'\ntier_retries = 1\n";
     let mut d = restoring(None);
-    restore_ci(&mut d, FILE, crate::settings::ProjectLanding::default(), Box::new([]));
+    restore_ci(&mut d, RETRY_TIER_FILE, crate::settings::ProjectLanding::default(), Box::new([]));
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
     let mut d = dispatching_in(d);

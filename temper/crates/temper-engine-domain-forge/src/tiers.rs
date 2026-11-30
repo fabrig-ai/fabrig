@@ -378,7 +378,7 @@ pub(crate) fn start_due(d: &mut Domain, env: &Env<Limits>, repository: Repositor
             row.many = None;
             row.result = d.landing.receipts.get(&receipt_key(d, &row, tip_key)).cloned();
             row.received = row.result.is_some();
-            row.record.run = Some(run);
+            row.record.run = Some(p::Run { checks: d.checks_revision(repository), ..run });
             row.started = Some(env.now);
             row.requested = false;
             row.cancelled = false;
@@ -1191,6 +1191,7 @@ fn cached_part(d: &Domain, row: &mut TierRow) {
         return;
     }
     let run = row.record.run.as_ref().expect("cached run");
+    let checks = run.checks;
     let next = p::start(
         &row.record,
         run.tip,
@@ -1201,7 +1202,7 @@ fn cached_part(d: &Domain, row: &mut TierRow) {
     );
     match next {
         p::Next::Dispatch(run) => {
-            row.record.run = Some(run);
+            row.record.run = Some(p::Run { checks, ..run });
             row.result = None;
             row.received = false;
             row.flight = None;

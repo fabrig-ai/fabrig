@@ -298,7 +298,7 @@ fn follows_changed(old: &[LandingFollow], next: &[LandingFollow]) -> bool {
         return true;
     }
     for (old, next) in old.iter().zip(next) {
-        let LandingFollow { entry, dispatch, start, since, wall, try_number, failed, reruns } = next;
+        let LandingFollow { entry, dispatch, start, since, wall, try_number, failed, reruns, checks } = next;
         if entry_changed(old.entry, *entry)
             || *dispatch != old.dispatch
             || *start != old.start
@@ -307,6 +307,7 @@ fn follows_changed(old: &[LandingFollow], next: &[LandingFollow]) -> bool {
             || *try_number != old.try_number
             || *failed != old.failed
             || *reruns != old.reruns
+            || *checks != old.checks
         {
             return true;
         }

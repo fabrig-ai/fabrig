@@ -2883,7 +2883,7 @@ fn a_landing_uses_its_projects_gate_retry_setting() {
                 flight,
             )
             .expect("flight");
-        let decision = gate_fault_decision(&mut d);
+        let decision = gate_decision(&mut d);
         let expected = if retries == 0 {
             policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 })
         } else {
@@ -2893,10 +2893,15 @@ fn a_landing_uses_its_projects_gate_retry_setting() {
     }
 }
 
-fn gate_fault_decision(d: &mut Domain) -> Option<policy::Decision> {
-    use skein_forge::api::{Answer, Op, Read};
-    offer_clocked_gate(d, &env());
-    for _ in 0..5_u32 {
+fn gate_decision(d: &mut Domain) -> Option<policy::Decision> {
+    use skein_forge::api::{Answer, Op, Read, TreeEntry, TreeEntryKind};
+    let mut out = offer_clocked_gate(d, &env());
+    for _ in 0..10_u32 {
+        for request in &out {
+            if let Request::LandingDecision { decision, .. } = request {
+                return Some(*decision);
+            }
+        }
         let (call, op) = fixtures::next_call(d);
         let answer = match op {
             Op::Read(Read::Branch { branch }) => {
@@ -2905,13 +2910,18 @@ fn gate_fault_decision(d: &mut Domain) -> Option<policy::Decision> {
             Op::Read(Read::Commits { .. }) => Answer::Commits { commits: Box::new([]), more: false },
             Op::Read(Read::Pull { .. }) => Answer::Pull(fixtures::open_pull()),
             Op::Read(Read::Reviews { .. }) => Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
+            Op::Read(Read::Tree { object, .. }) => Answer::Tree {
+                entries: Box::new([TreeEntry {
+                    name: b"src".as_slice().into(),
+                    mode: 0o100_644,
+                    kind: TreeEntryKind::Blob,
+                    object,
+                }]),
+                more: false,
+            },
             Op::Read(_) | Op::Write(_) => panic!("unexpected gather read {op:?}"),
         };
-        for request in fixtures::answer(d, call, Ok(answer)) {
-            if let Request::LandingDecision { decision: choice, .. } = request {
-                return Some(choice);
-            }
-        }
+        out = fixtures::answer_at(d, &env(), call, Ok(answer));
     }
     None
 }
@@ -3936,6 +3946,7 @@ fn reporting_gate(format: temper_engine_domain_forge_tiers::Format) -> (Domain, 
 
 fn saved_dispatch(row: &LandingRow, flight: &crate::runs::Follow, member: u16, try_number: u16) -> LandingFollow {
     LandingFollow {
+        checks: None,
         entry: LandingEntry {
             preparation: Some(row.landing.preparation),
             base: Some(fixtures::BASE),
