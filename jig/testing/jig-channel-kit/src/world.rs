@@ -475,7 +475,7 @@ pub(crate) fn answer_parties(
             PartyOutput::Busy(event) => {
                 engine.scripted_inputs().push(*event);
             }
-            PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
+            PartyOutput::Held(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
         }
     }
     Ok(())

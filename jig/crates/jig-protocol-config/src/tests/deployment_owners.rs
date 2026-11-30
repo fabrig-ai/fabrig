@@ -9,10 +9,11 @@ use super::{
     domain::{core_config, two_projects},
     fixtures::{ENGINE_SMALL, with},
 };
-use jig_domain_core::engine::party;
-use jig_domain_core::{Core, CoreRecord, Event, Record, Request, Write};
+use jig_domain_contract::{Ask, Up, lifecycle};
+use jig_domain_core::engine::{self, Engine, In, Out, Peer, application, party, store};
+use jig_domain_core::{CoreRecord, Record};
 use jig_domain_people as people;
-use skein_lib::{Env, ReplyTo, Time, Token, Wall};
+use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 const PROJECT: u32 = 1;
 const SECOND_PROJECT: u32 = 2;
@@ -20,14 +21,76 @@ const OWNER: u64 = 1;
 const SECOND_PERSON: u64 = 2;
 const ONE_SAVE: usize = 1;
 
-fn saves(core: &mut Core, env: &Env<jig_domain_core::Limits>, event: Event) -> Vec<Record> {
-    let mut out = jig_domain_core::step(core, env, event);
+fn saves(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, input: party::In) -> Vec<Record> {
+    let mut out = Queue::uncapped();
+    engine::step(engine, env, In::Party(input), &mut out);
     let mut records = Vec::new();
     while let Some(request) = out.pop() {
-        if let Request::Write(Write::Save(record)) = request {
+        if let Out::Write(store::Write::Save(record)) = request {
             records.push(record);
         }
     }
+    records
+}
+
+fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Record]) -> Vec<Record> {
+    let mut out = Queue::uncapped();
+    engine::step(engine, env, In::Store(store::In::Opened { pending: false }), &mut out);
+    let mut records = Vec::new();
+    let mut opened = false;
+    for _ in 0_u16..128 {
+        let Some(request) = out.pop() else { break };
+        let input = match request {
+            Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { ranges, after } })) => {
+                assert!(after.is_none(), "fixture pages are complete");
+                let items = ranges
+                    .iter()
+                    .flat_map(|range| {
+                        let mut rows = stored.iter().filter(|row| range.admits(&row.key())).collect::<Vec<_>>();
+                        rows.sort_by_key(|row| row.key());
+                        rows.into_iter().map(|row| store::Item::Record(row.clone()))
+                    })
+                    .collect();
+                In::Store(store::In::Loaded {
+                    load,
+                    result: store::Answer::Rows(store::Rows::Start { items, next: None }),
+                })
+            }
+            Out::Held(Peer::Store(store::Out::Switch)) => In::Store(store::In::Switched),
+            Out::Held(Peer::Resume(resume)) => In::Resume(resume),
+            Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => In::Connector(
+                connector,
+                Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
+            ),
+            Out::Write(store::Write::Save(record)) => {
+                records.push(record);
+                continue;
+            }
+            Out::Now(Peer::Application(application::Out::Start { phase: None })) => {
+                opened = true;
+                continue;
+            }
+            Out::Write(store::Write::Erase(_) | store::Write::Wires)
+            | Out::Now(
+                Peer::Application(
+                    application::Out::Start { phase: Some(_) }
+                    | application::Out::Numbered { .. }
+                    | application::Out::Workers(_)
+                    | application::Out::Providers(_)
+                    | application::Out::Catalogue { .. },
+                )
+                | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
+            )
+            | Out::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)) => {
+                continue;
+            }
+            other @ (Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_)) => {
+                panic!("unexpected first-owner start output: {other:?}")
+            }
+        };
+        engine::step(engine, env, input, &mut out);
+    }
+    assert!(opened && out.is_empty(), "first-owner start opens and drains its outputs");
     records
 }
 
@@ -135,41 +198,18 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
             .map(jig_domain_contract::Connector)
             .map(jig_domain_contract::Declaration::empty)
             .collect();
-        let mut core = Core::new(config, &declarations, &env.limits).expect("real Small core");
-        let mut action = core.start_begin(false, env.wall);
-        if row.restart {
-            for record in &first_saves {
-                restore(&mut core, &env, record);
-            }
-        }
-        let mut records = Vec::new();
-        let mut out = skein_lib::Queue::uncapped();
-        for _ in 0_u16..64 {
-            use jig_domain_core::start::{Action, Phase, SweepInput};
-            action = match action {
-                Action::Step(Phase::Sweep) => core.start_sweep(&env, SweepInput::Finished, &mut out),
-                Action::Step(phase) => core.start_done(&env, phase, &mut out),
-                Action::Commit(token) => core.start_resume(&env, token, &mut out),
-                Action::Idle => break,
-                Action::Refused(why) => panic!("first-owner start refused {why:?}"),
-            };
-            while let Some(request) = out.pop() {
-                if let Request::Write(Write::Save(record)) = request {
-                    records.push(record);
-                }
-            }
-        }
-        assert!(core.start_opened());
+        let mut engine = Engine::new(config, &declarations, &env.limits).expect("real Small engine");
+        let mut records = start(&mut engine, &env, if row.restart { &first_saves } else { &[] });
         if first_saves.is_empty() {
             first_saves.clone_from(&records);
-            first_saves.insert(0, Record::Core(CoreRecord::Deployment(core.counters.next_commit())));
+            first_saves.insert(0, Record::Core(CoreRecord::Deployment(engine.core_mut().counters.next_commit())));
         }
 
         if row.sign_in {
             records.extend(saves(
-                &mut core,
+                &mut engine,
                 &env,
-                Event::Party(party::In::SignIn {
+                party::In::SignIn {
                     until: None,
                     held: None,
                     reply_to: ReplyTo::new(Token::new(1)),
@@ -178,10 +218,10 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
                         login: Box::new([]),
                         name: Box::new([]),
                     },
-                }),
+                },
             ));
             assert_eq!(
-                core.people.identity(SECOND_PERSON).unwrap().key.subject.as_ref(),
+                engine.core().people.identity(SECOND_PERSON).unwrap().key.subject.as_ref(),
                 b"later-person",
                 "{}",
                 row.shows
@@ -189,7 +229,7 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
         }
         for &(person, project, expected) in &row.roles {
             assert_eq!(
-                core.people.role(person, project),
+                engine.core().people.role(person, project),
                 expected,
                 "{}: person {person}, project {project}",
                 row.shows
@@ -219,8 +259,4 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
         }
         assert_eq!(policies, row.deployment_policy, "{}", row.shows);
     }
-}
-
-fn restore(core: &mut Core, env: &Env<jig_domain_core::Limits>, record: &Record) {
-    assert_ne!(core.restore(env, record.clone()), jig_domain_core::Restore::Refused);
 }

@@ -264,7 +264,7 @@ impl Driven {
                     self.reply = Some(reply);
                 }
                 PartyOutput::Busy(event) => self.busy.push(event),
-                PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
+                PartyOutput::Held(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
             }
             self.released = self.released.checked_add(1).expect("released count");
         }

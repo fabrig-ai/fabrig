@@ -134,7 +134,14 @@ fn core_rows(world: &mut World) {
     crate::actions::say(world, 30);
     drain(world);
     let task = world.peers.assignments[0].0;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::connector_up(
+        jig_core_kit::fixtures::CONNECTOR,
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    ));
     drain(world);
     let revision = row(world, task).revisions.hold;
     ask(

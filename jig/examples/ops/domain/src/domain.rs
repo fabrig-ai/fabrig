@@ -275,8 +275,6 @@ impl Domain {
 #[derive(Debug)]
 pub(crate) enum Work {
     Event(Event),
-    #[cfg(test)]
-    CoreForTest(crate::test_support::CoreEvent),
     Engine(In),
     Finish,
     Infrastructure(infrastructure::Event),
@@ -296,8 +294,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }
         }
         Event::Store(Store::Failed { number }) => domain.journal.failed(number),
-        #[cfg(test)]
-        Event::CoreForTest(event) => decide(domain, env, Work::CoreForTest(event)),
         other @ (Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
@@ -328,8 +324,6 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     domain.wrote = false;
     let stopping_finish = match &first {
         Work::Finish => domain.stopping,
-        #[cfg(test)]
-        Work::CoreForTest(_) => false,
         Work::Event(_) | Work::Engine(_) | Work::Infrastructure(_) | Work::Observability(_) => false,
     };
     let mut work = Queue::uncapped();

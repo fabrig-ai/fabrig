@@ -133,12 +133,13 @@ impl Story {
         };
         let mut authority = row.authority;
         authority.budget.spend = 20;
-        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(
-            tasks::Event::Make {
+        self.engine.driver.world.send(jig_test_domain::Event::connector_up(
+            jig_core_kit::fixtures::CONNECTOR,
+            jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
                 reads_project: false,
                 maker: None,
                 places: Box::new([]),
-                reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
+                reply: Some(skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3))),
                 creator: tasks::Party::Deployment { project: row.project },
                 batch: Box::new([tasks::New {
                     recipe: None,
@@ -164,8 +165,8 @@ impl Story {
                     label: row.label,
                     flags: row.flags,
                 }]),
-            },
-        )));
+            }),
+        ));
     }
 }
 

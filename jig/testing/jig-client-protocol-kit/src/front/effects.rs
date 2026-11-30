@@ -40,39 +40,49 @@ impl Protocol {
         self.engine.driver.send(
             self.now,
             fixtures::wall(self.now),
-            root::Event::CoreForTest(core::Event::run_act(
-                core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
-                ReplyTo::new(Token::new(DELEGATE_REPLY)),
-                1,
-                ops::Op::Create {
-                    batch: ops::Batch::Tasks(Box::new([core::Delegate {
-                        recipe: None,
-                        recipes: None,
-                        charter: None,
-                        charter_scope: tasks::CharterScope::Project,
-                        deadline: jig_domain_tasks::Deadline::Named,
-                        label: 0,
-                        flags: tasks::Flags::PLAIN,
-                        tracked: None,
-                        budget: jig_domain_people::Budget::Named,
-                        executor: tasks::Executor::Agent { charter: 1 },
-                        spec: tasks::Spec {
-                            job: None,
-                            asks: false,
-                            words: b"live delegate".as_slice().into(),
-                            parameters: Box::new([]),
-                            inputs: Box::new([]),
+            root::Event::Engine(jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Act {
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Run {
+                        call: core::CallKey {
+                            task: assignment.task,
+                            attempt: assignment.attempt,
+                            completion: 1,
+                            position: 0,
                         },
-                        contract: tasks::Contract::Report { words: 32 },
-                        authority,
-                        llm: None,
-                        symbolic_grants: Box::new([]),
-                        dependencies: Box::new([]),
-                        wake: Some(tasks::WakePolicy::DEFAULT),
-                    }])),
-                },
-                None,
-            )),
+                        reply: ReplyTo::new(Token::new(DELEGATE_REPLY)),
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    ops::Op::Create {
+                        batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                            recipe: None,
+                            recipes: None,
+                            charter: None,
+                            charter_scope: tasks::CharterScope::Project,
+                            deadline: jig_domain_tasks::Deadline::Named,
+                            label: 0,
+                            flags: tasks::Flags::PLAIN,
+                            tracked: None,
+                            budget: jig_domain_people::Budget::Named,
+                            executor: tasks::Executor::Agent { charter: 1 },
+                            spec: tasks::Spec {
+                                job: None,
+                                asks: false,
+                                words: b"live delegate".as_slice().into(),
+                                parameters: Box::new([]),
+                                inputs: Box::new([]),
+                            },
+                            contract: tasks::Contract::Report { words: 32 },
+                            authority,
+                            llm: None,
+                            symbolic_grants: Box::new([]),
+                            dependencies: Box::new([]),
+                            wake: Some(tasks::WakePolicy::DEFAULT),
+                        }])),
+                    },
+                )),
+                carrying: None,
+                models: Box::new([]),
+            })),
         );
         let Some((_, _, core::CallPart::Delegated(numbers))) = self.engine.driver.world.answers.last() else {
             panic!("delegate admitted: {:?}", self.engine.driver.world.answers.last())

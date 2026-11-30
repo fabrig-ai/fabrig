@@ -73,6 +73,15 @@ fn settings_proposals_are_scoped_to_the_deployment() {
     assert_eq!(peer.answered(exchange), Some([].as_slice()));
 }
 
+fn grant_deployment_owner(world: &mut jig_core_kit::world::World) {
+    use jig_domain_people as people;
+    use jig_test_domain::test_support;
+    world.send(test_support::drive(test_support::people_input(people::Event::Roles {
+        project: people::DEPLOYMENT,
+        holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+    })));
+}
+
 #[test]
 fn a_real_pending_review_survives_both_wire_translations() {
     use jig_core_kit::reads;
@@ -81,11 +90,8 @@ fn a_real_pending_review_survives_both_wire_translations() {
     use jig_test_domain as root;
     use skein_lib::{Reader, ReplyTo};
     let mut world = World::new(Setup { seed: 6002, ..Setup::default() });
+    grant_deployment_owner(&mut world);
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 0,
-        holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-    })));
     world.send(root::Event::Engine(core::engine::In::Party({
         let change = Box::new(s::Proposed {
             against: 1,

@@ -132,10 +132,14 @@ fn a_hold_moved_under_the_open_confirmation_is_refused_in_place() {
     let mut world = super::configured_world(super::turn(), |front| {
         front.session.sources_at(vec![(
             Time::from_nanos(650_000_000),
-            jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(jig_domain_tasks::Event::Hold {
-                task: 1,
-                why: jig_domain_tasks::Hold::Budget,
-            })),
+            jig_test_domain::Event::connector_up(
+                jig_core_kit::fixtures::CONNECTOR,
+                jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                    task: 1,
+                    why: jig_domain_tasks::Hold::Budget,
+                    source: None,
+                }),
+            ),
         )]);
     });
     let client = world.client(1, crate::stories::conversation());
@@ -227,10 +231,14 @@ fn a_hold_moved_in_the_engine_is_refused_as_moved_and_shown_current() {
     let moved_at = world.now().saturating_add(Duration::from_millis(20));
     world.front().session.sources_at(vec![(
         moved_at,
-        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(jig_domain_tasks::Event::Hold {
-            task: 1,
-            why: jig_domain_tasks::Hold::Budget,
-        })),
+        jig_test_domain::Event::connector_up(
+            jig_core_kit::fixtures::CONNECTOR,
+            jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                task: 1,
+                why: jig_domain_tasks::Hold::Budget,
+                source: None,
+            }),
+        ),
     )]);
     // Hold back deliveries, preserving the person's old revision while the
     // actual engine admits the scheduled new hold and judges the release.

@@ -580,7 +580,15 @@ impl Application for Testing {
                     core::engine::In::Store(_)
                         | core::engine::In::Connector(..)
                         | core::engine::In::Host(..)
-                        | core::engine::In::Hosting(_)
+                        | core::engine::In::Hosting(
+                            core::engine::host::Hosting::Assembled(_)
+                                | core::engine::host::Hosting::Answered { .. }
+                                | core::engine::host::Hosting::Rendered { .. }
+                                | core::engine::host::Hosting::Asked { .. }
+                                | core::engine::host::Hosting::Read { .. }
+                                | core::engine::host::Hosting::Decided { .. }
+                                | core::engine::host::Hosting::Subscribe { .. }
+                        )
                         | core::engine::In::Resume(_)
                 )
                 | root::Event::ConnectorPage { .. }

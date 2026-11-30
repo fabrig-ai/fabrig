@@ -461,15 +461,16 @@ impl Continuation {
                 Action::StartStanding => {
                     if self.phase == 0 {
                         let (task, attempt) = parent(world);
-                        world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-                            reads_project: false,
-                            reply_to: ReplyTo::new(Token::new(u64::MAX)),
-                            task,
-                            subscription: tasks::Subscription {
-                                number: u64::MAX,
+                        let subscribe = crate::actions::run_act(
+                            world,
+                            core::CallKey { task, attempt, completion: u32::MAX, position: 0 },
+                            ReplyTo::new(Token::new(u64::MAX)),
+                            jig_domain_contract::ops::Op::Subscribe {
                                 kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
                             },
-                        })));
+                            None,
+                        );
+                        world.send(subscribe);
                         let worker = world
                             .peers
                             .peers

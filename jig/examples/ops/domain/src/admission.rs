@@ -12,14 +12,6 @@ pub use jig_domain_core::engine::Class;
 pub fn class(event: &Event) -> Class {
     match event {
         Event::Party(input) => input.class(),
-        #[cfg(test)]
-        Event::CoreForTest(event) => {
-            if event.new_work() {
-                Class::New
-            } else {
-                Class::Taken
-            }
-        }
         Event::Engine(input) => engine::class(input),
         Event::Timer(timer) => {
             if timer.new_work() {

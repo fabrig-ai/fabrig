@@ -267,13 +267,21 @@ fn a_row_four_deep_with_a_sibling_dependency_is_too_linked_on_small() {
 
 #[test]
 fn a_task_query_lists_a_live_task_past_the_bound() {
+    use core::engine::{self, In, Out, Peer, application};
     use jig_domain_people as people;
     use skein_lib::{Env, Queue, Time};
     let profile = jig_protocol_config_fixtures::small();
     let (mut world, records) = small_chain(FIFTH, false, false, false);
-    let mut core = jig_test_profile::new_core(jig_test_profile::config(SEED).core, &profile.core).expect("core");
-    core.projects.push(PROJECT).expect("open fixture project");
-    assert!(matches!(core.start_begin(false, Wall::EPOCH), core::start::Action::Step(core::start::Phase::LoadCore)));
+    let mut engine = jig_test_profile::new_engine(jig_test_profile::config(SEED).core, &profile.core).expect("engine");
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: profile.core };
+    engine.core_mut().projects.push(PROJECT).expect("open fixture project");
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Store(engine_store::In::Opened { pending: false }), &mut out);
+    assert!(matches!(
+        out.pop(),
+        Some(Out::Now(Peer::Application(application::Out::Start { phase: Some(core::start::Phase::LoadCore) })))
+    ));
+    let core = engine.core_mut();
     let mut out = Queue::uncapped();
     people::step(
         &mut core.people,
@@ -297,7 +305,7 @@ fn a_task_query_lists_a_live_task_past_the_bound() {
     }
     let query = core::documents::TaskQuery { requester: Some(tasks::Party::Task(FOURTH)), ..project_query() };
     let lines = core::documents::task_query::lines(
-        &core,
+        core,
         &profile.core,
         ALICE,
         &query,

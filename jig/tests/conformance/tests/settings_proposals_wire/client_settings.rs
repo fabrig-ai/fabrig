@@ -40,7 +40,6 @@ fn refusal(value: &w::Refusal, limits: &Limits) -> Result<c::Refusal, ()> {
 fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     use jig_core_kit::world::{Setup, World};
     use jig_domain_core::{self as core, settings as s};
-    use jig_domain_people as p;
     use jig_engine_clients_kit::{Peer, fixtures};
     use jig_test_domain as root;
     use skein_lib::Reader;
@@ -50,10 +49,8 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     let mut world = World::new(setup);
     assert!(world.domain.ready(), "start: {:?}", world.domain.start_failure());
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::CoreForTest(core::Event::People(p::Event::Roles {
-        project: 0,
-        holdings: Box::new([p::Holding { person: 1, role: p::Role::Owner }]),
-    })));
+    super::grant_deployment_owner(&mut world);
+
     let setting = s::Setting::Model(1);
     let limits = fixtures::limits().wire;
     let current = world.domain.settings().value(setting).expect("catalogue model");

@@ -89,9 +89,6 @@ impl Engine {
     pub const fn scripted_inputs(&mut self) -> &mut Queue<root::Event> {
         &mut self.scripted_inputs
     }
-    pub fn script_core(&mut self, event: core::Event) {
-        self.scripted_inputs.push(root::Event::CoreForTest(event));
-    }
     /// Offer an application input to the ready engine on the same admission lane.
     pub fn application_in(&mut self, input: application::In) {
         self.scripted_inputs.push(root::Event::Engine(In::Application(input)));
