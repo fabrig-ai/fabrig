@@ -952,7 +952,7 @@ fn party_act(
     let refusal = if let Some(why) = roster_refusal(domain, &act) {
         Some(why)
     } else {
-        room_carrying_refusal(domain, carrying.as_ref(), kinds)
+        settings_carrying_refusal(domain, carrying.as_ref(), kinds)
     };
     if let Some(why) = refusal {
         let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
@@ -998,52 +998,68 @@ fn roster_refusal(domain: &Domain, act: &Act) -> Option<people::Refusal> {
     None
 }
 
-/// Only charter values set at an entrance are checked; resets and stored
-/// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
-fn room_carrying_refusal(
+/// Judge settings at their entrances, not at acceptance of stored proposals
+/// (temper/docs/design/domain/agent/room.md, 4.1).
+fn settings_carrying_refusal(
     domain: &mut Domain,
     carrying: Option<&core::Carrying>,
     kinds: Box<[crate::KindValue]>,
 ) -> Option<people::Refusal> {
     match carrying {
         Some(core::Carrying::Settings(change)) => {
+            let refusal = settings_refusal(domain, &change.items, &kinds);
             domain.kinds = kinds;
-            room_refusal(domain, &change.items)
+            refusal
         }
         Some(core::Carrying::Proposed(change)) => {
+            let refusal = settings_refusal(domain, &change.items, &kinds);
             domain.kinds = kinds;
-            room_refusal(domain, &change.items)
+            refusal
         }
-        Some(core::Carrying::Key(_) | core::Carrying::Model(_) | core::Carrying::Application { .. }) | None => None,
+        Some(core::Carrying::Model(model @ core::settings::catalogue::ModelAct::Add { .. })) => {
+            if let Ok(item) = core::settings::model_item(domain.engine.core(), model.clone()) {
+                settings_refusal(domain, &[item], &[])
+            } else {
+                None // Jig answers malformed catalogue acts.
+            }
+        }
+        Some(
+            core::Carrying::Model(core::settings::catalogue::ModelAct::Picker { .. })
+            | core::Carrying::Key(_)
+            | core::Carrying::Application { .. },
+        )
+        | None => None,
     }
 }
 
-pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {
-    use core::settings::{Edit, Setting};
-    let current = &domain.engine.core().current;
-    for (index, item) in items.iter().enumerate() {
-        let Setting::Charter(number) = item.setting else { continue };
-        if let Edit::Set(_) = &item.edit
-            && let Some(charter) = current.made_charter(number, false, items)
-            && let Err(short) = domain.host_part.check(&charter)
-        {
-            return Some(people::Refusal::Judged {
-                at: u32::try_from(index).expect("bounded settings items"),
-                setting: item.setting,
-                why: short.words(),
-            });
-        }
-        if let Some(link) = current.charter_capabilities
-            && (number == link.source || number == link.target)
-            && let Some(charter) = current.made_charter(link.target, false, items)
-            && let Err(short) = domain.host_part.check(&charter)
-        {
-            return Some(people::Refusal::Judged {
-                at: u32::try_from(index).expect("bounded settings items"),
-                setting: item.setting,
-                why: short.words(),
-            });
-        }
+fn settings_refusal(
+    domain: &Domain,
+    items: &[core::settings::Item],
+    kinds: &[crate::KindValue],
+) -> Option<people::Refusal> {
+    if let Some(refusal) = room_refusal(domain, items, kinds) {
+        return Some(refusal);
     }
-    None
+    crate::deployment_charters::revision_refusal(domain, items, kinds)
+}
+
+pub(crate) fn room_refusal(
+    domain: &Domain,
+    items: &[core::settings::Item],
+    kinds: &[crate::KindValue],
+) -> Option<people::Refusal> {
+    let in_force = core_limits(&domain.limits);
+    let change = crate::room::limit_change(domain, kinds);
+    let (index, short) = temper_engine_domain_room::settings_refusal(
+        &domain.engine.core().current,
+        &domain.host_part,
+        items,
+        &in_force,
+        &change,
+    )?;
+    Some(people::Refusal::Judged {
+        at: u32::try_from(index).expect("bounded settings items"),
+        setting: items.get(index).expect("checked item position").setting,
+        why: short.words(),
+    })
 }

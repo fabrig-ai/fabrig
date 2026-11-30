@@ -28,6 +28,8 @@ pub struct LimitSettings {
 impl crate::Engine {
     pub fn take_limit_store(&mut self, store: Store, state: LimitSettings) {
         assert!(self.limits_in_force.is_none(), "limit settings installed once before restore");
+        let (jig, temper) = state.inputs.stock().expect("limit settings have checked stock");
+        self.domain.set_stock_model_limits(jig.core.settings.alternatives, temper.root.journal.run_bytes);
         self.replace_store(store);
         self.limits_in_force = Some(Box::new(state));
     }

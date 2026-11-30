@@ -24,14 +24,18 @@ file. What is read of the files, and the judgement made of them, is
 - **The check before landing** (4): a change into a landing branch that
   touches temper's method waits for temper's own judgement of the tree
   that will land: under the queue its head once up to date, under the
-  turn the candidate. A fault refuses with its file and line. No
-  landing rule or setting removes it.
+  turn the candidate. A fault refuses with its file and line, and is
+  blamed as a gate's failure is: on the change whose tree brought it,
+  which repairs; one the tree below already had is held for a person,
+  and repairs nothing. No landing rule or setting removes it.
 - **A repository's own revision** (3.1): each writable repository's
   `.temper/`, read at its own landing branch by the same rules, kept as
   a record of its own holding its `ci.toml`, or its verified absence.
-- **The owners' sign-off** (5): a project setting, off by default; on,
-  such a change also waits for one owner's approval on the forge. A
-  change of `ci.toml` always waits for one, whatever the setting says.
+- **The owners' sign-off** (5): a project setting, on by default; where
+  an owner can sign, a change touching `.temper/`, hooks included, also
+  waits for one owner's approval on the forge. Owners turn it off in
+  the project's settings, but a change of `ci.toml` still waits for an
+  owner wherever one can sign.
 - **A project without temper's method** in its home runs as it does
   today: its read records that it holds none, and no change of it is
   checked (4).
@@ -244,25 +248,64 @@ file. What is read of the files, and the judgement made of them, is
 - **Temper's own:** it holds whatever the landing rules and jig's
   requirements ask, enforcing or not, and whatever a task's authority
   grants. No rule's removal and no setting turns it off.
+- **Whose a fault is,** the gates' way (`../landing-search.md`, 1): a
+  fault is the change's whose tree, laid on a tree that judges with no
+  fault, judges with it; where the tree below faults already, no
+  change's diff explains it. So a judgement that faults is followed by
+  one of the tree it was laid on, against the same deployment's
+  charters, read as the tree that will land is: pinned to its commit,
+  kept by commit in the forge's working set, never stored, read again at
+  the next step where its read fails. Where the deployment's charters
+  move between the two, both are judged again.
 - **A fault at the change's own head,** under the queue or before a
-  turn: a repair, its reason the check's words, ``temper's check of
-  .temper/ at COMMIT:`` and then each fault, ``PATH:LINE: WHY``, one per
-  line, with the count past them; counted against the change's repairs
-  as any repair is (`change/repairs.md`).
-- **A fault at the turn's candidate:** each member whose own comparison
-  touches the method or `.temper/`, or is unknown, leaves the turn and holds, the
-  hold's words the check's, and the turn goes on without them, as a
-  member refused by a gate leaves (`../../landing-turn.md`, 1). Their
-  own heads passed, so the fault is theirs together and asks no repair:
-  a person or the change's requester amends or releases each.
+  turn: the base's tip is judged. Where it judges with no fault, a
+  repair, its reason the check's words, ``temper's check of .temper/ at
+  COMMIT:`` and then each fault, ``PATH:LINE: WHY``, one per line, with
+  the count past them; counted against the change's repairs as any
+  repair is (`change/repairs.md`). Where it faults too, the fault is
+  inherited (below).
+- **A fault at the turn's candidate:** the round's base, the train's
+  tip, is judged; where it faults, the fault is inherited (below). Else
+  the members that changed `.temper/` are those whose own comparison
+  touches the method or `.temper/`, or is unknown, and the units holding
+  them the suspects:
+  - **one suspect unit** is blamed;
+  - **several** are searched as a gate's red is
+    (`../landing-search.md`, 3 and 4): a probe at the middle boundary
+    between the highest known to judge with no fault and the lowest
+    known to fault, boundary 0 the round's base and the candidate the
+    top, each probe a judgement of the tree at that boundary's prefix in
+    place of a gate's dispatch, one at a time; only a suspect unit's
+    boundary is probed, a boundary of a unit with no suspect taking the
+    verdict of the one below it. Once a boundary with no fault and one
+    that faults are a suspect unit apart, that unit is blamed.
+- **The blamed unit:** each of its members that changed `.temper/`
+  leaves the turn, `TemperDir`, and its change repairs, its reason
+  ``temper's check of .temper/ at RED, above GREEN:`` and then each
+  fault at RED, as at the own head; RED the faulting boundary's prefix,
+  GREEN the one below, the round's base where that is boundary 0. Its
+  other members leave with it, as a unit's do (`../landing.md`, 4.3).
+  The round lands nothing and ends, since the gates proved its candidate
+  alone, and the next round stacks the members still in the landing
+  (`../landing-prepare.md`, 1.1).
+- **An inherited fault,** one no change's diff explains: the change, or
+  under the turn each member that changed `.temper/`, holds for a
+  person, no repair asked and none counted, the hold's words
+  ``temper's check of .temper/ at BASE, the tree this change lands on,
+  found faults no change here made; mend the base, then release:`` and
+  then each of the base's faults, as a repair's; BASE the commit judged.
+  Under the turn the round goes on without them, as a member refused by
+  a gate leaves (`../landing-turn.md`, 1). A release takes the change
+  back to its step, which judges again.
 - **A read that fails:** the change waits, the check still to pass, and is read again
   at its next step. It never lands on a read that failed, and never
   repairs for one.
 - **A project without temper's method:** where neither tip holds method
-  or `ci.toml`, a change touching `.temper/` alone, its hooks among
-  them, is not covered and lands as it does today, without the check
-  comparing the tips. A change introducing method or `ci.toml` is still
-  checked before landing.
+  or `ci.toml`,
+  a change touching `.temper/` alone, its hooks among them, is not
+  covered and lands without the check judging it; the check compares
+  the tips only for the owners' sign-off where it is in force (5). A
+  change introducing method or `ci.toml` is still checked before landing.
 - **Judged by the gates before it:** a change of `ci.toml` is gated by
   the gates and tiers its repository runs at this start, never by its
   own file (`../landing-settings.md`, 1.4).
@@ -276,10 +319,31 @@ file. What is read of the files, and the judgement made of them, is
 
 ## 5. The owners' sign-off
 
-- **A project setting:** kind 4's `temper_dir_sign_off`, a boolean, off
+- **A project setting:** kind 4's `temper_dir_sign_off`, a boolean, on
   by default, taken at the next start as kind 4's members are
-  (`../landing-settings.md`, 1.1).
-- **On, a covered change** (4) also waits for one approval on the forge
+  (`../landing-settings.md`, 1.1). Owners turn it off there, by any
+  entrance a kind 4 member takes; no file of `.temper/` names it, so no
+  landing turns it off, whether a guard holds at all being the owners'
+  (`../../draft/temper-dir-settings.md`, section 2).
+- **In force where an owner can sign:** on, it holds on each of the
+  project's writable forges where one owner's approval can be given:
+  not a playground's forge, which has no accounts, and one where a
+  person holding the project's owner role has an account the root knows
+  as theirs, temper's writer apart. The root judges it, for
+  each project and forge, at the start that takes kind 4, and gives the
+  forge those it holds on; elsewhere the sign-off asks nothing, and a
+  change lands as with it off. On is never refused: kind 4 is set
+  whole, on its default, so refusing on would refuse every change of
+  kind 4 where no owner can sign.
+- **What it covers:** a change into the landing branch of one of the
+  project's writable repositories (`adoption.md`, 12) whose comparison
+  (4) touches any path under `.temper/`, hooks included, whether or not
+  either tip holds method; or whose comparison isn't whole, where its
+  head or its base's tip holds `.temper/`. The probe (4) reads, beside
+  method, whether each tip holds `.temper/`; where the sign-off is in
+  force and either does, the comparison is made, kept by head and base
+  as the check's is, whatever method holds.
+- **A covered change** also waits for one approval on the forge
   by a person holding the project's owner role, counted as requirement
   4 counts one (`change/gates.md`, 2): role owner, one person, `clean`,
   so temper's own update before the check keeps it. An owner's request
@@ -293,12 +357,7 @@ file. What is read of the files, and the judgement made of them, is
     approval is judged for a member (`../../landing-turn.md`, 1).
 - **Not a rule:** it takes no rule's slot and no path set, and holds
   whatever the floor's rules ask.
-- **Refused where no owner can sign:** on is refused, naming
-  `temper_dir_sign_off`, wherever an enforcing rule asking one owner's
-  approval on every branch of the project's writable repositories would
-  be: a repository on a playground's forge, or one on a forge where
-  none of the project's owners has an account. Off is always good.
-- **Off, the floor alone guards `.temper/`:** a rule by path naming
+- **Off, or not in force, the floor alone guards `.temper/`:** a rule by path naming
   `.temper/` is how owners ask for a person meanwhile
   (`../../draft/ways-temper-dir.md`, 6), but for `ci.toml`, below.
 - **`ci.toml` always waits for an owner:** a change covered by its
@@ -324,8 +383,14 @@ file. What is read of the files, and the judgement made of them, is
   registered as `../../protocol/store.md`, 2 registers each, and no
   version moves. A store an earlier build wrote holds no row of it, and
   each project with a home is read at the engine's first start.
-- **Kind 4** gains `temper_dir_sign_off`, an added field with its
-  default, off (`AGENTS.md`, 2).
+- **Kind 4's `temper_dir_sign_off`** defaults on: the store's and the
+  clients' schemas declare it `= true`, so a value at a layout without
+  it, dev.fabrig.ai's recorded build's among them, reads on, and a
+  value stored with it keeps what it holds, off where a build before
+  this one wrote its default. No version moves (`AGENTS.md`, 2).
+- **The landing's row** gains a leave, `TemperDir`, with its red and
+  green prefixes, appended to the union (4); an older build refuses to
+  open a store holding one, as for the change's `Repair` below.
 - **The change's row** gains a reason of its `Repair`, the check's
   fault with its bounded words, appended to the union, and the fields 4
   keeps, each added with its default; the store's family keeps its
@@ -338,9 +403,13 @@ file. What is read of the files, and the judgement made of them, is
 - **No wire moves:** nothing new crosses between the engine, its
   workers and their agents, and the clients' wire carries nothing new
   (8).
-- **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds
-  hooks alone, so its record says it holds no temper's method and none
-  of its changes is covered (4).
+- **dev.fabrig.ai:** fabrig's `.temper/` holds hooks alone, so its
+  record says it holds no temper's method and none of its changes is
+  covered by the check (4). The sign-off, on where project 2's kind 4
+  value predates the field, covers each change touching `.temper/` on
+  a forge where an owner has an account, which then waits for an
+  owner's approval; owners who want them to land as before turn it off
+  in project 2's kind 4.
 - **A repository's own revision** (3.1) is a new family of the forge's,
   registered as `DotTemperRevision` is, and no version moves. A store an
   earlier build wrote holds no row of it: each writable repository is
@@ -367,13 +436,24 @@ it says; a story crossing the root in temper's world.
   neither, is updated and then judged; a fault repairs with its words;
   a base that moves after a pass is judged again; a change touching
   nothing of `.temper/` reads nothing past its comparison; a read that
-  fails waits; fabrig's own hooks-only change lands as it does today.
-- **The turn:** a covered member's candidate judged; a fault there holds
-  the covered members and lands the rest; a member's own fault repairs
-  before it joins.
-- **The sign-off:** off waits for nothing; on waits for an owner's
-  approval at the head or one a clean update carried; an owner's
-  request for changes repairs; on is refused for a playground's forge.
+  fails waits; a fault the base's tip has too holds the change, no
+  repair asked or counted, and a release judges it again.
+- **The turn:** a covered member's candidate judged; one suspect unit
+  blamed with no probe, its members that changed `.temper/` repairing
+  at the candidate above the base; three suspects searched, the one
+  whose prefix first faults above one with no fault blamed and the
+  round ending unlanded; a base that faults holds the suspects, repairs
+  none and lands the rest; a member's own fault repairs before it joins.
+- **The sign-off:** on by default and off where kind 4 says so; off,
+  or on a playground's forge, or where no owner has an account, waits
+  for nothing; in force, it waits for an owner's approval at the head or
+  one a clean update carried, for a method change and for a hooks-only
+  change in a project without method alike; an owner's request for
+  changes repairs; on is accepted on a playground's forge.
+- **Fuzzy, the blame:** turns of up to `forge.landing_members` members, each
+  changing `.temper/` or not, over a base that faults or not: a repair
+  goes only to a unit whose prefix faults above one that doesn't, and
+  none where the base faults.
 - **A repository's own revision:** two writable repositories on
   different landing branches read independently of each other and of
   the home's record; a good read with `ci.toml`, one without it (a

@@ -19,6 +19,38 @@ pub(crate) fn history_cursor_to_record(value: &d::Cursor) -> [u8; 17] {
     value.encode().as_ref().try_into().expect("17-byte cursor")
 }
 
+/// The client history has no .temper/ leave tag. Name the repair without
+/// claiming a gate was involved (domain/forge/temper-dir.md, 6 and 8).
+pub(crate) fn history_departure_to_record(value: &d::Departure) -> w::HistoryDeparture {
+    match value {
+        d::Departure::Landing(leave) => match landing_leave(*leave) {
+            Some(cause) => w::HistoryDeparture::Landing(w::HistoryLandingDeparture { cause }),
+            None => w::HistoryDeparture::Repair,
+        },
+        d::Departure::Unready => w::HistoryDeparture::Unready,
+        d::Departure::Conflict => w::HistoryDeparture::Conflict,
+        d::Departure::Repair => w::HistoryDeparture::Repair,
+        d::Departure::Ejected => w::HistoryDeparture::Ejected,
+    }
+}
+
+fn landing_leave(leave: temper_engine_domain_forge::LandingLeave) -> Option<w::HistoryLeave> {
+    use temper_engine_domain_forge::LandingLeave as Leave;
+    Some(match leave {
+        Leave::Conflict => w::HistoryLeave::Conflict,
+        Leave::HeadMoved { head } => w::HistoryLeave::HeadMoved(w::HistoryCommit { commit: head }),
+        Leave::Cancelled => w::HistoryLeave::Cancelled,
+        Leave::Held => w::HistoryLeave::Held,
+        Leave::Refused { gate } => w::HistoryLeave::Refused(w::HistoryGateRefused { gate }),
+        Leave::Failed { gate, run } => w::HistoryLeave::Failed(w::HistoryGateFailed { gate, run }),
+        Leave::EarlierConflict => w::HistoryLeave::EarlierConflict,
+        Leave::Unit { change } => w::HistoryLeave::Unit(w::HistoryLeftChange { change }),
+        Leave::Dependency { change } => w::HistoryLeave::Dependency(w::HistoryLeftChange { change }),
+        Leave::Blamed { gate, run, red, green } => w::HistoryLeave::Blamed(w::HistoryBlamed { gate, run, red, green }),
+        Leave::TemperDir { .. } => return None,
+    })
+}
+
 pub(super) fn query(value: w::HistoryRead) -> Option<d::Query> {
     maps::history_read_to_domain(value).ok()
 }

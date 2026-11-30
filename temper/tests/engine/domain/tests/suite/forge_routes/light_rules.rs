@@ -71,7 +71,7 @@ pub(super) fn pushed_path_change_as(
     pull_author: Option<u64>,
 ) -> (World, u64, u64, u64) {
     world.adopt();
-    pushed_path_change(world, landing, edits, base_edit, pull_author)
+    pushed_path_change_as_after_adoption(world, landing, edits, base_edit, pull_author)
 }
 
 pub(super) fn pushed_path_change_after_adoption(
@@ -80,10 +80,10 @@ pub(super) fn pushed_path_change_after_adoption(
     edits: &[(&[u8], &[u8])],
     base_edit: Option<&[u8]>,
 ) -> (World, u64, u64, u64) {
-    pushed_path_change(world, landing, edits, base_edit, None)
+    pushed_path_change_as_after_adoption(world, landing, edits, base_edit, None)
 }
 
-fn pushed_path_change(
+fn pushed_path_change_as_after_adoption(
     mut world: World,
     landing: &[u8],
     edits: &[(&[u8], &[u8])],
