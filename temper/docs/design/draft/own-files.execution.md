@@ -19,6 +19,10 @@ The goals that carry [own-files.md](own-files.md) into the design and the code, 
 
 One goal per tree, each taking its tree's reads from the survey of 2026-11-29 and the guard's counts, by the fixes of [own-files.md](own-files.md), section 3, until the tree's counts are zero and its run-time reads are gone, with the lists' entries they needed: hearth (33 sites or groups, 8 packages), jig (93, 20), skein (64, 28), smith (105, 12) and temper (338, 56, which may split by area). It needs the first milestone. Done, 2026-11-30: one goal each for hearth, jig, skein and smith, and temper's split in two, its crates and its worlds and kits. The guard counts one read, a recorded departure, and what the goals left is in [own-files.status.md](own-files.status.md).
 
+### 1.3 Later: the box's dependency rule
+
+One goal, on the user's approval of 2026-11-30, for the first item of [own-files.md](own-files.md), section 9: temper-box-machine's rule that the box depends on no temper crate but the setup joins the repository step's `temper` family, over the dependency graph that `cargo metadata` gives, and the box's manifest scan goes (`tools/repository-step/design.md`, 3). It needs the first milestone. Done.
+
 ## 2. Order
 
 - **O1 first:** the guard holds the line from then on, while the other goals bring its counts down.

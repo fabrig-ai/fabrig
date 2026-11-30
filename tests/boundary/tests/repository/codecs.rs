@@ -40,7 +40,7 @@ const VERSION_ALLOWED: &[VersionAllowance] = &[VersionAllowance {
     reason: "skein's codec fixtures: its every texts compare the old and new generated decoders",
 }];
 
-fn workspace_packages() -> Vec<Package> {
+pub(super) fn workspace_packages() -> Vec<Package> {
     let output = Command::new("cargo")
         .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
         .current_dir(skein_scratch::paths::workspace())
