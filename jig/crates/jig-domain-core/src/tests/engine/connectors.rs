@@ -88,7 +88,12 @@ fn lifecycle_port() {
         assert_eq!(engine::class(&input), Class::Taken);
         let mut out = Queue::uncapped();
         engine::step(&mut engine, &env, input, &mut out);
-        compare(&mut core, &engine, &env, Queue::uncapped(), out);
+        let mut expected = Queue::uncapped();
+        if stage == lifecycle::RestartStage::Settled {
+            expected
+                .push(Output::Port(Request::Now(Peer::Application(application::Out::CaughtUp { connector: EMPTY.0 }))));
+        }
+        compare(&mut core, &engine, &env, expected, out);
     }
     assert!(engine.core().caught_up(EMPTY.0));
     assert!(!engine.core().caught_up(DECLARER.0));

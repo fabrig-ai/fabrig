@@ -60,7 +60,10 @@ fn a_cancelled_lost_writer_survives_two_restarts() {
             if slot.resource == resource && slot.lost)));
         let reply_to = w.to();
         w.send(Event::EffectInFlight { reply_to, task: holder, resource: resource.clone(), entry: 99 });
-        assert_eq!(w.replies.last_key_value().expect("writer fence reply").1, &Reply::WriterWaiting(resource.clone()));
+        assert_eq!(
+            w.replies.last_key_value().expect("writer fence reply").1,
+            &Reply::Refused(tasks::Problem::new(Some(holder), Refusal::HoldTaken))
+        );
         w.send(Event::ReadAfresh { resource });
         assert!(!w.records.values().any(|row| matches!(row, Stored::Writer(_))));
         while let Some(task) = w.closing.iter().next().copied() {

@@ -4,7 +4,10 @@ use crate::tests::new_core;
 use crate::{
     CoreEvent, CoreRecord, Restored,
     effects::{connector, resources},
-    tests::start::{Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, limits, step_phase},
+    tests::start::{
+        Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, expect_settings_restored, limits,
+        step_phase,
+    },
 };
 use jig_domain_contract as contract;
 use jig_domain_people as people;
@@ -121,6 +124,7 @@ fn resource_reports_load_access_slots_and_holds_before_link_without_asking() {
         }
         assert!(core.tasks.checked());
         assert_eq!(core.start_failure(), None);
+        expect_settings_restored(&core, &mut out);
         assert!(out.is_empty());
     }
 }
@@ -154,6 +158,7 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     );
     step_phase(core.start_done(&env, Phase::RestoreConnector { connector: 2 }, &mut out), Phase::Link);
     step_phase(core.start_done(&env, Phase::Link, &mut out), Phase::Sweep);
+    expect_settings_restored(&core, &mut out);
     step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
     step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
     let Action::Commit(wires) = core.start_done(&env, Phase::Wires, &mut out) else { panic!("Wires commits") };
@@ -209,6 +214,7 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     );
     step_phase(core.start_done(&env, Phase::RestoreConnector { connector: 2 }, &mut out), Phase::Link);
     step_phase(core.start_done(&env, Phase::Link, &mut out), Phase::Sweep);
+    expect_settings_restored(&core, &mut out);
     step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
     step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
     let Action::Commit(wires) = core.start_done(&env, Phase::Wires, &mut out) else { panic!("Wires commits") };

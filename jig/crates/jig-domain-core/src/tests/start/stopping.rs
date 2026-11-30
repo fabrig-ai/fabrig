@@ -13,6 +13,7 @@ fn wires() -> (Core, Env<crate::Limits>, crate::start::Continuation) {
     let mut out = Queue::uncapped();
     core.start_begin(false, env.wall);
     through_link(&mut core, &env, &mut out);
+    expect_settings_restored(&core, &mut out);
     core.start_sweep(&env, SweepInput::Finished, &mut out);
     core.start_done(&env, Phase::Switch, &mut out);
     let Action::Commit(continuation) = core.start_done(&env, Phase::Wires, &mut out) else {

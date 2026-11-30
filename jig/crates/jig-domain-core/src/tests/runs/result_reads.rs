@@ -166,6 +166,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
     assert_both_preparing(&engine);
     engine::step(&mut engine, &env, Event::Store(ended_answer(first, Some(ended(DEPENDENCY)), false)), &mut out);
     let mut second = None;
+    let mut dropped = false;
     while let Some(output) = out.pop() {
         match output {
             Request::Held(Peer::Store(engine_store::Out::Load { load, range })) => {
@@ -176,8 +177,13 @@ fn two_preparations_share_one_load_slot_without_failing() {
                 assert_no_failure(&report);
                 panic!("no start is driven: {report:?}");
             }
+            Request::Now(Peer::Hosting(Assemble::ProofDropped { task, attempt })) => {
+                assert_eq!((task, attempt), (PREPARING, WINDOW.0));
+                assert!(!dropped, "the replaced proof is dropped once");
+                dropped = true;
+            }
             Request::Write(_) | Request::Ask(..) | Request::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
-            Request::Now(
+            unexpected @ (Request::Now(
                 Peer::Account(_)
                 | Peer::Connector(..)
                 | Peer::Host(..)
@@ -193,11 +199,12 @@ fn two_preparations_share_one_load_slot_without_failing() {
                 | Peer::Resume(_)
                 | Peer::Store(engine_store::Out::Switch)
                 | Peer::Host(..),
-            ) => {
-                panic!("no start is driven")
+            )) => {
+                panic!("no start is driven: {unexpected:?}")
             }
         }
     }
+    assert!(dropped, "the first preparation replaces its old proof");
     engine::step(
         &mut engine,
         &env,

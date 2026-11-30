@@ -184,7 +184,13 @@ impl Stand {
         }
     }
 
-    pub(crate) fn manual(&mut self, channel: Token, (run, attempt): (Token, Token), call: ObservedCall) -> root::Event {
+    pub(crate) fn manual(
+        &mut self,
+        channel: Token,
+        (run, attempt): (Token, Token),
+        completion: u32,
+        call: ObservedCall,
+    ) -> root::Event {
         let mut envelope = host::Call {
             run,
             attempt,
@@ -194,7 +200,7 @@ impl Stand {
             deadline: Duration::from_secs(2),
             decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
         };
-        envelope.decoded = self.stage(&envelope, call.input, 1, false);
+        envelope.decoded = self.stage(&envelope, call.input, completion, false);
         input(channel, envelope)
     }
 

@@ -3,7 +3,7 @@
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
-use jig_domain_core::engine::{self, Engine, Peer, application, store};
+use jig_domain_core::engine::{self, Engine, Peer, application, host::Assemble, store};
 use jig_domain_core::test_access;
 use jig_domain_core::{self as core, start::Phase};
 use jig_domain_tasks as tasks;
@@ -30,6 +30,8 @@ struct Harness {
     arrivals: Vec<(u64, u32, u64, u32)>,
     complete: bool,
     catch_up: Vec<u16>,
+    restored_resources: Vec<jig::resources::Ask>,
+    restored_proof: bool,
     wires: bool,
 }
 
@@ -163,6 +165,8 @@ impl Harness {
             arrivals: Vec::new(),
             complete: false,
             catch_up: Vec::new(),
+            restored_resources: Vec::new(),
+            restored_proof: false,
             wires: false,
         }
     }
@@ -187,6 +191,14 @@ impl Harness {
                 | application::Out::FundingPeriod { .. }
                 | application::Out::CaughtUp { .. },
             )) => {}
+            core::Request::Now(Peer::Hosting(Assemble::ProofRestored { task, attempt, tools })) => {
+                assert!(self.wires, "the host learns restored proofs after durable Wires");
+                assert_eq!(task, self.task);
+                assert!(self.engine.core().current_proof(task, attempt));
+                assert_eq!(tools, tasks::Tools(u64::MAX));
+                assert!(!self.restored_proof, "the proof is told once");
+                self.restored_proof = true;
+            }
             core::Request::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
             }
@@ -197,6 +209,19 @@ impl Harness {
             core::Request::Ask(jig::Connector(connector), jig::Ask::Lifecycle(jig::lifecycle::Ask::CatchUp)) => {
                 assert!(self.engine.core().start_opened() && self.engine.core().ready());
                 self.catch_up.push(connector);
+            }
+            core::Request::Ask(
+                jig::Connector(1),
+                jig::Ask::Resources(jig::resources::Ask::WriterFreed {
+                    task,
+                    resource,
+                    writer: writer @ jig::resources::Writer::Effect { entry: ENTRY },
+                }),
+            ) => {
+                assert!(self.wires);
+                assert_eq!(task, Some(self.task));
+                assert_eq!(resource, self.resource);
+                self.resource_notice(jig::resources::Ask::WriterFreed { task, resource, writer });
             }
             other => panic!("unexpected engine output during start: {other:?}"),
         }
@@ -265,7 +290,30 @@ impl Harness {
         }
     }
 
+    fn resource_notice(&mut self, ask: jig::resources::Ask) {
+        let mut out = Queue::uncapped();
+        connector::step(
+            &mut self.connector,
+            &self.connector_env,
+            connector::Event::Ask(jig::Ask::Resources(ask)),
+            &mut out,
+        );
+        assert!(out.is_empty(), "resource notifications need no answer");
+    }
+
     fn check_restored_connector(&self) {
+        assert_eq!(
+            self.restored_resources,
+            [
+                jig::resources::Ask::HoldTaken { task: self.task, resource: self.resource.clone() },
+                jig::resources::Ask::WriterTaken {
+                    task: None,
+                    resource: self.resource.clone(),
+                    writer: jig::resources::Writer::Effect { entry: ENTRY },
+                },
+            ],
+            "the standing hold and effect writer are each told once before advancing restoration"
+        );
         assert_eq!(self.system.calls(), 1, "restoration made no system call");
         assert_eq!(self.engine.core().tasks.holder(&self.resource), Some(self.task));
         assert_eq!(
@@ -336,6 +384,17 @@ impl Harness {
                         self.restore_connector(ask, &mut pending);
                     }
                     core::Request::Ask(
+                        jig::Connector(1),
+                        jig::Ask::Resources(
+                            ask @ (jig::resources::Ask::HoldTaken { .. } | jig::resources::Ask::WriterTaken { .. }),
+                        ),
+                    ) => {
+                        assert_eq!(self.engine.core().start_phase(), Some(Phase::RestoreConnector { connector: 2 }));
+                        assert!(!self.wires && !phases.contains(&Some(Phase::RestoreConnector { connector: 2 })));
+                        self.restored_resources.push(ask.clone());
+                        self.resource_notice(ask);
+                    }
+                    core::Request::Ask(
                         number @ jig::Connector(2),
                         jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. }),
                     ) => {
@@ -367,6 +426,7 @@ impl Harness {
         }
         assert!(pending.is_empty(), "the port-driven start settles");
         assert!(self.wires, "Wires committed before opening");
+        assert!(self.restored_proof, "hosting learned the restored proof");
         assert_eq!(
             phases,
             [

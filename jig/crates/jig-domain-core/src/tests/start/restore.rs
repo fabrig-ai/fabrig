@@ -142,6 +142,7 @@ fn sweep_rows_wait_inside_the_core_for_their_decisions() {
     let mut out = Queue::uncapped();
     step_phase(core.start_begin(false, env.wall), Phase::LoadCore);
     super::through_link(&mut core, &env, &mut out);
+    super::expect_settings_restored(&core, &mut out);
     for number in [7, 8] {
         assert_eq!(
             core.restore(

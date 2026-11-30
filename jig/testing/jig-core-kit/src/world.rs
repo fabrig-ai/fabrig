@@ -1177,15 +1177,22 @@ impl World {
     }
 
     pub fn host_call(&mut self, name: &[u8], tool: &[u8], input: &[u8], writes: bool) -> Token {
+        let before = self.host_calls.len();
+        self.send_host_call(1, name, tool, input, writes);
+        assert_eq!(self.host_calls.len(), before + 1, "one fresh call reaches its handler");
+        self.host_calls[before].0
+    }
+
+    pub fn send_host_call(&mut self, completion: u32, name: &[u8], tool: &[u8], input: &[u8], writes: bool) {
         let address = (Token::new(self.task()), Token::new(self.attempt()));
         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);
         let event = protocol.manual(
             Token::new(7),
             address,
+            completion,
             crate::protocol::ObservedCall { name: name.into(), tool: tool.into(), input: input.into(), writes },
         );
         self.send(event);
-        self.host_calls.last().expect("fleet authenticated call").0
     }
 }
 

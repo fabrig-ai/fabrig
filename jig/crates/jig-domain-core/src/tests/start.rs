@@ -449,6 +449,7 @@ fn actual_account_outputs_wait_for_wires_release() {
     assert!(child.is_empty());
     let mut out = Queue::uncapped();
     through_link(&mut core, &env, &mut out);
+    expect_settings_restored(&core, &mut out);
     assert!(out.is_empty());
     assert!(!core.start.held.is_empty());
     step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
@@ -508,6 +509,20 @@ fn through_link(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Outpu
     step_phase(core.start_done(env, Phase::Link, out), Phase::Sweep);
 }
 
+fn expect_settings_restored(core: &Core, out: &mut Queue<Output>) {
+    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SettingsRestored {
+        revision,
+        kept,
+        unnamed,
+    })))) = out.pop()
+    else {
+        panic!("link reports the restored settings to the application");
+    };
+    assert_eq!(revision, core.current.newest());
+    assert_eq!(kept, core.settings_kept());
+    assert_eq!(unnamed.as_ref(), core.settings_unnamed());
+}
+
 #[test]
 fn every_start_reaches_switch_and_waits_for_wires() {
     let limits = limits();
@@ -521,6 +536,7 @@ fn every_start_reaches_switch_and_waits_for_wires() {
             let mut out = Queue::uncapped();
             step_phase(core.start_begin(pending, env.wall), Phase::LoadCore);
             through_link(&mut core, &env, &mut out);
+            expect_settings_restored(&core, &mut out);
             step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
             step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
             let Action::Commit(token) = core.start_done(&env, Phase::Wires, &mut out) else {
@@ -550,6 +566,7 @@ fn core_owned_people_rows_survive_sweep() {
     let mut out = Queue::uncapped();
     step_phase(core.start_begin(false, env.wall), Phase::LoadCore);
     through_link(&mut core, &env, &mut out);
+    expect_settings_restored(&core, &mut out);
     for row in stored {
         assert_eq!(core.restore(&env, crate::Record::People(row)), crate::Restore::Swept);
         match core.start_sweep(&env, SweepInput::Next, &mut out) {
@@ -580,6 +597,7 @@ fn frozen_expiry_resumes_after_cleanup() {
     );
     assert!(child.is_empty());
     through_link(&mut core, &env, &mut out);
+    expect_settings_restored(&core, &mut out);
     env.wall = Wall::EPOCH;
     assert_eq!(core.restore(&env, crate::Record::People(row)), crate::Restore::Swept);
     let Action::Commit(token) = core.start_sweep(&env, SweepInput::Next, &mut out) else {

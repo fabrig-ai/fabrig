@@ -291,7 +291,10 @@ fn an_unusable_transcript_fails_transient_and_the_next_conversation_starts_fresh
 fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
     let mut world = World::new(Setup { seed: 107, ..Setup::default() });
     for (completion, name) in [(4, &b"first"[..]), (2, &b"second"[..])] {
-        let right = world.host_call(name, b"read", b"{}", false);
+        let before = world.host_calls.len();
+        world.send_host_call(completion, name, b"read", b"{}", false);
+        assert_eq!(world.host_calls.len(), before + 1, "the fresh call reaches its handler");
+        let right = world.host_calls[before].0;
         let key = world.call_key(completion);
         world.send(root::Event::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided {
             to: ReplyTo::new(right),
@@ -310,17 +313,12 @@ fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
     }
     let first = world.host_answers[0].1.clone();
     let key = world.call_key(4);
-    let right = world.host_call(b"first", b"read", b"{}", false);
     let before = world.store.applied;
-    world.send(root::Event::Engine(core::Event::Hosting(Hosting::Rendered {
-        to: ReplyTo::new(right),
-        key,
-        call: core::SettledCall {
-            serial: 0,
-            tool: b"read".as_slice().into(),
-            answer: core::SettledAnswer::Host { error: false, body: b"different rendering".as_slice().into() },
-        },
-    })));
+    let calls = world.host_calls.len();
+    let answers = world.host_answers.len();
+    world.send_host_call(key.completion, b"first", b"read", b"{}", false);
+    assert_eq!(world.host_calls.len(), calls, "a settled call is not asked again");
+    assert_eq!(world.host_answers.len(), answers + 1, "the replay gets a new relay");
     assert_eq!(world.host_answers.last().expect("replayed answer").1, first);
     assert_eq!(world.store.applied, before);
     world.park_for_message(0);
