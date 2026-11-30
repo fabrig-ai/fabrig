@@ -246,6 +246,11 @@ names no task type), and the kit translates:
 - **A wait for a result:** a step that waits for a message that is a
   delegated task's result (the word's kind), not any message; on a
   resumed run, a result among the messages its start carries releases it.
+  The result it takes, delivered live, kept early or carried by the start,
+  is what the run has read through (2026-11-30, for `ops`'s joint chat
+  story): the run's next turn with no `read` of its own reports that
+  message's name read, and so does its answer when it ends first; a turn's
+  own `read` wins, and a plain wait reports nothing read.
 - **An outcome the application reads:** a step ending the run with
   opaque bytes (`ops`'s verdicts and results). The kit makes the typed
   `host::Ended` with those bytes as the run answer's outcome and
