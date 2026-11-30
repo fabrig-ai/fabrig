@@ -38,16 +38,25 @@ impl In {
             | Self::Resume(_) => false,
             Self::Connector(_, up) => match up {
                 Up::Act { .. }
-                | Up::Topics(topics::Up::News { .. })
+                | Up::Topics(
+                    topics::Up::News { .. }
+                    | topics::Up::Subscribe { .. }
+                    | topics::Up::Unsubscribe { .. }
+                    | topics::Up::Notice { .. },
+                )
                 | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => true,
                 Up::Resources(up) => match up {
-                    resources::Up::Resource { .. } | resources::Up::PoolSlots { .. } | resources::Up::Drift { .. } => {
-                        true
-                    }
+                    resources::Up::Resource { .. }
+                    | resources::Up::PoolSlots { .. }
+                    | resources::Up::Drift { .. }
+                    | resources::Up::Hold { .. } => true,
                     resources::Up::Holdings { .. }
                     | resources::Up::DelegateHoldings { .. }
                     | resources::Up::ProcedureHoldings { .. }
-                    | resources::Up::ReadAfresh { .. } => false,
+                    | resources::Up::ReadAfresh { .. }
+                    | resources::Up::Retained { .. }
+                    | resources::Up::Writer { .. }
+                    | resources::Up::WriterFreed { .. } => false,
                 },
                 Up::Effects(up) => match up {
                     effects::Up::Start { .. } => true,

@@ -425,7 +425,8 @@ fn queued_news(domain: &Domain, task: u64) -> Box<[&tasks::Word]> {
         .work
         .iter()
         .filter_map(|work| {
-            if let Work::Tasks(tasks::Event::Notice { task: to, word }) = work {
+            if let Work::Connector(connector, Up::Topics(topics::Up::Notice { task: to, word })) = work {
+                assert_eq!(*connector, Connector(domain.config.forge_connector));
                 return (*to == task).then_some(word);
             }
             None

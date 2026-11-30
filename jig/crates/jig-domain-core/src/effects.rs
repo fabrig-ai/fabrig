@@ -1408,8 +1408,8 @@ fn settled(
         },
         None => false,
     };
-    if let Some(event) = core.connector_outbox(task, connector_number, entry, outcome, procedure) {
-        work.push(Work::Event(Event::Tasks(event)));
+    if let Some(up) = core.connector_outbox(task, connector_number, entry, outcome, procedure) {
+        work.push(Work::Connector(connector_number, up));
     }
 }
 
@@ -1473,8 +1473,10 @@ fn projection_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>
             }
         }
     }
-    if let Some(event) = core.connector_news(goal, 0, tasks::NewsClass::Kept, Box::from(words), env.wall) {
-        work.push(Work::Event(Event::Tasks(event)));
+    if let Some(contract::topics::Up::Notice { task, word }) =
+        core.connector_news(goal, 0, tasks::NewsClass::Kept, Box::from(words), env.wall)
+    {
+        work.push(Work::Event(Event::Tasks(tasks::Event::Notice { task, word })));
     }
 }
 

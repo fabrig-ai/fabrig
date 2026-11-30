@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{
     Connector, Up, effects,
     ops::{Amending, Batch, Op},
-    procedures,
+    procedures, resources as resource_port,
 };
 
 mod ask_dropped;
@@ -633,14 +633,11 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
             why: connector::EffectRefusal::Authority,
         },
     );
-    let Some(Work::Tasks(event @ tasks::Event::EffectSettled { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::WriterFreed { .. }))) = domain.work.pop()
+    else {
         panic!("authority veto releases its reservation")
     };
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(event),
-    ));
+    connector_event(&mut domain, &env, connector, up);
     assert!(domain.engine.core().tasks.writer(&resource).is_none());
 }
 
@@ -1088,10 +1085,12 @@ fn a_goals_failed_reread_routes_a_resource_hold_with_its_cause() {
     });
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { source: Some(_), .. }))) =
+        domain.work.pop()
+    else {
         panic!("reread failure holds the goal");
     };
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why, source: Some(source), .. } = &domain.engine.core().tasks.task(task).unwrap().phase
     else {
         panic!("resource holds apply to agent tasks");
@@ -1197,6 +1196,16 @@ fn task_event(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, e
     );
 }
 
+pub(super) fn connector_event(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    connector: Connector,
+    up: Up,
+) {
+    assert_eq!(connector, Connector(domain.config.forge_connector));
+    drop(super::step_engine(domain, env, jig_domain_core::engine::In::Connector(connector, up)));
+}
+
 fn passed_evidence(
     prior: super::forge_change::Change,
     head: [u8; 32],
@@ -1285,7 +1294,9 @@ fn a_change_drift_account_names_its_held_step_and_the_branch_not_cached_ci() {
             close_refusal: None,
         });
         super::outputs(&mut domain, &env, &mut decision, &mut routed);
-        let Some(super::Work::Tasks(super::tasks::Event::HoldFrom { source, .. })) = domain.work.pop() else {
+        let Some(super::Work::Connector(_, Up::Resources(resource_port::Up::Hold { source: Some(source), .. }))) =
+            domain.work.pop()
+        else {
             panic!("a hold carries its read to the task");
         };
         let super::tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("drift account") };
@@ -2797,7 +2808,11 @@ fn a_tier_effect_without_a_description_is_vetoed_before_it_can_run() {
         panic!("veto tier entry")
     };
     assert_eq!(got, task);
-    let Some(Work::Tasks(tasks::Event::Hold { task: got, why: tasks::Hold::Effects })) = domain.work.pop() else {
+    let Some(Work::Connector(
+        _,
+        Up::Resources(resource_port::Up::Hold { task: got, why: tasks::Hold::Effects, source: None }),
+    )) = domain.work.pop()
+    else {
         panic!("hold refused effect")
     };
     assert_eq!(got, task);
@@ -4386,7 +4401,10 @@ fn a_malformed_parameter_eleven_starts_no_change_and_the_route_holds_the_task() 
         assert!(domain.forge.change(context.task).is_none());
         assert!(domain.work.is_empty());
         super::start_refused(&mut domain, context.task);
-        let Some(Work::Tasks(tasks::Event::HoldFrom { task, why: tasks::Hold::Procedure, .. })) = domain.work.pop()
+        let Some(Work::Connector(
+            _,
+            Up::Resources(resource_port::Up::Hold { task, why: tasks::Hold::Procedure, source: Some(_) }),
+        )) = domain.work.pop()
         else {
             panic!("malformed start holds the procedure")
         };
@@ -4496,7 +4514,11 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
         );
         match role {
             Some(role) => {
-                let Some(Work::Tasks(tasks::Event::HoldFrom { task: held, source, .. })) = domain.work.pop() else {
+                let Some(Work::Connector(
+                    _,
+                    Up::Resources(resource_port::Up::Hold { task: held, source: Some(source), .. }),
+                )) = domain.work.pop()
+                else {
                     panic!("charter model refusal holds the change")
                 };
                 assert_eq!(held, task);
@@ -5086,13 +5108,15 @@ fn a_hold_decided_while_its_procedure_is_not_due_still_holds_its_task() {
     use super::{Work, forge_change, tasks};
     let (mut domain, env, task) = idle_change_procedure();
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Hold(forge_change::Cause::Stalled));
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { task: held, why: tasks::Hold::Stalled, .. })) =
-        domain.work.pop()
+    let Some(Work::Connector(
+        connector,
+        up @ Up::Resources(resource_port::Up::Hold { task: held, why: tasks::Hold::Stalled, source: Some(_) }),
+    )) = domain.work.pop()
     else {
         panic!("a hold must reach an idle procedure without another fenced step")
     };
     assert_eq!(held, task);
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why, source: Some(source), .. } =
         &domain.engine.core().tasks.task(task).expect("held task").phase
     else {
@@ -5108,10 +5132,12 @@ fn a_hold_decided_while_its_procedure_is_not_due_keeps_its_account() {
     use super::{Work, forge_change, tasks};
     let (mut domain, env, task) = idle_change_procedure();
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Hold(forge_change::Cause::Questions));
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { source: Some(_), .. }))) =
+        domain.work.pop()
+    else {
         panic!("an idle procedure's hold keeps its account")
     };
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } =
         &domain.engine.core().tasks.task(task).expect("held task").phase
     else {
@@ -5819,10 +5845,12 @@ fn a_refused_change_delegate_holds_with_words_and_recovery() {
         jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::DelegateRefused { task: Some(task) }),
     );
     let Some(Work::Forge(forge::Event::DelegateRefused { .. })) = domain.work.pop() else { panic!("forge refusal") };
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { source: Some(_), .. }))) =
+        domain.work.pop()
+    else {
         panic!("delegate refusal must have words")
     };
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } =
         &domain.engine.core().tasks.task(task).unwrap().phase
     else {

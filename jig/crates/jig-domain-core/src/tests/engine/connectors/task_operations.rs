@@ -1,0 +1,260 @@
+//! Resource and topic operations take the same decision as a task event.
+
+use super::*;
+use crate::engine::host::Down;
+use crate::tests::{new_row, send_task, tree_core_with_write_hold};
+use jig_domain_link::LinkDown;
+
+const ROOT: u64 = 1;
+const CHILD: u64 = 2;
+
+#[test]
+fn connector_task_operations_keep_the_task_event_decision() {
+    for source in [
+        None,
+        Some(Box::new(ops::HoldSource::Account {
+            connector: DECLARER.0,
+            entry: None,
+            words: Box::from(b"the connector held its work".as_slice()),
+        })),
+    ] {
+        hold(source);
+    }
+    writer_and_retained();
+    interests_and_notice();
+}
+
+fn same_operation(
+    direct: &mut Engine,
+    port: &mut Engine,
+    env: &Env<Limits>,
+    connector: Connector,
+    event: tasks::Event,
+    up: Up,
+    new_work: bool,
+) -> Queue<Out> {
+    let legacy = In::Core(Event::Tasks(event));
+    let input = In::Connector(connector, up);
+    assert_eq!(legacy.new_work(), new_work);
+    assert_eq!(input.new_work(), legacy.new_work(), "{input:?}");
+    let mut expected = Queue::uncapped();
+    let mut out = Queue::uncapped();
+    engine::step(direct, env, legacy, &mut expected);
+    engine::step(port, env, input, &mut out);
+    let hash = BuildHasherDefault::<DefaultHasher>::default();
+    assert_eq!(hash.hash_one(&expected), hash.hash_one(&out), "{expected:?} differs from {out:?}");
+    assert_eq!(hash.hash_one(direct.core()), hash.hash_one(port.core()), "same core state after the operation");
+    out
+}
+
+fn hold(source: Option<Box<ops::HoldSource>>) {
+    use super::super::hosts::{RUN, assigned};
+
+    let (mut direct, env, attempt) = assigned();
+    let (mut port, _, assigned_attempt) = assigned();
+    assert_eq!(attempt, assigned_attempt);
+    let task = RUN.raw();
+    for core in [direct.core_mut(), port.core_mut()] {
+        send_task(core, &env.limits, tasks::Event::Started { task, attempt: attempt.raw() });
+        let tasks::Phase::Active(tasks::Active::Running { .. }) = core.tasks.task(task).unwrap().phase else {
+            panic!("fixture is running");
+        };
+    }
+    let why = ops::Hold::Effects;
+    let event = match &source {
+        Some(source) => tasks::Event::HoldFrom { task, why, source: source.clone() },
+        None => tasks::Event::Hold { task, why },
+    };
+    let out = same_operation(
+        &mut direct,
+        &mut port,
+        &env,
+        EMPTY, // An empty declaration need not claim the task or declare a resource kind.
+        event,
+        Up::Resources(resources::Up::Hold { task, why, source: source.clone() }),
+        true,
+    );
+    let tasks::Phase::Held { why: held, source: kept, .. } = &port.core().tasks.task(task).unwrap().phase else {
+        panic!("the running task was held");
+    };
+    assert_eq!((*held, kept), (why, &source));
+    let mut resumes = List::with_capacity(1);
+    for request in &out {
+        if let Out::Held(Peer::Resume(resume)) = request {
+            resumes.push(*resume).expect("one stop after durability");
+        }
+    }
+    let [resume] = resumes.as_slice() else { panic!("a held stop: {out:?}") };
+    let mut released = Queue::uncapped();
+    engine::step(&mut port, &env, In::Resume(*resume), &mut released);
+    let mut stopped = false;
+    for request in &released {
+        if let Out::Held(Peer::Host(_, Down::Link(LinkDown::Cancel { run, attempt: cancelled }))) = request {
+            assert_eq!((*run, *cancelled), (RUN, attempt));
+            assert!(!stopped, "stop the live attempt once");
+            stopped = true;
+        }
+    }
+    assert!(stopped, "stop the live attempt: {released:?}");
+}
+
+fn write_tree(resource: &resources::Name, holding: &resources::Holding) -> (Engine, Env<Limits>) {
+    let (mut core, limits) = tree_core_with_write_hold();
+    let hold = tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits };
+    send_task(&mut core, &limits, tasks::Event::Resource { name: resource.clone(), hold });
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::ResourceAccess {
+            project: PROJECT,
+            name: resource.clone(),
+            access: tasks::ResourceAccess::Writable,
+        },
+    );
+    let root = new_row(&core, ROOT, tasks::Funder::Period { project: PROJECT, period: 1 }, None);
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([root]));
+    let mut child = new_row(&core, CHILD, tasks::Funder::Task(ROOT), None);
+    child.holdings = Box::new([holding.clone()]);
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Task(ROOT), Box::new([child]));
+    assert_eq!(core.tasks.holder(resource), Some(CHILD));
+    (Engine::from_core(core), Env { limits, now: Time::ZERO, wall: Wall::EPOCH })
+}
+
+fn writer_and_retained() {
+    const OTHER_ENTRY: u64 = ENTRY + 1;
+    let resource = resources::Name { connector: EMPTY.0, path: Box::new([Box::from(b"held".as_slice())]) };
+    let holding = resources::Holding::Write { resource: resource.clone(), kind: 1 };
+    let (mut direct, env) = write_tree(&resource, &holding);
+    let (mut port, _) = write_tree(&resource, &holding);
+    let reply = || ReplyTo::new(OWNER);
+    let mut kept = None;
+    for _ in 0_u8..2 {
+        drop(same_operation(
+            &mut direct,
+            &mut port,
+            &env,
+            EMPTY,
+            tasks::Event::EffectInFlight { reply_to: reply(), task: CHILD, resource: resource.clone(), entry: ENTRY },
+            Up::Resources(resources::Up::Writer {
+                reply: reply(),
+                task: CHILD,
+                resource: resource.clone(),
+                entry: ENTRY,
+            }),
+            false,
+        ));
+        let writer = port.core().tasks.writer(&resource).expect("writer reserved");
+        assert_eq!(writer.writer, resources::Writer::Effect { entry: ENTRY });
+        assert_eq!(*kept.get_or_insert(writer.number), writer.number, "taking the same slot again is idempotent");
+    }
+    for (entry, freed) in [(OTHER_ENTRY, false), (ENTRY, true)] {
+        drop(same_operation(
+            &mut direct,
+            &mut port,
+            &env,
+            EMPTY,
+            tasks::Event::EffectSettled { resource: resource.clone(), entry },
+            Up::Resources(resources::Up::WriterFreed { resource: resource.clone(), entry }),
+            false,
+        ));
+        let slot = port.core().tasks.writer(&resource);
+        if freed {
+            assert!(slot.is_none());
+        } else {
+            assert_eq!(slot.unwrap().writer, resources::Writer::Effect { entry: ENTRY });
+        }
+    }
+    for core in [direct.core_mut(), port.core_mut()] {
+        send_task(
+            core,
+            &env.limits,
+            tasks::Event::Fail {
+                reply_to: reply(),
+                by: tasks::Party::Deployment { project: PROJECT },
+                operation: tasks::Fail { task: CHILD, reason: Box::from(b"child failed".as_slice()) },
+            },
+        );
+        send_task(core, &env.limits, tasks::Event::EffectsSettled { task: CHILD });
+        let tasks::Phase::Closing(closing) = &core.tasks.task(CHILD).unwrap().phase else {
+            panic!("failed child closing")
+        };
+        assert_eq!(closing.stage, tasks::Stage::Releases);
+        assert_eq!(core.tasks.holder(&resource), Some(CHILD));
+    }
+    drop(same_operation(
+        &mut direct,
+        &mut port,
+        &env,
+        EMPTY,
+        tasks::Event::Retained { task: CHILD, root: ROOT, holding: holding.clone() },
+        Up::Resources(resources::Up::Retained { task: CHILD, root: ROOT, holding: holding.clone() }),
+        false,
+    ));
+    assert!(port.core().tasks.task(CHILD).unwrap().holdings.is_empty());
+    assert_eq!(port.core().tasks.task(ROOT).unwrap().holdings.as_ref(), [holding]);
+    assert_eq!(port.core().tasks.holder(&resource), Some(ROOT));
+}
+
+fn interests_and_notice() {
+    let (mut direct, env) = engine_with_subscribing_run();
+    let (mut port, _) = engine_with_subscribing_run();
+    let reserve = |engine: &mut Engine| {
+        ReplyTo::new(
+            engine.core_mut().reserve_connector_subscription(OWNER, CALL, SUBSCRIPTION, DECLARER.0, TOPIC).unwrap(),
+        )
+    };
+    let direct_reply = reserve(&mut direct);
+    let port_reply = reserve(&mut port);
+    let subscription = topics::Subscription {
+        number: SUBSCRIPTION,
+        kind: ops::SubscriptionKind::Topic { connector: DECLARER.0, topic: TOPIC },
+    };
+    let out = same_operation(
+        &mut direct,
+        &mut port,
+        &env,
+        DECLARER,
+        tasks::Event::SubscribeTopic { reply_to: direct_reply, task: TASK, subscription },
+        Up::Topics(topics::Up::Subscribe { reply: port_reply, task: TASK, subscription }),
+        true,
+    );
+    assert_subscription_answer(
+        &out,
+        CALL,
+        Some(topics::Ask::Subscribed { request: OWNER, key: CALL, subscription: SUBSCRIPTION, topic: TOPIC }),
+        &crate::CallPart::Subscribed { subscription: SUBSCRIPTION },
+    );
+    assert_eq!(port.core().tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
+    let word = ops::Word {
+        number: 47, // Already numbered; it must not take the engine's next message number.
+        from: ops::Party::Task(TASK),
+        kind: ops::MessageKind::News { subscription: SUBSCRIPTION, class: topics::NewsClass::Kept },
+        words: Box::from(b"kept notice".as_slice()),
+        at: env.wall,
+        hits: 1,
+        eligible: false,
+    };
+    drop(same_operation(
+        &mut direct,
+        &mut port,
+        &env,
+        DECLARER,
+        tasks::Event::Notice { task: TASK, word: word.clone() },
+        Up::Topics(topics::Up::Notice { task: TASK, word: word.clone() }),
+        true,
+    ));
+    let row = port.core().tasks.task(TASK).unwrap();
+    assert_eq!(row.last_message, word.number);
+    assert_eq!(row.inbox.last(), Some(&word));
+    let reply = || ReplyTo::new(Token::new(88));
+    drop(same_operation(
+        &mut direct,
+        &mut port,
+        &env,
+        DECLARER,
+        tasks::Event::Unsubscribe { reply_to: reply(), task: TASK, subscription: SUBSCRIPTION },
+        Up::Topics(topics::Up::Unsubscribe { reply: reply(), task: TASK, subscription: SUBSCRIPTION }),
+        true,
+    ));
+    assert!(port.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
+}

@@ -934,7 +934,7 @@ pub(super) fn tell_change(domain: &mut Domain, env: &Env<Limits>, change: u64, w
     let Some(row) = domain.forge.change(change) else { return };
     let Some(goal) = row.goal else { return };
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
-    if let Some(event) = domain.engine.core_mut().connector_news(goal, 0, tasks::NewsClass::Kept, words, env.wall) {
-        domain.work.push(Work::Tasks(event));
+    if let Some(up) = domain.engine.core_mut().connector_news(goal, 0, tasks::NewsClass::Kept, words, env.wall) {
+        crate::route::forge_up(domain, Up::Topics(up));
     }
 }

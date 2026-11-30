@@ -7,6 +7,7 @@ pub use jig_domain_core_vocabulary::effects::connector::*;
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
+use jig_domain_contract::{Up, procedures, resources, topics};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Queue, ReplyTo, Wall};
@@ -254,8 +255,8 @@ impl Core {
         }
     }
 
-    /// Lower connector-classified news to the task hub, with a core-owned
-    /// durable message number. Dropped news makes no task event.
+    /// Make a notice for connector-classified news, with a core-owned
+    /// durable message number. Dropped news makes no notice.
     pub fn connector_news(
         &mut self,
         task: u64,
@@ -263,13 +264,13 @@ impl Core {
         class: tasks::NewsClass,
         words: Box<[u8]>,
         at: Wall,
-    ) -> Option<tasks::Event> {
+    ) -> Option<topics::Up> {
         self.start_input();
         match class {
             tasks::NewsClass::Dropped => None,
             tasks::NewsClass::Wakes | tasks::NewsClass::Kept => {
                 let number = fresh(&mut self.counters, Family::Message).expect("news number admitted");
-                Some(tasks::Event::Notice {
+                Some(topics::Up::Notice {
                     task,
                     word: tasks::Word {
                         number,
@@ -294,7 +295,7 @@ impl Core {
         entry: u64,
         outcome: OutboxOutcome,
         procedure: bool,
-    ) -> Option<tasks::Event> {
+    ) -> Option<Up> {
         let cancelling = match self.tasks.task(task) {
             Some(row) => match &row.phase {
                 tasks::Phase::Closing(closing) | tasks::Phase::Held { was: tasks::Was::Closing(closing), .. } => {
@@ -326,25 +327,25 @@ impl Core {
             }
         }
         match outcome {
-            OutboxOutcome::Held { entry } => Some(tasks::Event::HoldFrom {
+            OutboxOutcome::Held { entry } => Some(Up::Resources(resources::Up::Hold {
                 task,
                 why: tasks::Hold::Uncertain { entry },
-                source: Box::new(tasks::HoldSource::Effect { connector, entry }),
-            }),
-            OutboxOutcome::Failed if !procedure => Some(tasks::Event::HoldFrom {
+                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
+            })),
+            OutboxOutcome::Failed if !procedure => Some(Up::Resources(resources::Up::Hold {
                 task,
                 why: tasks::Hold::EffectFailed,
-                source: Box::new(tasks::HoldSource::Effect { connector, entry }),
-            }),
-            OutboxOutcome::Withdrawn if !cancelling && !procedure => Some(tasks::Event::HoldFrom {
+                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
+            })),
+            OutboxOutcome::Withdrawn if !cancelling && !procedure => Some(Up::Resources(resources::Up::Hold {
                 task,
                 why: tasks::Hold::EffectFailed,
-                source: Box::new(tasks::HoldSource::Effect { connector, entry }),
-            }),
+                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
+            })),
             OutboxOutcome::Made | OutboxOutcome::Failed | OutboxOutcome::Withdrawn | OutboxOutcome::NotMade
                 if procedure =>
             {
-                Some(tasks::Event::WakeProcedure { task })
+                Some(Up::Procedures(procedures::Up::Wake { task }))
             }
             OutboxOutcome::Made
             | OutboxOutcome::Failed

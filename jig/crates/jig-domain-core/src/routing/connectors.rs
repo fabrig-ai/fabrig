@@ -76,14 +76,41 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             resources::Up::ReadAfresh { resource } => {
                 task_event(core, env, work, tasks::Event::ReadAfresh { resource })
             }
+            resources::Up::Hold { task, why, source } => {
+                let event = match source {
+                    Some(source) => tasks::Event::HoldFrom { task, why, source },
+                    None => tasks::Event::Hold { task, why },
+                };
+                task_operation(core, env, work, event)
+            }
+            resources::Up::Retained { task, root, holding } => {
+                task_operation(core, env, work, tasks::Event::Retained { task, root, holding })
+            }
+            resources::Up::Writer { reply, task, resource, entry } => {
+                task_operation(core, env, work, tasks::Event::EffectInFlight { reply_to: reply, task, resource, entry })
+            }
+            resources::Up::WriterFreed { resource, entry } => {
+                task_operation(core, env, work, tasks::Event::EffectSettled { resource, entry })
+            }
         },
         Up::Effects(up) => crate::effects::up(core, env, work, source, up),
-        Up::Topics(topics::Up::News { task, subscription, class, words, topic: _ }) => {
-            if let Some(event) = core.connector_news(task, subscription, class, words, env.wall) {
-                work.push(Work::Event(crate::Event::Tasks(event)));
+        Up::Topics(up) => match up {
+            topics::Up::News { task, subscription, class, words, topic: _ } => {
+                if let Some(topics::Up::Notice { task, word }) =
+                    core.connector_news(task, subscription, class, words, env.wall)
+                {
+                    work.push(Work::Event(crate::Event::Tasks(tasks::Event::Notice { task, word })));
+                }
+                stopping::empty()
             }
-            stopping::empty()
-        }
+            topics::Up::Subscribe { reply, task, subscription } => {
+                task_operation(core, env, work, tasks::Event::SubscribeTopic { reply_to: reply, task, subscription })
+            }
+            topics::Up::Unsubscribe { reply, task, subscription } => {
+                task_operation(core, env, work, tasks::Event::Unsubscribe { reply_to: reply, task, subscription })
+            }
+            topics::Up::Notice { task, word } => task_operation(core, env, work, tasks::Event::Notice { task, word }),
+        },
         Up::Parts(up) => match up {
             parts::Up::Made { watcher, outcome } => {
                 view::routes::route_view(core, env, views::Event::Made { watcher, outcome })
@@ -143,7 +170,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 )
             }
             procedures::Up::Waits { task, waits } => crate::runs::waits::report(core, env, source, task, waits),
-            procedures::Up::Wake { task } => task_event(core, env, work, tasks::Event::WakeProcedure { task }),
+            procedures::Up::Wake { task } => task_operation(core, env, work, tasks::Event::WakeProcedure { task }),
         },
         Up::Projections(up) => match up {
             projections::Up::Settled { goal } => children::route_projection_settled(core, goal, source),
@@ -183,6 +210,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             party::deployment_acts::start(core, env, work, Some(source), act, carrying, Box::new([]))
         }
     }
+}
+
+// Take the task event's entrance in this route, without using a sibling slot.
+fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Request> {
+    super::step_one(core, env, crate::Event::Tasks(event), work)
 }
 
 pub(crate) fn task_event(

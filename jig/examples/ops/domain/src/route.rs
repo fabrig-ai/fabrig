@@ -10,7 +10,6 @@ use jig_domain_core::engine::{
     host::{self, Hosting},
     store,
 };
-use jig_domain_tasks as tasks;
 use jig_ops_domain_connectors::Connector;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -463,14 +462,17 @@ fn observability_out(
             }
         }
         O::WatchInterest { task, subscription, topic } => {
-            work.push(Work::Core(core::Event::Tasks(tasks::Event::SubscribeTopic {
-                reply_to: ReplyTo::new(Token::new(subscription)),
-                task,
-                subscription: tasks::Subscription {
-                    number: subscription,
-                    kind: tasks::SubscriptionKind::Topic { connector: number, topic },
-                },
-            })));
+            work.push(Work::Engine(In::Connector(
+                jig::Connector(number),
+                jig::Up::Topics(jig::topics::Up::Subscribe {
+                    reply: ReplyTo::new(Token::new(subscription)),
+                    task,
+                    subscription: jig::topics::Subscription {
+                        number: subscription,
+                        kind: jig::ops::SubscriptionKind::Topic { connector: number, topic },
+                    },
+                }),
+            )));
         }
         O::AssociationRefused { task, step, reason } => {
             held(decision, Output::IncidentAssociationRefused { task, step, reason });

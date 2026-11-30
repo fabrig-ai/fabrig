@@ -1,7 +1,7 @@
 //! A landing's end wakes its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
 use super::super::{Work, forge, landing, landing_route, tasks};
 use alloc::boxed::Box;
-use jig_domain_contract::{Up, procedures};
+use jig_domain_contract::{Connector, Up, procedures, topics};
 use skein_lib::List;
 
 const STUCK: landing::Stuck = landing::Stuck::Train { landing: 41 };
@@ -64,10 +64,12 @@ fn ending_wakes(choice: landing::Decision) {
         super::restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(change)));
         let step = forge::LandingNews::Cancelled(STUCK);
         super::forge_request(&mut domain, &env, forge::Request::LandingNews { task, member: 0, step });
-        let Some(Work::Tasks(tasks::Event::Notice { task: goal, word })) = domain.work.pop() else {
+        let Some(Work::Connector(connector, Up::Topics(topics::Up::Notice { task: goal, word }))) = domain.work.pop()
+        else {
             panic!("goal gets news")
         };
         assert_eq!(goal, 9);
+        assert_eq!(connector, Connector(domain.config.forge_connector));
         assert_eq!(word.kind, tasks::MessageKind::News { subscription: 0, class: tasks::NewsClass::Kept });
         let words =
             skein_lib::bytes::concat(&[b"landing ", skein_lib::Decimal::of(task).as_bytes(), b": cancelled: ", REASON]);

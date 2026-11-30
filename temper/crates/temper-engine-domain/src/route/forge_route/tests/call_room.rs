@@ -6,7 +6,7 @@ use crate::{
 };
 use jig_domain_authority as authority;
 use jig_domain_contract::effects::{Ask, EffectRefusal};
-use jig_domain_contract::{Up, effects, procedures};
+use jig_domain_contract::{Up, effects, procedures, resources};
 use skein_forge::api::{self, Answer, Error, Op};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -389,8 +389,8 @@ fn a_call_ending_without_an_entry_returns_room_and_asks_the_first_waiter() {
             }
             if let Work::Forge(forge::Event::KeepProposedEffect { row }) = work {
                 step(&mut domain, &env, forge::Event::KeepProposedEffect { row });
-            } else if let Work::Tasks(jig_domain_tasks::Event::Hold { .. } | jig_domain_tasks::Event::HoldFrom { .. }) =
-                work
+            } else if let Work::Tasks(jig_domain_tasks::Event::Hold { .. } | jig_domain_tasks::Event::HoldFrom { .. })
+            | Work::Connector(_, Up::Resources(resources::Up::Hold { .. })) = work
             {
                 panic!("returning a call's room never holds a task");
             }

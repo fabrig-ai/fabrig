@@ -22,7 +22,7 @@ use std::hash::DefaultHasher;
 
 const FIRST: Channel = Channel(Token::new(7));
 const SECOND: Channel = Channel(Token::new(8));
-const RUN: Token = Token::new(2);
+pub(super) const RUN: Token = Token::new(2);
 const JOB: link::JobBound =
     link::JobBound { kind: link::JobKind(9), spec: 20, result: 20, deadline: Duration::from_secs(2) };
 
@@ -143,7 +143,7 @@ fn committed_claim() -> (Engine, Env<Limits>, Assembled) {
     (engine, env, Assembled::Run { assignment, workstream: RUN.raw(), kinds, version })
 }
 
-fn assigned() -> (Engine, Env<Limits>, Token) {
+pub(super) fn assigned() -> (Engine, Env<Limits>, Token) {
     let (mut engine, env, assembled) = committed_claim();
     let Assembled::Run { assignment, .. } = &assembled else { panic!("an agent claim") };
     let attempt = Token::new(assignment.attempt);

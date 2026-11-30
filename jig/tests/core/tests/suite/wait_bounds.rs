@@ -209,8 +209,8 @@ fn a_quiet_run_that_parks_late_is_held_before_it_can_wake_again() {
 
 fn topic_news(world: &mut World, task: u64, class: tasks::NewsClass) {
     let at = world.clocks().1;
-    let event = world.domain.core_mut().connector_news(task, 5, class, Box::from(*b"topic changed"), at);
-    task_event(world, event.expect("topic's news is kept"));
+    let up = world.domain.core_mut().connector_news(task, 5, class, Box::from(*b"topic changed"), at);
+    world.send(root::Event::connector_up(1, jig_domain_contract::Up::Topics(up.expect("topic's news is kept"))));
 }
 
 #[test]

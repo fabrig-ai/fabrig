@@ -5,6 +5,7 @@ use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, tasks};
 use alloc::boxed::Box;
 pub(crate) use forge::findings::{cut_words, news_words, ownership_words};
 use forge::{Filer, FindingRefusal, Holder, settings::AreaOwner};
+use jig_domain_contract::{Connector, Up, topics};
 use skein_lib::{List, Map, Queue};
 mod repairing;
 
@@ -280,7 +281,7 @@ pub(crate) fn commit(
     };
     if let Some(task) = recipient
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
-        && let Some(event) = domain.engine.core_mut().connector_news(
+        && let Some(up) = domain.engine.core_mut().connector_news(
             task,
             subscription,
             tasks::NewsClass::Wakes,
@@ -288,7 +289,7 @@ pub(crate) fn commit(
             env.wall,
         )
     {
-        domain.work.push(Work::Tasks(event));
+        super::forge_up(domain, Up::Topics(up));
     }
     Ok(commit_without_news(domain, env, decision, write))
 }
@@ -373,10 +374,10 @@ pub(crate) fn tell_owner(
     words: Box<[u8]>,
 ) {
     if let Some(subscription) = subscribe(domain, env, decision, task, project)
-        && let Some(event) =
+        && let Some(up) =
             domain.engine.core_mut().connector_news(task, subscription, tasks::NewsClass::Wakes, words, env.wall)
     {
-        domain.work.push(Work::Tasks(event));
+        super::forge_up(domain, Up::Topics(up));
     }
 }
 
@@ -397,17 +398,21 @@ fn subscribe(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ta
     if !existing && !domain.forge.can_subscribe(&env.limits.forge, &subscriber) {
         return None;
     }
-    let requests = forge_route::step_core(
+    let connector = domain.config.forge_connector;
+    let requests = forge_route::step_engine(
         domain,
         env,
-        super::core::Event::Tasks(tasks::Event::SubscribeTopic {
-            reply_to: super::internal(u64::MAX),
-            task,
-            subscription: tasks::Subscription {
-                number,
-                kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic: number },
-            },
-        }),
+        jig_domain_core::engine::In::Connector(
+            Connector(connector),
+            Up::Topics(topics::Up::Subscribe {
+                reply: super::internal(u64::MAX),
+                task,
+                subscription: topics::Subscription {
+                    number,
+                    kind: tasks::SubscriptionKind::Topic { connector, topic: number },
+                },
+            }),
+        ),
     );
     super::route_engine_requests(domain, env, decision, requests);
     if !subscribed(domain, task, number) {

@@ -1,5 +1,7 @@
 //! Connector port decisions (jig/docs/design/domain/engine/vocabulary.md, 2.5).
 
+mod task_operations;
+
 use super::*;
 use crate::{Ask, Held, engine::Peer};
 use jig_domain_authority as authority;
