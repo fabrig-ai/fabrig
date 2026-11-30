@@ -329,35 +329,243 @@ fn the_document_is_the_asking_partys_own() {
         assert_eq!(d.document(status_subject(PROJECT), scope, PARTY, env().wall, &LIMITS), None);
     }
 }
-#[test]
-fn queued_is_what_the_changes_document_counts() {
-    let mut d = configured_domain(&[]);
-    for task in [CHANGE, SECOND] {
-        add_change(&mut d, task, b"main");
-        let row = d.changes.get_mut(&task).unwrap();
-        row.change.state = change::State::Queued { head: HEAD, ready_since: BEFORE };
-        row.change.ready_since = Some(BEFORE);
-    }
-    let mut limits = LIMITS;
-    limits.changes_rows = 1;
-    let Document::Changes(changes) =
-        d.document(changes_subject(PROJECT), ApplicationScope::Project(PROJECT), PARTY, env().wall, &limits).unwrap()
+fn queued(task: u64, base: &[u8]) -> ChangeRow {
+    let mut row = opening_row();
+    row.task = task;
+    row.change.task = task;
+    row.base = base.into();
+    row.pending = None;
+    row.pull = Some(1);
+    row.change.last_head = Some(HEAD);
+    row.change.state = change::State::Queued { head: HEAD, ready_since: BEFORE };
+    row.change.ready_since = Some(BEFORE);
+    row
+}
+
+fn restart(d: &mut Domain, env: &Env<Limits>) {
+    super::restored(d, env, skein_forge_client::RecoveryClock::Monotonic, &mut Queue::uncapped());
+}
+
+fn counts(d: &Domain, project: u32, limits: &Limits) -> (u32, u32) {
+    let scope = ApplicationScope::Project(project);
+    let Document::Changes(changes) = d.document(changes_subject(project), scope, PARTY, env().wall, limits).unwrap()
     else {
         panic!("changes")
     };
-    let Document::Status(status) =
-        d.document(status_subject(PROJECT), ApplicationScope::Project(PROJECT), PARTY, env().wall, &limits).unwrap()
+    let Document::Status(status) = d.document(status_subject(project), scope, PARTY, env().wall, limits).unwrap()
     else {
         panic!("status")
     };
-    assert_eq!(changes.more, 1);
-    let mut listed = 0_usize;
+    let mut listed = 0_u32;
     for queue in &changes.queues {
-        listed = listed.checked_add(queue.changes.len()).unwrap();
+        listed = listed.checked_add(u32::try_from(queue.changes.len()).unwrap()).unwrap();
     }
-    assert_eq!(listed, 1);
-    assert_eq!(status.queued, 2);
+    let total = listed.checked_add(changes.more).unwrap();
+    assert_eq!(status.queued, total, "the project's status counts its uncut queues");
+    (listed, changes.more)
 }
+
+fn marks(out: &[Request], project: u32, status: bool) {
+    let mut changes_marked = false;
+    let mut status_marked = false;
+    for request in out {
+        if let Request::Marked { tasks } = request {
+            changes_marked |= tasks.contains(&changes_subject(project));
+            status_marked |= tasks.contains(&status_subject(project));
+        }
+    }
+    assert!(changes_marked, "changes was marked for project {project}");
+    assert_eq!(status_marked, status, "status mark for project {project}: {out:?}");
+}
+
+#[test]
+fn queued_is_what_the_changes_document_counts() {
+    let limits = Limits { changes_rows: 1, ..LIMITS };
+    let environment = env().with(limits);
+    let mut d = tests::domain_with_limits(&limits);
+    restore(&mut d, &environment, Stored::Repository(adopted()));
+    for task in [CHANGE, SECOND] {
+        restore(&mut d, &environment, Stored::Change(Box::new(queued(task, b"main"))));
+    }
+    restart(&mut d, &environment);
+    assert_eq!(counts(&d, PROJECT, &limits), (1, 1));
+    assert_eq!(view(&d, PARTY).queued, 2);
+}
+
+#[test]
+fn restored_queue_counts_include_both_ways_past_both_cuts_and_stay_in_their_project() {
+    const BRANCHES: u64 = 33;
+    const OTHERS: u64 = 2;
+    let limits = Limits { changes: u32::try_from(BRANCHES + OTHERS).unwrap(), changes_rows: 32, ..LIMITS };
+    let environment = env().with(limits);
+    let mut d = tests::domain_with_limits(&limits);
+    let mut other = adopted();
+    other.project = PROJECT + 1;
+    other.provider.repository = REPO.repository + 1;
+    restore(&mut d, &environment, Stored::Repository(adopted()));
+    restore(&mut d, &environment, Stored::Repository(other.clone()));
+    for n in 0..BRANCHES {
+        let mut row = queued(CHANGE.checked_add(n).unwrap(), format!("entry-{n:02}").as_bytes());
+        if n % 2 == 1 {
+            row.change.way = change::Way::Turn;
+            row.change.state = change::State::Ready { head: HEAD, ready_since: BEFORE };
+        }
+        restore(&mut d, &environment, Stored::Change(Box::new(row)));
+    }
+    for n in 0..OTHERS {
+        let mut row = queued((CHANGE + BRANCHES).checked_add(n).unwrap(), b"main");
+        row.repository = other.provider;
+        restore(&mut d, &environment, Stored::Change(Box::new(row)));
+    }
+    restart(&mut d, &environment);
+    assert_eq!(counts(&d, PROJECT, &Limits { changes_rows: 35, ..limits }), (32, 1), "queue group cap");
+    assert_eq!(counts(&d, PROJECT, &Limits { changes_rows: 3, ..limits }), (3, 30), "queue row cap");
+    assert_eq!(counts(&d, PROJECT + 1, &limits), (2, 0));
+    assert_eq!(counts(&d, PROJECT + 2, &limits), (0, 0));
+}
+
+#[test]
+fn status_reads_the_kept_count_without_building_landing_history() {
+    let mut d = configured_domain(&[]);
+    outputs(&mut d, Event::Change { row: queued(CHANGE, b"main") });
+    add_change(&mut d, SECOND, b"main");
+    landing_log::landed(&mut d, env().wall, HEAD, SECOND, Box::new([]), &mut Queue::uncapped());
+    assert_eq!(d.landing_log(REPO).unwrap().landings.len(), 1);
+    // The history builder can't size its working table with these presentation limits.
+    let limits = Limits { landings_pending: u32::MAX, ..LIMITS };
+    let scope = ApplicationScope::Project(PROJECT);
+    assert!(d.document(changes_subject(PROJECT), scope, PARTY, env().wall, &limits).is_none());
+    let Some(Document::Status(status)) = d.document(status_subject(PROJECT), scope, PARTY, env().wall, &limits) else {
+        panic!("status has no dependency on the changes document");
+    };
+    assert_eq!((status.queued, status.landed), (1, 1));
+}
+
+#[test]
+fn status_marks_entry_and_departure_but_not_priority_moves() {
+    let mut d = configured_domain(&[]);
+    for (task, total) in [(CHANGE, 1), (SECOND, 2)] {
+        let out = outputs(&mut d, Event::Change { row: queued(task, b"main") });
+        marks(&out, PROJECT, true);
+        assert_eq!(counts(&d, PROJECT, &LIMITS), (total, 0));
+    }
+    let mut out = Queue::uncapped();
+    d.priority(&env(), SECOND, -1, &mut out);
+    marks(&rows(out), PROJECT, false);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (2, 0));
+    let questions = d.change(SECOND).unwrap().questions.clone();
+    let out = outputs(&mut d, Event::RelayRefused { task: SECOND, questions, words: b"held".as_slice().into() });
+    marks(&out, PROJECT, true);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (1, 0));
+}
+
+#[test]
+fn a_queue_follows_its_repositories_adoption_and_removal() {
+    let mut d = configured_domain(&[]);
+    outputs(&mut d, Event::Change { row: queued(CHANGE, b"main") });
+    let mut previous = adopted();
+    previous.project = PROJECT + 1;
+    let out = outputs(&mut d, Event::ForgetAdoption { repository: REPO, restore: Some(previous) });
+    marks(&out, PROJECT, true);
+    marks(&out, PROJECT + 1, true);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (0, 0));
+    assert_eq!(counts(&d, PROJECT + 1, &LIMITS), (1, 0));
+    let out = outputs(&mut d, Event::ForgetAdoption { repository: REPO, restore: None });
+    marks(&out, PROJECT + 1, true);
+    assert_eq!(counts(&d, PROJECT + 1, &LIMITS), (0, 0));
+}
+
+#[test]
+fn queue_counts_the_base_repair_and_owner_once_and_leaves_approval_short_changes_out() {
+    let mut d = configured_domain(&[]);
+    let mut rule = tests::standing::rule();
+    rule.approvals = Box::new([settings::RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]);
+    tests::standing::keep(&mut d, 0, 1, rule);
+    let mut owner = queued(CHANGE, b"main");
+    owner.change.state = change::State::Updating { from: HEAD, base: FIRST, ready_since: BEFORE };
+    owner.change.owns_turn = true;
+    outputs(&mut d, Event::Change { row: owner });
+    let mut repair = queued(SECOND, b"main");
+    repair.base_repair = true;
+    outputs(&mut d, Event::Change { row: repair });
+    let waiter = SECOND + 1;
+    outputs(&mut d, Event::Change { row: queued(waiter, b"main") });
+    let mut red_only = queued(SECOND + 2, b"release");
+    red_only.base_repair = true;
+    red_only.change.state = change::State::Checking { head: HEAD };
+    outputs(&mut d, Event::Change { row: red_only });
+    let facts = ReviewFacts {
+        size: None,
+        head: Some(HEAD),
+        reviews_complete: true,
+        reviewers: Box::new([]),
+        unmapped: Box::new([]),
+    };
+    assert!(d.keep_review_facts(env().wall, waiter, facts));
+    let out = outputs(&mut d, Event::ReviewsChanged { task: waiter });
+    marks(&out, PROJECT, true);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (2, 0));
+    let queues = d.changes_view(PROJECT, env().wall, &LIMITS).unwrap().queues;
+    let [main, release] = queues.as_ref() else { panic!("main and red-only queues") };
+    assert_eq!(main.changes.first().unwrap().task, SECOND, "the repair is first and counted once");
+    assert_eq!(main.changes.last().unwrap().task, CHANGE, "the owner is counted while updating");
+    assert!(release.red && release.changes.is_empty());
+    let out = outputs(&mut d, Event::ReviewRequested { task: CHANGE, head: HEAD });
+    marks(&out, PROJECT, true);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (1, 0), "the judgement gives up ownership");
+}
+
+#[test]
+fn status_marks_turn_readiness_and_changes_to_approval_eligibility() {
+    let mut d = configured_domain(&[]);
+    assert!(d.project_landing(
+        PROJECT,
+        change::Way::Turn,
+        Box::new([]),
+        temper_engine_domain_forge_landing::Project::DEFAULT,
+        d.after_landing(PROJECT).unwrap(),
+    ));
+    let mut row = queued(CHANGE, b"main");
+    row.change.state = change::State::Ready { head: HEAD, ready_since: BEFORE };
+    row.change.ready_since = None;
+    let out = outputs(&mut d, Event::Change { row: row.clone() });
+    marks(&out, PROJECT, true);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (1, 0));
+
+    let mut way = tests::standing::way::policy();
+    way.landing.approvals = Box::new([tests::standing::way::owner()]);
+    row.way_policy = Some(Box::new(way));
+    row.task = SECOND;
+    row.change.task = SECOND;
+    let out = outputs(&mut d, Event::Change { row });
+    marks(&out, PROJECT, false);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (1, 0), "an unread approval cannot wait for a train");
+    let mut facts = ReviewFacts {
+        size: None,
+        head: Some(HEAD),
+        reviews_complete: true,
+        reviewers: Box::new([Reviewer {
+            head: HEAD,
+            role: 0,
+            at: env().wall,
+            person: PARTY,
+            verdict: skein_forge::api::Verdict::Approve,
+        }]),
+        unmapped: Box::new([]),
+    };
+    assert!(d.keep_review_facts(env().wall, SECOND, facts.clone()));
+    let out = outputs(&mut d, Event::ReviewsChanged { task: SECOND });
+    marks(&out, PROJECT, true);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (2, 0));
+    let history = d.change(SECOND).unwrap().history;
+    facts.reviews_complete = false;
+    assert!(d.keep_review_facts(env().wall, SECOND, facts));
+    let out = outputs(&mut d, Event::ReviewsChanged { task: SECOND });
+    marks(&out, PROJECT, true);
+    assert_eq!(counts(&d, PROJECT, &LIMITS), (1, 0));
+    assert_eq!(d.change(SECOND).unwrap().history, history, "review completeness alone changes the count");
+}
+
 #[test]
 fn red_is_the_home_landing_branchs_alone() {
     let mut d = configured_domain(&[]);

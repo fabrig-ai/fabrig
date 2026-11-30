@@ -596,12 +596,12 @@ fn leaving_the_queue_ends_the_turn_and_wakes_the_next() {
 }
 
 #[test]
-fn a_settled_turn_marks_the_project_queue_and_status() {
+fn a_settled_turn_marks_the_project_queue() {
     for how in [Leave::LandedRead, Leave::LandedOutcome, Leave::Ended] {
         let mut d = changes_setup(change::State::Landing { head: HEAD }, SINCE);
         let out = leave(&mut d, how);
         assert_queue_marks(&out, how);
-        // Verification and later saves still affect the project's status after ownership is cleared.
+        // Later saves still mark the project's Changes document after ownership is cleared.
         let row = d.changes.get(&OWNER).unwrap().clone();
         let mut saved = Queue::uncapped();
         save_change(&mut d, &mut saved, row);
@@ -610,7 +610,7 @@ fn a_settled_turn_marks_the_project_queue_and_status() {
 }
 
 fn assert_queue_marks(out: &Queue<Request>, how: Leave) {
-    let subjects = [crate::changes_subject(5), crate::status_subject(5), crate::APPROVALS_SUBJECT];
+    let subjects = [crate::changes_subject(5), crate::APPROVALS_SUBJECT];
     for subject in subjects {
         let mut marked = false;
         for request in out {

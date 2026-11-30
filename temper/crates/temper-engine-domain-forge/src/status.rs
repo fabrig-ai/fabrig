@@ -1,9 +1,9 @@
 //! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, 3).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
-use crate::{Answered, Domain, Key, Limits, Request, Stored};
+use crate::{Answered, Domain, Key, Limits, Request, Stored, changes_subject};
 use alloc::boxed::Box;
 use skein_forge::api::Repository;
-use skein_lib::{Duration, Env, List, Queue, Token, Wall};
+use skein_lib::{Duration, Env, List, Queue, Set, Token, Wall};
 pub use temper_engine_domain_forge_vocabulary::status::*;
 
 mod words;
@@ -116,8 +116,58 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
     }
 }
 
+/// Derived at decision boundaries, beside the durable project landing facts
+/// (temper/docs/design/client/forge/records.md, 11).
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub(crate) struct QueueStatus {
+    queued: u32,
+    red: bool,
+}
+
+pub(crate) fn recount_marked(d: &mut Domain, limits: &Limits, before: u32, out: &mut Queue<Request>) {
+    let mut projects = Set::with_capacity(u32::MAX);
+    for request in out.iter().skip(skein_lib::usize_of(before)) {
+        if let Request::Marked { tasks } = request {
+            for subject in tasks {
+                if let Ok(project) = u32::try_from(*subject ^ changes_subject(0)) {
+                    projects.insert(project).expect("project subjects fit u32");
+                }
+            }
+        }
+    }
+    for project in &projects {
+        recount(d, *project, limits, out);
+    }
+}
+
+pub(crate) fn rebuild_queues(d: &mut Domain, limits: &Limits, out: &mut Queue<Request>) {
+    let mut projects = Set::with_capacity(d.repositories.capacity());
+    for (_, repository) in &d.repositories {
+        projects.insert(repository.project).expect("one project per repository");
+    }
+    for project in &projects {
+        recount(d, *project, limits, out);
+    }
+}
+
+fn recount(d: &mut Domain, project: u32, limits: &Limits, out: &mut Queue<Request>) {
+    let Some(queued) = d.queued_count(project, limits) else { return };
+    let red = if let Some(home) = status_home(d, project) { d.branch_red(home.provider, &home.landing) } else { false };
+    let next = QueueStatus { queued, red };
+    let empty = QueueStatus { queued: 0, red: false };
+    if d.queue_status.get(&project).copied().unwrap_or(empty) == next {
+        return;
+    }
+    if next == empty {
+        d.queue_status.remove(&project);
+    } else {
+        d.queue_status.insert(project, next).expect("derived from the adopted repositories");
+    }
+    out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
+}
+
 impl Domain {
-    pub(crate) fn status_view(&self, project: u32, party: u64, now: Wall, limits: &Limits) -> Option<StatusView> {
+    pub(crate) fn status_view(&self, project: u32, party: u64) -> StatusView {
         let mut view = StatusView {
             project,
             landed: 0,
@@ -126,7 +176,10 @@ impl Domain {
             unpaid: false,
             previous: None,
             seen: 0,
-            queued: 0,
+            queued: match self.queue_status.get(&project) {
+                Some(status) => status.queued,
+                None => 0,
+            },
             red: false,
             branch: Box::default(),
             main: 0,
@@ -150,20 +203,22 @@ impl Domain {
             view.seen = row.seen;
             view.seen_main = row.seen_main;
         }
-        let changes = self.changes_view(project, now, limits)?;
-        view.queued = changes.more;
-        for queue in &changes.queues {
-            view.queued = view.queued.checked_add(u32::try_from(queue.changes.len()).ok()?)?;
+        if let Some(home) = status_home(self, project) {
+            view.branch.clone_from(&home.landing);
+            view.red = self.branch_red(home.provider, &view.branch);
         }
-        for (repository, adopted) in &self.repositories {
-            if adopted.project == project && adopted.home {
-                view.branch.clone_from(&adopted.landing);
-                view.red = self.branch_red(*repository, &view.branch);
-                break;
-            }
-        }
-        Some(view)
+        view
     }
+}
+
+#[expect(clippy::manual_find, reason = "the foundation requires an explicit search")]
+fn status_home(d: &Domain, project: u32) -> Option<&crate::Repository> {
+    for (_, repository) in &d.repositories {
+        if repository.project == project && repository.home {
+            return Some(repository);
+        }
+    }
+    None
 }
 
 // A brief and a stuck run each get an hour (temper/docs/design/domain/forge/attention.md, 3).

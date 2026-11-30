@@ -785,7 +785,9 @@ fn finish_adoption(
         }
     }
     stored.contexts = contexts.into_boxed();
-    let changed = d.repository(row.provider) != Some(&stored);
+    let prior = d.repository(row.provider);
+    let changed = prior != Some(&stored);
+    let replaced = owning_project(prior);
     if changed || row.role != Role::Context {
         let was_home = match d.repository(row.provider) {
             Some(previous) => previous.home,
@@ -794,9 +796,13 @@ fn finish_adoption(
         if row.home || (was_home && !stored.home) {
             crate::temper_revision::provisional(d, row.provider, owner);
         }
+        let project = stored.project;
         d.repositories.insert(row.provider, Box::new(stored.clone())).expect("adoption capacity checked");
         d.tier_ops.dirty |= !crate::tiers::configured_all(d, row.provider).is_empty();
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Repository(stored) });
+        if changed {
+            mark_projects(replaced, project, out);
+        }
     }
     if row.role != Role::Context || d.repositories.get(&row.provider).expect("adopted row").project == row.project {
         crate::workflows::read(d, env, row.provider, None, out);
@@ -805,6 +811,20 @@ fn finish_adoption(
     emit(out, Request::MarkedForges);
     let collaborators = human_collaborators(d, row.provider.forge, pending.collaborators);
     adopted(d, out, owner, Ok(Adopted { repository: row, collaborators }));
+}
+
+pub(crate) fn owning_project(repository: Option<&Repository>) -> Option<u32> {
+    Some(repository?.project)
+}
+
+/// A different owning project also loses this repository's queues.
+pub(crate) fn mark_projects(replaced: Option<u32>, project: u32, out: &mut Queue<Request>) {
+    emit(out, Request::Marked { tasks: Box::new([crate::changes_subject(project)]) });
+    if let Some(previous) = replaced
+        && previous != project
+    {
+        emit(out, Request::Marked { tasks: Box::new([crate::changes_subject(previous)]) });
+    }
 }
 
 fn invalid_fields(request: &Adoption, limits: &Limits) -> bool {
@@ -854,9 +874,12 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
     }
     for provider in &shared {
         if let Some(row) = d.repositories.get_mut(provider) {
-            if row.project == project {
+            let transferred = if row.project == project {
                 row.project = *row.contexts.first().expect("another context adopts the repository");
-            }
+                Some(row.project)
+            } else {
+                None
+            };
             let mut contexts = List::with_capacity(u32::try_from(row.contexts.len()).expect("bounded contexts"));
             for context in &row.contexts {
                 if *context != project && *context != row.project {
@@ -868,6 +891,9 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
                 out,
                 Request::Save { read_afresh: None, release: None, record: Stored::Repository(row.as_ref().clone()) },
             );
+            if let Some(inherited) = transferred {
+                mark_projects(Some(project), inherited, out);
+            }
             crate::domain::release::first_write(d);
             changed = true;
         }

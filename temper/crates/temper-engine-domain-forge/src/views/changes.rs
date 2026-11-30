@@ -4,47 +4,55 @@
 use crate::{ChangeRow, Domain, LandingRed, Limits};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
-use skein_lib::{List, Map, Wall};
+use skein_forge::api::Repository;
+use skein_lib::{List, Map, Set, Wall};
+use temper_engine_domain_forge_change::{Ready, Way};
 pub use temper_engine_domain_forge_vocabulary::views::changes::*;
 
 const QUEUES: u32 = 32;
 
+type Branches = Map<(Box<[u8]>, Box<[u8]>, Repository), u64>;
+
+/// Mutually exclusive lists: a ready owner and a ready repair occupy one row each.
+struct Members {
+    repair: Option<u64>,
+    owners: List<(Wall, u64)>,
+    ready: List<Ready>,
+}
+
+impl Members {
+    fn count(&self) -> Option<u32> {
+        self.ready.len().checked_add(self.owners.len())?.checked_add(u32::from(self.repair.is_some()))
+    }
+
+    fn ordered(self, now: Wall, limits: &Limits) -> Option<List<u64>> {
+        let mut ordered = List::with_capacity(self.count()?);
+        if let Some(repair) = self.repair {
+            ordered.push(repair).ok()?;
+        }
+        let mut owners = Map::with_capacity(self.owners.len());
+        for (since, task) in self.owners.into_boxed() {
+            owners.insert((since, task), task).ok()?;
+        }
+        for (_, task) in &owners {
+            ordered.push(*task).ok()?;
+        }
+        for candidate in &crate::public::order_ready(self.ready, self.repair, limits, now)? {
+            ordered.push(candidate.task).ok()?;
+        }
+        Some(ordered)
+    }
+}
+
 impl Domain {
     pub(crate) fn changes_view(&self, project: u32, now: Wall, limits: &Limits) -> Option<ChangesView> {
-        let mut branches = Map::with_capacity(limits.changes);
-        for (_, row) in &self.changes {
-            if self.repositories.get(&row.repository)?.project != project {
-                continue;
-            }
-            let red = self.branch_red(row.repository, &row.base);
-            let waiting = row.change.way == temper_engine_domain_forge_change::Way::Turn
-                && !self.waiting_changes(row.repository, &row.base).is_empty();
-            if crate::panel::ready(row).is_some() || owns(row) || red || self.train_landing(row).is_some() || waiting {
-                let repository = if row.change.way == temper_engine_domain_forge_change::Way::Turn {
-                    let repository = self.repositories.get(&row.repository)?;
-                    skein_lib::bytes::concat(&[&repository.owner, b"/", &repository.name])
-                } else {
-                    self.repository_address(row)?
-                };
-                branches.insert((repository, row.base.clone(), row.repository), row.task).ok()?;
-            }
-        }
+        let branches = self.queue_branches(project, limits)?;
         let mut queues = List::with_capacity(QUEUES);
         let mut left = limits.changes_rows;
         let mut more = 0_u32;
         for ((repository, branch, _), task) in &branches {
             let row = self.changes.get(task)?;
-            let ordered = if row.change.way == temper_engine_domain_forge_change::Way::Turn {
-                let waiting = self.waiting_changes(row.repository, &row.base);
-                let ready = crate::public::order_ready(List::from_boxed(waiting), None, limits, now)?;
-                let mut ordered = List::with_capacity(limits.changes);
-                for candidate in &ready {
-                    ordered.push(candidate.task).ok()?;
-                }
-                ordered
-            } else {
-                self.changes_order(row, now, limits)?
-            };
+            let ordered = self.changes_order(row, now, limits)?;
             let mut changes = List::with_capacity(left);
             for task in &ordered {
                 if left == 0 || queues.room() == 0 {
@@ -57,11 +65,7 @@ impl Domain {
                     None => ready_since(row),
                 };
                 let checks_since =
-                    if row.change.way == temper_engine_domain_forge_change::Way::Queue && changes.is_empty() {
-                        Some(row.change.since)
-                    } else {
-                        None
-                    };
+                    if row.change.way == Way::Queue && changes.is_empty() { Some(row.change.since) } else { None };
                 changes
                     .push(ChangesQueued {
                         goal: None,
@@ -103,6 +107,44 @@ impl Domain {
         Some(view)
     }
 
+    fn queue_branches(&self, project: u32, limits: &Limits) -> Option<Branches> {
+        let mut waiting = Set::with_capacity(limits.changes);
+        for (_, row) in &self.changes {
+            if self.repositories.get(&row.repository)?.project == project && crate::landing::waiting(self, row) {
+                waiting.insert((row.repository, row.base.as_ref())).ok()?;
+            }
+        }
+        let mut branches = Map::with_capacity(limits.changes);
+        for (_, row) in &self.changes {
+            let adopted = self.repositories.get(&row.repository)?;
+            if adopted.project != project {
+                continue;
+            }
+            if crate::panel::ready(row).is_some()
+                || crate::domain::owns_turn(row)
+                || (row.change.way == Way::Turn && waiting.contains(&(row.repository, row.base.as_ref())))
+                || self.branch_red(row.repository, &row.base)
+                || self.train_member(row).is_some()
+            {
+                let repository = match row.change.way {
+                    Way::Turn => skein_lib::bytes::concat(&[&adopted.owner, b"/", &adopted.name]),
+                    Way::Queue => self.repository_address(row)?,
+                };
+                branches.insert((repository, row.base.clone(), row.repository), row.task).ok()?;
+            }
+        }
+        Some(branches)
+    }
+
+    /// The queues before the document's row and group cuts; an in-flight member is not a row.
+    pub(crate) fn queued_count(&self, project: u32, limits: &Limits) -> Option<u32> {
+        let mut count = 0_u32;
+        for (_, task) in &self.queue_branches(project, limits)? {
+            count = count.checked_add(self.branch_members(self.changes.get(task)?, limits)?.count()?)?;
+        }
+        Some(count)
+    }
+
     fn project_catching_up(&self, project: u32) -> Option<crate::CatchingUp> {
         let mut forge = None;
         for (repository, adopted) in &self.repositories {
@@ -117,7 +159,23 @@ impl Domain {
     }
 
     fn train_landing(&self, change: &ChangeRow) -> Option<TrainLanding> {
-        if change.change.way != temper_engine_domain_forge_change::Way::Turn {
+        let (row, member) = self.train_member(change)?;
+        Some(TrainLanding {
+            goal: None,
+            chat: None,
+            milestone: None,
+            task: row.landing.task,
+            member: member.task,
+            round: row.landing.preparation,
+            step: super::landing_step(self, &row.landing),
+            probe: super::landing_probe(self, &row.landing),
+            title: crate::text::fit(&member.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
+            ready_since: ready_since(member),
+        })
+    }
+
+    fn train_member(&self, change: &ChangeRow) -> Option<(&crate::LandingRow, &ChangeRow)> {
+        if change.change.way != Way::Turn {
             return None;
         }
         for (_, row) in &self.landing.rows {
@@ -131,19 +189,7 @@ impl Domain {
                 if member.repository.forge == change.repository.forge
                     && member.repository.repository == change.repository.repository
                 {
-                    let change = self.changes.get(&member.change)?;
-                    return Some(TrainLanding {
-                        goal: None,
-                        chat: None,
-                        milestone: None,
-                        task: row.landing.task,
-                        member: member.change,
-                        round: row.landing.preparation,
-                        step: super::landing_step(self, &row.landing),
-                        probe: super::landing_probe(self, &row.landing),
-                        title: crate::text::fit(&change.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
-                        ready_since: ready_since(change),
-                    });
+                    return Some((row, self.changes.get(&member.change)?));
                 }
             }
         }
@@ -230,37 +276,44 @@ impl Domain {
     }
 
     pub(crate) fn changes_order(&self, row: &ChangeRow, now: Wall, limits: &Limits) -> Option<List<u64>> {
+        self.branch_members(row, limits)?.ordered(now, limits)
+    }
+
+    fn branch_members(&self, row: &ChangeRow, limits: &Limits) -> Option<Members> {
+        if row.change.way == Way::Turn {
+            return Some(Members {
+                repair: None,
+                owners: List::with_capacity(0),
+                ready: List::from_boxed(self.waiting_changes(row.repository, &row.base)),
+            });
+        }
         let (candidates, repair) = crate::domain::queue_ready(self, row, limits);
-        let mut active = Map::with_capacity(limits.changes);
+        let mut owners = List::with_capacity(limits.changes);
         for (_, other) in &self.changes {
             if other.repository == row.repository
                 && other.base == row.base
-                && owns(other)
-                && (crate::panel::ready(other).is_none() || repair.is_none())
-                && (!crate::domain::in_queue(&other.change.state) || !self.approval_short(other))
+                && Some(other.task) != repair
+                && self.shown_owner(other, repair)
             {
-                active.insert((ready_since(other), other.task), other.task).ok()?;
+                owners.push((ready_since(other), other.task)).ok()?;
             }
         }
-        let mut ordered = List::with_capacity(limits.changes);
-        if let Some(repair) = repair {
-            ordered.push(repair).ok()?;
-        }
-        for (_, task) in &active {
-            if Some(*task) != repair {
-                ordered.push(*task).ok()?;
+        let mut ready = List::with_capacity(candidates.len());
+        for candidate in candidates.into_boxed() {
+            if Some(candidate.task) != repair && !self.shown_owner(self.changes.get(&candidate.task)?, repair) {
+                ready.push(candidate).ok()?;
             }
         }
-        let candidates = crate::public::order_ready(candidates, repair, limits, now)?;
-        for candidate in &candidates {
-            if !ordered.as_slice().contains(&candidate.task) {
-                ordered.push(candidate.task).ok()?;
-            }
-        }
-        Some(ordered)
+        Some(Members { repair, owners, ready })
     }
 
-    pub(crate) fn branch_red(&self, repository: skein_forge::api::Repository, base: &[u8]) -> bool {
+    fn shown_owner(&self, row: &ChangeRow, repair: Option<u64>) -> bool {
+        crate::domain::owns_turn(row)
+            && (crate::panel::ready(row).is_none() || repair.is_none())
+            && (!crate::domain::in_queue(&row.change.state) || !self.approval_short(row))
+    }
+
+    pub(crate) fn branch_red(&self, repository: Repository, base: &[u8]) -> bool {
         for (_, change) in &self.changes {
             if change.repository == repository
                 && change.base.as_ref() == base
@@ -293,10 +346,6 @@ fn signed(signs: &[crate::SignOff]) -> Box<[ChangesSigned]> {
             .expect("one document sign-off per logged sign-off");
     }
     rows.into_boxed()
-}
-
-fn owns(row: &ChangeRow) -> bool {
-    crate::domain::owns_turn(row)
 }
 
 fn ready_since(row: &ChangeRow) -> Wall {

@@ -1177,19 +1177,21 @@ fn an_overtaking_open_outcome_restarts_the_fresh_chain() {
             Op::Read(Read::Pull { number: 1, ci: true }),
         ]
     );
-    let tail = finished.last_chunk::<4>();
+    let tail = finished.last_chunk::<5>();
     let Some(
         [
             Request::Save { .. },
             Request::Marked { tasks },
             Request::ChangeDecision { task, decision, entry, evidence, .. },
             Request::Waits { .. },
+            Request::Marked { tasks: status },
         ],
     ) = tail
     else {
         panic!("the saved decision follows its history and precedes the wait report: {tail:?}")
     };
-    assert_eq!(tasks.as_ref(), &[fixtures::CHANGE, changes_subject(5), status_subject(5), APPROVALS_SUBJECT]);
+    assert_eq!(tasks.as_ref(), &[fixtures::CHANGE, changes_subject(5), APPROVALS_SUBJECT]);
+    assert_eq!(status.as_ref(), &[status_subject(5)]);
     assert_eq!((*task, decision, entry, evidence), (fixtures::CHANGE, &change::Decision::Ready, &None, &None));
     assert_eq!(
         wait_report(&finished, fixtures::CHANGE),
