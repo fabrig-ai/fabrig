@@ -2,6 +2,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Actor;
 use jig_domain_core as core;
+use jig_domain_core::engine::party;
 use jig_domain_people as people;
 use jig_protocol_engine_clients as kit;
 use temper_engine_domain as root;
@@ -12,15 +13,10 @@ pub fn moved_bytes(limits: &jig_protocol_config::Limits) -> u64 {
     jig_protocol_accounts::moved::bound(&limits.driver.client.document)
 }
 
-/// Translate the core events the clients' component issues. An internal core
-/// event on this boundary aborts the component instead of deciding root work.
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "the client boundary does not name the core's private run text event"
-)]
-pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> {
+/// Decode the application parts of the clients’ party inputs before routing them.
+pub fn to_root(event: party::In) -> Result<root::PartyInput, Box<kit::Event>> {
     let value = match event {
-        core::Event::Act { act, carrying, models } => {
+        party::In::Act { act, carrying, models } => {
             if !is_party(&act.by) {
                 return Err(Box::new(kit::Event::Abort));
             }
@@ -39,30 +35,25 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
             };
             root::PartyInput::Act { act, carrying, models, kinds }
         }
-        core::Event::SignIn { until, reply_to, identity, held } => {
+        party::In::SignIn { until, reply_to, identity, held } => {
             root::PartyInput::SignedIn { until, reply_to, identity, held }
         }
-        core::Event::People(people::Event::Whose { reply_to, sign_in }) => {
-            root::PartyInput::Whose { reply_to, sign_in }
-        }
-        core::Event::People(people::Event::SignOut { reply_to, sign_in }) => {
-            root::PartyInput::SignOut { reply_to, sign_in }
-        }
-        core::Event::PublicRead { reply, read } => root::PartyInput::PublicRead { reply, read },
-        core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } => {
+        party::In::Whose { reply_to, sign_in } => root::PartyInput::Whose { reply_to, sign_in },
+        party::In::SignOut { reply_to, sign_in } => root::PartyInput::SignOut { reply_to, sign_in },
+        party::In::PublicRead { reply, read } => root::PartyInput::PublicRead { reply, read },
+        party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } => {
             root::PartyInput::Read { reply_to: reply, sign_in, read: Box::new(read) }
         }
-        core::Event::Watch { watcher, sign_in, subject, window } => {
+        party::In::Watch { watcher, sign_in, subject, window } => {
             root::PartyInput::Watch { watcher, sign_in, subject, window }
         }
-        core::Event::WatchRun { watcher, sign_in, task, turn, offset } => {
+        party::In::WatchRun { watcher, sign_in, task, turn, offset } => {
             root::PartyInput::WatchRun { watcher, sign_in, task, turn, offset }
         }
-        core::Event::Unwatch { watcher } => root::PartyInput::Unwatch { watcher },
-        core::Event::Delivered { watcher } => root::PartyInput::Delivered { watcher },
-        core::Event::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
-        core::Event::Account(..) => unreachable!("accounts use the accounts port"),
-        _ => return Err(Box::new(kit::Event::Abort)),
+        party::In::Unwatch { watcher } => root::PartyInput::Unwatch { watcher },
+        party::In::Delivered { watcher } => root::PartyInput::Delivered { watcher },
+        party::In::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
+        party::In::Read { reader: core::reads::Reader::Run { .. }, .. } => return Err(Box::new(kit::Event::Abort)),
     };
     Ok(value)
 }
@@ -170,7 +161,6 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::ForgeRead { .. }
         | root::Delivery::PartLoad { .. }
         | root::Delivery::EngineStore(_)
-        | root::Delivery::PublicWait { .. }
         | root::Delivery::Restarting { .. }
         | root::Delivery::LimitSettingsCommitted { .. }
         | root::Delivery::Drained
@@ -230,7 +220,7 @@ mod tests {
             name: b"Person".as_slice().into(),
         };
         let cap = skein_lib::Wall::from_nanos(1200);
-        let input = to_root(core::Event::SignIn { reply_to, identity: identity.clone(), held: None, until: Some(cap) })
+        let input = to_root(party::In::SignIn { reply_to, identity: identity.clone(), held: None, until: Some(cap) })
             .expect("client sign-in");
         let root::PartyInput::SignedIn { reply_to: to, identity: given, held, until } = input else {
             panic!("sign-in input")
@@ -246,7 +236,7 @@ mod tests {
                 items: Box::new([]),
                 running: core::settings::Running::Stays,
             });
-            core::Event::Act {
+            party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 2, key: [3; 16] },
                     jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -310,7 +300,7 @@ mod tests {
                         edit: core::settings::Edit::Set(core::settings::Value::Application(bytes)),
                     }]),
                 });
-                core::Event::Act {
+                party::In::Act {
                     act: Box::new(jig_domain_contract::ops::Act::one(
                         Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 2, key: [3; 16] },
                         jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -342,10 +332,18 @@ mod tests {
     }
 
     #[test]
-    fn a_client_cannot_send_the_internal_settings_commit() {
-        let Err(event) = to_root(core::Event::SettingsCommit { room: 1 }) else { panic!("internal commit admitted") };
-        let kit::Event::Abort = *event else {
-            panic!("internal settings commit must abort the client");
+    fn a_client_cannot_send_an_internal_run_read() {
+        // Settings commit is not expressible on this port. A forged run reader
+        // uses the shared Reader type, but must still abort at the client entrance.
+        let input = party::In::Read {
+            reader: core::reads::Reader::Run {
+                to: ReplyTo::new(Token::new(1)),
+                key: core::CallKey { task: 1, attempt: 1, completion: 1, position: 0 },
+                standing: core::reads::Standing::Itself,
+            },
+            read: core::reads::Read::Settings,
         };
+        let Err(event) = to_root(input) else { panic!("internal run read admitted") };
+        let kit::Event::Abort = *event else { panic!("internal run read must abort the client") };
     }
 }

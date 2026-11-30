@@ -181,10 +181,7 @@ impl Harness {
             Out::Now(Peer::Account(_)) | Out::Core(core::Request::Now(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
             }
-            Out::Core(core::Request::Held(held)) => {
-                let core::Held::NeedArrived { party, project, task, needs } = *held else {
-                    panic!("idle restored task needs no other external delivery")
-                };
+            Out::Held(Peer::Party(core::engine::party::Out::NeedArrived { party, project, task, needs })) => {
                 assert!(self.wires, "a recovery decision follows durable Wires");
                 self.arrivals.push((party, project, task, needs));
             }

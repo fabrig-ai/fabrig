@@ -1573,7 +1573,7 @@ fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, r
             models: Box::new([]),
         }
     }));
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("proposal reply")
     else {
         panic!("proposal reply")

@@ -1679,7 +1679,6 @@ impl World {
             | Delivery::PartBusy { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Restarting { .. }
             | Delivery::LimitSettingsCommitted { .. }
             | Delivery::Drained

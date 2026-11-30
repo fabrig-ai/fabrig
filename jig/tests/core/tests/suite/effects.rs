@@ -225,6 +225,7 @@ fn effect_outputs(
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
     let mut out = match input {
         In::Core(event) => core::step(domain.core_mut(), &env, event),
+        In::Party(input) => core::step(domain.core_mut(), &env, core::Event::Party(input)),
         In::Connector(Connector(connector), up) => answer_connector(domain, &env, connector, up),
         In::Store(_) => unreachable!("effect fixtures take no store inputs"),
         In::Account(_) => unreachable!("effect fixtures take no account inputs"),

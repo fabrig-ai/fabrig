@@ -5019,13 +5019,12 @@ fn apply_change_task_work(domain: &mut super::Domain, env: &skein_lib::Env<super
             drop(super::step_engine(domain, env, jig_domain_core::engine::In::Connector(connector, up)));
             continue;
         }
-        let event = if let Work::Core(event) = work {
-            event
-        } else {
-            let Work::Tasks(event) = work else { panic!("only the change's task decision is queued") };
-            jig_domain_core::Event::Tasks(event)
-        };
-        drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(env), event));
+        let Work::Tasks(event) = work else { panic!("only the change's task decision is queued") };
+        drop(jig_domain_core::step(
+            domain.engine.core_mut(),
+            &crate::limits::environment_core(env),
+            jig_domain_core::Event::Tasks(event),
+        ));
     }
 }
 

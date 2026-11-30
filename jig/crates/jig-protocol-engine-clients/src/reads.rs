@@ -54,7 +54,7 @@ impl Component {
                     self.respond(exchange, routes::read_none(core::reads::Why::Unknown));
                     return;
                 };
-                let request = Request::Core(Box::new(core::Event::Read {
+                let request = Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Read {
                     reader: core::reads::Reader::Party { reply: ReplyTo::new(exchange), sign_in },
                     read: core_read,
                 }));

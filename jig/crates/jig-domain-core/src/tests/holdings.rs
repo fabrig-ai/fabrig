@@ -69,7 +69,7 @@ fn person_refusal(mut out: Queue<Request>, which: people::LimitKind) {
     while let Some(next) = out.pop() {
         match next {
             Request::Held(held) => {
-                if let Held::PeopleReply { reply: value, .. } = *held {
+                if let Held::Party(crate::engine::party::Out::Reply { reply: value, .. }) = *held {
                     assert!(reply.replace(value).is_none(), "one terminal answer");
                 }
             }
@@ -268,7 +268,7 @@ fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
         while let Some(next) = out.pop() {
             match next {
                 Request::Held(held) => {
-                    if let Held::PeopleReply { reply: value, .. } = *held {
+                    if let Held::Party(crate::engine::party::Out::Reply { reply: value, .. }) = *held {
                         assert!(reply.replace(value).is_none(), "one terminal answer");
                     }
                 }

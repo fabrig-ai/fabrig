@@ -10,6 +10,7 @@ pub use jig_domain_link::Class;
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
+        Event::Party(input) => Class::of(input.new_work()),
         Event::Core(event) => Class::of(event.new_work()),
         Event::Engine(input) => Class::of(input.new_work()),
         Event::Timer(timer) => Class::of(timer.new_work()),
@@ -182,6 +183,7 @@ fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Eve
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
+        | Event::Party(..)
         | Event::Core(..)
         | Event::Engine(..)
         | Event::Observability(..)

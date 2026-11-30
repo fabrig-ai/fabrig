@@ -33,6 +33,7 @@ pub fn core_requests(mut outputs: Queue<Out>) -> Queue<core::Request> {
                 core::Request::Held(Box::new(core::Held::Connector(connector, released)))
             }
             Out::Held(Peer::Store(load)) => core::Request::Held(Box::new(core::Held::Store(load))),
+            Out::Held(Peer::Party(value)) => core::Request::Held(Box::new(core::Held::Party(value))),
             Out::Held(Peer::Hosting(assembly)) => core::Request::Held(Box::new(core::Held::Hosting(assembly))),
             Out::Now(Peer::Hosting(assembly)) => core::Request::Now(Box::new(core::Now::Hosting(assembly))),
             Out::Core(request) => request,

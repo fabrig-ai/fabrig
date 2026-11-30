@@ -374,6 +374,8 @@ impl Application for Ops {
                 | root::Output::Store(_)
                 | root::Output::Core(_)
                 | root::Output::Now(_)
+                | root::Output::Party(_)
+                | root::Output::PartyNow(_)
                 | root::Output::Account(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
@@ -390,6 +392,8 @@ impl Application for Ops {
     fn inbound(peers: &mut Peers, store: &Store, clock: Clock, event: &mut root::Event) -> Result<(), r::Violation> {
         if let root::Event::Core(event) = event {
             peers.observer.inbound(|| observations::core_store(store), clock.now, event).map_err(finding)?;
+        } else if let root::Event::Party(input) = event {
+            peers.observer.inbound_party(|| observations::core_store(store), clock.now, input).map_err(finding)?;
         }
         if let root::Event::Host { input: core::engine::host::In::Call(call), .. } = event
             && let core::engine::host::Decoded::Act { completion, position, op, .. } = &call.decoded
@@ -425,6 +429,8 @@ impl Application for Ops {
             Delivery::Root(mut root) => {
                 if let root::Output::Core(held) = root.as_mut() {
                     peers.observer.delivered(clock.now, held).map_err(finding)?;
+                } else if let root::Output::Party(value) = root.as_mut() {
+                    peers.observer.party_delivered(clock.now, value).map_err(finding)?;
                 } else if let root::Output::Assemble(held @ Assemble::Answer { .. }) = root.as_ref() {
                     peers.observer.assembled(clock.now, held).map_err(finding)?;
                 } else if let root::Output::EngineApplication(
@@ -692,10 +698,10 @@ impl Application for Ops {
                     .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event))))
                     .collect()
             }
-            root::Output::Core(core::Held::Delivery { watcher, .. }) => {
-                vec![Input::Event(root::Event::Core(core::Event::Delivered { watcher }))]
+            root::Output::Party(core::engine::party::Out::Delivery { watcher, .. }) => {
+                vec![Input::Event(root::Event::Party(core::engine::party::In::Delivered { watcher }))]
             }
-            root::Output::Core(core::Held::PeopleReply { mut to, reply }) => {
+            root::Output::Party(core::engine::party::Out::Reply { mut to, reply }) => {
                 let token = std::mem::replace(&mut to, ReplyTo::new(Token::new(0))).into_token();
                 if token.raw() == 100
                     && let people::Reply::SignedIn { person, sign_in, .. } = &reply
@@ -718,7 +724,7 @@ impl Application for Ops {
                 }
                 Vec::new()
             }
-            root::Output::Core(core::Held::Result { task, person, .. }) => {
+            root::Output::Party(core::engine::party::Out::Result { task, person, .. }) => {
                 peers.results.push(task);
                 let _ = person;
                 Vec::new()
@@ -769,10 +775,11 @@ impl Application for Ops {
             }
             root::Output::ApplicationDocument { watcher, document } => {
                 documents::delivered(peers, store, document);
-                vec![Input::Event(root::Event::Core(core::Event::Delivered { watcher }))]
+                vec![Input::Event(root::Event::Party(core::engine::party::In::Delivered { watcher }))]
             }
-            root::Output::Core(
-                core::Held::ApplicationWatchEnded { watcher, .. } | core::Held::WatchEnded { watcher, .. },
+            root::Output::Party(
+                core::engine::party::Out::ApplicationWatchEnded { watcher, .. }
+                | core::engine::party::Out::WatchEnded { watcher, .. },
             ) => {
                 peers.ended_documents.push(watcher.raw());
                 Vec::new()
@@ -782,6 +789,8 @@ impl Application for Ops {
             | root::Output::Read { .. }
             | root::Output::Core(_)
             | root::Output::Now(_)
+            | root::Output::Party(_)
+            | root::Output::PartyNow(_)
             | root::Output::Account(_)
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
@@ -826,7 +835,7 @@ impl Application for Ops {
         if ready && let Some(up) = peers.party.tick(Time::from_nanos(clock.now)) {
             match up {
                 jig_fake_parties::Up::SignIn { to, provider, subject } => {
-                    events.push(Input::Event(root::Event::Core(core::Event::SignIn {
+                    events.push(Input::Event(root::Event::Party(core::engine::party::In::SignIn {
                         until: None,
                         held: None,
                         reply_to: ReplyTo::new(Token::new(to)),
@@ -856,7 +865,7 @@ impl Application for Ops {
                     )
                     && peers.asked_accept.insert((row.number, proposal.number))
                 {
-                    events.push(Input::Event(root::Event::Core(core::Event::Act {
+                    events.push(Input::Event(root::Event::Party(core::engine::party::In::Act {
                         act: Box::new(jig_domain_contract::ops::Act::one(
                             jig_domain_contract::ops::Actor::Party {
                                 reply: ReplyTo::new(Token::new(200)),
@@ -1122,7 +1131,7 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
             b"checkout".as_slice().into(),
         ))]),
     }));
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {

@@ -261,7 +261,7 @@ fn a_panel_dropped_before_its_first_record_keeps_loading_until_jig_reopens_it() 
         })
         .expect("the panel's application route");
     let route = front.transport.end_watch(watcher).expect("dropped panel route");
-    front.send(translate::party(jig_domain_core::Event::Unwatch { watcher }));
+    front.send(translate::party(jig_domain_core::engine::party::In::Unwatch { watcher }));
     world.event(
         client,
         RootEvent::Client {

@@ -216,15 +216,17 @@ const OTHER_WATCH: u64 = 61_002;
 const DEPLOYMENT_WATCH: u64 = 61_003;
 
 fn watch(world: &mut World, sign_in: u64, watcher: u64, subject: core::documents::Watched) {
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in,
         subject,
         window: core::documents::Window { rows: 8, after: None },
-    }));
+    })));
 }
 fn take(world: &mut World, watcher: u64) {
-    world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(watcher) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        watcher: Token::new(watcher),
+    })));
 }
 fn delivered(world: &World, watcher: u64) -> &core::documents::Document {
     world
@@ -235,7 +237,9 @@ fn delivered(world: &World, watcher: u64) -> &core::documents::Document {
         .iter()
         .rev()
         .find_map(|(_, delivery)| {
-            let root::Delivery::Core(core::Held::Delivery { watcher: name, document }) = delivery else { return None };
+            let root::Delivery::Party(core::engine::party::Out::Delivery { watcher: name, document }) = delivery else {
+                return None;
+            };
             if name.raw() == watcher { Some(document.as_ref()) } else { None }
         })
         .expect("the watch delivered")
@@ -322,7 +326,7 @@ fn a_partys_accounts_watch_follows_its_sign_in_from_start_to_end() {
     assert!(accounts_document(&world, OTHER_WATCH).signing.is_empty());
     assert_eq!(accounts_document(&world, OTHER_WATCH).last_end, None);
     assert!(world.client_peer.as_ref().expect("client peer").delivered.iter().all(|(_, delivery)| {
-        let root::Delivery::Core(core::Held::Delivery { watcher, document }) = delivery else { return true };
+        let root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) = delivery else { return true };
         watcher.raw() != OTHER_WATCH || matches!(document.as_ref(), core::documents::Document::Accounts(doc) if doc.accounts.is_empty() && doc.signing.is_empty() && doc.last_end.is_none())
     }));
 }
@@ -437,7 +441,7 @@ fn llm_key(digest: u8) -> jig_domain_people::PartyIntent {
     )
 }
 fn carry(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent, number: u64, digest: u8) {
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -453,7 +457,7 @@ fn carry(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent, number
         }),
         carrying: Some(core::Carrying::Key(core::Carried { number, digest: [digest; 32] })),
         models: Box::new([]),
-    }));
+    })));
 }
 fn unused_before_answer(world: &World, before: usize, number: u64) {
     assert_eq!(world.carried_unused.last(), Some(&(before + world.application_answers.len(), number)));
@@ -948,7 +952,9 @@ fn a_sign_in_is_finished_by_its_starters_pasted_address() {
             .iter()
             .rev()
             .find_map(|(_, delivery)| {
-                let root::Delivery::Core(core::Held::PeopleReply { reply, .. }) = delivery else { return None };
+                let root::Delivery::Party(core::engine::party::Out::Reply { reply, .. }) = delivery else {
+                    return None;
+                };
                 Some(reply)
             })
             .expect("client reply")
@@ -1010,18 +1016,21 @@ fn a_sign_in_is_finished_by_its_starters_pasted_address() {
             .iter()
             .position(|(_, delivery)| {
                 matches!(delivery,
-            root::Delivery::Core(core::Held::CarriedUnused { number: value }) if *value == number)
+            root::Delivery::Party(core::engine::party::Out::CarriedUnused { number: value }) if *value == number)
             })
             .expect("unused carried number");
         let answered = deliveries[before..]
             .iter()
-            .position(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::PeopleReply { .. })))
+            .position(|(_, delivery)| matches!(delivery, root::Delivery::Party(core::engine::party::Out::Reply { .. })))
             .expect("answered finish");
         assert!(unused < answered, "the clients component can erase before answering");
         assert_eq!(
             deliveries
                 .iter()
-                .filter(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::CarriedUnused { .. })))
+                .filter(|(_, delivery)| matches!(
+                    delivery,
+                    root::Delivery::Party(core::engine::party::Out::CarriedUnused { .. })
+                ))
                 .count(),
             usize::from(key - 70)
         );
@@ -1041,7 +1050,7 @@ fn a_sign_in_is_finished_by_its_starters_pasted_address() {
     let other = accounts_document(&world, OTHER_WATCH);
     assert!(other.accounts.is_empty() && other.signing.is_empty() && other.last_end.is_none());
     assert!(world.client_peer.as_ref().expect("peer").delivered.iter().all(|(_, delivery)| {
-        let root::Delivery::Core(core::Held::Delivery { watcher, document }) = delivery else { return true };
+        let root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) = delivery else { return true };
         watcher.raw() != OTHER_WATCH || matches!(document.as_ref(), core::documents::Document::Accounts(doc) if doc.accounts.is_empty() && doc.signing.is_empty() && doc.last_end.is_none())
     }));
 }
@@ -1111,7 +1120,7 @@ fn usage_reports_change_only_live_sources_and_mark_accounts_documents() {
                 .iter()
                 .filter(|(_, delivery)| {
                     matches!(delivery,
-            root::Delivery::Core(core::Held::Delivery { watcher: got, .. }) if got.raw() == watcher)
+            root::Delivery::Party(core::engine::party::Out::Delivery { watcher: got, .. }) if got.raw() == watcher)
                 })
                 .count()
         };
@@ -1214,7 +1223,8 @@ fn rate_only_reports_mark_the_holders_accounts_once_per_five_minutes_without_wri
                 .delivered
                 .iter()
                 .filter_map(|(_, delivery)| {
-                    let root::Delivery::Core(core::Held::Delivery { watcher, document }) = delivery else {
+                    let root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) = delivery
+                    else {
                         return None;
                     };
                     assert_eq!(watcher.raw(), watched, "only the document carrying the account is marked");

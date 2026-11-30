@@ -182,6 +182,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
             | Out::Held(
                 Peer::Account(_)
                 | Peer::Application(_)
+                | Peer::Party(_)
                 | Peer::Resume(_)
                 | Peer::Store(engine_store::Out::Switch)
                 | Peer::Host(..),

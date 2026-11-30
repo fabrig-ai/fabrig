@@ -116,7 +116,10 @@ fn public_reads_past_public_reads_are_busy_and_freed_on_every_answer() {
         assert_eq!(domain.public_reads, 1);
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let mut requests = Queue::uncapped();
-        requests.push(core::Request::Held(Box::new(core::Held::PublicRead { reply: REPLY, answer })));
+        requests.push(core::Request::Held(Box::new(core::Held::Party(core::engine::party::Out::PublicRead {
+            reply: REPLY,
+            answer,
+        }))));
         crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
         let mut out = Queue::uncapped();
         crate::domain::close(&mut domain, &env, decision, &mut out);

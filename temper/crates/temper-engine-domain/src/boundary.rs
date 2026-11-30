@@ -57,7 +57,6 @@ pub(crate) enum Work {
         scope: people::ApplicationScope,
         query: ForgeRead,
     },
-    Core(jig_domain_core::Event),
     Connector(jig_domain_contract::Connector, jig_domain_contract::Up),
     EngineStore(engine_store::In),
     #[cfg(test)]
@@ -66,7 +65,6 @@ pub(crate) enum Work {
         goal: u64,
         writes: Box<[forge::FindingWrite]>,
     },
-    People(people::Event),
     Fleet(fleet::Event),
     Forge(forge::Event),
     LandingAdmission {

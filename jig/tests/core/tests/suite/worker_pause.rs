@@ -26,11 +26,11 @@ fn linked(world: &mut World) {
     })));
 }
 fn pause(world: &mut World, signed: u64) -> PauseState {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: reads::Read::Deployment,
-    }));
-    let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Read { answer: reads::Answer::Document(document), .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("deployment reply")
     else {
         panic!("deployment reply")

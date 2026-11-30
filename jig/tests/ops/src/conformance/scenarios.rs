@@ -236,7 +236,7 @@ fn ended(world: &World, task: u64) -> bool {
     matches!(row(world, task).phase, tasks::Phase::Ended(_))
 }
 fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -841,13 +841,13 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
             });
         }
         root::Output::Assemble(Assemble::Answer { part, .. }) => state.parts.push(part.clone()),
-        root::Output::Core(core::Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. }) => {
+        root::Output::Party(core::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) => {
             state.answers.push(outcome.clone());
         }
-        root::Output::Core(core::Held::Delivery { watcher, .. }) if *watcher == Token::new(7090) => {
+        root::Output::Party(core::engine::party::Out::Delivery { watcher, .. }) if *watcher == Token::new(7090) => {
             state.query_deliveries += 1;
         }
-        root::Output::Core(core::Held::Read { reply, answer: core::reads::Answer::Tasks(page) })
+        root::Output::Party(core::engine::party::Out::Read { reply, answer: core::reads::Answer::Tasks(page) })
             if *reply == ReplyTo::new(Token::new(7091)) =>
         {
             if let core::reads::EndedGroup::Rows { rows, next, .. } = &page.ended {
@@ -867,6 +867,8 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
         | root::Output::Store(_)
         | root::Output::Core(_)
         | root::Output::Now(_)
+        | root::Output::Party(_)
+        | root::Output::PartyNow(_)
         | root::Output::Account(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)

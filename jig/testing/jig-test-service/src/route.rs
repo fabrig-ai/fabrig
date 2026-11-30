@@ -5,6 +5,7 @@ use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::application::Out as ApplicationOut;
 use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::engine::party;
 use jig_domain_host as host;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -40,6 +41,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
 
         root::Request::Deliver(delivery) => deliver(engine, delivery),
         root::Request::Now(now) => immediate(engine, now),
+        root::Request::Party(value) => party_now(engine, value),
         root::Request::Assemble(value) => assemble(engine, value),
         root::Request::ApplicationNow(out) => match out {
             ApplicationOut::Indexed { .. } | ApplicationOut::Recalled { .. } | ApplicationOut::NotesRefused { .. } => {
@@ -105,7 +107,8 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::Procedure { .. } => stop::unavailable(engine, b"procedures"),
-        root::Delivery::Core(held) => core_held(engine, held),
+        root::Delivery::Core(held) => core_held(held),
+        root::Delivery::Party(value) => party_held(engine, value),
         root::Delivery::Assemble(value) => assemble(engine, value),
         root::Delivery::Host { channel, down } => host_notice(engine, channel, down),
         root::Delivery::Store(out) => crate::store::request(engine, jig_test_store::StoreOut::Engine(out)),
@@ -114,13 +117,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
         }
         held @ (root::Delivery::ApplicationDocument { .. }
         | root::Delivery::ApplicationRead { .. }
-        | root::Delivery::Application { .. }) => {
-            if let Some(clients) = &mut engine.clients {
-                clients.down(clients::application(held).expect("application output"));
-            } else {
-                engine.outputs.push(PartyOutput::Held(held));
-            }
-        }
+        | root::Delivery::Application { .. }) => connector_application(engine, held),
         root::Delivery::Link { channel, down } => {
             if let jig_domain_host::LinkDown::Relayed { run, attempt, call, .. } = &down {
                 engine.tools.forget_name(channel, *run, *attempt, call);
@@ -160,6 +157,14 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
             core::SettledAnswer::Delivery { .. } => stop::unavailable(engine, b"workers"),
         },
+    }
+}
+
+fn connector_application(engine: &mut Engine, held: root::Delivery) {
+    if let Some(clients) = &mut engine.clients {
+        clients.down(clients::application(held).expect("application output"));
+    } else {
+        engine.outputs.push(PartyOutput::Held(held));
     }
 }
 
@@ -243,14 +248,7 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
 fn immediate(engine: &mut Engine, now: core::Now) {
     match now {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        value @ (core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. }) => {
-            if let Some(clients) = &mut engine.clients {
-                let event = clients::immediate(value, &mut engine.admission).expect("immediate client output");
-                clients.down(event);
-            } else {
-                engine.outputs.push(PartyOutput::Now(value));
-            }
-        }
+        core::Now::Party(_) => unreachable!("party outputs cross the engine port"),
         core::Now::Application(_) => unreachable!("application reports cross the port"),
         core::Now::Hosting(_) => unreachable!("host assembly crosses the port"),
         core::Now::Host(_) | core::Now::PartBusy { .. } => {
@@ -312,34 +310,46 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
     }
 }
 
-fn core_held(engine: &mut Engine, held: core::Held) {
-    if let core::Held::PublicWait { .. } = held {
-        unreachable!("the root consumes its durability callbacks");
-    } else if let core::Held::Store(_) = held {
-        unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
-    } else if let held @ (core::Held::PublicRead { .. }
-    | core::Held::Read { .. }
-    | core::Held::Delivery { .. }
-    | core::Held::WatchEnded { .. }
-    | core::Held::PeopleReply { .. }
-    | core::Held::CarriedUnused { .. }) = held
-    {
-        if let Some(client) = &mut engine.clients {
-            client.down(clients::to_component(held).expect("clients output"));
-        } else {
-            engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
-        }
-    } else if let core::Held::NeedArrived { .. } = held {
-    } else if let held @ (core::Held::Result { .. } | core::Held::SourceSignedOut { .. }) = held {
-        engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
-    } else if let core::Held::Applied { .. }
-    | core::Held::ApplicationDelivery { .. }
-    | core::Held::ApplicationWatchEnded { .. } = held
-    {
-        stop::invalid_restore(engine);
+fn party_now(engine: &mut Engine, value: party::Out) {
+    if let Some(clients) = &mut engine.clients {
+        let event = clients::immediate(value, &mut engine.admission).expect("immediate client output");
+        clients.down(event);
     } else {
-        unreachable!("the root forwards only non-connector engine outputs: {held:?}");
+        engine.outputs.push(PartyOutput::Immediate(value));
     }
+}
+
+fn party_held(engine: &mut Engine, value: party::Out) {
+    match value {
+        value @ (party::Out::PublicRead { .. }
+        | party::Out::Read { .. }
+        | party::Out::Delivery { .. }
+        | party::Out::WatchEnded { .. }
+        | party::Out::Reply { .. }
+        | party::Out::CarriedUnused { .. }) => {
+            if let Some(client) = &mut engine.clients {
+                client.down(clients::to_component(value).expect("clients output"));
+            } else {
+                engine.outputs.push(PartyOutput::Held(root::Delivery::Party(value)));
+            }
+        }
+        party::Out::NeedArrived { .. } => {}
+        value @ (party::Out::Result { .. } | party::Out::SourceSignedOut { .. }) => {
+            engine.outputs.push(PartyOutput::Held(root::Delivery::Party(value)));
+        }
+        party::Out::Applied { .. }
+        | party::Out::ApplicationDelivery { .. }
+        | party::Out::ApplicationWatchEnded { .. } => {
+            stop::invalid_restore(engine);
+        }
+        party::Out::SignInRefused { .. } | party::Out::WatchRefused { .. } | party::Out::RunText { .. } => {
+            unreachable!("immediate party output must not be held");
+        }
+    }
+}
+
+fn core_held(held: core::Held) {
+    unreachable!("the root forwards only engine port outputs: {held:?}");
 }
 
 #[cfg(test)]

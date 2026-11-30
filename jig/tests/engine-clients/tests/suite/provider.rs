@@ -132,8 +132,8 @@ impl World {
                 continue;
             };
             match request {
-                Request::Core(event) => {
-                    if let core::Event::SignIn { reply_to, identity, .. } = *event {
+                Request::Party(event) => {
+                    if let core::engine::party::In::SignIn { reply_to, identity, .. } = *event {
                         self.signer = Some(people::Signer { identity, kind: people::Kind::Person });
                         self.component.down(
                             &self.env,
@@ -148,7 +148,7 @@ impl World {
                             &mut self.out,
                         );
                     } else {
-                        let core::Event::People(people::Event::Whose { reply_to, .. }) = *event else {
+                        let core::engine::party::In::Whose { reply_to, .. } = *event else {
                             panic!("unexpected core event");
                         };
                         if self.delay_whose {

@@ -650,7 +650,7 @@ impl Clients {
                     self.down(kit::Event::MovedTaken { exchange, record });
                 }
                 kit::Request::Secrets(value) => self.secrets.push(value),
-                kit::Request::Core(value) => match translation::to_root(*value) {
+                kit::Request::Party(value) => match translation::to_root(*value) {
                     Ok(value) => self.root(root::Event::Party(value), events),
                     Err(value) => self.down(*value),
                 },

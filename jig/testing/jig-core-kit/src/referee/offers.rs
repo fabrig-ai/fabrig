@@ -46,12 +46,20 @@ impl Referee {
         self.made = made;
     }
     pub fn inbound(&mut self, event: &mut root::Event) {
-        if let root::Event::Core(core::Event::Watch { watcher, sign_in, subject, .. }) = event
+        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+            watcher,
+            sign_in,
+            subject,
+            ..
+        })) = event
             && let Some(party) = self.people.get(sign_in)
         {
             self.watches.insert(watcher.raw(), (*party, crate::watches::named_subject(subject, *party)));
         }
-        if let root::Event::Core(core::Event::Read { reader: core::reads::Reader::Party { sign_in, .. }, read }) = event
+        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+            reader: core::reads::Reader::Party { sign_in, .. },
+            read,
+        })) = event
             && let Some(party) = self.people.get(sign_in)
         {
             self.reading.push_back((
@@ -63,7 +71,10 @@ impl Referee {
                 },
             ));
         }
-        if let root::Event::Core(core::Event::Act { act, carrying: None, .. }) = event
+        if let root::Event::Core(core::Event::Act { act, carrying: None, .. })
+        | root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+            act, carrying: None, ..
+        })) = event
             && !act.compound
             && let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, .. } = &mut act.by
             && let [op] = act.ops.as_slice()
@@ -141,12 +152,12 @@ impl Referee {
     }
     pub fn delivered(&mut self, value: &mut root::Delivery) {
         match value {
-            root::Delivery::Core(core::Held::Delivery { watcher, document }) => {
+            root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) => {
                 if let Some((party, subject)) = self.watches.get(&watcher.raw()).cloned() {
                     self.remember(watcher.raw(), party, subject, document);
                 }
             }
-            root::Delivery::Core(core::Held::Read { answer, .. }) => {
+            root::Delivery::Party(core::engine::party::Out::Read { answer, .. }) => {
                 if let Some((party, Some(subject))) = self.reading.pop_front()
                     && let core::reads::Answer::Document(document) = answer
                 {
@@ -154,7 +165,7 @@ impl Referee {
                     self.remember(u64::MAX - self.next_read, party, subject, document);
                 }
             }
-            root::Delivery::Core(core::Held::PeopleReply { to, reply }) => {
+            root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) => {
                 if let Some(expected) = self.pending.remove(&jig_conformance::core::destination(to)) {
                     check(&expected, reply).expect("delivered offer matches admission");
                     self.checked += 1;
@@ -166,6 +177,7 @@ impl Referee {
             | root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Party(_)
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }

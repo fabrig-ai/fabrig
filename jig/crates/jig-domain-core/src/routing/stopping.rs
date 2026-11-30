@@ -2,6 +2,7 @@
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::host::Hosting;
+use crate::engine::party::{In as PartyIn, Out as PartyOut};
 use crate::host_work::HostWork;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
@@ -120,13 +121,13 @@ fn answer(value: Option<Request>) -> Queue<Request> {
     out
 }
 fn party(to: ReplyTo) -> Queue<Request> {
-    answer(Some(Request::Held(Box::new(Held::PeopleReply {
+    answer(Some(Request::Held(Box::new(Held::Party(PartyOut::Reply {
         to,
         reply: people::Reply::Again(people::Again::NotReady),
-    }))))
+    })))))
 }
 fn watch(watcher: Token) -> Queue<Request> {
-    answer(Some(Request::Held(Box::new(Held::WatchEnded { watcher, why: views::End::Stopping }))))
+    answer(Some(Request::Held(Box::new(Held::Party(PartyOut::WatchEnded { watcher, why: views::End::Stopping })))))
 }
 pub(super) fn call(to: ReplyTo) -> Queue<Request> {
     answer(Some(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to })))))
@@ -144,12 +145,15 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         return Ok(event);
     }
     match event {
-        Event::SignIn { reply_to, .. } => Err(party(reply_to)),
+        Event::Party(
+            PartyIn::SignIn { reply_to, .. } | PartyIn::Whose { reply_to, .. } | PartyIn::SignOut { reply_to, .. },
+        ) => Err(party(reply_to)),
         Event::Application(input) => application_gate(input),
         Event::People(event) => people_gate(event),
-        Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
+        Event::Party(PartyIn::Watch { watcher, .. } | PartyIn::WatchRun { watcher, .. }) => Err(watch(watcher)),
         Event::Hosting(Hosting::Decided { to, key, .. }) => Err(continued_call(core, to, key)),
         Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. }
+        | Event::Party(PartyIn::Read { reader: crate::reads::Reader::Run { to, .. }, .. })
         | Event::Hosting(Hosting::Read { reader: crate::reads::Reader::Run { to, .. }, .. }) => Err(call(to)),
         Event::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
@@ -157,8 +161,15 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         Event::Fleet(event) => Ok(Event::Fleet(event)),
         event @ (Event::Act { .. }
         | Event::Read { reader: crate::reads::Reader::Party { .. }, .. }
-        | Event::PublicRead { .. }
-        | Event::PublicDurable { .. }
+        | Event::Party(
+            PartyIn::Act { .. }
+            | PartyIn::Read { reader: crate::reads::Reader::Party { .. }, .. }
+            | PartyIn::PublicRead { .. }
+            | PartyIn::Unwatch { .. }
+            | PartyIn::Delivered { .. }
+            | PartyIn::StreamDelivered { .. },
+        )
+        | Event::PublicResume { .. }
         | Event::EffectStart { .. }
         | Event::Hosting(
             Hosting::Act { .. }
@@ -169,9 +180,6 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             | Hosting::Rendered { .. }
             | Hosting::Asked { .. },
         )
-        | Event::Unwatch { .. }
-        | Event::Delivered { .. }
-        | Event::StreamDelivered { .. }
         | Event::RunCall { .. }
         | Event::RunInput { .. }
         | Event::RunText { .. }

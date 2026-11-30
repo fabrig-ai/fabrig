@@ -97,8 +97,17 @@ fn frame_watch_receives_pool_ledger_changes_after_their_decision() {
     }
     let watcher = Token::new(30);
     let period = core.period(1);
-    watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject: Watched::Frame, window: window() });
-    watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Frame,
+            window: window(),
+        }),
+    );
+    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     watch_outputs(
         &mut core,
         &limits,
@@ -125,10 +134,12 @@ fn frame_watch_receives_pool_ledger_changes_after_their_decision() {
     );
     let changed = finish_watch_outputs(&mut core, &limits);
     let Request::Held(value) = &changed[0] else { panic!("held frame") };
-    let Held::Delivery { document, .. } = value.as_ref() else { panic!("frame delivery") };
+    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = value.as_ref() else {
+        panic!("frame delivery")
+    };
     let Document::Frame(value) = document.as_ref() else { panic!("frame") };
     assert_eq!(value.projects.get(0).expect("project 1").pool.expect("actual pool").numbers.budget, 177);
-    watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     watch_outputs(
         &mut core,
         &limits,
@@ -136,7 +147,9 @@ fn frame_watch_receives_pool_ledger_changes_after_their_decision() {
     );
     let next = finish_watch_outputs(&mut core, &limits);
     let Request::Held(value) = &next[0] else { panic!("changed frame") };
-    let Held::Delivery { document, .. } = value.as_ref() else { panic!("frame delivery") };
+    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = value.as_ref() else {
+        panic!("frame delivery")
+    };
     let Document::Frame(value) = document.as_ref() else { panic!("frame") };
     assert_eq!(value.projects.get(0).expect("project 1").pool, None, "the new creation period has no pool yet");
     assert!(

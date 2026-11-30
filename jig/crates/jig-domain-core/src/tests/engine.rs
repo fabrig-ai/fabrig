@@ -4,6 +4,7 @@ mod application_port;
 mod connectors;
 mod controls;
 mod hosts;
+mod parties;
 mod start;
 use crate::engine::application;
 use crate::engine::host::Assemble;
@@ -47,13 +48,13 @@ fn started_twins() -> (Core, Engine, Env<Limits>) {
     (core, engine, env)
 }
 
-fn sign_in() -> Event {
+fn sign_in() -> engine::party::In {
     const REPLY: Token = Token::new(60);
-    Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(REPLY), identity: fixtures::newcomer() }
+    engine::party::In::SignIn { until: None, held: None, reply_to: ReplyTo::new(REPLY), identity: fixtures::newcomer() }
 }
 
-fn unwatch() -> Event {
-    Event::Unwatch { watcher: WATCHER }
+fn unwatch() -> engine::party::In {
+    engine::party::In::Unwatch { watcher: WATCHER }
 }
 
 fn same_decision(core: &Core, engine: &Engine, requests: &Queue<Request>, out: &Queue<Out>) {
@@ -65,6 +66,11 @@ fn same_decision(core: &Core, engine: &Engine, requests: &Queue<Request>, out: &
         {
             let Out::Held(engine::Peer::Store(wrapped)) = output else { panic!("one held store load: {output:?}") };
             assert_eq!(hash.hash_one(load), hash.hash_one(wrapped), "{wrapped:?} differs from {load:?}");
+        } else if let Request::Held(held) = request
+            && let crate::Held::Party(value) = held.as_ref()
+        {
+            let Out::Held(engine::Peer::Party(wrapped)) = output else { panic!("held party output: {output:?}") };
+            assert_eq!(hash.hash_one(value), hash.hash_one(wrapped), "{wrapped:?} differs from {value:?}");
         } else if let Request::Write(write) = request {
             let Out::Write(wrapped) = output else { panic!("one store write: {output:?}") };
             assert_eq!(hash.hash_one(write), hash.hash_one(wrapped), "{wrapped:?} differs from {write:?}");
@@ -81,9 +87,9 @@ fn twins_pass_through_each_decision_in_order() {
     let (mut core, mut engine, env) = started_twins();
     // Sign-in produces writes and a held reply in the same decision.
     for (event, input) in [(sign_in(), sign_in()), (unwatch(), unwatch())] {
-        let requests = crate::step(&mut core, &env, event);
+        let requests = crate::step(&mut core, &env, Event::Party(event));
         let mut out = Queue::uncapped();
-        engine::step(&mut engine, &env, In::Core(input), &mut out);
+        engine::step(&mut engine, &env, In::Party(input), &mut out);
         same_decision(&core, &engine, &requests, &out);
     }
 }
@@ -96,7 +102,7 @@ fn step_keeps_the_existing_output_at_the_front() {
     fixtures::open_core(engine.core_mut(), &env);
     let mut out = Queue::uncapped();
     out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: PROJECT })));
-    engine::step(&mut engine, &env, In::Core(unwatch()), &mut out);
+    engine::step(&mut engine, &env, In::Party(unwatch()), &mut out);
     let Some(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project }))) = out.pop() else {
         panic!("existing output first")
     };
@@ -156,7 +162,7 @@ fn arm_timer(core: &mut Core, env: &Env<Limits>) {
     // Put the initial retention pass in flight, so its deadline cannot hide the task alarm.
     drop(crate::fire(core, env, Timer::Retention));
     fixtures::arm_task_alarm(core, &env.limits);
-    drop(crate::step(core, env, sign_in()));
+    drop(crate::step(core, env, Event::Party(sign_in())));
 }
 
 fn timer_twins() -> (Core, Engine, Env<Limits>) {
@@ -249,7 +255,7 @@ fn retained_fixture() -> (Engine, Env<Limits>) {
 }
 
 fn read_input() -> In {
-    In::Core(Event::Read {
+    In::Party(engine::party::In::Read {
         reader: crate::reads::Reader::Party { reply: READ_REPLY, sign_in: 10 },
         read: crate::reads::Read::Task { task: RETAINED },
     })
@@ -279,8 +285,9 @@ fn store_answer(
 }
 
 fn read_answer(out: &mut Queue<Out>) -> crate::reads::Answer {
-    let Some(Out::Core(Request::Held(held))) = out.pop() else { panic!("one held read answer: {out:?}") };
-    let crate::Held::Read { reply, answer } = *held else { panic!("party answer: {held:?}") };
+    let Some(Out::Held(engine::Peer::Party(engine::party::Out::Read { reply, answer }))) = out.pop() else {
+        panic!("one held read answer: {out:?}")
+    };
     assert_eq!(reply, READ_REPLY);
     assert!(out.is_empty());
     answer

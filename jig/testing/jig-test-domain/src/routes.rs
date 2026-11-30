@@ -5,7 +5,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, Peer, application, host::Assemble};
+use jig_domain_core::engine::{self, In, Out, Peer, application, host::Assemble, party};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, List, Queue};
@@ -62,18 +62,15 @@ fn route_engine_outputs(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
-            Out::Core(request) => {
-                if let core::Request::Held(held) = &request
-                    && let core::Held::ApplicationDelivery { watcher, connector: number, .. } = **held
-                {
-                    let (owner, value) = document.take().expect("construction owns the delivered document");
-                    assert_eq!(owner, number, "construction keeps its connector");
-                    hold(decision, Delivery::ApplicationDocument { watcher, number, document: Box::new(value) });
-                } else {
-                    route_request(domain, decision, request, work);
-                }
+            Out::Core(request) => route_request(domain, decision, request),
+            Out::Held(Peer::Party(party::Out::ApplicationDelivery { watcher, connector: number, .. })) => {
+                let (owner, value) = document.take().expect("construction owns the delivered document");
+                assert_eq!(owner, number, "construction keeps its connector");
+                hold(decision, Delivery::ApplicationDocument { watcher, number, document: Box::new(value) });
             }
-            Out::Write(write) => route_request(domain, decision, core::Request::Write(write), work),
+            Out::Held(Peer::Party(value)) => party_held(domain, decision, value, work),
+            Out::Now(Peer::Party(value)) => domain.now.push(crate::Request::Party(value)),
+            Out::Write(write) => route_request(domain, decision, core::Request::Write(write)),
             Out::Now(Peer::Application(report)) => application_now(domain, report),
             Out::Held(Peer::Application(value)) => match value {
                 application::Out::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
@@ -171,12 +168,7 @@ fn application_now(domain: &mut Domain, report: application::Out) {
     }
 }
 
-fn route_request(
-    domain: &mut Domain,
-    decision: &mut Decision<Write, Delivery>,
-    request: core::Request,
-    work: &mut Queue<Work>,
-) {
+fn route_request(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, request: core::Request) {
     match request {
         core::Request::Write(core::Write::Wires) => write(domain, decision, Write::Wires),
         core::Request::Write(core::Write::DropHistory { task }) => {
@@ -192,43 +184,41 @@ fn route_request(
             write(domain, decision, Write::Save(Record::Core(record)));
         }
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
-        core::Request::Held(held) => route_held(domain, decision, *held, work),
-        core::Request::Now(now) => route_now(domain, *now),
+        core::Request::Held(held) => route_held(decision, *held),
+        core::Request::Now(now) => route_now(*now),
         core::Request::Ask { .. } => unreachable!("connector asks cross the engine port"),
     }
 }
 
-fn route_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, held: core::Held, work: &mut Queue<Work>) {
-    if let core::Held::PublicRead { .. } | core::Held::PublicWait { .. } = held {
-        hold(decision, Delivery::Core(held));
-    } else if let core::Held::ApplicationDelivery { .. } = held {
-        unreachable!("document delivery is paired with its construction output");
-    } else if let core::Held::ApplicationWatchEnded { watcher, connector: number, subject, why } = held {
+fn route_held(decision: &mut Decision<Write, Delivery>, held: core::Held) {
+    if let core::Held::Store(_) | core::Held::Hosting(_) | core::Held::Party(_) | core::Held::Resume(_) = held {
+        unreachable!("loads, host assembly, party outputs, and resumptions cross their engine ports");
+    }
+    hold(decision, Delivery::Core(held));
+}
+
+fn party_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, held: party::Out, work: &mut Queue<Work>) {
+    if let party::Out::ApplicationWatchEnded { watcher, connector: number, subject, why } = held {
         work.push(Work::Connector { number, event: connector::Event::DocumentForget { subject } });
-        hold(decision, Delivery::Core(core::Held::WatchEnded { watcher, why }));
-    } else if let core::Held::Applied { to, connector: number, token } = held {
+        hold(decision, Delivery::Party(party::Out::WatchEnded { watcher, why }));
+    } else if let party::Out::Applied { to, connector: number, token } = held {
         let outcome = crate::numbered(domain, number)
             .application_outcome(token)
             .expect("the connector retains every kept people token");
         hold(decision, Delivery::Application { to, number, outcome });
     } else {
-        if let core::Held::Store(_) | core::Held::Hosting(_) = held {
-            unreachable!("loads and host assembly cross their engine ports");
-        }
-        hold(decision, Delivery::Core(held));
+        hold(decision, Delivery::Party(held));
     }
 }
 
-fn route_now(domain: &mut Domain, now: core::Now) {
+fn route_now(now: core::Now) {
     match now {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
+        core::Now::Party(_) => unreachable!("party outputs cross the engine port"),
         core::Now::Hosting(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
             unreachable!("work belongs to the hosts' port")
         }
         core::Now::Application(_) => unreachable!("application reports cross the port"),
-        other @ (core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. }) => {
-            domain.now.push(crate::Request::Now(other));
-        }
     }
 }
 

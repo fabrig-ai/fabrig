@@ -71,14 +71,14 @@ fn a_call_after_the_stop_is_answered_busy() {
 fn a_new_watch_after_the_stop_is_ended_as_stopping() {
     let mut world = World::new(Setup { seed: 164, ..Setup::default() });
     world.stop();
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(801),
         sign_in: world.sign_in.expect("signed in"),
         subject: documents::Watched::Task { task: world.task() },
         window: documents::Window { rows: 1, after: None },
-    }));
+    })));
     assert!(world.stop_deliveries.iter().any(
-        |held| matches!(held, root::Delivery::Core(core::Held::WatchEnded { watcher, why: views::End::Stopping }) if watcher.raw() == 801)
+        |held| matches!(held, root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, why: views::End::Stopping }) if watcher.raw() == 801)
     ));
 }
 

@@ -73,7 +73,7 @@ fn settle(service: &mut Service) {
 }
 fn reply(service: &mut Service) -> people::Reply {
     settle(service);
-    let Some(PartyOutput::Held(jig_test_domain::Delivery::Core(core::Held::PeopleReply { reply, .. }))) =
+    let Some(PartyOutput::Held(jig_test_domain::Delivery::Party(core::engine::party::Out::Reply { reply, .. }))) =
         f::engine(service).parties_out().pop()
     else {
         panic!("durable party reply");
@@ -108,16 +108,18 @@ fn commits(service: &mut Service) -> u64 {
 fn a_first_start_opens_each_seeded_projects_period() {
     let mut service = started();
     settle(&mut service);
-    f::engine(&mut service).party_in(core::Event::SignIn {
-        until: None,
-        held: None,
-        reply_to: ReplyTo::new(Token::new(10)),
-        identity: people::Identity {
-            key: people::IdentityKey { provider: 1, subject: b"owner-a".as_slice().into() },
-            login: b"owner".as_slice().into(),
-            name: b"Owner".as_slice().into(),
+    f::engine(&mut service).scripted_inputs().push(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Party(
+        core::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(Token::new(10)),
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 1, subject: b"owner-a".as_slice().into() },
+                login: b"owner".as_slice().into(),
+                name: b"Owner".as_slice().into(),
+            },
         },
-    });
+    )));
     let people::Reply::SignedIn { sign_in, .. } = reply(&mut service) else { panic!("signed in") };
     for (label, project, budget, task) in [("first", 1, 100, 1), ("second", 2, 73, 2)] {
         let row = ledger(&mut service, project, 1);
@@ -127,23 +129,25 @@ fn a_first_start_opens_each_seeded_projects_period() {
             Some(tasks::PeriodTimes { began: skein_lib::Wall::from_nanos(1), next: None }),
             "{label}"
         );
-        f::engine(&mut service).party_in(core::Event::Act {
-            act: Box::new({
-                let intent = f::chat(project, b"first chat");
-                jig_domain_contract::ops::Act {
-                    by: jig_domain_contract::ops::Actor::Party {
-                        reply: ReplyTo::new(Token::new(u64::from(project) + 20)),
-                        sign_in,
-                        key: u128::from(project).to_be_bytes(),
-                    },
-                    scope: intent.scope,
-                    ops: intent.ops,
-                    compound: intent.compound,
-                }
+        f::engine(&mut service).scripted_inputs().push(jig_test_domain::Event::Engine(
+            jig_domain_core::engine::In::Party(core::engine::party::In::Act {
+                act: Box::new({
+                    let intent = f::chat(project, b"first chat");
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(Token::new(u64::from(project) + 20)),
+                            sign_in,
+                            key: u128::from(project).to_be_bytes(),
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
+                models: Box::new([]),
             }),
-            carrying: None,
-            models: Box::new([]),
-        });
+        ));
         assert_eq!(
             reply(&mut service),
             people::Reply::Outcome(people::Outcome::Created {

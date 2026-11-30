@@ -29,7 +29,7 @@ fn world() -> World {
         require_assignment: false,
         ..Setup::default()
     });
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(901)),
@@ -44,7 +44,7 @@ fn world() -> World {
         )),
         carrying: Some(core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [7; 32] })),
         models: Box::new([]),
-    }));
+    })));
     world
 }
 
@@ -164,7 +164,9 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
         world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
         watches::open(&mut world, 20, Watched::Task { task });
         assert_eq!(peer_task(&world, 20).kept_account, Some(1));
-        world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(20) }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+            watcher: Token::new(20),
+        })));
         let before = world.client_peer.as_ref().expect("watch").delivered.len();
         world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Observe {
             channel: Token::new(7),
@@ -176,7 +178,9 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
         assert_eq!(document.chip.details.observation.as_ref().expect("current run").work, ChipWork::Active);
         assert!(world.domain.core_mut().run_past_starting(task));
         assert!(world.client_peer.as_ref().expect("watch").delivered.len() > before, "run refreshes payer's watch");
-        world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(20) }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+            watcher: Token::new(20),
+        })));
         if cancel {
             world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Cancel {
                 reply_to: ReplyTo::new(Token::new(900)),
@@ -193,10 +197,12 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
                 0,
             );
         }
-        world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(20) }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+            watcher: Token::new(20),
+        })));
         assert!(world.client_peer.as_ref().expect("watch").delivered.iter().any(|(_, delivery)| matches!(
             delivery,
-            root::Delivery::Core(core::Held::WatchEnded { watcher, why: jig_domain_views::End::Gone })
+            root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, why: jig_domain_views::End::Gone })
                 if *watcher == Token::new(20)
         )));
         assert!(!world.domain.core_mut().run_past_starting(task));
@@ -212,7 +218,8 @@ fn peer_task(world: &World, watcher: u64) -> &core::documents::Task {
         .iter()
         .rev()
         .find_map(|(_, delivery)| {
-            let root::Delivery::Core(core::Held::Delivery { watcher: received, document }) = delivery else {
+            let root::Delivery::Party(core::engine::party::Out::Delivery { watcher: received, document }) = delivery
+            else {
                 return None;
             };
             let core::documents::Document::Task(task) = document.as_ref() else { return None };
@@ -226,7 +233,7 @@ fn refused_watch(world: &mut World, watcher: u64, subject: core::documents::Watc
     watches::open(world, watcher, subject);
     let peer = world.client_peer.take().expect("watch caller");
     assert!(peer.delivered.is_empty(), "a refused watch serves no document");
-    let [core::Now::WatchRefused { watcher: refused, why }] = peer.now.as_slice() else {
+    let [core::engine::party::Out::WatchRefused { watcher: refused, why }] = peer.now.as_slice() else {
         panic!("one watch refusal: {:?}", peer.now)
     };
     assert_eq!(*refused, Token::new(watcher));

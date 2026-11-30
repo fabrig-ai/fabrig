@@ -366,7 +366,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
             for row in &out {
                 match row {
                     Request::Held(held) => {
-                        if let Held::PeopleReply { reply, .. } = &**held {
+                        if let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = &**held {
                             replied |= *reply == people::Reply::Outcome(outcome.clone());
                         }
                     }
@@ -699,7 +699,7 @@ fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::
     );
     for row in &out {
         if let Request::Held(held) = row
-            && let Held::PeopleReply { reply, .. } = &**held
+            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = &**held
         {
             return reply.clone();
         }
@@ -1024,7 +1024,8 @@ fn keyed_proposal(core: &mut Core, limits: &Limits, key: u8, proposer: Proposer)
 fn proposal_answer(out: &Queue<Request>) -> people::Outcome {
     for row in out {
         if let Request::Held(held) = row
-            && let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = &**held
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                &**held
         {
             return outcome.clone();
         }
@@ -1592,17 +1593,13 @@ fn point_ask(key: u8, ask: jig_domain_people::PartyIntent) -> Event {
 }
 
 fn assert_point_reply(out: &mut Queue<crate::engine::Out>, expected: people::Reply) {
-    use crate::engine::Out;
+    use crate::engine::{Out, Peer, party};
     let mut replies = List::with_capacity(1);
     while let Some(output) = out.pop() {
         match output {
+            Out::Held(Peer::Party(party::Out::Reply { reply, .. })) => replies.push(reply).unwrap(),
             Out::Held(_) => panic!("answer {expected:?} must not issue another load"),
-            Out::Core(Request::Held(held)) => {
-                if let Held::PeopleReply { reply, .. } = *held {
-                    replies.push(reply).unwrap();
-                }
-            }
-            Out::Write(_) | Out::Core(Request::Now(_) | Request::Ask { .. }) | Out::Ask(..) => {}
+            Out::Write(_) | Out::Core(Request::Held(_) | Request::Now(_) | Request::Ask { .. }) | Out::Ask(..) => {}
             Out::Now(_) | Out::Core(Request::Write(_)) => panic!("only port writes and no start are driven"),
         }
     }

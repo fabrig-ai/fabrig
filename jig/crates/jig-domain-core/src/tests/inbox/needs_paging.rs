@@ -88,7 +88,7 @@ fn projected(core: &mut Core, limits: &Limits, task: u64, project: u32, needs: &
 
 fn page(core: &mut Core, limits: &Limits, filter: Filter, from: Option<reads::Cursor>) -> Box<reads::Page> {
     let held = read_start(core, limits, 10, Read::Inbox { group: Group::Needs, filter, from });
-    let Held::Read { answer: reads::Answer::Page(page), .. } = held else {
+    let Held::Party(crate::engine::party::Out::Read { answer: reads::Answer::Page(page), .. }) = held else {
         panic!("needs must be answered from live state: {held:?}")
     };
     assert!(page.rows.len() <= limits.documents.rows);

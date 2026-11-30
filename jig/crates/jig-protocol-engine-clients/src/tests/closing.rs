@@ -62,7 +62,7 @@ fn a_mint_past_the_mints_in_flight_is_refused_busy() {
     let mut component = Component::new(settings, &env, &mut out).expect("start");
     out = Queue::with_capacity(8);
     component.down(&env, Event::Mint { exchange: FIRST, identity: identity.clone() }, &mut out);
-    let Some(Request::Core(_)) = out.pop() else { panic!("first mint admitted") };
+    let Some(Request::Party(_)) = out.pop() else { panic!("first mint admitted") };
     component.down(&env, Event::Mint { exchange: NEXT, identity }, &mut out);
     let Some(Request::MintRefused { exchange, why }) = out.pop() else { panic!("busy mint") };
     assert_eq!((exchange, why), (NEXT, crate::MintRefusal::Busy));

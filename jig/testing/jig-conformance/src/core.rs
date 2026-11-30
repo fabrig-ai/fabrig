@@ -441,16 +441,41 @@ impl Observer {
         {
             return self.run_act(store, now, call, op);
         }
-        if !matches!(event, core::Event::Act { act, carrying: None | Some(core::Carrying::Proposed(_)), .. } if matches!(act.by, ops::Actor::Party { .. }))
+        if let core::Event::Act { act, carrying, .. } = event {
+            self.party_act(store, now, act, carrying.as_ref())?;
+        }
+        Ok(())
+    }
+
+    pub fn inbound_party<'a>(
+        &mut self,
+        store: impl FnOnce() -> Store<'a>,
+        now: u64,
+        input: &mut core::engine::party::In,
+    ) -> Result<(), String> {
+        if let core::engine::party::In::Act { act, carrying, .. } = input {
+            self.party_act(store, now, act, carrying.as_ref())?;
+        }
+        Ok(())
+    }
+
+    fn party_act<'a>(
+        &mut self,
+        store: impl FnOnce() -> Store<'a>,
+        now: u64,
+        act: &mut ops::Act,
+        carrying: Option<&core::Carrying>,
+    ) -> Result<(), String> {
+        if !matches!(act.by, ops::Actor::Party { .. }) || !matches!(carrying, None | Some(core::Carrying::Proposed(_)))
         {
             return Ok(());
         }
         let store = store();
-        self.project_makes.ask(&store, event);
-        for observed in self.intents.inbound_core(&store, event) {
+        self.project_makes.ask(&store, act, carrying);
+        for observed in self.intents.inbound_party(&store, act, carrying) {
             self.observe(now, observed)?;
         }
-        if let core::Event::Act { act, carrying: None, .. } = event
+        if carrying.is_none()
             && let ops::Actor::Party { reply: reply_to, sign_in, key } = &mut act.by
         {
             let person = store.rows.values().copied().find_map(|row| match row {
@@ -969,24 +994,28 @@ impl Observer {
     }
 
     /// Observe a released core output.
-    pub fn delivered(&mut self, now: u64, delivery: &mut core::Held) -> Result<(), String> {
-        if let core::Held::PeopleReply { to, reply } = &mut *delivery {
+    pub fn delivered(&mut self, now: u64, _delivery: &mut core::Held) -> Result<(), String> {
+        self.observe(now, r::Observed::Released { requires: Vec::new() })
+    }
+
+    /// Observe a released party output at the commit barrier.
+    pub fn party_delivered(&mut self, now: u64, delivery: &mut core::engine::party::Out) -> Result<(), String> {
+        let mut requires = Vec::new();
+        if let core::engine::party::Out::Reply { to, reply } = delivery {
             for observed in self.intents.reply(skein_lib::Token::new(destination(to)), reply) {
                 self.observe(now, observed)?;
             }
-        }
-        let mut requires = Vec::new();
-        if let core::Held::PeopleReply { to, reply } = delivery {
             self.reply_receipts(to, reply, &mut requires)?;
             if let people::Reply::Outcome(people::Outcome::ProjectRemoved { project }) = reply {
                 self.observe(now, r::Observed::ProjectRemoved { project: *project })?;
             }
-        } else if let core::Held::Result { person, task, .. } = delivery {
+        } else if let core::engine::party::Out::Result { person, task, .. } = delivery {
             requires.push(r::Receipt::Ended(*task));
             self.observe(now, r::Observed::Result { task: *task, to: r::Source::Person(*person) })?;
         }
         self.observe(now, r::Observed::Released { requires })
     }
+
     /// Observe a host answer the root released for rendering.
     pub fn assembled(&mut self, now: u64, value: &core::engine::host::Assemble) -> Result<(), String> {
         let requires =

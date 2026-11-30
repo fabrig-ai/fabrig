@@ -1097,7 +1097,9 @@ mod tests {
 
     fn read_answer(mut out: Queue<Request>) -> Answer {
         let Some(Request::Held(held)) = out.pop() else { panic!("metadata answer") };
-        let crate::Held::Read { reply, answer } = *held else { panic!("metadata answer") };
+        let crate::Held::Party(crate::engine::party::Out::Read { reply, answer }) = *held else {
+            panic!("metadata answer")
+        };
         assert_eq!(reply, REPLY);
         assert!(out.is_empty());
         answer

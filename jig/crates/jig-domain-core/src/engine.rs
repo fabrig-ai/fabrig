@@ -11,6 +11,9 @@ use jig_domain_fleet as fleet;
 
 use skein_lib::{Env, Queue, Time, Wall};
 
+/// Public-read continuations are disjoint from the start and the hosts.
+pub(crate) const PUBLIC_RESUME_START: u64 = 1_u64 << 62_u32;
+
 /// The core behind the functions a root calls.
 #[derive(Hash, Debug)]
 pub struct Engine {
@@ -52,6 +55,7 @@ impl Engine {
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
         In::Core(event) => core_event(engine, env, event, out),
+        In::Party(input) => core_event(engine, env, Event::Party(input), out),
         In::Application(input) => core_event(engine, env, Event::Application(input), out),
         In::Account(event) => core_event(engine, env, Event::Account(event), out),
         In::Host(_, host::In::Ended(ended)) if engine.core.start_failure().is_some() => {
@@ -110,6 +114,11 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
                 None => {}
             }
         }
+        In::Resume(resume) if resume.0.raw() >= PUBLIC_RESUME_START => {
+            if let Some(read) = engine.core.public_resumes.take(resume) {
+                core_event(engine, env, Event::PublicResume { read }, out);
+            }
+        }
         input @ (In::Store(_) | In::Connector(..) | In::Resume(_)) => {
             step_port(engine, env, input, out);
         }
@@ -122,7 +131,7 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<
         In::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
         In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
         In::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
-        In::Core(_) | In::Application(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {
+        In::Core(_) | In::Party(_) | In::Application(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {
             unreachable!("not a start, store or connector port input")
         }
     }
@@ -233,29 +242,21 @@ fn output(request: Request) -> Out {
         Request::Ask { connector, ask: Ask::Connector(ask) } => Out::Ask(Connector(connector), ask),
         Request::Held(held) => match *held {
             Held::Hosting(value) => Out::Held(Peer::Hosting(value)),
+            Held::Party(value) => Out::Held(Peer::Party(value)),
+            Held::Resume(value) => Out::Held(Peer::Resume(value)),
             Held::Store(load) => Out::Held(Peer::Store(load)),
             Held::Connector(connector, released) => Out::Held(Peer::Connector(connector, released)),
             Held::Application(value) => Out::Held(Peer::Application(value)),
-            Held::ApplicationDelivery { .. }
-            | Held::ApplicationWatchEnded { .. }
-            | Held::Read { .. }
-            | Held::Applied { .. }
-            | Held::CarriedUnused { .. }
-            | Held::Delivery { .. }
-            | Held::WatchEnded { .. }
-            | Held::Assign { .. }
+            Held::Assign { .. }
             | Held::ReadUsage { .. }
             | Held::ReadList { .. }
             | Held::Sources { .. }
             | Held::CheckSource { .. }
             | Held::PauseWorker { .. }
             | Held::SignOutSource { .. }
-            | Held::SourceSignedOut { .. }
             | Held::Grant { .. }
             | Held::Inbound { .. }
             | Held::Relay { .. }
-            | Held::PeopleReply { .. }
-            | Held::Result { .. }
             | Held::Acknowledge { .. }
             | Held::TaskTerminalAcknowledged { .. }
             | Held::TaskPartKept { .. }
@@ -266,21 +267,15 @@ fn output(request: Request) -> Out {
             | Held::Cancel { .. }
             | Held::Refuse { .. }
             | Held::TurnBusy { .. }
-            | Held::StopRun { .. }
-            | Held::PublicRead { .. }
-            | Held::PublicWait { .. }
-            | Held::NeedArrived { .. } => Out::Core(Request::Held(held)),
+            | Held::StopRun { .. } => Out::Core(Request::Held(held)),
         },
         Request::Write(write) => Out::Write(write),
         Request::Now(now) => match *now {
+            Now::Party(value) => Out::Now(Peer::Party(value)),
             Now::Application(value) => Out::Now(Peer::Application(value)),
             Now::Account(request) => Out::Now(Peer::Account(request)),
             Now::Hosting(value) => Out::Now(Peer::Hosting(value)),
-            Now::Host(_)
-            | Now::PartBusy { .. }
-            | Now::SignInRefused { .. }
-            | Now::WatchRefused { .. }
-            | Now::RunText { .. } => Out::Core(Request::Now(now)),
+            Now::Host(_) | Now::PartBusy { .. } => Out::Core(Request::Now(now)),
         },
     }
 }

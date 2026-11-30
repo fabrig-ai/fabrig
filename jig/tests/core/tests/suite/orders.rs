@@ -121,7 +121,7 @@ fn turn_kept_precedes_terminal_acknowledgement_under_load() {
             .released
             .iter()
             .filter(|request| matches!(request,
-                root::Request::Deliver(root::Delivery::Core(core::Held::Result { task: named, words, .. }))
+                root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Result { task: named, words, .. }))
                     if *named == task && words.as_ref() == REPORT
             ))
             .count(),
@@ -147,10 +147,10 @@ fn turn(task: u64, attempt: u64) -> root::Event {
 
 fn read_turn(driver: &mut World, reply: Token) -> root::Event {
     let (task, attempt) = run(driver);
-    driver.offer(root::Event::Core(core::Event::Read {
+    driver.offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(reply), sign_in: driver.session() },
         read: reads::Read::Turn { task, attempt, turn: TURN },
-    }));
+    })));
     driver.collect();
     if !driver.store.pending.is_empty() {
         assert!(
@@ -180,7 +180,9 @@ fn read_replies(driver: &World) -> Vec<(Token, &reads::Answer)> {
         .released
         .iter()
         .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(core::Held::Read { reply, answer })) = request {
+            if let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Read { reply, answer })) =
+                request
+            {
                 [READ_A, READ_B].into_iter().find(|token| *reply == ReplyTo::new(*token)).map(|token| (token, answer))
             } else {
                 None

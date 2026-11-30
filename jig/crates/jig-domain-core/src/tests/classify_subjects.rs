@@ -147,7 +147,9 @@ fn subject_partitions_preserve_watch_routing() {
             assert_eq!((found_connector, found_subject), (connector, subject), "{:?}", row.subject);
         }
         let Some(Request::Now(now)) = refused.pop() else { panic!("watch refused: {:?}", row.subject) };
-        let Now::WatchRefused { watcher: found, why } = *now else { panic!("watch refusal: {now:?}") };
+        let Now::Party(crate::engine::party::Out::WatchRefused { watcher: found, why }) = *now else {
+            panic!("watch refusal: {now:?}")
+        };
         assert_eq!(found, watcher, "{:?}", row.subject);
         assert_eq!(why, WatchRefusal::Busy, "{:?}", row.subject);
         assert!(refused.is_empty(), "{:?}", row.subject);

@@ -2844,11 +2844,18 @@ fn an_unkeyed_watch_on_each_subject_makes_its_first_document_as_a_held_output() 
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Watch { watcher: Token::new(30), sign_in: 10, subject, window: window() },
+            Event::Party(crate::engine::party::In::Watch {
+                watcher: Token::new(30),
+                sign_in: 10,
+                subject,
+                window: window(),
+            }),
         );
         assert_eq!(out.len(), 1);
         let Request::Held(held) = &out[0] else { panic!("document is held") };
-        let Held::Delivery { watcher, document } = held.as_ref() else { panic!("typed delivery") };
+        let Held::Party(crate::engine::party::Out::Delivery { watcher, document }) = held.as_ref() else {
+            panic!("typed delivery")
+        };
         assert_eq!(*watcher, Token::new(30));
         assert_eq!(document.as_ref(), &expected, "{label}");
     }
@@ -2881,7 +2888,12 @@ fn watch_admission_checks_each_subjects_project_or_owner() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Watch { watcher: Token::new(30), sign_in: 10, subject, window: window() },
+            Event::Party(crate::engine::party::In::Watch {
+                watcher: Token::new(30),
+                sign_in: 10,
+                subject,
+                window: window(),
+            }),
         );
         assert_watch_refusal(&out[0], WatchRefusal::NotAllowed);
         assert!((core.watch_flights() == 0), "{label}");
@@ -2898,7 +2910,12 @@ fn signed_out_unknown_and_full_watches_are_refused_without_keyed_work() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Watch { watcher: Token::new(30), sign_in, subject, window: window() },
+            Event::Party(crate::engine::party::In::Watch {
+                watcher: Token::new(30),
+                sign_in,
+                subject,
+                window: window(),
+            }),
         );
         assert_watch_refusal(&out[0], why);
         assert!((core.watch_flights() == 0), "{label}");
@@ -2907,18 +2924,23 @@ fn signed_out_unknown_and_full_watches_are_refused_without_keyed_work() {
         watch_outputs(
             &mut core,
             &limits,
-            Event::Watch {
+            Event::Party(crate::engine::party::In::Watch {
                 watcher: Token::new(u64::from(watcher)),
                 sign_in: 10,
                 subject: Watched::Frame,
                 window: window(),
-            },
+            }),
         );
     }
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: Token::new(30), sign_in: 10, subject: Watched::Frame, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(30),
+            sign_in: 10,
+            subject: Watched::Frame,
+            window: window(),
+        }),
     );
     assert_watch_refusal(&out[0], WatchRefusal::Busy);
 }
@@ -2935,11 +2957,18 @@ fn a_tree_watch_past_the_rows_bound_keeps_its_clamped_window() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher, sign_in: 10, subject: Watched::Tree { task: 1 }, window: Window { rows: 32, after } },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Tree { task: 1 },
+            window: Window { rows: 32, after },
+        }),
     );
     assert_eq!(out.len(), 1);
     let Request::Held(held) = &out[0] else { panic!("admitted delivery") };
-    let Held::Delivery { document, .. } = held.as_ref() else { panic!("document delivery") };
+    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref() else {
+        panic!("document delivery")
+    };
     let Document::Tree(tree) = document.as_ref() else { panic!("tree document") };
     assert_eq!(tree.rows.len(), 2);
     assert_eq!(tree.rows.get(0).unwrap().chip.number, 3);
@@ -2960,12 +2989,12 @@ fn an_application_watch_asks_its_connector_with_the_clamped_window() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch {
+        Event::Party(crate::engine::party::In::Watch {
             watcher,
             sign_in: 10,
             subject: Watched::Application { scope, connector, subject },
             window: Window { rows: 32, after },
-        },
+        }),
     );
     assert_eq!(out.len(), 1);
     let Request::Ask {
@@ -3022,7 +3051,12 @@ fn a_watch_whose_task_has_an_oversized_whole_value_is_refused_unknown() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: Token::new(30), sign_in: 10, subject: Watched::Task { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(30),
+            sign_in: 10,
+            subject: Watched::Task { task: 1 },
+            window: window(),
+        }),
     );
     assert_eq!(out.len(), 1);
     assert_watch_refusal(&out[0], WatchRefusal::Unknown);
@@ -3035,12 +3069,23 @@ fn a_watch_whose_task_has_an_oversized_whole_value_is_refused_unknown() {
 fn an_unwatch_waits_for_its_delivery_then_ends_as_a_held_output() {
     let (mut core, limits) = watch_core();
     let watcher = Token::new(30);
-    watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject: Watched::Frame, window: window() });
-    let out = watch_outputs(&mut core, &limits, Event::Unwatch { watcher });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Frame,
+            window: window(),
+        }),
+    );
+    let out = watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Unwatch { watcher }));
     assert!(out.is_empty());
-    let out = watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    let out = watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     let Request::Held(held) = &out[0] else { panic!("ending is held") };
-    let Held::WatchEnded { watcher: got, why } = held.as_ref() else { panic!("watch ending") };
+    let Held::Party(crate::engine::party::Out::WatchEnded { watcher: got, why }) = held.as_ref() else {
+        panic!("watch ending")
+    };
     assert_eq!(*got, watcher);
     assert_eq!(*why, views::End::Unwatched);
     assert_eq!(core.watch_flights(), 0);
@@ -3048,7 +3093,9 @@ fn an_unwatch_waits_for_its_delivery_then_ends_as_a_held_output() {
 
 fn assert_watch_refusal(request: &Request, why: WatchRefusal) {
     let Request::Now(now) = request else { panic!("refusal writes nothing") };
-    let Now::WatchRefused { why: got, .. } = now.as_ref() else { panic!("watch refusal") };
+    let Now::Party(crate::engine::party::Out::WatchRefused { why: got, .. }) = now.as_ref() else {
+        panic!("watch refusal")
+    };
     assert_eq!(*got, why);
 }
 
@@ -3101,8 +3148,12 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
     ];
     for (index, subject) in subjects.into_iter().enumerate() {
         let watcher = Token::new(u64::try_from(index).unwrap() + 30);
-        watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject, window: window() });
-        watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+        watch_outputs(
+            &mut core,
+            &limits,
+            Event::Party(crate::engine::party::In::Watch { watcher, sign_in: 10, subject, window: window() }),
+        );
+        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     }
     let changed =
         watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
@@ -3112,7 +3163,9 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
     let mut watchers = skein_lib::Set::with_capacity(5);
     for request in out.iter().take(5) {
         let Request::Held(held) = request else { panic!("held change") };
-        let Held::Delivery { watcher, document } = held.as_ref() else { panic!("document change") };
+        let Held::Party(crate::engine::party::Out::Delivery { watcher, document }) = held.as_ref() else {
+            panic!("document change")
+        };
         assert!(watchers.insert(*watcher).unwrap());
         let binding = core.named_watch(*watcher).unwrap();
         let subject = &core.view_names.get(binding.subject).unwrap().subject;
@@ -3125,7 +3178,16 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
 fn ten_changed_decisions_coalesce_behind_one_inflight_delivery() {
     let (mut core, limits) = watch_core();
     let watcher = Token::new(30);
-    watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject: Watched::Inbox, window: window() });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Inbox,
+            window: window(),
+        }),
+    );
     for message in 1..=10 {
         watch_outputs(
             &mut core,
@@ -3143,15 +3205,19 @@ fn ten_changed_decisions_coalesce_behind_one_inflight_delivery() {
         );
         assert!(finish_watch_outputs(&mut core, &limits).is_empty());
     }
-    let out = watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    let out = watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     assert_eq!(out.len(), 1);
     let Request::Held(held) = &out[0] else { panic!("coalesced held delivery") };
-    let Held::Delivery { document, .. } = held.as_ref() else { panic!("typed current document") };
+    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref() else {
+        panic!("typed current document")
+    };
     assert_eq!(
         document.as_ref(),
         &make(&core, &limits, 1, &Subject::Inbox { party: 1 }, &window(), Wall::EPOCH).unwrap()
     );
-    assert!(watch_outputs(&mut core, &limits, Event::Delivered { watcher }).is_empty());
+    assert!(
+        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher })).is_empty()
+    );
 }
 
 #[test]
@@ -3165,7 +3231,12 @@ fn a_no_write_watch_delivery_waits_for_the_last_commit_already_made() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: Token::new(30), sign_in: 10, subject: Watched::Task { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(30),
+            sign_in: 10,
+            subject: Watched::Task { task: 1 },
+            window: window(),
+        }),
     );
     let mut decision = journal.decide();
     for request in out {
@@ -3181,7 +3252,9 @@ fn a_no_write_watch_delivery_waits_for_the_last_commit_already_made() {
     assert_eq!(journal.release(&mut released), skein_lib::Released::Some);
     assert_eq!(released.len(), 1);
     let delivery = released.pop().unwrap();
-    let Held::Delivery { watcher, .. } = delivery.as_ref() else { panic!("held first document") };
+    let Held::Party(crate::engine::party::Out::Delivery { watcher, .. }) = delivery.as_ref() else {
+        panic!("held first document")
+    };
     assert_eq!(*watcher, Token::new(30));
 }
 
@@ -3193,9 +3266,14 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
         watch_outputs(
             &mut core,
             &limits,
-            Event::Watch { watcher, sign_in, subject: Watched::Task { task: 1 }, window: window() },
+            Event::Party(crate::engine::party::In::Watch {
+                watcher,
+                sign_in,
+                subject: Watched::Task { task: 1 },
+                window: window(),
+            }),
         );
-        watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     }
     assert_eq!(core.named_watch(Token::new(30)).unwrap().subject, core.named_watch(Token::new(31)).unwrap().subject);
     let mut out = crate::routing::finish_watches(
@@ -3207,7 +3285,9 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
         },
     );
     let Request::Held(held) = out.pop().unwrap() else { panic!("held watch ending") };
-    let Held::WatchEnded { watcher, why } = held.as_ref() else { panic!("admission ending") };
+    let Held::Party(crate::engine::party::Out::WatchEnded { watcher, why }) = held.as_ref() else {
+        panic!("admission ending")
+    };
     assert_eq!((*watcher, *why), (Token::new(30), views::End::SignedOut));
     assert!(core.watch_token(Token::new(31)).is_some());
     assert_eq!(core.view_names.len(), 1);
@@ -3217,17 +3297,28 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
 fn taking_a_changed_delivery_after_signin_expiry_ends_instead_of_making_a_document() {
     let (mut core, limits) = watch_core();
     let watcher = Token::new(30);
-    watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject: Watched::Frame, window: window() });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Frame,
+            window: window(),
+        }),
+    );
     core.touch_party(1);
     finish_watch_outputs(&mut core, &limits);
     let at = Duration::from_secs(61).as_nanos();
     let mut out = step(
         &mut core,
         &Env { now: Time::from_nanos(at), wall: Wall::from_nanos(at), limits },
-        Event::Delivered { watcher },
+        Event::Party(crate::engine::party::In::Delivered { watcher }),
     );
     let Request::Held(held) = out.pop().unwrap() else { panic!("held signed-out ending") };
-    let Held::WatchEnded { why, .. } = held.as_ref() else { panic!("no document after expiry") };
+    let Held::Party(crate::engine::party::Out::WatchEnded { why, .. }) = held.as_ref() else {
+        panic!("no document after expiry")
+    };
     assert_eq!(*why, views::End::SignedOut);
     assert_eq!(core.watch_flights(), 0);
 }
@@ -3237,9 +3328,14 @@ fn open_run_watch(core: &mut Core, limits: &Limits, number: u64) {
     watch_outputs(
         core,
         limits,
-        Event::Watch { watcher, sign_in: 10, subject: Watched::Run { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Run { task: 1 },
+            window: window(),
+        }),
     );
-    watch_outputs(core, limits, Event::Delivered { watcher });
+    watch_outputs(core, limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
 }
 fn run_text_outputs(
     core: &mut Core,
@@ -3265,7 +3361,15 @@ fn run_text_outputs(
 }
 fn assert_stream(request: &Request, watcher: u64, turn: views::TurnName, from: u32, to: u32, text: &[u8], cut: bool) {
     let Request::Now(now) = request else { panic!("provisional stream uses the door") };
-    let Now::RunText { watcher: got, turn: named, from: start, to: end, text: bytes, cut: trimmed, .. } = now.as_ref()
+    let Now::Party(crate::engine::party::Out::RunText {
+        watcher: got,
+        turn: named,
+        from: start,
+        to: end,
+        text: bytes,
+        cut: trimmed,
+        ..
+    }) = now.as_ref()
     else {
         panic!("typed text stream")
     };
@@ -3285,13 +3389,25 @@ fn two_watchers_of_one_run_advance_independent_turn_offsets() {
     let first = run_text_outputs(&mut core, &limits, 7, 1, 0, b"abc");
     assert_stream(&first[0], 30, turn, 0, 3, b"abc", false);
     assert_stream(&first[1], 31, turn, 0, 3, b"abc", false);
-    watch_outputs(&mut core, &limits, Event::StreamDelivered { watcher: Token::new(30) });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+    );
     let second = run_text_outputs(&mut core, &limits, 7, 1, 3, b"def");
     assert_stream(&second[0], 30, turn, 3, 6, b"def", false);
-    watch_outputs(&mut core, &limits, Event::StreamDelivered { watcher: Token::new(30) });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+    );
     let third = run_text_outputs(&mut core, &limits, 7, 1, 6, b"ghi");
     assert_stream(&third[0], 30, turn, 6, 9, b"ghi", false);
-    let slow = watch_outputs(&mut core, &limits, Event::StreamDelivered { watcher: Token::new(31) });
+    let slow = watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(31) }),
+    );
     assert_stream(&slow[0], 31, turn, 3, 9, b"defghi", false);
     let Document::Run(run) = make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH).unwrap() else {
         panic!("run document")
@@ -3323,7 +3439,14 @@ fn turn_three_writing_follows_committed_turn_two_and_fences_old_attempts() {
         panic!("run document")
     };
     assert!(run.writing.is_none());
-    assert!(watch_outputs(&mut core, &limits, Event::StreamDelivered { watcher: Token::new(30) }).is_empty());
+    assert!(
+        watch_outputs(
+            &mut core,
+            &limits,
+            Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) })
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -3342,7 +3465,11 @@ fn a_slow_run_stream_reports_the_bounded_suffix_and_cut_offset() {
     run_text_outputs(&mut core, &limits, 7, 1, 0, &a);
     run_text_outputs(&mut core, &limits, 7, 1, limits.views.text_bytes, &b);
     run_text_outputs(&mut core, &limits, 7, 1, limits.views.text_bytes * 2, &a);
-    let out = watch_outputs(&mut core, &limits, Event::StreamDelivered { watcher: Token::new(30) });
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+    );
     assert_stream(
         &out[0],
         30,
@@ -3364,12 +3491,18 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: 1, why: tasks::Hold::Budget }));
     let ended = finish_watch_outputs(&mut core, &limits);
     let Request::Held(held) = &ended[0] else { panic!("idle run document") };
-    let Held::Delivery { document, .. } = held.as_ref() else { panic!("attempt ending leaves the watch open") };
+    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref() else {
+        panic!("attempt ending leaves the watch open")
+    };
     let Document::Run(run) = document.as_ref() else { panic!("idle run") };
     assert_eq!(run.attempt, None);
     assert!(run.writing.is_none());
     assert!(core.watch_token(Token::new(30)).is_some());
-    watch_outputs(&mut core, &limits, Event::StreamDelivered { watcher: Token::new(30) });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+    );
     let proof = core.proofs.get_mut(&1).unwrap();
     proof.attempt = 8;
     proof.turn = None;
@@ -3388,10 +3521,12 @@ fn an_expired_run_signin_receives_no_next_provisional_suffix() {
     let mut out = step(
         &mut core,
         &Env { now: Time::from_nanos(at), wall: Wall::from_nanos(at), limits },
-        Event::StreamDelivered { watcher: Token::new(30) },
+        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
     );
     let Request::Held(held) = out.pop().unwrap() else { panic!("held expiry ending") };
-    let Held::WatchEnded { why, .. } = held.as_ref() else { panic!("no provisional suffix after expiry") };
+    let Held::Party(crate::engine::party::Out::WatchEnded { why, .. }) = held.as_ref() else {
+        panic!("no provisional suffix after expiry")
+    };
     assert_eq!(*why, views::End::SignedOut);
     assert!(out.is_empty());
 }
@@ -3428,7 +3563,9 @@ fn loaded_answer(
     for output in watch_store_outputs(core, limits, engine_store::In::Loaded { load, result }) {
         match output {
             Request::Held(held) => {
-                let Held::Read { answer: value, .. } = *held else { panic!("one held terminal") };
+                let Held::Party(crate::engine::party::Out::Read { answer: value, .. }) = *held else {
+                    panic!("one held terminal")
+                };
                 assert!(answer.is_none());
                 answer = Some(value);
             }
@@ -3444,7 +3581,7 @@ fn loaded_answer(
 fn read_answer(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads::Read) -> Held {
     let held = read_start(core, limits, sign_in, read);
     if let Held::Store(engine_store::Out::Load { load, .. }) = held {
-        return Held::Read {
+        return Held::Party(crate::engine::party::Out::Read {
             reply: ReplyTo::new(Token::new(90)),
             answer: loaded_answer(
                 core,
@@ -3453,7 +3590,7 @@ fn read_answer(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::read
                 engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([]), next: None }),
             )
             .unwrap(),
-        };
+        });
     }
     held
 }
@@ -3589,7 +3726,9 @@ fn the_store_load_capacity_adds_both_lanes() {
 fn a_full_read_lane_counts_terminals_until_reclaim() {
     let (mut core, env, _) = full_load_lanes();
     assert_eq!(core.loads.reads(), STORE_READ_CHARGES);
-    let Held::Read { answer, .. } = stored_task_read(&mut core, &env.limits) else { panic!("read refused") };
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) = stored_task_read(&mut core, &env.limits) else {
+        panic!("read refused")
+    };
     assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
 }
 
@@ -3620,7 +3759,9 @@ fn store_load_admission_is_bounded_and_each_terminal_consumes_its_slot() {
     else {
         panic!()
     };
-    let Held::Read { answer, .. } = read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: 101 }) else {
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+        read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: 101 })
+    else {
         panic!()
     };
     assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
@@ -3668,7 +3809,7 @@ fn stored_read_refuses_rows_over_either_bound_and_cursors_from_another_query() {
         ),
         Some(crate::reads::Answer::None(crate::reads::Why::Busy))
     );
-    let Held::Read { answer, .. } = read_start(
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(
         &mut core,
         &limits,
         10,
@@ -3850,7 +3991,7 @@ fn live_reads_use_owner_documents_without_a_key_or_state_change() {
             DocumentClock { now: Time::ZERO, wall: Wall::EPOCH },
         )
         .unwrap();
-        let Held::Read { reply, answer: crate::reads::Answer::Document(document) } =
+        let Held::Party(crate::engine::party::Out::Read { reply, answer: crate::reads::Answer::Document(document) }) =
             read_answer(&mut core, &limits, 10, read)
         else {
             panic!("live document expected")
@@ -3868,7 +4009,9 @@ fn invisible_and_absent_reads_have_the_same_unknown_answer() {
         (10, crate::reads::Read::Project { project: 9 }, crate::reads::Why::Unknown),
         (10, crate::reads::Read::Task { task: 99 }, crate::reads::Why::Unknown),
     ] {
-        let Held::Read { answer, .. } = read_answer(&mut core, &limits, sign_in, read) else {
+        let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+            read_answer(&mut core, &limits, sign_in, read)
+        else {
             panic!("read terminal expected")
         };
         assert_eq!(answer, crate::reads::Answer::None(why));
@@ -3876,7 +4019,9 @@ fn invisible_and_absent_reads_have_the_same_unknown_answer() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
     people::step(&mut core.people, &env, people::Event::Roles { project: 1, holdings: Box::new([]) }, &mut out);
-    let Held::Read { answer, .. } = read_answer(&mut core, &limits, 10, crate::reads::Read::Task { task: 1 }) else {
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+        read_answer(&mut core, &limits, 10, crate::reads::Read::Task { task: 1 })
+    else {
         panic!("read terminal expected")
     };
     assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
@@ -3900,7 +4045,9 @@ fn a_core_read_answer_waits_for_the_last_commit_already_made() {
     assert!(released.is_empty());
     journal.committed(commit);
     assert_eq!(journal.release(&mut released), Released::Some);
-    let Some(Held::Read { answer: crate::reads::Answer::Document(_), .. }) = released.pop() else {
+    let Some(Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Document(_), .. })) =
+        released.pop()
+    else {
         panic!("held document released after durability")
     };
     assert!(released.is_empty());
@@ -4334,8 +4481,17 @@ fn finishing_owes_header_changed_marks_and_first_drain_but_not_future_alarms() {
     assert!(core.people.next_deadline().unwrap() > Time::ZERO);
     assert_empty(finish_watch_outputs(&mut core, &limits).as_ref());
     let watcher = Token::new(30);
-    watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject: Watched::Frame, window: window() });
-    watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Frame,
+            window: window(),
+        }),
+    );
+    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     assert!(!core.finish_owed());
     core.touch_party(1);
     assert!(core.finish_owed());
@@ -4348,7 +4504,7 @@ fn finishing_owes_header_changed_marks_and_first_drain_but_not_future_alarms() {
     assert!(finish_watch_outputs(&mut core, &limits).is_empty(), "ending awaits the delivery terminal");
     assert!(core.views.is_closing(core.watch_token(watcher).unwrap()));
     assert!(!core.finish_owed(), "closing must not repeatedly owe an ending");
-    let ended = watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    let ended = watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     assert_one_watch_ending(&ended, views::End::Stopping);
     assert!(core.finish_owed(), "empty bindings still owe the first drain");
     let drained = finish_watch_outputs(&mut core, &limits);
@@ -4413,8 +4569,12 @@ fn finishing_inspects_membership_role_and_query_visibility_without_clocks() {
         } else {
             Watched::Task { task: 1 }
         };
-        watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject, window: window() });
-        watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+        watch_outputs(
+            &mut core,
+            &limits,
+            Event::Party(crate::engine::party::In::Watch { watcher, sign_in: 10, subject, window: window() }),
+        );
+        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
         assert!(!core.finish_owed());
         match change {
             0 => {
@@ -4508,7 +4668,7 @@ fn assert_one_watch_ending(out: &[Request], expected: views::End) {
     let mut endings = 0_u32;
     for request in out {
         if let Request::Held(held) = request
-            && let Held::WatchEnded { why, .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::WatchEnded { why, .. }) = held.as_ref()
         {
             assert_eq!(*why, expected);
             endings = endings.checked_add(1).expect("bounded watch endings");

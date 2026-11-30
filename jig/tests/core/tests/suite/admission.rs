@@ -77,7 +77,7 @@ fn admitted_work_is_taken_at_the_watermark() {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::Result { task: named, words, .. }))
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Result { task: named, words, .. }))
         if *named == task && words.as_ref() == RESULT))
             .count(),
         ONCE
@@ -128,7 +128,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::NeedArrived {
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::NeedArrived {
             party: 1, project: 1, task: named, needs: 1,
         })) if *named == task))
             .count(),
@@ -141,7 +141,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
             .iter()
             .filter(|request| matches!(
                 request,
-                root::Request::Deliver(root::Delivery::Core(core::Held::NeedArrived { .. }))
+                root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::NeedArrived { .. }))
             ))
             .count(),
         ONCE
@@ -246,7 +246,7 @@ fn watched_owner(seed: u64) -> World {
         window: core::documents::Window { rows: driver.env().limits.core.documents.rows, after: None },
     });
     driver.drain();
-    driver.offer(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
+    driver.offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     driver.drain();
     driver
 }

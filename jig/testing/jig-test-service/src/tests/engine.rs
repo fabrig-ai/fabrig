@@ -204,7 +204,8 @@ fn a_party_request_is_returned_busy_at_the_watermark() {
     let _next_period = fill_to_watermark(&mut driven);
     driven.chat(101, b"retained");
     let event = driven.busy.pop().expect("unadmitted party input");
-    let jig_test_domain::Event::Core(core::Event::Act { act, carrying: None, .. }) = *event else {
+    let jig_test_domain::Event::Engine(In::Party(core::engine::party::In::Act { act, carrying: None, .. })) = *event
+    else {
         panic!("busy returns the same party request");
     };
     let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
@@ -1090,7 +1091,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
             driven.reply,
             engine.blocked,
             engine.events.len(),
-            engine.parties.len(),
+            engine.scripted_inputs.len(),
             engine.end
         );
     };

@@ -2,7 +2,7 @@
 
 use super::Link;
 use crate::{
-    Event, Held, Now, Request,
+    Event, Held, Now,
     engine::{
         Out, Peer,
         host::{Channel, Down},
@@ -97,23 +97,8 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
         }
         Held::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
         Held::Application(_) => unreachable!("classified by the application port"),
-        Held::Connector(..)
-        | Held::ApplicationDelivery { .. }
-        | Held::ApplicationWatchEnded { .. }
-        | Held::Store(_)
-        | Held::Read { .. }
-        | Held::PublicRead { .. }
-        | Held::PublicWait { .. }
-        | Held::Applied { .. }
-        | Held::CarriedUnused { .. }
-        | Held::Delivery { .. }
-        | Held::WatchEnded { .. }
-        | Held::SourceSignedOut { .. }
-        | Held::PeopleReply { .. }
-        | Held::NeedArrived { .. }
-        | Held::Result { .. } => {
-            out.push(Out::Core(Request::Held(value)));
-            return;
+        Held::Party(_) | Held::Resume(_) | Held::Connector(..) | Held::Store(_) => {
+            unreachable!("classified by the engine ports")
         }
     };
     out.push(Out::Held(Peer::Host(Channel(channel), down)));
@@ -128,10 +113,8 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
             attempt: Token::new(key.attempt),
             part: key.number,
         })),
+        Now::Party(_) => unreachable!("classified by the parties’ port"),
         Now::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
-        Now::SignInRefused { .. } | Now::WatchRefused { .. } | Now::RunText { .. } => {
-            out.push(Out::Core(Request::Now(value)));
-        }
         Now::Application(_) => unreachable!("classified by the application port"),
     }
 }

@@ -13,12 +13,12 @@ use jig_domain_authority as authority;
 use jig_domain_brief as brief;
 use jig_domain_contract::ops;
 use jig_domain_fleet as fleet;
-use jig_domain_link::{SignOutResult, SourceName};
+use jig_domain_link::SourceName;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{ReplyTo, Token, Wall};
+use skein_lib::{ReplyTo, Token};
 
 /// The root's assembled, worker assignment.
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -96,52 +96,14 @@ pub enum ClaimedRun {
 /// Core output that must follow the decision's commit.
 #[derive(Hash, Debug)]
 pub enum Held {
+    Party(crate::engine::party::Out),
+    Resume(crate::engine::Resume),
     Hosting(crate::engine::host::Assemble),
-    Application(application::Out),
     /// A contract release held until this decision is durable.
     Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
-    /// Assemble the connector-owned document prepared for this delivery in the same decision.
-    ApplicationDelivery {
-        watcher: Token,
-        connector: u16,
-        subject: Token,
-    },
-    /// Drop the connector-owned subject binding and deliver its paced ending.
-    ApplicationWatchEnded {
-        watcher: Token,
-        connector: u16,
-        subject: Token,
-        why: views::End,
-    },
+    Application(application::Out),
     /// Load a store range only after every preceding commit is durable.
     Store(crate::engine::store::Out),
-    /// One authenticated read answer after every preceding commit is durable.
-    Read {
-        reply: ReplyTo,
-        answer: crate::reads::Answer,
-    },
-    /// The root assembles the outcome retained by its numbered connector.
-    Applied {
-        to: ReplyTo,
-        connector: u16,
-        token: Token,
-    },
-    /// A request's carried value went unused (refused, sent again, joined
-    /// or stopped): the clients' component erases it, if its own decode
-    /// kept it, before the request's answer (`protocol/store/secrets.md`).
-    CarriedUnused {
-        number: u64,
-    },
-    /// Current subject document, held until every preceding commit is durable.
-    Delivery {
-        watcher: Token,
-        document: Box<crate::documents::Document>,
-    },
-    /// A watch has ended after every outstanding terminal.
-    WatchEnded {
-        watcher: Token,
-        why: views::End,
-    },
 
     /// A claimed host receives the parent's conversation references.
     Assign {
@@ -182,13 +144,6 @@ pub enum Held {
         channel: Token,
         name: SourceName,
     },
-    /// End one source sign-out; None means the channel could not confirm it.
-    SourceSignedOut {
-        to: ReplyTo,
-        channel: Token,
-        name: SourceName,
-        result: Option<SignOutResult>,
-    },
     /// A grant follows every prior commit and its attempt's assignment (domain/engine/decisions.md, 1.2).
     Grant {
         channel: Token,
@@ -209,17 +164,6 @@ pub enum Held {
         attempt: u64,
         previous: Option<u64>,
         word: tasks::Word,
-    },
-    /// A party's keyed terminal, released after its decision is durable.
-    PeopleReply {
-        to: ReplyTo,
-        reply: people::Reply,
-    },
-    /// An ended task's result is delivered to its person requester.
-    Result {
-        person: u64,
-        task: u64,
-        words: Box<[u8]>,
     },
     /// A host may forget its terminal only after the task decision commits.
     Acknowledge {
@@ -284,23 +228,6 @@ pub enum Held {
         task: u64,
         attempt: u64,
     },
-    /// A public read's answer after durability (jig/docs/design/domain/people/public-reading.md, 10).
-    PublicRead {
-        reply: ReplyTo,
-        answer: crate::PublicAnswer,
-    },
-    /// Recheck a public read after preceding commits (jig/docs/design/domain/people/public-reading.md, 10).
-    PublicWait {
-        read: Token,
-    },
-    /// A task-derived need reached this party, released after its decision is durable
-    /// (domain/people/README.md, section 8). The application's use is its own.
-    NeedArrived {
-        party: u64,
-        project: u32,
-        task: u64,
-        needs: u32,
-    },
 }
 
 /// Why an unkeyed watch was not admitted (`client/domain/contract/watches.md`, 1.2).
@@ -319,6 +246,7 @@ pub enum WatchRefusal {
 /// Core output that follows no mutation.
 #[derive(Hash, Debug)]
 pub enum Now {
+    Party(crate::engine::party::Out),
     Hosting(crate::engine::host::Assemble),
     Application(application::Out),
     /// Immediate work consumed within the engine, never by a root.
@@ -326,28 +254,8 @@ pub enum Now {
     PartBusy {
         key: crate::PartKey,
     },
-    /// A sign-in whose core-owned person or session counter is exhausted.
-    SignInRefused {
-        to: ReplyTo,
-    },
-    /// A volatile watch refused before any durable decision.
-    WatchRefused {
-        watcher: Token,
-        why: WatchRefusal,
-    },
     /// Secret-free account protocol output with no store decision.
     Account(accounts::Request),
-    /// A provisional run suffix leaves through the journal door, without a commit.
-    RunText {
-        watcher: Token,
-        turn: views::TurnName,
-        from: u32,
-        to: u32,
-        text: Box<[u8]>,
-        cut: bool,
-        call: Option<views::Call>,
-        writing: Option<views::WritingCall>,
-    },
 }
 
 /// Limits of the core's child routes.
@@ -456,6 +364,7 @@ pub enum Carrying {
 /// One event routed to a child of the core.
 #[derive(Hash, Debug)]
 pub enum Event {
+    Party(crate::engine::party::In),
     Hosting(crate::engine::host::Hosting),
     Application(application::In),
     /// Commit a restored release before opening; `room` is the settings restore's write budget.
@@ -478,40 +387,6 @@ pub enum Event {
         owner: Token,
         connector: u16,
         origin: crate::EffectOrigin,
-    },
-    /// Allocate the person and session named by a new party sign-in.
-    SignIn {
-        reply_to: ReplyTo,
-        identity: people::Identity,
-        held: Option<u64>,
-        until: Option<Wall>,
-    },
-    /// Admit a visible subject on a live sign-in, without a request key.
-    Watch {
-        watcher: Token,
-        sign_in: u64,
-        subject: crate::documents::Watched,
-        window: crate::documents::Window,
-    },
-    /// Follow a task's live run from the client's acknowledged turn and offset.
-    WatchRun {
-        watcher: Token,
-        sign_in: u64,
-        task: u64,
-        turn: Option<views::TurnName>,
-        offset: u32,
-    },
-    /// The client leaves one volatile watch.
-    Unwatch {
-        watcher: Token,
-    },
-    /// The protocol took a watch's held document.
-    Delivered {
-        watcher: Token,
-    },
-    /// The protocol took one provisional stream delivery.
-    StreamDelivered {
-        watcher: Token,
     },
     /// A content call with its opaque source identity, independent of text.
     RunCall {
@@ -552,13 +427,8 @@ pub enum Event {
     View(views::Event),
     /// A scoped note.
     Notes(notes::Event),
-    /// An unsigned public read (jig/docs/design/protocol/client/public-reads.md).
-    PublicRead {
-        reply: ReplyTo,
-        read: crate::PublicRead,
-    },
-    /// The root released this read after preceding commits became durable.
-    PublicDurable {
+    /// Recheck a public read after its engine continuation is released.
+    PublicResume {
         read: Token,
     },
 }
@@ -635,6 +505,7 @@ impl Event {
     #[must_use]
     pub fn new_work(&self) -> bool {
         match self {
+            Self::Party(input) => input.new_work(),
             Self::Tasks(event) => tasks_new_work(event),
             Self::People(event) => people_new_work(event),
             Self::Fleet(event) => fleet_new_work(event),
@@ -642,19 +513,11 @@ impl Event {
             Self::View(event) => view_new_work(event),
             Self::Notes(event) => notes_new_work(event),
             Self::Application(event) => event.new_work(),
-            Self::Read { .. }
-            | Self::PublicRead { .. }
-            | Self::EffectStart { .. }
-            | Self::SignIn { .. }
-            | Self::Watch { .. }
-            | Self::WatchRun { .. } => true,
+            Self::Read { .. } | Self::EffectStart { .. } => true,
             Self::Act { act, .. } => act_new_work(act),
             Self::Hosting(event) => event.new_work(),
             Self::SettingsCommit { .. }
-            | Self::PublicDurable { .. }
-            | Self::Unwatch { .. }
-            | Self::Delivered { .. }
-            | Self::StreamDelivered { .. }
+            | Self::PublicResume { .. }
             | Self::RunCall { .. }
             | Self::RunInput { .. }
             | Self::RunText { .. } => false,
@@ -1021,7 +884,7 @@ mod admission_tests {
         let reply_to = ReplyTo::new(Token::new(1));
         for (event, new) in [
             (Event::Application(crate::engine::application::In::Stopping), false),
-            (Event::Unwatch { watcher: Token::new(1) }, false),
+            (Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(1) }), false),
             (Event::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
             (
                 Event::Act {

@@ -26,10 +26,7 @@ pub enum Store {
 
 /// A released output addressed to a child; iterate feeds it back as one event.
 #[derive(Debug)]
-#[expect(clippy::large_enum_variant, reason = "a released continuation moves once, whole, through the journal")]
 pub enum Released {
-    /// A core continuation.
-    Core(core::Event),
     /// One infrastructure entry may now be made.
     Infrastructure(infrastructure::Event),
     /// One observability entry may now be made.
@@ -87,7 +84,9 @@ pub enum Event {
         digest: [u8; 32],
         value: infrastructure::ApplicationRequest,
     },
-    /// A typed core input, including authenticated parties.
+    /// A decoded party input.
+    Party(core::engine::party::In),
+    /// A typed core input outside the ports.
     Core(core::Event),
     /// An input addressed to an engine port.
     Engine(core::engine::In),
@@ -165,7 +164,6 @@ pub enum Timer {
 
 /// The journal is the only source of root outputs.
 #[derive(Debug)]
-#[expect(clippy::large_enum_variant, reason = "the journal owns complete concrete outputs")]
 pub enum Output {
     /// A made project, released after its commit.
     ProjectMade { project: u32 },
@@ -183,7 +181,11 @@ pub enum Output {
     ConnectorLoad(Range),
     /// A core-owned store read, routed by its variant.
     CoreLoad(core::Now),
-    /// Core output for its party, view, note or external protocol owner.
+    /// Delivery to the clients’ component.
+    Party(core::engine::party::Out),
+    /// Immediate client output, not held until a commit.
+    PartyNow(core::engine::party::Out),
+    /// Core output not yet on a port.
     Core(core::Held),
     /// A held engine store request, released after preceding commits.
     Store(core::engine::store::Out),

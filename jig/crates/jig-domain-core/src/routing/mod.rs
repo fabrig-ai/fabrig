@@ -27,6 +27,7 @@ use crate::engine::host::Hosting;
 pub use crate::vocabulary::{Event, Held, HoldingsNeed, Limits, Request, Timer, ToolKind};
 use crate::{
     CallHolder, CallKey, CallPart, Core, RoutedCall,
+    engine::party::{In as PartyIn, Out as PartyOut},
     routing::{
         children::{route_account, route_fleet, tag_account, tag_fleet},
         effect::note::route_notes,
@@ -620,7 +621,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
     match event {
         Event::Application(input) => route_application(core, env, work, input),
         Event::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
-        Event::Act { act, carrying, models } | Event::Hosting(Hosting::Act { act, carrying, models }) => match act.by {
+        Event::Act { act, carrying, models }
+        | Event::Party(PartyIn::Act { act, carrying, models })
+        | Event::Hosting(Hosting::Act { act, carrying, models }) => match act.by {
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
@@ -630,37 +633,44 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::Hosting(Hosting::Subscribe { to, key, connector, topic, resources }) => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
         }
-        Event::SignIn { reply_to, .. } if !core.ready() => {
+        Event::Party(PartyIn::SignIn { reply_to, .. }) if !core.ready() => {
             let mut out = Queue::uncapped();
-            out.push(Request::Held(Box::new(Held::PeopleReply {
+            out.push(Request::Held(Box::new(Held::Party(PartyOut::Reply {
                 to: reply_to,
                 reply: people::Reply::Again(people::Again::NotReady),
-            })));
+            }))));
             out
         }
-        Event::SignIn { until, reply_to, identity, held } => sign_in(core, env, work, reply_to, identity, held, until),
-        Event::PublicRead { reply, read } => crate::public::reads::start(core, reply, read),
-        Event::PublicDurable { read } => crate::public::reads::durable(core, env, read),
-        Event::Read { reader, read } | Event::Hosting(Hosting::Read { reader, read }) => {
-            crate::reads::start(core, env, work, reader, read)
+        Event::Party(PartyIn::SignIn { until, reply_to, identity, held }) => {
+            sign_in(core, env, work, reply_to, identity, held, until)
         }
-        Event::Watch { watcher, sign_in, subject, window } => open(core, env, watcher, sign_in, subject, window),
-        Event::WatchRun { watcher, sign_in, task, turn, offset } => {
+        Event::Party(PartyIn::PublicRead { reply, read }) => crate::public::reads::start(core, reply, read),
+        Event::PublicResume { read } => crate::public::reads::durable(core, env, read),
+        Event::Read { reader, read }
+        | Event::Party(PartyIn::Read { reader, read })
+        | Event::Hosting(Hosting::Read { reader, read }) => crate::reads::start(core, env, work, reader, read),
+        Event::Party(PartyIn::Watch { watcher, sign_in, subject, window }) => {
+            open(core, env, watcher, sign_in, subject, window)
+        }
+        Event::Party(PartyIn::WatchRun { watcher, sign_in, task, turn, offset }) => {
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)
         }
-        Event::Unwatch { watcher } => {
+        Event::Party(PartyIn::Unwatch { watcher }) => {
             let Some(watcher) = core.watch_token(watcher) else {
                 let mut out = Queue::uncapped();
-                out.push(Request::Held(Box::new(Held::WatchEnded { watcher, why: views::End::Unwatched })));
+                out.push(Request::Held(Box::new(Held::Party(PartyOut::WatchEnded {
+                    watcher,
+                    why: views::End::Unwatched,
+                }))));
                 return out;
             };
             route_view(core, env, views::Event::EndWatch { watcher, end: views::End::Unwatched })
         }
-        Event::Delivered { watcher } => {
+        Event::Party(PartyIn::Delivered { watcher }) => {
             let Some(watcher) = core.watch_token(watcher) else { return Queue::uncapped() };
             route_view(core, env, views::Event::Delivered { watcher })
         }
-        Event::StreamDelivered { watcher } => {
+        Event::Party(PartyIn::StreamDelivered { watcher }) => {
             let Some(watcher) = core.watch_token(watcher) else { return Queue::uncapped() };
             view::routes::stream_delivered(core, env, watcher)
         }
@@ -682,6 +692,12 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             out
         }
         Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
+        Event::Party(PartyIn::Whose { reply_to, sign_in }) => {
+            route_people(core, env, work, people::Event::Whose { reply_to, sign_in })
+        }
+        Event::Party(PartyIn::SignOut { reply_to, sign_in }) => {
+            route_people(core, env, work, people::Event::SignOut { reply_to, sign_in })
+        }
         Event::People(event) => route_people(core, env, work, event),
         Event::Fleet(event) => {
             let mut out = route_fleet(core, env, work, event);

@@ -133,6 +133,7 @@ impl World {
             | root::Delivery::Resume(_)
             | root::Delivery::ConnectorLoad { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Party(_)
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
             | root::Delivery::Assemble(_)
@@ -145,7 +146,7 @@ impl World {
     }
 }
 fn sign_in(reply: Token) -> root::Event {
-    root::Event::Core(core::Event::SignIn {
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(reply),
@@ -154,5 +155,5 @@ fn sign_in(reply: Token) -> root::Event {
             login: b"person".as_slice().into(),
             name: b"Person".as_slice().into(),
         },
-    })
+    }))
 }

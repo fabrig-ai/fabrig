@@ -64,17 +64,19 @@ pub(crate) fn watch(
             let value = translate::watches::decode(&subject.record, limits)?;
             let mut event = translate::watches::watch(watcher, sign_in, value, rows)?;
             let mut parts = List::with_capacity(0);
-            if let jig_domain_core_vocabulary::Event::Watch { subject: documents::Watched::Query { query }, .. } =
-                &mut event
+            if let jig_domain_core_vocabulary::engine::party::In::Watch {
+                subject: documents::Watched::Query { query },
+                ..
+            } = &mut event
             {
                 parts = translate::parts::plan(&query.parts, settings);
                 query.parts = translate::parts::served(&parts);
             }
             let mut rows = rows;
-            if let jig_domain_core_vocabulary::Event::Watch { window, .. } = &event {
+            if let jig_domain_core_vocabulary::engine::party::In::Watch { window, .. } = &event {
                 rows = window.rows;
             }
-            Some(Opening { request: crate::Request::Core(Box::new(event)), rows, parts })
+            Some(Opening { request: crate::Request::Party(Box::new(event)), rows, parts })
         }
         w::Owner::Family(value) => {
             let record = w::FamilyRecord::decode(limits, &mut skein_lib::Reader::new(&subject.record)).ok()?;

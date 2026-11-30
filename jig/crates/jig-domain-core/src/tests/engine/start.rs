@@ -144,6 +144,7 @@ impl World {
                 | Out::Held(
                     Peer::Account(_)
                     | Peer::Application(_)
+                    | Peer::Party(_)
                     | Peer::Connector(..)
                     | Peer::Store(_)
                     | Peer::Host(..)

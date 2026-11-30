@@ -82,7 +82,7 @@ fn a_charter_change_fits_before_it_can_apply() {
     step(
         &mut domain,
         &env,
-        Event::Core(core::Event::SignIn {
+        Event::Party(core::engine::party::In::SignIn {
             reply_to: skein_lib::ReplyTo::new(Token::new(101)),
             identity,
             held: None,
@@ -91,8 +91,9 @@ fn a_charter_change_fits_before_it_can_apply() {
     );
     let mut sign_in = None;
     for output in super::settle(&mut domain, &env) {
-        if let Output::Core(core::Held::PeopleReply {
-            reply: people::Reply::SignedIn { sign_in: session, .. }, ..
+        if let Output::Party(core::engine::party::Out::Reply {
+            reply: people::Reply::SignedIn { sign_in: session, .. },
+            ..
         }) = output
         {
             sign_in = Some(session);
@@ -105,7 +106,7 @@ fn a_charter_change_fits_before_it_can_apply() {
         step(
             &mut domain,
             &env,
-            Event::Core({
+            Event::Party({
                 let change = Box::new(core::settings::Change {
                     against,
                     running: core::settings::Running::Stays,
@@ -114,7 +115,7 @@ fn a_charter_change_fits_before_it_can_apply() {
                         edit: core::settings::Edit::Set(charter_overlay(short)),
                     }]),
                 });
-                core::Event::Act {
+                core::engine::party::In::Act {
                     act: Box::new(jig_domain_contract::ops::Act::one(
                         jig_domain_contract::ops::Actor::Party {
                             reply: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
@@ -141,7 +142,7 @@ fn a_charter_change_fits_before_it_can_apply() {
             let expected = jig_protocol_charter::Unfit { charter: 1, bound: Some(room + 7), room }.words();
             let mut refused = false;
             for output in &outputs {
-                if let Output::Core(core::Held::PeopleReply {
+                if let Output::Party(core::engine::party::Out::Reply {
                     reply: people::Reply::Refused(people::Refusal::Judged { at: 0, setting: named, why }),
                     ..
                 }) = output
@@ -412,6 +413,8 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 | Output::Store(_)
                 | Output::Core(_)
                 | Output::Now(_)
+                | Output::Party(_)
+                | Output::PartyNow(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
                 | Output::Read { .. }

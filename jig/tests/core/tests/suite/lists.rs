@@ -79,7 +79,7 @@ fn host(world: &mut World) {
     })));
 }
 fn add_key(world: &mut World, signed: u64) {
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -94,7 +94,7 @@ fn add_key(world: &mut World, signed: u64) {
         )),
         carrying: Some(core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [7; 32] })),
         models: Box::new([]),
-    }));
+    })));
 }
 fn again(world: &mut World) {
     world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Change {
@@ -141,14 +141,14 @@ fn take(world: &mut World) -> Vec<(u64, root::Delivery)> {
 }
 fn watch(world: &mut World, signed: u64) {
     for (watcher, subject) in [(ME, documents::Watched::Frame), (ACCOUNTS, documents::Watched::Accounts)] {
-        world.send(root::Event::Core(core::Event::Watch {
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
             watcher,
             sign_in: signed,
             subject,
             window: documents::Window { rows: 8, after: None },
-        }));
+        })));
         take(world);
-        world.send(root::Event::Core(core::Event::Delivered { watcher }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     }
 }
 
@@ -244,7 +244,7 @@ fn list_answers_mark_only_the_documents_they_change() {
         }
         let deliveries = take(&mut world);
         let count = |watcher| {
-            deliveries.iter().filter(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::Delivery { watcher: got, .. }) if *got == watcher)).count()
+            deliveries.iter().filter(|(_, delivery)| matches!(delivery, root::Delivery::Party(core::engine::party::Out::Delivery { watcher: got, .. }) if *got == watcher)).count()
         };
         assert_eq!((count(ME), count(ACCOUNTS)), (me, accounts), "{label}");
         assert_eq!(world.list_reads.len() - placed, reads, "{label}");

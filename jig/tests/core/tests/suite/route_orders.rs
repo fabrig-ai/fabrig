@@ -76,7 +76,8 @@ fn a_wide_route_finishes_within_its_decision_before_a_later_entrance() {
         .released
         .iter()
         .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { to, reply })) = request
+            if let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply { to, reply })) =
+                request
                 && [ReplyTo::new(FIRST), ReplyTo::new(LATER)].contains(to)
             {
                 Some((to, reply))
@@ -311,7 +312,7 @@ fn a_fleet_route_finishes_its_follow_ups_within_its_decision() {
         })
         .expect("busy follow-up released");
     let later = driver.released.iter().position(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Again(people::Again::NotReady) }))
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply { to, reply: people::Reply::Again(people::Again::NotReady) }))
             if *to == ReplyTo::new(LATER)
     )).expect("later keyed entrance answered while stopping");
     assert!(busy < later, "the fleet continuation precedes the later entrance");
@@ -427,7 +428,7 @@ fn story_replies(driver: &World) -> Vec<Token> {
         .released
         .iter()
         .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { to, .. })) = request {
+            if let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply { to, .. })) = request {
                 [FIRST, LATER].into_iter().find(|token| *to == ReplyTo::new(*token))
             } else {
                 None
@@ -493,7 +494,7 @@ fn clear_story(driver: &mut World) {
 }
 
 fn ask(session: u64, reply: Token, key: [u8; 16], ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Core(core::Event::Act {
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -505,5 +506,5 @@ fn ask(session: u64, reply: Token, key: [u8; 16], ask: jig_domain_people::PartyI
         }),
         carrying: None,
         models: Box::new([]),
-    })
+    }))
 }

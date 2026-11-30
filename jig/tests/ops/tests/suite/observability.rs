@@ -32,7 +32,7 @@ fn watch_spec(template: Option<u64>) -> jig_ops_world::direct::Driver {
     member.flags = people::Flags::PLAIN;
     member.llm = None;
     member.parameters = parameters.into_boxed_slice();
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(102)),

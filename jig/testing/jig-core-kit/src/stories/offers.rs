@@ -107,7 +107,7 @@ pub fn world_with_policy(
         .find_map(|reply| if let people::Reply::SignedIn { person, .. } = reply { Some(*person) } else { None })
         .expect("signed-in party");
     if let Some(role) = role {
-        world.send(jig_test_domain::Event::Core(core::Event::Act {
+        world.send(jig_test_domain::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(6000)),
@@ -119,7 +119,7 @@ pub fn world_with_policy(
             )),
             carrying: None,
             models: Box::new([]),
-        }));
+        })));
         assert_eq!(
             world.people_answers.last(),
             Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: 1 }))

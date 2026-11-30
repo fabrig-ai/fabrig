@@ -59,7 +59,8 @@ impl Referee {
                 }
             }
         }
-        if let root::Event::Core(core::Event::PublicRead { reply, read }) = event {
+        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead { reply, read })) = event
+        {
             self.public_step = true;
             let pending = Admission {
                 read: *read,
@@ -102,7 +103,9 @@ impl Referee {
             }
             self.endings(&previous, writes, limits.core.public);
         }
-        if let root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead { reply, answer })) = output {
+        if let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead { reply, answer })) =
+            output
+        {
             let pending =
                 self.pending.remove(&token(reply)).expect("public terminal was admitted or refused at its entrance");
             if pending.blocked && *answer != core::PublicAnswer::Busy {
@@ -348,7 +351,12 @@ impl Referee {
 impl crate::world::World {
     pub fn public_rule_input(&mut self, event: &mut root::Event) {
         let limits = self.env().limits;
-        if limits.public_reads == 0 && !matches!(event, root::Event::Core(core::Event::PublicRead { .. })) {
+        if limits.public_reads == 0
+            && !matches!(
+                event,
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead { .. }))
+            )
+        {
             return;
         }
         let backlog = self.domain.journal_mut().backlog();
@@ -408,7 +416,7 @@ pub fn planted_breaches(
     rule.pending.insert(Token::new(999), blocked);
     caught.push(
         rule.output(
-            &mut root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead {
+            &mut root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead {
                 reply: ReplyTo::new(Token::new(999)),
                 answer: core::PublicAnswer::Document { decided: skein_lib::Time::ZERO, document: document.clone() },
             })),

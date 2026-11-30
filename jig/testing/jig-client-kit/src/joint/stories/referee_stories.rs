@@ -26,7 +26,7 @@ fn the_joint_referee_catches_a_translation_answering_stop_before_its_actual_comm
         .front()
         .session
         .held(
-            jig_test_domain::Delivery::Core(jig_domain_core::Held::PeopleReply {
+            jig_test_domain::Delivery::Party(jig_domain_core::engine::party::Out::Reply {
                 to: skein_lib::ReplyTo::new(token),
                 reply: people::Reply::Outcome(people::Outcome::Stopped { task: 1 }),
             }),

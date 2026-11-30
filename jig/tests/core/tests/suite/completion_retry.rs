@@ -40,8 +40,12 @@ fn an_engine_watch_reopens_from_the_retained_retry_after_its_sole_watcher_leaves
     open(&mut world, 5, core::documents::Watched::Run { task });
     let durable = world.store.applied;
     report(&mut world, task, attempt, 0, b"earlier");
-    world.send(root::Event::Core(core::Event::StreamDelivered { watcher: Token::new(5) }));
-    world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(5) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+        watcher: Token::new(5),
+    })));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+        watcher: Token::new(5),
+    })));
     report(&mut world, task, attempt, 1, b"new prefix");
     open(&mut world, 6, core::documents::Watched::Run { task });
     let party = world.watches.as_ref().expect("independent consumer");
@@ -119,7 +123,9 @@ fn a_real_committed_turn_keeps_current_calls_without_main_writing_on_reopen() {
     assert!(run.writing.is_none());
     assert_eq!(run.call.as_ref().expect("current postcommit call").identity, main.identity);
     let first_wall = run.call.as_ref().expect("current postcommit call").began;
-    world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(5) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+        watcher: Token::new(5),
+    })));
     let nested = supplied_call(92, b"same");
     let durable = world.store.applied;
     world.send(root::Event::Core(core::Event::RunCall {

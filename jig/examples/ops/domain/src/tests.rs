@@ -323,6 +323,8 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
             | Output::Store(_)
             | Output::Core(_)
             | Output::Now(_)
+            | Output::Party(_)
+            | Output::PartyNow(_)
             | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
@@ -392,6 +394,8 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 | Output::Store(_)
                 | Output::Core(_)
                 | Output::Now(_)
+                | Output::Party(_)
+                | Output::PartyNow(_)
                 | Output::Account(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
@@ -482,6 +486,8 @@ fn settle_with_core_rows(
                 | Output::Store(_)
                 | Output::Core(_)
                 | Output::Now(_)
+                | Output::Party(_)
+                | Output::PartyNow(_)
                 | Output::Account(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
@@ -553,9 +559,7 @@ fn worker_hello() -> Event {
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "keeps the fixture startup, sign-in and chat in order")]
 fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
-    use jig_domain_people as people;
     let (mut domain, env) = fixture();
     step(&mut domain, &env, Event::Restart { pending: false });
     let records = jig_test_profile::fixtures::account_rows(&jig_test_profile::config(17).core.settings.llm_providers);
@@ -590,57 +594,14 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
         step(&mut domain, &env, event);
         settle(&mut domain, &env);
     }
-    step(
-        &mut domain,
-        &env,
-        Event::Core(core::Event::SignIn {
-            until: None,
-            held: None,
-            reply_to: skein_lib::ReplyTo::new(Token::new(101)),
-            identity: people::Identity {
-                key: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
-                login: b"person".as_ref().into(),
-                name: b"Person".as_ref().into(),
-            },
-        }),
-    );
-    let signed = settle(&mut domain, &env);
-    let mut sign_in = None;
-    for output in signed {
-        match output {
-            Output::Core(core::Held::PeopleReply {
-                reply: people::Reply::SignedIn { sign_in: session, .. }, ..
-            }) => sign_in = Some(session),
-            Output::Commit { .. }
-            | Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
-            | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
-            | Output::Account(_)
-            | Output::Observability(_)
-            | Output::Infrastructure(_)
-            | Output::ApplicationDocument { .. }
-            | Output::ApplicationRead { .. }
-            | Output::Application { .. }
-            | Output::IncidentAssociationRefused { .. }
-            | Output::Read { .. }
-            | Output::Host { .. }
-            | Output::ToChild(_)
-            | Output::EngineApplication(_)
-            | Output::ProjectMade { .. }
-            | Output::Assemble(_)
-            | Output::Stop => {}
-        }
-    }
-    let sign_in = sign_in.expect("signed in");
+    let sign_in = chat_sign_in(&mut domain, &env);
     if unencodable {
         domain.charter_endpoints = Box::new([]);
     }
     step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Act {
+        Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = chat_request(&env.limits.core, b"find the incident");
                 jig_domain_contract::ops::Act {
@@ -660,6 +621,57 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     );
     let outputs = settle(&mut domain, &env);
     (domain, env, outputs)
+}
+
+fn chat_sign_in(domain: &mut Domain, env: &Env<Limits>) -> u64 {
+    use jig_domain_people as people;
+    step(
+        domain,
+        env,
+        Event::Party(core::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: skein_lib::ReplyTo::new(Token::new(101)),
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
+                login: b"person".as_ref().into(),
+                name: b"Person".as_ref().into(),
+            },
+        }),
+    );
+    let signed = settle(domain, env);
+    let mut sign_in = None;
+    for output in signed {
+        match output {
+            Output::Party(core::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in: session, .. },
+                ..
+            }) => sign_in = Some(session),
+            Output::Commit { .. }
+            | Output::ConnectorLoad(_)
+            | Output::CoreLoad(_)
+            | Output::Store(_)
+            | Output::Core(_)
+            | Output::Now(_)
+            | Output::Party(_)
+            | Output::PartyNow(_)
+            | Output::Account(_)
+            | Output::Observability(_)
+            | Output::Infrastructure(_)
+            | Output::ApplicationDocument { .. }
+            | Output::ApplicationRead { .. }
+            | Output::Application { .. }
+            | Output::IncidentAssociationRefused { .. }
+            | Output::Read { .. }
+            | Output::Host { .. }
+            | Output::ToChild(_)
+            | Output::EngineApplication(_)
+            | Output::ProjectMade { .. }
+            | Output::Assemble(_)
+            | Output::Stop => {}
+        }
+    }
+    sign_in.expect("signed in")
 }
 
 /// A relayed call name in smith's big-endian channel record.
@@ -802,6 +814,8 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             | Output::Store(_)
             | Output::Core(_)
             | Output::Now(_)
+            | Output::Party(_)
+            | Output::PartyNow(_)
             | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
@@ -831,7 +845,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
     let refused = take(&mut domain, &env);
     let mut ended = false;
     for output in refused {
-        if let Output::Core(core::Held::WatchEnded { watcher, why }) = output {
+        if let Output::Party(core::engine::party::Out::WatchEnded { watcher, why }) = output {
             assert_eq!(watcher, Token::new(503));
             assert_eq!(why, jig_domain_views::End::Gone);
             ended = true;

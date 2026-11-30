@@ -125,7 +125,12 @@ pub(crate) fn tag_fleet(
             fleet::Request::Check { channel, name } => Request::Held(Box::new(Held::CheckSource { channel, name })),
             fleet::Request::SignOut { channel, name } => Request::Held(Box::new(Held::SignOutSource { channel, name })),
             fleet::Request::SignedOut { to, channel, name, result } => {
-                Request::Held(Box::new(Held::SourceSignedOut { to, channel, name, result }))
+                Request::Held(Box::new(Held::Party(crate::engine::party::Out::SourceSignedOut {
+                    to,
+                    channel,
+                    name,
+                    result,
+                })))
             }
             fleet::Request::Acknowledge { run, attempt, .. } | fleet::Request::AcknowledgeTurn { run, attempt, .. }
                 if super::stopping::interrupted(core, run, attempt) =>

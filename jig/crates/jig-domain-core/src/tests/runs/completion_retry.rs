@@ -17,18 +17,10 @@ fn report(core: &mut Core, limits: &Limits, attempt: u64, retry: u32, offset: u3
 }
 fn current_stream(out: &[Request]) -> &Request {
     for request in out {
-        match request {
-            Request::Now(now) => match now.as_ref() {
-                Now::RunText { .. } => return request,
-                Now::Host(_)
-                | Now::Hosting(_)
-                | Now::SignInRefused { .. }
-                | Now::WatchRefused { .. }
-                | Now::Account(..)
-                | Now::PartBusy { .. }
-                | Now::Application(_) => {}
-            },
-            Request::Write(..) | Request::Ask { .. } | Request::Held(..) => {}
+        if let Request::Now(now) = request
+            && let Now::Party(crate::engine::party::Out::RunText { .. }) = now.as_ref()
+        {
+            return request;
         }
     }
     panic!("current supplied retry reaches the public stream boundary")
@@ -47,48 +39,10 @@ fn has_write(out: &[Request]) -> bool {
 }
 fn has_watch_end(out: &[Request]) -> bool {
     for request in out {
-        match request {
-            Request::Held(held) => match held.as_ref() {
-                Held::WatchEnded { .. } => return true,
-                Held::ApplicationDelivery { .. }
-                | Held::ApplicationWatchEnded { .. }
-                | Held::Store(_)
-                | Held::Read { .. }
-                | Held::PublicRead { .. }
-                | Held::PublicWait { .. }
-                | Held::Applied { .. }
-                | Held::CarriedUnused { .. }
-                | Held::Delivery { .. }
-                | Held::Connector(_, _)
-                | Held::Hosting(_)
-                | Held::Assign { .. }
-                | Held::Grant { .. }
-                | Held::Inbound { .. }
-                | Held::Relay { .. }
-                | Held::PeopleReply { .. }
-                | Held::NeedArrived { .. }
-                | Held::Result { .. }
-                | Held::Acknowledge { .. }
-                | Held::TaskTerminalAcknowledged { .. }
-                | Held::TaskPartKept { .. }
-                | Held::AcknowledgePart { .. }
-                | Held::PartBusy { .. }
-                | Held::TaskTurnKept { .. }
-                | Held::AcknowledgeTurn { .. }
-                | Held::Cancel { .. }
-                | Held::ReadUsage { .. }
-                | Held::ReadList { .. }
-                | Held::Sources { .. }
-                | Held::PauseWorker { .. }
-                | Held::CheckSource { .. }
-                | Held::SignOutSource { .. }
-                | Held::SourceSignedOut { .. }
-                | Held::Refuse { .. }
-                | Held::TurnBusy { .. }
-                | Held::StopRun { .. }
-                | Held::Application(_) => {}
-            },
-            Request::Write(..) | Request::Ask { .. } | Request::Now(..) => {}
+        if let Request::Held(held) = request
+            && let Held::Party(crate::engine::party::Out::WatchEnded { .. }) = held.as_ref()
+        {
+            return true;
         }
     }
     false
@@ -102,13 +56,13 @@ fn an_unwatched_empty_retry_opens_as_its_current_supplied_identity() {
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::WatchRun {
+        Event::Party(crate::engine::party::In::WatchRun {
             watcher: Token::new(30),
             sign_in: 10,
             task: 1,
             turn: Some(views::TurnName { attempt: 7, turn: 1, retry: 0 }),
             offset: 3,
-        },
+        }),
     );
     assert_stream(current_stream(&opened), 30, views::TurnName { attempt: 7, turn: 1, retry: 1 }, 0, 0, b"", false);
     assert!(!has_write(&opened));
@@ -119,14 +73,24 @@ fn the_last_watch_can_close_and_reopen_after_an_unwatched_retry() {
     let (mut core, limits) = watch_core();
     open_run_watch(&mut core, &limits, 30);
     report(&mut core, &limits, 7, 0, 0, b"original");
-    watch_outputs(&mut core, &limits, Event::StreamDelivered { watcher: Token::new(30) });
-    let ended = watch_outputs(&mut core, &limits, Event::Unwatch { watcher: Token::new(30) });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+    );
+    let ended =
+        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }));
     assert!(has_watch_end(&ended));
     report(&mut core, &limits, 7, 1, 0, b"replacement");
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: Token::new(31), sign_in: 10, subject: Watched::Run { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(31),
+            sign_in: 10,
+            subject: Watched::Run { task: 1 },
+            window: window(),
+        }),
     );
     assert_stream(
         current_stream(&opened),
@@ -166,10 +130,17 @@ fn opaque_content_calls_are_attempt_fenced_without_deriving_a_text_turn() {
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: Token::new(30), sign_in: 10, subject: Watched::Run { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(30),
+            sign_in: 10,
+            subject: Watched::Run { task: 1 },
+            window: window(),
+        }),
     );
     let Request::Now(now) = current_stream(&opened) else { panic!("now stream") };
-    let Now::RunText { turn, text, call: Some(shown), .. } = now.as_ref() else { panic!("opaque current call") };
+    let Now::Party(crate::engine::party::Out::RunText { turn, text, call: Some(shown), .. }) = now.as_ref() else {
+        panic!("opaque current call")
+    };
     assert_eq!(*turn, views::TurnName { attempt: 7, turn: 1, retry: 1 });
     assert_eq!(text.as_ref(), b"text");
     assert_eq!(shown.identity, call.identity);
@@ -189,7 +160,7 @@ fn delivered_run(out: &[Request]) -> Option<&Run> {
     for request in out {
         match request {
             Request::Held(held) => {
-                if let Held::Delivery { document, .. } = held.as_ref()
+                if let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref()
                     && let Document::Run(run) = document.as_ref()
                 {
                     return Some(run);
@@ -226,7 +197,11 @@ fn a_call_only_report_makes_a_paced_run_document_without_inventing_a_text_turn()
         Event::RunCall { run: Token::new(1), attempt: Token::new(7), call: later.clone() },
     );
     assert!(is_empty(&held), "one whole run document remains in flight");
-    let taken = watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(30) });
+    let taken = watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+    );
     let latest = delivered_run(&taken).expect("taking the old document releases current state");
     assert!(latest.writing.is_none());
     assert_eq!(latest.call.as_ref().unwrap().identity, later.identity);
@@ -249,19 +224,29 @@ fn committed_main_text_keeps_its_independent_call_on_reopen_and_end_releases_it(
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: Token::new(30), sign_in: 10, subject: Watched::Run { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(30),
+            sign_in: 10,
+            subject: Watched::Run { task: 1 },
+            window: window(),
+        }),
     );
     let shown = delivered_run(&opened).unwrap();
     assert_eq!(shown.committed_turn, 1);
     assert!(shown.writing.is_none());
     assert_eq!(shown.call.as_ref().unwrap().identity, call.identity);
     assert_eq!(shown.call.as_ref().unwrap().began, Some(Wall::EPOCH));
-    watch_outputs(&mut core, &limits, Event::Unwatch { watcher: Token::new(30) });
+    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }));
     finish_watch_outputs(&mut core, &limits);
     let reopened = watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher: Token::new(31), sign_in: 10, subject: Watched::Run { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(31),
+            sign_in: 10,
+            subject: Watched::Run { task: 1 },
+            window: window(),
+        }),
     );
     assert_eq!(delivered_run(&reopened).unwrap().call, shown.call);
     core.proofs.get_mut(&1).unwrap().terminal =
@@ -312,7 +297,11 @@ fn assert_current_call_clear_is_delivered(turn: u32, retry: u32) {
     assert!(delivered_run(&replaced).is_none(), "normal document pacing keeps the old flight");
     assert!(!has_write(&replaced));
     assert_eq!(old.call.as_ref().unwrap().identity, call.identity, "captured old document stays immutable");
-    let taken = watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(30) });
+    let taken = watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+    );
     let current = delivered_run(&taken).expect("taking the old document releases the actual call clear");
     assert_eq!((current.attempt, current.committed_turn), (Some(7), 0));
     assert!(current.call.is_none());

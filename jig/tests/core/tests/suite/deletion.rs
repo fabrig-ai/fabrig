@@ -764,16 +764,16 @@ fn party_entries(project: u32, chat: u64) -> [jig_domain_people::PartyIntent; 4]
 
 fn watch_end(world: &mut World, project: u32, watcher: u64) -> core::WatchRefusal {
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("signed in"),
         subject: documents::Watched::Query {
             query: documents::TaskQuery { project: Some(project), requester: None, ..profile_fixtures::own_tasks() },
         },
         window: documents::Window { rows: 2, after: None },
-    }));
+    })));
     let peer = world.client_peer.take().expect("watch caller");
-    let core::Now::WatchRefused { watcher: ended, why } = peer.now.last().expect("watch refused") else {
+    let core::engine::party::Out::WatchRefused { watcher: ended, why } = peer.now.last().expect("watch refused") else {
         panic!("unknown project's watch ends")
     };
     assert_eq!(*ended, Token::new(watcher));

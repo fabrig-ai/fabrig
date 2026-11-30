@@ -17,7 +17,12 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
     let out = watch_outputs(
         core,
         limits,
-        Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(Token::new(90)), identity: identity(party) },
+        Event::Party(crate::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(Token::new(90)),
+            identity: identity(party),
+        }),
     );
     let mut sign_in = None;
     let mut records = List::with_capacity(u32::try_from(out.len()).expect("bounded sign-in outputs"));
@@ -25,7 +30,11 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
         match request {
             Request::Write(Write::Save(record)) => records.push(record).expect("decision records"),
             Request::Held(value) => {
-                if let Held::PeopleReply { reply: people::Reply::SignedIn { sign_in: number, .. }, .. } = *value {
+                if let Held::Party(crate::engine::party::Out::Reply {
+                    reply: people::Reply::SignedIn { sign_in: number, .. },
+                    ..
+                }) = *value
+                {
                     sign_in = Some(number);
                 }
             }
@@ -80,7 +89,16 @@ fn started_signed_core() -> (Core, Limits, u64, Box<[Record]>) {
 }
 
 fn open(core: &mut Core, limits: &Limits, sign_in: u64, watcher: u64, subject: Watched) -> Box<[Request]> {
-    watch_outputs(core, limits, Event::Watch { watcher: Token::new(watcher), sign_in, subject, window: window() })
+    watch_outputs(
+        core,
+        limits,
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: Token::new(watcher),
+            sign_in,
+            subject,
+            window: window(),
+        }),
+    )
 }
 
 fn named(core: &Core, watcher: u64) -> &Subject {
@@ -90,7 +108,9 @@ fn named(core: &Core, watcher: u64) -> &Subject {
 
 fn frame_party(out: &[Request]) -> u64 {
     let Request::Held(value) = &out[0] else { panic!("held delivery") };
-    let Held::Delivery { document, .. } = value.as_ref() else { panic!("document delivery") };
+    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = value.as_ref() else {
+        panic!("document delivery")
+    };
     let Document::Frame(frame) = document.as_ref() else { panic!("frame delivery") };
     frame.party
 }
@@ -106,8 +126,16 @@ fn an_own_subject_names_the_sign_ins_party() {
         let out = open(&mut core, &limits, sign_in, 30, subject);
         assert_eq!(named(&core, 30), &expected, "{label}");
         assert_eq!(out.len(), 1, "{label}");
-        drop(watch_outputs(&mut core, &limits, Event::Unwatch { watcher: Token::new(30) }));
-        drop(watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(30) }));
+        drop(watch_outputs(
+            &mut core,
+            &limits,
+            Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }),
+        ));
+        drop(watch_outputs(
+            &mut core,
+            &limits,
+            Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+        ));
     }
 }
 
@@ -188,7 +216,11 @@ fn an_own_accounts_subject_names_the_sign_ins_party() {
 fn watching_accounts() -> (Core, Limits) {
     let (mut core, limits, sign_in, _) = signed_core();
     drop(open(&mut core, &limits, sign_in, 30, Watched::Accounts));
-    drop(watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(30) }));
+    drop(watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+    ));
     drop(finish_watch_outputs(&mut core, &limits));
     (core, limits)
 }
@@ -352,7 +384,11 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     for request in out {
         match request {
             Request::Held(value) => {
-                if let Held::PeopleReply { to: destination, reply: people::Reply::Signer(signer) } = *value {
+                if let Held::Party(crate::engine::party::Out::Reply {
+                    to: destination,
+                    reply: people::Reply::Signer(signer),
+                }) = *value
+                {
                     assert_eq!(destination.into_token(), to);
                     assert_eq!(signer, Some(people::Signer { identity: identity(1), kind: people::Kind::Person }));
                     replies = replies.saturating_add(1);
@@ -370,7 +406,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     for request in out {
         match request {
             Request::Held(value) => {
-                if let Held::PeopleReply { to: destination, reply } = *value {
+                if let Held::Party(crate::engine::party::Out::Reply { to: destination, reply }) = *value {
                     assert_eq!(destination.into_token(), to);
                     assert_eq!(reply, people::Reply::Again(people::Again::NotReady));
                     answered = true;
@@ -393,8 +429,16 @@ fn a_delivered_watch_permits_idle_but_an_unanswered_request_does_not() {
     assert!(!core.quiescent(true), "a staged effect still needs its answer");
     drop(core.land_kind(owner, flight::Kind::EffectStaging));
     assert!(core.quiescent(true));
-    drop(watch_outputs(&mut core, &limits, Event::Unwatch { watcher: Token::new(30) }));
-    drop(watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(30) }));
+    drop(watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }),
+    ));
+    drop(watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+    ));
     let _committed = core.counters.next_commit();
     assert!(core.flights.is_empty());
     assert!(core.quiescent(true));

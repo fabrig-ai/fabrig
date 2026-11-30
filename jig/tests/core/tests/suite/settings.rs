@@ -212,7 +212,7 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         main: people::ModelEffort { model: INDEX, effort: Some(1), speed: None },
         subagents: Box::new([]),
     });
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = chat;
             jig_domain_contract::ops::Act {
@@ -228,8 +228,8 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         }),
         carrying: None,
         models: Box::new([own.model.name.clone()]),
-    }));
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("task creation reply")
     else {
         panic!("task creation reply")
@@ -821,15 +821,18 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
     let watcher = Token::new(45);
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher,
         sign_in: signed,
         subject: documents::Watched::Frame,
         window: documents::Window { rows: 8, after: None },
-    }));
+    })));
     let peer = world.client_peer.as_mut().expect("client");
-    assert!(matches!(peer.delivered.pop(), Some((_, root::Delivery::Core(core::Held::Delivery { .. })))));
-    world.send(root::Event::Core(core::Event::Delivered { watcher }));
+    assert!(matches!(
+        peer.delivered.pop(),
+        Some((_, root::Delivery::Party(core::engine::party::Out::Delivery { .. })))
+    ));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let item = template_edit(&world, 7);
     world.send(root::Event::Core({
@@ -859,9 +862,9 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     assert_eq!(peer.delivered.len(), 2);
     for (commit, delivery) in &peer.delivered {
         assert!(*commit <= world.store.applied);
-        if let root::Delivery::Core(core::Held::PeopleReply { reply, .. }) = delivery {
+        if let root::Delivery::Party(core::engine::party::Out::Reply { reply, .. }) = delivery {
             changed(reply, 2);
-        } else if let root::Delivery::Core(core::Held::Delivery { document, .. }) = delivery {
+        } else if let root::Delivery::Party(core::engine::party::Out::Delivery { document, .. }) = delivery {
             let documents::Document::Frame(frame) = document.as_ref() else { panic!("me watch") };
             assert_eq!(
                 frame.projects.get(0).expect("project").templates.get(0).expect("template").grace,
@@ -1003,11 +1006,11 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
 }
 
 fn client_read(world: &mut World, signed: u64, read: reads::Read) -> reads::Answer {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read,
-    }));
-    let (_, root::Delivery::Core(core::Held::Read { answer, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Read { answer, .. })) =
         world.client_peer.as_mut().expect("settings story fixture").delivered.pop().expect("read terminal")
     else {
         panic!("settings read answer")
@@ -1175,7 +1178,7 @@ fn ready_host(world: &mut World) {
 fn watched_holders(world: &World) -> Vec<u32> {
     let mut holders = Vec::new();
     for (_, delivery) in &world.client_peer.as_ref().expect("settings story fixture").delivered {
-        let root::Delivery::Core(core::Held::Delivery { document, .. }) = delivery else { continue };
+        let root::Delivery::Party(core::engine::party::Out::Delivery { document, .. }) = delivery else { continue };
         let documents::Document::Settings(value) = document.as_ref() else { continue };
         holders.push(value.held.get(0).expect("settings story fixture").holders);
     }
@@ -1186,14 +1189,14 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
     const WATCHER: Token = Token::new(37_002);
     let mut world = start(2);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: WATCHER,
         sign_in: signed,
         subject: documents::Watched::Settings,
         window: documents::Window { rows: 1, after: None },
-    }));
+    })));
     assert_eq!(watched_holders(&world), [0]);
-    world.send(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
         project: 1,
         period: 1,
@@ -1202,7 +1205,7 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
     })));
     ready_host(&mut world);
     let chat = fixtures::chat(&world, 1, Box::from(b"hello".as_slice()));
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = chat;
             jig_domain_contract::ops::Act {
@@ -1218,11 +1221,11 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
         }),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     assert_eq!(watched_holders(&world), [0, 1]);
-    world.send(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     let task = world.assigned.as_ref().expect("live agent task").task;
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -1234,7 +1237,7 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     world.park_for_message(0);
     assert_eq!(watched_holders(&world), [0, 1, 0]);
 }
@@ -1774,7 +1777,7 @@ fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item
             models: Box::new([]),
         }
     }));
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")
     else {
         panic!("settings reply")

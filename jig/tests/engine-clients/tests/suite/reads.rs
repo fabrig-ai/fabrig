@@ -24,7 +24,8 @@ fn a_native_read_waits_for_its_released_answer() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/read", read(), Some(&bearer));
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) = peer.take_core()
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) =
+        peer.take_party()
     else {
         panic!("authenticated read")
     };
@@ -65,10 +66,14 @@ fn a_batch_streams_a_released_read_while_another_waits_for_durability() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/batch", bytes.finish(), Some(&bearer));
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: a, .. }, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply: a, .. }, .. }) =
+        peer.take_party()
+    else {
         panic!("A read")
     };
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: b, .. }, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply: b, .. }, .. }) =
+        peer.take_party()
+    else {
         panic!("B read")
     };
     assert_eq!(peer.answered(socket), None);
@@ -83,7 +88,7 @@ fn a_batch_streams_a_released_read_while_another_waits_for_durability() {
     peer.answer_read(a, core::reads::Answer::None(core::reads::Why::Unknown));
     let parts = batch_parts(peer.answered(socket).expect("Done ends the HTTP body"));
     assert_eq!(parts.iter().map(|value| value.member).collect::<Vec<_>>(), [1, 0]);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]
@@ -117,7 +122,7 @@ fn client_37_is_refused_by_name_without_reading_the_core() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/read", read_at_version(37), Some(&bearer));
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     let w::ReadAnswer::NotServed(why) =
         w::ReadAnswer::decode(&w::CEILINGS, &mut Reader::new(peer.answered(socket).expect("version refusal")))
             .expect("read answer")

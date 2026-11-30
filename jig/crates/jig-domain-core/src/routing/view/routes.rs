@@ -187,32 +187,22 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
             views::Request::Make { .. } => unreachable!("construction answered within the step"),
             views::Request::Deliver { watcher, .. } => match application_subject(core, watcher) {
                 Some((connector, subject, _, _, _)) => {
-                    out.push(Request::Held(Box::new(Held::ApplicationDelivery {
+                    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::ApplicationDelivery {
                         watcher: core.watcher(watcher).expect("bound watcher"),
                         connector,
                         subject,
-                    })));
+                    }))));
                 }
                 None => {
                     let document = documents.remove(&watcher).expect("delivery follows construction");
-                    out.push(Request::Held(Box::new(Held::Delivery {
+                    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Delivery {
                         watcher: core.watcher(watcher).expect("bound watcher"),
                         document: Box::new(document),
-                    })));
+                    }))));
                 }
             },
             views::Request::Ended { watcher, end: why } => {
-                let held = match application_subject(core, watcher) {
-                    Some((connector, subject, _, _, _)) => Held::ApplicationWatchEnded {
-                        watcher: core.watcher(watcher).expect("bound watcher"),
-                        connector,
-                        subject,
-                        why,
-                    },
-                    None => Held::WatchEnded { watcher: core.watcher(watcher).expect("bound watcher"), why },
-                };
-                forget_watch(core, watcher);
-                out.push(Request::Held(Box::new(held)));
+                out.push(watch_ended(core, watcher, why));
             }
             views::Request::Refused { watcher, refusal } => {
                 let external = core.watcher(watcher).expect("bound watcher");
@@ -220,14 +210,17 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 let why = match refusal {
                     views::Refusal::Busy => WatchRefusal::Busy,
                 };
-                out.push(Request::Now(Box::new(Now::WatchRefused { watcher: external, why })));
+                out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::WatchRefused {
+                    watcher: external,
+                    why,
+                }))));
             }
             views::Request::Stream { watcher, turn, from, to, text, cut, mut call, mut writing } => {
                 let binding = core.watch_binding(watcher).expect("stream has a bound watcher");
                 let subject = &core.view_names.get(binding.subject).expect("bound stream subject").subject;
                 let Subject::Run { task } = subject else { unreachable!("only runs stream text") };
                 crate::reads::withheld::live(core, binding.party, *task, &mut call, &mut writing);
-                out.push(Request::Now(Box::new(Now::RunText {
+                out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::RunText {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     turn,
                     from,
@@ -236,16 +229,30 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                     cut,
                     call,
                     writing,
-                })));
+                }))));
             }
         }
     }
     out
 }
 
+fn watch_ended(core: &mut Core, watcher: Token, why: views::End) -> Request {
+    use crate::engine::party;
+
+    let external = core.watcher(watcher).expect("bound watcher");
+    let value = match application_subject(core, watcher) {
+        Some((connector, subject, _, _, _)) => {
+            party::Out::ApplicationWatchEnded { watcher: external, connector, subject, why }
+        }
+        None => party::Out::WatchEnded { watcher: external, why },
+    };
+    forget_watch(core, watcher);
+    Request::Held(Box::new(Held::Party(value)))
+}
+
 fn refused(watcher: Token, why: WatchRefusal) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::WatchRefused { watcher, why })));
+    out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
     out
 }
 
@@ -254,7 +261,7 @@ fn refused_subject(watcher: Token, subject: &Subject, why: WatchRefusal) -> Queu
         SubjectShape::Application { connector, subject, .. } => {
             let mut out = Queue::uncapped();
             out.push(connector_ask(connector, contract::Ask::Parts(contract::parts::Ask::DropDocument { subject })));
-            out.push(Request::Now(Box::new(Now::WatchRefused { watcher, why })));
+            out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
             out
         }
         SubjectShape::Run(_) | SubjectShape::Retained(_) | SubjectShape::Chips | SubjectShape::Other => {
@@ -726,16 +733,19 @@ pub(crate) fn retained_made(
         match child.pop().expect("made output count") {
             views::Request::Deliver { .. } => {
                 let document = document.expect("ready retained document");
-                out.push(Request::Held(Box::new(Held::Delivery {
+                out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Delivery {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     document: Box::new(document),
-                })));
+                }))));
                 return out;
             }
             views::Request::Ended { end, .. } => {
                 let external = core.watcher(watcher).expect("bound watcher");
                 forget_watch(core, watcher);
-                out.push(Request::Held(Box::new(Held::WatchEnded { watcher: external, why: end })));
+                out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::WatchEnded {
+                    watcher: external,
+                    why: end,
+                }))));
             }
             views::Request::Watching { .. }
             | views::Request::Refused { .. }
@@ -764,10 +774,10 @@ pub(crate) fn query_made(
     let mut document = document.ok();
     while let Some(request) = child.pop() {
         if let views::Request::Deliver { watcher } = request {
-            out.push(Request::Held(Box::new(Held::Delivery {
+            out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Delivery {
                 watcher: core.watcher(watcher).expect("bound query watcher"),
                 document: Box::new(document.take().expect("ready query document")),
-            })));
+            }))));
         } else {
             rest.push(request);
         }

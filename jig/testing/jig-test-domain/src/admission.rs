@@ -2,6 +2,7 @@
 use crate::{Domain, Event, Limits, step};
 use alloc::boxed::Box;
 use jig_domain_core as core;
+use jig_domain_core::engine::{In, party};
 use jig_test_connector as connector;
 use skein_lib::Env;
 
@@ -55,10 +56,9 @@ pub fn class(event: &Event) -> Class {
 #[expect(clippy::result_large_err, reason = "the admission boundary returns the original owned event")]
 pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<(), Event> {
     match event {
-        Event::Core(core::Event::PublicRead { reply, read })
-        | Event::Engine(core::engine::In::Core(core::Event::PublicRead { reply, read })) => {
+        Event::Engine(In::Party(party::In::PublicRead { reply, read })) => {
             if public_admits(domain, &env.limits) {
-                step(domain, env, Event::Core(core::Event::PublicRead { reply, read }));
+                step(domain, env, Event::Engine(In::Party(party::In::PublicRead { reply, read })));
             } else {
                 crate::client_documents::public_busy(domain, reply);
             }
@@ -69,10 +69,9 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
             Ok(())
         }
         event @ (Event::Store(_)
-        | Event::Engine(core::engine::In::Store(_))
+        | Event::Engine(In::Store(_))
         | Event::ConnectorPage { .. }
-        | Event::StartPageRefused { .. }
-        | Event::Core(core::Event::PublicDurable { .. })) => {
+        | Event::StartPageRefused { .. }) => {
             domain.store_answers.push(Box::new(event));
             Ok(())
         }
@@ -230,7 +229,7 @@ pub(super) fn resume(domain: &mut Domain, env: &Env<Limits>) {
 mod tests {
     use super::try_step;
     use crate::{Event, tests::fixtures};
-    use jig_domain_core as core;
+    use jig_domain_core::engine::{In, party};
     use jig_domain_host::LinkUp as Up;
 
     use skein_lib::{ReplyTo, Token};
@@ -244,7 +243,7 @@ mod tests {
         for _ in 0..commits {
             domain.engine.core_mut().counters.next_commit();
         }
-        let event = Event::Core(core::Event::Act {
+        let event = Event::Engine(In::Party(party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7)), sign_in: 1, key: [1; 16] },
                 jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -256,9 +255,9 @@ mod tests {
             )),
             carrying: None,
             models: Box::new([]),
-        });
+        }));
         let event = try_step(&mut domain, &env, event).expect_err("new work waits at the watermark");
-        let Event::Core(core::Event::Act { act, carrying: None, .. }) = &event else {
+        let Event::Engine(In::Party(party::In::Act { act, carrying: None, .. })) = &event else {
             panic!("unadmitted input returns to its owner");
         };
         let [jig_domain_contract::ops::Op::Message { words, kind: jig_domain_contract::ops::MessageKind::Words, .. }] =

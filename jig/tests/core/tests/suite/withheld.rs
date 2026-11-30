@@ -178,25 +178,29 @@ fn a_turn_is_withheld_from_all_but_its_person() {
 }
 
 fn watch(world: &mut World, signed: u64, task: u64, watcher: u64) -> documents::Run {
-    world.send(root::Event::Core(core::Event::WatchRun {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::WatchRun {
         watcher: Token::new(watcher),
         sign_in: signed,
         task,
         turn: None,
         offset: 0,
-    }));
-    let (_, root::Delivery::Core(core::Held::Delivery { document, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Delivery { document, .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("opening snapshot")
     else {
         panic!("watch snapshot")
     };
     let documents::Document::Run(run) = *document else { panic!("run snapshot") };
-    world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(watcher) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        watcher: Token::new(watcher),
+    })));
     let now = std::mem::take(&mut world.client_peer.as_mut().expect("client peer").now);
     for output in now {
-        let core::Now::RunText { watcher: output, .. } = output else { panic!("opening stream") };
+        let core::engine::party::Out::RunText { watcher: output, .. } = output else { panic!("opening stream") };
         assert_eq!(output, Token::new(watcher));
-        world.send(root::Event::Core(core::Event::StreamDelivered { watcher: output }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+            watcher: output,
+        })));
     }
     run
 }
@@ -218,7 +222,9 @@ fn streams(world: &mut World, tool: &[u8], writing: bool) {
     let output = std::mem::take(&mut world.client_peer.as_mut().expect("client peer").now);
     let mut followers = Vec::new();
     for now in output {
-        let core::Now::RunText { watcher, call, writing: partial, .. } = now else { panic!("live call") };
+        let core::engine::party::Out::RunText { watcher, call, writing: partial, .. } = now else {
+            panic!("live call")
+        };
         let input = if watcher.raw() == 10 || tool == PUBLIC { INPUT } else { b"" };
         if writing {
             assert!(call.is_none());
@@ -228,7 +234,7 @@ fn streams(world: &mut World, tool: &[u8], writing: bool) {
             assert_call(call.as_ref().expect("made call"), tool, input);
         }
         followers.push(watcher.raw());
-        world.send(root::Event::Core(core::Event::StreamDelivered { watcher }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered { watcher })));
     }
     followers.sort_unstable();
     assert_eq!(followers, [10, 11]);
@@ -262,7 +268,9 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 tool,
                 input,
             );
-            world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(watcher) }));
+            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+                watcher: Token::new(watcher),
+            })));
         }
         world.send(root::Event::Core(core::Event::RunText {
             run: Token::new(task),
@@ -289,7 +297,9 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
             let run = watch(&mut world, signed, task, watcher);
             assert_call(run.call.as_ref().expect("current call snapshot"), tool, input);
             assert_call(run.writing.expect("writing snapshot").call.as_ref().expect("made call"), tool, input);
-            world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(watcher) }));
+            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+                watcher: Token::new(watcher),
+            })));
         }
     }
     world.broken();

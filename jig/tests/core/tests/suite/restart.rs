@@ -209,7 +209,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     };
     let revision = row.revisions.hold;
     let sign_in = world.sign_in.expect("restored sign-in");
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7001)), sign_in, key: [80; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -217,7 +217,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Authority {
@@ -228,7 +228,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     let made = world.systems[0].observed().iter().filter(|row| row.applied).count();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let answers = world.people_answers.len();
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7002)), sign_in, key: [81; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -236,7 +236,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     assert_eq!(world.people_answers.len(), answers, "release answer waits for the outbox decision");
     world.release_commits();
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Released { task })));

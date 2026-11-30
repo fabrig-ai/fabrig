@@ -178,6 +178,7 @@ impl Host {
                     | Request::Workers(_)
                     | Request::ClientsCatalogue { .. }
                     | Request::Deliver(_)
+                    | Request::Party(_)
                     | Request::Account(_)
                     | Request::Now(_)
                     | Request::Assemble(_)

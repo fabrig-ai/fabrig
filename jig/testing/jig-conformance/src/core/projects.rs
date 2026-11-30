@@ -23,8 +23,13 @@ impl Makes {
         self.configured =
             config.defaults.policies.iter().map(|(number, seed)| (*number, seed.policy.clone())).collect();
     }
-    pub(super) fn ask(&mut self, store: &Store<'_>, event: &core::Event) {
-        if let core::Event::Act { act, carrying: None, .. } = event
+    pub(super) fn ask(
+        &mut self,
+        store: &Store<'_>,
+        act: &jig_domain_contract::ops::Act,
+        carrying: Option<&core::Carrying>,
+    ) {
+        if carrying.is_none()
             && !act.compound
             && let Actor::Party { sign_in, key, .. } = &act.by
             && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()

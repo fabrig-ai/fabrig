@@ -18,7 +18,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{self as jig, Connector, Declaration, resources::ResourceKind};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::{self, Assembled, Channel, Hosting};
-use jig_domain_core::engine::{self, Admit, Engine, In, application, store as engine_store};
+use jig_domain_core::engine::{self, Admit, Engine, In, application, party, store as engine_store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Token, Wall};
@@ -73,18 +73,39 @@ pub enum Write {
 #[derive(Debug)]
 pub enum Delivery {
     /// A job and its opaque workspace items, held behind the assignment's commit.
-    AssignedJob { channel: Token, job: jig_domain_host::JobAssignment, items: Option<Box<[u8]>> },
+    AssignedJob {
+        channel: Token,
+        job: jig_domain_host::JobAssignment,
+        items: Option<Box<[u8]>>,
+    },
 
     /// The root heard this project made after its commit.
-    ProjectMade { project: u32 },
+    ProjectMade {
+        project: u32,
+    },
     /// A typed hub record for a worker channel.
-    Link { channel: Token, down: jig_domain_host::LinkDown },
+    Link {
+        channel: Token,
+        down: jig_domain_host::LinkDown,
+    },
     /// A refusal or retry notice sent below the link records.
-    Host { channel: Channel, down: host::Down },
+    Host {
+        channel: Channel,
+        down: host::Down,
+    },
     /// The host retries this call after the engine drains.
-    CallBusy { channel: Token, task: u64, attempt: u64, name: Box<[u8]> },
+    CallBusy {
+        channel: Token,
+        task: u64,
+        attempt: u64,
+        name: Box<[u8]>,
+    },
     /// A whole connector-owned document released after every reflected commit.
-    ApplicationDocument { watcher: Token, number: u16, document: Box<connector::ClientDocument> },
+    ApplicationDocument {
+        watcher: Token,
+        number: u16,
+        document: Box<connector::ClientDocument>,
+    },
     /// One connector-owned read terminal, held until durable.
     ApplicationRead {
         reply: ReplyTo,
@@ -92,15 +113,28 @@ pub enum Delivery {
         answer: Result<connector::ClientDocument, connector::DocumentMissing>,
     },
     /// The connector's own terminal, released by the journal after durability.
-    Application { to: ReplyTo, number: u16, outcome: connector::ApplicationOutcome },
+    Application {
+        to: ReplyTo,
+        number: u16,
+        outcome: connector::ApplicationOutcome,
+    },
     /// One committed whole-tree projection handoff.
-    Projection { connector: u16, feed: Box<core::ProjectionFeed> },
+    Projection {
+        connector: u16,
+        feed: Box<core::ProjectionFeed>,
+    },
     /// One committed inbox word for its current host.
-    Message { channel: Token, task: u64, attempt: u64, word: tasks::Word },
+    Message {
+        channel: Token,
+        task: u64,
+        attempt: u64,
+        word: tasks::Word,
+    },
     /// An engine continuation, released with the writes of its decision.
     Resume(engine::Resume),
     /// Core-held party, task or view output.
     Core(core::Held),
+    Party(party::Out),
     /// A committed host answer to render.
     Assemble(host::Assemble),
     /// A report for the application released by the decision.
@@ -110,7 +144,10 @@ pub enum Delivery {
     /// A held engine load, released after preceding commits.
     Store(engine_store::Out),
     /// A connector-owned load, released after preceding commits.
-    ConnectorLoad { number: u16, after: Option<Box<[u8]>> },
+    ConnectorLoad {
+        number: u16,
+        after: Option<Box<[u8]>>,
+    },
     /// An answer with its original opaque call name and durability class.
     CallAnswer {
         channel: Token,
@@ -122,15 +159,33 @@ pub enum Delivery {
         writes: bool,
     },
     /// A prepared worker assignment, after the claim is durable.
-    Assigned { channel: Token, assignment: Assignment },
+    Assigned {
+        channel: Token,
+        assignment: Assignment,
+    },
     /// A post-commit continuation inside the core's fleet.
     Hosting(Assembled),
     /// Connector output to its fake system.
-    System { connector: u16, call: connector::SystemRequest },
+    System {
+        connector: u16,
+        call: connector::SystemRequest,
+    },
     /// A fresh read owed after this run's loss committed.
-    LostRead { connector: u16, task: u64, attempt: u64, resource: tasks::Name, call: connector::SystemRequest },
+    LostRead {
+        connector: u16,
+        task: u64,
+        attempt: u64,
+        resource: tasks::Name,
+        call: connector::SystemRequest,
+    },
     /// A procedure is due at its owning connector.
-    Procedure { task: u64, step: u64, connector: u16, code: u16, context: Box<tasks::RunContext> },
+    Procedure {
+        task: u64,
+        step: u64,
+        connector: u16,
+        code: u16,
+        context: Box<tasks::RunContext>,
+    },
 }
 
 pub use jig_domain_core::Assignment;
@@ -162,6 +217,7 @@ pub enum Request {
     Staged(jig_domain_contract::requests::Ask),
     /// An immediate observation with no durability dependency.
     Now(core::Now),
+    Party(party::Out),
     /// A host response to render without waiting for a commit.
     Assemble(host::Assemble),
     /// An immediate application response.
@@ -792,29 +848,29 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::DocumentPrepare { token, subject } });
                 }
-                work.push(Work::Core(core::Event::Watch {
+                work.push(Work::Engine(In::Party(party::In::Watch {
                     watcher,
                     sign_in,
                     subject: core::documents::Watched::Application { scope, connector: number, subject: token },
                     window,
-                }));
+                })));
             }
             Work::ReadApplication { reply, sign_in, scope, number, subject, window } => {
                 let token = domain.fresh();
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::DocumentPrepare { token, subject } });
                 }
-                work.push(Work::Core(core::Event::Read {
+                work.push(Work::Engine(In::Party(party::In::Read {
                     reader: core::reads::Reader::Party { reply, sign_in },
                     read: core::reads::Read::Application { scope, connector: number, read: token, window },
-                }));
+                })));
             }
             Work::Application { reply_to, sign_in, key, scope, number, digest, value, carried } => {
                 let owner = domain.fresh();
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::ApplicationPrepare { owner, value } });
                 }
-                work.push(Work::Core(core::Event::Act {
+                work.push(Work::Engine(In::Party(party::In::Act {
                     act: Box::new(jig_domain_contract::ops::Act::one(
                         jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
                         scope,
@@ -822,7 +878,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     )),
                     carrying: Some(core::Carrying::Application { owner, carried }),
                     models: Box::new([]),
-                }));
+                })));
             }
             Work::ConnectorFire { number } => {
                 let mut out = Queue::uncapped();
@@ -861,7 +917,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 engine::fire(&mut domain.engine, &env.with(env.limits.core), timer, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
-            Work::Core(core::Event::PublicRead { reply, read }) => {
+            Work::Engine(In::Party(party::In::PublicRead { reply, read })) => {
                 client_documents::public_start(domain, env, &mut decision, reply, read, &mut work);
             }
             Work::Core(event) => {
@@ -983,7 +1039,11 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
         match delivery {
             Delivery::Resume(resume) => decide(domain, env, Work::Engine(In::Resume(resume))),
             Delivery::Store(engine_store::Out::Switch) if domain.rehearsing => domain.rehearsed = true,
-            Delivery::Core(held) => release_core(domain, env, held, out),
+            Delivery::Party(value @ party::Out::PublicRead { .. }) => {
+                domain.public_reads = domain.public_reads.checked_sub(1).expect("one answer per admitted read");
+                out.push(Request::Deliver(Delivery::Party(value)));
+            }
+            Delivery::Core(core::Held::Store(_)) => unreachable!("store loads cross the engine port"),
             Delivery::Assemble(answer) => out.push(Request::Deliver(Delivery::Assemble(answer))),
             Delivery::Connector(number, released) => match number.0 {
                 1 => decide(domain, env, Work::Connector { number: 1, event: connector::Event::Released(released) }),
@@ -991,7 +1051,9 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
                 _ => unreachable!("engine releases to a configured connector"),
             },
             Delivery::Hosting(input) => step(domain, env, Event::Engine(In::Hosting(Hosting::Assembled(input)))),
-            other @ (Delivery::Store(_)
+            other @ (Delivery::Core(_)
+            | Delivery::Party(_)
+            | Delivery::Store(_)
             | Delivery::ConnectorLoad { .. }
             | Delivery::ApplicationDocument { .. }
             | Delivery::AssignedJob { .. }
@@ -1016,19 +1078,6 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
         out.push(now);
     }
     continue_ready(domain, env);
-}
-
-fn release_core(domain: &mut Domain, env: &Env<Limits>, held: core::Held, out: &mut Queue<Request>) {
-    if let core::Held::PublicWait { read } = held {
-        step(domain, env, Event::Core(core::Event::PublicDurable { read }));
-    } else if let core::Held::PublicRead { .. } = held {
-        domain.public_reads = domain.public_reads.checked_sub(1).expect("one answer per admitted read");
-        out.push(Request::Deliver(Delivery::Core(held)));
-    } else if let core::Held::Store(_) = held {
-        unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
-    } else {
-        out.push(Request::Deliver(Delivery::Core(held)));
-    }
 }
 
 fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {

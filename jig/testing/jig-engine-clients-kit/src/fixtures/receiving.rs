@@ -197,17 +197,20 @@ fn start_and_sign(core: &mut core::Core, env: &Env<core::Limits>) -> u64 {
     let mut out = core::step(
         core,
         env,
-        core::Event::SignIn {
+        core::Event::Party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(90)),
             identity: super::first_owner(),
-        },
+        }),
     );
     let mut sign_in = None;
     while let Some(request) = out.pop() {
         if let core::Request::Held(value) = request
-            && let core::Held::PeopleReply { reply: people::Reply::SignedIn { sign_in: number, .. }, .. } = *value
+            && let core::Held::Party(core::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in: number, .. },
+                ..
+            }) = *value
         {
             sign_in = Some(number);
         }

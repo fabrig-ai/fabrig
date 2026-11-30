@@ -27,8 +27,12 @@ pub struct Intents {
 }
 
 impl Intents {
-    pub fn inbound_core(&mut self, store: &super::Store<'_>, event: &mut core::Event) -> Vec<r::Observed> {
-        let core::Event::Act { act, carrying, .. } = event else { return Vec::new() };
+    pub fn inbound_party(
+        &mut self,
+        store: &super::Store<'_>,
+        act: &mut ops::Act,
+        carrying: Option<&core::Carrying>,
+    ) -> Vec<r::Observed> {
         let ops::Actor::Party { reply, sign_in, key } = &mut act.by else { return Vec::new() };
         let Some(person) = signed_party(store, *sign_in) else { return Vec::new() };
         if let Some(core::Carrying::Proposed(_)) = carrying {

@@ -79,7 +79,8 @@ fn assert_answer(rows: &[Request], expected: people::Outcome) {
     let mut saved = 0_u32;
     for row in rows {
         if let Request::Held(held) = row
-            && let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                held.as_ref()
         {
             assert_eq!(*outcome, expected);
             replies = replies.checked_add(1).unwrap();
@@ -104,7 +105,7 @@ fn assert_frames(rows: &[Request], public: bool) {
     let mut parties = List::with_capacity(2);
     for row in rows {
         if let Request::Held(held) = row
-            && let Held::Delivery { document, .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref()
             && let Document::Frame(frame) = document.as_ref()
         {
             assert_eq!(frame.projects.len(), 1);
@@ -126,12 +127,12 @@ fn an_owner_makes_a_project_public_then_private() {
         let opened = watch_outputs(
             &mut core,
             &limits,
-            Event::Watch {
+            Event::Party(crate::engine::party::In::Watch {
                 watcher: Token::new(person),
                 sign_in: person.checked_mul(10).expect("fixture sign-in number"),
                 subject: Watched::Frame,
                 window: window(),
-            },
+            }),
         );
         for row in opened {
             initial.push(row).unwrap();
@@ -144,7 +145,11 @@ fn an_owner_makes_a_project_public_then_private() {
     for (key, public) in [(1, true), (2, true), (3, false), (4, false)] {
         core.reclaim();
         for person in [1_u64, 2] {
-            let _delivered = watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(person) });
+            let _delivered = watch_outputs(
+                &mut core,
+                &limits,
+                Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(person) }),
+            );
         }
         let rows = ask(&mut core, &limits, 1, key, public);
         assert_answer(&rows, people::Outcome::VisibilitySet { project: 1, public });

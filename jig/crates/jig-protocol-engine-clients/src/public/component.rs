@@ -225,7 +225,10 @@ impl Component {
         let read = core::PublicRead { owner: read.owner, version: kind.version, kind: read.kind, project, task };
         let name = self.name();
         self.public.pending.insert(name, Reservation { exchange: Some(exchange), kind }).expect("public room admitted");
-        out.push(Request::Core(Box::new(core::Event::PublicRead { reply: ReplyTo::new(name), read })));
+        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::PublicRead {
+            reply: ReplyTo::new(name),
+            read,
+        })));
     }
     pub(super) fn public_answer(
         &mut self,

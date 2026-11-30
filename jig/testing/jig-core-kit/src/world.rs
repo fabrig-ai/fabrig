@@ -560,7 +560,14 @@ impl World {
                                 | engine_store::In::Census(_)
                         )
                         | root::Event::StartPageRefused { .. }
-                        | root::Event::Engine(_)
+                        | root::Event::Engine(
+                            core::engine::In::Core(_)
+                                | core::engine::In::Store(_)
+                                | core::engine::In::Connector(..)
+                                | core::engine::In::Host(..)
+                                | core::engine::In::Hosting(_)
+                                | core::engine::In::Resume(_)
+                        )
                 ) {
                     self.observer.inbound(&self.store, self.wall, &mut event)?;
                     if let Some(offers) = &mut self.offers {
@@ -645,8 +652,10 @@ impl World {
                         }
                     }
 
-                    request @ (root::Request::Now(_) | root::Request::Account(_)) if self.manual => {
-                        self.released.push(request);
+                    value @ (root::Request::Party(_) | root::Request::Now(_) | root::Request::Account(_))
+                        if self.manual =>
+                    {
+                        self.released.push(value);
                     }
                     root::Request::Staged(ask) => {
                         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);
@@ -706,22 +715,19 @@ impl World {
                         self.account_signing(signing);
                     }
                     root::Request::Account(_) => unreachable!("the accounts port sends only component requests"),
-                    root::Request::Now(now) => {
-                        if let Some(peer) = &mut self.client_peer
-                            && crate::client_peer::ClientPeer::immediate(&now)
-                        {
-                            peer.now.push(now);
-                            continue;
-                        }
-                        if let Some(watches) = &mut self.watches {
-                            watches.now(&now);
+                    root::Request::Party(value) => {
+                        if let Some(peer) = &mut self.client_peer {
+                            peer.now.push(value);
+                        } else if let Some(watches) = &mut self.watches {
+                            watches.now(&value);
                         }
                     }
                     notice @ root::Request::ApplicationNow(_) if self.manual => self.released.push(notice),
                     root::Request::Workers(_)
                     | root::Request::StoreCatalogue { .. }
                     | root::Request::ClientsCatalogue { .. }
-                    | root::Request::ApplicationNow(_) => {}
+                    | root::Request::ApplicationNow(_)
+                    | root::Request::Now(_) => {}
                     root::Request::Busy { event } => self.busy_events.push(*event),
                     root::Request::Stop => {
                         self.stopped = true;
@@ -917,7 +923,7 @@ impl World {
         } else {
             people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
         };
-        self.send(root::Event::Core(core::Event::Act {
+        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(request) + 230)),
@@ -934,7 +940,7 @@ impl World {
             )),
             carrying: None,
             models: Box::new([]),
-        }));
+        })));
     }
 
     /// Cross the call's absolute deadline while its committed write is pending.
@@ -1014,7 +1020,7 @@ impl World {
         let mut text = [0; 4];
         let words = char::from(key).encode_utf8(&mut text);
         let task = self.assigned.as_ref().expect("assigned chat").task;
-        self.send(root::Event::Core(core::Event::Act {
+        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(3000 + u64::from(key))),
@@ -1030,7 +1036,7 @@ impl World {
             )),
             carrying: None,
             models: Box::new([]),
-        }));
+        })));
         self.people_answers
             .iter()
             .rev()

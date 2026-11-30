@@ -394,7 +394,9 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
                     panic!("reply must go by the connector port");
                 }
             }
-            Out::Core(Request::Ask { .. } | Request::Now(_)) | Out::Ask(..) | Out::Held(Peer::Store(_)) => {}
+            Out::Core(Request::Ask { .. } | Request::Now(_))
+            | Out::Ask(..)
+            | Out::Held(Peer::Store(_) | Peer::Party(_)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
             Out::Now(_)
             | Out::Held(

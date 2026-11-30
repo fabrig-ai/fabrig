@@ -422,7 +422,6 @@ impl Driver {
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Document { .. }
             | Delivery::WatchEnded { .. }
             | Delivery::Restarting { .. }

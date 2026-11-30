@@ -7,6 +7,7 @@ use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{
     self, In, Out, Peer,
     host::{Answer, Assembled, Channel, Down, Ended, Hosting as HostWork},
+    party,
 };
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
@@ -657,10 +658,11 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         {
             feeds = feeds.checked_add(1).expect("bounded connectors");
         }
-        if let Out::Core(core::Request::Held(held)) = output
-            && let core::Held::WatchEnded { .. } | core::Held::Application(application::Out::Drained) = held.as_ref()
-        {
-            panic!("projection output must defer watch and drain terminals");
+        if let Out::Held(Peer::Party(party::Out::WatchEnded { .. })) = output {
+            panic!("projection output must defer watch endings");
+        }
+        if let Out::Held(Peer::Application(application::Out::Drained)) = output {
+            panic!("projection output must defer drain terminals");
         }
     }
     assert_eq!(feeds, 2, "one projection per connector defers watches");
@@ -683,7 +685,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         while let Some(request) = out.pop() {
             match request {
                 Request::Commit { .. } => panic!("stopping continuation must make zero new commits"),
-                Request::Deliver(Delivery::Core(core::Held::WatchEnded { watcher: got, why })) => {
+                Request::Deliver(Delivery::Party(party::Out::WatchEnded { watcher: got, why })) => {
                     assert_eq!((got, why), (watcher, jig_domain_views::End::Stopping));
                     endings = endings.checked_add(1).expect("bounded endings");
                 }
@@ -697,6 +699,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 | Request::Busy { .. }
                 | Request::Staged(_)
                 | Request::Deliver(_)
+                | Request::Party(_)
                 | Request::Account(_)
                 | Request::Now(_)
                 | Request::Assemble(_)
@@ -714,12 +717,12 @@ fn settled_frame_watch(expiry: skein_lib::Wall) -> (Domain, Env<Limits>, Token) 
     crate::step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Watch {
+        Event::Engine(In::Party(party::In::Watch {
             watcher,
             sign_in: 1,
             subject: core::documents::Watched::Frame,
             window: core::documents::Window { rows: 1, after: None },
-        }),
+        })),
     );
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
@@ -730,7 +733,7 @@ fn settled_frame_watch(expiry: skein_lib::Wall) -> (Domain, Env<Limits>, Token) 
     }
     crate::release(&mut domain, &env, &mut out);
     while out.pop().is_some() {}
-    crate::step(&mut domain, &env, Event::Core(core::Event::Delivered { watcher }));
+    crate::step(&mut domain, &env, Event::Engine(In::Party(party::In::Delivered { watcher })));
     (domain, env, watcher)
 }
 
@@ -747,7 +750,7 @@ fn direct_resume_observes_wall_expiry_without_firing_or_reordering_the_people_ti
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);
-    let Request::Deliver(Delivery::Core(core::Held::WatchEnded { watcher: got, why })) =
+    let Request::Deliver(Delivery::Party(party::Out::WatchEnded { watcher: got, why })) =
         out.pop().expect("admitted fixture state")
     else {
         panic!("current-clock expiry still closes the settled watch")

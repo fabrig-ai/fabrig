@@ -624,10 +624,10 @@ impl Exchange {
         let body = keyed(w::Owner::Jig, version, encode_ask(&start()));
         let owner = self.send(crate::Message::Request(body));
         self.authenticate();
-        let Some(Request::Core(event)) = self.out.pop() else {
+        let Some(Request::Party(event)) = self.out.pop() else {
             panic!("core ask");
         };
-        let core::Event::Act { act, carrying: None, .. } = *event else {
+        let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
             panic!("expected ask");
         };
         let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else {
@@ -730,16 +730,18 @@ impl Exchange {
         owner
     }
     pub fn approval_whose(&mut self) -> ReplyTo {
-        let Some(Request::Core(event)) = self.out.pop() else { panic!("Whose event") };
-        let core::Event::People(people::Event::Whose { reply_to, sign_in }) = *event else {
+        let Some(Request::Party(event)) = self.out.pop() else { panic!("Whose event") };
+        let jig_domain_core_vocabulary::engine::party::In::Whose { reply_to, sign_in } = *event else {
             panic!("take must ask Whose before SignIn")
         };
         assert_eq!(sign_in, NUMBER);
         reply_to
     }
     pub fn approval_sign_in(&mut self, identity: &people::Identity) -> ReplyTo {
-        let Some(Request::Core(event)) = self.out.pop() else { panic!("SignIn event") };
-        let core::Event::SignIn { until: None, reply_to, identity: given, held } = *event else {
+        let Some(Request::Party(event)) = self.out.pop() else { panic!("SignIn event") };
+        let jig_domain_core_vocabulary::engine::party::In::SignIn { until: None, reply_to, identity: given, held } =
+            *event
+        else {
             panic!("ordinary SignIn")
         };
         assert_eq!(&given, identity);

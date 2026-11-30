@@ -78,7 +78,8 @@ fn fund(core: &mut Core, limits: &Limits, key: u8, change: people::PolicyChange)
     let mut outcome = None;
     for request in &out {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::Outcome(reply), .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(reply), .. }) =
+                held.as_ref()
         {
             assert!(outcome.is_none(), "one funding answer");
             outcome = Some(reply);

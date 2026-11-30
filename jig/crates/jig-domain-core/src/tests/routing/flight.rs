@@ -62,7 +62,7 @@ fn pending(core: &mut Core, limits: &Limits) -> Token {
 fn outcome(out: &Queue<Request>) -> people::Outcome {
     for row in out {
         if let Request::Held(held) = row
-            && let Held::PeopleReply { to, reply: people::Reply::Outcome(outcome) } = &**held
+            && let Held::Party(engine::party::Out::Reply { to, reply: people::Reply::Outcome(outcome) }) = &**held
         {
             assert_eq!(*to, ReplyTo::new(Token::new(77)));
             return outcome.clone();
@@ -379,7 +379,7 @@ fn an_ended_load_resumes_its_party_and_a_stale_load_leaves_the_next_read_pending
     let Held::Store(engine_store::Out::Load { load: stale_load, .. }) = *held else { panic!("point load") };
     let mut out = crate::routing::step_store(&mut core, &env, ended_answer(stale_load, None, true));
     let Some(Request::Held(held)) = out.pop() else { panic!("load answer") };
-    let Held::PeopleReply { to, reply } = *held else { panic!("party load answer") };
+    let Held::Party(engine::party::Out::Reply { to, reply }) = *held else { panic!("party load answer") };
     assert_eq!(to, ReplyTo::new(Token::new(77)));
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
     let current = core.fly(Flight::ResultRead(crate::routing::run::results::ResultRead {

@@ -156,7 +156,7 @@ fn assert_source_needs(core: &mut Core, limits: &Limits, expected: &[InboxObject
     let mut found = List::with_capacity(count);
     for _ in 0..=expected.len() {
         core.reclaim();
-        let Held::Read { answer: crate::reads::Answer::Page(page), .. } = read_start(
+        let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) = read_start(
             core,
             limits,
             10,
@@ -525,8 +525,9 @@ fn a_failed_ended_conversation_header_answers_busy_once_without_loading_its_posi
     assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(CHAT))));
     assert!(out.is_empty());
     engine::step(&mut engine, &env, In::Store(point_answer(load, None, true)), &mut out);
-    let Some(Out::Core(Request::Held(held))) = out.pop() else { panic!("busy terminal") };
-    let Held::PeopleReply { reply, .. } = *held else { panic!("party terminal") };
+    let Some(Out::Held(Peer::Party(engine::party::Out::Reply { reply, .. }))) = out.pop() else {
+        panic!("busy party terminal")
+    };
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
     assert!(out.is_empty(), "a failed header does not load the position");
     engine::step(&mut engine, &env, In::Store(point_answer(load, None, true)), &mut out);
@@ -610,7 +611,7 @@ fn assert_mark_without_writes(outputs: &[Request], expected: people::Reply) {
             wrote = true;
         }
         if let Request::Held(held) = output
-            && let Held::PeopleReply { reply, .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = held.as_ref()
         {
             replies.push(reply.clone()).unwrap();
         }
@@ -805,16 +806,18 @@ fn inbox_membership_matches_the_original_read_predicate_at_every_requester_bound
                     expected.push(entry.clone()).unwrap();
                 }
             }
-            let Held::Read { answer: crate::reads::Answer::Page(page), .. } = read_start(
-                &mut core,
-                &limits,
-                10,
-                crate::reads::Read::Inbox {
-                    group: crate::reads::Group::Questions,
-                    filter: crate::reads::Filter { project: Some(1), goal: Some(goal) },
-                    from: None,
-                },
-            ) else {
+            let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) =
+                read_start(
+                    &mut core,
+                    &limits,
+                    10,
+                    crate::reads::Read::Inbox {
+                        group: crate::reads::Group::Questions,
+                        filter: crate::reads::Filter { project: Some(1), goal: Some(goal) },
+                        from: None,
+                    },
+                )
+            else {
                 panic!("live Inbox read")
             };
             let mut actual = List::with_capacity(16);

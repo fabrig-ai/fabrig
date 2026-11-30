@@ -84,6 +84,8 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
             | Output::Store(_)
             | Output::Core(_)
             | Output::Now(_)
+            | Output::Party(_)
+            | Output::PartyNow(_)
             | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)

@@ -1,7 +1,7 @@
 //! Application-verified identities mint credentials only after durability (protocol/client/sign-in.md).
 use super::{
     Box, Component, Env, Kept, Limits, Queue, ReplyTo, Request, SecretOwner, SecretsRequest, Token, Waiting, closing,
-    core, people, routes, sign_in, w,
+    people, routes, sign_in, w,
 };
 use crate::MintRefusal;
 impl Component {
@@ -30,7 +30,7 @@ impl Component {
         let name = self.name();
         self.pending.mints.insert(name, exchange).expect("admitted mint");
         self.pending.exchanges.insert(name, Waiting::Core { held: None }).expect("admitted exchange");
-        out.push(Request::Core(Box::new(core::Event::SignIn {
+        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(name),

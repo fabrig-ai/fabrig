@@ -100,7 +100,7 @@ impl Driver {
             world.send(event);
             world.settle();
         }
-        world.send(root::Event::Core(core::Event::SignIn {
+        world.send(root::Event::Party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(101)),
@@ -115,7 +115,7 @@ impl Driver {
             .released
             .iter()
             .find_map(|output| {
-                if let root::Output::Core(core::Held::PeopleReply {
+                if let root::Output::Party(core::engine::party::Out::Reply {
                     reply: people::Reply::SignedIn { sign_in, .. },
                     ..
                 }) = output
@@ -133,7 +133,7 @@ impl Driver {
 
     /// Start a chat with the configured project and account.
     pub fn chat(&mut self) {
-        self.send(root::Event::Core(core::Event::Act {
+        self.send(root::Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = crate::conformance::config::chat(b"order story");
                 jig_domain_contract::ops::Act {
@@ -285,6 +285,8 @@ impl Driver {
                 | root::Output::Store(_)
                 | root::Output::Core(_)
                 | root::Output::Now(_)
+                | root::Output::Party(_)
+                | root::Output::PartyNow(_)
                 | root::Output::Account(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)

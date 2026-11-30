@@ -240,7 +240,7 @@ fn turn_kept_precedes_terminal_acknowledgement_under_load() {
 }
 
 fn sign_in(token: Token) -> root::Event {
-    root::Event::Core(core::Event::SignIn {
+    root::Event::Party(core::engine::party::In::SignIn {
         reply_to: ReplyTo::new(token),
         until: None,
         held: None,
@@ -259,8 +259,10 @@ fn reader(driver: &mut Driver, token: Token) -> u64 {
         .released
         .iter()
         .find_map(|output| {
-            if let root::Output::Core(core::Held::PeopleReply { to, reply: people::Reply::SignedIn { sign_in, .. } }) =
-                output
+            if let root::Output::Party(core::engine::party::Out::Reply {
+                to,
+                reply: people::Reply::SignedIn { sign_in, .. },
+            }) = output
                 && *to == ReplyTo::new(token)
             {
                 Some(*sign_in)
@@ -284,7 +286,7 @@ fn store_answers_keep_their_arrival_order_under_load() {
     driver.send(sign_in(Token::new(963)));
     assert_eq!(driver.pending.len(), 1, "one unanswered preceding commit");
     for (reply, sign_in) in [FIRST, SECOND, THIRD].into_iter().zip(readers) {
-        driver.send(root::Event::Core(core::Event::Read {
+        driver.send(root::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: ReplyTo::new(reply), sign_in },
             read: core::reads::Read::Task { task: RETAINED },
         }));
@@ -333,7 +335,7 @@ fn store_replies(driver: &Driver) -> Vec<&ReplyTo> {
         .released
         .iter()
         .filter_map(|output| {
-            if let root::Output::Core(core::Held::Read { reply, answer }) = output {
+            if let root::Output::Party(core::engine::party::Out::Read { reply, answer }) = output {
                 assert_eq!(*answer, core::reads::Answer::None(core::reads::Why::Gone));
                 Some(reply)
             } else {

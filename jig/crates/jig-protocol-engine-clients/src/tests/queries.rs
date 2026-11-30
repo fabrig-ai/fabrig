@@ -2,7 +2,7 @@ use super::fixtures;
 use crate::translate::watches;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_core_vocabulary::{Event, documents as d};
+use jig_domain_core_vocabulary::{documents as d, engine::party};
 use jig_domain_tasks as t;
 use skein_lib::Token;
 const QUERY_PROJECT: u32 = 3;
@@ -26,7 +26,7 @@ fn a_task_query_subject_reaches_the_core_with_its_keys() {
         order: w::QueryOrder::Priority,
     };
     let subject = w::Subject::Tasks(w::SubjectTasks { query, window: 2 });
-    let Some(Event::Watch { watcher, sign_in, subject, window }) =
+    let Some(party::In::Watch { watcher, sign_in, subject, window }) =
         watches::watch(QUERY_WATCHER, QUERY_SIGN_IN, subject, 32)
     else {
         panic!("watch")

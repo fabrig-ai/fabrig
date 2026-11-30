@@ -155,6 +155,81 @@ fn read_page(store: &Rows, range: &core::reads::Range, tree_tasks: u32) -> engin
     engine_store::Answer::Rows(engine_store::Rows::Read { rows: rows.into(), next: if more { last } else { None } })
 }
 
+fn client_owned(delivery: &root::Output) -> bool {
+    match delivery {
+        root::Output::Now(core::Now::Account(_)) => unreachable!("accounts use the accounts port"),
+        root::Output::Party(
+            core::engine::party::Out::Reply { .. }
+            | core::engine::party::Out::Read { .. }
+            | core::engine::party::Out::Delivery { .. }
+            | core::engine::party::Out::WatchEnded { .. }
+            | core::engine::party::Out::ApplicationWatchEnded { .. }
+            | core::engine::party::Out::CarriedUnused { .. },
+        )
+        | root::Output::ApplicationDocument { .. }
+        | root::Output::ApplicationRead { .. }
+        | root::Output::Application { .. }
+        | root::Output::PartyNow(
+            core::engine::party::Out::RunText { .. }
+            | core::engine::party::Out::WatchRefused { .. }
+            | core::engine::party::Out::SignInRefused { .. },
+        ) => true,
+        root::Output::Party(_)
+        | root::Output::PartyNow(_)
+        | root::Output::Core(
+            core::Held::Store(_)
+            | core::Held::Hosting(_)
+            | core::Held::Assign { .. }
+            | core::Held::Grant { .. }
+            | core::Held::Inbound { .. }
+            | core::Held::Relay { .. }
+            | core::Held::Acknowledge { .. }
+            | core::Held::TaskTerminalAcknowledged { .. }
+            | core::Held::TaskPartKept { .. }
+            | core::Held::AcknowledgePart { .. }
+            | core::Held::PartBusy { .. }
+            | core::Held::TaskTurnKept { .. }
+            | core::Held::AcknowledgeTurn { .. }
+            | core::Held::Cancel { .. }
+            | core::Held::ReadUsage { .. }
+            | core::Held::ReadList { .. }
+            | core::Held::Sources { .. }
+            | core::Held::PauseWorker { .. }
+            | core::Held::CheckSource { .. }
+            | core::Held::SignOutSource { .. }
+            | core::Held::Refuse { .. }
+            | core::Held::TurnBusy { .. }
+            | core::Held::StopRun { .. }
+            | core::Held::Party(_)
+            | core::Held::Resume(_)
+            | core::Held::Application(_)
+            | core::Held::Connector(_, _),
+        )
+        | root::Output::Now(
+            core::Now::Host(_)
+            | core::Now::Party(_)
+            | core::Now::Hosting(_)
+            | core::Now::Application(_)
+            | core::Now::PartBusy { .. },
+        )
+        | root::Output::IncidentAssociationRefused { .. }
+        | root::Output::Account(_)
+        | root::Output::Commit { .. }
+        | root::Output::ConnectorLoad(_)
+        | root::Output::CoreLoad(_)
+        | root::Output::Store(_)
+        | root::Output::Observability(_)
+        | root::Output::Infrastructure(_)
+        | root::Output::Read { .. }
+        | root::Output::Host { .. }
+        | root::Output::ToChild(_)
+        | root::Output::EngineApplication(_)
+        | root::Output::ProjectMade { .. }
+        | root::Output::Assemble(_)
+        | root::Output::Stop => false,
+    }
+}
+
 impl Application for OpsApplication {
     type Domain = root::Domain;
     type Store = Store;
@@ -237,7 +312,7 @@ impl Application for OpsApplication {
         clock: Clock,
         event: &mut root::Event,
     ) -> Result<(), referee::Violation> {
-        if let root::Event::Core(core::Event::Act { act, carrying: None, .. }) = event
+        if let root::Event::Party(core::engine::party::In::Act { act, carrying: None, .. }) = event
             && let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = &act.by
         {
             let intent = people::PartyIntent { scope: act.scope, ops: act.ops.clone(), compound: act.compound };
@@ -246,13 +321,12 @@ impl Application for OpsApplication {
         if let root::Event::Application { sign_in, key, value, digest, .. } = event {
             peers.application_asks.push((*sign_in, *key, value.clone(), *digest));
         }
-        if let root::Event::Core(core::Event::Delivered { watcher }) = event {
+        if let root::Event::Party(core::engine::party::In::Delivered { watcher }) = event {
             peers.protocol.acknowledged(*watcher);
         }
         Ops::inbound(&mut peers.conformance, store, clock, event)?;
         Ok(())
     }
-    #[expect(clippy::too_many_lines, reason = "held root outputs retain their original exhaustive owner routes")]
     fn deliver(
         peers: &mut Peers,
         systems: &mut Systems,
@@ -301,6 +375,8 @@ impl Application for OpsApplication {
             | root::Output::ConnectorLoad(_)
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
+            | root::Output::Party(_)
+            | root::Output::PartyNow(_)
             | root::Output::Core(_)
             | root::Output::Now(_)
             | root::Output::Account(_)
@@ -322,76 +398,7 @@ impl Application for OpsApplication {
                 .push((clock.now.checked_add(1_000_000_000).expect("finite system response"), delivery));
             return Ok(Vec::new());
         }
-        let client_owned = match &delivery {
-            root::Output::Now(core::Now::Account(_)) => unreachable!("accounts use the accounts port"),
-            root::Output::Core(
-                core::Held::PeopleReply { .. }
-                | core::Held::Read { .. }
-                | core::Held::Delivery { .. }
-                | core::Held::WatchEnded { .. }
-                | core::Held::ApplicationWatchEnded { .. }
-                | core::Held::CarriedUnused { .. },
-            )
-            | root::Output::ApplicationDocument { .. }
-            | root::Output::ApplicationRead { .. }
-            | root::Output::Application { .. }
-            | root::Output::Now(
-                core::Now::RunText { .. } | core::Now::WatchRefused { .. } | core::Now::SignInRefused { .. },
-            ) => true,
-            root::Output::Core(
-                core::Held::ApplicationDelivery { .. }
-                | core::Held::Store(_)
-                | core::Held::PublicRead { .. }
-                | core::Held::PublicWait { .. }
-                | core::Held::Applied { .. }
-                | core::Held::Hosting(_)
-                | core::Held::Assign { .. }
-                | core::Held::Grant { .. }
-                | core::Held::Inbound { .. }
-                | core::Held::Relay { .. }
-                | core::Held::NeedArrived { .. }
-                | core::Held::Result { .. }
-                | core::Held::Acknowledge { .. }
-                | core::Held::TaskTerminalAcknowledged { .. }
-                | core::Held::TaskPartKept { .. }
-                | core::Held::AcknowledgePart { .. }
-                | core::Held::PartBusy { .. }
-                | core::Held::TaskTurnKept { .. }
-                | core::Held::AcknowledgeTurn { .. }
-                | core::Held::Application(_)
-                | core::Held::Cancel { .. }
-                | core::Held::ReadUsage { .. }
-                | core::Held::ReadList { .. }
-                | core::Held::Sources { .. }
-                | core::Held::PauseWorker { .. }
-                | core::Held::CheckSource { .. }
-                | core::Held::SignOutSource { .. }
-                | core::Held::SourceSignedOut { .. }
-                | core::Held::Refuse { .. }
-                | core::Held::TurnBusy { .. }
-                | core::Held::StopRun { .. }
-                | core::Held::Connector(_, _),
-            )
-            | root::Output::Now(
-                core::Now::Host(_) | core::Now::Hosting(_) | core::Now::Application(_) | core::Now::PartBusy { .. },
-            )
-            | root::Output::IncidentAssociationRefused { .. }
-            | root::Output::Account(_)
-            | root::Output::Commit { .. }
-            | root::Output::ConnectorLoad(_)
-            | root::Output::CoreLoad(_)
-            | root::Output::Store(_)
-            | root::Output::Observability(_)
-            | root::Output::Infrastructure(_)
-            | root::Output::Read { .. }
-            | root::Output::Host { .. }
-            | root::Output::Assemble(_)
-            | root::Output::ToChild(_)
-            | root::Output::EngineApplication(_)
-            | root::Output::ProjectMade { .. }
-            | root::Output::Stop => false,
-        };
-        if client_owned {
+        if client_owned(&delivery) {
             peers.packets.push(delivery);
             Ok(Vec::new())
         } else {

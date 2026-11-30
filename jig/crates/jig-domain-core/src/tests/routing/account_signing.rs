@@ -80,7 +80,9 @@ fn stepped(core: &mut Core, env: &Env<Limits>, event: Event) -> (Option<accounts
                 assert!(asked.replace(request).is_none(), "one ask: {asked:?}");
             }
             Request::Held(held) => {
-                let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = *held else {
+                let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                    *held
+                else {
                     panic!("only the party's outcome is held: {held:?}");
                 };
                 assert!(answered.replace(outcome).is_none(), "one outcome: {answered:?}");
@@ -235,7 +237,9 @@ fn a_value_is_in_no_committed_row() {
     let mut unused = 0_u32;
     while let Some(request) = duplicate.pop() {
         if let Request::Held(held) = request {
-            let Held::CarriedUnused { number } = *held else { panic!("only the duplicate LLM key value is unused") };
+            let Held::Party(crate::engine::party::Out::CarriedUnused { number }) = *held else {
+                panic!("only the duplicate LLM key value is unused")
+            };
             assert_eq!(number, (1_u64 << 63_u32) + 1);
             unused += 1;
         }
@@ -391,9 +395,18 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
             drop(watch_outputs(
                 &mut core,
                 &env.limits,
-                Event::Watch { watcher: WATCHER, sign_in: 10, subject: watched.clone(), window: window() },
+                Event::Party(crate::engine::party::In::Watch {
+                    watcher: WATCHER,
+                    sign_in: 10,
+                    subject: watched.clone(),
+                    window: window(),
+                }),
             ));
-            drop(watch_outputs(&mut core, &env.limits, Event::Delivered { watcher: WATCHER }));
+            drop(watch_outputs(
+                &mut core,
+                &env.limits,
+                Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
+            ));
             drop(finish_watch_outputs(&mut core, &env.limits));
             assert!(core.changed_views.is_empty());
             env.wall = Wall::from_nanos(2);

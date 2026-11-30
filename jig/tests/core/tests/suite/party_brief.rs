@@ -72,8 +72,9 @@ fn start(kept: &[Kept], charter_tools: jig_domain_tasks::Tools) -> (World, [u64;
     world.send(fixtures::sign_in(Token::new(support::SEED), 1, b"owner-b", &[], &[]));
     let (
         _,
-        root::Delivery::Core(core::Held::PeopleReply {
-            reply: people::Reply::SignedIn { sign_in: signed_q, .. }, ..
+        root::Delivery::Party(core::engine::party::Out::Reply {
+            reply: people::Reply::SignedIn { sign_in: signed_q, .. },
+            ..
         }),
     ) = world.client_peer.as_mut().expect("client peer").delivered.pop().expect("second sign in")
     else {

@@ -178,7 +178,7 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
     world.send(fixtures::sign_in(Token::new(900), 1, b"now-reader", b"reader", b"Reader"));
     let (
         _,
-        root::Delivery::Core(core::Held::PeopleReply {
+        root::Delivery::Party(core::engine::party::Out::Reply {
             reply: people::Reply::SignedIn { person, sign_in: member, .. },
             ..
         }),

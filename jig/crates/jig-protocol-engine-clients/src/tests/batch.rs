@@ -34,8 +34,13 @@ fn pump(world: &mut f::Exchange) {
     while world.component.up(&world.env, &mut world.out) {}
 }
 fn take_read(world: &mut f::Exchange) -> ReplyTo {
-    let Some(Request::Core(event)) = world.out.pop() else { panic!("read request") };
-    let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = *event else { panic!("read") };
+    let Some(Request::Party(event)) = world.out.pop() else { panic!("read request") };
+    let jig_domain_core_vocabulary::engine::party::In::Read {
+        reader: core::reads::Reader::Party { reply, .. }, ..
+    } = *event
+    else {
+        panic!("read")
+    };
     reply
 }
 fn part(world: &mut f::Exchange, owner: Token, member: u16) -> Option<Box<[u8]>> {
@@ -158,8 +163,8 @@ fn a_batch_without_exchange_room_refuses_reads_and_openings_but_takes_closings()
             world.env.limits.exchanges_per_client = 1;
         }
         let owner = send(&mut world, &[w::Member::Read(read()), opening(stream, 2), closing(stream, 1)]);
-        let Some(Request::Core(event)) = world.out.pop() else { panic!("unwatch admitted despite exchange pressure") };
-        let core::Event::Unwatch { watcher: got } = *event else { panic!("unwatch") };
+        let Some(Request::Party(event)) = world.out.pop() else { panic!("unwatch admitted despite exchange pressure") };
+        let jig_domain_core_vocabulary::engine::party::In::Unwatch { watcher: got } = *event else { panic!("unwatch") };
         assert_eq!(got, watcher);
         assert_eq!(read_answer(part(&mut world, owner, 0)), f::read_none(w::ReadNone::Busy));
         assert_eq!(open_answer(part(&mut world, owner, 1)), busy_open());
@@ -337,8 +342,10 @@ fn a_stream_replaces_only_a_live_stream_of_its_sign_in_before_admission() {
                 Some(crate::Ended::Stopping)
             );
             assert!(world.component.streams.contains_key(&owner), "replacement admitted at the stream bound");
-            let Some(Request::Core(event)) = world.out.pop() else { panic!("replacement unwatch") };
-            let core::Event::Unwatch { watcher: got } = *event else { panic!("unwatch") };
+            let Some(Request::Party(event)) = world.out.pop() else { panic!("replacement unwatch") };
+            let jig_domain_core_vocabulary::engine::party::In::Unwatch { watcher: got } = *event else {
+                panic!("unwatch")
+            };
             assert_eq!(got, watcher);
         } else {
             assert!(world.component.streams.contains_key(&old_owner));

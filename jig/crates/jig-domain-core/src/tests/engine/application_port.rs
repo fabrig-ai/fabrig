@@ -1,8 +1,8 @@
 //! Outputs to the application keep the mark of the decision that produced them.
 
 use super::{Engine, In, Out, SEED, application, config, engine, environment, fixtures, fresh_engine};
-use crate::engine::Peer;
-use crate::{Event, Limits, ProjectCharters, ProjectChartersFault, Record, Write};
+use crate::engine::{Peer, party};
+use crate::{Limits, ProjectCharters, ProjectChartersFault, Record, Write};
 use jig_domain_contract::{
     Connector,
     ops::{Act, Actor, Op},
@@ -42,8 +42,8 @@ fn project_creation_and_period_keep_distinct_decisions() {
     let mut engine = Engine::new(cfg, &declarations, &env.limits).expect("configured application");
     fixtures::open_core(engine.core_mut(), &env);
     let mut signed_in = Queue::uncapped();
-    let sign_in = Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(REPLY), identity: owner };
-    engine::step(&mut engine, &env, In::Core(sign_in), &mut signed_in);
+    let sign_in = party::In::SignIn { until: None, held: None, reply_to: ReplyTo::new(REPLY), identity: owner };
+    engine::step(&mut engine, &env, In::Party(sign_in), &mut signed_in);
     let act = Act::one(
         Actor::Deployment { connector: SOURCE, key: [17; 16], reply: Some(ReplyTo::new(REPLY)) },
         ApplicationScope::Deployment,

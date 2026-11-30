@@ -161,7 +161,11 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
             while let Some(request) = out.pop() {
                 match request {
                     Request::Held(held) => {
-                        if let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = *held {
+                        if let Held::Party(crate::engine::party::Out::Reply {
+                            reply: people::Reply::Outcome(outcome),
+                            ..
+                        }) = *held
+                        {
                             assert_eq!(outcome, expected);
                             answered += 1;
                         }

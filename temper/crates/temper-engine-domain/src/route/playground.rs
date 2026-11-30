@@ -116,11 +116,11 @@ fn act(
     let sign_in = context.sign_in;
     let key = key(context.key, purpose);
     let reply_to = reply_to(domain, phase);
-    domain.work.push(Work::Core(core::Event::Act {
+    domain.work.push(Work::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(Act::one(Actor::Party { reply: reply_to, sign_in, key }, scope, op)),
         carrying,
         models: Box::new([]),
-    }));
+    })));
 }
 fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     progress(domain, env, decision);

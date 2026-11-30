@@ -238,13 +238,13 @@ fn joint_scheduler_resamples_the_effect_wall_after_correction_and_consumes_the_r
 }
 
 fn read(world: &mut World, number: u64, value: core::reads::Read) {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(number)),
             sign_in: world.sign_in.expect("signed in"),
         },
         read: value,
-    }));
+    })));
 }
 fn check_source_documents(world: &World, reset: Wall) {
     let documents: Vec<_> = world
@@ -254,8 +254,10 @@ fn check_source_documents(world: &World, reset: Wall) {
         .delivered
         .iter()
         .filter_map(|(_, delivery)| {
-            let root::Delivery::Core(core::Held::Read { answer: core::reads::Answer::Document(document), .. }) =
-                delivery
+            let root::Delivery::Party(core::engine::party::Out::Read {
+                answer: core::reads::Answer::Document(document),
+                ..
+            }) = delivery
             else {
                 return None;
             };

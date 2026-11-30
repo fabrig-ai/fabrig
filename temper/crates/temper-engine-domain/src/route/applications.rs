@@ -96,7 +96,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     }
     domain.application_carried = carried;
     domain.application = Some((owner, request));
-    domain.work.push(Work::Core(core::Event::Act {
+    domain.work.push(Work::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
             scope,
@@ -104,7 +104,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         )),
         carrying: Some(core::Carrying::Application { owner, carried }),
         models: Box::new([]),
-    }));
+    })));
 }
 
 #[expect(

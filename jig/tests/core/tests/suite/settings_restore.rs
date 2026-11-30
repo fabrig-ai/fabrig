@@ -218,7 +218,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
     // Both requests enter the world's queue before its store can answer the first load.
     let edit = template_edit(&world, 9);
     world.send_all(vec![
-        root::Event::Core(core::Event::Act {
+        root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(41)),
@@ -230,7 +230,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
             )),
             carrying: None,
             models: Box::new([]),
-        }),
+        })),
         root::Event::Core({
             let change =
                 Box::new(settings::Change { against: 2, items: Box::new([edit]), running: settings::Running::Stays });
@@ -254,7 +254,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
         }),
     ]);
     let replies = &world.client_peer.as_ref().expect("client").delivered;
-    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Stale { newest: 3 }) })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
+    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Party(core::engine::party::Out::Reply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Stale { newest: 3 }) })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
     assert_eq!(world.domain.settings().newest(), 3);
     assert!(inventory(&mut world, owner).pending.is_empty());
     world.close();

@@ -39,7 +39,7 @@ pub(in crate::tests) fn party(items: Box<[s::Item]>, propose: bool, against: u32
     let event = if propose {
         {
             let change = Box::new(s::Proposed { against, items, reason: b"room for work".as_slice().into() });
-            core::Event::Act {
+            core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(REPLY),
@@ -63,7 +63,7 @@ pub(in crate::tests) fn party(items: Box<[s::Item]>, propose: bool, against: u32
     } else {
         {
             let change = Box::new(s::Change { against, items, running: s::Running::Stays });
-            core::Event::Act {
+            core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(REPLY),

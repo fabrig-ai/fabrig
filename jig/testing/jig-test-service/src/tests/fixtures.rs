@@ -212,7 +212,7 @@ impl Driven {
         assert!(engine(&mut driven.service).domain.ready(), "restart completed before sign-in");
         driven.application(application::In::Period { project: 1, period: 1, budget: 100, next: None });
         driven.commit_all();
-        driven.party(core::Event::SignIn {
+        driven.party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(10)),
@@ -229,8 +229,11 @@ impl Driven {
         driven.released = 0;
         driven
     }
-    pub fn party(&mut self, event: core::Event) {
-        engine(&mut self.service).party_in(event);
+    pub fn party(&mut self, event: core::engine::party::In) {
+        engine(&mut self.service)
+            .scripted_inputs()
+            .push(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Party(event)));
+
         self.turn(false);
     }
     pub fn application(&mut self, input: application::In) {
@@ -252,14 +255,16 @@ impl Driven {
         for _ in 0..engine.parties_out().len() {
             let output = engine.parties_out().pop().expect("party output");
             match output {
-                PartyOutput::Held(jig_test_domain::Delivery::Core(core::Held::PeopleReply { reply, .. })) => {
+                PartyOutput::Held(jig_test_domain::Delivery::Party(core::engine::party::Out::Reply {
+                    reply, ..
+                })) => {
                     if let people::Reply::SignedIn { sign_in, .. } = reply {
                         self.sign_in = Token::new(sign_in);
                     }
                     self.reply = Some(reply);
                 }
                 PartyOutput::Busy(event) => self.busy.push(event),
-                PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Assemble(_) => {}
+                PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
             }
             self.released = self.released.checked_add(1).expect("released count");
         }
@@ -308,7 +313,7 @@ impl Driven {
         self.service.end()
     }
     pub fn chat(&mut self, number: u64, words: &[u8]) {
-        self.party(core::Event::Act {
+        self.party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = chat(1, words);
                 jig_domain_contract::ops::Act {

@@ -18,7 +18,10 @@ fn read(kind: u16, task: Option<u64>) -> PublicRead {
 }
 
 fn terminal(reply: u64, answer: PublicAnswer) -> Request {
-    Request::Held(Box::new(Held::PublicRead { reply: ReplyTo::new(Token::new(reply)), answer }))
+    Request::Held(Box::new(Held::Party(crate::engine::party::Out::PublicRead {
+        reply: ReplyTo::new(Token::new(reply)),
+        answer,
+    })))
 }
 
 // Requests contain linear reply handles, so compare their complete Debug records.
@@ -32,15 +35,24 @@ fn outputs(mut out: Queue<Request>, expected: &[Request]) {
 
 fn start(core: &mut Core, limits: &Limits, reply: u64, read: PublicRead) -> Queue<Request> {
     core.start_input();
-    crate::step(core, &environment(limits), Event::PublicRead { reply: ReplyTo::new(Token::new(reply)), read })
+    crate::step(
+        core,
+        &environment(limits),
+        Event::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(reply)), read }),
+    )
 }
 
 fn wait(mut out: Queue<Request>) -> Token {
     let before = format!("{out:?}");
     let Some(Request::Held(held)) = out.pop() else { panic!("one durability callback: {before}") };
-    let Held::PublicWait { read } = *held else { panic!("durability callback: {before}") };
+    let Held::Resume(resume) = *held else { panic!("durability callback: {before}") };
     assert!(out.is_empty(), "only the callback: {before}");
-    read
+    resume.0
+}
+
+fn resume(core: &mut Core, env: &Env<Limits>, token: Token) -> Queue<Request> {
+    let Some(read) = core.public_resumes.take(crate::engine::Resume(token)) else { return Queue::uncapped() };
+    crate::step(core, env, Event::PublicResume { read })
 }
 
 fn asking(mut out: Queue<Request>, read: PublicRead, public: &[u64]) -> Token {
@@ -84,7 +96,7 @@ fn answered(
         contract::Up::Parts(contract::parts::Up::Public { reply: ReplyTo::new(token), answer }),
     );
     let durable = wait(out);
-    assert_eq!(durable, token, "the same pending read waits for durability");
+    assert_ne!(durable, token, "the journal and the connector use different addresses");
     outputs(
         crate::tests::connector_step(
             core,
@@ -100,9 +112,9 @@ fn answered(
 fn finish(core: &mut Core, limits: &Limits, token: Token, reply: u64, answer: PublicAnswer, at: Time) {
     let mut env = environment(limits);
     env.now = at;
-    outputs(crate::step(core, &env, Event::PublicDurable { read: token }), &[terminal(reply, answer)]);
+    outputs(resume(core, &env, token), &[terminal(reply, answer)]);
     outputs(crate::finish_decision(core, &env), &[]);
-    outputs(crate::step(core, &env, Event::PublicDurable { read: token }), &[]);
+    outputs(resume(core, &env, token), &[]);
     outputs(
         crate::tests::connector_step(
             core,
@@ -324,7 +336,7 @@ fn an_application_answer_naming_a_task_not_handed_is_unknown() {
             Some(PublicApplication { tasks: Box::new([task]), record: Box::new([]) }),
         );
         finish_changes(&mut core, &limits);
-        let token = wait(crate::step(&mut core, &environment(&limits), Event::PublicDurable { read: token }));
+        let token = wait(resume(&mut core, &environment(&limits), token));
         finish(&mut core, &limits, token, 89, PublicAnswer::Unknown, Time::ZERO);
     }
 }
@@ -359,7 +371,7 @@ fn decided_is_the_completing_steps_time() {
         }),
         Wall::from_nanos(20_000_000_000),
     );
-    let token = wait(crate::step(&mut core, &environment(&limits), Event::PublicDurable { read: token }));
+    let token = wait(resume(&mut core, &environment(&limits), token));
     let current = PublicLine {
         title: Text { bytes: Box::from(b"Current title".as_slice()), cut: false },
         changed: 20,
@@ -387,7 +399,9 @@ fn a_public_read_commits_and_marks_nothing() {
     });
     finish(&mut core, &limits, token, 92, document(board, Time::ZERO), Time::ZERO);
     assert_eq!(core.public_reads.len(), 0);
-    // The slab's generation may advance; every durable child is unchanged.
+    assert!(core.public_resumes.is_empty(), "no continuation outlives the read");
+    // Volatile addresses may advance; every durable child is unchanged.
     core.public_reads = skein_lib::Slab::with_capacity(limits.load_slots);
+    core.public_resumes = crate::public::reads::Resumes::new(limits.load_slots);
     assert_eq!(format!("{core:?}"), before);
 }

@@ -86,8 +86,9 @@ impl Walking {
             }
 
             root::Delivery::Store(load) => world.store.ask(jig_test_store::StoreOut::Engine(load)),
-            root::Delivery::Core(core::Held::PeopleReply {
-                reply: people::Reply::SignedIn { sign_in, .. }, ..
+            root::Delivery::Party(core::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in, .. },
+                ..
             }) => {
                 self.sign_in = Some(sign_in);
                 let intent = jig_test_profile::fixtures::create_chat(&world.creating, 1, 0, b"hello".as_slice().into());
@@ -112,7 +113,7 @@ impl Walking {
                     jig_domain_contract::requests::ApplicationScope::Project(project),
                     jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
                 );
-                world.events.push_back(root::Event::Core(core::Event::Act {
+                world.events.push_back(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
                     act: Box::new({
                         let intent = ask;
                         jig_domain_contract::ops::Act {
@@ -128,9 +129,9 @@ impl Walking {
                     }),
                     carrying: None,
                     models: Box::new([]),
-                }));
+                })));
             }
-            root::Delivery::Core(core::Held::PeopleReply {
+            root::Delivery::Party(core::engine::party::Out::Reply {
                 reply: people::Reply::Outcome(people::Outcome::Created { first: task, .. }),
                 ..
             }) => {
@@ -277,7 +278,7 @@ impl Walking {
                 });
             }
             root::Delivery::Link { down: jig_domain_link::LinkDown::Acknowledge { .. }, .. } => self.answer_acks += 1,
-            root::Delivery::Core(core::Held::Result { task, words, .. }) => {
+            root::Delivery::Party(core::engine::party::Out::Result { task, words, .. }) => {
                 assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
                 assert_eq!(words.as_ref(), b"done");
                 self.results += 1;
@@ -285,13 +286,13 @@ impl Walking {
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Link { down: jig_domain_link::LinkDown::Grant { .. }, .. }
-            | root::Delivery::Core(
+            | root::Delivery::Party(
                 // The application's use of need arrivals is its own.
-                core::Held::NeedArrived { .. }
-                | core::Held::Delivery { .. }
-                | core::Held::WatchEnded { .. }
-                | core::Held::Grant { .. },
-            ) => {}
+                core::engine::party::Out::NeedArrived { .. }
+                | core::engine::party::Out::Delivery { .. }
+                | core::engine::party::Out::WatchEnded { .. },
+            )
+            | root::Delivery::Core(core::Held::Grant { .. }) => {}
             other @ (root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
@@ -300,6 +301,7 @@ impl Walking {
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Party(_)
             | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::Connector(..)

@@ -2,8 +2,7 @@
 use crate::{End, PartyOutput, route, stop, system::System};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Admit};
-use jig_domain_core::engine::{In, application};
+use jig_domain_core::engine::{self, Admit, In, application};
 use jig_test_domain as root;
 use skein_lib::{Duration, Env, Queue, Time, Wall};
 
@@ -21,7 +20,7 @@ pub struct Engine {
     aborted: Option<()>,
     pub(crate) env: Env<root::Limits>,
     pub(crate) store: crate::store::Store,
-    pub(crate) parties: Queue<root::Event>,
+    pub(crate) scripted_inputs: Queue<root::Event>,
     workspace_plans: Queue<root::Event>,
     pub(crate) outputs: Queue<PartyOutput>,
     pub(crate) events: Queue<root::Event>,
@@ -71,7 +70,7 @@ impl Engine {
             aborted: None,
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
             store,
-            parties: Queue::uncapped(),
+            scripted_inputs: Queue::uncapped(),
             workspace_plans: Queue::uncapped(),
             outputs: Queue::uncapped(),
             events,
@@ -87,13 +86,15 @@ impl Engine {
             root_steps: 0,
         }
     }
-    /// Offer a party fixture input to the ready engine.
-    pub fn party_in(&mut self, event: core::Event) {
-        self.parties.push(root::Event::Core(event));
+    pub const fn scripted_inputs(&mut self) -> &mut Queue<root::Event> {
+        &mut self.scripted_inputs
+    }
+    pub fn script_core(&mut self, event: core::Event) {
+        self.scripted_inputs.push(root::Event::Core(event));
     }
     /// Offer an application input to the ready engine on the same admission lane.
     pub fn application_in(&mut self, input: application::In) {
-        self.parties.push(root::Event::Engine(In::Application(input)));
+        self.scripted_inputs.push(root::Event::Engine(In::Application(input)));
     }
     /// Announce an account event from the world at the component entrance.
     pub fn account(&mut self, event: jig_domain_accounts::Event) {
@@ -149,15 +150,15 @@ impl Engine {
         if !self.domain.ready() {
             return Some(event);
         }
-        let root::Event::Core(event) = event else { return Some(event) };
+        let root::Event::Engine(In::Party(event)) = event else { return Some(event) };
         match self.charter_room.settings(self.domain.settings(), event) {
-            Ok(event) => Some(root::Event::Core(event)),
+            Ok(event) => Some(root::Event::Engine(In::Party(event))),
             Err((to, at, setting, failure)) => {
                 let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
                 let reply = jig_domain_people::Reply::Refused(why);
                 route::request(
                     self,
-                    root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { to, reply })),
+                    root::Request::Deliver(root::Delivery::Party(engine::party::Out::Reply { to, reply })),
                 );
                 None
             }
@@ -248,7 +249,7 @@ impl Engine {
             || !self.store.routed.is_empty()
             || self.begin
             || (!self.first_periods.is_empty() && self.domain.ready() && !self.blocked)
-            || (self.domain.ready() && (!self.parties.is_empty() || !self.workspace_plans.is_empty()))
+            || (self.domain.ready() && (!self.scripted_inputs.is_empty() || !self.workspace_plans.is_empty()))
             || (self.domain.ready()
                 && self.drain.is_none()
                 && match &self.clients {
@@ -387,7 +388,7 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         let event = engine.events.pop().expect("pending runtime input");
         engine.step(event);
     } else if engine.domain.ready()
-        && let Some(event) = engine.parties.pop()
+        && let Some(event) = engine.scripted_inputs.pop()
     {
         engine.root_steps = engine.root_steps.wrapping_add(1);
         if let Some(event) = engine.checked_settings(event)

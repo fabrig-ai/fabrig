@@ -3,7 +3,7 @@ use temper_client_domain::Event;
 
 /// Route the component's core request through Temper's party boundary.
 #[must_use]
-pub fn party(event: jig_domain_core::Event) -> temper_engine_domain::Event {
+pub fn party(event: jig_domain_core::engine::party::In) -> temper_engine_domain::Event {
     temper_engine_domain::Event::Party(
         temper_engine_service_vocabulary::clients::translation::to_root(event).expect("client component party input"),
     )

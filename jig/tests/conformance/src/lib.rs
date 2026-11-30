@@ -537,6 +537,7 @@ impl Application for Testing {
                 root::Request::Workers(_)
                 | root::Request::StoreCatalogue { .. }
                 | root::Request::ClientsCatalogue { .. }
+                | root::Request::Party(_)
                 | root::Request::ApplicationNow(_) => continue,
                 root::Request::Commit { number, mut writes } => {
                     let mut rows = Vec::new();
@@ -577,7 +578,14 @@ impl Application for Testing {
         if !matches!(
             event,
             root::Event::StartBegin { .. }
-                | root::Event::Engine(_)
+                | root::Event::Engine(
+                    core::engine::In::Core(_)
+                        | core::engine::In::Store(_)
+                        | core::engine::In::Connector(..)
+                        | core::engine::In::Host(..)
+                        | core::engine::In::Hosting(_)
+                        | core::engine::In::Resume(_)
+                )
                 | root::Event::ConnectorPage { .. }
                 | root::Event::Store(
                     engine_store::In::Loaded {
@@ -675,7 +683,7 @@ impl Application for Testing {
                 peers.acts.push(outcome);
                 Vec::new()
             }
-            root::Delivery::Core(core::Held::PeopleReply { to, reply }) => {
+            root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) => {
                 peers.answers += 1;
                 peers.peers.reply(to, &reply);
                 Vec::new()
@@ -731,6 +739,7 @@ impl Application for Testing {
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Party(_)
             | root::Delivery::Assemble(_)
             | root::Delivery::EngineApplication(_)
             | root::Delivery::AssignedJob { .. }

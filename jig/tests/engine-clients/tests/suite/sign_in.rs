@@ -59,7 +59,7 @@ fn a_given_local_secret_signs_in_as_the_first_local_link_and_no_local_link_is_sa
     peer.advance_time(Duration::from_nanos(1));
     let exchange = peer.post_link(&local);
     assert_eq!(decoded(&peer, exchange), w::SignInAnswer::LinkExpired);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.local_link_count(), 2, "the expired local link is replaced");
 }
 #[test]
@@ -90,7 +90,7 @@ fn a_given_secret_expires_a_span_from_its_taking() {
     peer.advance_time(Duration::from_nanos(1));
     let exchange = peer.post_link(&link);
     assert_eq!(decoded(&peer, exchange), w::SignInAnswer::LinkExpired);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.link_count(), 1);
     assert!(peer.printed_link() != link, "expired link replaced");
     let replacement = peer.printed_link();
@@ -146,7 +146,7 @@ fn a_given_secret_without_the_printed_link_is_no_link() {
     let local = fixtures::printed(settings.local_secret.as_ref().expect("given local link"));
     let exchange = peer.post_link(&local);
     assert_eq!(decoded(&peer, exchange), w::SignInAnswer::Refused);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.link_count(), 0);
     assert_eq!(peer.local_link_count(), 0);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: fixtures::limits() };
@@ -189,7 +189,9 @@ fn a_link_answered_not_ready_is_not_spent() {
     let mut peer = peer();
     let link = peer.printed_link();
     let exchange = peer.post_link(&link);
-    let Some(jig_domain_core::Event::SignIn { reply_to, .. }) = peer.take_core() else { panic!("sign-in") };
+    let Some(jig_domain_core::engine::party::In::SignIn { reply_to, .. }) = peer.take_party() else {
+        panic!("sign-in")
+    };
     peer.answer_request(reply_to, jig_domain_people::Reply::Again(jig_domain_people::Again::NotReady));
     assert_eq!(peer.answered(exchange), Some(b"\x02".as_slice()), "not_ready wire record");
     let answer = complete_sign_in(&mut peer);
@@ -276,7 +278,7 @@ fn assert_mint_refused(identity: jig_domain_people::Identity, why: MintRefusal) 
     let mut peer = peer();
     let exchange = peer.mint(identity);
     assert_eq!(peer.mint_refusal(exchange), Some(why));
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.digest_kept(), None);
 }
 #[test]
@@ -298,7 +300,9 @@ fn a_mint_with_a_name_past_its_bound_is_refused_as_bound() {
 fn a_mint_the_people_child_answers_busy_is_refused_busy() {
     let mut peer = peer();
     let exchange = peer.mint(fixtures::application_person());
-    let Some(jig_domain_core::Event::SignIn { reply_to, .. }) = peer.take_core() else { panic!("sign-in") };
+    let Some(jig_domain_core::engine::party::In::SignIn { reply_to, .. }) = peer.take_party() else {
+        panic!("sign-in")
+    };
     peer.event(Event::Reply { to: reply_to, reply: jig_domain_people::Reply::Again(jig_domain_people::Again::Busy) });
     assert_eq!(peer.mint_refusal(exchange), Some(MintRefusal::Busy));
     assert_eq!(peer.digest_kept(), None);
@@ -328,7 +332,8 @@ fn a_live_credential_keeps_the_sign_in_without_minting_and_spends_the_link() {
     let count = peer.link_signed_in_count();
     assert_eq!(count, 1);
     let exchange = peer.post(b"/jig/v1/sign-in/link", peer.link_body(&link), Some(&bearer));
-    let Some(jig_domain_core::Event::SignIn { until: None, reply_to, identity, held }) = peer.take_core() else {
+    let Some(jig_domain_core::engine::party::In::SignIn { until: None, reply_to, identity, held }) = peer.take_party()
+    else {
         panic!("sign-in")
     };
     assert_eq!(held, Some(fixtures::FIRST_SIGN_IN));
@@ -359,7 +364,9 @@ fn a_held_credential_answered_with_another_sign_in_draws_a_token() {
     let bearer = fixtures::signed_in(&mut peer);
     let link = fresh_link(&mut peer);
     let exchange = peer.post(b"/jig/v1/sign-in/link", peer.link_body(&link), Some(&bearer));
-    let Some(jig_domain_core::Event::SignIn { reply_to, held, .. }) = peer.take_core() else { panic!("sign-in") };
+    let Some(jig_domain_core::engine::party::In::SignIn { reply_to, held, .. }) = peer.take_party() else {
+        panic!("sign-in")
+    };
     assert_eq!(held, Some(fixtures::FIRST_SIGN_IN));
     peer.answer_request(
         reply_to,
@@ -410,7 +417,7 @@ fn a_links_unaccepted_credential_always_signs_in_afresh() {
             if case == "none" { None } else { Some(&bearer) },
         );
         if case == "ended while checking" {
-            assert!(peer.take_core().is_none(), "Get is pending");
+            assert!(peer.take_party().is_none(), "Get is pending");
             peer.event(Event::SignInEnded { sign_in: fixtures::FIRST_SIGN_IN });
             peer.answer_get(); // Even the stale, accepted Get cannot resurrect the ended sign-in.
         }
@@ -435,13 +442,13 @@ fn a_links_pending_credential_check_survives_stop_and_drain_as_an_admitted_sign_
         let link = fresh_link(&mut peer);
         peer.hold_gets();
         let exchange = peer.post(b"/jig/v1/sign-in/link", peer.link_body(&link), Some(&bearer));
-        assert!(peer.take_core().is_none());
+        assert!(peer.take_party().is_none());
         peer.event(if drain { Event::Close } else { Event::Stop });
         assert_eq!(peer.answered(exchange), None);
         assert_eq!(peer.closed(), 0);
         peer.answer_get();
-        let Some(jig_domain_core::Event::SignIn { reply_to, held: Some(fixtures::FIRST_SIGN_IN), .. }) =
-            peer.take_core()
+        let Some(jig_domain_core::engine::party::In::SignIn { reply_to, held: Some(fixtures::FIRST_SIGN_IN), .. }) =
+            peer.take_party()
         else {
             panic!("admitted sign-in completes after stop");
         };
@@ -467,9 +474,9 @@ fn aborting_a_links_pending_credential_check_releases_no_sign_in_or_token() {
     let link = fresh_link(&mut peer);
     peer.hold_gets();
     let exchange = peer.post(b"/jig/v1/sign-in/link", peer.link_body(&link), Some(&bearer));
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     peer.event(Event::Abort);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.answered(exchange), None);
     assert_eq!(peer.digest_kept(), None);
     assert_eq!(peer.closed(), 1);
@@ -486,8 +493,8 @@ fn a_lost_links_credential_check_spends_the_link_like_a_lost_core_answer() {
         let exchange = peer.post(b"/jig/v1/sign-in/link", peer.link_body(&link), Some(&bearer));
         peer.cut_exchange(exchange);
         peer.answer_get();
-        let Some(jig_domain_core::Event::SignIn { reply_to, held: Some(fixtures::FIRST_SIGN_IN), .. }) =
-            peer.take_core()
+        let Some(jig_domain_core::engine::party::In::SignIn { reply_to, held: Some(fixtures::FIRST_SIGN_IN), .. }) =
+            peer.take_party()
         else {
             panic!("the admitted lost exchange still spends its link");
         };
@@ -515,7 +522,9 @@ fn retry_answers() -> [jig_domain_people::Reply; 3] {
     ]
 }
 fn pending_reply(peer: &mut Peer) -> skein_lib::ReplyTo {
-    let Some(jig_domain_core::Event::SignIn { reply_to, .. }) = peer.take_core() else { panic!("sign-in") };
+    let Some(jig_domain_core::engine::party::In::SignIn { reply_to, .. }) = peer.take_party() else {
+        panic!("sign-in")
+    };
     reply_to
 }
 fn decoded(peer: &Peer, exchange: skein_lib::Token) -> w::SignInAnswer {
@@ -585,7 +594,7 @@ fn a_returned_link_past_its_original_expiry_is_expired_and_replaced() {
         let exchange = peer.post_link(&link);
         assert_eq!(decoded(&peer, exchange), w::SignInAnswer::LinkExpired);
         assert_ne!(peer.printed_link(), link);
-        assert!(peer.take_core().is_none());
+        assert!(peer.take_party().is_none());
     }
 }
 
@@ -606,7 +615,7 @@ fn a_reserved_link_answers_its_secret_busy_and_another_unknown_without_drawing()
         let wrong = peer.post(b"/jig/v1/sign-in/link", bytes.finish(), None);
         assert_eq!(decoded(&peer, wrong), w::SignInAnswer::LinkUnknown);
         assert!(if local { peer.local_link() == link } else { peer.printed_link() == link }, "reserved link unchanged");
-        assert!(peer.take_core().is_none());
+        assert!(peer.take_party().is_none());
         peer.answer_request(to, jig_domain_people::Reply::Again(jig_domain_people::Again::Busy));
         assert_eq!(decoded(&peer, original), w::SignInAnswer::Busy);
         let exchange = peer.post_link(&link);
@@ -696,7 +705,7 @@ fn a_services_sign_in_is_busy_for_busy_or_full() {
 
 #[test]
 fn only_the_replacement_service_credential_signs_in_after_reissue() {
-    use jig_domain_core::Event as CoreEvent;
+    use jig_domain_core::engine::party::In as PartyIn;
     use jig_domain_people as p;
     use jig_protocol_engine_clients::SecretOwner;
     const SERVICE: u64 = 9;
@@ -717,7 +726,7 @@ fn only_the_replacement_service_credential_signs_in_after_reissue() {
         value: None,
     };
     let socket = peer.post(b"/jig/v1/request", keyed.encode(&limits).expect("keyed ask"), Some(&owner_bearer));
-    let Some(CoreEvent::Act { act, carrying: None, .. }) = peer.take_core() else { panic!("reissue ask") };
+    let Some(PartyIn::Act { act, carrying: None, .. }) = peer.take_party() else { panic!("reissue ask") };
     let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("reissue ask") };
     peer.answer_request(reply_to, p::Reply::Outcome(p::Outcome::ServiceReissued { party: SERVICE }));
     peer.answer_service_kept(SERVICE);
@@ -738,9 +747,9 @@ fn only_the_replacement_service_credential_signs_in_after_reissue() {
 
     let old = peer.post(b"/jig/v1/sign-in/deployment", Box::new([0]), Some(&bearer(&old_token)));
     assert_eq!(decoded(&peer, old), w::SignInAnswer::Refused);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     peer.post(b"/jig/v1/sign-in/deployment", Box::new([0]), Some(&bearer(result.credential.expose())));
-    let Some(CoreEvent::SignIn { identity, held: None, .. }) = peer.take_core() else { panic!("service sign-in") };
+    let Some(PartyIn::SignIn { identity, held: None, .. }) = peer.take_party() else { panic!("service sign-in") };
     assert_eq!(identity.key.subject.as_ref(), SERVICE.to_be_bytes());
 }
 
@@ -787,7 +796,7 @@ fn a_link_that_cannot_sign_in_answers_why() {
         assert_eq!(decoded(&peer, exchange), expected, "{label}");
         assert_eq!(peer.link_count(), count, "{label}: no replacement of a live or reserved link");
         assert_eq!(peer.printed_link(), live, "{label}");
-        assert!(peer.take_core().is_none(), "{label}");
+        assert!(peer.take_party().is_none(), "{label}");
         if let Some(to) = reservation {
             peer.answer_request(to, jig_domain_people::Reply::Again(jig_domain_people::Again::Busy));
         }

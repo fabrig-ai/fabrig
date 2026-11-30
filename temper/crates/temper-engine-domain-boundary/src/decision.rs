@@ -270,9 +270,6 @@ pub enum Delivery {
         answer: jig_domain_core::PublicAnswer,
         admitted: bool,
     },
-    PublicWait {
-        read: Token,
-    },
 }
 
 /// Journal to its root caller: at most one value per entry point; the caller
@@ -625,7 +622,6 @@ impl Decision {
             | Delivery::Read { .. }
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
-            | Delivery::PublicWait { .. }
             | Delivery::Document { .. }
             | Delivery::WatchEnded { .. }
             | Delivery::Restarting { .. }

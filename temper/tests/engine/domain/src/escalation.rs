@@ -978,7 +978,6 @@ impl World {
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Hosting(_)
             | Delivery::Load { .. } => panic!("internal root callback leaked to world"),
             Delivery::Host(_) => panic!("escalation world sent no calls"),

@@ -5,24 +5,15 @@ use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
+use jig_domain_core::engine::party;
 use jig_domain_tasks as tasks;
 
-pub(crate) fn now(domain: &mut Domain, now: core::Now) {
+pub(crate) fn now(now: core::Now) {
     match now {
         core::Now::Hosting(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
             unreachable!("host continuations belong to the engine")
         }
-        core::Now::SignInRefused { to } => {
-            let _sent = super::now(domain, Request::Party(crate::PartyRequest::SignInRefused { to }));
-        }
-        core::Now::WatchRefused { watcher, why } => {
-            let _sent = super::now(domain, Request::Party(crate::PartyRequest::WatchRefused { watcher, why }));
-        }
-        core::Now::RunText { watcher, turn, from, to, text, cut, call, writing } => {
-            let request =
-                Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
-            let _sent = super::now(domain, request);
-        }
+        core::Now::Party(_) => unreachable!("party outputs cross the engine port"),
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
         core::Now::Application(_) => unreachable!("application reports cross the engine port"),
     }
@@ -147,5 +138,33 @@ pub(super) fn resume_workspaces(domain: &mut Domain, env: &Env<Limits>) {
     for task in &ready {
         let context = domain.waiting_workspaces.remove(task).expect("collected preparation wait");
         plan_brief(domain, env, context);
+    }
+}
+
+pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
+    match output {
+        party::Out::SignInRefused { to } => {
+            let _sent = super::now(domain, Request::Party(crate::PartyRequest::SignInRefused { to }));
+        }
+        party::Out::WatchRefused { watcher, why } => {
+            let _sent = super::now(domain, Request::Party(crate::PartyRequest::WatchRefused { watcher, why }));
+        }
+        party::Out::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+            let request =
+                Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
+            let _sent = super::now(domain, request);
+        }
+        party::Out::Reply { .. }
+        | party::Out::Read { .. }
+        | party::Out::Delivery { .. }
+        | party::Out::WatchEnded { .. }
+        | party::Out::Result { .. }
+        | party::Out::NeedArrived { .. }
+        | party::Out::CarriedUnused { .. }
+        | party::Out::SourceSignedOut { .. }
+        | party::Out::PublicRead { .. }
+        | party::Out::ApplicationDelivery { .. }
+        | party::Out::ApplicationWatchEnded { .. }
+        | party::Out::Applied { .. } => unreachable!("held party output must not be immediate"),
     }
 }

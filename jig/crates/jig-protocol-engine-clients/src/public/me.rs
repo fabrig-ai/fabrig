@@ -98,7 +98,9 @@ impl Component {
         }
         let Some(owner) = owner else {
             if watcher.raw() != 0 && watcher.raw() < self.next {
-                out.push(Request::Core(Box::new(core::Event::Delivered { watcher })));
+                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
+                    watcher,
+                })));
             }
             return;
         };

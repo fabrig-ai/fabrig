@@ -228,7 +228,7 @@ fn draw_change(
                 models: Box::new([]),
             }
         }));
-        let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+        let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
             world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")
         else {
             panic!("settings reply")

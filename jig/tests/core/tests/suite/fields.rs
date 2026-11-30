@@ -14,7 +14,7 @@ use skein_lib::{ReplyTo, Time, Token, Wall};
 fn a_chats_flags_and_last_activity_survive_a_cold_restart() {
     let mut world = World::new(Setup { seed: 171, ..Setup::default() });
     world.set_clock(Time::from_nanos(9_000_000_000), Wall::from_nanos(9_000_000_000));
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(8001)),
@@ -30,7 +30,7 @@ fn a_chats_flags_and_last_activity_survive_a_cold_restart() {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     world.restart(171, false);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Live(1)))]

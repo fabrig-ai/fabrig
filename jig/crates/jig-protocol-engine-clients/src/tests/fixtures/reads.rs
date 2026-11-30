@@ -87,8 +87,12 @@ impl Exchange {
             encoded_read(value),
         )));
         self.authenticate_until(expires);
-        let Some(Request::Core(event)) = self.out.pop() else { panic!("core read") };
-        let core::Event::Read { reader: reads::Reader::Party { reply, sign_in }, read } = *event else {
+        let Some(Request::Party(event)) = self.out.pop() else { panic!("core read") };
+        let jig_domain_core_vocabulary::engine::party::In::Read {
+            reader: reads::Reader::Party { reply, sign_in },
+            read,
+        } = *event
+        else {
             panic!("read")
         };
         assert_eq!(sign_in, NUMBER);

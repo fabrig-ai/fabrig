@@ -1490,9 +1490,6 @@ fn released_into(
     out: &mut Queue<Request>,
 ) {
     match temper_engine_domain_boundary::take_released(released) {
-        Delivery::PublicWait { read } => {
-            domain.work.push(Work::Core(jig_domain_core::Event::PublicDurable { read }));
-        }
         Delivery::ProjectReleased { connector, project } => {
             domain.work.push(Work::Connector(
                 jig_domain_contract::Connector(connector),

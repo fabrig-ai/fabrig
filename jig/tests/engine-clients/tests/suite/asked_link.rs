@@ -25,7 +25,7 @@ fn ask_answer(peer: &Peer, exchange: Token) -> w::LinkAskAnswer {
     answer
 }
 fn whose(peer: &mut Peer, expected: u64) -> ReplyTo {
-    let Some(core::Event::People(people::Event::Whose { reply_to, sign_in })) = peer.take_core() else {
+    let Some(core::engine::party::In::Whose { reply_to, sign_in }) = peer.take_party() else {
         panic!("asks people whose sign-in");
     };
     assert_eq!(sign_in, expected);
@@ -63,7 +63,7 @@ fn sign_in_answer(peer: &Peer, exchange: Token) -> w::SignInAnswer {
     answer
 }
 fn sign_in_request(peer: &mut Peer, cap: Wall) -> ReplyTo {
-    let Some(core::Event::SignIn { reply_to, identity, held, until }) = peer.take_core() else {
+    let Some(core::engine::party::In::SignIn { reply_to, identity, held, until }) = peer.take_party() else {
         panic!("fresh sign-in")
     };
     assert_eq!(identity, fixtures::application_person());
@@ -101,7 +101,7 @@ fn an_asked_link_signs_in_the_askers_party_once_with_a_browser_cookie() {
     peer.hold_gets();
     let exchange = ask(&mut peer, Some(&bearer));
     assert!(peer.answered(exchange).is_none());
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     peer.answer_get();
     let link = finish_ask(&mut peer, exchange, fixtures::FIRST_SIGN_IN);
     assert_eq!(link.expires, fixtures::limits().link_span.as_nanos());
@@ -154,7 +154,7 @@ fn an_asked_links_expiry_is_capped_and_fires_at_the_saved_expiry() {
     );
     let expired = post_link(&mut peer, &link);
     assert_eq!(sign_in_answer(&peer, expired), w::SignInAnswer::LinkExpired);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]
@@ -167,7 +167,7 @@ fn an_asked_link_found_expired_draws_no_printed_replacement() {
     let expired = post_link(&mut peer, &link);
     assert_eq!(sign_in_answer(&peer, expired), w::SignInAnswer::LinkExpired);
     assert_eq!(peer.link_count(), count);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn asks_without_credentials_and_with_services_are_refused_but_failed_checks_are_
     let to = whose(&mut peer, fixtures::FIRST_SIGN_IN);
     peer.answer_request(to, people::Reply::Signer(None));
     assert_eq!(ask_answer(&peer, ended), w::LinkAskAnswer::SignedOut);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn disabled_links_refuse_an_ask_before_looking_up_its_credential() {
     let bearer = another_person(&mut peer, 11);
     let exchange = ask(&mut peer, Some(&bearer));
     assert_eq!(ask_answer(&peer, exchange), w::LinkAskAnswer::Refused);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn an_ask_while_stopping_is_not_ready() {
     let exchange = peer.accepted_post(b"/jig/v1/link/ask", ask_body());
     peer.event(Event::Stop);
     assert_eq!(ask_answer(&peer, exchange), w::LinkAskAnswer::NotReady);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]
@@ -262,10 +262,12 @@ fn an_ask_without_exchange_room_is_busy() {
     let mut peer = Peer::with_limits(&fixtures::settings(), limits);
     let bearer = fixtures::signed_in(&mut peer);
     let mint = peer.mint(fixtures::application_person());
-    let Some(core::Event::SignIn { reply_to, .. }) = peer.take_core() else { panic!("mint occupies the exchange") };
+    let Some(core::engine::party::In::SignIn { reply_to, .. }) = peer.take_party() else {
+        panic!("mint occupies the exchange")
+    };
     let exchange = ask(&mut peer, Some(&bearer));
     assert_eq!(ask_answer(&peer, exchange), w::LinkAskAnswer::Busy);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     peer.answer_request(reply_to, people::Reply::Again(people::Again::Busy));
     assert_eq!(peer.mint_refusal(mint), Some(jig_protocol_engine_clients::MintRefusal::Busy));
 }
@@ -326,7 +328,7 @@ fn an_asker_ended_before_the_link_is_used_signs_no_one_in_and_spends_it() {
     let to = whose(&mut peer, fixtures::FIRST_SIGN_IN);
     peer.answer_request(to, people::Reply::Signer(None));
     assert_eq!(sign_in_answer(&peer, exchange), w::SignInAnswer::Refused);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     let exchange = post_link(&mut peer, &link);
     assert_eq!(sign_in_answer(&peer, exchange), w::SignInAnswer::LinkUsed);
 }
@@ -354,7 +356,7 @@ fn a_restart_forgets_an_asked_link() {
     peer.restart(&settings);
     let exchange = post_link(&mut peer, &link);
     assert_eq!(sign_in_answer(&peer, exchange), w::SignInAnswer::LinkUnknown);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 
 #[test]

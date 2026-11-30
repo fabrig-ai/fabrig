@@ -936,11 +936,9 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::JigCall { .. }
             | Work::WorkerAsk { .. }
             | Work::Decoded { .. }
-            | Work::Core(_)
             | Work::Connector(..)
             | Work::EngineStore(_)
             | Work::RepairFindings { .. }
-            | Work::People(_)
             | Work::Fleet(_)
             | Work::Forge(_)
             | Work::ProjectGoal(_)

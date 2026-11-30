@@ -1,7 +1,7 @@
 //! The client-facing seam of the core world (client/domain/testing.md, 5).
 //! Values reach this peer only after the existing store and core referee saw
 //! their release. Workers and systems remain the world's independent fakes.
-use jig_domain_core as core;
+use jig_domain_core::engine::party;
 use jig_test_domain as root;
 use skein_lib::{ReplyTo, Token};
 use std::collections::BTreeSet;
@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 #[derive(Debug, Default)]
 pub struct ClientPeer {
     pub delivered: Vec<(u64, root::Delivery)>,
-    pub now: Vec<core::Now>,
+    pub now: Vec<party::Out>,
     replies: Option<BTreeSet<Token>>,
     ended_reads: BTreeSet<Token>,
 }
@@ -59,15 +59,15 @@ impl ClientPeer {
         reason = "return the whole owned envelope without allocating or changing its boundary"
     )]
     pub fn capture(&mut self, commit: u64, delivery: root::Delivery) -> Result<(), root::Delivery> {
-        if let root::Delivery::Core(core::Held::Read { reply, .. }) = &delivery
+        if let root::Delivery::Party(party::Out::Read { reply, .. }) = &delivery
             && self.ended_reads.iter().any(|token| *reply == ReplyTo::new(*token))
         {
             return Ok(());
         }
         let delivery = if let Some(replies) = &self.replies {
-            if let root::Delivery::Core(core::Held::PeopleReply { to, reply }) = delivery {
+            if let root::Delivery::Party(party::Out::Reply { to, reply }) = delivery {
                 let token = to.into_token();
-                let delivery = root::Delivery::Core(core::Held::PeopleReply { to: ReplyTo::new(token), reply });
+                let delivery = root::Delivery::Party(party::Out::Reply { to: ReplyTo::new(token), reply });
                 if !replies.contains(&token) {
                     return Err(delivery);
                 }
@@ -93,15 +93,16 @@ impl ClientPeer {
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. } => true,
-            root::Delivery::Core(held) => matches!(
+            root::Delivery::Party(held) => matches!(
                 held,
-                core::Held::PeopleReply { .. }
-                    | core::Held::Read { .. }
-                    | core::Held::Delivery { .. }
-                    | core::Held::WatchEnded { .. }
-                    | core::Held::CarriedUnused { .. }
+                party::Out::Reply { .. }
+                    | party::Out::Read { .. }
+                    | party::Out::Delivery { .. }
+                    | party::Out::WatchEnded { .. }
+                    | party::Out::CarriedUnused { .. }
             ),
-            root::Delivery::Projection { .. }
+            root::Delivery::Core(_)
+            | root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
@@ -120,18 +121,6 @@ impl ClientPeer {
             | root::Delivery::Resume(_)
             | root::Delivery::ConnectorLoad { .. }
             | root::Delivery::Procedure { .. } => false,
-        }
-    }
-
-    /// Whether this journal-door output belongs to the client's protocol.
-    #[must_use]
-    pub fn immediate(value: &core::Now) -> bool {
-        match value {
-            core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. } => true,
-            core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-            core::Now::Host(_) | core::Now::Hosting(_) | core::Now::Application(_) | core::Now::PartBusy { .. } => {
-                false
-            }
         }
     }
 }

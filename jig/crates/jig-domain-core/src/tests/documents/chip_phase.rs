@@ -178,16 +178,25 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
         watch_outputs(
             &mut core,
             &limits,
-            Event::Watch { watcher: Token::new(watcher), sign_in: 10, subject, window: window() },
+            Event::Party(crate::engine::party::In::Watch {
+                watcher: Token::new(watcher),
+                sign_in: 10,
+                subject,
+                window: window(),
+            }),
         );
-        watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(watcher) });
+        watch_outputs(
+            &mut core,
+            &limits,
+            Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(watcher) }),
+        );
     }
     watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
     let out = finish_watch_outputs(&mut core, &limits);
     let mut watchers = skein_lib::Set::with_capacity(2);
     for request in &out {
         if let Request::Held(held) = request
-            && let Held::Delivery { watcher, .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Delivery { watcher, .. }) = held.as_ref()
         {
             assert!(watchers.insert(*watcher).unwrap());
         }

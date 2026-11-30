@@ -103,7 +103,7 @@ fn parties_run_ahead_of_held_completions_but_every_answer_waits() {
     let answers = world.people_answers.len();
     world.store.fault(Fault::Hold { commits: 1 });
     for request in [70, 71] {
-        world.send(root::Event::Core(core::Event::Act {
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(request))),
@@ -119,7 +119,7 @@ fn parties_run_ahead_of_held_completions_but_every_answer_waits() {
             )),
             carrying: None,
             models: Box::new([]),
-        }));
+        })));
     }
     assert!(world.store.held.len() >= 2);
     assert_eq!(world.people_answers.len(), answers);
@@ -333,6 +333,7 @@ fn submit_delayed_turn(world: &mut World, task: u64, attempt: u64) {
             }
             other @ (root::Request::Deliver(_)
             | root::Request::Staged(_)
+            | root::Request::Party(_)
             | root::Request::Account(_)
             | root::Request::Now(_)
             | root::Request::ApplicationNow(_)

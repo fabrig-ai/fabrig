@@ -91,7 +91,7 @@ impl Peers {
         match up {
             parties::Up::SignIn { to, provider, subject } => {
                 assert!(self.party_flights.insert(to, index).is_none());
-                root::Event::Core(core::Event::SignIn {
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
                     until: None,
                     held: None,
                     reply_to: ReplyTo::new(Token::new(to)),
@@ -100,7 +100,7 @@ impl Peers {
                         login: b"person".as_slice().into(),
                         name: b"Person".as_slice().into(),
                     },
-                })
+                }))
             }
             parties::Up::Request { to, sign_in, project, key, ask } => {
                 assert!(self.party_flights.insert(to, index).is_none());
@@ -200,7 +200,7 @@ impl Peers {
                         },
                     ),
                 };
-                root::Event::Core(core::Event::Act {
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
                     act: Box::new({
                         let intent = ask;
                         jig_domain_contract::ops::Act {
@@ -216,7 +216,7 @@ impl Peers {
                     }),
                     carrying: None,
                     models: Box::new([]),
-                })
+                }))
             }
         }
     }
@@ -275,6 +275,7 @@ impl Peers {
             root::Delivery::Application { .. }
             | root::Delivery::LostRead { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::Party(_)
             | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::ApplicationDocument { .. }

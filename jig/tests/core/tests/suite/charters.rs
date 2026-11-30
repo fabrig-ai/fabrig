@@ -318,7 +318,7 @@ fn rejoin(world: &mut World) {
 }
 
 fn set_goal(world: &mut World, charter: u32) {
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::goal(
                 world,
@@ -340,7 +340,7 @@ fn set_goal(world: &mut World, charter: u32) {
         }),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
 }
 
 #[test]

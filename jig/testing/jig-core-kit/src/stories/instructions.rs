@@ -55,7 +55,7 @@ pub fn sign_in(w: &mut World) {
             hosting: Box::new([]),
         },
     })));
-    w.send(root::Event::Core(core::Event::SignIn {
+    w.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(Token::new(70_010)),
@@ -64,5 +64,5 @@ pub fn sign_in(w: &mut World) {
             login: b"person".as_slice().into(),
             name: b"Person".as_slice().into(),
         },
-    }));
+    })));
 }

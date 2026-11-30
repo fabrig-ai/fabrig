@@ -2,7 +2,6 @@
 use crate::{Limits, translate::watches as translate};
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
-use jig_domain_core_vocabulary as core;
 use skein_lib::{Env, Map, Time, Token, Wall};
 #[derive(Debug)]
 pub(crate) struct Watch {
@@ -192,10 +191,10 @@ impl Stream {
 pub(crate) fn packet(value: w::StreamEvent, taken: Taken) -> Packet {
     Packet { event: translate::packet(&value), taken }
 }
-pub(crate) fn taken(taken: Taken) -> Option<core::Event> {
+pub(crate) fn taken(taken: Taken) -> Option<jig_domain_core_vocabulary::engine::party::In> {
     match taken {
-        Taken::Delivery(watcher) => Some(core::Event::Delivered { watcher }),
-        Taken::Text(watcher) => Some(core::Event::StreamDelivered { watcher }),
+        Taken::Delivery(watcher) => Some(jig_domain_core_vocabulary::engine::party::In::Delivered { watcher }),
+        Taken::Text(watcher) => Some(jig_domain_core_vocabulary::engine::party::In::StreamDelivered { watcher }),
         Taken::None | Taken::Ended { .. } => None,
     }
 }

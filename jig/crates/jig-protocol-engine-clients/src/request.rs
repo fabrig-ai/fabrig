@@ -132,7 +132,7 @@ impl Component {
                             .exchanges
                             .insert(exchange, Waiting::Ask { sign_in, family: None, version: keyed.version })
                             .expect("released slot");
-                        out.push(Request::Core(Box::new(core::Event::Act {
+                        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Act {
                             act: Box::new(Act::one(
                                 by,
                                 ApplicationScope::Deployment,
@@ -158,7 +158,7 @@ impl Component {
                             .exchanges
                             .insert(exchange, Waiting::Ask { sign_in, family: None, version: keyed.version })
                             .expect("released slot");
-                        out.push(Request::Core(Box::new(core::Event::Act {
+                        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Act {
                             act: Box::new(Act::one(
                                 by,
                                 ApplicationScope::Deployment,
@@ -188,7 +188,7 @@ impl Component {
                             .exchanges
                             .insert(exchange, Waiting::Ask { sign_in, family: None, version: keyed.version })
                             .expect("get released slot");
-                        out.push(Request::Core(Box::new(core::Event::Act {
+                        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Act {
                             act: Box::new(Act::one(
                                 by,
                                 ApplicationScope::Deployment,
@@ -300,7 +300,11 @@ impl Component {
             Some(party) => Waiting::Reissue { sign_in: Some(sign_in), party, phase: sign_in::Reissue::Asked },
             None => Waiting::Ask { sign_in, family: None, version: keyed.version },
         };
-        let request = Request::Core(Box::new(core::Event::Act { act: Box::new(act), carrying: None, models }));
+        let request = Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Act {
+            act: Box::new(act),
+            carrying: None,
+            models,
+        }));
         self.pending.exchanges.insert(exchange, waiting).expect("get released slot");
         out.push(request);
     }

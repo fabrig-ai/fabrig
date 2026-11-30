@@ -786,10 +786,10 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
     });
     for request in &result {
         if let core::Request::Held(held) = request
-            && let core::Held::PeopleReply {
+            && let core::Held::Party(core::engine::party::Out::Reply {
                 reply: people::Reply::Outcome(people::Outcome::Amended { task, released: false }),
                 ..
-            } = held.as_ref()
+            }) = held.as_ref()
             && *task == r.task
         {
             return;

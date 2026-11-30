@@ -266,9 +266,14 @@ fn a_made_sign_in_settles_with_its_sources_first_answer() {
     drop(watch_outputs(
         &mut core,
         &env.limits,
-        Event::Watch { watcher: WATCHER, sign_in: ALICE_SIGN_IN, subject: Watched::Accounts, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: WATCHER,
+            sign_in: ALICE_SIGN_IN,
+            subject: Watched::Accounts,
+            window: window(),
+        }),
     ));
-    drop(watch_outputs(&mut core, &env.limits, Event::Delivered { watcher: WATCHER }));
+    drop(watch_outputs(&mut core, &env.limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER })));
     drop(finish_watch_outputs(&mut core, &env.limits));
     let subject = core.named_watch(WATCHER).expect("accounts watch").subject;
     assert!(core.changed_views.is_empty());
@@ -772,9 +777,14 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
     drop(watch_outputs(
         &mut core,
         &env.limits,
-        Event::Watch { watcher: WATCHER, sign_in: ALICE_SIGN_IN, subject: Watched::Accounts, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher: WATCHER,
+            sign_in: ALICE_SIGN_IN,
+            subject: Watched::Accounts,
+            window: window(),
+        }),
     ));
-    drop(watch_outputs(&mut core, &env.limits, Event::Delivered { watcher: WATCHER }));
+    drop(watch_outputs(&mut core, &env.limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER })));
     drop(finish_watch_outputs(&mut core, &env.limits));
     assert!(core.changed_views.is_empty());
     env.wall = Wall::from_nanos(1);

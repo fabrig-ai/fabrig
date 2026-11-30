@@ -249,21 +249,22 @@ fn the_public_watermark_and_the_cores_public_reads_refuse_a_public_read_and_admi
         world.public_offer(story::event(500, story::read(2, None)));
         world.public_offer(story::event(501, story::read(2, None)));
         let signed = world.session();
-        world.public_offer(root::Event::Core(core::Event::Read {
+        world.public_offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(502)), sign_in: signed },
             read: core::reads::Read::Project { project: 99 },
-        }));
+        })));
         world.drain();
         assert!(world.released.iter().any(|out| matches!(
             out,
-            root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead { answer: PublicAnswer::Busy, .. }))
+            root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead {
+                answer: PublicAnswer::Busy,
+                ..
+            }))
         )));
-        assert!(
-            world
-                .released
-                .iter()
-                .any(|out| matches!(out, root::Request::Deliver(root::Delivery::Core(core::Held::Read { .. }))))
-        );
+        assert!(world.released.iter().any(|out| matches!(
+            out,
+            root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Read { .. }))
+        )));
         world.released.clear();
         world.manual = false;
     }

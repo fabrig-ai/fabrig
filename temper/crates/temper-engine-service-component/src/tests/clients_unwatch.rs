@@ -140,7 +140,7 @@ impl Stand {
         );
         value.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).unwrap();
         self.exchange(OPEN, kit::Message::Watch(bytes.finish()));
-        let Some(kit::Request::Core(event)) = self.out.pop() else { panic!("core watch") };
+        let Some(kit::Request::Party(event)) = self.out.pop() else { panic!("core watch") };
         let Ok(temper_engine_domain::PartyInput::Watch { watcher, subject, .. }) =
             crate::clients::translation::to_root(*event)
         else {

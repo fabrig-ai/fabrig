@@ -9,6 +9,7 @@ use skein_lib::Token;
 #[derive(Hash, Debug)]
 pub enum In {
     Core(Event),
+    Party(party::In),
     Application(application::In),
     Store(store::In),
     Connector(Connector, Up),
@@ -29,6 +30,7 @@ impl In {
         };
         match self {
             Self::Core(event) => event.new_work(),
+            Self::Party(input) => input.new_work(),
             Self::Application(event) => event.new_work(),
             Self::Account(event) => crate::vocabulary::account_new_work(event),
             Self::Host(_, input) => input.new_work(),
@@ -126,6 +128,7 @@ pub enum Admit {
 /// The peer addressed by an engine output.
 #[derive(Hash, Debug)]
 pub enum Peer {
+    Party(party::Out),
     Store(store::Out),
     Connector(Connector, Released),
     Host(host::Channel, host::Down),
@@ -150,3 +153,6 @@ pub struct Resume(pub Token);
 
 /// The application's in-process port.
 pub mod application;
+
+/// The engine's in-process parties' port.
+pub mod party;

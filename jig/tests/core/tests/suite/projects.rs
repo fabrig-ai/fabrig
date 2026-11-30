@@ -76,7 +76,7 @@ fn sign_in(world: &mut World, subject: u64) -> (u64, u64) {
     (person, sign_in)
 }
 fn take_reply(world: &mut World) -> people::Reply {
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("party reply")
     else {
         panic!("party reply")
@@ -84,7 +84,7 @@ fn take_reply(world: &mut World) -> people::Reply {
     reply
 }
 fn event(signed: u64, key: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Core(core::Event::Act {
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -100,7 +100,7 @@ fn event(signed: u64, key: u8, ask: jig_domain_people::PartyIntent) -> root::Eve
         }),
         carrying: None,
         models: Box::new([]),
-    })
+    }))
 }
 fn request(world: &mut World, signed: u64, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
     world.send(event(signed, key, ask));
@@ -125,11 +125,11 @@ fn refused(why: people::Refusal) -> people::Reply {
     people::Reply::Outcome(people::Outcome::refused(why))
 }
 fn read(world: &mut World, signed: u64, what: reads::Read) -> documents::Document {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(REPLY), sign_in: signed },
         read: what,
-    }));
-    let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Read { answer: reads::Answer::Document(document), .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("read answer")
     else {
         panic!("read document")

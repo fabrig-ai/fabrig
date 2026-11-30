@@ -323,7 +323,11 @@ impl Session {
         self.driver.restart(configuration, now, wall);
         self.stopped_seen = false;
         for watcher in watches {
-            self.driver.send(now, wall, root::Event::Core(core::Event::Unwatch { watcher }));
+            self.driver.send(
+                now,
+                wall,
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher })),
+            );
         }
         self.offline_until = Some(until);
         Ok(())
@@ -432,7 +436,11 @@ impl Session {
                 *end = client::WatchEnd::Dropped;
             }
         }
-        self.driver.send(now, wall, root::Event::Core(core::Event::Unwatch { watcher }));
+        self.driver.send(
+            now,
+            wall,
+            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher })),
+        );
         Ok(())
     }
 
@@ -628,14 +636,14 @@ impl Session {
     pub(super) fn held(&mut self, delivery: root::Delivery, now: Time, wall: Wall) -> Result<(), Invalid> {
         use jig_protocol_engine_clients::{Event as E, FromApplication};
         if self.task_offers.is_some()
-            && let root::Delivery::Core(core::Held::Delivery { watcher, document }) = &delivery
+            && let root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) = &delivery
             && matches!(document.as_ref(), core::documents::Document::Task(_))
             && let Some(route) = self.driver.transport.watch(*watcher)
         {
             self.source_tasks.insert((route.client, route.native), document.clone());
         }
         match delivery {
-            root::Delivery::Core(core::Held::Read { reply, answer }) => {
+            root::Delivery::Party(core::engine::party::Out::Read { reply, answer }) => {
                 let token = reply.into_token();
                 if self.card_offers.is_some()
                     && let Some(super::transport::Reply::Read { client, read, .. }) = self.driver.transport.reply(token)
@@ -645,10 +653,10 @@ impl Session {
                 self.driver.transport.take_reply(token);
                 self.component.event(E::Read { reply: skein_lib::ReplyTo::new(token), answer });
             }
-            root::Delivery::Core(core::Held::PeopleReply { to, reply }) => {
+            root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) => {
                 self.component.reply(&mut self.driver, to, reply);
             }
-            root::Delivery::Core(held) => {
+            root::Delivery::Party(held) => {
                 if let Some(event) = held_event(held) {
                     self.component.event(event);
                 }
@@ -684,6 +692,7 @@ impl Session {
             other @ (root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
             | root::Delivery::AssignedJob { .. }
+            | root::Delivery::Core(_)
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
@@ -702,8 +711,8 @@ impl Session {
         self.pump(now, wall)
     }
 
-    fn immediate(&mut self, value: core::Now, now: Time, wall: Wall) -> Result<(), Invalid> {
-        if let core::Now::SignInRefused { to } = value {
+    fn immediate(&mut self, value: core::engine::party::Out, now: Time, wall: Wall) -> Result<(), Invalid> {
+        if let core::engine::party::Out::SignInRefused { to } = value {
             let token = to.into_token();
             self.driver.transport.take_reply(token);
             self.component
@@ -806,7 +815,11 @@ impl Session {
         self.delayed.retain(|(owner, _)| *owner != client);
         self.lost_answers.retain(|(owner, _)| *owner != client);
         for watcher in self.driver.transport.detach(client) {
-            self.driver.send(now, wall, root::Event::Core(core::Event::Unwatch { watcher }));
+            self.driver.send(
+                now,
+                wall,
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher })),
+            );
         }
     }
 }
@@ -900,14 +913,16 @@ mod tests {
             Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: client::WatchEvent::Delivered(_) } } } if *watch == native)));
         let watcher = session.driver.transport.watch_token(client, native).expect("original owner route");
         session.driver.referee.consumed(watcher);
-        let acknowledgement = core::Event::Delivered { watcher };
-        assert!(matches!(&acknowledgement, core::Event::Delivered { watcher: actual } if *actual == watcher));
+        let acknowledgement = core::engine::party::In::Delivered { watcher };
+        assert!(
+            matches!(&acknowledgement, core::engine::party::In::Delivered { watcher: actual } if *actual == watcher)
+        );
         assert_eq!(
             session.driver.referee.check(),
             Err(super::super::referee::MissingAcknowledgement(watcher)),
             "taking locally cannot stand in for the dropped root input"
         );
-        session.driver.send(now, wall, root::Event::Core(acknowledgement));
+        session.driver.send(now, wall, root::Event::Engine(core::engine::In::Party(acknowledgement)));
         assert_eq!(session.driver.referee.check(), Ok(()));
     }
 
@@ -1072,7 +1087,7 @@ mod tests {
         let captured = &session.driver.world.client_peer.as_ref().expect("actual external peer").delivered;
         assert!(captured.iter().any(|(_, value)| matches!(
             value,
-            root::Delivery::Core(core::Held::PeopleReply {
+            root::Delivery::Party(core::engine::party::Out::Reply {
                 reply: people::Reply::Refused(people::Refusal::Limit { which: people::LimitKind::Identity }),
                 ..
             })
@@ -1091,7 +1106,10 @@ mod tests {
         assert!(session.driver.world.client_peer.as_ref().expect("actual external peer").delivered.iter().any(
             |(_, value)| matches!(
                 value,
-                root::Delivery::Core(core::Held::PeopleReply { reply: people::Reply::SignedIn { person: 1, .. }, .. })
+                root::Delivery::Party(core::engine::party::Out::Reply {
+                    reply: people::Reply::SignedIn { person: 1, .. },
+                    ..
+                })
             )
         ));
         let callbacks =
@@ -1122,18 +1140,22 @@ mod tests {
             .expect("component provider route");
         session.driver.world.client_peer.as_mut().expect("joint peer").delivered.clear();
         session
-            .immediate(core::Now::SignInRefused { to: skein_lib::ReplyTo::new(to) }, now, wall)
+            .immediate(core::engine::party::Out::SignInRefused { to: skein_lib::ReplyTo::new(to) }, now, wall)
             .expect("actual capacity terminal");
         assert_eq!(session.sign_in_failure(ClientId(0)), Some(&SignInFailure::Capacity));
         assert!(session.driver.transport.reply(to).is_none());
         assert_eq!(session.driver.transport.sign_in(ClientId(0)), None);
         assert!(session.business_poll(now, wall).expect("no callback or retry").is_empty());
         session
-            .immediate(core::Now::SignInRefused { to: skein_lib::ReplyTo::new(to) }, now, wall)
+            .immediate(core::engine::party::Out::SignInRefused { to: skein_lib::ReplyTo::new(to) }, now, wall)
             .expect("late terminal is already retired");
         let other = session.driver.transport.reply_to(Reply::SignOut { client: ClientId(0), sign_in: 1 }).into_token();
         assert_eq!(
-            session.immediate(core::Now::SignInRefused { to: skein_lib::ReplyTo::new(other) }, now, wall),
+            session.immediate(
+                core::engine::party::Out::SignInRefused { to: skein_lib::ReplyTo::new(other) },
+                now,
+                wall
+            ),
             Ok(())
         );
         assert!(session.driver.transport.reply(other).is_none());

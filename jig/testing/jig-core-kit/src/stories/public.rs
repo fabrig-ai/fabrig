@@ -81,10 +81,10 @@ pub fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> p
             .released
             .iter()
             .rposition(|out| {
-                matches!(out, root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { .. })))
+                matches!(out, root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply { .. })))
             })
             .expect("manual party terminal");
-        let root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+        let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
             world.released.remove(index)
         else {
             unreachable!()
@@ -128,7 +128,10 @@ pub fn read(kind: u16, task: Option<u64>) -> core::PublicRead {
 
 #[must_use]
 pub fn event(reply: u64, read: core::PublicRead) -> root::Event {
-    root::Event::Core(core::Event::PublicRead { reply: ReplyTo::new(Token::new(reply)), read })
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead {
+        reply: ReplyTo::new(Token::new(reply)),
+        read,
+    }))
 }
 
 /// The ordinary root loop, retaining the whole public boundary output.
@@ -141,7 +144,9 @@ pub fn answer(world: &mut World, reply: u64, read: core::PublicRead) -> core::Pu
     let requests = std::mem::take(&mut world.released);
     world.manual = false;
     let mut answers = requests.into_iter().map(|request| {
-        let root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead { reply: to, answer })) = request else {
+        let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead { reply: to, answer })) =
+            request
+        else {
             panic!("public read's entire output: {request:?}");
         };
         assert_eq!(to.into_token(), Token::new(reply));

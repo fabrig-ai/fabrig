@@ -16,7 +16,7 @@ use skein_lib::{Time, Wall};
 #[derive(Debug)]
 pub enum Packet {
     Held { commit: u64, delivery: Box<root::Delivery> },
-    Immediate(Box<core::Now>),
+    Immediate(Box<core::engine::party::Out>),
 }
 
 pub struct Driver {
@@ -61,7 +61,7 @@ impl Driver {
 
     pub fn send(&mut self, now: Time, wall: Wall, event: root::Event) {
         self.register_replies();
-        if let root::Event::Core(core::Event::Delivered { watcher }) = &event {
+        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })) = &event {
             self.referee.acknowledged(*watcher);
         }
         self.world.set_clock(now, wall);
@@ -180,60 +180,28 @@ impl Driver {
 }
 
 #[must_use]
-pub fn held_event(held: core::Held) -> Option<Event> {
+pub fn held_event(held: core::engine::party::Out) -> Option<Event> {
+    use core::engine::party::Out;
     Some(match held {
-        core::Held::PeopleReply { to, reply } => Event::Reply { to, reply },
-        core::Held::Read { reply, answer } => Event::Read { reply, answer },
-        core::Held::Delivery { watcher, document } => Event::Delivery { watcher, document },
-        core::Held::WatchEnded { watcher, why } => Event::WatchEnded { watcher, why },
-        core::Held::CarriedUnused { number } => Event::Application(clients::FromApplication::Unused { number }),
-        core::Held::Application(_)
-        | core::Held::Connector(_, _)
-        | core::Held::ApplicationDelivery { .. }
-        | core::Held::ApplicationWatchEnded { .. }
-        | core::Held::Store(_)
-        | core::Held::PublicRead { .. }
-        | core::Held::PublicWait { .. }
-        | core::Held::Applied { .. }
-        | core::Held::Hosting(_)
-        | core::Held::Assign { .. }
-        | core::Held::Grant { .. }
-        | core::Held::Inbound { .. }
-        | core::Held::Relay { .. }
-        | core::Held::NeedArrived { .. }
-        | core::Held::Result { .. }
-        | core::Held::Acknowledge { .. }
-        | core::Held::TaskTerminalAcknowledged { .. }
-        | core::Held::TaskPartKept { .. }
-        | core::Held::AcknowledgePart { .. }
-        | core::Held::PartBusy { .. }
-        | core::Held::TaskTurnKept { .. }
-        | core::Held::AcknowledgeTurn { .. }
-        | core::Held::Cancel { .. }
-        | core::Held::ReadUsage { .. }
-        | core::Held::ReadList { .. }
-        | core::Held::Sources { .. }
-        | core::Held::PauseWorker { .. }
-        | core::Held::CheckSource { .. }
-        | core::Held::SignOutSource { .. }
-        | core::Held::SourceSignedOut { .. }
-        | core::Held::Refuse { .. }
-        | core::Held::TurnBusy { .. }
-        | core::Held::StopRun { .. } => return None,
+        Out::Reply { to, reply } => Event::Reply { to, reply },
+        Out::Read { reply, answer } => Event::Read { reply, answer },
+        Out::Delivery { watcher, document } => Event::Delivery { watcher, document },
+        Out::WatchEnded { watcher, why } => Event::WatchEnded { watcher, why },
+        Out::CarriedUnused { number } => Event::Application(clients::FromApplication::Unused { number }),
+        _ => return None,
     })
 }
+
 #[must_use]
-pub fn now_event(now: core::Now) -> Option<Event> {
+pub fn now_event(now: core::engine::party::Out) -> Option<Event> {
+    use core::engine::party::Out;
     Some(match now {
-        core::Now::SignInRefused { to } => Event::SignInRefused { to },
-        core::Now::WatchRefused { watcher, why } => Event::WatchRefused { watcher, why },
-        core::Now::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+        Out::SignInRefused { to } => Event::SignInRefused { to },
+        Out::WatchRefused { watcher, why } => Event::WatchRefused { watcher, why },
+        Out::RunText { watcher, turn, from, to, text, cut, call, writing } => {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
-        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::Hosting(_) | core::Now::Application(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
-            return None;
-        }
+        _ => return None,
     })
 }
 
@@ -265,10 +233,10 @@ mod tests {
         );
         driver.world.cut = Some(jig_core_kit::world::Cut::Submitted(driver.world.store.applied + 1));
         let event = driver.transport.start_sign_in(ClientId(0));
-        driver.send(now, wall, root::Event::Core(event));
+        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
         assert!(driver.world.reached_cut.is_some());
         let event = driver.transport.start_sign_in(ClientId(0));
-        driver.send(now, wall, root::Event::Core(event));
+        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
         assert!(driver.poll(now, wall).is_empty());
         assert_eq!(driver.snapshots().len(), 0);
     }
@@ -289,9 +257,9 @@ mod tests {
         assert_eq!(driver.transport.hello(), jig_client::Up::Served { served: true });
         driver.world.cut = Some(jig_core_kit::world::Cut::Submitted(driver.world.store.applied + 1));
         let event = driver.transport.start_sign_in(ClientId(0));
-        let core::Event::SignIn { identity, .. } = &event else { panic!("real sign-in") };
+        let core::engine::party::In::SignIn { identity, .. } = &event else { panic!("real sign-in") };
         assert_eq!(identity, &supplied);
-        driver.send(now, wall, root::Event::Core(event));
+        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
         assert!(driver.world.reached_cut.is_some(), "the existing world paused at actual submission");
         assert!(driver.withhold_completion().expect("the sign-in becomes durable").is_none());
         assert!(driver.poll(now, wall).is_empty(), "no protocol answer crosses a withheld durable completion");
@@ -300,7 +268,9 @@ mod tests {
         for packet in driver.poll(now, wall) {
             let Packet::Held { commit, delivery } = packet else { panic!("sign-in must be durable") };
             assert!(commit > 0);
-            let root::Delivery::Core(core::Held::PeopleReply { to, reply }) = *delivery else { panic!("owner reply") };
+            let root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) = *delivery else {
+                panic!("owner reply")
+            };
             assert_eq!(driver.transport.take_reply(to.into_token()), Some(Reply::SignIn { client: ClientId(0) }));
             let people::Reply::SignedIn { person, sign_in, expires } = reply else { panic!("actual signed-in answer") };
             assert_eq!(person, 1);
@@ -339,7 +309,7 @@ mod tests {
         let expected = driver.world.store.applied + 1;
         driver.world.cut = Some(jig_core_kit::world::Cut::Durable(expected));
         let event = driver.transport.start_sign_in(ClientId(0));
-        driver.send(now, wall, root::Event::Core(event));
+        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
         assert!(driver.poll(now, wall).is_empty(), "the durable cut still withholds the owner answer");
         let snapshots = driver.snapshots();
         assert_eq!(snapshots.len(), 1);
@@ -386,11 +356,11 @@ mod tests {
         );
         let event = driver.transport.start_sign_in(ClientId(0));
         assert_eq!(driver.transport.reply_tokens(), [Token::new(1)]);
-        driver.send(now, wall, root::Event::Core(event));
+        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
         let mut packets = driver.poll(now, wall);
         assert_eq!(packets.len(), 1);
         let Packet::Held { commit, delivery } = packets.remove(0) else { panic!("durable sign-in") };
-        let root::Delivery::Core(core::Held::PeopleReply { to, reply }) = *delivery else {
+        let root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) = *delivery else {
             panic!("whole sign-in envelope")
         };
         assert!(commit <= driver.world.store.applied);
@@ -449,7 +419,7 @@ mod tests {
         driver.send(
             now,
             wall,
-            root::Event::Core(core::Event::Act {
+            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
                 act: Box::new(jig_domain_people::operations::Act::one(
                     jig_domain_people::operations::Actor::Party { reply: token, sign_in: session, key: [92; 16] },
                     jig_domain_people::ApplicationScope::Own,
@@ -457,13 +427,13 @@ mod tests {
                 )),
                 carrying: None,
                 models: Box::new([]),
-            }),
+            })),
         );
         let packets = driver.poll(now, wall);
         assert_eq!(packets.len(), 1, "a newly issued route is registered before the real root step");
         assert_eq!(driver.world.people_answers.len(), 2, "owned reply never enters the scripted path");
         let Packet::Held { delivery, .. } = &packets[0] else { panic!("durable keyed answer") };
-        let root::Delivery::Core(core::Held::PeopleReply { to: _, reply, .. }) = delivery.as_ref() else {
+        let root::Delivery::Party(core::engine::party::Out::Reply { to: _, reply, .. }) = delivery.as_ref() else {
             panic!("whole keyed reply")
         };
         assert_eq!(

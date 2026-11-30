@@ -157,7 +157,7 @@ impl World {
                         },
                     },
                 },
-                root::Event::Core(core::Event::SignIn {
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
                     until: None,
                     held: None,
                     reply_to: ReplyTo::new(Token::new(101)),
@@ -166,7 +166,7 @@ impl World {
                         login: b"person".as_slice().into(),
                         name: b"Person".as_slice().into(),
                     },
-                }),
+                })),
             ]);
             world.drain();
             if requirement {

@@ -46,7 +46,7 @@ impl World {
         }
         if let Some(peers) = &mut self.peers {
             peers.delivered(&delivery);
-            if let root::Delivery::Core(core::Held::PeopleReply { to, reply }) = delivery {
+            if let root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) = delivery {
                 let token = to.into_token();
                 self.people_replies.push((token, reply.clone()));
                 peers.reply(ReplyTo::new(token), &reply);
@@ -88,7 +88,7 @@ impl World {
                     reads.application_replied(reply, number, answer, &self.store);
                 }
             }
-            root::Delivery::Core(core::Held::Read { reply, answer }) => {
+            root::Delivery::Party(core::engine::party::Out::Read { reply, answer }) => {
                 if let Some(reads) = &mut self.reads {
                     reads.replied(reply, answer, &self.store);
                 }
@@ -114,17 +114,17 @@ impl World {
             }
             root::Delivery::Store(load) => self.point_load(load),
             root::Delivery::ConnectorLoad { .. } => unreachable!("start loads routed above"),
-            root::Delivery::Core(
-                core::Held::Applied { .. }
-                | core::Held::ApplicationDelivery { .. }
-                | core::Held::ApplicationWatchEnded { .. },
+            root::Delivery::Party(
+                core::engine::party::Out::Applied { .. }
+                | core::engine::party::Out::ApplicationDelivery { .. }
+                | core::engine::party::Out::ApplicationWatchEnded { .. },
             ) => {
                 panic!("root assembles connector outcomes before journaling")
             }
             root::Delivery::Application { to, number, outcome } => {
                 self.application_answers.push((to.into_token(), number, outcome));
             }
-            root::Delivery::Core(core::Held::CarriedUnused { number }) => {
+            root::Delivery::Party(core::engine::party::Out::CarriedUnused { number }) => {
                 let before = self
                     .people_answers
                     .len()
@@ -152,7 +152,7 @@ impl World {
             notice @ (root::Delivery::EngineApplication(
                 application::Out::Drained | application::Out::Restarting { .. },
             )
-            | root::Delivery::Core(core::Held::WatchEnded { .. })
+            | root::Delivery::Party(core::engine::party::Out::WatchEnded { .. })
             | root::Delivery::Link {
                 down: jig_domain_link::LinkDown::Acknowledge { .. } | jig_domain_link::LinkDown::TurnKept { .. },
                 ..
@@ -233,7 +233,7 @@ impl World {
                 let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
                 self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
             }
-            root::Delivery::Core(core::Held::PeopleReply {
+            root::Delivery::Party(core::engine::party::Out::Reply {
                 reply: reply @ people::Reply::SignedIn { sign_in, .. },
                 to,
             }) => {
@@ -244,7 +244,7 @@ impl World {
                 if !initial {
                     return Ok(());
                 }
-                self.events.push_back(root::Event::Core(core::Event::Act {
+                self.events.push_back(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
                     act: Box::new({
                         let intent = self.initial_ask.clone();
                         jig_domain_contract::ops::Act {
@@ -260,7 +260,7 @@ impl World {
                     }),
                     carrying: None,
                     models: Box::new([]),
-                }));
+                })));
             }
             root::Delivery::Core(core::Held::Store(_)) => {
                 unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)");
@@ -285,16 +285,14 @@ impl World {
                     self.answers.push((token, key, part));
                 }
             }
-            root::Delivery::Core(core::Held::PeopleReply { to, reply }) => {
+            root::Delivery::Party(core::engine::party::Out::Reply { to, reply }) => {
                 self.people_replies.push((to.into_token(), reply.clone()));
                 self.people_answers.push(reply);
-            }
-            root::Delivery::Core(core::Held::PublicWait { .. }) => {
-                panic!("root releases its public durability callbacks internally");
             }
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }
+            | root::Delivery::Party(_)
             | root::Delivery::Core(_) => {}
             root::Delivery::Assemble(_) => unreachable!("the root holds only decided host answers"),
             root::Delivery::Hosting(_) => panic!("root releases its fleet continuations internally"),

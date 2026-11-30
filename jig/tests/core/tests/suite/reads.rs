@@ -304,7 +304,7 @@ fn a_read_whose_sign_in_ends_while_it_loads_is_signed_out() {
 }
 
 fn end_sign_in(world: &mut jig_core_world::world::World) {
-    world.send(root::Event::Core(core::Event::People(people::Event::SignOut {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignOut {
         reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(80_000)),
         sign_in: world.sign_in.expect("original sign-in"),
     })));

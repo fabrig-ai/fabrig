@@ -49,6 +49,7 @@ pub enum Stop {
 pub enum PartyOutput {
     Held(root::Delivery),
     Now(core::Now),
+    Immediate(core::engine::party::Out),
     Assemble(core::engine::host::Assemble),
     Busy(Box<root::Event>),
 }

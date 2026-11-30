@@ -62,7 +62,7 @@ fn entry(world: &World, number: u32) -> s::CatalogueModel {
     value.as_ref().clone()
 }
 fn act(world: &mut World, signed: u64, key: u8, act: ModelAct) -> people::Reply {
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -74,8 +74,8 @@ fn act(world: &mut World, signed: u64, key: u8, act: ModelAct) -> people::Reply 
         )),
         carrying: Some(core::Carrying::Model(act)),
         models: Box::new([]),
-    }));
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("model act delivery")
     else {
         panic!("model act reply")
@@ -160,17 +160,17 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
     let (mut world, signed) = setup(1);
     super::models::host(&mut world);
     let watcher = Token::new(45);
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher,
         sign_in: signed,
         subject: documents::Watched::Frame,
         window: documents::Window { rows: 8, after: None },
-    }));
+    })));
     let initial = std::mem::take(&mut world.client_peer.as_mut().unwrap().delivered);
     assert_eq!(initial.len(), 1);
-    world.send(root::Event::Core(core::Event::Delivered { watcher }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -182,7 +182,7 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
         )),
         carrying: Some(core::Carrying::Model(ModelAct::Picker { number: 1, on: false })),
         models: Box::new([]),
-    }));
+    })));
     assert!(world.client_peer.as_ref().unwrap().delivered.is_empty(), "me waits for the commit");
     world.release_commits();
     let delivered = std::mem::take(&mut world.client_peer.as_mut().unwrap().delivered);
@@ -190,8 +190,8 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
     for (commit, delivery) in delivered {
         assert!(commit <= world.store.applied);
         match delivery {
-            root::Delivery::Core(core::Held::PeopleReply { reply, .. }) => changed(&reply, 2),
-            root::Delivery::Core(core::Held::Delivery { watcher: got, document }) => {
+            root::Delivery::Party(core::engine::party::Out::Reply { reply, .. }) => changed(&reply, 2),
+            root::Delivery::Party(core::engine::party::Out::Delivery { watcher: got, document }) => {
                 assert_eq!(got, watcher);
                 let documents::Document::Frame(me) = *document else { panic!("me watch") };
                 let catalogue = jig_protocol_engine_clients::translate::llm::catalogue(&[entry(&world, 1)]);
@@ -205,7 +205,7 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
             other => panic!("unexpected picker publication: {other:?}"),
         }
     }
-    world.send(root::Event::Core(core::Event::Delivered { watcher }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     let same =
         s::Item { setting: s::Setting::Model(1), edit: s::Edit::Set(s::Value::Model(Box::new(entry(&world, 1)))) };
     assert_eq!(

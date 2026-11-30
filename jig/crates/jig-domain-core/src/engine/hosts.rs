@@ -16,7 +16,7 @@ pub(super) mod calls;
 mod down;
 mod incoming;
 
-pub(super) const RESUME_START: u64 = 1_u64 << 63_u32;
+pub(crate) const RESUME_START: u64 = 1_u64 << 63_u32;
 
 /// The host-side configuration and the port's volatile state.
 #[derive(Hash, Debug)]
