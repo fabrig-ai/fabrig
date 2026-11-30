@@ -33,18 +33,7 @@ pub(super) fn document(
                 }
                 let Some(Some(facts)) = projects.get(&wait.project) else { break };
                 if let Some(mut row) = row(domain, &wait, party, roster, &facts.members, signers) {
-                    let mut wanted = List::with_capacity(1);
-                    wanted.push(wait.task).expect("the waiting change");
-                    let facts = page_reads::lineage(
-                        domain,
-                        env,
-                        decision,
-                        party,
-                        wait.project,
-                        Token::new(crate::APPROVALS_SUBJECT),
-                        wanted,
-                    );
-                    row.goal = outer_goal(&facts, wait.task, env.limits.tasks.depth);
+                    link_goal(domain, env, decision, party, &mut row);
                     rows.push(row).expect("approval waits are bounded by live changes");
                 }
                 break;
@@ -218,6 +207,14 @@ fn signed_person(signers: &[Signer], project: u32, person: u64) -> ApprovalPerso
 fn named(person: u64, login: &[u8], name: &[u8]) -> ApprovalPerson {
     let name = if name.is_empty() { login } else { name };
     ApprovalPerson { person, name: Box::from(skein_lib::bytes::utf8_prefix(name, 64)) }
+}
+
+fn link_goal(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, party: u64, row: &mut ApprovalRow) {
+    let mut wanted = List::with_capacity(1);
+    wanted.push(row.task).expect("the waiting change");
+    let facts =
+        page_reads::lineage(domain, env, decision, party, row.project, Token::new(crate::APPROVALS_SUBJECT), wanted);
+    row.goal = outer_goal(&facts, row.task, env.limits.tasks.depth);
 }
 
 fn outer_goal(

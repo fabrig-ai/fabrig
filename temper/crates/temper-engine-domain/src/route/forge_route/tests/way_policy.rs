@@ -196,6 +196,9 @@ fn model_fixture() -> (super::super::Domain, skein_lib::Env<super::super::Limits
         Party::Deployment { project: 1 },
     );
     let (mut domain, env, context) = change_start_in(domain, env, task);
+    // The fixture starts without a settings connector's revision notice.
+    let facts = crate::tests::settings_facts(&domain);
+    domain.work_settings.revision(&facts);
     let mut repository = adopted(1);
     repository.project = context.project;
     repository.ci = false;

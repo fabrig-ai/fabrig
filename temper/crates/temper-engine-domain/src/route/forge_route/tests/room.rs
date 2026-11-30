@@ -91,6 +91,7 @@ fn kept(count: u32) -> (crate::Domain, Env<crate::Limits>, Box<jig_domain_tasks:
     domain.forge =
         forge::Domain::new(&env.limits.forge, 4, config.forge, &config.identities, &config.forges, false).unwrap();
     domain.forge.restore_begin(env.wall);
+    crate::tests::fixture_procedure(&mut domain, context.task);
     let mut repository = super::adopted(1);
     repository.project = context.project;
     super::restore_forge(&mut domain, &env, forge::Stored::Repository(repository.clone()));
@@ -264,6 +265,7 @@ fn pin_goal(
     if !explicit {
         goal.number = number;
         goal.tracked = None;
+        goal.depth = 1;
         goal.requester = tasks::Party::Task(context.task);
         super::task_event(domain, env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(goal)) });
     }

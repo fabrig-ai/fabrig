@@ -303,6 +303,9 @@ fn name_own_charter(domain: &mut Domain, env: &Env<Limits>, name: &[u8], key: u8
         }),
         Reply::Outcome(Outcome::SettingsChanged { revision: against.checked_add(1).unwrap() })
     );
+    // This fixture has no declared settings kind to receive a revision notice.
+    let facts = crate::tests::settings_facts(domain);
+    domain.work_settings.revision(&facts);
 }
 
 #[test]

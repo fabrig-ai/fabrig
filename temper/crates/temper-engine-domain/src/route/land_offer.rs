@@ -388,7 +388,8 @@ mod tests {
             );
         }
         let call = forge::AcceptOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
-        let context = domain.tasks().run_context(call.task);
+        // Decide names the holder even when its executor has no run.
+        let context = jig_domain_core::test_access::core(&domain.engine).tasks.task_context(call.task);
         select(&domain, &env, person, call, context.as_deref())
     }
 

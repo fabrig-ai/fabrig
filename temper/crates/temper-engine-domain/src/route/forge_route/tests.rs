@@ -2999,7 +2999,7 @@ fn an_uncleared_cancelled_change_names_cancellation() {
     row.change.state = forge_change::State::Uncleared { merge: SHA1 };
     domain.forge.restore_begin(env.wall);
     restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    drop(crate::tests::drive_task(
+    let notices = crate::tests::drive_task(
         &mut domain,
         &env,
         tasks::Event::Cancel {
@@ -3007,7 +3007,11 @@ fn an_uncleared_cancelled_change_names_cancellation() {
             by: tasks::Party::Deployment { project: 1 },
             operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
         },
-    ));
+    );
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, notices);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    crate::tests::accept_step(&mut domain, &env, decision);
     assert_eq!(
         super::change_verification_words(&domain, task, &SHA1, 128).as_ref(),
         b"Not cleared: cancelled while verifying."
@@ -4947,7 +4951,9 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
         row.change.gates = gates.into_boxed();
         domain.forge.restore_begin(env.wall);
         restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-        let (connector, _, step) = domain.engine.core().tasks.procedure_due(task).expect("due change");
+        offer_fixture_procedure(&mut domain, task);
+        let (connector, _, step) = domain.forge.offered_step(task).expect("due change");
+        let context = domain.forge.procedure_context(task).unwrap().clone();
         domain
             .forge_delegating
             .insert(
@@ -4968,7 +4974,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
             &mut decision,
             connector,
             jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
-                context: None,
+                context: Some(Box::new(context)),
                 task,
                 step,
                 why: jig_domain_contract::ops::Refused {
@@ -6352,7 +6358,9 @@ fn a_denied_landing_prepare_holds_on_the_refused_steps_fence() {
     const STEP: u64 = 7;
     let (mut domain, env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: LANDING_CODE });
-    let context = domain.engine.core().tasks.run_context(task).expect("landing context");
+    let mut context = test_access::core(&domain.engine).tasks.run_context(task).expect("landing context");
+    // Admission refused the operation without taking the step.
+    context.procedure_pending = true;
     domain.forge.offer_procedure_step(0, LANDING_CODE, STEP, context.clone());
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     super::super::asks::ask(

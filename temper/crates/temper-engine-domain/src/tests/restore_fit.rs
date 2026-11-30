@@ -372,6 +372,9 @@ fn a_lone_change_part_stops_the_root_as_an_unreadable_row_before_linking() {
             report: Box::new([]),
         })),
     );
+    // The final page reports loaded rows; link validation runs at the switch handoff.
+    let mut store = StartStore::new();
+    store.advance(&mut d, &env, Until::Open);
     assert_eq!(d.start_stop(), Some(crate::StartStop::ForgeRow(forge::Key::ChangeCold(task))));
     assert!(!d.ready());
 }

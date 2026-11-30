@@ -1852,6 +1852,20 @@ fn follows_refuse_copy_and_offer_refs_by_name() {
     }
 }
 
+fn follow_reader(role: Option<jig_domain_people::Role>) -> (Domain, Env<RootLimits>) {
+    // The application read resolves membership only for a project that exists in jig.
+    let mut config = resume_fixture::config_with_project_room(7, 2);
+    let first = config.core.seed_projects.first().unwrap().clone();
+    let second = jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    config.core.seed_projects = Box::new([first, second]);
+    let mut limits = resume_fixture::limits();
+    limits.people.projects = 3;
+    limits.authority.projects = 2;
+    let root = root_with_config(config, limits);
+    let key = jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() };
+    ready_reader(root, role, 2, key)
+}
+
 #[test]
 fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
     use jig_domain_people::{ApplicationScope, Role};
@@ -1904,7 +1918,7 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
         })
     );
     for role in [Some(Role::Observer), Some(Role::Member), None] {
-        let (mut reader, read_env) = reader_in(role, 2);
+        let (mut reader, read_env) = follow_reader(role);
         reader.forge.keep_settings(
             &read_env.with(read_env.limits.forge),
             2,
@@ -2104,6 +2118,7 @@ fn dependency_structural_refusals_name_the_dependency_and_restore_rechecks_the_t
 
 #[test]
 fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
+    use jig_domain_contract::requests::ProjectRole;
     use jig_domain_people::{ApplicationScope, Role};
     for (role, scope_project, admitted) in [
         (Role::Owner, 2, true),
@@ -2134,8 +2149,12 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
                 facts: jig_domain_contract::requests::PartyFacts {
                     login: Box::new([]),
                     kind: jig_domain_contract::requests::PartyKind::Person,
-                    deployment_role: None,
-                    project_roles: Box::new([]),
+                    deployment_role: if scope_project == 0 { Some(role) } else { None },
+                    project_roles: if scope_project == 0 {
+                        Box::new([])
+                    } else {
+                        Box::new([ProjectRole { project: scope_project, role }])
+                    },
                     creating_offer: None,
                     roster: None,
                 },

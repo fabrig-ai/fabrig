@@ -167,11 +167,17 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
             crate::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(parent)))),
             crate::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(child)))),
         ];
-        let (mut domain, _) = crate::tests::resume_fixture::root_with_records(
-            crate::tests::resume_fixture::config(7),
-            &env.limits,
-            &records,
-        );
+        // The application reads as the watcher, whose role must exist in the project's policy.
+        let mut config = crate::tests::resume_fixture::config(7);
+        let policy = &mut config.core.seed_projects.first_mut().unwrap().policy.policy;
+        let owner = policy.roles.first().unwrap().clone();
+        let mut maintainer = owner.clone();
+        maintainer.number = Maintainer.number();
+        policy.roles = Box::new([owner, maintainer]);
+        let mut limits = env.limits;
+        limits.authority.roles = 2;
+        limits.documents.roles = 2;
+        let (mut domain, env) = crate::tests::resume_fixture::root_with_records(config, &limits, &records);
         let (mut people, _) = fixture(Some(Maintainer), true);
         ::core::mem::swap(
             &mut test_access::core_mut(&mut domain.engine).people,
@@ -183,7 +189,10 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
             Some(_) => Some(task),
             None => None,
         };
-        assert_eq!(fixture_row(&domain, &wait, 1).unwrap().goal, expected);
+        let mut row = fixture_row(&domain, &wait, 1).unwrap();
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        link_goal(&mut domain, &env, &mut decision, 1, &mut row);
+        assert_eq!(row.goal, expected);
     }
 }
 

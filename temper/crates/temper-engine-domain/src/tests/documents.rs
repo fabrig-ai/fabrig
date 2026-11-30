@@ -325,7 +325,9 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     row.delegate_status = change::Status::Failed;
     row.producer_failure = Some(FAILURE.into());
     restore_forge_change(&mut domain, &env, row);
-    let context = domain.engine.core().tasks.run_context(change_task).expect("released procedure");
+    let context = test_access::core(&domain.engine).tasks.run_context(change_task).expect("released procedure");
+    test_access::core_mut(&mut domain.engine).tasks.offer_procedure(&context);
+    super::fixture_procedure(&mut domain, change_task);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     assert!(!crate::route::forge_route::delegate_record::start(&mut domain, &env, &mut decision, &context));
     let row = domain.forge.change(change_task).unwrap();

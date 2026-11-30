@@ -109,6 +109,9 @@ mod tests {
     fn a_documents_end_without_a_push_answers_without_a_decision() {
         use crate::tests::guides::{ATTEMPT, CHANNEL, claimed_in};
         let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+        // The claim fixture allocates a task directly; start with its number durable.
+        jig_domain_core::test_access::core_mut(&mut domain.engine).counters =
+            jig_domain_core::Counters::new(domain.deployment());
         let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT), number: 1 };
         let context = domain.engine.core().tasks.run_context(task).expect("claimed task context");
         let owner = domain.fresh_part();

@@ -677,6 +677,9 @@ fn triager(domain: &mut Domain, env: &Env<Limits>) {
         }],
         &mut Queue::uncapped(),
     );
+    // The test installs the setting directly; give the route its task facts too.
+    let facts = crate::tests::settings_facts(domain);
+    crate::route::findings::keep_areas(domain, &facts);
 }
 #[test]
 fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
