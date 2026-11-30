@@ -795,6 +795,12 @@ fn rendered(
             core_refused(&mut text, &refusal, tool)?;
             true
         }
+        CallAnswer::OutboxFull { entries } => {
+            text.add(b"Unavailable for now: the forge's outbox is full, at most ")?;
+            text.number(u64::from(*entries))?;
+            text.add(b" entries; try again once its writes settle.")?;
+            true
+        }
         CallAnswer::ForgeEffect { entry, outcome, .. } => {
             text.add(b"Forge effect ")?;
             text.number(*entry)?;

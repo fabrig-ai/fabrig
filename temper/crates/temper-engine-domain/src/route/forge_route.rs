@@ -327,7 +327,13 @@ pub(crate) fn effect_call(
     let flight = match describe_agent(domain, env, key, repository, resource, write) {
         Ok(flight) => flight,
         Err(skein_forge::api::Error::Busy) => {
-            super::relay_call(domain, &env.limits, decision, to, CallAnswer::Unavailable);
+            super::relay_call(
+                domain,
+                &env.limits,
+                decision,
+                to,
+                CallAnswer::OutboxFull { entries: env.limits.forge.entries },
+            );
             return;
         }
         Err(why) => {
