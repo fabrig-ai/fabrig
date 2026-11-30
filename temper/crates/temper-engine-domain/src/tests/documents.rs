@@ -821,7 +821,7 @@ fn dismissal_root() -> (Domain, Env<Limits>) {
     resume_fixture::root_with_records(config, &limits, records.as_slice())
 }
 
-pub(super) fn settle_documents(domain: &mut Domain, env: &Env<Limits>) -> Box<[crate::Request]> {
+pub(crate) fn settle_documents(domain: &mut Domain, env: &Env<Limits>) -> Box<[crate::Request]> {
     let mut out = Queue::uncapped();
     let mut requests = List::uncapped();
     for _ in 0_u32..32 {

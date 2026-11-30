@@ -26,8 +26,36 @@ fn fixture_roster(domain: &Domain, scope: u32) -> jig_domain_contract::settings:
     Roster { scope, members: members.into_boxed() }
 }
 
+fn fixture_members(domain: &Domain) -> List<Member> {
+    let mut members = List::uncapped();
+    let people = &domain.engine.core().people;
+    for member in people.project_members(1).unwrap_or_default() {
+        let identity = people.identity(member.person).unwrap();
+        members
+            .push(Member {
+                party: member.person,
+                kind: people.kind(member.person).unwrap(),
+                role: member.role,
+                login: jig_domain_core::documents::Text { bytes: identity.login.clone(), cut: false },
+                name: jig_domain_core::documents::Text { bytes: identity.name.clone(), cut: false },
+            })
+            .unwrap();
+    }
+    members
+}
+
 fn fixture_row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Option<ApprovalRow> {
-    row(domain, wait, party, &fixture_roster(domain, wait.project))
+    let members = fixture_members(domain);
+    let signers = members
+        .iter()
+        .map(|member| Signer {
+            project: wait.project,
+            person: member.party,
+            login: member.login.bytes.clone(),
+            name: member.name.bytes.clone(),
+        })
+        .collect::<Vec<_>>();
+    row(domain, wait, party, &fixture_roster(domain, wait.project), &members, &signers)
 }
 
 fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
@@ -238,7 +266,10 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
         }
         assert!(document.owned_bytes() <= usize::try_from(bytes).unwrap());
     }
-    assert!(document(&domain, &env, 1, &[fixture_roster(&domain, 1)]).rows.is_empty());
+    let mut domain = domain;
+    let roster = fixture_roster(&domain, 1);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert!(document(&mut domain, &env, &mut decision, 1, &[roster], &[]).rows.is_empty());
 }
 
 pub(crate) fn members_fixture(members: &[(u64, Role, bool, &str, &str)]) -> (Domain, Env<Limits>) {
@@ -343,8 +374,8 @@ fn approval_people_are_bounded_named_by_login_and_cut_on_a_character_boundary() 
     assert_eq!(row.can_sign.iter().map(|p| p.person).collect::<Vec<_>>(), [12, 1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(row.can_sign_more, 4);
     let (domain, _) = members_fixture(&[(1, Role::Member, true, "", "login")]);
-    assert_eq!(person(&domain, 1).name.as_ref(), b"login");
-    assert!(person(&domain, 99).name.is_empty());
+    assert_eq!(person(&fixture_members(&domain), 1).name.as_ref(), b"login");
+    assert!(person(&fixture_members(&domain), 99).name.is_empty());
 }
 
 pub(crate) fn row_for(domain: &Domain, wait: &forge::ApprovalWait, watcher: u64) -> Option<ApprovalRow> {

@@ -270,7 +270,7 @@ fn compare(path: &Path, taken: &[Taken]) -> Result<(), String> {
 }
 
 pub(crate) fn assert_taken(world: &World, root: u64, party: u64, changes: &[u64]) {
-    let path = world.root.work_path(root, party, None).expect("a gallery work path");
+    let path = world.work_path(root, party, None).expect("a gallery work path");
     assert_path_taken(world, root, &path, changes);
 }
 

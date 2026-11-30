@@ -1,12 +1,11 @@
 //! Changes rows join live ancestry or bounded ended loads, without storing provenance
 //! (client/forge/records.md, Where each row came from).
 use super::{projection_settled::live_task, resume_fixture as fixture};
-use crate::{Decision, Domain, Limits, Record, Work, boundary::Read};
-use jig_domain_contract::{Connector, Up, requests};
+use crate::{Decision, Domain, Event, Limits, Record, Request, StoreInput, StoreRequest};
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, Token, Wall};
+use skein_lib::{Env, List, Token, Wall};
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge as forge;
 
@@ -50,7 +49,17 @@ fn ledger() -> Record {
 }
 
 fn root(rows: &[tasks::TaskRecord]) -> (Domain, Env<Limits>) {
-    root_with(rows, &[])
+    root_with(rows, &reader_records())
+}
+
+fn reader_records() -> [Record; 2] {
+    [
+        person_record(REQUESTER, b"drafter", b"Drafter"),
+        Record::Core(core::Record::People(people::Stored::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: REQUESTER, role: people::Role::Owner }]),
+        })),
+    ]
 }
 
 fn provenance_limits() -> Limits {
@@ -141,13 +150,7 @@ fn fill_for(root: &mut Domain, env: &Env<Limits>, reader: u64, view: &mut forge:
     let mut decision = Decision::decide(&mut root.journal, &env.limits.journal);
     crate::changes_from::fill(root, env, &mut decision, reader, view);
     assert!(decision.write_free(), "provenance and signer names are memory-only");
-    release(root, env, decision);
-}
-
-pub(super) fn release(root: &mut Domain, env: &Env<Limits>, decision: Decision) {
     crate::tests::accept_test_decision(root, &env.limits.journal, decision, false);
-    crate::decision::resume(&mut root.journal, &mut Queue::uncapped());
-    root.archive_reads.reclaim();
 }
 
 fn facts(view: &forge::ChangesView) -> [&forge::ChangesLanded; 2] {
@@ -178,38 +181,50 @@ fn every_change_row_names_its_live_goal_and_milestone_by_chip_title() {
     assert!(root.archive_reads.is_empty());
 }
 
-fn waiter(root: &Domain) -> (Token, u64) {
-    let mut reads = root.archive_reads.iter();
-    let (id, Some(Read::TaskFacts(read))) = reads.next().expect("one pending ancestor") else {
-        panic!("provenance load")
-    };
-    assert!(reads.next().is_none(), "queue, flight and both histories share a task's load");
-    (id.token(), read.task)
+fn waiter(root: &mut Domain, env: &Env<Limits>) -> (Token, u64) {
+    use core::engine::store::{Out, Range};
+    let mut found = None;
+    let outputs = super::documents::settle_documents(root, env);
+    for request in &outputs {
+        if let Request::Store(StoreRequest::Engine(Out::Load { load, range: Range::Read(range) })) = request
+            && let core::reads::Scope::Task { task } = range.scope
+        {
+            assert_eq!(range.party, REQUESTER, "the read uses the watcher's visibility");
+            assert!(found.replace((*load, task)).is_none(), "all copies of a change share its read");
+        }
+    }
+    let Some(found) = found else { panic!("one task read: {outputs:?}; {:?}", root.page_tasks) };
+    found
 }
 
-fn answer(root: &mut Domain, env: &Env<Limits>, row: Option<tasks::TaskRecord>, failed: bool) {
-    let (waiter, task) = waiter(root);
-    if failed {
-        crate::archive::task_facts_loaded(root, waiter, None);
-    } else {
-        let rows: Box<[Record]> = match row {
-            Some(row) => Box::new([Record::Core(core::Record::Tasks(tasks::Stored::Ended(Box::new(row))))]),
-            None => Box::new([]),
-        };
-        crate::archive::task_facts_loaded(root, waiter, Some(rows));
+fn answer(root: &mut Domain, env: &Env<Limits>, load: Token, row: Option<tasks::TaskRecord>, failed: bool) {
+    use core::engine::store;
+    let mut rows = List::uncapped();
+    if let Some(mut row) = row {
+        row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+        row.ended_at = Some(Wall::EPOCH);
+        row.delegates = Box::new([]);
+        rows.push(core::reads::Row {
+            value: core::Record::Tasks(tasks::Stored::Ended(Box::new(row))),
+            owner: None,
+            summary: None,
+            ancestors: Box::new([]),
+            related: None,
+            unjoined: None,
+            ended_read: None,
+            linked: Box::new([]),
+            inbox: None,
+        })
+        .unwrap();
     }
-    let Some(Work::TaskFactsLoaded { read, row }) = root.work.pop() else { panic!("ended load routed to provenance") };
-    assert_eq!(read.task, task);
-    let mut decision = Decision::decide(&mut root.journal, &env.limits.journal);
-    crate::archive::task_facts_ready(root, env, &mut decision, read, row);
-    release(root, env, decision);
-    let Some(Work::Connector(Connector(connector), Up::Requests(requests::Up::Marked { subjects }))) = root.work.pop()
-    else {
-        panic!("arrival marks changes")
+    let result = if failed {
+        store::Answer::Failed(store::Failure::Busy)
+    } else {
+        store::Answer::Rows(store::Rows::Read { rows: rows.into_boxed(), next: None })
     };
-    assert_eq!(connector, root.config.forge_connector);
-    assert_eq!(subjects.as_slice(), &[Token::new(forge::changes_subject(1))]);
-    assert!(root.work.is_empty());
+    crate::try_step(root, env, Event::Store(StoreInput::Engine(store::In::Loaded { load, result }))).unwrap();
+    super::documents::settle_documents(root, env);
+    root.reclaim();
 }
 
 #[test]
@@ -217,16 +232,16 @@ fn cold_landed_rows_load_each_ended_ancestor_once_then_mark_the_project() {
     let (mut root, env) = root(&[]);
     let mut view = document(3);
     fill(&mut root, &env, &mut view);
-    assert_eq!(waiter(&root).1, 3);
+
     for row in facts(&view) {
         assert_eq!((&row.goal, &row.chat, &row.milestone), (&None, &None, &None));
     }
     fill(&mut root, &env, &mut view);
-    for mut row in lineage().into_iter().rev() {
-        assert_eq!(waiter(&root).1, row.number);
-        row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
-        row.ended_at = Some(Wall::EPOCH);
-        answer(&mut root, &env, Some(row), false);
+    for row in lineage().into_iter().rev() {
+        let (load, task) = waiter(&mut root, &env);
+        assert_eq!(task, row.number);
+        answer(&mut root, &env, load, Some(row), false);
+        fill(&mut root, &env, &mut view);
     }
     fill(&mut root, &env, &mut view);
     named(&view);
@@ -239,9 +254,12 @@ fn missing_or_failed_ended_ancestors_leave_no_partial_names() {
         let (mut root, env) = root(&[]);
         let mut view = document(3);
         fill(&mut root, &env, &mut view);
-        answer(&mut root, &env, Some(lineage()[2].clone()), false);
-        answer(&mut root, &env, Some(lineage()[1].clone()), false);
-        answer(&mut root, &env, None, failed);
+        for row in [Some(lineage()[2].clone()), Some(lineage()[1].clone()), None] {
+            let (load, _) = waiter(&mut root, &env);
+            let failure = failed && row.is_none();
+            answer(&mut root, &env, load, row, failure);
+            fill(&mut root, &env, &mut view);
+        }
         fill(&mut root, &env, &mut view);
         for row in facts(&view) {
             assert_eq!((&row.goal, &row.chat, &row.milestone), (&None, &None, &None));
@@ -304,7 +322,7 @@ fn attending_keeps_only_changes_without_goal_or_chat() {
     let (mut root, env) = fixture::root_with_records(
         config,
         &provenance_limits(),
-        &[ledger(), person_record(REQUESTER, b"drafter", b"Drafter"), goal, chat, lone],
+        &[ledger(), reader_records()[0].clone(), reader_records()[1].clone(), goal, chat, lone],
     );
     let mut view = document(LONE);
     view.attending = Box::new([held_row(GOAL), held_row(CHAT), held_row(LONE)]);
@@ -373,6 +391,8 @@ fn only_a_lineage_root_on_the_projects_chat_charter_names_a_chat() {
             &limits,
             &[
                 ledger(),
+                reader_records()[0].clone(),
+                reader_records()[1].clone(),
                 Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row)))),
                 Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
             ],

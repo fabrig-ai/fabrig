@@ -48,8 +48,11 @@ pub(crate) fn call(
                     return;
                 }
             };
-            let document = super::ways::document(domain, project, party);
-            deliver(env, decision, to, line, from, SeeAnswer::Ways(Box::new(document)));
+            let answer = match super::ways::read_document(domain, env, decision, project, party) {
+                Some(document) => SeeAnswer::Ways(Box::new(document)),
+                None => SeeAnswer::Unknown,
+            };
+            deliver(env, decision, to, line, from, answer);
             return;
         }
         Address::Inventory => core::SettingsRead::Inventory,

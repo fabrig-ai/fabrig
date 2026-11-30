@@ -1,14 +1,15 @@
-//! Make row parts from live state and bounded archive loads
+//! Make row parts from the ask and bounded note loads
 //! (temper/docs/design/client/forge/parts.md, 2–4).
 use alloc::boxed::Box;
+use jig_domain_contract::parts::TaskFacts;
+use jig_domain_core as core;
 use jig_domain_core::documents::{self as d, MadePart, PartFailure, TaskLine};
-use jig_domain_core::{self as core, Core, Limits};
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Queue, Set, Token, Wall};
 use temper_client_protocol_wire as wire;
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_forge::{MilestoneTotals, parts as encode};
+use temper_engine_domain_forge::parts as encode;
 use temper_engine_domain_store::{CoreRange, Range};
 
 mod attention;
@@ -16,7 +17,7 @@ mod load;
 mod milestones;
 mod need;
 pub use attention::{change_erased, change_saved, restored};
-pub use load::{failed, joined, loaded};
+pub use load::{failed, loaded};
 use milestones::milestone;
 
 const KEPT: u32 = 4096;
@@ -54,21 +55,11 @@ struct Entry {
     project: u32,
     used: u64,
     notes: Option<Notes>,
-    ended: Option<Ended>,
 }
 #[derive(Clone, Hash, Debug)]
 struct Notes {
     report: Option<(Box<[u8]>, Wall)>,
     document: Option<Box<[u8]>>,
-}
-#[derive(Clone, Hash, Debug)]
-struct Ended {
-    count: u32,
-    loaded: bool,
-    whole: Option<Wall>,
-    totals: Option<MilestoneTotals>,
-    lines: List<TaskLine>,
-    oldest_failed: Option<(Wall, u64)>,
 }
 impl Memory {
     #[must_use]
@@ -106,7 +97,7 @@ impl Memory {
                 }
                 self.entries.remove(&oldest.expect("full kept table").1);
             }
-            self.entries.insert(task, Entry { project, used: self.tick, notes: None, ended: None }).expect("kept room");
+            self.entries.insert(task, Entry { project, used: self.tick, notes: None }).expect("kept room");
         }
         let entry = self.entries.get_mut(&task).expect("kept entry");
         assert!(entry.project == project, "task numbers name one project");
@@ -130,8 +121,6 @@ enum Phase {
     Making,
     Index(NoteLoad),
     Note(NoteLoad, u64),
-    Milestone { project: u32, task: u64 },
-    Delegates { project: u32, task: u64, ended: Ended, page: u32 },
 }
 #[derive(Hash, Debug)]
 struct NoteLoad {
@@ -148,7 +137,6 @@ struct NoteLoad {
 enum Making {
     Made(MadePart),
     Load(Phase, Range),
-    Joined(Phase, Box<core::reads::Range>),
 }
 
 /// The result of advancing a parts read. The root owns the load slot and all delivery.
@@ -157,15 +145,11 @@ enum Making {
 pub enum Next {
     Lines { connector: u16, token: Token, parts: List<MadePart> },
     Load { flight: Box<Flight>, range: Range },
-    Joined { flight: Box<Flight>, range: Box<core::reads::Range> },
 }
 
-#[expect(clippy::too_many_arguments, reason = "a parts ask also names its connector and available load room")]
 pub fn ask(
     memory: &mut Memory,
-    core: &Core,
     forge: &forge::Domain,
-    limits: &Limits,
     forge_connector: u16,
     connector: u16,
     ask: core::PartsAsk,
@@ -173,7 +157,7 @@ pub fn ask(
 ) -> Next {
     let flight =
         Flight { connector, ask, made: List::uncapped(), refused: Full::NONE, row: 0, kind: 0, phase: Phase::Making };
-    drive(memory, core, forge, limits, forge_connector, full, Box::new(flight))
+    drive(memory, forge, forge_connector, full, Box::new(flight))
 }
 
 fn push(flight: &mut Flight, part: MadePart) {
@@ -186,9 +170,7 @@ fn push(flight: &mut Flight, part: MadePart) {
 }
 fn drive(
     memory: &mut Memory,
-    core: &Core,
     forge: &forge::Domain,
-    limits: &Limits,
     forge_connector: u16,
     full: Full,
     mut flight: Box<Flight>,
@@ -199,12 +181,14 @@ fn drive(
     for row in first_row..rows {
         for kind in flight.kind..kinds {
             let row = flight.ask.rows.get(row).expect("ask row");
+            let facts = flight.ask.facts.get(flight.row).expect("ask row facts");
+            assert_eq!(facts.task, row.chip.number, "facts follow their row");
             let kind = flight.ask.kinds.get(kind).expect("ask kind");
             let made = if flight.connector == forge_connector
                 && kind.owner == wire::FORGE
                 && kind.version == wire::CLIENT_VERSION
             {
-                make(memory, core, forge, limits, flight.ask.party, row, kind.kind)
+                make(memory, forge, row, facts, kind.kind)
             } else {
                 unreadable()
             };
@@ -214,11 +198,7 @@ fn drive(
                     flight.phase = phase;
                     return Next::Load { flight, range };
                 }
-                Making::Joined(phase, range) if !full.any() => {
-                    flight.phase = phase;
-                    return Next::Joined { flight, range };
-                }
-                Making::Load(..) | Making::Joined(..) => {
+                Making::Load(..) => {
                     flight.refused.include(full);
                     push(&mut flight, MadePart::Failed(PartFailure::Busy));
                 }
@@ -260,15 +240,7 @@ fn note_load(memory: &Memory, project: u32, task: u64) -> Making {
         })),
     )
 }
-fn make(
-    memory: &mut Memory,
-    core: &Core,
-    forge: &forge::Domain,
-    limits: &Limits,
-    party: u64,
-    row: &TaskLine,
-    kind: u32,
-) -> Making {
+fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts, kind: u32) -> Making {
     let task = row.chip.number;
     match kind {
         wire::GOAL_PART | wire::CHAT_PART => {
@@ -280,10 +252,10 @@ fn make(
             }
             let milestone = match row.requester {
                 tasks::Party::Task(parent) => {
-                    let live = core.tasks.task(parent);
+                    let live = facts.requester_chain.get(0);
                     let is_milestone = match live {
-                        Some(parent) => parent.project == row.project && tasks::gathering::executor(parent.executor),
-                        None => match forge.milestone(parent) {
+                        Some(row) if row.number == parent => tasks::gathering::executor(row.executor),
+                        Some(_) | None => match forge.milestone(parent) {
                             Some(parent) => parent.project == row.project,
                             None => false,
                         },
@@ -293,16 +265,11 @@ fn make(
                 tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
             };
             let own_branch = forge.holds_goal_branch(task);
-            encoded(encode::goal(
-                kept.report.as_ref(),
-                milestone,
-                own_branch,
-                attention::goal(core, forge, row, limits.tasks.depth),
-            ))
+            encoded(encode::goal(kept.report.as_ref(), milestone, own_branch, attention::goal(forge, row, facts)))
         }
-        wire::MILESTONE_PART => milestone(memory, core, forge, limits, party, row),
-        wire::CHANGE_PART => encoded(encode::change(attention::change(core, forge, row, limits.tasks.depth))),
-        wire::NEED_PART => match need::of(core, limits, row) {
+        wire::MILESTONE_PART => milestone(memory, forge, row, facts),
+        wire::CHANGE_PART => encoded(encode::change(attention::change(forge, row, facts))),
+        wire::NEED_PART => match need::of(row, facts) {
             Some(part) => encoded(encode::need(&part)),
             None => nothing(),
         },

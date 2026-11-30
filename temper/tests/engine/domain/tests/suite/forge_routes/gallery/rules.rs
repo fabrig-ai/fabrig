@@ -62,7 +62,7 @@ fn review(world: &mut World, task: u64, next: usize, words: &[u8]) {
 }
 
 fn assert_landing_path(world: &World, task: u64, party: u64, step: &Step, over: &[u8]) {
-    let path = world.root.work_path(task, party, None).expect("gallery work path");
+    let path = world.work_path(task, party, None).expect("gallery work path");
     let drawn = path.stops.iter().find(|stop| &stop.step == step).expect("the path draws its conditional stop");
     assert_eq!(drawn.over.as_ref(), over);
     assert_taken(world, task, party, &[task]);

@@ -1,11 +1,11 @@
 use super::*;
 use jig_domain_core::{
-    Limits, PartsAsk,
+    Core, Limits, PartsAsk,
     documents::{MadePart, PartAsk},
 };
 use jig_domain_people as people;
 use skein_codec::Record;
-use skein_lib::{Env, Reader, ReplyTo, Time, Token};
+use skein_lib::{Env, Queue, Reader, ReplyTo, Time, Token};
 use temper_client_protocol_wire as wire;
 use temper_engine_step_kit::{
     assignment::{funded_task, held_assignment},
@@ -133,8 +133,9 @@ fn held(cause: change::Cause, since: Wall) -> change::State {
     change::State::Held { hold: change::Hold::new(cause, since), was: Box::new(PRODUCING) }
 }
 
-fn read(core: &Core, limits: &Limits, forge: &forge::Domain, row: TaskLine) -> w::ChangePart {
+fn read(core: &Core, forge: &forge::Domain, row: TaskLine) -> w::ChangePart {
     let mut memory = Memory::new();
+    let facts = facts(core, &row);
     let ask = PartsAsk {
         token: Token::new(1),
         party: PARTY,
@@ -144,13 +145,11 @@ fn read(core: &Core, limits: &Limits, forge: &forge::Domain, row: TaskLine) -> w
             version: wire::CLIENT_VERSION,
         }])),
         rows: List::from_boxed(Box::new([row])),
-        facts: List::with_capacity(0),
+        facts: List::from_boxed(Box::new([facts])),
     };
     let super::super::Next::Lines { parts, .. } = super::super::ask(
         &mut memory,
-        core,
         forge,
-        limits,
         CONNECTOR,
         CONNECTOR,
         ask,
@@ -161,6 +160,42 @@ fn read(core: &Core, limits: &Limits, forge: &forge::Domain, row: TaskLine) -> w
     let [MadePart::Made(bytes)] = parts.as_slice() else { unreachable!("one made change part, got {parts:?}") };
     let mut reader = Reader::new(bytes);
     w::ChangePart::decode(&w::CEILINGS, &mut reader).expect("client change part bytes")
+}
+
+fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
+    use jig_domain_contract::parts::{Descendant, EndedCounts, TaskHold};
+    let mut descendants = List::uncapped();
+    for number in [FIRST, SECOND, DELEGATE] {
+        let task = core.tasks.task(number).unwrap();
+        let hold = match task.phase {
+            tasks::Phase::Held { why, .. } => {
+                Some(TaskHold { why, since: task.held_since.unwrap_or(task.phase_since) })
+            }
+            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
+        };
+        descendants.push(Descendant { task: number, hold }).unwrap();
+    }
+    let task = core.tasks.task(row.chip.number).unwrap();
+    TaskFacts {
+        task: task.number,
+        root: Some(task.root),
+        executor: task.executor,
+        hold: None,
+        hold_words: None,
+        requester_name: None,
+        requester_chain: List::with_capacity(0),
+        requester_numbers: Box::new([]),
+        goal: None,
+        milestone: None,
+        concluded_at: None,
+        delegates: List::with_capacity(0),
+        delegate_lines: List::with_capacity(0),
+        delegates_cut: false,
+        live_delegates: 0,
+        ended: EndedCounts { done: 0, failed: 0, cancelled: Some(0) },
+        spent: 0,
+        descendants,
+    }
 }
 
 fn chat_line(core: &Core, limits: &Limits) -> TaskLine {
@@ -199,14 +234,14 @@ fn a_chat_joins_its_changes_and_their_live_tasks_in_attention_order() {
         ),
     ] {
         let forge = changes(PROJECT, first, second);
-        assert_eq!(read(&core, &limits, &forge, chat_line(&core, &limits)).attention, expected, "{story}");
+        assert_eq!(read(&core, &forge, chat_line(&core, &limits)).attention, expected, "{story}");
     }
 
     let env = Env { now: Time::ZERO, wall: OLDEST, limits: limits.tasks };
     let why = tasks::Hold::EffectFailed;
     task(&mut core, &env, tasks::Event::Hold { task: DELEGATE, why });
     let forge = changes(PROJECT, REPAIRING, PRODUCING);
-    let got = read(&core, &limits, &forge, chat_line(&core, &limits)).attention;
+    let got = read(&core, &forge, chat_line(&core, &limits)).attention;
     let Some(w::Attention::Held(held)) = got else { unreachable!("the delegate's hold outranks the repair: {got:?}") };
     assert_eq!((held.task, held.since), (DELEGATE, OLDEST.as_nanos()));
 }
@@ -253,14 +288,14 @@ fn a_goals_change_part_does_not_carry_its_failure_or_reds() {
         forge::Event::Restore { record: forge::Stored::Finding(red) },
         &mut Queue::uncapped(),
     );
-    assert_eq!(goal(&core, &forge, &row, limits.tasks.depth), Some(w::Attention::Reds(w::AttentionReds { owed: 1 })));
-    assert_eq!(read(&core, &limits, &forge, row.clone()).attention, None);
+    assert_eq!(goal(&forge, &row, &facts(&core, &row)), Some(w::Attention::Reds(w::AttentionReds { owed: 1 })));
+    assert_eq!(read(&core, &forge, row.clone()).attention, None);
 
     row.ended_at = Some(NOW);
     row.chip.details.ending = Some(d::Ending::Failed(d::Text { bytes: b"No result".as_slice().into(), cut: false }));
     assert_eq!(
-        goal(&core, &forge, &row, limits.tasks.depth),
+        goal(&forge, &row, &facts(&core, &row)),
         Some(w::Attention::Failed(w::AttentionFailed { at: Some(NOW.as_nanos()) }))
     );
-    assert_eq!(read(&core, &limits, &forge, row).attention, None);
+    assert_eq!(read(&core, &forge, row).attention, None);
 }

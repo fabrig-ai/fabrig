@@ -1,24 +1,50 @@
 //! Each watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
-use crate::{Domain, Limits};
+use super::page_reads;
+use crate::{Decision, Domain, Limits};
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    Up,
+    parts::{self, Signer},
+};
+use jig_domain_core::documents::Member;
 use jig_domain_people::Role;
-use skein_lib::{Env, List};
+use skein_lib::{Env, List, Token};
 use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
 
 /// The watcher's approvals (domain/forge/change/questions.md, 2).
 pub(super) fn document(
-    domain: &Domain,
+    domain: &mut Domain,
     env: &Env<Limits>,
+    decision: &mut Decision,
     party: u64,
     rosters: &[jig_domain_contract::settings::Roster],
+    signers: &[Signer],
 ) -> Approvals {
     let mut rows = List::uncapped();
+    let mut projects = skein_lib::Map::with_capacity(domain.limits.people.projects);
     for wait in domain.forge.approval_waits(env.wall, &env.limits.forge) {
         for roster in rosters {
             if roster.scope == wait.project {
-                if let Some(row) = row(domain, &wait, party, roster) {
+                if !projects.contains_key(&wait.project) {
+                    let facts = page_reads::project(domain, env, decision, party, wait.project);
+                    projects.insert(wait.project, facts).expect("one facts answer per roster");
+                }
+                let Some(Some(facts)) = projects.get(&wait.project) else { break };
+                if let Some(mut row) = row(domain, &wait, party, roster, &facts.members, signers) {
+                    let mut wanted = List::with_capacity(1);
+                    wanted.push(wait.task).expect("the waiting change");
+                    let facts = page_reads::lineage(
+                        domain,
+                        env,
+                        decision,
+                        party,
+                        wait.project,
+                        Token::new(crate::APPROVALS_SUBJECT),
+                        wanted,
+                    );
+                    row.goal = outer_goal(&facts, wait.task, env.limits.tasks.depth);
                     rows.push(row).expect("approval waits are bounded by live changes");
                 }
                 break;
@@ -51,6 +77,8 @@ fn row(
     wait: &forge::ApprovalWait,
     party: u64,
     roster: &jig_domain_contract::settings::Roster,
+    members: &List<Member>,
+    signers: &[Signer],
 ) -> Option<ApprovalRow> {
     let watcher = roster_member(roster, party)?;
     let role = watcher.role;
@@ -76,12 +104,12 @@ fn row(
     let eligible = super::kinds::eligible_members(domain, roster, wait.forge, approval.role);
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
-        signed.push(person(domain, review.person)).expect("eight signed people");
+        signed.push(signed_person(signers, wait.project, review.person)).expect("eight signed people");
     }
     let mut can_sign = List::with_capacity(8);
     let mut can_sign_more = 0_u32;
     if eligible.as_slice().contains(&party) {
-        can_sign.push(person(domain, party)).expect("watcher first");
+        can_sign.push(person(members, party)).expect("watcher first");
     }
     for &member in &eligible {
         if member == party {
@@ -98,7 +126,7 @@ fn row(
             continue;
         }
         if can_sign.len() < 8 {
-            can_sign.push(person(domain, member)).expect("eight eligible people");
+            can_sign.push(person(members, member)).expect("eight eligible people");
         } else {
             can_sign_more = can_sign_more.saturating_add(1);
         }
@@ -131,7 +159,7 @@ fn row(
     Some(ApprovalRow {
         task: wait.task,
         project: wait.project,
-        goal: super::public::public_goal(domain, wait.task),
+        goal: None,
         forge: wait.forge,
         owner: wait.owner.clone(),
         name: wait.name.clone(),
@@ -169,15 +197,45 @@ fn roster_member(
     None
 }
 
-fn person(domain: &Domain, person: u64) -> ApprovalPerson {
-    let name = match domain.engine.core().people.identity(person) {
-        Some(identity) => {
-            let name = if identity.name.is_empty() { &identity.login } else { &identity.name };
-            Box::from(skein_lib::bytes::utf8_prefix(name, 64))
+fn person(members: &List<Member>, person: u64) -> ApprovalPerson {
+    for member in members {
+        if member.party == person {
+            return named(person, &member.login.bytes, &member.name.bytes);
         }
-        None => Box::default(),
-    };
-    ApprovalPerson { person, name }
+    }
+    named(person, b"", b"")
+}
+
+fn signed_person(signers: &[Signer], project: u32, person: u64) -> ApprovalPerson {
+    for signer in signers {
+        if (signer.project, signer.person) == (project, person) {
+            return named(person, &signer.login, &signer.name);
+        }
+    }
+    named(person, b"", b"")
+}
+
+fn named(person: u64, login: &[u8], name: &[u8]) -> ApprovalPerson {
+    let name = if name.is_empty() { login } else { name };
+    ApprovalPerson { person, name: Box::from(skein_lib::bytes::utf8_prefix(name, 64)) }
+}
+
+fn outer_goal(
+    rows: &skein_lib::Map<u64, temper_engine_domain_views::task_lineage::TaskRow>,
+    task: u64,
+    depth: u32,
+) -> Option<u64> {
+    let mut goal = None;
+    let mut task = task;
+    for _ in 0..=depth {
+        let row = rows.get(&task)?;
+        if row.tracked && !jig_domain_tasks::gathering::executor(row.executor) {
+            goal = Some(task);
+        }
+        let Some(parent) = row.parent() else { return goal };
+        task = parent;
+    }
+    None
 }
 
 fn narrow(size: skein_forge::api::Size) -> ApprovalSize {
@@ -203,19 +261,42 @@ pub(super) fn owned_approval(domain: &Domain, items: &[(settings::SettingKey, se
         if !rule.enforce || rule.approvals.is_empty() {
             continue;
         }
-        for &project in &domain.engine.core().projects {
-            if key.scope != 0 && key.scope != project {
-                continue;
-            }
-            for repository in domain.forge.writable_repositories(project) {
-                let Some(forge) = domain.forge.configured(repository.provider.forge) else { continue };
-                if forge.mode == forge::Mode::Owned && super::kinds::covers_repository(rule, repository) {
-                    return true;
-                }
+        let repositories = if key.scope == 0 {
+            domain.forge.writable_adoptions()
+        } else {
+            domain.forge.writable_repositories(key.scope)
+        };
+        for repository in repositories {
+            let Some(forge) = domain.forge.configured(repository.provider.forge) else { continue };
+            if forge.mode == forge::Mode::Owned && super::kinds::covers_repository(rule, repository) {
+                return true;
             }
         }
     }
     false
+}
+
+/// Keep the engine's signer projection in sync before an approvals mark reaches it.
+pub(super) fn refresh_signers(domain: &mut Domain) {
+    let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+    let next = domain.forge.approval_signers();
+    for (project, people) in &next {
+        if domain.approval_signers.get(project) != Some(people) {
+            domain.work.push(crate::boundary::Work::Connector(
+                connector,
+                Up::Parts(parts::Up::Signers { project: *project, persons: people.clone().into_boxed() }),
+            ));
+        }
+    }
+    for (project, _) in &domain.approval_signers {
+        if !next.contains_key(project) {
+            domain.work.push(crate::boundary::Work::Connector(
+                connector,
+                Up::Parts(parts::Up::Signers { project: *project, persons: Box::new([]) }),
+            ));
+        }
+    }
+    domain.approval_signers = next;
 }
 
 #[cfg(test)]

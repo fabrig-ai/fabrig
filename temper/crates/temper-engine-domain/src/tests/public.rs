@@ -31,12 +31,12 @@ fn release(domain: &mut Domain, env: &Env<Limits>) -> Queue<Request> {
 #[test]
 fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
     let (mut domain, env, task) = projection_settled::live_goal(Some(1));
-    let public = public::public_tasks(&domain, &[task, u64::MAX]);
+    let public = public::public_tasks(&[task, u64::MAX], &[task, task]);
     assert_eq!(
         public.as_ref(),
         &[
             temper_engine_domain_forge::PublicTask { task, goal: Some(task) },
-            temper_engine_domain_forge::PublicTask { task: u64::MAX, goal: None }
+            temper_engine_domain_forge::PublicTask { task: u64::MAX, goal: Some(task) }
         ]
     );
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -128,6 +128,5 @@ fn a_public_goal_is_the_outermost_tracked_task() {
         domain.engine.core().goal_of(domain.engine.core().tasks.task(goal).expect("child")),
         Some(parent.number)
     );
-    assert_eq!(public::public_goal(&domain, goal), Some(parent.number));
-    assert_eq!(public::public_goal(&domain, u64::MAX), None);
+    assert_eq!(public::public_tasks(&[goal], &[parent.number])[0].goal, Some(parent.number));
 }

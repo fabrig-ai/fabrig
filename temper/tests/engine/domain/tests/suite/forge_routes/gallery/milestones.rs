@@ -137,7 +137,7 @@ fn one_landing_milestone_lands_its_branch_whole() {
     let catch_up = catch_up_milestone(&mut world, milestone, branch, main);
     let caught_up = branch_tip(&mut world, branch);
     assert_file(&mut world, caught_up, NEWS, NEWS_WORDS);
-    let path = world.root.work_path(milestone, person, None).expect("the milestone's path while live");
+    let path = world.work_path(milestone, person, None).expect("the milestone's path while live");
     assert_eq!(
         path.stops.iter().filter(|stop| stop.step == Step::CatchUp).map(|stop| stop.needed).collect::<Vec<_>>(),
         [false],
@@ -385,7 +385,7 @@ fn land_change(world: &mut World, goal: &engine::Assignment, branch: &[u8], revi
 }
 
 fn assert_path(world: &World, landing: &Landing, sign_off: Option<&str>) {
-    let path = world.root.work_path(landing.root, landing.person, None).expect("the milestone's path");
+    let path = world.work_path(landing.root, landing.person, None).expect("the milestone's path");
     let mut expected = vec!["draft", "plan", "produce ×n", "check"];
     if sign_off.is_some() {
         expected.push("review");

@@ -1,8 +1,7 @@
 //! A project's decided watch receives joined task facts (temper/docs/design/client/forge/records.md, 6).
 use super::{change_facts, documents::settle_documents};
 use crate::{
-    Decision, Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest,
-    Work,
+    Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest, Work,
 };
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -344,21 +343,15 @@ fn decided_evicts_the_least_recent_document_use_at_4096_tasks() {
     let mut world = World::new(&[], &[TOUCHED]);
     let mut row = ended(change_facts::lineage()[2].clone(), done());
     row.requester = tasks::Party::Person(PARTY);
-    let limits = crate::core_limits(&world.env.limits);
     for task in 1..=KEPT {
-        row.number = task;
-        world.root.decided.loaded(&limits, task, Some(&row));
+        drop(world.root.page_tasks.decided.insert((PARTY, task), b"Change".as_slice().into()));
     }
     let load = world.watch().load(TOUCHED);
     row.number = TOUCHED;
-    let mut view = world.answer(load, Some(row.clone())).document();
-    row.number = NEW;
-    world.root.decided.loaded(&limits, NEW, Some(&row));
+    let view = world.answer(load, Some(row)).document();
+    assert!(view.rows[0].facts.is_some(), "only the party answer admits a cached title");
+    drop(world.root.page_tasks.decided.insert((PARTY, NEW), b"New".as_slice().into()));
     for (task, cached) in [(TOUCHED, true), (EVICTED, false), (NEW, true)] {
-        view.rows[0].task = task;
-        let mut decision = Decision::decide(&mut world.root.journal, &world.env.limits.journal);
-        crate::decided::fill(&mut world.root, &world.env, &mut decision, &mut view);
-        assert_eq!(view.rows[0].facts.is_some(), cached, "cached task {task}");
-        change_facts::release(&mut world.root, &world.env, decision);
+        assert_eq!(world.root.page_tasks.decided.get((PARTY, task)).is_some(), cached, "cached task {task}");
     }
 }

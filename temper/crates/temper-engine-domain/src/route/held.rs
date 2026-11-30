@@ -5,9 +5,9 @@ use jig_domain_core::engine::party;
 
 pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: party::Out) {
     match output {
-        party::Out::NeedArrived { party, project, needs, .. } => {
-            let name = domain.engine.core().project_name(project).expect("a need belongs to a project");
-            let (topic, payload) = temper_engine_domain_translate::push::words(project, needs, name);
+        party::Out::NeedArrived { party, project, needs, project_name, .. } => {
+            let Some(name) = project_name else { return };
+            let (topic, payload) = temper_engine_domain_translate::push::words(project, needs, &name);
             for push in domain.forge.pushes(party, &topic, &payload) {
                 emit(decision, &env.limits, Delivery::Push(push));
             }

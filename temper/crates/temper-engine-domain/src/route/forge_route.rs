@@ -1106,9 +1106,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::ProjectGoal { .. }
             | Work::AgreedGoal(_)
             | Work::CloserReportReady { .. }
-            | Work::TaskFactsLoaded { .. }
             | Work::ForgeSettings(_)
-            | Work::PartsLoaded { .. }
             | Work::PartsFailed { .. }
             | Work::ForgeRead { .. } => {}
         }
@@ -5960,6 +5958,7 @@ fn outputs_judging(
                 );
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage: forge::RestartStage::Restored })) => {
+                super::approvals::refresh_signers(domain);
                 project_charters::begin_restore(domain, env, decision);
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage })) => {

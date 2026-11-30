@@ -1,4 +1,4 @@
-//! Make the forge's whole document in the decision that asked (domain/routing.md, 1).
+//! Make the forge's whole document from its records and the watcher's reads (domain/routing.md, 1).
 use super::{Decision, Delivery, Domain, Env, Limits, Queue, Token, core, emit};
 use alloc::boxed::Box;
 use jig_domain_people::ApplicationScope;
@@ -17,6 +17,7 @@ pub(crate) fn document(
     subject: Token,
     party: u64,
     rosters: &[jig_domain_contract::settings::Roster],
+    signers: &[jig_domain_contract::parts::Signer],
 ) {
     if connector == domain.config.forge_connector
         && let Some(task) = forge::copy_task(subject.raw())
@@ -34,11 +35,13 @@ pub(crate) fn document(
     }
     let mut ways = match scope {
         ApplicationScope::Project(project)
-            if connector == domain.config.forge_connector
-                && subject == Token::new(crate::ways::subject(project))
-                && domain.engine.core().people.role(party, project).is_some() =>
+            if connector == domain.config.forge_connector && subject == Token::new(crate::ways::subject(project)) =>
         {
-            Some(super::ways::document(domain, project, party))
+            let document = super::ways::read_document(domain, env, decision, project, party);
+            if document.is_some() {
+                domain.ways_drawn.insert(project).expect("one subject per project");
+            }
+            document
         }
         ApplicationScope::Project(_) | ApplicationScope::Own | ApplicationScope::Deployment => None,
     };
@@ -46,7 +49,7 @@ pub(crate) fn document(
         && scope == ApplicationScope::Own
         && subject == Token::new(crate::APPROVALS_SUBJECT)
     {
-        Some(super::approvals::document(domain, env, party, rosters))
+        Some(super::approvals::document(domain, env, decision, party, rosters, signers))
     } else {
         None
     };
@@ -192,7 +195,6 @@ fn panel(
         return None;
     }
     if let ApplicationScope::Project(project) = scope
-        && domain.engine.core().people.role(party, project).is_some()
         && let Some(filter) = forge::findings::findings_filter(subject, project)
     {
         let mut roster = None;

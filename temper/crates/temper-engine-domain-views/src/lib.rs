@@ -12,4 +12,4 @@ pub mod documents;
 pub mod milestones;
 pub mod parts;
 pub mod status;
-mod task_lineage;
+pub mod task_lineage;

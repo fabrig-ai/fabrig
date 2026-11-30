@@ -22,8 +22,8 @@ fn hand_it_over_takes_its_drawn_stops() {
     assert_eq!(way.as_ref(), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine ") && ignored.is_empty());
     let owner = world.root.core().people.sign_in_person(world.signed_in.expect("owner sign-in")).expect("owner");
-    let path = world.root.work_path(change, owner, None).expect("the new work has its path");
-    assert_eq!(world.root.work_path(change, owner, Some(b"org/repo")), Some(path.clone()));
+    let path = world.work_path(change, owner, None).expect("the new work has its path");
+    assert_eq!(world.work_path(change, owner, Some(b"org/repo")), Some(path.clone()));
     assert_eq!(
         path.stops.iter().map(|stop| (stop.words.as_ref(), stop.needed)).collect::<Vec<_>>(),
         [

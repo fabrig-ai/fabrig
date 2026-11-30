@@ -974,7 +974,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert_eq!(world.root.core().work(plain), None);
     let row = live_task(&world, plain);
     let tasks::Party::Person(person) = row.requester else { panic!("plain creation by a person") };
-    assert!(world.root.work_path(plain, person, None).is_none());
+    assert!(world.work_path(plain, person, None).is_none());
     assert_eq!(row.recipe, None);
     assert_eq!(row.llm, None);
     world.close();

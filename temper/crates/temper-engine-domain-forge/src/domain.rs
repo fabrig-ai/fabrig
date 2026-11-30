@@ -1948,6 +1948,19 @@ impl Domain {
         repositories.into_boxed()
     }
 
+    /// Writable adoptions across all projects, for deployment rules.
+    #[must_use]
+    pub fn writable_adoptions(&self) -> Box<[&Repository]> {
+        let mut repositories = List::with_capacity(self.repositories.capacity());
+        for (_, repository) in &self.repositories {
+            if repository.role != Role::Context && repository.kinds.push && !self.forge_ended(repository.provider.forge)
+            {
+                repositories.push(repository.as_ref()).expect("bounded adopted repositories");
+            }
+        }
+        repositories.into_boxed()
+    }
+
     /// This project's explicitly selected home repository, when adopted.
     #[must_use]
     #[expect(clippy::manual_find, reason = "the strict subset uses explicit iteration instead of iterator closures")]

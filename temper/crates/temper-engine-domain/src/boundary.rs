@@ -4,8 +4,9 @@ use crate::{CallKey, route::forge_route};
 use alloc::boxed::Box;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_people as people;
+#[cfg(test)]
 use jig_domain_tasks as tasks;
-use skein_lib::{List, ReplyTo, Token};
+use skein_lib::{ReplyTo, Token};
 pub(crate) use temper_engine_domain_boundary::delivery_output;
 pub use temper_engine_domain_boundary::{
     APPROVALS_SUBJECT, Application, ApplicationAnswer, ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize,
@@ -28,10 +29,6 @@ use temper_engine_domain_forge as forge;
 #[derive(Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "events stay inline in the bounded route queue priced at startup")]
 pub(crate) enum Work {
-    PartsLoaded {
-        waiter: Token,
-        result: engine_store::Answer,
-    },
     PartsFailed {
         waiter: Token,
         why: jig_domain_core::PartFailure,
@@ -92,10 +89,6 @@ pub(crate) enum Work {
     CloserReportReady {
         task: u64,
     },
-    TaskFactsLoaded {
-        read: TaskFactsRead,
-        row: Option<Box<tasks::TaskRecord>>,
-    },
 }
 
 #[derive(Hash, Debug)]
@@ -131,19 +124,12 @@ pub(crate) struct AssignmentParts {
 }
 
 /// A single archive load can feed both document joins.
-#[derive(Hash, Debug)]
-pub(crate) struct TaskFactsRead {
-    pub(crate) task: u64,
-    pub(crate) changes: bool,
-    pub(crate) decided: List<Token>,
-}
 
 #[derive(Hash, Debug)]
 pub(crate) enum Read {
     ChangeDelegate { task: u64, child: u64, step: u64, revision: u64 },
     LandHolder(crate::route::land_offer::ReadHolder),
     History { load: u64, most: u32 },
-    TaskFacts(TaskFactsRead),
     GoalWords(Box<GoalWords>),
     SettingsNote { to: Token, call: Box<Call> },
     Parts(Box<temper_engine_domain_views::parts::Flight>),

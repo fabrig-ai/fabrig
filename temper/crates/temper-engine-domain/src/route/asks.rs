@@ -55,8 +55,10 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Lines(ask)) => {
             super::parts::ask(domain, env, decision, connector, ask);
         }
-        Ask::Parts(parts::Ask::Document { watcher, scope, subject, party, rosters, .. }) => {
-            super::panels::document(domain, env, decision, connector, watcher, scope, subject, party, &rosters);
+        Ask::Parts(parts::Ask::Document { watcher, scope, subject, party, rosters, signers, window: _ }) => {
+            super::panels::document(
+                domain, env, decision, connector, watcher, scope, subject, party, &rosters, &signers,
+            );
         }
         Ask::Parts(parts::Ask::Read { reply, scope, read, party, .. }) => {
             let right = reply.into_token();
@@ -499,6 +501,7 @@ pub(super) fn connector_ask(
         ) => {
             if connector == domain.config.forge_connector {
                 if let settings::Ask::Revision { facts } = &ask {
+                    super::page_reads::keep_public_setting(domain, facts);
                     domain.work_settings.revision(facts);
                     super::findings::keep_areas(domain, facts);
                     domain.forge.revise_charter_floors(&facts.current);
@@ -580,11 +583,14 @@ pub(super) fn connector_ask(
                 domain.forge.writer_freed(&resource, writer);
             }
         }
-        ask @ (Ask::Lifecycle(lifecycle::Ask::ReleaseProject { .. })
+        Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project }) => {
+            super::ways::project_released(domain, project);
+            forward(domain, Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project }));
+        }
+        ask @ (Ask::Parts(parts::Ask::DropDocument { .. })
         | Ask::Resources(resources::Ask::Unname { .. })
         | Ask::Effects(effects::Ask::Resolve { .. } | effects::Ask::DropProposal { .. })
         | Ask::Topics(topics::Ask::Ended { .. })
-        | Ask::Parts(parts::Ask::DropDocument { .. })
         | Ask::Procedures(procedures::Ask::WaitsRefused { .. })
         | Ask::Projections(projections::Ask::Forget { .. })
         | Ask::Settings(

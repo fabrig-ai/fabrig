@@ -96,8 +96,7 @@ pub struct Domain {
     pub(crate) trials: temper_engine_domain_trials::Trials,
     pub(crate) trial_waits: Map<u64, jig_domain_core::documents::TaskRunWait>,
     pub(crate) parts: temper_engine_domain_views::parts::Memory,
-    pub(crate) changes_from: temper_engine_domain_views::changes_from::Memory,
-    pub(crate) decided: temper_engine_domain_views::decided::Memory,
+    pub(crate) page_tasks: crate::route::page_reads::Tasks,
     pub(crate) journal: Journal,
     pub(crate) journal_stop: Option<crate::JournalStop>,
     /// Store credit: sent and cumulatively answered commit numbers.
@@ -151,11 +150,14 @@ pub struct Domain {
     pub(crate) playground_start: Option<crate::route::playground::Start>,
     pub(crate) history_reads: Map<u64, (ReplyTo, u64, forge::history::Query)>,
     pub(crate) next_history_read: u64,
-    pub(crate) revision_reads: Map<Token, crate::ForgeRead>,
+    pub(crate) revision_reads: Map<Token, (Token, crate::ForgeRead)>,
+    pub(crate) public_setting_revision: Option<u32>,
     pub(crate) decided_reads: Map<Token, crate::decided::Pending>,
     pub(crate) copy_reads: Map<Token, crate::route::copy_read::Pending>,
     pub(crate) documents_admitting: Map<Token, crate::route::documents_read::Admission>,
     pub(crate) documents_reading: Map<Token, crate::route::documents_read::Reading>,
+    pub(crate) approval_signers: Map<u32, List<u64>>,
+    pub(crate) ways_drawn: skein_lib::Set<u32>,
     pub(crate) view_reads: Map<Token, crate::route::ways::view::Flight>,
     pub(crate) playground_replies: Map<Token, (Option<Token>, crate::route::playground::Reply)>,
     pub(crate) next_playground_reply: u64,
@@ -511,25 +513,6 @@ impl Domain {
         self.forge.home(project)
     }
 
-    /// A work's way over a repository of its project.
-    #[must_use]
-    pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<crate::ways::Path> {
-        let work = self.tasks().work_record(root)?;
-        if work.root != root {
-            return None;
-        }
-        let reviewer = self.core().charter(self.forge.charters().review);
-        let set = self.core().project_charter_set(work.project, work.charters);
-        let start = crate::ways::way_start(&work.recipes, &work.start, reviewer, set)?;
-        let repository = match repository {
-            Some(name) => Some(forge_route::named_repository(self, work.project, Some(name)).ok()?),
-            None => None,
-        };
-        let mut inputs = crate::route::ways::inputs(self, work.project, party, &[], repository.as_ref(), None);
-        inputs.start = crate::ways::Start::Way(Box::new(start));
-        Some(crate::ways::derive(&inputs))
-    }
-
     /// The connector's retained method revision for a project.
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {
@@ -865,11 +848,14 @@ impl Domain {
             playground_start: None,
             history_reads: Map::with_capacity(limits.fleet.calls),
             next_history_read: 0,
+            public_setting_revision: None,
             revision_reads: Map::with_capacity(limits.loads.loads),
             decided_reads: Map::with_capacity(limits.loads.loads),
             copy_reads: Map::with_capacity(limits.loads.loads),
             documents_admitting: Map::with_capacity(limits.loads.loads),
             documents_reading: Map::with_capacity(limits.fleet.calls),
+            approval_signers: Map::with_capacity(limits.people.projects),
+            ways_drawn: skein_lib::Set::with_capacity(limits.people.projects),
             view_reads: Map::with_capacity(limits.loads.loads),
             playground_replies: Map::with_capacity(limits.forge.applications),
             next_playground_reply: u64::MAX,
@@ -883,8 +869,7 @@ impl Domain {
             trials: temper_engine_domain_trials::Trials::new(&crate::limits::trial_limits(limits)),
             trial_waits: Map::with_capacity(crate::limits::trial_limits(limits).rows),
             parts: temper_engine_domain_views::parts::Memory::new(),
-            changes_from: temper_engine_domain_views::changes_from::Memory::new(),
-            decided: temper_engine_domain_views::decided::Memory::new(),
+            page_tasks: crate::route::page_reads::Tasks::new(limits.loads.loads),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),

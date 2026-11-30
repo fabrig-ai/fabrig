@@ -1,7 +1,10 @@
 //! Route ways reads and mark their documents when the inputs change
 //! (temper/docs/design/domain/forge/change/branch-path.md, 1).
-use crate::{Domain, ways};
+use super::{Decision, Domain, Env, Limits, page_reads};
+use crate::ways;
 use jig_domain_contract::{Up, requests};
+use jig_domain_core::reads::ProjectFacts;
+use jig_domain_people::Kind;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::project_ways;
@@ -11,32 +14,36 @@ pub(crate) mod view;
 pub(crate) fn inputs(
     domain: &Domain,
     project: u32,
-    party: u64,
+    facts: &ProjectFacts,
+    kind: Kind,
     items: &[ways::Item],
     repository: Option<&forge::Repository>,
     branch: Option<&[u8]>,
 ) -> ways::Inputs {
-    project_ways::inputs(
-        domain.engine.core(),
+    project_ways::inputs(facts, &domain.forge, domain.config.forge_connector, project, kind, items, repository, branch)
+}
+
+pub(crate) fn document(domain: &Domain, project: u32, facts: &ProjectFacts, kind: Kind) -> ways::WaysDocument {
+    project_ways::document(
+        facts,
         &domain.forge,
         domain.config.forge_connector,
         project,
-        party,
-        items,
-        repository,
-        branch,
+        kind,
+        &domain.config.ways_stock,
     )
 }
 
-pub(crate) fn document(domain: &Domain, project: u32, party: u64) -> ways::WaysDocument {
-    project_ways::document(
-        domain.engine.core(),
-        &domain.forge,
-        domain.config.forge_connector,
-        project,
-        party,
-        &domain.config.ways_stock,
-    )
+pub(super) fn read_document(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    party: u64,
+) -> Option<ways::WaysDocument> {
+    let frame = page_reads::frame_for(domain, env, decision, party)?;
+    let facts = page_reads::project(domain, env, decision, party, project)?;
+    Some(document(domain, project, &facts, frame.kind))
 }
 
 pub(crate) fn mark(domain: &mut Domain, project: u32) {
@@ -65,10 +72,17 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
 }
 
 pub(crate) fn mark_all(domain: &mut Domain) {
-    let projects = domain.engine.core().projects.clone();
-    for &project in &projects {
-        mark(domain, project);
+    let mut subjects = List::with_capacity(domain.ways_drawn.len());
+    for &project in &domain.ways_drawn {
+        subjects.push(Token::new(ways::subject(project))).expect("one subject per watched project");
     }
+    if !subjects.is_empty() {
+        crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+    }
+}
+
+pub(super) fn project_released(domain: &mut Domain, project: u32) {
+    let _kept = domain.ways_drawn.remove(&project);
 }
 
 pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {

@@ -208,7 +208,7 @@ fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
         let mut request = start_request(w::Command::Change, 95_000, b"Improve the example");
         request.way = Some(way.into());
         let task = start(&mut world, key, request, way);
-        let path = world.root.work_path(task, party, None).expect("work path");
+        let path = world.work_path(task, party, None).expect("work path");
         let reviews: Vec<_> =
             path.stops.into_vec().into_iter().filter(|stop| stop.step == Step::Review).map(|stop| stop.opens).collect();
         assert_eq!(reviews, expected);

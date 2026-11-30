@@ -29,7 +29,7 @@ mod chat_document;
 mod checkpoints;
 mod decided_facts;
 mod dismiss;
-mod documents;
+pub(crate) mod documents;
 mod forge_route;
 mod forge_task_facts;
 pub(crate) mod guides;

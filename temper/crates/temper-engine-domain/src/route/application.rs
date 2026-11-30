@@ -169,6 +169,12 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
                 super::copy_read::answered(domain, env, decision, pending, *answer, facts);
             } else if let Some(pending) = domain.decided_reads.remove(&token) {
                 crate::decided::answered(domain, env, decision, pending, *answer, facts);
+            } else if super::page_reads::waiting(domain, token) {
+                super::page_reads::answered(domain, env, decision, token, (*answer, facts));
+            } else if domain.view_reads.contains_key(&token) {
+                super::ways::view::answered(domain, env, decision, skein_lib::ReplyTo::new(token), *answer);
+            } else if domain.revision_reads.contains_key(&token) {
+                super::kinds::revision_answered(domain, env, decision, token, *answer, facts);
             } else {
                 super::see::person::named(domain, skein_lib::ReplyTo::new(token), *answer, facts);
             }

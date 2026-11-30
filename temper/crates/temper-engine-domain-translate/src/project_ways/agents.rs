@@ -1,40 +1,27 @@
 //! An agent's card reads the reader's offer in the charter's order
 //! (temper/docs/design/domain/forge/change/branch-path.md).
-use super::{Core, ways};
+use super::{ProjectFacts, ways};
 use alloc::boxed::Box;
 use jig_domain_core::{
-    Charter,
     documents::Offered,
-    settings::{CatalogueModel, Setting, Value},
+    reads::{CharterFacts, ModelFacts},
 };
 use skein_lib::List;
 
 /// Read the charter and offer for an agent on this project's path.
 #[must_use]
 #[expect(clippy::manual_map, reason = "keep the model effort decision explicit in step code")]
-pub fn agent(core: &Core, project: u32, party: u64, number: u32) -> Option<ways::Agent> {
-    let charter = core.current.charter(number)?;
-    let policy = &charter.policy;
-    let offer = core.offer(jig_domain_tasks::Payer::Party(party), project, allowed_models(core, project, party));
-    let order = order(core, charter);
-    let (selected, usable) = select(order.as_slice(), offer.as_slice());
-    let model = match selected {
-        Some(index) => core.settings.models.get(usize::from(index)),
+pub fn agent(facts: &ProjectFacts, number: u32) -> Option<ways::Agent> {
+    let charter = charter(facts, number)?;
+    let order = order(&facts.models, charter);
+    let (selected, usable) = select(order.as_slice(), facts.offer.as_slice());
+    let selected = match selected {
+        Some(index) => Some(model(&facts.models, index).expect("selected configured model")),
         None => None,
     };
-    let name = match selected {
-        Some(index) => {
-            let model = core.settings.models.get(usize::from(index)).expect("selected configured model");
-            let number = u32::from(index).checked_add(1).expect("model number");
-            Some(match row(core, number) {
-                Some(row) => match &row.shown {
-                    Some(shown) => shown.clone(),
-                    None => model.name.clone(),
-                },
-                None => model.name.clone(),
-            })
-        }
-        None => None,
+    let (model, name) = match selected {
+        Some(row) => (Some(&row.model), Some(row.shown.as_ref().unwrap_or(&row.model.name).clone())),
+        None => (None, None),
     };
     let mut effort = match model {
         Some(model) => match model.default_effort() {
@@ -44,7 +31,7 @@ pub fn agent(core: &Core, project: u32, party: u64, number: u32) -> Option<ways:
         None => None,
     };
     if let Some(model) = model {
-        for named in core::iter::once(&policy.model).chain(policy.alternatives.iter()) {
+        for named in core::iter::once(&charter.model).chain(charter.alternatives.iter()) {
             if named.name == model.name {
                 if let Some(chosen) = &named.effort
                     && model.efforts.contains(chosen)
@@ -61,79 +48,57 @@ pub fn agent(core: &Core, project: u32, party: u64, number: u32) -> Option<ways:
         effort,
         usable,
         can: ways::can(
-            policy.inspect,
-            policy.modify,
-            policy.shell,
-            policy.agents,
-            policy.tools.0 & jig_domain_core::ToolFamilies::JIG.settings != 0,
+            charter.workspace.inspect,
+            charter.workspace.modify,
+            charter.workspace.shell,
+            charter.agents,
+            charter.workspace.tools.0 & jig_domain_core::ToolFamilies::JIG.settings != 0,
         )
         .into(),
-        asked: ways::first_sentence(&policy.instructions, ways::ASKED.checked_sub("“”".len()).expect("quote room")),
+        asked: ways::first_sentence(
+            &charter.instructions.bytes,
+            ways::ASKED.checked_sub("“”".len()).expect("quote room"),
+        ),
     })
 }
 
-fn allowed_models(core: &Core, project: u32, party: u64) -> jig_domain_tasks::Models {
-    if let Some(role) = core.people.role(party, project)
-        && let Some(policy) = core.authority.policy(project)
-    {
-        for held in &policy.roles {
-            if held.number == role.number() {
-                return jig_domain_tasks::Models::Named(held.authority.models.bits());
-            }
+#[expect(clippy::manual_find, reason = "step code scans the charter facts without callbacks")]
+pub(super) fn charter(facts: &ProjectFacts, number: u32) -> Option<&CharterFacts> {
+    for charter in &facts.charters {
+        if charter.number == number {
+            return Some(charter);
         }
     }
-    jig_domain_tasks::Models::NONE
+    None
 }
 
-fn row(core: &Core, number: u32) -> Option<&CatalogueModel> {
-    match core.current.value(Setting::Model(number)) {
-        Some(Value::Model(model)) => Some(model),
-        Some(
-            Value::Overlay(_)
-            | Value::Charter(_)
-            | Value::Template(_)
-            | Value::Policy(_)
-            | Value::Rules(_)
-            | Value::Limits(_)
-            | Value::Provider(_)
-            | Value::Worker(_)
-            | Value::Application(_),
-        )
-        | None => None,
+#[expect(clippy::manual_find, reason = "step code scans the named models without callbacks")]
+fn model(models: &List<ModelFacts>, index: u8) -> Option<&ModelFacts> {
+    for row in models {
+        if row.index == index {
+            return Some(row);
+        }
     }
+    None
 }
 
-fn order(core: &Core, charter: &Charter) -> List<u8> {
+fn order(models: &List<ModelFacts>, charter: &CharterFacts) -> List<u8> {
     let mut order = List::with_capacity(jig_domain_tasks::MODELS);
-    for named in core::iter::once(&charter.policy.model).chain(charter.policy.alternatives.iter()) {
-        for (at, model) in core.settings.models.iter().enumerate() {
-            let index = u8::try_from(at).expect("configured model index");
-            if model.name == named.name && available(core, index) && !order.as_slice().contains(&index) {
-                order.push(index).expect("unique configured models");
+    for named in core::iter::once(&charter.model).chain(charter.alternatives.iter()) {
+        for row in models {
+            if row.model.name == named.name && !row.withdrawn && !order.as_slice().contains(&row.index) {
+                order.push(row.index).expect("unique configured models");
             }
         }
     }
     if charter.rest {
-        for (at, _) in core.settings.models.iter().enumerate() {
-            let index = u8::try_from(at).expect("configured model index");
-            if available(core, index) && !order.as_slice().contains(&index) {
-                order.push(index).expect("unique configured models");
+        for row in models {
+            if !row.withdrawn && !order.as_slice().contains(&row.index) {
+                order.push(row.index).expect("unique configured models");
             }
         }
     }
     order
-}
-
-fn available(core: &Core, index: u8) -> bool {
-    let model = core.settings.models.get(usize::from(index)).expect("configured model");
-    if model.is_hole() {
-        return false;
-    }
-    let number = u32::from(index).checked_add(1).expect("model number");
-    match row(core, number) {
-        Some(row) => !row.withdrawn,
-        None => true,
-    }
 }
 
 /// Choose the first held model, or the first offered fallback.

@@ -22,6 +22,7 @@ use temper_protocol_worker_wire::v1::{self as worker_wire, Record as WorkerRecor
 
 #[path = "restarts.rs"]
 pub mod restarts;
+mod work_path;
 
 // The world models one reconnecting peer. Its declaration survives the engine,
 // but its hosted attempts are taken from the current cut, not the old hello.

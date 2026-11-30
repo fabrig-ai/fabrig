@@ -67,10 +67,6 @@ pub(crate) fn request_load(
         )) => domain.limits.loads.rows.min(domain.limits.notes.load_rows),
     };
     if loads::begin(&mut domain.loads, waiter, range.clone(), after, most, &mut load_out).is_none() {
-        if waiting(domain, waiter) == Some(Waiting::TaskFacts) {
-            crate::archive::task_facts_loaded(domain, waiter, None);
-            return;
-        }
         if waiting(domain, waiter) == Some(Waiting::Parts) {
             let why = if domain.loads.has_room() {
                 jig_domain_core::PartFailure::Unreadable
@@ -164,13 +160,6 @@ pub(crate) fn load_outputs(
                         goal_loaded(domain, waiter, rows, out);
                     }
                     Some(Waiting::GoalWords) => goal_failed(domain, waiter),
-                    Some(Waiting::TaskFacts) => {
-                        crate::archive::task_facts_loaded(
-                            domain,
-                            waiter,
-                            if cut.is_none() && next.is_none() { Some(rows) } else { None },
-                        );
-                    }
                     None => {}
                 }
             }
@@ -206,7 +195,6 @@ pub(crate) fn load_outputs(
                     Some(Waiting::Remember) => crate::route::remember::failed(domain, waiter),
                     Some(Waiting::SettingsNote | Waiting::CloserReport) => note_failed(domain, waiter),
                     Some(Waiting::GoalWords) => goal_failed(domain, waiter),
-                    Some(Waiting::TaskFacts) => crate::archive::task_facts_loaded(domain, waiter, None),
                     None => {}
                 }
             }

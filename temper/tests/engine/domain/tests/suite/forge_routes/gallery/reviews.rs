@@ -28,7 +28,7 @@ fn second_opinion_runs_safety_by_its_own_charter_and_lens() {
     let forge_top::WorkOutcome::Started { task: change, way, .. } = outcome else { panic!("start: {outcome:?}") };
     assert_eq!(way.as_ref(), WAY);
     let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
-    let path = world.root.work_path(change, person, None).expect("a second-opinion path");
+    let path = world.work_path(change, person, None).expect("a second-opinion path");
     let reviews: Vec<_> = path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| &stop.opens).collect();
     let [Opens::Gate { number: FLOOR, .. }, Opens::Recipe(safety)] = reviews.as_slice() else {
         panic!("two drawn reviews, floor then safety: {reviews:?}");

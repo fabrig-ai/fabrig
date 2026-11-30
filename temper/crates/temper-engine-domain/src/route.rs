@@ -29,6 +29,7 @@ mod kinds;
 pub(crate) mod landing;
 mod limit_settings;
 pub(crate) mod now;
+pub(crate) mod page_reads;
 pub(crate) mod panels;
 pub(crate) mod parts;
 pub(crate) mod policy_translate;
@@ -49,7 +50,7 @@ use crate::boundary::{Call, Event, ForgeWorkspace, MessageForm, ProposedAction, 
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
 };
-use crate::limits::{Limits, core_limits, environment_core};
+use crate::limits::{Limits, core_limits};
 use crate::store_route::{accept_load, load_decision, load_outputs};
 use crate::translate::{
     call_needs_input, checked_call, connector_answer, core_call, environment_forge, keep_connector_answer, named_call,
@@ -343,9 +344,8 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         Event::Store(crate::StoreInput::Switched) => {
             domain.work.push(Work::EngineStore(store::In::Switched));
         }
-        Event::Store(crate::StoreInput::PartLoaded { waiter, result }) => {
-            domain.work.push(Work::PartsLoaded { waiter, result });
-        }
+        // Milestone parts get their joined lines in the ask and issue no part load.
+        Event::Store(crate::StoreInput::PartLoaded { .. }) => {}
         Event::Store(crate::StoreInput::Engine(answer)) => domain.work.push(Work::EngineStore(answer)),
         Event::Restart { pending } => {
             if domain.start_wall.is_some() {
@@ -641,7 +641,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
         };
         match work {
             Work::PartsFailed { waiter, why } => parts::failed(domain, env, decision, waiter, why),
-            Work::PartsLoaded { waiter, result } => parts::joined(domain, env, decision, waiter, result),
+
             Work::EngineResume(resume) => {
                 let routed = forge_route::step_engine(domain, env, core::Event::Resume(resume));
                 route_engine_requests(domain, env, decision, routed);
@@ -696,7 +696,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::DocumentsAnswered(event) => domain.work.push(Work::Forge(*event)),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
             Work::CloserReportReady { task } => forge_route::resume_closer_step(domain, env, decision, task),
-            Work::TaskFactsLoaded { read, row } => crate::archive::task_facts_ready(domain, env, decision, read, row),
         }
     }
     // Every synchronous projection has now answered. Only the change gathers
@@ -871,6 +870,11 @@ pub(crate) fn forge_procedure(domain: &mut Domain, up: procedures::Up) {
 }
 
 pub(crate) fn forge_up(domain: &mut Domain, up: Up) {
+    if let Up::Requests(requests::Up::Marked { subjects }) = &up
+        && subjects.as_slice().contains(&Token::new(crate::APPROVALS_SUBJECT))
+    {
+        approvals::refresh_signers(domain);
+    }
     domain.work.push(Work::Connector(jig_domain_contract::Connector(domain.config.forge_connector), up));
 }
 

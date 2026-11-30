@@ -80,7 +80,10 @@ pub(super) fn admitted(
             Some(row) => Some(summary(row)),
             None => None,
         };
-        let party = super::kinds::read_party(domain, env, admission.sign_in);
+        let party = match super::page_reads::frame(domain, env, decision, admission.sign_in) {
+            Ok(frame) => Some(frame.party),
+            Err(_) => None,
+        };
         let to = super::copy_read::Destination::Details {
             reply: reply.into_token(),
             details: Box::new(TaskDetails { copy: None, documents }),
