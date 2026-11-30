@@ -8,6 +8,7 @@ mod request_table;
 mod fuzzy {
     mod bytes;
     mod containers;
+    mod diff;
     mod intake;
     mod journal;
     mod request_table;
