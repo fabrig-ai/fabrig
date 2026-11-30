@@ -1,7 +1,9 @@
 //! Reading flows and refusing blocks past the subset (skein/docs/design/ui/markdown.md, 1).
 #![expect(clippy::disallowed_types, reason = "ordinary tests collect decoded nodes and Markdown text")]
 #![expect(clippy::disallowed_methods, reason = "ordinary tests collect semantic projections")]
-#![expect(clippy::disallowed_macros, reason = "acceptance cases are compiled from their unchanged files")]
+#![expect(clippy::disallowed_macros, reason = "ordinary tests format Mermaid fences and embed local acceptance cases")]
+
+use skein_ui_fixtures::{HOW_HELLO_WORKS, REVIEW_FLOW};
 
 use crate::flow::{self, Direction, Node};
 use crate::{Builder, Limits, Role, Run, Tree, markdown};
@@ -154,8 +156,8 @@ fn a_block_past_the_subset_stays_code() {
 fn the_cases_read_as_they_say() {
     let cases: &[(&[u8], &str, Direction, &[Node<'_>])] = &[
         (
-            include_bytes!("../../../../../docs/design/draft/diagrams/how-hello-works.md"),
-            include_str!("../../../../../docs/design/draft/diagrams/how-hello-works.fallback.txt"),
+            HOW_HELLO_WORKS,
+            include_str!("how-hello-works.fallback.txt"),
             Direction::LeftToRight,
             &[
                 Node { name: b"Design draft", caption: Some(b"you write it"), strong: false },
@@ -165,8 +167,8 @@ fn the_cases_read_as_they_say() {
             ],
         ),
         (
-            include_bytes!("../../../../../docs/design/draft/diagrams/review.md"),
-            include_str!("../../../../../docs/design/draft/diagrams/review.fallback.txt"),
+            REVIEW_FLOW,
+            include_str!("review.fallback.txt"),
             Direction::TopToBottom,
             &[
                 node(b"A change pushed"),
@@ -193,7 +195,7 @@ fn the_cases_read_as_they_say() {
         assert_eq!(found, *direction);
         assert_eq!(decoded.collect::<Vec<_>>(), *nodes);
     }
-    let input = include_bytes!("../../../../../docs/design/draft/diagrams/stays-code.md");
+    let input = include_bytes!("stays-code.md");
     let body = input.strip_prefix(b"```mermaid\n").unwrap().strip_suffix(b"```\n").unwrap();
     assert_code(input, body, 4096);
     assert_eq!(text(&read(input, 4096, false)), text(&read(&[b"```\n", body, b"```\n"].concat(), 4096, false)));

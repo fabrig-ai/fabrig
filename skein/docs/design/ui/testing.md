@@ -17,12 +17,15 @@
 - **Golden scenes** fix drawing code, on the host: scenes printed as
   lines, one per mark, a group's marks indented, kept as files beside the
   tests and changed only by hand, as golden text is.
-- **A flow's acceptance cases,** `skein/docs/design/draft/diagrams/` (its
-  `../README.md` says what each file is), are read by tests: each case's
+- **A flow's acceptance cases** are rows of table tests: each case's
   block, the scene the web mapping prints for it at given widths, byte for
   byte (web/svg.md, section 1), its name and its fallback's words, and a
-  case that stays code. They are rows of one table test. A change of the
-  look is a change of a case, made with the user. Beside them: each rule of
+  case that stays code. `skein-ui-fixtures` holds the shared blocks and the
+  640-pixel SVG; skein-ui's flow tests keep the fallbacks and the case that
+  stays code, and skein-ui-web keeps the SVG goldens at narrower widths.
+  The [case list](../draft/diagrams/README.md) names the files and sits
+  beside the preview. A change of the look is a change of a case, made
+  with the user. Beside them: each rule of
   `markdown.md`, 1 read and refused to code, the data's bound; a width where neither
   direction fits; the same inputs, the same scene; and the text shell's
   golden of a flow read as its fallback.

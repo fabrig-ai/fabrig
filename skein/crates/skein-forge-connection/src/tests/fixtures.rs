@@ -333,8 +333,7 @@ pub fn hook_ref(reference: &[u8]) -> skein_forge::forgejo::delivery::Delivery {
 /// Trust shared by the configured TLS names; the HTTP harness captures
 /// requests before their TLS record transport (the TLS world owns encryption).
 pub fn trust() -> skein_tls::Config {
-    let root = std::fs::read("../../tests/tls/fixtures/root.der").expect("shared TLS root");
-    skein_tls::Config::from_der(&[root.into_boxed_slice()], &[]).expect("valid root").0
+    skein_tls::Config::from_der(&[skein_tls_fixtures::ROOT.into()], &[]).expect("valid root").0
 }
 
 /// Exercise request construction and HTTP serialization on a scripted carrier.

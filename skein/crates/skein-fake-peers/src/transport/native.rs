@@ -8,6 +8,7 @@ use rustls_std::{ServerConfig, ServerConnection};
 use skein_io as io;
 use skein_lib::stream::{Down, Fault, OutputDown, OutputOutcome, OutputUp, Read, Up};
 use skein_lib::{Intake, Queue, Token, usize_of};
+use skein_tls_fixtures::{INTERMEDIATE, KEY, LEAF};
 
 use super::Transport;
 use crate::Limits;
@@ -271,9 +272,6 @@ impl Wire {
 }
 
 fn config() -> Arc<ServerConfig> {
-    const LEAF: &[u8] = include_bytes!("../../../../tests/tls/fixtures/leaf.der");
-    const INTERMEDIATE: &[u8] = include_bytes!("../../../../tests/tls/fixtures/intermediate.der");
-    const KEY: &[u8] = include_bytes!("../../../../tests/tls/fixtures/leaf.key");
     let provider = Arc::new(rustls_std::crypto::ring::default_provider());
     let mut config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

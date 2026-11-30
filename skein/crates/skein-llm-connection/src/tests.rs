@@ -20,11 +20,7 @@ pub(crate) fn limits() -> Limits {
 
 pub(crate) fn endpoint() -> Endpoint {
     let mut roots = skein_tls::RootCertStore::empty();
-    roots
-        .add(skein_tls::CertificateDer::from(
-            std::fs::read("../../tests/tls/fixtures/root.der").expect("fixture bytes"),
-        ))
-        .expect("fixture root");
+    roots.add(skein_tls::CertificateDer::from(skein_tls_fixtures::ROOT)).expect("fixture root");
     Endpoint {
         address: Addr::from((Ipv4Addr::LOCALHOST, 443)),
         transport: Transport::Tls {

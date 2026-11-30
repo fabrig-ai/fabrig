@@ -810,7 +810,7 @@ fn github_pull_sizes_are_optional_lenient_and_follow_pull_for() {
     let mut call = started(pull_for());
     call.listing(&[fixtures::pull(5)]);
     assert_eq!(pull_answer(call.pull(&row)).size, Some(api::Size { files: u64::MAX, additions: 3, deletions: 0 }));
-    let recorded = include_str!("../../../../../tests/forge/conformance/transcripts/pull/response");
+    let recorded = skein_forge_conformance::corpus::PULL_RESPONSE;
     let body = &recorded[recorded.find('{').unwrap()..];
     let mut call = started(api::Read::Pull { number: 1, ci: false });
     let mut limits = limits();

@@ -31,6 +31,9 @@ pub(crate) struct Case {
 }
 pub(crate) fn case(out: &Path, name: &str) -> Result<Case> {
     let bytes = fs::read(out.join("transcripts").join(name).join("response"))?;
+    parse_case(&bytes)
+}
+pub(crate) fn parse_case(bytes: &[u8]) -> Result<Case> {
     let end = bytes.windows(4).position(|w| w == b"\r\n\r\n").ok_or("case head missing")?;
     let head = std::str::from_utf8(&bytes[..end])?.to_owned();
     let raw = bytes[end + 4..].to_vec();

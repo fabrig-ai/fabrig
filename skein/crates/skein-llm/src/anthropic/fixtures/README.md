@@ -1,13 +1,4 @@
-Redacted recordings of successful requests to Anthropic's Messages route,
-copied from tongs (`crates/tongs/tests/fixtures/anthropic/*/recordings/tongs`);
-each `meta.json` records when and by which recorder. tongs'
-`subject_record.rs` harness forwarded through a loopback capture pump,
-hence the loopback request Host. `response.sse` keeps the HTTP chunk
-framing around the provider's SSE bytes. Bearer, account, session and
-request identities are redacted.
-
-They show the provider's response grammar, not what a subscription admits
-today. Synthetic tests are in `src/tests.rs`.
-
-These were recorded on the subscription route with Claude Code's betas and
-identity, and are read for their response grammar and as historical requests.
+These response heads are byte-for-byte copies of the world crate's
+[Anthropic captures](../../../../../tests/llm/tests/fixtures/anthropic/README.md),
+where the capture provenance and recorder metadata are kept. The step tests
+embed these copies to check headroom against the derived limits.

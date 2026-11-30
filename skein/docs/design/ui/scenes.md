@@ -117,8 +117,10 @@ It has the data and the box's width `W`, and reads no height. It measures
 no text: a character, a scalar value, counts as 7.5 pixels in a name and
 6.5 in a caption, a name's or a caption's width that count rounded up, `n`
 the nodes. Centred is at a box's left plus half its width, rounded down.
-The cases in `skein/docs/design/draft/diagrams/` are its acceptance, byte
-for byte (`testing.md`, section 1).
+The flow's acceptance cases fix its drawing byte for byte (`testing.md`,
+section 1): the shared blocks and the 640-pixel SVG are in
+`skein-ui-fixtures`, and the narrower SVG goldens are in skein-ui-web.
+The fallbacks and the case that stays code are in skein-ui's flow tests.
 
 - **Left to right,** for a flow written `LR`:
   - each box `w` wide: the largest of 120, the widest name plus 24, and

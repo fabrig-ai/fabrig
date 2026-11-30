@@ -16,6 +16,7 @@ skein-llm.workspace = true
 skein-http.workspace = true
 
 [dev-dependencies]
+skein-tls-fixtures.workspace = true
 skein-rows.workspace = true
 
 [lints]
