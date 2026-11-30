@@ -124,6 +124,22 @@ pub(super) fn finish(world: &mut World, index: usize) {
     worker.message(task, attempt, HOST_MESSAGE, b"continue conversation".as_slice().into());
 }
 
+pub(super) fn cancel(world: &mut World, index: usize) -> Result<(), Violation> {
+    let task = world.peers.children[index];
+    check(
+        matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))),
+        Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))))
+        if row.phase == tasks::Phase::Active(tasks::Active::Idle) && row.last_answer.is_some()),
+        "conversation did not park before cancellation",
+    )?;
+    ask(
+        world,
+        105 + u8::try_from(index).expect("two conversations"),
+        people::Ask::Cancel { project: PROJECT, task, reason: b"end conversation".as_slice().into(), grace: None },
+    );
+    Ok(())
+}
+
 pub(super) fn check_ending(world: &World) -> Result<(), Violation> {
     let kept = world.peers.children[0];
     let forgotten = world.peers.children[1];

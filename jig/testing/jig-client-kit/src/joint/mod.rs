@@ -3,6 +3,7 @@
 mod component;
 pub mod engine;
 mod fixture;
+pub(crate) use fixture::reply_turn;
 pub mod front;
 pub mod random;
 pub use front::Joint;

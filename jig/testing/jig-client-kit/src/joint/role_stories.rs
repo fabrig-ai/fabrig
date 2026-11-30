@@ -66,6 +66,35 @@ fn start(words: &[u8]) -> Vec<Step<jig_client_test_domain::Address>> {
     ]
 }
 
+// These stories need a judged report, not a conversation reply.
+fn start_report(world: &mut World<Test, Joint>, party: usize, words: &[u8]) {
+    use jig_domain_people as people;
+    let now = world.now();
+    let driver = &mut world.front().session.driver;
+    let peers = driver.world.peers.as_ref().expect("role peers");
+    let creating = peers.creating.as_ref().expect("creating authority");
+    let role = u32::try_from(party).expect("fixture role");
+    let sign_in = peers.parties[party].sign_in.expect("signed-in role");
+    let people::Ask::Create { project, mut batch } =
+        jig_test_profile::fixtures::create_chat(creating, 1, role, words.into())
+    else {
+        unreachable!("one report task")
+    };
+    batch[0].flags.conversation = false;
+    driver.send(
+        now,
+        clock(now),
+        jig_core_kit::fixtures::party_ask(9800, sign_in, 1, people::Ask::Create { project, batch }),
+    );
+}
+
+fn sign_in() -> Vec<Step<jig_client_test_domain::Address>> {
+    vec![
+        Step::See { find: Find::named(Role::Button, b"Sign in with Test"), within: Duration::from_secs(1) },
+        Step::Press { find: Find::named(Role::Button, b"Sign in with Test") },
+    ]
+}
+
 #[test]
 fn a_chat_proposing_a_goal_its_member_cannot_fund_is_accepted_by_a_maintainer() {
     let mut world = super::world(super::turn());

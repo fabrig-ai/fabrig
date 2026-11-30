@@ -246,12 +246,13 @@ impl Continuation {
                     return Ok(false);
                 }
                 Action::EndConversations => {
-                    if self.phase < 2 {
-                        conversations::finish(world, usize::from(self.phase));
-                        self.phase += 1;
-                        return Ok(true);
+                    match self.phase {
+                        0 | 2 => conversations::finish(world, usize::from(self.phase / 2)),
+                        1 | 3 => conversations::cancel(world, usize::from(self.phase / 2))?,
+                        _ => return Ok(false),
                     }
-                    return Ok(false);
+                    self.phase += 1;
+                    return Ok(true);
                 }
                 Action::PartyAmend => {
                     if self.phase == 0 {

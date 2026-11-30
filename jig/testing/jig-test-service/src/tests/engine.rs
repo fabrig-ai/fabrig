@@ -1065,14 +1065,24 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
     for _ in 0..PASS_STEPS {
         driven.turn(true);
     }
-    driven.chat(PASS_CHAT, b"pass-by chat");
+    let people::Ask::Create { project, mut batch } = fixtures::chat(1, b"pass-by report") else {
+        unreachable!("fixture creates one task")
+    };
+    batch[0].flags.conversation = false;
+    driven.party(core::Event::People(people::Event::Ask {
+        models: Box::new([]),
+        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(PASS_CHAT)),
+        sign_in: driven.sign_in.raw(),
+        key: u128::from(PASS_CHAT).to_be_bytes(),
+        ask: people::Ask::Create { project, batch },
+    }));
     for _ in 0..PASS_STEPS {
         driven.turn(true);
     }
     let Some(people::Reply::Outcome(people::Outcome::Created { first: task, .. })) = driven.reply else {
         let engine = fixtures::engine(&mut driven.service);
         panic!(
-            "the chat was admitted: {:?}, blocked {}, events {}, parties {}, end {:?}",
+            "the report task was admitted: {:?}, blocked {}, events {}, parties {}, end {:?}",
             driven.reply,
             engine.blocked,
             engine.events.len(),
@@ -1083,9 +1093,9 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
     let Some(core::Record::Tasks(tasks::Stored::Live(row))) =
         pass_get(&mut driven, core::Key::Tasks(tasks::Key::Live(task)))
     else {
-        panic!("the live chat is stored")
+        panic!("the live report task is stored")
     };
-    assert!(row.attempt > 0, "the live chat has its assigned worker: {:?}", row.phase);
+    assert!(row.attempt > 0, "the live report task has its assigned worker: {:?}", row.phase);
     (driven, task, row.attempt)
 }
 

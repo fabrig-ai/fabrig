@@ -186,6 +186,9 @@ impl Scripted {
     fn script_chat(&mut self, party: u64, wall: Wall, ask: &jig_client_domain::contract::Ask) {
         use jig_client_domain::contract::{Answer, Made, Outcome};
         if self.chat_projects.iter().any(|(owner, _)| *owner == party) {
+            if self.chat_report.is_some() && stories::cancel_replied_chat(self, party, wall, ask) {
+                return;
+            }
             if self.project_facts {
                 crate::stories::shared::b_scripted::propose(self, party, ask);
             }
@@ -204,21 +207,22 @@ impl Scripted {
         task.label = member.label;
         task.last_activity = wall;
         task.changed = wall;
+        let mut changes = Vec::new();
+        if let Some(reply) = &self.chat_report {
+            changes.push(stories::park_with_reply(&mut task, party, reply));
+        }
+        let number = task.chip.task;
+        changes.push(engine::Change::Object {
+            project: *project,
+            key: ObjectKey::Task(number),
+            value: ReadValue::Task(Box::new(task)),
+        });
         self.engine
             .script(engine::Rule {
                 party: Some(party),
                 ask: ask.clone(),
-                answer: Answer::Done(Outcome::Made {
-                    what: Made::Tasks { tasks: crate::test::list([task.chip.task]) },
-                }),
-                changes: vec![engine::Change::Object {
-                    project: *project,
-                    key: ObjectKey::Task(task.chip.task),
-                    value: self.chat_report.as_ref().map_or_else(
-                        || ReadValue::Task(Box::new(task.clone())),
-                        |report| stories::ended(task.clone(), report),
-                    ),
-                }],
+                answer: Answer::Done(Outcome::Made { what: Made::Tasks { tasks: crate::test::list([number]) } }),
+                changes,
             })
             .expect("seeded project's chat rule fits");
     }

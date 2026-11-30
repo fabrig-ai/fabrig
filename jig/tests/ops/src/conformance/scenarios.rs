@@ -242,22 +242,25 @@ fn ask(world: &mut World, key: u8, ask: people::Ask) {
     })));
 }
 fn message(world: &mut World, task: u64) {
-    let state = state_mut(world);
-    let worker = state
+    let worker = state_mut(world)
         .workers
         .values_mut()
         .find(|worker| worker.seen.iter().any(|assignment| assignment.task == task))
-        .expect("independent host");
+        .unwrap_or_else(|| panic!("independent host for task {task}"));
     let a = worker.seen.last().expect("assignment");
     worker.message(a.task, a.attempt, 100, b"continue".as_slice().into());
 }
-fn finish(world: &mut World, task: u64) -> Result<(), Violation> {
+fn wait_for_host(world: &mut World, task: u64) -> Result<(), Violation> {
     if !ended(world, task) && !state(world).workers.values().any(|worker| worker.seen.iter().any(|a| a.task == task)) {
         world.advance(6_000_000_000);
         world.drain()?;
         world.advance(1_000_000_000);
         world.drain()?;
     }
+    Ok(())
+}
+fn finish(world: &mut World, task: u64) -> Result<(), Violation> {
+    wait_for_host(world, task)?;
     for _ in 0..2 {
         if ended(world, task) {
             break;
@@ -268,7 +271,13 @@ fn finish(world: &mut World, task: u64) -> Result<(), Violation> {
     check(ended(world, task), "scripted work did not end")
 }
 fn chat(world: &mut World, key: u8, words: &[u8]) {
-    ask(world, key, super::config::chat(words));
+    let people::Ask::Create { project, mut batch } = super::config::chat(words) else {
+        unreachable!("one initial task")
+    };
+    if state(world).kind == Scenario::QueryWatchedWhileTasksEnd {
+        batch[0].flags.conversation = false;
+    }
+    ask(world, key, people::Ask::Create { project, batch });
 }
 fn effect(world: &mut World, completion: u32, proposal: bool) {
     let (task, attempt) = parent(world);
@@ -586,8 +595,28 @@ impl ScenarioApplication for Ops {
                 }
             }
             Action::EndConversations => {
-                for task in state(world).children.clone() {
-                    finish(world, task)?;
+                for (index, task) in state(world).children.clone().into_iter().enumerate() {
+                    if row(world, task).phase != tasks::Phase::Active(tasks::Active::Idle) {
+                        wait_for_host(world, task)?;
+                        message(world, task);
+                        world.drain()?;
+                    }
+                    check(
+                        row(world, task).phase == tasks::Phase::Active(tasks::Active::Idle)
+                            && row(world, task).last_answer.is_some(),
+                        "conversation did not park before cancellation",
+                    )?;
+                    ask(
+                        world,
+                        105 + u8::try_from(index).expect("two conversations"),
+                        people::Ask::Cancel {
+                            project: 1,
+                            task,
+                            reason: b"end conversation".as_slice().into(),
+                            grace: None,
+                        },
+                    );
+                    world.drain()?;
                 }
             }
             Action::MarkResults => {

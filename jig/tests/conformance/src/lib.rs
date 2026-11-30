@@ -762,13 +762,20 @@ impl Application for Testing {
                 );
             }
             for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {
-                // The run-budget story measures one Finite run, not a conversation.
-                if peers.scenario == Some(Scenario::RunBudget)
-                    && let root::Event::Core(core::Event::People(people::Event::Ask {
-                        key: CALLER_KEY,
-                        ask: people::Ask::Create { batch, .. },
-                        ..
-                    })) = &mut event
+                // These stories need a Finite caller rather than a conversation.
+                if matches!(
+                    peers.scenario,
+                    Some(
+                        Scenario::RunBudget
+                            | Scenario::Grace
+                            | Scenario::ShrinkingPool
+                            | Scenario::QueryWatchedWhileTasksEnd
+                    )
+                ) && let root::Event::Core(core::Event::People(people::Event::Ask {
+                    key: CALLER_KEY,
+                    ask: people::Ask::Create { batch, .. },
+                    ..
+                })) = &mut event
                 {
                     batch[0].flags.conversation = false;
                 }
