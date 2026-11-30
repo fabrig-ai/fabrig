@@ -10,3 +10,5 @@
   - 7: a chat holding changes takes what needs attention from its row's change part, which the engine joins over the chat and its changes as over a change (`../client/forge/parts.md`, 4), where the draft names a goal's and a change's parts alone. Decided by H2's designer, 2026-11-30.
 - **Open:**
   - 12, each question with its default.
+
+Section 6, *Done once landed*, has no gap: ended work leaves Where things stand's lines in flight as it ends, reds owed after landing or not, as `../client/pages/home.md`, 1, *Where things stand* draws it, so no code changes for it.
