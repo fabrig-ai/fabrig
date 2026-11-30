@@ -100,7 +100,10 @@ fn route_engine_outputs(
                 hold(decision, Delivery::Assemble(value));
             }
             core::Request::Now(Peer::Hosting(
-                Assemble::Dropped { .. } | Assemble::ProofRestored { .. } | Assemble::ProofDropped { .. },
+                Assemble::Dropped { .. }
+                | Assemble::ProofRestored { .. }
+                | Assemble::ProofDropped { .. }
+                | Assemble::CallRoomRefused { .. },
             )) => {}
             core::Request::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
             core::Request::Now(Peer::Hosting(
@@ -121,6 +124,7 @@ fn route_engine_outputs(
                 | Assemble::Effect { .. }
                 | Assemble::CharterRoom { .. }
                 | Assemble::Refused { .. }
+                | Assemble::CallRoomRefused { .. }
                 | Assemble::LoadedNote { .. }
                 | Assemble::NoteBusy { .. },
             )) => unreachable!("host assembly marks"),

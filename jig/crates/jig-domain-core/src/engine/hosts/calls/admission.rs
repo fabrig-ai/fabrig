@@ -14,9 +14,13 @@ pub(super) fn judge(
     caller: &Caller,
     checks: Box<[CallCheck]>,
 ) -> Option<Box<AdmissionRefusal>> {
-    for check in checks {
-        if let Some(refusal) = check_call(core, env, key, caller, check) {
-            return Some(Box::new(refusal));
+    for (check_position, check) in checks.into_iter().enumerate() {
+        if let Some((why, detail)) = check_call(core, env, key, caller, check) {
+            return Some(Box::new(AdmissionRefusal {
+                check_position,
+                refused: ops::Refused { at: None, why },
+                detail,
+            }));
         }
     }
     None
@@ -28,14 +32,14 @@ fn check_call(
     key: CallKey,
     caller: &Caller,
     check: CallCheck,
-) -> Option<AdmissionRefusal> {
+) -> Option<(ops::Why, AdmissionDetail)> {
     let mut findings = Queue::uncapped();
     let (answer, detail) = match check {
         CallCheck::Tool(kind) => {
             let family = kind.family();
             let part = core.authorize_tool(key, kind)?;
             let CallPart::ToolDenied { answer, findings } = part else { unreachable!("tool authority denial") };
-            return Some(refused(ops::Why::Denied { answer, findings }, AdmissionDetail::Tool(family)));
+            return Some((ops::Why::Denied { answer, findings }, AdmissionDetail::Tool(family)));
         }
         CallCheck::Note(scope) => {
             if core.note_readable(key.task, &scope) {
@@ -51,7 +55,7 @@ fn check_call(
         ),
         CallCheck::Choice { charter, choice } => {
             let fault = core.tasks.check_llm_with_detail(charter, caller.delegation.authority.models, &choice).err()?;
-            return Some(refused(
+            return Some((
                 ops::Why::Problem(ops::Problem::new(Some(key.task), fault.why)),
                 AdmissionDetail::Choice { charter, speed: fault.speed },
             ));
@@ -61,7 +65,7 @@ fn check_call(
     denied(answer, findings, detail)
 }
 
-fn delegation(core: &Core, caller: &Caller, tasks: Box<[authority::Delegate]>) -> Option<AdmissionRefusal> {
+fn delegation(core: &Core, caller: &Caller, tasks: Box<[authority::Delegate]>) -> Option<(ops::Why, AdmissionDetail)> {
     let mut findings = Queue::uncapped();
     let mut names = Queue::uncapped();
     let checked = core.check_named_delegation(&caller.delegation, tasks, &mut findings, &mut names);
@@ -72,13 +76,9 @@ fn denied(
     answer: authority::Answer,
     findings: Queue<authority::Finding>,
     detail: AdmissionDetail,
-) -> Option<AdmissionRefusal> {
+) -> Option<(ops::Why, AdmissionDetail)> {
     if answer == authority::Answer::Allow {
         return None;
     }
-    Some(refused(ops::Why::Denied { answer, findings: findings.into_boxed() }, detail))
-}
-
-fn refused(why: ops::Why, detail: AdmissionDetail) -> AdmissionRefusal {
-    AdmissionRefusal { refused: ops::Refused { at: None, why }, detail }
+    Some((ops::Why::Denied { answer, findings: findings.into_boxed() }, detail))
 }

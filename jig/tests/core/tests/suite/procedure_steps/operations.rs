@@ -149,19 +149,21 @@ pub(super) fn assert_refused(world: &mut World, task: u64, offset: u64, decision
         jig::Up::Procedures(jig::procedures::Up::Step { task, step, code: u32::from(code), decision }),
     );
     let actual: Vec<_> = actual.iter().collect();
-    let expected = core::Request::Ask(
-        jig_domain_contract::Connector(connector),
-        jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task, step, why: Refused { at: None, why } }),
-    );
-    assert_eq!(actual.len(), 1, "the only output is the connector refusal: {actual:?}");
-    assert!(
-        matches!(
-            (&expected, actual[0]),
-            (core::Request::Ask(jig_domain_contract::Connector(wanted), want),
-             core::Request::Ask(jig_domain_contract::Connector(got), got_ask)) if wanted == got && want == got_ask
+    let [
+        core::Request::Ask(
+            jig_domain_contract::Connector(got),
+            jig::Ask::Procedures(jig::procedures::Ask::StepRefused {
+                task: refused_task,
+                step: refused_step,
+                why: refused,
+                ..
+            }),
         ),
-        "expected {expected:?}, got {actual:?}"
-    );
+    ] = actual.as_slice()
+    else {
+        panic!("the only output is the connector refusal: {actual:?}");
+    };
+    assert_eq!((*got, *refused_task, *refused_step, refused), (connector, task, step, &Refused { at: None, why }));
 }
 
 #[test]

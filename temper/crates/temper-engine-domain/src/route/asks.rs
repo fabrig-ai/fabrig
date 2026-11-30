@@ -85,7 +85,7 @@ pub(super) fn connector_ask(
             }
             step_made(domain, env, decision, task, step, first);
         }
-        Ask::Procedures(procedures::Ask::StepRefused { task, step, why }) => {
+        Ask::Procedures(procedures::Ask::StepRefused { task, step, why, .. }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.answer_procedure_step(task, step);
             }
@@ -383,7 +383,7 @@ pub(super) fn connector_ask(
                 );
             }
         }
-        Ask::Projections(projections::Ask::Project { feed }) => {
+        Ask::Projections(projections::Ask::Project { feed, .. }) => {
             if connector == domain.config.forge_connector {
                 domain.work.push(Work::ProjectGoal(feed));
             } else if feed.closing {

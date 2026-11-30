@@ -162,7 +162,12 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
             }
             core::Request::Ask(
                 _,
-                jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: refused_task, step: refused_step, why }),
+                jig::Ask::Procedures(jig::procedures::Ask::StepRefused {
+                    task: refused_task,
+                    step: refused_step,
+                    why,
+                    ..
+                }),
             ) => {
                 assert_eq!((refused_task, refused_step), (task, step));
                 refusal = Some(why);

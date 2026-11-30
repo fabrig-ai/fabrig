@@ -99,6 +99,7 @@ fn lineage_names_requesters_and_their_work_nearest_first() {
                 executor: PROCEDURE,
                 contract: tasks::Contract::Report { words: 64 },
                 requester: tasks::Party::Task(ROOT),
+                flags: tasks::Flags::PLAIN,
                 work: Some(ops::WorkBinding { recipe: Some(b"middle".as_slice().into()), ..work.clone() })
             },
             ops::AncestorContext {
@@ -106,6 +107,7 @@ fn lineage_names_requesters_and_their_work_nearest_first() {
                 executor: tasks::Executor::Agent { charter: 1 },
                 contract: tasks::Contract::Report { words: 64 },
                 requester: PERSON,
+                flags: tasks::Flags::PLAIN,
                 work: Some(work)
             },
         ]
@@ -419,6 +421,8 @@ fn a_gatherings_closer_sees_all_three_delegate_endings() {
     let (mut core, limits) = tree_core();
     let mut gathering = closable_goal(&mut core);
     gathering.executor = tasks::Executor::Procedure { connector: RECURRING, code: GATHERING };
+    gathering.flags.listed = true;
+    let (executor, flags) = (gathering.executor, gathering.flags);
     make_member(&mut core, &limits, PERSON, gathering);
     let mut done = new_row(&core, DONE, tasks::Funder::Task(ROOT), None);
     done.executor = PROCEDURE;
@@ -465,6 +469,8 @@ fn a_gatherings_closer_sees_all_three_delegate_endings() {
     send_task(&mut core, &limits, tasks::Event::CloserBatch { task: ROOT, number: CLOSER });
 
     let context = core.tasks.run_context(CLOSER).expect("live closer");
+    let [ancestor] = context.lineage.as_ref() else { panic!("the gathering is the closer's only ancestor") };
+    assert_eq!((ancestor.task, ancestor.executor, ancestor.flags), (ROOT, executor, flags));
     let goal = context.goal.expect("the gathering is its own closer's goal");
     assert_eq!((goal.task, goal.ended_delegates), (ROOT, COUNTS));
 }

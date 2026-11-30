@@ -99,7 +99,7 @@ fn early_pieces_and_pending_closing_header_become_a_serving_feed() {
     while let Some(request) = output.pop() {
         if let core::Request::Ask(
             jig_domain_contract::Connector(connector),
-            jig::Ask::Projections(jig::projections::Ask::Project { feed }),
+            jig::Ask::Projections(jig::projections::Ask::Project { feed, .. }),
         ) = request
         {
             assert!(pending.contains(&connector));

@@ -9,7 +9,7 @@ mod waits;
 
 pub use activation::{
     Added, AncestorContext, CallKey, Carried, ChatContext, DelegateState, DueReason, Endings, EscalationDecider,
-    EscalationHolder, GoalContext, InvalidResult, Mode, Payer, PersonOffer, PersonStallNotice, PersonWait,
+    EscalationHolder, GoalContext, InvalidResult, LiveRoom, Mode, Payer, PersonOffer, PersonStallNotice, PersonWait,
     QuestionContext, REASON_NAMES, Reasons, RetryNotice, Revisions, RunContext, Scope, Tries, WorkBinding,
 };
 pub use acts::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed};

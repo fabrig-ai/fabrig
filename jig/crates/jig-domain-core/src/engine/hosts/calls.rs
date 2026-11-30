@@ -82,6 +82,7 @@ pub(in crate::engine) fn call(
             return;
         }
         if !core.call_room(key) {
+            out.push(Request::Now(Peer::Hosting(Assemble::CallRoomRefused { key, tool })));
             answered(core, to, None, out);
             drop_staged(decoded, out);
             return;

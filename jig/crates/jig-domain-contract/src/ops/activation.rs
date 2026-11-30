@@ -221,6 +221,8 @@ pub struct RunContext {
     pub phase: Phase,
     pub revisions: Revisions,
     pub placed: Option<u64>,
+    /// A procedure is idle until this live-task count frees room.
+    pub waiting_for_room: Option<LiveRoom>,
     pub due_reason: DueReason,
     pub phase_since: Wall,
     pub held_since: Option<Wall>,
@@ -294,6 +296,14 @@ pub struct AncestorContext {
     pub contract: Contract,
     pub requester: Party,
     pub work: Option<WorkBinding>,
+    pub flags: Flags,
+}
+
+/// The live-task count a procedure batch waits for (domain/connectors-procedures.md, 1.2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LiveRoom {
+    Deployment,
+    Project(u32),
 }
 
 /// The ancestor's recipe binding in its work.

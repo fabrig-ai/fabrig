@@ -146,6 +146,7 @@ pub(in crate::tests) fn context(task: u64, charter: u32) -> Box<tasks::RunContex
         phase: tasks::Phase::Active(tasks::Active::Due),
         revisions: tasks::Revisions { hold: 0, spec: 0, person: 0 },
         placed: None,
+        waiting_for_room: None,
         due_reason: tasks::Why::Made,
         phase_since: Wall::EPOCH,
         held_since: None,

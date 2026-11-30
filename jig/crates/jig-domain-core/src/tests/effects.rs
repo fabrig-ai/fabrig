@@ -233,7 +233,7 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
             }
             Output::Port(Request::Ask(
                 contract::Connector(connector),
-                contract::Ask::Projections(contract::projections::Ask::Project { feed }),
+                contract::Ask::Projections(contract::projections::Ask::Project { feed, .. }),
             )) => {
                 assert_eq!(connector, 1);
                 assert_eq!(feed.plan, plan);
@@ -286,4 +286,105 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     erased.sort();
     assert_eq!(erased, expected);
     assert!(!core.projections.contains_key(&1));
+}
+
+const GOAL: u64 = 1;
+const PERSON: super::tasks::Party = super::tasks::Party::Person(1);
+const GATHERING: super::tasks::Executor =
+    super::tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING };
+
+fn projected_goal(
+    core: &mut crate::Core,
+    env: &skein_lib::Env<crate::Limits>,
+) -> (contract::projections::ProjectionFeed, contract::projections::ProjectionGoalContext) {
+    let mut out = crate::effects::projections::finish_decision(core, env);
+    let mut projected = None;
+    while let Some(request) = out.pop() {
+        if let Output::Port(Request::Ask(
+            contract::Connector(1),
+            contract::Ask::Projections(contract::projections::Ask::Project { feed, context }),
+        )) = request
+        {
+            assert_eq!(feed.goal.number, GOAL);
+            let context = context.expect("this decision still knows the projected goal");
+            assert_eq!(context.phase, feed.goal.phase);
+            assert!(projected.replace((*feed, *context)).is_none(), "one feed per goal");
+        }
+    }
+    projected.expect("the decision projects the goal")
+}
+
+#[test]
+fn a_live_projection_names_the_goals_executor() {
+    use super::{Env, Time, Wall, fixtures, new_row, tasks, tree_core_with_capabilities};
+    for executor in [GATHERING, tasks::Executor::Agent { charter: 1 }] {
+        let (mut core, limits) = tree_core_with_capabilities(Box::new([]), Box::new([]), &[], &[1]);
+        let period = tasks::Funder::Period { project: 1, period: 1 };
+        let mut goal = new_row(&core, GOAL, period, Some(1));
+        goal.executor = executor;
+        if executor == GATHERING {
+            goal.flags.ended_by = tasks::EndedBy::Requester;
+        }
+        fixtures::make_batch(&mut core, &limits, PERSON, Box::new([goal]));
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let (feed, context) = projected_goal(&mut core, &env);
+        assert!(!feed.closing);
+        assert_eq!(context.executor, executor);
+    }
+}
+
+#[test]
+fn a_gatherings_closing_feed_carries_its_ended_context() {
+    use super::{CoreEvent, Env, Record, ReplyTo, Time, Token, Wall, Write, fixtures, new_row, step, tasks};
+    const CHILD: u64 = 2;
+    const AT: Wall = Wall::from_nanos(31);
+    const COUNTS: tasks::Endings = tasks::Endings { done: 0, failed: 0, cancelled: 1 };
+    let (mut core, limits) = super::tree_core_with_capabilities(Box::new([]), Box::new([]), &[], &[1]);
+    let mut goal = new_row(&core, GOAL, tasks::Funder::Period { project: 1, period: 1 }, Some(1));
+    goal.executor = GATHERING;
+    goal.flags.ended_by = tasks::EndedBy::Requester;
+    fixtures::make_batch(&mut core, &limits, PERSON, Box::new([goal]));
+    let child = new_row(&core, CHILD, tasks::Funder::Task(GOAL), None);
+    super::send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Make {
+            reads_project: true,
+            maker: Some(1),
+            places: Box::new([]),
+            reply_to: ReplyTo::new(Token::new(1)),
+            creator: tasks::Party::Task(GOAL),
+            batch: Box::new([child]),
+        },
+    );
+    assert!(core.tasks.task(CHILD).is_some(), "the gathering's delegate was made");
+    let env = Env { now: Time::ZERO, wall: AT, limits };
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(1)),
+            by: tasks::Party::Task(GOAL),
+            operation: tasks::Cancel { task: CHILD, reason: Box::new([]), grace: None, message: None },
+        }),
+    ));
+    let mut out = step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Conclude { reply_to: ReplyTo::new(Token::new(2)), by: 1, task: GOAL }),
+    );
+    let mut ended = None;
+    while let Some(request) = out.pop() {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row))))) = request {
+            assert_eq!(row.number, GOAL);
+            assert!(ended.replace(row).is_none());
+        }
+    }
+    let ended = ended.expect("the gathering ended in the decision");
+    assert!(core.tasks.task(GOAL).is_none());
+    let (feed, context) = projected_goal(&mut core, &env);
+    assert!(feed.closing);
+    assert_eq!(context.phase, ended.phase);
+    assert_eq!((context.executor, context.phase_since, context.ended_delegates), (GATHERING, AT, COUNTS));
+    assert_eq!(context.numbers, ended.numbers);
 }

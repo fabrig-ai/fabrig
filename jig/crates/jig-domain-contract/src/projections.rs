@@ -1,8 +1,19 @@
 //! Goal projection feeds and durable rows (jig/docs/design/domain/connectors.md, 2).
 
 use crate::effects::OutboxOutcome;
-use crate::ops::{Change, Party, Phase};
+use crate::ops::{Change, Endings, Executor, Numbers, Party, Phase};
 use alloc::boxed::Box;
+use skein_lib::Wall;
+
+/// In-process goal facts beside a projection feed.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProjectionGoalContext {
+    pub executor: Executor,
+    pub phase: Phase,
+    pub phase_since: Wall,
+    pub ended_delegates: Endings,
+    pub numbers: Numbers,
+}
 
 /// Current tracked-goal facts, independent of executable authority and inboxes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -178,7 +189,11 @@ pub fn milestone_key(goal: u64, identity: MilestoneId) -> ProjectionKey {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Operation that ends later: project the goal's state, plan and milestones, answered by `Up::Settled`.
-    Project { feed: Box<ProjectionFeed> },
+    Project {
+        feed: Box<ProjectionFeed>,
+        /// The goal at the end of this decision; absent if it was already gone.
+        context: Option<Box<ProjectionGoalContext>>,
+    },
     /// Notification: forget the goal's projection after its closing writes settled; no answer.
     Forget { goal: u64 },
 }

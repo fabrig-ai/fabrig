@@ -34,7 +34,12 @@ pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Outp
     {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Procedures(Ask::StepRefused { task, step, why: Refused { at: None, why } }),
+            contract::Ask::Procedures(Ask::StepRefused {
+                task,
+                step,
+                why: Refused { at: None, why },
+                context: core.tasks.run_context(task),
+            }),
         )));
     }
     out
@@ -180,6 +185,7 @@ pub(crate) fn apply(
                 tasks,
                 questions,
                 revisions: revisions.into_boxed(),
+                context: core.tasks.run_context(task),
             }),
         )));
     }

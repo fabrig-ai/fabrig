@@ -474,7 +474,7 @@ fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem)
     while let Some(next) = out.pop() {
         if let Output::Port(Request::Ask(
             contract::Connector(SYMBOL_CONNECTOR),
-            contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task, step, why }),
+            contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task, step, why, .. }),
         )) = next
         {
             assert_eq!((task, step), (OWNER, step_number));

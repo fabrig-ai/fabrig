@@ -270,6 +270,7 @@ impl Core {
                 fed_at,
                 plan: Box::new([]),
                 milestones: Box::new([]),
+                ended_context: None,
             };
             if projection.goal.project != people::DEPLOYMENT && self.authority.policy(projection.goal.project).is_none()
             {

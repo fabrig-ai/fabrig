@@ -441,7 +441,7 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 domain.port.steps.remove(&task);
                 Event::StepMade { task, step, first, revisions }
             }
-            procedures::Ask::StepRefused { task, step, why } => {
+            procedures::Ask::StepRefused { task, step, why, .. } => {
                 Event::StepRefused { task, step, why: crate::steps::refused(why) }
             }
             procedures::Ask::Made { .. }
@@ -455,7 +455,7 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
         },
         jig::Ask::Projections(ask) => {
             match ask {
-                projections::Ask::Project { feed } => out.push(Out::Projection(feed)),
+                projections::Ask::Project { feed, .. } => out.push(Out::Projection(feed)),
                 projections::Ask::Forget { .. } => {} // the system peer has no projection cache
             }
             return;

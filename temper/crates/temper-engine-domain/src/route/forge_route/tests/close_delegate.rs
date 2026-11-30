@@ -57,6 +57,7 @@ fn the_root_keeps_the_close_tips_through_admission() {
         &mut journal,
         connector,
         jig_domain_contract::Ask::Procedures(procedures::Ask::StepMade {
+            context: None,
             task: parent,
             step,
             first: Some(CHILD),

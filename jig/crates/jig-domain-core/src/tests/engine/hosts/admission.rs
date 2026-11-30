@@ -34,7 +34,18 @@ fn a_staged_call_with_fleet_room_but_no_record_room_is_busy() {
         engine.core.call_parts.insert(crate::CallKey { position: index + 1, ..key }, CallPart::Unavailable).unwrap();
     }
     assert_eq!(engine.core().fleet.calls(), 0);
-    assert_refused(&mut engine, &env, attempt, b"n1", None);
+    let name = b"n1";
+    let out = host(&mut engine, &env, FIRST, staged(attempt, name)).into_boxed();
+    let [
+        Request::Now(Peer::Hosting(Assemble::CallRoomRefused { key: refused, tool })),
+        Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer: None, .. })),
+        Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER })),
+    ] = out.as_ref()
+    else {
+        panic!("the record-room notice accompanies the existing busy relay and drop: {out:?}");
+    };
+    assert_eq!((*refused, tool.as_ref()), (key, b"message".as_slice()));
+    assert_eq!((*actual, call.as_ref()), (attempt, name.as_slice()));
 }
 
 #[test]
@@ -214,6 +225,39 @@ fn an_ungranted_connector_read_is_refused_with_its_findings() {
     let ops::Why::Denied { answer, findings } = why.refused.why else { panic!("authority's read refusal") };
     assert_ne!(answer, authority::Answer::Allow);
     assert!(findings.contains(&authority::Finding::Grant { source: authority::Source::Task }), "{findings:?}");
+}
+
+#[test]
+fn a_staged_read_refusal_names_the_first_denied_check_position() {
+    const ALLOWED: &[u8] = b"allowed";
+    for position in [0, 1] {
+        let (mut core, limits) = tests::tree_core();
+        let grant = authority::Grant {
+            connector: CONNECTOR.0,
+            kind: effect().kind,
+            pattern: authority::Pattern { segments: Box::new([]), last: authority::Last::Exact(ALLOWED.into()) },
+        };
+        let mut rules = core.authority.rules().clone();
+        let mut policy = core.authority.policy(PROJECT).unwrap().clone();
+        rules.ceiling.grants = Box::new([grant.clone()]);
+        policy.ceiling.grants = Box::new([grant.clone()]);
+        policy.roles[0].authority.grants = Box::new([grant]);
+        core.authority = authority::Domain::new(rules, limits.authority).unwrap();
+        let mut facts = skein_lib::Queue::uncapped();
+        authority::step(&mut core.authority, authority::Event::Policy { project: PROJECT, policy }, &mut facts);
+        assert_eq!(facts.pop(), Some(authority::PolicyFact::Added { project: PROJECT }));
+        let authority = tests::new_row(&core, RUN.raw(), tasks::Funder::Task(GOAL), None).authority;
+        let (mut engine, env, attempt) = assigned_below_goal(core, &limits, authority);
+
+        let denied = CallCheck::Read(Box::new(effect()));
+        let allowed = CallCheck::Read(Box::new(authority::Effect {
+            name: authority::Name { segments: Box::new([ALLOWED.into()]) },
+            ..effect()
+        }));
+        let checks = Box::new(if position == 0 { [denied, allowed] } else { [allowed, denied] });
+        let refusal = refuse_checks(&mut engine, &env, attempt, checks);
+        assert_eq!((refusal.check_position, refusal.detail), (position, AdmissionDetail::Read));
+    }
 }
 
 #[test]

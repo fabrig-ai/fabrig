@@ -4533,6 +4533,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
             &mut decision,
             connector,
             jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
+                context: None,
                 task,
                 step,
                 why: jig_domain_contract::ops::Refused {
@@ -4900,6 +4901,7 @@ fn a_live_room_refusal_rearms_the_change_delegate() {
         &mut decision,
         connector,
         jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
+            context: None,
             task,
             step,
             why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
@@ -5074,6 +5076,7 @@ fn a_refused_change_step_still_holds_its_task_with_the_failure_words() {
         &mut decision,
         connector,
         jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
+            context: None,
             task,
             step,
             why: jig_domain_contract::ops::Refused {

@@ -116,6 +116,10 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         phase: task.phase.clone(),
         revisions: task.revisions,
         placed: task.placed,
+        waiting_for_room: match task.room_wait {
+            Some(wait) => Some(wait.room),
+            None => None,
+        },
         due_reason: task.due_reason,
         phase_since: task.ended_at.unwrap_or(task.phase_since),
         held_since: match task.phase {
@@ -275,6 +279,7 @@ fn ancestors(domain: &Domain, task: &TaskRecord) -> (Box<[AncestorContext]>, Opt
                 contract: row.contract.clone(),
                 requester: row.requester,
                 work,
+                flags: row.flags,
             })
             .expect("one entry per requester task");
         // A gathering is the subject of its own closer, not of its other delegates.

@@ -47,6 +47,7 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
         Ask::Procedures(procedures::Ask::StepRefused {
             task: TASK,
             step: STEP,
+            context: None,
             why: ops::Refused {
                 at: None,
                 why: ops::Why::Problem(ops::Problem {

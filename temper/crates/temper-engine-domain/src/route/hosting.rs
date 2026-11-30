@@ -19,6 +19,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             emit(decision, &env.limits, Delivery::Hosting(Box::new(Hosting::Assembled(assembled))));
         }
         Assemble::Refused { .. }
+        | Assemble::CallRoomRefused { .. }
         | Assemble::Dropped { .. }
         | Assemble::ProofRestored { .. }
         | Assemble::ProofDropped { .. }
@@ -81,6 +82,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             super::settings_parts::restored(domain, task, attempt, tools);
         }
         Assemble::ProofDropped { task, attempt } => super::settings_parts::dropped(domain, task, attempt),
+        Assemble::CallRoomRefused { .. } => {}
         Assemble::LoadedNote { .. } => unreachable!("no loaded note check was requested"),
         Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("held host assembly"),
     }

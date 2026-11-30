@@ -12,7 +12,7 @@
 //! | Closing | Last connector settles | Absent | Erase and forget asks |
 
 use crate::engine::Request;
-use jig_domain_contract as contract;
+use jig_domain_contract::{self as contract, projections::ProjectionGoalContext};
 pub use jig_domain_core_vocabulary::effects::projections::*;
 
 use crate::{Core, CoreKey, CoreRecord, Limits, Output, Record, Write};
@@ -29,6 +29,8 @@ pub struct Projection {
     pub pending: Box<[u16]>,
     pub changed: bool,
     pub fed_at: Option<u64>,
+    /// A goal that ended before the decision could hand off its feed.
+    pub ended_context: Option<Box<ProjectionGoalContext>>,
 }
 
 pub(crate) fn header(state: &Projection) -> ProjectionRecord {
@@ -85,6 +87,7 @@ fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u6
                     pending: Box::new([]),
                     changed: true,
                     fed_at: None,
+                    ended_context: None,
                 }),
             )
             .expect("tracked projection room admitted");
@@ -92,6 +95,9 @@ fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u6
     let Some(state) = core.projections.get_mut(&number) else { return };
     let before = header(state);
     if row.number == number {
+        if row.ended_at.is_some() && !core.connector_recipients.projections.is_empty() {
+            state.ended_context = Some(goal_context(row));
+        }
         let priority = row.tracked.unwrap_or(state.goal.priority);
         let words_changed = state.goal.words != row.spec.words;
         state.changed |= words_changed || state.goal.priority != priority || state.goal.phase != row.phase;
@@ -309,26 +315,20 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
         };
         state.changed = false;
         write(&mut out, header(state));
-        if let Some(feed) = feed
-            && let Some((&last, earlier)) = core.connector_recipients.projections.split_last()
-        {
-            for &connector in earlier {
-                out.push(Output::Port(Request::Ask(
-                    contract::Connector(connector),
-                    contract::Ask::Projections(contract::projections::Ask::Project { feed: Box::new(feed.clone()) }),
-                )));
-            }
-            out.push(Output::Port(Request::Ask(
-                contract::Connector(last),
-                contract::Ask::Projections(contract::projections::Ask::Project { feed: Box::new(feed) }),
-            )));
-        }
+        let ended_context = state.ended_context.take();
         let ended = match state.goal.phase {
             tasks::Phase::Ended(_) => true,
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {
                 false
             }
         };
+        if let Some(feed) = feed {
+            let context = match core.tasks.task(*number) {
+                Some(row) => Some(goal_context(row)),
+                None => ended_context,
+            };
+            project(&core.connector_recipients.projections, feed, context, &mut out);
+        }
         if (ended || untracked) && core.connector_recipients.projections.is_empty() {
             forget(core, *number, &mut out);
         }
@@ -343,6 +343,38 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
     super::standing::changed(core, &mut out);
     core.judgements.issued(&out);
     out
+}
+
+fn goal_context(row: &tasks::TaskRecord) -> Box<ProjectionGoalContext> {
+    Box::new(ProjectionGoalContext {
+        executor: row.executor,
+        phase: row.phase.clone(),
+        phase_since: row.ended_at.unwrap_or(row.phase_since),
+        ended_delegates: row.ended_delegates,
+        numbers: row.numbers,
+    })
+}
+
+fn project(
+    connectors: &[u16],
+    feed: ProjectionFeed,
+    context: Option<Box<ProjectionGoalContext>>,
+    out: &mut Queue<Output>,
+) {
+    let Some((&last, earlier)) = connectors.split_last() else { return };
+    for &connector in earlier {
+        out.push(Output::Port(Request::Ask(
+            contract::Connector(connector),
+            contract::Ask::Projections(contract::projections::Ask::Project {
+                feed: Box::new(feed.clone()),
+                context: context.clone(),
+            }),
+        )));
+    }
+    out.push(Output::Port(Request::Ask(
+        contract::Connector(last),
+        contract::Ask::Projections(contract::projections::Ask::Project { feed: Box::new(feed), context }),
+    )));
 }
 
 pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queue<Output>) {
@@ -413,6 +445,8 @@ pub fn projection_bytes(limits: &Limits) -> Option<u64> {
     u64::try_from(size_of::<Projection>())
         .ok()?
         .checked_add(goal)?
+        .checked_add(u64::try_from(size_of::<ProjectionGoalContext>()).ok()?)?
+        .checked_add(phase)?
         .checked_add(u64::from(limits.tasks.tree_tasks).checked_mul(task)?)?
         .checked_add(u64::from(limits.connectors).checked_mul(2)?)?
         .checked_add(u64::from(limits.routes).checked_mul(milestone)?)

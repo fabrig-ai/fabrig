@@ -182,9 +182,17 @@ pub enum Ask {
         tasks: Box<[u64]>,
         questions: Box<[QuestionContext]>,
         revisions: Box<[(u64, u64)]>,
+        /// The stepping task after the decision, if it still exists.
+        context: Option<Box<RunContext>>,
     },
     /// Notification: no part of the step committed; no answer.
-    StepRefused { task: u64, step: u64, why: Refused },
+    StepRefused {
+        task: u64,
+        step: u64,
+        why: Refused,
+        /// The stepping task after the decision, if it still exists.
+        context: Option<Box<RunContext>>,
+    },
     /// Notification: the waits report was refused independently of the step; no answer.
     WaitsRefused { task: u64, why: ReportRefusal },
 }

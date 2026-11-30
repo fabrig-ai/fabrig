@@ -325,6 +325,7 @@ fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
         | Assemble::Effect { .. }
         | Assemble::CharterRoom { .. }
         | Assemble::Refused { .. }
+        | Assemble::CallRoomRefused { .. }
         | Assemble::LoadedNote { .. }
         | Assemble::NoteBusy { .. } => unreachable!("host output is now"),
     }
@@ -332,7 +333,10 @@ fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
 
 fn hosting_now(domain: &mut Domain, value: Assemble) {
     match value {
-        Assemble::Dropped { .. } | Assemble::ProofRestored { .. } | Assemble::ProofDropped { .. } => {}
+        Assemble::Dropped { .. }
+        | Assemble::ProofRestored { .. }
+        | Assemble::ProofDropped { .. }
+        | Assemble::CallRoomRefused { .. } => {}
         Assemble::Read { .. }
         | Assemble::Effect { .. }
         | Assemble::Refused { .. }

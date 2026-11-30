@@ -129,7 +129,7 @@ fn procedure_lifecycle_notices_name_the_phase_and_revision_at_each_transition() 
     let [
         Made { context: made },
         Start { context: started, step: 1, .. },
-        StepMade { task: TASK, step: 1, .. },
+        StepMade { task: TASK, step: 1, context: Some(stepped), .. },
         Messaged { context: messaged, word: heard },
         Held { context: held },
         Released { context: released },
@@ -144,6 +144,7 @@ fn procedure_lifecycle_notices_name_the_phase_and_revision_at_each_transition() 
     let expected = [
         (made, Phase::Waiting, 0),
         (started, Phase::Active(Active::Due), 0),
+        (stepped, Phase::Active(Active::Idle), 0),
         (messaged, Phase::Active(Active::Idle), 0),
         (held, Phase::Held { was: Was::Active(Active::Due), why: Hold::Budget, source: None }, 1),
         (released, Phase::Active(Active::Due), 1),
@@ -187,7 +188,7 @@ fn a_procedure_step_names_two_children_and_its_question_before_their_notices() {
     };
     let notices = decide(&mut core, &env, TASK, 1, decision);
     let [
-        procedures::Ask::StepMade { task: TASK, step: 1, first: Some(3), tasks, questions, revisions },
+        procedures::Ask::StepMade { task: TASK, step: 1, first: Some(3), tasks, questions, revisions, .. },
         procedures::Ask::Made { context: first },
         procedures::Ask::Made { context: second },
     ] = notices.as_slice()

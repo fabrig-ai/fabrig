@@ -814,7 +814,8 @@ impl Application for Ops {
                 Assemble::Claimed(_)
                 | Assemble::Dropped { .. }
                 | Assemble::ProofRestored { .. }
-                | Assemble::ProofDropped { .. },
+                | Assemble::ProofDropped { .. }
+                | Assemble::CallRoomRefused { .. },
             ) => {
                 unreachable!("assignments are assembled by the root")
             }

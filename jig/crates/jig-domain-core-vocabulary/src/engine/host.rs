@@ -126,6 +126,8 @@ pub enum CallCheck {
 /// The check that stopped a call, including facts a renderer cannot recover from the verdict.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct AdmissionRefusal {
+    /// Zero-based position in `Decoded::Staged::checks`.
+    pub check_position: usize,
     pub refused: ops::Refused,
     pub detail: AdmissionDetail,
 }
@@ -296,6 +298,11 @@ pub enum Assemble {
         to: ReplyTo,
         key: CallKey,
         failure: crate::settings::charter_room::Refusal,
+    },
+    /// The named call could not take a record place. Its busy reply is separate; no answer to this notice.
+    CallRoomRefused {
+        key: CallKey,
+        tool: Box<[u8]>,
     },
     /// The call failed admission, or its rendered answer could not be kept.
     Refused {

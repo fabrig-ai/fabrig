@@ -1318,7 +1318,7 @@ fn a_staged_call_with_an_overlong_name_is_unavailable_and_dropped() {
 }
 
 #[test]
-fn a_staged_call_beyond_the_call_room_is_busy_and_dropped() {
+fn a_staged_call_beyond_fleet_room_is_busy_without_a_record_room_notice() {
     let (mut engine, env, attempt) = assigned();
     for n in 0..env.limits.fleet.calls {
         let out = host(&mut engine, &env, FIRST, staged(attempt, &n.to_be_bytes())).into_boxed();
@@ -1332,6 +1332,7 @@ fn a_staged_call_beyond_the_call_room_is_busy_and_dropped() {
             panic!("one admitted call: {out:?}")
         };
     }
+    assert!(engine.core().call_room(call_key(attempt)), "the record fence is not full");
     assert_refused(&mut engine, &env, attempt, b"n1", None);
 }
 

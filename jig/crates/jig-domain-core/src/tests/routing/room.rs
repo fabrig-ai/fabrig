@@ -54,9 +54,16 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
             }
             Output::Port(Request::Ask(
                 contract::Connector(1),
-                contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step, why }),
+                contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
+                    task: 1,
+                    step,
+                    why,
+                    context: Some(context),
+                }),
             )) => {
-                assert_eq!(step, step_number);
+                assert_eq!((step, context.task), (step_number, 1));
+                assert_eq!(context.phase, tasks::Phase::Active(tasks::Active::Idle));
+                assert_eq!(context.waiting_for_room, Some(wait.room));
                 let Refused { at: None, why: Why::Problem(problem) } = why else { panic!("task refusal") };
                 assert_eq!(tasks::freeing_count(&problem), Some(tasks::LiveRoom::Deployment));
                 refused = refused.checked_add(1).unwrap();
