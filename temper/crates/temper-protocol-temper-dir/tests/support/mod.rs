@@ -20,7 +20,7 @@ pub const MAX_FAULTS: usize = 16;
 #[derive(Default)]
 pub struct Tree {
     nodes: BTreeMap<String, Node>,
-    pub branches: BTreeSet<&'static str>,
+    branches: BTreeSet<&'static str>,
 }
 
 enum Node {
@@ -47,6 +47,10 @@ impl Tree {
     pub fn file(&mut self, path: &str, bytes: &[u8]) {
         self.entry(path, EntryKind::File);
         self.nodes.insert(path.to_owned(), Node::File { bytes: bytes.into(), cut: false });
+    }
+
+    pub fn add_branch(&mut self, branch: &'static str) {
+        self.branches.insert(branch);
     }
 
     pub fn replace_file(&mut self, path: &str, bytes: &[u8]) {
@@ -83,7 +87,31 @@ impl Tree {
                 let branch = core::str::from_utf8(branch).expect("fixture branches are UTF-8");
                 if self.branches.contains(branch) { Ok(Answer::Commit(HEAD)) } else { Err(Error::Missing) }
             }
-            other => panic!("unexpected read: {other:?}"),
+            Read::Locate { .. }
+            | Read::Items { .. }
+            | Read::Item { .. }
+            | Read::Pull { .. }
+            | Read::PullFor { .. }
+            | Read::Reviews { .. }
+            | Read::Statuses { .. }
+            | Read::Remarks { .. }
+            | Read::Ref { .. }
+            | Read::Branches { .. }
+            | Read::PullFiles { .. }
+            | Read::Compare { .. }
+            | Read::Checks { .. }
+            | Read::Job { .. }
+            | Read::JobState { .. }
+            | Read::Protection { .. }
+            | Read::Settings
+            | Read::Collaborators { .. }
+            | Read::Permission { .. }
+            | Read::Runs { .. }
+            | Read::Run { .. }
+            | Read::Tree { .. }
+            | Read::Artifact { .. }
+            | Read::History { .. }
+            | Read::Commits { .. } => panic!("unexpected read: {request:?}"),
         }
     }
 

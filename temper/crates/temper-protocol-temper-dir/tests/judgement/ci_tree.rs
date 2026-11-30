@@ -49,7 +49,7 @@ fn workflows_use_the_forges_directory_and_require_regular_files() {
                 [format!("{CI}:5: `workflow` names `gate.yml`, and {dir}/gate.yml is missing")]
             );
         } else {
-            assert!(faults(&reading).is_empty());
+            assert_eq!(faults(&reading), Vec::<String>::new());
         }
     }
 }
@@ -62,7 +62,7 @@ fn each_distinct_named_tier_branch_is_read_once_after_workflows() {
     );
     let mut tree = tree(&[At::File(CI, source.as_bytes())]);
     tree.entry(".forgejo/workflows/nightly.yml", EntryKind::File);
-    tree.branches.insert("support");
+    tree.add_branch("support");
     let expected = [list_at(ROOT), list_at(CI), list_at(FORGEJO), branch("release"), branch("support")];
     let (reading, reads) = tree.read_with_workflows(FILE_BYTES, Workflows::Forgejo);
     assert_eq!(reads, expected);
@@ -73,10 +73,10 @@ fn each_distinct_named_tier_branch_is_read_once_after_workflows() {
             ".temper/ci.toml:27: `branch` names `release`, which this repository doesn't have",
         ],
     );
-    tree.branches.insert("release");
+    tree.add_branch("release");
     let (reading, reads) = tree.read_with_workflows(FILE_BYTES, Workflows::Forgejo);
     assert_eq!(reads, expected);
-    assert!(faults(&reading).is_empty());
+    assert_eq!(faults(&reading), Vec::<String>::new());
 }
 
 #[test]
@@ -127,14 +127,12 @@ fn failed_or_mismatched_ci_answers_leave_the_read_pending() {
         for answer in wrong_answers {
             assert_eq!(reading.take(&answer), Err(Unread));
             assert_eq!(reading.next(), Some(request.clone()));
-            assert!(faults(&reading).is_empty());
+            assert_eq!(faults(&reading), Vec::<String>::new());
         }
-        let answer = match request {
-            Read::Branch { .. } => Ok(Answer::Commit(HEAD)),
-            _ => tree.answer_for(&request),
-        };
+        let answer =
+            if let Read::Branch { .. } = request { Ok(Answer::Commit(HEAD)) } else { tree.answer_for(&request) };
         reading.take(&answer).expect("a matching answer completes the read");
     }
     assert!(reading.next().is_none());
-    assert!(faults(&reading).is_empty());
+    assert_eq!(faults(&reading), Vec::<String>::new());
 }

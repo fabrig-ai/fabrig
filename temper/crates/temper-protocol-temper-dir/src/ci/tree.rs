@@ -68,7 +68,9 @@ impl CiTree {
     pub(crate) fn keep_workflows(&mut self, entries: &[Entry], bound: u32, cut: bool) {
         let mut room = usize_of(bound);
         let mut files = Set::with_capacity(bound);
-        if !cut {
+        if cut {
+            self.listing = Some(Listing::Cut);
+        } else {
             for entry in entries {
                 let Some(left) = room.checked_sub(entry.name.len().saturating_add(1)) else {
                     self.listing = Some(Listing::Cut);
@@ -80,8 +82,6 @@ impl CiTree {
                 }
             }
             self.listing = Some(Listing::Files(files));
-        } else {
-            self.listing = Some(Listing::Cut);
         }
     }
 

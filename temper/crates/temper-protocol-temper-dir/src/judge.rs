@@ -24,7 +24,8 @@ impl Reading {
         signers: &Signers,
         faults: &[Fault],
     ) -> Verdict {
-        let ci_faults = match self.ci().filter(|_| self.ci_tree.is_none()) {
+        let ci = if self.ci_tree.is_none() { self.ci() } else { None };
+        let ci_faults = match ci {
             Some(bytes) => read_ci(bytes).err().unwrap_or_default(),
             None => Box::default(),
         };
