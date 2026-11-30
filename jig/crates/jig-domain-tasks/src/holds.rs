@@ -748,6 +748,29 @@ pub(crate) fn claim(domain: &Domain, task: u64, out: &mut Queue<Request>) {
     }
 }
 
+/// Replay declarations not yet represented by a restored taking.
+pub(crate) fn restored_claims(domain: &Domain, connector: u16) -> Box<[Ask]> {
+    let mut claims = List::uncapped();
+    for (task, _) in &domain.names {
+        let row = record(domain, *task).expect("live task");
+        if row.holds_taken {
+            continue;
+        }
+        for holding in &row.holdings {
+            let resource = name(holding);
+            if resource.connector == connector
+                && claimed(domain, holding)
+                && let Some(context) = domain.task_context(*task)
+            {
+                claims
+                    .push(Ask::HoldClaimed { task: *task, resource: resource.clone(), context })
+                    .expect("one claim per declared hold");
+            }
+        }
+    }
+    claims.into_boxed()
+}
+
 pub(crate) fn recipes_moved(domain: &Domain, row: &TaskRecord, out: &mut Queue<Request>) {
     let mut told_here = Set::with_capacity(u32::try_from(row.holdings.len()).expect("bounded holds"));
     let task = row.number;

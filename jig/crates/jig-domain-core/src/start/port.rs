@@ -177,6 +177,9 @@ fn standing_resources(core: &Core, connector: Connector, out: &mut Queue<Output>
             resource_notice(out, connector.0, resources::Ask::HoldTaken { task, resource, context });
         }
     }
+    for claim in core.tasks.restored_claims(connector.0) {
+        resource_notice(out, connector.0, claim);
+    }
     for slot in core.tasks.standing_writers(connector.0) {
         let task = match slot.writer {
             resources::Writer::Run { task, .. } => Some(task),

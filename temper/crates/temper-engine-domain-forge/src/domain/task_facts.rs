@@ -1,13 +1,16 @@
 //! Jig's notifications, kept only in memory (jig/docs/design/domain/connectors-procedures.md, 1.8;
-//! jig/docs/design/domain/connectors.md, 3.3).
+//! jig/docs/design/domain/connectors.md, 3.3; jig/docs/design/domain/engine/peers.md, 5.2).
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::{Phase, RunContext},
     resources::{Name, Writer},
 };
-use skein_lib::Map;
+use skein_lib::{List, Map, Set};
 
 use super::Domain;
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Debug, Hash)]
 struct Procedure {
@@ -16,16 +19,31 @@ struct Procedure {
 }
 
 #[derive(Debug, Hash)]
+struct Holder {
+    context: Box<RunContext>,
+    resources: Set<Name>,
+}
+
+#[derive(Debug, Hash)]
 pub(super) struct Facts {
     procedures: Map<u64, Procedure>,
+    // Only taken holds are exclusive. Several tasks may claim the same resource.
     pub(super) holders: Map<Name, u64>,
+    holding_tasks: Map<u64, Holder>,
+    standing_tasks: Map<(u32, u32), u64>,
     writers: Map<Name, (Writer, Option<u64>)>,
 }
 
 impl Facts {
     pub(super) fn new() -> Self {
-        // The core admits and bounds these live tasks, holds and slots.
-        Self { procedures: Map::uncapped(), holders: Map::uncapped(), writers: Map::uncapped() }
+        // Jig admits and bounds these live tasks, holds and slots.
+        Self {
+            procedures: Map::uncapped(),
+            holders: Map::uncapped(),
+            holding_tasks: Map::uncapped(),
+            standing_tasks: Map::uncapped(),
+            writers: Map::uncapped(),
+        }
     }
 
     fn keep(&mut self, context: Box<RunContext>, offered: Option<(u16, u32, u64)>) {
@@ -86,6 +104,41 @@ impl Domain {
         self.task_facts.holders.get(resource).copied()
     }
 
+    /// The latest told context (including its task number) of the resource's holder, not a queued claimant.
+    #[must_use]
+    pub fn resource_holder_context(&self, resource: &Name) -> Option<&RunContext> {
+        let task = self.resource_holder(resource)?;
+        Some(&self.task_facts.holding_tasks.get(&task)?.context)
+    }
+
+    /// In task-number order, one context per task in `project` that holds or has claimed a copy or offer ref.
+    /// A caller can use the requester and lineage in the context to count only copies belonging to a given person.
+    #[must_use]
+    pub fn copy_holders(&self, project: u32, name_bytes: u32) -> List<&RunContext> {
+        let mut holders = List::uncapped();
+        for (_, holder) in &self.task_facts.holding_tasks {
+            if holder.context.project != project {
+                continue;
+            }
+            for resource in &holder.resources {
+                let Some(name) = crate::routing::forge_name(resource.connector, resource, name_bytes) else {
+                    continue;
+                };
+                if super::copy_branch::is_copy(self, &name) {
+                    holders.push(holder.context.as_ref()).expect("one row per live copy holder");
+                    break;
+                }
+            }
+        }
+        holders
+    }
+
+    /// The latest standing task jig told the forge for this project and charter, if any.
+    #[must_use]
+    pub fn standing_task(&self, project: u32, charter: u32) -> Option<u64> {
+        self.task_facts.standing_tasks.get(&(project, charter)).copied()
+    }
+
     /// The writer occupying the slot, and its task if known. Restored effects
     /// are identified by entry; the forge can look up the task in its outbox.
     #[must_use]
@@ -101,15 +154,52 @@ impl Domain {
         Some((writer, task))
     }
 
-    /// Record a live or restored taking.
-    pub fn resource_taken(&mut self, resource: Name, task: u64) {
-        self.task_facts.holders.insert(resource, task).expect("one row per exclusive hold");
+    /// Record a live or restored taking, promoting an existing claim if there is one.
+    pub fn resource_taken(&mut self, resource: Name, context: Box<RunContext>) {
+        self.task_facts.holders.insert(resource.clone(), context.task).expect("one row per exclusive hold");
+        self.resource_claimed(resource, context);
     }
 
-    /// Retire the named hold, not a subsequent holder's.
+    /// Record a declared holding that has not been taken yet.
+    pub fn resource_claimed(&mut self, resource: Name, context: Box<RunContext>) {
+        let task = context.task;
+        if let Some(row) = self.task_facts.holding_tasks.get_mut(&task) {
+            row.resources.insert(resource).expect("one row per declared holding");
+            row.context = context;
+        } else {
+            let mut resources = Set::with_capacity(u32::MAX);
+            resources.insert(resource).expect("first declared holding");
+            self.task_facts.holding_tasks.insert(task, Holder { context, resources }).expect("one row per live holder");
+        }
+    }
+
+    /// Replace the snapshot for all known holdings and claims of the moved member.
+    pub fn holder_recipes_moved(&mut self, context: Box<RunContext>) {
+        if let Some(row) = self.task_facts.holding_tasks.get_mut(&context.task) {
+            row.context = context;
+        }
+    }
+
+    /// Retire the named hold or claim without disturbing another task on the same resource.
     pub fn resource_released(&mut self, resource: &Name, task: u64) {
         if self.resource_holder(resource) == Some(task) {
             self.task_facts.holders.remove(resource);
+        }
+        if let Some(row) = self.task_facts.holding_tasks.get_mut(&task) {
+            row.resources.remove(resource);
+            if row.resources.is_empty() {
+                self.task_facts.holding_tasks.remove(&task);
+            }
+        }
+    }
+
+    /// Apply a standing-task notice, including a cleared selection.
+    pub fn remember_standing_task(&mut self, project: u32, charter: u32, task: Option<u64>) {
+        let key = (project, charter);
+        if let Some(task) = task {
+            self.task_facts.standing_tasks.insert(key, task).expect("one standing task per project charter");
+        } else {
+            self.task_facts.standing_tasks.remove(&key);
         }
     }
 

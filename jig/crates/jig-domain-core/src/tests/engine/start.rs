@@ -860,6 +860,44 @@ fn a_connector_learns_its_standing_holds_and_writers_immediately_after_restore()
 }
 
 #[test]
+fn a_connector_learns_its_pending_claim_after_restore() {
+    const TASK: u64 = 1;
+    let resource = resources::Name { connector: FIRST.0, path: Box::new([b"claimed".as_slice().into()]) };
+    let mut rows = live_rows();
+    for row in &mut rows {
+        if let Record::Tasks(tasks::Stored::Live(task)) = row {
+            task.holds_taken = false;
+            task.holdings =
+                Box::new([resources::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
+        }
+    }
+    let mut world = World::new(rows, 5);
+    world.reach_loaded_restore();
+    world.step(Event::Connector(
+        FIRST,
+        Up::Resources(resources::Up::Resource {
+            project: 1,
+            name: resource.clone(),
+            role: resources::ResourceRole::Owned,
+            hold: resources::HoldKind::Exclusive { wait: true },
+        }),
+    ));
+    world.step(restored(FIRST));
+    let Some(Request::Ask(
+        FIRST,
+        Ask::Resources(resources::Ask::HoldClaimed { task: TASK, resource: claimed, context }),
+    )) = world.out.pop()
+    else {
+        panic!("expected a pending claim with context");
+    };
+    assert_eq!(claimed, resource);
+    assert_eq!((context.task, context.executor), (TASK, tasks::Executor::Agent { charter: 1 }));
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    world.phase(Phase::Link);
+}
+
+#[test]
 fn a_restored_gathering_hold_tells_its_recipe_and_executor() {
     const TASK: u64 = 1;
     const RECIPE: &[u8] = b"gather";

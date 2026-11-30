@@ -2946,6 +2946,12 @@ pub enum Event {
         resource: Name,
         from: Option<u64>,
     },
+    /// Start a hold's outbox effect after its taking has been recorded.
+    ResourceHold {
+        entry: u64,
+        task: u64,
+        resource: jig_domain_contract::resources::Name,
+    },
     /// Take a goal branch whose recipe supplies its base rather than the adoption.
     HoldGoal {
         entry: u64,

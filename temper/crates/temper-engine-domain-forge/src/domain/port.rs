@@ -93,20 +93,15 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
 fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Queue<Request>) {
     match ask {
         resources::Ask::Unname { task } => decide(d, env, Event::Unnamed { task }, out),
-        resources::Ask::Hold { task, resource, entry, .. } => {
-            if let Some(name) = crate::routing::forge_name(resource.connector, &resource, env.limits.name_bytes) {
-                if let Some(project) = super::copy_branch::idle_project(d, &name, task) {
-                    // A queued recipe might have named the holding before a settings change.
-                    super::copy_branch::set_idle_bound(d, project, task, resource, out);
-                }
-                take(d, env, entry, task, name, None, out);
-            }
+        resources::Ask::Hold { task, resource, entry, context } => {
+            d.resource_taken(resource.clone(), context);
+            hold(d, env, entry, task, resource, out);
         }
-        resources::Ask::HoldTaken { .. }
-        | resources::Ask::HoldReleased { .. }
-        | resources::Ask::TaskContexts { .. }
-        | resources::Ask::HoldClaimed { .. }
-        | resources::Ask::HoldRecipesMoved { .. }
+        resources::Ask::HoldTaken { resource, context, .. } => d.resource_taken(resource, context),
+        resources::Ask::HoldClaimed { resource, context, .. } => d.resource_claimed(resource, context),
+        resources::Ask::HoldRecipesMoved { context, .. } => d.holder_recipes_moved(context),
+        resources::Ask::HoldReleased { task, resource } => d.resource_released(&resource, task),
+        resources::Ask::TaskContexts { .. }
         | resources::Ask::TaskHold { .. }
         | resources::Ask::TaskHoldRefused { .. }
         | resources::Ask::WriterTaken { .. }
@@ -122,6 +117,23 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
         resources::Ask::RepairRefused { .. } | resources::Ask::DelegateRefused { .. } => {
             unreachable!("refusals use the root's admission flights and task holds")
         }
+    }
+}
+
+pub(super) fn hold(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    entry: u64,
+    task: u64,
+    resource: resources::Name,
+    out: &mut Queue<Request>,
+) {
+    if let Some(name) = crate::routing::forge_name(resource.connector, &resource, env.limits.name_bytes) {
+        if let Some(project) = super::copy_branch::idle_project(d, &name, task) {
+            // A queued recipe might have named the holding before a settings change.
+            super::copy_branch::set_idle_bound(d, project, task, resource, out);
+        }
+        take(d, env, entry, task, name, None, out);
     }
 }
 
@@ -153,7 +165,8 @@ fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<
             };
             super::settle_effects(d, env, task, root, ending, out);
         }
-        effects::Ask::ProjectRoster { .. } | effects::Ask::StandingTask { .. } => {}
+        effects::Ask::StandingTask { project, charter, task } => d.remember_standing_task(project, charter, task),
+        effects::Ask::ProjectRoster { .. } => {}
         effects::Ask::EntryNumbered { .. }
         | effects::Ask::EntryCandidateCeiling { .. }
         | effects::Ask::Owner { .. }

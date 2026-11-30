@@ -1,6 +1,14 @@
 //! Shared adoption and change fixtures.
 use super::*;
 
+/// A live task snapshot ready to carry on a resource notice.
+pub fn holder_context(task: u64) -> Box<jig_domain_contract::ops::RunContext> {
+    use jig_tasks_kit::{LIMITS, PERSON_PARTY, Reply, World};
+    let mut tasks = World::new(71, LIMITS);
+    assert_eq!(tasks.make(PERSON_PARTY, vec![jig_tasks_kit::task(task, &[])]), Reply::Made(vec![task]));
+    tasks.run_context(task)
+}
+
 /// Admit the worker's push before the fake exposes it to the connector.
 pub fn admit_push(
     d: &mut Domain,

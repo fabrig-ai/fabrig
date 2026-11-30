@@ -526,6 +526,12 @@ impl Domain {
         crate::holds::standing(self, connector)
     }
 
+    /// Pending write holdings to replay at restoration alongside the taken holds.
+    #[must_use]
+    pub fn restored_claims(&self, connector: u16) -> Box<[jig_domain_contract::resources::Ask]> {
+        crate::holds::restored_claims(self, connector)
+    }
+
     /// The connector's restored slots, including lost attempts awaiting fresh reads.
     #[must_use]
     pub fn standing_writers(&self, connector: u16) -> Box<[crate::WriterSlot]> {

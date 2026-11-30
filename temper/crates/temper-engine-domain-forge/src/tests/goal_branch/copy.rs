@@ -577,7 +577,7 @@ fn catch_up_gives_the_idle_bound_to_each_restored_copy_holding() {
         path: Box::new([REPO.forge.to_be_bytes().into(), REPO.repository.to_be_bytes().into(), branch.into()]),
     };
     for (task, branch) in [(HOLDER, COPY), (HOLDER, OFFER), (GOAL, GOAL_BRANCH)] {
-        d.resource_taken(resource(branch), task);
+        d.resource_taken(resource(branch), fixtures::holder_context(task));
     }
     let requests = outputs(&mut d, Event::CatchUp);
     let mut count = 0_u32;

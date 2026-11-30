@@ -2632,6 +2632,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::Hold { entry, task, resource, from } => hold(d, env, (entry, task, resource, from), None, out),
+        Event::ResourceHold { entry, task, resource } => port::hold(d, env, entry, task, resource, out),
         Event::HoldGoal { entry, task, resource, base } => port::take(d, env, entry, task, resource, Some(base), out),
         Event::Claim { task, attempt, writes, designs, holders } => {
             if repository_reads::claim_fresh(d, &writes, &designs) {

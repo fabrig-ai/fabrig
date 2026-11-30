@@ -507,11 +507,9 @@ pub(super) fn connector_ask(
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
         )
-        | Ask::Effects(effects::Ask::ProjectRoster { .. } | effects::Ask::StandingTask { .. })
+        | Ask::Effects(effects::Ask::ProjectRoster { .. })
         | Ask::Resources(
             resources::Ask::TaskContexts { .. }
-            | resources::Ask::HoldClaimed { .. }
-            | resources::Ask::HoldRecipesMoved { .. }
             | resources::Ask::TaskHold { .. }
             | resources::Ask::TaskHoldRefused { .. },
         ) => {}
@@ -522,20 +520,36 @@ pub(super) fn connector_ask(
         }
         Ask::Resources(resources::Ask::Hold { task, resource, entry, context }) => {
             if connector == domain.config.forge_connector {
-                domain.forge.resource_taken(resource.clone(), task);
+                // Keep the facts at the notice's mark; the hold effect still runs from the work queue.
+                domain.forge.resource_taken(resource.clone(), context);
                 if !forge_route::hold_goal_at_base(domain, env, task, entry, &resource) {
-                    forward(domain, Ask::Resources(resources::Ask::Hold { task, resource, entry, context }));
+                    domain.work.push(Work::Forge(forge::Event::ResourceHold { entry, task, resource }));
                 }
             }
         }
-        Ask::Resources(resources::Ask::HoldTaken { task, resource, .. }) => {
+        Ask::Resources(resources::Ask::HoldTaken { resource, context, .. }) => {
             if connector == domain.config.forge_connector {
-                domain.forge.resource_taken(resource, task);
+                domain.forge.resource_taken(resource, context);
+            }
+        }
+        Ask::Resources(resources::Ask::HoldClaimed { resource, context, .. }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.resource_claimed(resource, context);
+            }
+        }
+        Ask::Resources(resources::Ask::HoldRecipesMoved { context, .. }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.holder_recipes_moved(context);
             }
         }
         Ask::Resources(resources::Ask::HoldReleased { task, resource }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.resource_released(&resource, task);
+            }
+        }
+        Ask::Effects(effects::Ask::StandingTask { project, charter, task }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.remember_standing_task(project, charter, task);
             }
         }
         Ask::Resources(resources::Ask::WriterTaken { task, resource, writer }) => {

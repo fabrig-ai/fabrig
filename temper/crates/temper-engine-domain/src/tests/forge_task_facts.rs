@@ -1,6 +1,6 @@
 //! Jig tells the forge its task and resource facts through the root's connector port.
 use alloc::boxed::Box;
-use jig_domain_contract::{Ask, Connector, Up, ops::Op, procedures, resources};
+use jig_domain_contract::{Ask, Connector, Up, effects, ops::Op, procedures, resources};
 use jig_domain_core::{self as core, test_access};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -299,6 +299,34 @@ fn forge_keeps_the_resource_holder_and_writer_until_released() {
     let ended = story.cancel();
     story.route(ended);
     assert_eq!(story.root.forge.resource_holder(&resource), None);
+}
+
+#[test]
+fn forge_reads_a_holder_context_and_standing_task_from_the_roots_notices() {
+    const CHARTER: u32 = 14;
+    const STANDING: u64 = 47;
+    let mut story = Story::new();
+    let resource = story.resource();
+    let mut notices = story.make(Some(&resource));
+    let mut expected = None;
+    for request in &notices {
+        if let core::Request::Ask(
+            _,
+            Ask::Resources(resources::Ask::Hold { context, .. } | resources::Ask::HoldTaken { context, .. }),
+        ) = request
+        {
+            expected = Some(context.clone());
+            break;
+        }
+    }
+    let expected = expected.expect("jig told the forge the holding task's context");
+    notices.push(core::Request::Ask(
+        story.connector,
+        Ask::Effects(effects::Ask::StandingTask { project: PROJECT, charter: CHARTER, task: Some(STANDING) }),
+    ));
+    story.route(notices);
+    assert_eq!(story.root.forge.resource_holder_context(&resource), Some(expected.as_ref()));
+    assert_eq!(story.root.forge.standing_task(PROJECT, CHARTER), Some(STANDING));
 }
 
 #[test]
