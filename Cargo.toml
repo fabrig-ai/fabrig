@@ -54,7 +54,9 @@ members = [
     "skein/crates/skein-toml",
     "skein/crates/skein-rustls-std",
     "skein/crates/skein-ui",
+    "skein/testing/skein-ui-fixtures",
     "skein/crates/skein-ui-bundle",
+    "skein/crates/skein-ui-css",
     "skein/crates/skein-ui-text",
     "skein/crates/skein-ui-screen",
     "skein/crates/skein-ui-screen-terminal",
@@ -79,6 +81,7 @@ members = [
     "skein/testing/skein-json-kit",
     "skein/testing/skein-http-kit",
     "skein/testing/skein-tls-kit",
+    "skein/testing/skein-tls-fixtures",
     "skein/testing/skein-llm-kit",
     "skein/testing/skein-fake-peers-kit",
     "skein/testing/skein-forge-kit",
@@ -335,6 +338,7 @@ members = [
     "temper/testing/temper-faults",
     "temper/testing/temper-workload",
     "temper/testing/temper-limits-fixtures",
+    "temper/testing/temper-reference-settings",
     "temper/testing/temper-agent-fixtures",
     "temper/testing/temper-landing-fixtures",
     "temper/testing/temper-engine-step-kit",
@@ -417,6 +421,7 @@ members = [
     "temper/crates/temper-engine-domain",
     "temper/crates/temper-engine-domain-boundary",
     "temper/crates/temper-engine-domain-see",
+    "temper/crates/temper-engine-domain-views",
     "temper/crates/temper-engine-domain-store",
     "temper/crates/temper-engine-domain-calendar",
     "temper/crates/temper-engine-domain-room",
@@ -514,7 +519,9 @@ skein-ui-text = { path = "skein/crates/skein-ui-text" }
 skein-ui-screen = { path = "skein/crates/skein-ui-screen" }
 skein-ui-screen-terminal = { path = "skein/crates/skein-ui-screen-terminal" }
 skein-ui = { path = "skein/crates/skein-ui" }
+skein-ui-fixtures = { path = "skein/testing/skein-ui-fixtures" }
 skein-ui-bundle = { path = "skein/crates/skein-ui-bundle" }
+skein-ui-css = { path = "skein/crates/skein-ui-css" }
 skein-forge-setup = { path = "skein/crates/skein-forge-setup" }
 skein-forge-client = { path = "skein/crates/skein-forge-client" }
 skein-forge = { path = "skein/crates/skein-forge" }
@@ -568,6 +575,7 @@ skein-protocol-kit = { path = "skein/testing/skein-protocol-kit" }
 skein-json-kit = { path = "skein/testing/skein-json-kit" }
 skein-http-kit = { path = "skein/testing/skein-http-kit" }
 skein-tls-kit = { path = "skein/testing/skein-tls-kit" }
+skein-tls-fixtures = { path = "skein/testing/skein-tls-fixtures" }
 skein-llm-kit = { path = "skein/testing/skein-llm-kit" }
 skein-fake-peers-kit = { path = "skein/testing/skein-fake-peers-kit" }
 skein-forge-kit = { path = "skein/testing/skein-forge-kit" }
@@ -746,6 +754,7 @@ temper-deployment-fixtures = { path = "temper/testing/temper-deployment-fixtures
 temper-box-kit = { path = "temper/testing/temper-box-kit" }
 temper-process-guard = { path = "temper/testing/temper-process-guard" }
 temper-limits-fixtures = { path = "temper/testing/temper-limits-fixtures" }
+temper-reference-settings = { path = "temper/testing/temper-reference-settings" }
 jig-protocol-config-fixtures = { path = "jig/testing/jig-protocol-config-fixtures" }
 temper-fixtures = { path = "temper/testing/temper-fixtures" }
 temper-faults = { path = "temper/testing/temper-faults" }
@@ -845,6 +854,7 @@ temper-engine-domain-forge-closer = { path = "temper/crates/temper-engine-domain
 temper-engine-domain-forge-landing = { path = "temper/crates/temper-engine-domain-forge-landing" }
 temper-engine-domain-forge-tiers = { path = "temper/crates/temper-engine-domain-forge-tiers" }
 temper-engine-domain-see = { path = "temper/crates/temper-engine-domain-see" }
+temper-engine-domain-views = { path = "temper/crates/temper-engine-domain-views" }
 temper-engine-domain-ways = { path = "temper/crates/temper-engine-domain-ways" }
 temper-engine-domain-forge-issues = { path = "temper/crates/temper-engine-domain-forge-issues" }
 temper-engine-domain-forge = { path = "temper/crates/temper-engine-domain-forge" }

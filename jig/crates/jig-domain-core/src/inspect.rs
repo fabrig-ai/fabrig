@@ -5,6 +5,12 @@ use jig_domain_tasks::New;
 use skein_lib::{Map, ReplyTo, Time, Token, Wall};
 
 impl Core {
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn inspection_read_loads(&self) -> u32 {
+        self.loads.reads()
+    }
+
     /// For the inspection adapter: timers held for the next start (domain/testing-fakes.md, 1.1).
     #[must_use]
     pub fn inspection_timer_withheld(&self, timer: Timer) -> bool {

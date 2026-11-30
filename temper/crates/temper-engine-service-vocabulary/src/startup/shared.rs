@@ -91,5 +91,6 @@ pub fn membership(problem: StartProblem) -> (Path, config::What) {
         }
         StartProblem::Undeclared { .. } => (engine.member(b"connectors"), config::What::Missing),
         StartProblem::HoldKinds { .. } => (limits.member(b"tasks.hold_kinds"), config::What::Bound),
+        StartProblem::InboxBytes { .. } => (limits.member(b"documents.inbox_bytes"), config::What::Bound),
     }
 }

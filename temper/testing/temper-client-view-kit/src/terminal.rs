@@ -90,6 +90,7 @@ pub fn command_root_with_watches(state: u8) -> (d::Domain, Option<skein_lib::Tok
                         jig_client::Down::Open {
                             watch,
                             subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                            ..
                         },
                 },
         } = request
@@ -213,7 +214,9 @@ pub fn terminal_question_root(choices: bool) -> d::Domain {
     while let Some(request) = out.pop() {
         if let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
-                jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) } => {
+                jig_client::Down::Open {
+                    watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), ..
+                } => {
                     cards_up(
                         &mut root,
                         jig_client::Up::Watched {

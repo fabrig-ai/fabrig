@@ -4,8 +4,6 @@ extern crate alloc;
 mod largest;
 #[path = "../suite/parse.rs"]
 mod parse;
-#[path = "../suite/values.rs"]
-mod values;
 
 #[cfg(test)]
 mod layout;

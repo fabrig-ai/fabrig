@@ -1,6 +1,6 @@
 //! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
 use crate::reading::{Format, Held, Kept, Reading};
-use crate::{DeploymentCharters, Home, METHOD, READER, ROOT, Verdict, charter, way_judgement};
+use crate::{DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Verdict, charter, way_judgement};
 use alloc::boxed::Box;
 use skein_lib::bytes;
 use temper_protocol_hooks as hooks;
@@ -10,6 +10,12 @@ impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
     #[must_use]
     pub fn judge(&self, home: Home, deployment: &DeploymentCharters) -> Verdict {
+        self.judge_with_way_faults(home, deployment, &[])
+    }
+
+    /// Keep any caller-supplied faults just after their way's file, in the same report bound.
+    #[must_use]
+    pub fn judge_with_way_faults(&self, home: Home, deployment: &DeploymentCharters, faults: &[Fault]) -> Verdict {
         let mut report = Report::bounded();
         if self.root_cut {
             report.add(ROOT, 0, cut_words());
@@ -31,7 +37,14 @@ impl Reading {
                 Kept::File { held: Held::Cut, .. } => report.add(path, 0, cut_words()),
                 Kept::File { kind, held: Held::Bytes(body) } => match kind {
                     Format::Offers => way_judgement::check_ways(self, body, deployment, &mut report),
-                    Format::Way => way_judgement::check_way(self, path, body, deployment, &mut report),
+                    Format::Way => {
+                        way_judgement::check_way(self, path, body, deployment, &mut report);
+                        for fault in faults {
+                            if fault.path.as_ref() == path.as_ref() {
+                                report.add(path, fault.line, fault.why.clone());
+                            }
+                        }
+                    }
                     Format::Charter => charter::check(path, body, deployment, &mut report),
                     Format::Hooks => hooks_config(path, body, &mut report),
                 },
@@ -81,6 +94,7 @@ mod tests {
     #[test]
     fn stock_mode_links_agents_to_deployment_charters() {
         let deployment = DeploymentCharters {
+            reviewer: None,
             offered: Box::new([
                 CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(512), parts: 2 },
                 CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(512), parts: 2 },

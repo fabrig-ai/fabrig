@@ -23,6 +23,9 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
                 file.faults
                     .add(file.at(table, b"tracked"), member(b"tracked", b"an agent holding a branch is tracked"));
             }
+            if recipe.executor == Executor::Gathering && recipe.into == Some(Into::Parent) {
+                file.faults.add(file.at(table, b"into"), member(b"into", b"a gathering's branch lands into `base`"));
+            }
             if recipe.conversation == Some(true) {
                 file.faults.add(
                     file.at(table, b"conversation"),
@@ -57,13 +60,15 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
         }
     }
     if let Some(start) = find(&way.tasks, &way.start)
-        && is_parent_change(start)
+        && lands_into_parent(start)
         && !is_handed_change(start)
     {
-        file.faults.add(
-            file.at(file.doc.root(), b"start"),
-            member(b"start", b"a change into `parent` needs a starter holding a branch"),
-        );
+        let why = if start.executor == Executor::Change {
+            b"a change into `parent` needs a starter holding a branch".as_slice()
+        } else {
+            b"a branch into `parent` needs a starter holding a branch"
+        };
+        file.faults.add(file.at(file.doc.root(), b"start"), member(b"start", why));
     }
 }
 
@@ -177,8 +182,9 @@ fn is_gate(tasks: &[Recipe], name: &[u8]) -> bool {
     false
 }
 
-fn is_parent_change(recipe: &Recipe) -> bool {
-    recipe.executor == Executor::Change && recipe.into == Some(Into::Parent)
+fn lands_into_parent(recipe: &Recipe) -> bool {
+    // A gathering's own destination is checked at its `into`.
+    recipe.into == Some(Into::Parent) && recipe.executor != Executor::Gathering
 }
 
 fn link(file: &mut File, way: &Way, parent: &Recipe, key: &[u8], name: &[u8], at: u32) {
@@ -189,7 +195,17 @@ fn link(file: &mut File, way: &Way, parent: &Recipe, key: &[u8], name: &[u8], at
     if is_producer(&way.tasks, name) || is_gate(&way.tasks, name) {
         file.faults.add(at, bytes::concat(&[b"`", key, b"` names `", name, b"`, a procedure's producer or gate"]));
     }
-    if is_parent_change(child) && parent.holds != Some(Holding::Branch) {
+    if key == b"gathers" && parent.holds == Some(Holding::Branch) && !lands_into_parent(child) {
+        file.faults.add(
+            at,
+            bytes::concat(&[
+                b"`gathers` names `",
+                name,
+                b"`, which does not land into the gathering's branch; it needs `into = \"parent\"`",
+            ]),
+        );
+    }
+    if lands_into_parent(child) && parent.holds != Some(Holding::Branch) {
         file.faults.add(
             at,
             bytes::concat(&[

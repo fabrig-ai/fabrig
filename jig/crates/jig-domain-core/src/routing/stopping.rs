@@ -163,9 +163,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
         Event::Fleet(event) => Ok(Event::Fleet(event)),
-        Event::Stopping | Event::ProcedureStep { .. } | Event::StartRecurring { .. } | Event::Period { .. } => {
-            Err(empty())
-        }
+        Event::Stopping | Event::StartRecurring { .. } | Event::Period { .. } => Err(empty()),
         event @ (Event::Settling
         | Event::Act { .. }
         | Event::Waits { .. }
@@ -233,6 +231,7 @@ impl Core {
         self.views.reclaim();
         self.view_names.reclaim();
         self.loads.reclaim();
+        crate::reads::parts::retry::reclaimed(self);
     }
 
     /// Discard expendable child observations without changing a decision.
@@ -262,6 +261,7 @@ impl Core {
         self.counters.dirty()
             || (self.draining == Some(true) && self.watch_flights() == 0)
             || !self.changed_views.is_empty()
+            || !self.watch_part_marks.is_empty()
             || projections::owed(self)
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)

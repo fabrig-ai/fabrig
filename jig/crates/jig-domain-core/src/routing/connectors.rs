@@ -82,6 +82,10 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 view::routes::route_view(core, env, views::Event::Made { watcher, outcome })
             }
             parts::Up::Lines { token, parts } => crate::reads::parts::answered(core, env, source, token, parts),
+            parts::Up::Freed => {
+                crate::reads::parts::retry::freed(core, source);
+                stopping::empty()
+            }
             parts::Up::Public { reply, answer } => {
                 let token = reply.into_token();
                 core.judgements.answered(source, Subject::Public(token));

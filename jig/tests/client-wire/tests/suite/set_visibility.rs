@@ -38,6 +38,7 @@ fn a_me_project_round_trips_with_and_without_its_public_identifier() {
     for public in [Some(u64::MAX), Some(0), None] {
         let value = w::MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             project: u32::MAX,
             name: w::DocumentText { bytes: Box::default(), cut: false },

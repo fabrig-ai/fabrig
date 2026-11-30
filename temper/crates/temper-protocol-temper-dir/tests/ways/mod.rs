@@ -25,7 +25,7 @@ fn agent(name: &[u8]) -> Executor {
 }
 
 fn frozen_root() -> std::path::PathBuf {
-    skein_scratch::paths::tree().join("docs/examples/formats/ways/1")
+    skein_scratch::paths::package().join("formats/ways/1")
 }
 
 #[test]

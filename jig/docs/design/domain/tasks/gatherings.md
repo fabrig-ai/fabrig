@@ -1,6 +1,7 @@
 # Gatherings
 
-Provisional, 2026-11-16. A gathering is a task that holds the delegates
+Provisional, 2026-11-16, revised 2026-11-29 for a gathering ended by
+its closer (`temper/docs/design/draft/ways-recipes.md`, 3). A gathering is a task that holds the delegates
 parties make beneath it, and ends on its requester's word once they have
 ended: the primitive under an application's set of goals, such as
 temper's milestone (`temper/docs/design/draft/milestones.md`, section
@@ -13,8 +14,9 @@ section 4), and its requester ends it with `Conclude` (section 3).
 - **A core procedure, never stepped.** Its executor is the core's, so no
   connector steps it and nothing it hears runs anything (section 4).
 - **Made by a party, who ends it.** A party's `Create` makes it, as a
-  root, with `ended_by: Requester` (`lifecycle-endings.md`, section 2) and a
-  report for its contract (`gatherings.md`, section 2).
+  root, with `ended_by: Requester` (`lifecycle-endings.md`, section 2), or
+  with a closer (section 3), and a report for its contract
+  (`gatherings.md`, section 2).
 - **Filled by parties.** A party who may act on it makes its delegates
   with `Delegate`, funded from its budget, within its delegation and its
   deadline, as if it had made them itself (`README.md`, section 4;
@@ -22,6 +24,12 @@ section 4), and its requester ends it with `Conclude` (section 3).
 - **Concluded by its requester's word.** `Conclude` says no delegate
   joins it any more. It ends done once that is said and every delegate
   it has has ended, with a report counting their endings (section 3).
+- **Or closed by its closer.** One made with a closer has its closer
+  made at that point instead, and ends with the closer's result: the
+  application's mechanical work on what the gathering holds, such as
+  temper's landing of a milestone's branch
+  (`temper/docs/design/domain/milestones.md`, section 12), done before
+  it ends (section 3).
 - **Everything else is a task's:** its tree, its budget and spend, a
   placed hold over its subtree, a cancel of its tree, its document and
   its delegates' reads.
@@ -40,10 +48,14 @@ section 4), and its requester ends it with `Conclude` (section 3).
   - *its requester a party:* a party's `Create`, or an accepted proposal
     whose tasks are its accepter's. A task's batch, and a `Delegate`,
     whose tasks a task requests, make none;
-  - *`ended_by: Requester`,* since nothing else would end it; a
-    gathering with any other ending is refused as a misplaced ending
-    is (`EndedBy`), and `Requester` stays refused on every other
-    procedure;
+  - *`ended_by: Requester`,* since nothing else would end it, *or
+    `Closer { connector, code }`* (`lifecycle-endings.md`, 3), its
+    requester's word still the one that ends it and its closer the
+    application's work once that is said (section 3); its making is
+    refused, beyond authority, where its own delegation does not name
+    the closer's procedure, as an agent task's is. A gathering with any
+    other ending is refused as a misplaced ending is (`EndedBy`), and
+    `Requester` stays refused on every other procedure;
   - *a report* for its contract;
   - *no conversation* (an agent's alone), and *no question owed*: its
     spec's `asks` false;
@@ -56,7 +68,12 @@ section 4), and its requester ends it with `Conclude` (section 3).
   The configuration checks its flags as a gathering's
   (`../../protocol/configuration-templates.md`, 1), and its creator fills the
   gathering's executor, as temper's milestone template does
-  (`temper/docs/design/domain/milestones.md`, section 2).
+  (`temper/docs/design/domain/milestones.md`, section 2). A
+  configuration template that is a gathering's ends by `Requester`, as
+  ever; a closer comes from a batch or a recipe's template that names
+  the gathering's executor itself (`recipes.md`), as temper's resolution
+  of a way's gathering holding a branch does
+  (`temper/docs/design/domain/ways/README.md`, 4).
 - **The rest is any task's:** its words (what it is for), parameters
   none, tracked and priority, label, listed and retention, budget,
   deadline and authority. Its authority bounds its delegates, as any
@@ -74,19 +91,50 @@ section 4), and its requester ends it with `Conclude` (section 3).
   person who said it and the wall time of the decision. Nothing clears
   it. A second `Conclude` is answered done and changes nothing: the
   first is kept. Its history keeps the line, as an amendment's.
-- **No delegate joins it once concluded.** A batch beneath a concluded
-  gathering is refused `Concluded { at }`, naming when, in the tasks
-  child and to the party (*concluded*,
-  `../../client/domain/contract/answers.md`, section 1).
+- **No party's delegate joins it once concluded.** A party's batch
+  beneath a concluded gathering is refused `Concluded { at }`, naming
+  when, in the tasks child and to the party (*concluded*,
+  `../../client/domain/contract/answers.md`, section 1). The
+  application's own are not: its closer's, and a batch the
+  application's root makes beneath it in a decision of its own, with no
+  party as its maker, as temper makes a catch-up into a milestone's
+  branch (`temper/docs/design/domain/forge/updates.md`, 1). A
+  concluded gathering takes no new work, while what the application
+  does on what it holds goes on until it ends.
 - **It ends** in the decision where the last of these comes to hold: it
   is concluded; no delegate of it lives; it is active, not held. So at
   `Conclude` itself when it has no live delegate; when its last live
-  delegate ends; or when a release lifts its last hold. It ends done,
-  closing as a procedure's result closes it (`lifecycle.md`, 1 and 7),
-  with a report whose words are exactly
+  delegate ends; or when a release lifts its last hold. Ended by
+  `Requester`, it ends done, closing as a procedure's result closes it
+  (`lifecycle.md`, 1 and 7), with a report whose words are exactly
   `Concluded: D done, F failed, C cancelled.`, the counts of its direct
   delegates' endings its record keeps (`README.md`, section 3), in
   decimal, all three always.
+- **Ended by a closer,** it makes its closer in that decision instead,
+  as an agent task's is made where its notice would be
+  (`lifecycle-endings.md`, 3, *Made where the notice would be*): one
+  procedure task, its own delegate, the closer's procedure, with jig's
+  fixed words, the gathering's contract, its authority whole one level
+  shallower, and its budget `AsAllowed` within the gathering's. A
+  refused making holds it, its words naming the refusal. It stays active
+  meanwhile, keeping the closer's number; a batch the root makes beneath
+  it while its closer lives is the closer's dependency
+  (`lifecycle-endings.md`, 3, *New work keeps it waiting*). The closer's
+  success ends it done with the closer's result, checked against its
+  contract (`lifecycle-endings.md`, 3, *Its success ends the task*).
+- **What it counts** is what joined it: the counts of its delegates'
+  endings, in its words, on its record and on its task line, and its
+  delegates live, are of those a party made beneath it. The
+  application's own, its closer and the root's batches, are its
+  delegates in every other respect (its tree, its funds, its ending's
+  wait) and counted in none of these, so a milestone's goals are
+  counted whatever its catch-ups.
+- **A closer that ends otherwise,** failed or cancelled, holds it: a
+  gathering has no run to judge it, so its requester does. The hold's
+  words name the closer and how it ended, and the hold reaches its
+  requester as any root's does (`proposals.md`). A release makes its
+  closer again in the decision that lifts the hold; a cancel ends it
+  cancelled.
 - **Otherwise it ends as any task:** a `Cancel` closes it and its tree,
   concluded or not, and it ends cancelled. A placed hold over it holds
   it, and its delegates' failures hold nothing of it, since it depends
@@ -139,7 +187,15 @@ cancel of it concluded or not; a hold that keeps it from ending until
 its release; more delegates over its life than its inbox holds; the
 latch across a restart; a delegate's question to it reaching its
 person's inbox, answered there and refused to the gathering, and one
-under a deployment's gathering waiting in its inbox. The core
+under a deployment's gathering waiting in its inbox. A gathering with
+a closer: refused where its delegation lacks the closer's procedure;
+concluded with no delegate, making its closer and ended by the
+closer's success with its result; a root's batch beneath it admitted
+once concluded where a party's is refused, its closer made only once
+that delegate has ended, and neither the closer nor that batch counted
+in its words or counts; a closer ending failed, and one cancelled,
+holding it, a release making the closer again and a cancel ending it
+cancelled; all of it across a restart. The core
 configuration tests check a chosen template ended by `Requester` with
 no conversation accepted as a gathering's, one with a conversation
 still checked as an agent's, and a named charter's template ended by

@@ -2998,7 +2998,7 @@ pub fn changes_panel_to_record(value: &temper_engine_domain_forge::ChangesView) 
 
 #[must_use]
 pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) -> temper_client_protocol_wire::v1::ProjectStatus {
-    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009 } = value;
+    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012 } = value;
     temper_client_protocol_wire::v1::ProjectStatus {
         project: *field_000000,
         landed: *field_000001,
@@ -3027,7 +3027,16 @@ pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) 
         queued: *field_000006,
         red: *field_000007,
         branch: field_000008.clone(),
-        unpaid: *field_000009
+        unpaid: *field_000009,
+        main: *field_000010,
+        last_main: match field_000011 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        seen_main: *field_000012
     }
 }
 

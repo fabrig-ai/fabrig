@@ -413,7 +413,7 @@ fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, facts
     let red = [branch.unwrap_or(b"")];
     let landing = super::changes::LandingFacts {
         queued: u64::from(status.queued),
-        last: match &status.last_landed {
+        last: match &status.last_main {
             Some(at) => Some(skein_lib::Wall::from_nanos(*at)),
             None => None,
         },

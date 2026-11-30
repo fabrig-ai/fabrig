@@ -106,6 +106,7 @@ fn a_head_replaces_one_root_entry_and_commits_only_when_not_represented() {
             base,
             title: b"project".as_slice().into(),
             identity: 1,
+            account: None,
         };
         let list_base = Command::Project(Step::Base { commit: base });
         let list_source = Command::Project(Step::Source { commit: source, goal: base_entry.into() });
@@ -128,7 +129,7 @@ fn a_head_replaces_one_root_entry_and_commits_only_when_not_represented() {
             next
         };
         assert_eq!(terminal, expected);
-        assert!(!op.is_remote());
+        assert!(op.is_remote());
         let env = invocation::environment(fixtures::HOME, Some(op.kind()), Some(&fixtures::identity()));
         for identity in [
             b"GIT_AUTHOR_NAME=Temper Bot".as_slice(),

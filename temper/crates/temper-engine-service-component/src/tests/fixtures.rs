@@ -2,6 +2,7 @@ use crate::{limits, settings};
 use jig_domain_host as host;
 use jig_domain_link::{Bounds, EndpointBound, Form, Grant};
 use skein_lib::{Secret, Token};
+use temper_limits_fixtures::engine_figures::{self, over as jig_limits_over};
 use temper_protocol_records_forge as forge_records;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
@@ -151,9 +152,6 @@ pub fn small_model() -> jig_domain_core::settings::CatalogueModel {
 }
 
 /// A parsed engine passed the stock, before any component is made.
-#[path = "../../../../testing/engine_limit_figures.rs"]
-mod engine_figures;
-use engine_figures::over as jig_limits_over;
 fn jig_limits() -> jig_protocol_config::Limits {
     jig_limits_over(&jig_protocol_config_fixtures::small())
 }
@@ -245,6 +243,7 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         recipe: None,
         recipe_counts: Box::new([]),
         concluded: None,
+        application_delegate: false,
         session: None,
         talk: None,
         activation_open: false,

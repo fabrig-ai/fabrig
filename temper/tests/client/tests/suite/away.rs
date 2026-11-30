@@ -109,7 +109,7 @@ impl Story {
                     if let Duty::Wire(request) = Temper::duty(request) {
                         if let Request::Unlinked {
                             request:
-                                jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+                                jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
                         } = &request
                             && Some(subject)
                                 == temper_client_domain::forge::decided::watch(PROJECT, &self.env.limits.forge).as_ref()
@@ -139,7 +139,7 @@ impl Story {
                     probe.answers.push(answer.clone());
                 }
                 if let Some(Event::Client {
-                    event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } },
+                    event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, .. } },
                 }) = event.root()
                     && Some(*watch) == probe.decided_watch
                 {
@@ -1040,7 +1040,7 @@ fn on_crosses_the_roots_and_reaches_every_device() {
     let row = story.row(CLIENT).expect("the switch delivered its row");
     assert_eq!(row.since, story.env.wall);
     assert_eq!(row.until, Some(Wall::from_nanos(28_800_000_000_000)));
-    assert_eq!((row.landed, row.off), (0, None));
+    assert_eq!((row.landed, row.main, row.off), (0, 0, None));
     assert_eq!(story.row(SECOND_DEVICE), Some(row), "the other device hears the party's watch");
     let stored = story.stored();
     assert_eq!(
@@ -1051,6 +1051,7 @@ fn on_crosses_the_roots_and_reaches_every_device() {
             since: row.since,
             until: row.until,
             landed: row.landed,
+            main: row.main,
             off: row.off,
         }
     );

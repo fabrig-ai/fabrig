@@ -904,6 +904,8 @@ pub struct Hold {
     pub dot_goal: DotGoal,
     /// Last outside change requiring a person to release this hold.
     pub drift: Option<Drift>,
+    /// The base commit read at making, or most recently tried by a catch-up by way.
+    pub caught_up: Option<skein_forge::api::Commit>,
 }
 
 /// Heads ordered by containment before a late write is recorded (domain/forge/branches.md, 3).
@@ -2478,6 +2480,14 @@ pub struct ChangeDependencies {
     pub pending: Box<[u64]>,
 }
 
+/// The root's interpretation of a held branch's parent destination
+/// (temper/docs/design/protocol/way-file.md, 4.2).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum GoalBase {
+    Parent(Name),
+    Refused(Box<[u8]>),
+}
+
 /// A parent or child input to the connector top.
 #[derive(PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "change admission carries a full row across the root procedure boundary")]
@@ -2620,6 +2630,11 @@ pub enum Event {
         follow: u32,
         act: crate::follows::FollowAct,
         authorized: bool,
+    },
+    WayCaughtUp {
+        name: Name,
+        task: u64,
+        commit: skein_forge::api::Commit,
     },
     Follow {
         row: crate::FollowRow,
@@ -2885,6 +2900,13 @@ pub enum Event {
         task: u64,
         resource: Name,
         from: Option<u64>,
+    },
+    /// Take a goal branch whose recipe supplies its base rather than the adoption.
+    HoldGoal {
+        entry: u64,
+        task: u64,
+        resource: Name,
+        base: GoalBase,
     },
     /// Claim writer slots for one task's attempt.
     Claim {
@@ -3332,6 +3354,13 @@ pub enum Request {
         findings: Box<[u8]>,
         signers: Box<[u64]>,
     },
+    CatchUpLanding {
+        repository: skein_forge::api::Repository,
+        branch: Box<[u8]>,
+    },
+    CatchUpMade {
+        name: Name,
+    },
     /// Make the tier run's task; the root answers `TierTask` or `TierRefused`.
     FollowRun {
         project: u32,
@@ -3478,8 +3507,8 @@ pub enum Request {
     },
     /// The deployment's forges document changed.
     MarkedForges,
-    /// A finding's blame changed a milestone's parts (domain/red-findings.md, 10).
-    MilestoneMarked {
+    /// A finding's blame marks its goals' and milestones' parts (domain/red-findings.md, 10).
+    PartMarked {
         task: u64,
     },
     /// Replace a procedure's current waits in the core.

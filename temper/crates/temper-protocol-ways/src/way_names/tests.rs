@@ -15,6 +15,12 @@ const PERSON: &str = "[tasks.second]\nexecutor = 'person'\n";
 const PRODUCER: &str = "[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
 const LIMITS: &str = "budget = 1.25\ndeadline = 60\n";
 const AGENT_MEMBERS: &str = "holds = []\nconversation = false\ndelegates = {}\nwakes = ['news']\n";
+const AGENT_BRANCH: &str =
+    "headline = 'Example'\nstart = 'first'\n[tasks.first]\nexecutor = { agent = 'guide' }\nholds = ['branch']\n";
+const GATHERING_BRANCH: &str = "headline = 'Example'\nstart = 'first'\n[tasks.first]\nexecutor = 'gathering'\nholds = ['branch']\ngathers = 'second'\n";
+const BRANCH_MEMBERS: &[&str] = &[
+    "lands = 'whole'\ninto = 'base'\ngates = []\nlanding = {}\nshare = { combine = 'merge' }\ncatch_up = 'after-each-landing'\n",
+];
 const TRACKING: &str = "!tracked = true\npriority = 1\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +39,7 @@ impl Shape {
             For::ThisTable => true,
             For::EveryRecipe => self != Self::Table,
             For::Agent => self == Self::Agent || self == Self::Gate,
+            For::AgentOrGathering => self == Self::Agent || self == Self::Gate || self == Self::Gathering,
             For::AgentOrPerson => self == Self::Agent || self == Self::Person || self == Self::Gate,
             For::Tracked => {
                 self == Self::Agent || self == Self::Person || self == Self::Gate || self == Self::Gathering
@@ -141,7 +148,7 @@ fn samples(place: Place) -> &'static [Sample] {
                     ),
                     recipe(
                         Shape::Gathering,
-                        &["!executor = 'gathering'\n!gathers = 'second'\npriority = 1\n", LIMITS],
+                        &["!executor = 'gathering'\n!gathers = 'second'\nholds = []\npriority = 1\n", LIMITS],
                         PERSON,
                     ),
                     Sample {
@@ -171,11 +178,14 @@ fn samples(place: Place) -> &'static [Sample] {
         }
         Place::Branch => {
             const {
-                &[sample(
-                    "headline = 'Example'\nstart = 'first'\n[tasks.first]\nexecutor = { agent = 'guide' }\nholds = ['branch']\n",
-                    &["lands = 'whole'\ninto = 'base'\ngates = []\nlanding = {}\nshare = { combine = 'merge' }\n"],
-                    "",
-                )]
+                &[
+                    sample(AGENT_BRANCH, BRANCH_MEMBERS, ""),
+                    sample(
+                        GATHERING_BRANCH,
+                        BRANCH_MEMBERS,
+                        "[tasks.second]\nexecutor = { agent = 'guide' }\nholds = ['branch']\ninto = 'parent'\n",
+                    ),
+                ]
             }
         }
         Place::Share => {

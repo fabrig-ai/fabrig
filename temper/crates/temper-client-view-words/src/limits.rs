@@ -216,8 +216,8 @@ impl Limits {
             .checked_add(2)?
             // The rail menu wrapper, menu and three items.
             .checked_add(5)?
-            // Start goal's asking group: heading, two choices and their small text leaves.
-            .checked_add(11)?
+            // Start goal's request field and asking group.
+            .checked_add(13)?
             // The adoption form's region, named by the page's heading.
             .checked_add(1)?
             // One question read whole: sixteen choices and their marks, context, Saw and cut line.
@@ -239,8 +239,8 @@ impl Limits {
             .checked_add(window_text)?
             .checked_add(live_text)?
             .checked_add(skein_ui::markdown::max_text_bytes(receiving.long_text)?)?
-            // One chat request and one composer, each at long_text.
-            .checked_add(receiving.long_text.checked_mul(2)?)?
+            // One chat request, one composer and the Start goal request, each at long_text.
+            .checked_add(receiving.long_text.checked_mul(3)?)?
             // One question read whole.
             .checked_add(receiving.long_text)?
             .checked_add(text.checked_mul(24)?)?

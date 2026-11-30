@@ -12,7 +12,10 @@ fn two_handles_on_one_subject_share_one_engine_watch() {
     let mut c = Client::started();
     c.step(Event::Watch { handle: TASK, subject: task(SUBJECT_TASK) });
     c.step(Event::Watch { handle: OTHER, subject: task(SUBJECT_TASK) });
-    assert_eq!(c.downs().as_ref(), &[Down::Open { watch: fixtures::INITIAL_TASK_WATCH, subject: task(SUBJECT_TASK) }]);
+    assert_eq!(
+        c.downs().as_ref(),
+        &[Down::Open { watch: fixtures::INITIAL_TASK_WATCH, subject: task(SUBJECT_TASK), holds: None }]
+    );
     c.step(Event::Up { up: delivery(SUBJECT_TASK) });
     assert_eq!(c.told().as_ref(), &[Told::Changed { handle: TASK }, Told::Changed { handle: OTHER }]);
     assert_eq!(c.domain.document(OTHER).unwrap().state, State::Live);
@@ -57,7 +60,7 @@ fn a_dropped_watch_opens_again_under_a_fresh_name_after_its_backoff() {
     c.at(deadline);
     let next = c.name(task(SUBJECT_TASK));
     assert_ne!(next, name);
-    assert_eq!(c.downs().as_ref(), &[Down::Open { watch: next, subject: task(SUBJECT_TASK) }]);
+    assert_eq!(c.downs().as_ref(), &[Down::Open { watch: next, subject: task(SUBJECT_TASK), holds: None }]);
     c.deliver(SUBJECT_TASK);
     assert_eq!(c.domain.document(TASK).unwrap().state, State::Live);
 }
@@ -155,7 +158,7 @@ fn a_watch_refused_busy_is_opened_again_after_a_backoff() {
     c.at(deadline);
     let reopened = c.name(task(SUBJECT_TASK));
     assert_ne!(reopened, watch);
-    assert_eq!(c.downs().as_ref(), &[Down::Open { watch: reopened, subject: task(SUBJECT_TASK) }]);
+    assert_eq!(c.downs().as_ref(), &[Down::Open { watch: reopened, subject: task(SUBJECT_TASK), holds: None }]);
     c.deliver(SUBJECT_TASK);
     assert_eq!(c.domain.document(TASK).unwrap().state, State::Live);
 }
@@ -219,7 +222,7 @@ fn the_application_s_watches_leave_one_for_me() {
     assert!(c.downs().is_empty());
     c.step(Event::Up { up: Up::SignedIn });
     let watch = c.name(task(SUBJECT_TASK));
-    assert_eq!(c.downs().as_ref(), &[Down::Open { watch, subject: task(SUBJECT_TASK) }]);
+    assert_eq!(c.downs().as_ref(), &[Down::Open { watch, subject: task(SUBJECT_TASK), holds: None }]);
     assert_eq!(c.domain.watches.len(), 2);
 }
 
@@ -310,7 +313,7 @@ fn an_applications_watch_refused_busy_is_named_with_the_link_live() {
     c.at(deadline);
     let reopened = c.name(task(SUBJECT_TASK));
     assert_ne!(reopened, watch);
-    assert_eq!(c.downs().as_ref(), &[Down::Open { watch: reopened, subject: task(SUBJECT_TASK) }]);
+    assert_eq!(c.downs().as_ref(), &[Down::Open { watch: reopened, subject: task(SUBJECT_TASK), holds: None }]);
     assert!(c.domain.watches_full());
     assert_eq!(c.domain.link(), Link::Live);
     c.deliver(SUBJECT_TASK);

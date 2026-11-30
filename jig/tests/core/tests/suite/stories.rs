@@ -2086,7 +2086,12 @@ fn an_approval_reaches_its_asking_procedure_connector_as_the_whole_durable_input
             task: parent,
             step: *step,
             code: u32::from(*code),
-            decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
+                }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            },
         }),
     ));
     let task = *live_row(&world, parent).delegates.first().expect("person delegate");
@@ -2280,7 +2285,12 @@ fn a_procedure_delegate_identity_is_committed_with_its_child_by_the_actual_conne
             step,
 
             code: u32::from(code),
-            decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
+                }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            },
         }),
     ));
     let child = *live_row(&world, parent).delegates.first().expect("committed child");
@@ -2320,7 +2330,12 @@ fn a_refused_procedure_delegation_retains_the_exact_none_outcome() {
             step,
 
             code: u32::from(code),
-            decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
+                }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            },
         }),
     ));
     assert!(live_row(&world, parent).delegates.is_empty());
@@ -2370,7 +2385,7 @@ fn procedure_delegate_outcomes_without_a_live_procedure_owner_are_not_routed() {
                 step: u64::MAX,
 
                 code: 1,
-                decision: core::ProcedureStep { batch: Box::new([]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+                decision: core::ProcedureStep { ..core::ProcedureStep::new(core::StepEnd::Wait) },
             }),
         ));
     }

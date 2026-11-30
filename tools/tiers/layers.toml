@@ -45,6 +45,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "skein-oauth-accounts-world::simulated" = "simulated" # step, protocol and simulated: account driver controls and plaintext issuer worlds.
 "skein-oauth-accounts-world::suite" = "real-loop" # TLS with system entropy, in-memory closes and allocation, and refresh on a real ring.
 "skein-oauth-codec::drift" = "step" # Saved-token schema, generated records and bounds.
+"skein-ui-example-view-codec::drift" = "step" # Notes schema, generated records and bounds.
 "skein-oauth-issuer-world::suite" = "protocol"
 "skein-oauth-world::suite" = "protocol"
 "skein-playground-world::suite" = "simulated" # step and simulated: slice functions and hosted session-log replay.

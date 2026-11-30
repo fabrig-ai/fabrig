@@ -123,7 +123,11 @@ impl Frame {
             .expect("valid setup fixture");
         let document =
             owned(wire::forges(&f::Forges { forges, full: skein_lib::List::with_capacity(0), linked: false }));
-        let event = w::StreamEvent::Delivery(w::Delivery { watch: self.wait_task.expect("forge watch"), document });
+        let event = w::StreamEvent::Delivery(w::Delivery {
+            watch: self.wait_task.expect("forge watch"),
+            document,
+            digest: [0; 32],
+        });
         self.sockets.get_mut(&self.stream.expect("stream")).expect("valid setup fixture").reply.extend(sse(&event));
     }
 }

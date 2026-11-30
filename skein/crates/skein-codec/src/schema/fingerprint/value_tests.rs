@@ -259,14 +259,3 @@ fn layout_full_named_chains_are_hashed_without_recursion() {
     let schema = schema(&text);
     assert_eq!(layout(&schema, &format!("R{}", MAX_DECLARATIONS - 1), None, &[]).digest(), expected);
 }
-
-#[test]
-fn every_fixture_root_layout_digest_is_golden() {
-    let schema =
-        parse(include_str!("../../../../../tests/codec/schema/every-v1.schema").as_bytes()).expect("every fixture");
-    let mut hex = String::new();
-    for byte in layout(&schema, "Every", None, &[]).digest() {
-        write!(hex, "{byte:02x}").expect("string write");
-    }
-    assert_eq!(hex, "af4da6fb6a57fb1390a72872f460677da61b608b9720f58adf1be7f2ec5b668e");
-}

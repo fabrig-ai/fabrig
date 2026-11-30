@@ -164,6 +164,7 @@ fn a_watch_on_a_task_that_ends_ends_saying_so() {
     world.close();
 }
 
+#[expect(clippy::too_many_lines, reason = "one party-wide story follows the same proposals through both scopes")]
 fn inbox_across_projects_stories() {
     use jig_core_world::watches::Parties;
     use jig_domain_authority as authority;
@@ -195,16 +196,25 @@ fn inbox_across_projects_stories() {
         .collect();
     limits.core.people.amendment_bytes = 256;
     limits.core.people.inbox_recipients = 16;
+    limits.core.people.requests = 8;
+    limits.core.people.people = 8;
+    limits.core.people.sign_ins = 8;
+    limits.core.people.holdings = 8;
     jig_core_world::peers::journal(&mut limits);
     let mut world =
         jig_core_world::world::World::new(Setup { configuration: Some(config), limits, ..Setup::default() });
-    world.watches = Some(Parties::new(788, world.store.applied, true, world.sign_in.expect("signed in")));
-    open(&mut world, 1, Watched::Frame);
-    open(&mut world, 4, Watched::Inbox);
     let first_sign_in = world.sign_in.expect("first party");
     world.send(signin(Token::new(6090), 0, &8_u64.to_be_bytes(), b"other", b"Other"));
     let second_sign_in = world.sign_in.expect("second party");
+    assert_scope_refused(&mut world);
+    let extra_sign_ins = [9_u64, 10].map(|subject| {
+        world.send(signin(Token::new(6_090 + subject), 0, &subject.to_be_bytes(), b"other", b"Other"));
+        world.sign_in.expect("additional proposer signed in")
+    });
     world.sign_in = Some(first_sign_in);
+    world.watches = Some(Parties::new(788, world.store.applied, true, first_sign_in));
+    open(&mut world, 1, Watched::Frame);
+    open(&mut world, 4, Watched::Inbox { project: None, parts: skein_lib::List::with_capacity(0) });
     super::ask(
         &mut world,
         94,
@@ -214,6 +224,8 @@ fn inbox_across_projects_stories() {
                 holdings: Box::new([
                     people::Holding { person: 1, role: people::Role::Owner },
                     people::Holding { person: 3, role: people::Role::Owner },
+                    people::Holding { person: 4, role: people::Role::Owner },
+                    people::Holding { person: 5, role: people::Role::Owner },
                 ]),
             },
         ),
@@ -244,6 +256,7 @@ fn inbox_across_projects_stories() {
         proposals.push(*proposal);
     }
     a_party_with_roles_in_two_projects_sees_both_in_one_inbox(&world);
+    scoped_inbox(&mut world, first_sign_in, extra_sign_ins);
     super::ask(
         &mut world,
         93,
@@ -258,8 +271,87 @@ fn inbox_across_projects_stories() {
         ),
     );
     a_proposal_decided_in_one_project_leaves_the_inbox_across_projects(&world, proposals[1]);
+    super::ask_as(
+        &mut world,
+        second_sign_in,
+        97,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person: 3, role: people::Role::Owner }]),
+            },
+        ),
+    );
+    assert!(world.watches.as_ref().expect("watch party").endings.contains(&(5, views::End::NotAllowed)));
     world.watches.as_ref().expect("parties").finish();
     world.close();
+}
+
+fn assert_scope_refused(world: &mut jig_core_world::world::World) {
+    world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
+    open(world, 8, Watched::Inbox { project: Some(2), parts: skein_lib::List::with_capacity(0) });
+    let peer = world.client_peer.take().expect("watch caller");
+    assert!(peer.delivered.is_empty());
+    assert!(
+        matches!(peer.now.as_slice(), [core::Now::WatchRefused { watcher, why: core::WatchRefusal::NotAllowed }] if *watcher == Token::new(8))
+    );
+}
+
+fn scoped_inbox(world: &mut jig_core_world::world::World, sign_in: u64, additional: [u64; 2]) {
+    use jig_domain_people as people;
+    for (request, proposer) in [95, 96].into_iter().zip(additional) {
+        let goal = jig_core_world::fixtures::goal(
+            world,
+            2,
+            b"a longer proposal whose words remain whole".as_slice().into(),
+            people::TaskExecutor::Agent { charter: 1 },
+            jig_test_profile::fixtures::Goal { budget: 600, ..Default::default() },
+        );
+        super::ask_as(world, proposer, request, jig_test_profile::fixtures::propose_goal(goal));
+        assert!(
+            matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Proposed { .. }))),
+            "proposal {request}: {:?}; {:?}",
+            world.people_answers.last(),
+            &world.trace[world.trace.len().saturating_sub(10)..]
+        );
+    }
+    let project = 2;
+    world.send(root::Event::Core(core::Event::Watch {
+        watcher: Token::new(5),
+        sign_in,
+        subject: Watched::Inbox { project: Some(project), parts: skein_lib::List::with_capacity(0) },
+        window: core::documents::Window { rows: 2, after: None },
+    }));
+    let Document::Inbox(inbox) = latest(world, 5) else { panic!("project inbox") };
+    assert_eq!(inbox.cached_needs, 3);
+    assert_eq!(inbox.needs.len(), 2);
+    assert!(inbox.needs.iter().all(|row| row.shows_in(project)));
+    assert_eq!(inbox.next, inbox.needs.get(1).map(|row| row.cursor));
+    assert_card_encoding_bound(inbox);
+    let Document::Inbox(all) = latest(world, 4) else { panic!("across projects") };
+    assert_eq!(all.cached_needs, 4);
+    assert_eq!(all.needs.get(0).expect("first party-wide row").project, Some(1));
+}
+
+fn assert_card_encoding_bound(inbox: &core::documents::Inbox) {
+    use core::documents::Card;
+    use jig_client_protocol_wire::{self as w, Record as _};
+    use jig_protocol_engine_clients::translate;
+    let Some(Card::Proposal(small)) = &inbox.needs.get(0).expect("first proposal").card else {
+        panic!("first card is a proposal")
+    };
+    let small =
+        w::Card::Proposal(Box::new(translate::objects::proposal(&[], small, &w::CEILINGS).expect("whole proposal")));
+    let mut bounded = inbox.clone();
+    bounded.card_bytes = u64::from(small.measure(&w::CEILINGS).expect("card size"));
+    let record = translate::inbox::document(&bounded, &[], &w::CEILINGS).expect("inbox document");
+    let mut needs = skein_lib::Reader::new(&record.needs);
+    for expected in [small, w::Card::LeftOff] {
+        let bytes = skein_codec::piece::split(&mut needs).expect("framed row").expect("encoded row");
+        let row = w::InboxEntry::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("inbox entry");
+        assert_eq!(row.card, Some(expected));
+    }
+    assert!(needs.is_empty());
 }
 
 fn a_party_with_roles_in_two_projects_sees_both_in_one_inbox(world: &jig_core_world::world::World) {
@@ -277,13 +369,13 @@ fn a_proposal_decided_in_one_project_leaves_the_inbox_across_projects(
     other: u64,
 ) {
     let Document::Inbox(inbox) = latest(world, 4) else { panic!("inbox") };
-    assert_eq!(inbox.cached_needs, 1);
-    assert_eq!(inbox.needs.len(), 1);
+    assert_eq!(inbox.cached_needs, 3);
+    assert_eq!(inbox.needs.len(), 3);
     assert_eq!(inbox.needs.get(0).expect("other proposal").project, Some(2));
     assert_eq!(
         inbox.needs.get(0).expect("other proposal").object,
         core::documents::InboxObject::Proposal { proposer: core::documents::Proposer::Party(3), number: other }
     );
     let Document::Frame(frame) = latest(world, 1) else { panic!("frame") };
-    assert_eq!(frame.needs, 1);
+    assert_eq!(frame.needs, 3);
 }

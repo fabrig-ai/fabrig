@@ -98,6 +98,7 @@ The contract's documents include:
 - [`answers.md`](answers.md): outcomes and refusals.
 - [`reads.md`](reads.md): reads, task queries and windows.
 - [`watches.md`](watches.md): subjects, watches and streams.
+- [`cards.md`](cards.md): the inbox watched by project, its rows carrying their cards and parts.
 
 ## 2. Parties and signing in
 

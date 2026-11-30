@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle};
 use jig_domain_core::{CharterPart, ComposedCharter, Event, ProjectCharter, ProjectCharters};
-use jig_domain_tasks::{REASON_NAMES, Reasons};
+use jig_domain_tasks::Reasons;
 use skein_lib::{Env, List, bytes};
 use temper_engine_domain_ways::work::offers::source;
 use temper_protocol_temper_dir::{self as method, AgentCharter, Executor};
@@ -240,10 +240,6 @@ fn way_unreadable(
 
 #[expect(clippy::disallowed_methods, reason = "the shared charter reader takes the text of a judged file")]
 fn read_files(row: &forge::DotTemperRevision) -> Result<Box<[ProjectCharter]>, ProjectChartersDiagnostic> {
-    let mut reasons = [""; REASON_NAMES.len()];
-    for (text, name) in reasons.iter_mut().zip(REASON_NAMES) {
-        *text = core::str::from_utf8(name).expect("jig's reason names are ASCII");
-    }
     let mut charters = List::uncapped();
     for file in &row.files {
         let Some(path) = file.path.strip_prefix(b".temper/charters/") else { continue };
@@ -251,32 +247,14 @@ fn read_files(row: &forge::DotTemperRevision) -> Result<Box<[ProjectCharter]>, P
         if name.contains(&b'/') {
             continue;
         }
-        let read = match core::str::from_utf8(&file.bytes) {
-            Ok(text) => match temper_charter_set::read_charter(text, &reasons) {
-                Ok(read) => read,
+        let charter = match core::str::from_utf8(&file.bytes) {
+            Ok(text) => match method::read_project_charter(name, text) {
+                Ok(charter) => charter,
                 Err(fault) => {
                     return Err(unreadable(row, file, fault.line, alloc::fmt::format(format_args!("{fault}")).into()));
                 }
             },
             Err(_error) => return Err(unreadable(row, file, 0, "not UTF-8".into())),
-        };
-        let settings = match read.settings {
-            Some(settings) => settings.into_boxed_bytes(),
-            None => Box::from(name),
-        };
-        let mut parts = List::with_capacity(u32::try_from(read.parts.len()).expect("parts are bounded by file bytes"));
-        for part in read.parts {
-            let mut on = Reasons::EMPTY;
-            for reason in part.reasons {
-                on = on.union(Reasons::named(reason.as_bytes()).expect("the reader checked jig's reason names"));
-            }
-            parts.push(CharterPart { on, instructions: part.text.into_boxed_bytes() }).expect("one part per heading");
-        }
-        let charter = ProjectCharter {
-            name: Box::from(name),
-            settings,
-            instructions: read.instructions.into_boxed_bytes(),
-            parts: parts.into_boxed(),
         };
         charters.push(charter).expect("one charter per file");
     }

@@ -2762,7 +2762,9 @@ fn a_proposal_routed_past_a_procedure_to_a_person_is_accepted() {
         connector: 1,
         code: 1,
         decision: engine::ProcedureStep {
-            batch: Box::new([report_delegate(b"child", Box::new([]))]),
+            ops: Box::new([jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::Tasks(Box::new([report_delegate(b"child", Box::new([]))])),
+            }]),
             ..engine::ProcedureStep::new(engine::StepEnd::Wait)
         },
     }));

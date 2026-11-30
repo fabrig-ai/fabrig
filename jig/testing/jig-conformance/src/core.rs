@@ -497,6 +497,18 @@ impl Observer {
         Ok(())
     }
 
+    /// Observe revisions named by a directly scripted connector step.
+    pub fn procedure_step(
+        &mut self,
+        now: u64,
+        step: &jig_domain_contract::procedures::ProcedureStep,
+    ) -> Result<(), String> {
+        for observed in intents::named::procedure(&step.ops) {
+            self.observe(now, observed)?;
+        }
+        Ok(())
+    }
+
     /// A restart changes future makes' configured policies, never an existing project's.
     pub fn configure_projects(&mut self, config: &core::Config) {
         self.project_makes.configure(config);

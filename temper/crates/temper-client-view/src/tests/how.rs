@@ -176,7 +176,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
         .iter()
         .find_map(|r| {
             if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = r
                 && *subject == wanted
             {
@@ -226,6 +226,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::ways_panel(&panel),
                 },
+                digest: [0; 32],
             },
         );
         event(
@@ -909,6 +910,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::ways_panel(&panel),
                     },
+                    digest: [0; 32],
                 },
             );
             for browser in [false, true] {
@@ -1121,7 +1123,7 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
         .iter()
         .find_map(|r| {
             if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = r
                 && *subject == wanted
             {
@@ -1153,6 +1155,7 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::ways_panel(&panel),
             },
+            digest: [0; 32],
         },
     );
     let view = view(&root, true);

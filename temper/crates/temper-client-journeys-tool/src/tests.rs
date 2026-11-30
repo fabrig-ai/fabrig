@@ -98,15 +98,17 @@ fn snapshot(output: &Memory) -> Memory {
 use temper_client_shell_web::journey;
 
 fn print_fixture(
+    repository: &Path,
     output: &mut Memory,
     name: &str,
     recording: &[u8],
     given: &[Box<[u8]>],
 ) -> Result<crate::Printed, crate::Refusal> {
-    print_at(output, Path::new(OUT), name, recording, given, &build())
+    print_at(repository, output, Path::new(OUT), name, recording, given, &build())
 }
 
 fn print_at(
+    repository: &Path,
     output: &mut Memory,
     out: &Path,
     name: &str,
@@ -115,7 +117,7 @@ fn print_at(
     build: &crate::Build,
 ) -> Result<crate::Printed, crate::Refusal> {
     let admitted = crate::admit(OsStr::new(name), recording, given, build)?;
-    crate::output::publish(output, out, &admitted)?;
+    crate::output::publish(repository, output, out, &admitted)?;
     Ok(admitted.printed)
 }
 
@@ -125,9 +127,10 @@ fn replay_pages(recording: &[u8]) -> Vec<crate::print::Printed> {
 
 #[test]
 fn an_unreadable_recording_is_refused_by_print() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     assert!(matches!(
-        print_fixture(&mut output, "welcome", b"not a recording\n", &[]),
+        print_fixture(checkout.path(), &mut output, "welcome", b"not a recording\n", &[]),
         Err(crate::Refusal::Proof { name, refusal: journey::Refusal::Unreadable(_) }) if name == "welcome"
     ));
     assert!(output.nodes.is_empty());
@@ -135,17 +138,19 @@ fn an_unreadable_recording_is_refused_by_print() {
 
 #[test]
 fn a_refused_print_leaves_its_root_as_it_was() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     let recording = fixture_recording();
     let unproved = journey::prove(&recording).expect("strip live prints");
     for recording in [unproved, stale_recording(&recording)] {
         let before = snapshot(&output);
-        assert!(print_fixture(&mut output, "welcome", &recording, &[]).is_err(), "recording refused");
+        assert!(print_fixture(checkout.path(), &mut output, "welcome", &recording, &[]).is_err(), "recording refused");
         assert!(snapshot(&output) == before, "a refused print leaves the root empty");
     }
     let missing = Path::new(OUT).join("missing");
     assert!(
-        print_at(&mut output, &missing, "welcome", &stale_recording(&recording), &[], &build()).is_err(),
+        print_at(checkout.path(), &mut output, &missing, "welcome", &stale_recording(&recording), &[], &build())
+            .is_err(),
         "stale recording refused"
     );
     assert!(!output.nodes.contains_key(&missing), "a refused print makes no root");
@@ -153,17 +158,18 @@ fn a_refused_print_leaves_its_root_as_it_was() {
 
 #[test]
 fn a_refused_print_keeps_the_journey_of_its_name() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     let out = Path::new(OUT);
     let recording = fixture_recording();
-    print_fixture(&mut output, "welcome", &recording, &[]).expect("print fixture journey");
+    print_fixture(checkout.path(), &mut output, "welcome", &recording, &[]).expect("print fixture journey");
     output.put(&out.join(WEB).join("welcome/README.md"), "The person's description.\n");
     output.put(&out.join(WEB).join("welcome/99.html"), "An older page.\n");
     output.put(&out.join("overlay.css"), "#app { color: red; }\n");
     output.put(&out.join("unrelated"), "Another file.\n");
     let before = snapshot(&output);
     assert!(
-        print_fixture(&mut output, "welcome", &stale_recording(&recording), &[]).is_err(),
+        print_fixture(checkout.path(), &mut output, "welcome", &stale_recording(&recording), &[]).is_err(),
         "stale recording refused"
     );
     assert!(snapshot(&output) == before, "a refused print keeps every directory and file byte for byte");
@@ -217,10 +223,11 @@ fn with_answer(value: &[u8]) -> (Box<[u8]>, u32) {
 
 #[test]
 fn print_takes_the_link_out_and_the_replay_holds() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     let fake = ["fake", "-link-private"].concat().into_bytes();
     let recording = fixture_with_secret(Some(fake.clone().into()));
-    let printed = print_fixture(&mut output, "welcome", &recording, &[]).expect("print redacted link");
+    let printed = print_fixture(checkout.path(), &mut output, "welcome", &recording, &[]).expect("print redacted link");
     assert_eq!(printed.link, 1, "one link original");
     assert_eq!((printed.stored, printed.typed, printed.given), (0, 0, 0));
     assert!(printed.places >= 2, "secret and exchange replaced");
@@ -234,10 +241,12 @@ fn print_takes_the_link_out_and_the_replay_holds() {
 
 #[test]
 fn print_takes_a_given_text_out() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     let fake = ["private", "-heard-answer"].concat().into_bytes();
     let (recording, _) = with_answer(&fake);
-    let printed = print_fixture(&mut output, "welcome", &recording, &[fake.clone().into()]).expect("print given text");
+    let printed = print_fixture(checkout.path(), &mut output, "welcome", &recording, &[fake.clone().into()])
+        .expect("print given text");
     assert_eq!((printed.given, printed.places), (1, 1));
     for bytes in output.nodes.values().flatten() {
         absent(bytes, &fake, "written file");
@@ -246,12 +255,13 @@ fn print_takes_a_given_text_out() {
 
 #[test]
 fn a_shape_in_a_heard_answer_refuses() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     let fake = ["s", "k", "-", "Ab0123456789_-cdefGHI"].concat();
     let (recording, line) = with_answer(fake.as_bytes());
     let before = snapshot(&output);
     assert!(
-        matches!(print_fixture(&mut output, "welcome", &recording, &[]),
+        matches!(print_fixture(checkout.path(), &mut output, "welcome", &recording, &[]),
         Err(crate::Refusal::Found { line: found, record: "heard", place: journey::Place::Field, what: journey::What::Shape(journey::Shape::Key), .. }) if found == line),
         "heard field shape refused"
     );
@@ -260,9 +270,11 @@ fn a_shape_in_a_heard_answer_refuses() {
 
 #[test]
 fn a_given_text_the_page_draws_refuses() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     let before = snapshot(&output);
-    let result = print_fixture(&mut output, "welcome", &fixture_recording(), &[b"temper".as_slice().into()]);
+    let result =
+        print_fixture(checkout.path(), &mut output, "welcome", &fixture_recording(), &[b"temper".as_slice().into()]);
     assert!(
         matches!(result, Err(crate::Refusal::FoundDrawn { turn: 1, what: journey::What::Original, .. })),
         "drawn hit precedes differing live print"
@@ -272,11 +284,13 @@ fn a_given_text_the_page_draws_refuses() {
 
 #[test]
 fn a_given_text_only_the_print_holds_refuses() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
     let before = snapshot(&output);
     {
         let recording = fixture_recording();
-        let result = print_fixture(&mut output, "welcome", &recording, &[b"skein-ui.css".as_slice().into()]);
+        let result =
+            print_fixture(checkout.path(), &mut output, "welcome", &recording, &[b"skein-ui.css".as_slice().into()]);
         assert!(
             matches!(result, Err(crate::Refusal::FoundPrinted { page, what: journey::What::Original, .. }) if page == "01.html"),
             "printed document is scanned"
@@ -287,12 +301,20 @@ fn a_given_text_only_the_print_holds_refuses() {
 
 #[test]
 fn a_refusal_keeps_the_journey_of_its_name() {
+    let checkout = Scratch::new("recording-print");
     let mut output = Memory::default();
-    print_fixture(&mut output, "welcome", &fixture_recording(), &[]).expect("initial journey");
+    print_fixture(checkout.path(), &mut output, "welcome", &fixture_recording(), &[]).expect("initial journey");
     output.put(&Path::new(OUT).join(WEB).join("welcome/README.md"), "Description");
     let before = snapshot(&output);
     assert!(
-        print_fixture(&mut output, "welcome", &fixture_recording(), &[b"skein-ui.css".as_slice().into()]).is_err(),
+        print_fixture(
+            checkout.path(),
+            &mut output,
+            "welcome",
+            &fixture_recording(),
+            &[b"skein-ui.css".as_slice().into()]
+        )
+        .is_err(),
         "guard refuses replacement"
     );
     assert!(snapshot(&output) == before, "existing journey and neighbours kept");

@@ -510,7 +510,7 @@ fn open_task_run(page: &Task, fixture: &mut f::Fixture) -> skein_lib::Token {
     );
     while let Some(request) = emitted.pop() {
         if let jig_client::UnlinkedRequest::Down {
-            down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Run { .. }) },
+            down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Run { .. }), .. },
         } = request
         {
             return watch;
@@ -688,7 +688,7 @@ fn an_agents_live_run_text_reaches_its_thread() {
     let mut watch = None;
     while let Some(request) = emitted.pop() {
         if let jig_client::UnlinkedRequest::Down {
-            down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Run { .. }) },
+            down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Run { .. }), .. },
         } = request
         {
             watch = Some(token);

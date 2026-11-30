@@ -325,10 +325,12 @@ loop breaks them; the reference documents the rest.
 ## 10. The stylesheet
 
 - **`skein-ui.css`,** written by the bundler first in every bundle
-  (`bundle.md`, 2), and loaded first by the page. Its bytes are
-  `skein_ui_bundle::STYLESHEET`, which the bundler writes and a program
-  that prints pages beside it without a bundle copies (temper's
-  journeys). It:
+  (`bundle.md`, 2), and loaded first by the page. The file is
+  `skein-ui-css`'s, a crate of its bytes alone depending on nothing, as
+  `skein_ui_css::STYLESHEET`, so that a test reads them without building
+  the bundler. The bundler re-exports them as `skein_ui_bundle::STYLESHEET`,
+  which it writes and a program that prints pages beside it without a
+  bundle copies (temper's journeys). It:
   - hides a drawn drawing's fallback (`data-drawn`) from sight only,
     taking no space, and places a scene's SVG at its figure's top left, or
     in its flow where the scene says its height (`data-scene-height`,

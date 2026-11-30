@@ -1,7 +1,7 @@
 # The gallery of ways
 
 Provisional, 2026-11-29, from `../draft/ways-recipes.md`, section 5, and
-`../draft/ways-gallery.md` (`../draft/ways.execution.md`, W9 and W12). The ways
+`../draft/ways-gallery.md` (`../draft/ways.execution.md`, W9, W12 and W13). The ways
 and defaults temper ships as references: what each entry is, which this
 build holds and which wait for what they need, how a project takes one,
 how Ask temper knows them and every part a way is made of, and how each
@@ -45,7 +45,7 @@ In this order, the stock three first:
 | `night-batch` | a way | many small goals on a cheaper model, at low priority, landing in turns of four | built |
 | `careful-newcomer` | a way | every decision waits for its requester, away or not | built |
 | `standing-triage` | a grant | a standing triager starts Hand it over, and milestones only through its person | built |
-| `one-landing-milestone` | a way | a milestone on a branch of its own, caught up after each landing, landing whole | held: a gathering holding a branch, `catch_up` (W13) |
+| `one-landing-milestone` | a way | a milestone on a branch of its own, caught up after each landing, landing whole on an owner's approval | built |
 
 - **Its files** are `../draft/ways-gallery.md`'s, as this build reads
   them:
@@ -72,6 +72,11 @@ In this order, the stock three first:
     by turn, four at a time where its `batch` is at least four
     (`../domain/landing-share.md`, 5); elsewhere its goals land as
     Milestone's do.
+  - `one-landing-milestone`: its way's file whole, as the draft writes
+    it: a gathering holding a branch, caught up after each landing and
+    landing into `base` on one owner's approval with CI; its goals
+    landing into it with the stock review and CI (`way-file.md`, 4.2;
+    `../domain/milestones.md`, 12).
 - **A file's path:** a project's file by its path from the repository's
   root, `.temper/ways/NAME.toml`; the floor's settings `settings.json`,
   a `settings apply` file (`../client/ctl/tools-acts.md`, 1) for project
@@ -87,8 +92,8 @@ In this order, the stock three first:
   one text each, never a copy; `land`'s takes the place Pair's held
   entry had (`../draft/one-door.md`, 11).
 - **A held entry joins** the built ones, its files with it, with the
-  goal that lands what it needs: one-landing-milestone with W13, as
-  hotfix and night-batch joined with W12.
+  goal that lands what it needs, as one-landing-milestone joined with
+  W13 and hotfix and night-batch with W12.
 - **Names** are `temper-dir.md`, 4's, unique among the entries.
 
 ## 3. Known to Ask temper
@@ -169,6 +174,12 @@ Focused, with fuzzy where it says.
     its goals' branches landing whole in one landing, each squashed; a
     change of another way waiting among them ending the packing
     (`../domain/landing-share.md`, 3).
+  - `one-landing-milestone`: a milestone of two goals, each landing into
+    the milestone's branch after its review; a change of another work
+    landing into main meanwhile, the milestone's branch caught up after
+    it by temper; then whole, its closer landing the branch into main
+    once an owner signs, the milestone ending complete with the closer's
+    report, its counts its two goals'.
 - **Fuzzy,** in the derivation's crate: any way the judgement takes,
   resolved over seeded floors, derives its path within the path's
   bounds, the same twice (`../domain/forge/change/branch-path.md`, 2.1).

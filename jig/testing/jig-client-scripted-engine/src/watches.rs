@@ -236,7 +236,7 @@ impl<A: crate::Application> Engine<A> {
                 }
                 Delivery::Chips(list(&chips))
             }
-            Subject::Inbox { window } => {
+            Subject::Inbox { window, .. } => {
                 let mut entries = Vec::new();
                 for group in [
                     jig_client_domain::contract::InboxReadGroup::Needs,

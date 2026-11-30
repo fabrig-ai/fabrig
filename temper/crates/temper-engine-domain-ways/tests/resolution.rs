@@ -21,14 +21,16 @@ use jig_domain_tasks::{
     TemplateBudget, TemplateDeadline, WakePolicy, WakeRule, recipes::Edge,
 };
 use skein_lib::Duration;
+use temper_engine_domain_forge_vocabulary::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_ways::{
     RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
     resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
-    Approval, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way, WayChange,
-    WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes, write_llm,
+    Approval, CatchUp, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way,
+    WayChange, WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes,
+    write_llm,
 };
 
 use temper_protocol_ways::{Combine, Share};
@@ -280,6 +282,7 @@ freshness = "clean"
             rules: Box::default(),
             priority: None,
             share: None,
+            catch_up: CatchUp::WhenNeeded,
         }
     );
     for (agent, number) in [(b"build".as_slice(), IMPLEMENTER), (b"review", REVIEWER)] {
@@ -321,6 +324,88 @@ freshness = "clean"
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
     );
+}
+
+#[test]
+fn gathering_branch_uses_the_milestone_shape_and_landing_recipe() {
+    let room = Room::new();
+    for (members, destination) in [
+        ("", "base"),
+        (
+            "holds = ['branch']\nlands = 'whole'\ninto = 'base'\ngates = ['way-review']\n\
+             landing = { ci = false, up_to_date = true }\nshare = { alone = true }\ncatch_up = 'after-each-landing'\n",
+            "parent",
+        ),
+    ] {
+        let file = PROJECT.replace(
+            "start = \"goal\"",
+            &format!("start = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n{members}"),
+        );
+        let file = file.replace("holds = [\"branch\"]", &format!("holds = ['branch']\ninto = '{destination}'"));
+        let way = read_way(b"release", file.as_bytes()).expect("milestone way reads");
+        let work = resolve(
+            &Resolving {
+                stock: false,
+                charters: &project_charters(),
+                composed: &composed(),
+                ..room.input(&way.name, &WorkValues::EMPTY)
+            },
+            &way,
+        )
+        .expect("milestone way resolves");
+        let gathering = recipe(&work, b"milestone");
+        let template = &gathering.template;
+        assert_eq!(template.executor, RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING });
+        assert_eq!(template.label, room.shapes[0].label);
+        assert_eq!(template.tracked, room.shapes[0].tracked);
+        assert_eq!(template.deadline, room.shapes[0].deadline);
+        assert_eq!(template.contract, room.shapes[0].contract);
+        assert_eq!(gathering.gathers.as_deref(), Some(b"goal".as_slice()));
+        if members.is_empty() {
+            assert_eq!(template.flags, room.shapes[0].flags);
+            assert!(template.resources.is_empty());
+            assert!(gathering.parameters.is_empty());
+        } else {
+            assert_eq!(template.flags.ended_by, EndedBy::Closer(Closer { connector: FORGE, code: 6 }));
+            assert_eq!(template.resources.as_ref(), [Symbol { connector: FORGE, symbol: GOAL_BRANCH_SYMBOL }]);
+            let branch = change(&work, b"milestone");
+            assert_eq!(branch.into, Into::Base);
+            assert_eq!(branch.producer, None);
+            assert!(!branch.landing.ci && branch.landing.up_to_date);
+            assert_eq!(branch.gates[0].name.as_ref(), b"way-review");
+            assert_eq!(branch.share, Some(Share { alone: true, with: None, at_most: None, combine: None }));
+            assert_eq!(branch.catch_up, CatchUp::AfterEachLanding);
+        }
+    }
+}
+
+#[test]
+fn branch_recipe_records_catch_up_without_changing_its_child() {
+    let room = Room::new();
+    let charters = project_charters();
+    let composed = composed();
+    for (member, expected) in [
+        ("catch_up = 'after-each-landing'\n", CatchUp::AfterEachLanding),
+        ("catch_up = 'when-needed'\n", CatchUp::WhenNeeded),
+        ("", CatchUp::WhenNeeded),
+    ] {
+        let file = PROJECT.replace("[tasks.goal]\n", &format!("[tasks.goal]\n{member}"));
+        let way = read_way(b"release", file.as_bytes()).expect("way with a branch holder");
+        let work = resolve(
+            &Resolving {
+                stock: false,
+                charters: &charters,
+                composed: &composed,
+                ..room.input(&way.name, &WorkValues::EMPTY)
+            },
+            &way,
+        )
+        .expect("resolved way");
+        assert_eq!(
+            (change(&work, b"goal").catch_up, change(&work, b"change").catch_up),
+            (expected, CatchUp::WhenNeeded)
+        );
+    }
 }
 
 #[test]
@@ -441,6 +526,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
             rules: Box::default(),
             priority: None,
             share: None,
+            catch_up: CatchUp::WhenNeeded,
         }
     );
 }

@@ -29,7 +29,7 @@ use temper_engine_domain_forge as forge;
 #[expect(clippy::large_enum_variant, reason = "events stay inline in the bounded route queue priced at startup")]
 pub(crate) enum Work {
     PartsLoaded { waiter: Token, result: engine_store::Answer },
-    PartsFailed { waiter: Token },
+    PartsFailed { waiter: Token, why: jig_domain_core::PartFailure },
     WorkerAsk { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     EngineResume(jig_domain_core::engine::Resume),
     Engine(jig_domain_core::engine::In),
@@ -95,7 +95,7 @@ pub(crate) enum Read {
     ChangeFrom { task: u64 },
     GoalWords(Box<GoalWords>),
     SettingsNote { to: Token, call: Box<Call> },
-    Parts(Box<crate::route::parts::Flight>),
+    Parts(Box<temper_engine_domain_views::parts::Flight>),
     Document(Box<crate::route::document::DocumentRead>),
     CloserReport(Box<forge_route::goal_report::Flight>),
     Remember(Box<crate::route::remember::RememberRead>),

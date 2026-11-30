@@ -99,7 +99,17 @@ pub fn intro_words(w: &Words, name: &[u8], facts: &Facts, times: &mut Times) -> 
                 None => Box::default(),
             },
             1 => w.say(Word::HomeLandedOne, &[]),
-            2..=u64::MAX => w.say(Word::HomeLandedMany, &[Hole::Number(landed)]),
+            2..=u64::MAX => {
+                let word = match u32::try_from(landed) {
+                    Ok(count) => number_word(count),
+                    Err(core::num::TryFromIntError { .. }) => None,
+                };
+                let number = match word {
+                    Some(word) => w.say(word, &[]),
+                    None => skein_lib::Decimal::of(landed).as_bytes().into(),
+                };
+                w.say(Word::HomeLandedMany, &[Hole::Name(number)])
+            }
         },
     };
     let accounts = brief.is_none() && facts.unpaid() && !facts.to_begin();

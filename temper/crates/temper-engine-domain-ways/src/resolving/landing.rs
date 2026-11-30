@@ -3,8 +3,8 @@ use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Name, Producer, Questions, Recipe,
-    ResolvedLanding, Way, WayChange, WayGate, WayLlm, WayRule, WaysToml,
+    Approval, CatchUp, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Name, Producer, Questions,
+    Recipe, ResolvedLanding, Way, WayChange, WayGate, WayLlm, WayRule, WaysToml,
 };
 
 use temper_protocol_ways::{Grant, GrantValue};
@@ -32,6 +32,38 @@ pub(super) fn resolve(
     stock: &Defaults,
     stock_tasks: &[Recipe],
 ) -> Result<WayChange, Unresolved> {
+    resolve_with(
+        &Inputs {
+            way,
+            ways: input.ways,
+            stock_way: input.stock,
+            values: input.values,
+            questions: input.questions,
+            bindings: Some(&input.charters),
+        },
+        row,
+        stock,
+        stock_tasks,
+    )
+}
+
+// Landing text is also resolved before admission, when no charter has been bound.
+pub(crate) struct Inputs<'a> {
+    pub way: &'a Way,
+    pub ways: Option<&'a WaysToml>,
+    pub stock_way: bool,
+    pub values: &'a WorkValues,
+    pub questions: Questions,
+    pub bindings: Option<&'a CharterNames<'a>>,
+}
+
+pub(crate) fn resolve_with(
+    input: &Inputs<'_>,
+    row: &Recipe,
+    stock: &Defaults,
+    stock_tasks: &[Recipe],
+) -> Result<WayChange, Unresolved> {
+    let way = input.way;
     let into = row.into.unwrap_or(Into::Base);
     let defaults = match input.ways {
         Some(ways) => &ways.defaults,
@@ -50,7 +82,7 @@ pub(super) fn resolve(
     let (producer, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
             let producer = named(&way.tasks, name)?;
-            (Some(template::gate_charter(&input.charters, &way.name, producer, input.stock)?), models(producer))
+            (Some(template::gate_charter(input.bindings, &way.name, producer, input.stock_way)?), models(producer))
         }
         Some(Producer::Handed) | None => (None, None),
     };
@@ -60,7 +92,7 @@ pub(super) fn resolve(
         for name in names {
             let recipe = named(&way.tasks, name)?;
             gates
-                .push(gate(&input.charters, &way.name, recipe, input.stock, GateFrom::Way, false)?)
+                .push(gate(input.bindings, &way.name, recipe, input.stock_way, GateFrom::Way, false)?)
                 .expect("the reader bounds way gates");
         }
     } else {
@@ -114,6 +146,7 @@ pub(super) fn resolve(
         rules: rules.into_boxed(),
         priority,
         share: row.share.clone(),
+        catch_up: row.catch_up.unwrap_or(CatchUp::WhenNeeded),
     })
 }
 
@@ -214,7 +247,7 @@ fn freshness_words(freshness: Freshness) -> &'static [u8] {
 }
 
 fn add_default(
-    input: &ChangeResolving<'_>,
+    input: &Inputs<'_>,
     way: &[u8],
     stock_tasks: &[Recipe],
     gates: &mut List<WayGate>,
@@ -235,7 +268,7 @@ fn add_default(
         None => (named(stock_tasks, name)?, true),
     };
     gates
-        .push(gate(&input.charters, way, recipe, stock, GateFrom::Defaults, path_only)?)
+        .push(gate(input.bindings, way, recipe, stock, GateFrom::Defaults, path_only)?)
         .expect("eight way, eight defaults, and one stock gate");
     Ok(())
 }
@@ -248,7 +281,7 @@ fn models(recipe: &Recipe) -> Option<WayLlm> {
 }
 
 fn gate(
-    charters: &CharterNames<'_>,
+    charters: Option<&CharterNames<'_>>,
     way: &[u8],
     recipe: &Recipe,
     stock: bool,

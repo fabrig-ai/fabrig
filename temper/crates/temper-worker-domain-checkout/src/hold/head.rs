@@ -82,6 +82,7 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             base: request.base,
             title: request.title.clone(),
             identity: spec.identity,
+            account: spec.account,
         },
     }
 }

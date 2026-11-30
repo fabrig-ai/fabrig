@@ -141,9 +141,7 @@ fn start(arguments: &[Box<[u8]>], host: &mut Host, pid: u32) -> Result<u8, Stop>
         options.push = b"origin".as_slice().into();
     }
 
-    let root = checked(host, Program::new(b"git", &[b"rev-parse", b"--show-toplevel"]))
-        .map_err(|_| refuse(&[b"run in the writer checkout"]))?;
-    let root = path(chomp(&root));
+    let root = checkout_root(host, Stream::Err).ok_or_else(|| refuse(&[b"run in the writer checkout"]))?;
     let offer = git_path(host, &root, b"journey-pages")?;
     let lock = git_path(host, &root, b"journey-pages.lock")?;
     let finished = git_path(host, &root, b"journey-pages.finished")?;
@@ -344,6 +342,14 @@ impl Checkout {
         program.directory = Some(self.root.clone());
         program
     }
+}
+
+pub(super) fn checkout_root(host: &mut Host, stderr: Stream) -> Option<PathBuf> {
+    let mut program = Program::new(b"git", &[b"rev-parse", b"--show-toplevel"]);
+    program.stderr = stderr;
+    let bytes = checked(host, program).ok()?;
+    let root = path(bytes.strip_suffix(b"\n")?);
+    root.is_absolute().then_some(root)
 }
 
 fn git_path(host: &mut Host, root: &Path, name: &[u8]) -> Result<PathBuf, Stop> {

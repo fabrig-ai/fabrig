@@ -296,7 +296,7 @@ fn root(input: &Input) -> Domain {
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
             } if input.talk => {
                 let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap();
@@ -324,6 +324,7 @@ fn root(input: &Input) -> Domain {
                             version: wire::CLIENT_VERSION,
                             bytes: wire::findings(&value),
                         },
+                        digest: [0; 32],
                     })
                 } else {
                     None
@@ -397,7 +398,7 @@ fn root(input: &Input) -> Domain {
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) },
+                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. },
                     },
             } if input.question => Some(jig_client::Up::Watched {
                 watch,
@@ -416,7 +417,10 @@ fn root(input: &Input) -> Domain {
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task: TASK }) },
+                        down:
+                            Down::Open {
+                                watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task: TASK }), ..
+                            },
                     },
             } => Some(jig_client::Up::Watched {
                 watch,
@@ -426,7 +430,11 @@ fn root(input: &Input) -> Domain {
                 request:
                     UnlinkedRequest::Down {
                         down:
-                            Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Run { task: TASK, .. }) },
+                            Down::Open {
+                                watch,
+                                subject: jig_client::Watchable::Jig(c::Subject::Run { task: TASK, .. }),
+                                ..
+                            },
                     },
             } => Some(jig_client::Up::Watched {
                 watch,
@@ -452,6 +460,8 @@ fn root(input: &Input) -> Domain {
                 read,
                 result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
                     rows: List::from_boxed(Box::new([c::InboxEntry {
+                        parts: List::with_capacity(0),
+                        card: None,
                         reply: None,
                         task: c::TaskLink::Stored { number: TASK, status: None },
                         project: Some(1),
@@ -500,7 +510,7 @@ fn root(input: &Input) -> Domain {
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
             } if input.goal.is_some() => {
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
@@ -523,12 +533,13 @@ fn root(input: &Input) -> Domain {
                 Some(jig_client::Up::FamilyDelivered {
                     watch,
                     record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest: [0; 32],
                 })
             }
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Chips { .. }) },
+                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Chips { .. }), .. },
                     },
             } if input.goal == Some(true) => Some(jig_client::Up::Watched {
                 watch,

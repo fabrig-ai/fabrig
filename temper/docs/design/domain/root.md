@@ -59,6 +59,7 @@ temper-engine-domain                       the root: the journal, routing, trans
 │   ├── temper-engine-domain-forge-landing the landing by turn (landing.md)
 │   └── temper-engine-domain-forge-issues  the goals' issues
 ├── temper-engine-domain-see               addresses, read order and answers for `see` (agent/ask-temper.md, 1)
+├── temper-engine-domain-views             row parts, milestone reads, Changes provenance and status words
 ├── temper-engine-domain-calendar          each project's funding period, renewed on a span (5.7)
 └── temper-engine-domain-trials            a model's trials (trial.md)
 ```
@@ -104,6 +105,14 @@ temper-engine-domain                       the root: the journal, routing, trans
 successive reads as its person, and puts their answers together for the host
 renderer. The root keeps the call's flight and routes each read and answer
 (`routing.md`, 1); it re-exports the answer types for its host boundary.
+
+`temper-engine-domain-views` is the root's read-side implementation, not
+another step machine. It reads the core and forge without changing them,
+combining their facts into row parts and attention (`../client/forge/parts.md`, 4),
+Changes provenance (`../client/forge/records.md`, 9), and milestone totals
+and status words (`milestones.md`, 7 and 9). The root owns its caches and
+in-flight reads; it alone reserves load slots, routes answers and marks,
+and releases outputs through the journal.
 
 The crate, one module per part:
 

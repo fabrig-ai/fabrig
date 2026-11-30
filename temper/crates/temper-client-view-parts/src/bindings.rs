@@ -148,6 +148,9 @@ impl Bindings {
                         PageAct::StartWay { template: *template }
                     }
                     (PageAct::StartAsks { always }, skein_ui::Act::Toggle) => PageAct::StartAsks { always: *always },
+                    (PageAct::StartRequest { .. }, skein_ui::Act::Input { value }) => {
+                        PageAct::StartRequest { words: value }
+                    }
                     (PageAct::StartDraft { .. }, skein_ui::Act::Input { value }) => {
                         PageAct::StartDraft { words: value }
                     }

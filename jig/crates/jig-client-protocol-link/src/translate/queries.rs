@@ -17,7 +17,7 @@ pub fn line(value: &w::TaskLine, limits: &Limits) -> Result<c::TaskLine, w::Prob
 
 pub(crate) fn line_from_record(value: w::TaskLine, limits: &Limits) -> Result<c::TaskLine, w::Problem> {
     Ok(c::TaskLine {
-        parts: row_parts(&value.parts)?,
+        parts: row_parts(value.parts)?,
         chip: documents::chip_fields(&value.chip, limits)?,
         project: value.project,
         requester: facts::requester(&value.requester),
@@ -45,26 +45,10 @@ pub(crate) fn line_from_record(value: w::TaskLine, limits: &Limits) -> Result<c:
     })
 }
 
-fn row_parts(value: &skein_lib::List<w::RowPart>) -> Result<skein_lib::List<c::RowPart>, w::Problem> {
+fn row_parts(value: skein_lib::List<w::RowPart>) -> Result<skein_lib::List<c::RowPart>, w::Problem> {
     let mut parts = skein_lib::List::with_capacity(value.len());
-    for part in value {
-        let part = match part {
-            w::RowPart::Value(value) => {
-                let w::Owner::Family(owner) = &value.owner else {
-                    return Err(super::piece_problem(skein_codec::Reason::Tag));
-                };
-                c::RowPart::Value(jig_client_domain::Family {
-                    family: owner.number,
-                    version: value.version,
-                    bytes: skein_lib::bytes::copy_of(&value.record),
-                })
-            }
-            w::RowPart::NotServed(why) => {
-                c::RowPart::NotServed(c::NotServed { owner: client::owner_to_domain(why.owner.clone()) })
-            }
-            w::RowPart::Unknown => c::RowPart::Unknown,
-            w::RowPart::Failed(why) => c::RowPart::Failed(client::part_failure_to_domain(why.why.clone())),
-        };
+    for part in value.into_boxed() {
+        let part = super::client::row_part_to_domain(part)?;
         parts.push(part).expect("same part count");
     }
     Ok(parts)
@@ -76,18 +60,26 @@ pub(crate) fn check_rows(
     asks: &skein_lib::List<c::PartAsk>,
 ) -> Result<(), super::Undecodable> {
     for row in rows {
-        if row.parts.len() != asks.len() {
-            return Err(super::Undecodable::Malformed);
-        }
-        for (part, ask) in row.parts.iter().zip(asks.iter()) {
-            match part {
-                c::RowPart::Value(value) => {
-                    if value.family != ask.owner || value.version != ask.version {
-                        return Err(super::Undecodable::Malformed);
-                    }
+        check_parts(&row.parts, asks)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn check_parts(
+    parts: &skein_lib::List<c::RowPart>,
+    asks: &skein_lib::List<c::PartAsk>,
+) -> Result<(), super::Undecodable> {
+    if parts.len() != asks.len() {
+        return Err(super::Undecodable::Malformed);
+    }
+    for (part, ask) in parts.iter().zip(asks.iter()) {
+        match part {
+            c::RowPart::Value(value) => {
+                if value.family != ask.owner || value.version != ask.version {
+                    return Err(super::Undecodable::Malformed);
                 }
-                c::RowPart::Unknown | c::RowPart::Failed(_) | c::RowPart::NotServed(_) => (),
             }
+            c::RowPart::Nothing | c::RowPart::Unknown | c::RowPart::Failed(_) | c::RowPart::NotServed(_) => (),
         }
     }
     Ok(())

@@ -88,7 +88,7 @@ templates 1, 2, 4, 5 and 6; charter 3, template 3 and `configuring.txt`
 are absent. Charter 12's `drafter.txt` is the words temper/ui handed,
 byte for byte, its sha256 and length pinned by a focused test.
 Charters 5 and 2 are assembled from the stock's set of charter files,
-`temper/docs/charters/stock/`, charter 5 with four ordered parts; it
+`temper/crates/temper-engine-service-stock/charters/`, charter 5 with four ordered parts; it
 runs fresh with zero waiting.
 Template 4 names its own goal branch and uses the deployment's result
 bound. The rules and policy 1 hold asking, tools 4,007, and fifteen

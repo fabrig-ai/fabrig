@@ -895,7 +895,11 @@ impl Frame {
         );
         value.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("delivery fits");
         let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: writer.finish() };
-        let event = w::StreamEvent::Delivery(w::Delivery { watch: self.watch.expect("opened watch"), document });
+        let event = w::StreamEvent::Delivery(w::Delivery {
+            watch: self.watch.expect("opened watch"),
+            document,
+            digest: [0; 32],
+        });
         self.sockets.get_mut(&self.stream.expect("open stream")).expect("stream socket").reply.extend(sse(&event));
     }
 }

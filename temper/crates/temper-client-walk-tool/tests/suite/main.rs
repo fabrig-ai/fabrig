@@ -801,7 +801,7 @@ web mark
       }}], "finish": "tool_calls", "tokens": 64
     }, "I wrote the Away mode draft."]
   }, {
-    "cue": "away-mode\n\nImplement this draft.",
+    "cue": "away-mode\nDraft: docs/design/draft/away-mode.md",
     "turns": [{
       "lines": [{"call": "note", "arguments": {
         "scope": {"kind": "goal", "project": 1, "goal": 3},
@@ -887,7 +887,7 @@ web mark
       }}], "finish": "tool_calls", "tokens": 64
     }, "I wrote the Away mode draft."]
   }, {
-    "cue": "away-mode\n\nImplement this draft.",
+    "cue": "away-mode\nDraft: docs/design/draft/away-mode.md",
     "turns": [{
       "lines": [{"call": "note", "arguments": {
         "scope": {"kind": "goal", "project": 1, "goal": 2},

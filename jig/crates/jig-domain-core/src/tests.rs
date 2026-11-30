@@ -403,6 +403,8 @@ pub(crate) fn limits() -> Limits {
             roles: authority_limits().roles,
             segments: 4,
             rows: 32,
+            card_bytes: 65_536,
+            inbox_bytes: 1_048_576,
             text_bytes: 256,
             chips: 32,
             lines: 32,
@@ -1014,6 +1016,7 @@ fn documents_frame_carries_roles_retention_and_configured_charters() {
         frame.projects.as_slice(),
         &[FrameProjectRole {
             left_out: 0,
+            members: 0x80ca_cac3_408f_88ca,
             public: false,
             project: 1,
             role: people::Role::Owner,
@@ -2481,9 +2484,15 @@ fn documents_inbox_keeps_two_projects_groups_order_and_exact_cursor() {
         },
         &mut out,
     );
-    let Document::Inbox(first) =
-        make(&core, &limits, 1, &Subject::Inbox { party: 1 }, &Window { rows: 2, after: None }, Wall::EPOCH).unwrap()
-    else {
+    let Document::Inbox(first) = make(
+        &core,
+        &limits,
+        1,
+        &Subject::Inbox { party: 1, project: None, parts: List::with_capacity(0) },
+        &Window { rows: 2, after: None },
+        Wall::EPOCH,
+    )
+    .unwrap() else {
         panic!()
     };
     assert_eq!(first.needs.len(), 2);
@@ -2491,16 +2500,31 @@ fn documents_inbox_keeps_two_projects_groups_order_and_exact_cursor() {
     assert!(first.updates.is_empty());
     assert_eq!(first.needs.get(0).unwrap().project, Some(2));
     assert_eq!(first.needs.get(1).unwrap().object, InboxObject::Question { message: 8 });
-    let Document::Inbox(next) =
-        make(&core, &limits, 1, &Subject::Inbox { party: 1 }, &Window { rows: 2, after: first.next }, Wall::EPOCH)
-            .unwrap()
-    else {
+    let Document::Inbox(next) = make(
+        &core,
+        &limits,
+        1,
+        &Subject::Inbox { party: 1, project: None, parts: List::with_capacity(0) },
+        &Window { rows: 2, after: first.next },
+        Wall::EPOCH,
+    )
+    .unwrap() else {
         panic!()
     };
     assert_eq!(next.needs.get(0).unwrap().object, InboxObject::Question { message: 9 });
     assert_eq!(next.updates.get(0).unwrap().object, InboxObject::Reply { message: 7 });
     assert_eq!(next.next, None);
-    assert_eq!(make(&core, &limits, 1, &Subject::Inbox { party: 2 }, &window(), Wall::EPOCH), Err(Missing::NotAllowed));
+    assert_eq!(
+        make(
+            &core,
+            &limits,
+            1,
+            &Subject::Inbox { party: 2, project: None, parts: List::with_capacity(0) },
+            &window(),
+            Wall::EPOCH
+        ),
+        Err(Missing::NotAllowed)
+    );
 }
 #[test]
 fn documents_cached_inbox_results_preserve_positions_project_and_time() {
@@ -2515,9 +2539,15 @@ fn documents_cached_inbox_results_preserve_positions_project_and_time() {
         1,
         people::ResultRef { task: 99, project: 1, at: Wall::from_nanos(31), position: 31, forgettable: None },
     );
-    let Document::Inbox(inbox) =
-        make(&core, &limits, 1, &Subject::Inbox { party: 1 }, &Window { rows: 2, after: None }, Wall::EPOCH).unwrap()
-    else {
+    let Document::Inbox(inbox) = make(
+        &core,
+        &limits,
+        1,
+        &Subject::Inbox { party: 1, project: None, parts: List::with_capacity(0) },
+        &Window { rows: 2, after: None },
+        Wall::EPOCH,
+    )
+    .unwrap() else {
         panic!()
     };
     assert_eq!(inbox.updates.get(0).unwrap().object, InboxObject::Result { position: 31 });
@@ -2826,7 +2856,11 @@ fn watch_subjects() -> [(&'static str, Watched, Subject); 9] {
         ("Task", Watched::Task { task: 1 }, Subject::Task { task: 1 }),
         ("Tree", Watched::Tree { task: 1 }, Subject::Tree { task: 1 }),
         ("Chips", Watched::Chips { tasks: chips.clone() }, Subject::Chips { tasks: chips }),
-        ("Inbox", Watched::Inbox, Subject::Inbox { party: 1 }),
+        (
+            "Inbox",
+            Watched::Inbox { project: None, parts: List::with_capacity(0) },
+            Subject::Inbox { party: 1, project: None, parts: List::with_capacity(0) },
+        ),
         ("Accounts", Watched::Accounts, Subject::Accounts { party: 1 }),
         ("Tasks", Watched::Query { query: query.clone() }, Subject::Query { query }),
         ("Run", Watched::Run { task: 1 }, Subject::Run { task: 1 }),
@@ -2856,7 +2890,7 @@ fn an_unkeyed_watch_on_each_subject_makes_its_first_document_as_a_held_output() 
 fn watch_admission_checks_each_subjects_project_or_owner() {
     for (label, subject, _) in watch_subjects() {
         match subject {
-            Watched::Frame | Watched::Inbox | Watched::Accounts | Watched::Terminal { .. } => continue,
+            Watched::Frame | Watched::Inbox { .. } | Watched::Accounts | Watched::Terminal { .. } => continue,
             Watched::Task { .. }
             | Watched::Tree { .. }
             | Watched::Chips { .. }
@@ -2944,6 +2978,58 @@ fn a_tree_watch_past_the_rows_bound_keeps_its_clamped_window() {
     assert_eq!(tree.rows.get(1).unwrap().chip.number, 4);
     assert_eq!(core.named_watch(watcher).unwrap().window, Window { rows: 2, after });
     assert_eq!(core.views.watchers(), 1);
+}
+
+const INBOX_PART_BYTES: u32 = 8_192;
+
+fn inbox_kind(connector: u16) -> parts::PartKind {
+    parts::PartKind {
+        owner: 7,
+        kind: 1,
+        connector,
+        bytes: INBOX_PART_BYTES,
+        inputs: PartInputs { line: true, notes: false, delegates: false, delegate_notes: false, records: false },
+    }
+}
+
+#[test]
+fn an_inbox_watch_keeps_the_byte_clamped_window() {
+    let (mut core, mut limits) = watch_core();
+    core.part_kinds = Box::new([inbox_kind(core.connectors[0])]);
+    let row_bytes = inbox_row_bytes(&limits).unwrap();
+    limits.documents.inbox_bytes = INBOX_HEADER_BYTES + 2 * row_bytes;
+    for (watch, parts, rows) in [
+        (30, List::with_capacity(0), 2),
+        (31, List::from_boxed(Box::new([PartAsk { owner: 7, kind: 1, version: 12 }])), 1),
+    ] {
+        let watcher = Token::new(watch);
+        let out = watch_outputs(
+            &mut core,
+            &limits,
+            Event::Watch {
+                watcher,
+                sign_in: 10,
+                subject: Watched::Inbox { project: None, parts },
+                window: Window { rows: limits.documents.rows, after: None },
+            },
+        );
+        let [Request::Held(held)] = out.as_ref() else { panic!("one held output") };
+        let Held::Delivery { .. } = held.as_ref() else { panic!("admitted watch") };
+        assert_eq!(core.named_watch(watcher).unwrap().window.rows, rows);
+    }
+}
+
+#[test]
+fn a_configured_kind_must_fit_four_times_on_an_inbox_need() {
+    let (_, mut limits) = watch_core();
+    let extra = 4 * (u64::from(INBOX_PART_BYTES) + 12 - INBOX_NOT_SERVED_BYTES);
+    let bound = INBOX_HEADER_BYTES + inbox_row_bytes(&limits).unwrap() + extra;
+    for (bytes, expected) in [(bound, None), (bound - 1, Some(StartProblem::InboxBytes { limit: bound - 1 }))] {
+        let mut configuration = config(481);
+        configuration.parts = Box::new([inbox_kind(configuration.connectors[0])]);
+        limits.documents.inbox_bytes = bytes;
+        assert_eq!(new_core(configuration, &limits).err(), expected);
+    }
 }
 
 #[test]
@@ -3123,7 +3209,16 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
 fn ten_changed_decisions_coalesce_behind_one_inflight_delivery() {
     let (mut core, limits) = watch_core();
     let watcher = Token::new(30);
-    watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject: Watched::Inbox, window: window() });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Inbox { project: None, parts: List::with_capacity(0) },
+            window: window(),
+        },
+    );
     for message in 1..=10 {
         watch_outputs(
             &mut core,
@@ -3147,7 +3242,15 @@ fn ten_changed_decisions_coalesce_behind_one_inflight_delivery() {
     let Held::Delivery { document, .. } = held.as_ref() else { panic!("typed current document") };
     assert_eq!(
         document.as_ref(),
-        &make(&core, &limits, 1, &Subject::Inbox { party: 1 }, &window(), Wall::EPOCH).unwrap()
+        &make(
+            &core,
+            &limits,
+            1,
+            &Subject::Inbox { party: 1, project: None, parts: List::with_capacity(0) },
+            &window(),
+            Wall::EPOCH
+        )
+        .unwrap()
     );
     assert!(watch_outputs(&mut core, &limits, Event::Delivered { watcher }).is_empty());
 }

@@ -271,6 +271,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     child.authority = live_row(&world, procedure).authority.clone();
     child.authority.budget.spend = 0;
     child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let batch = jig_domain_contract::ops::Batch::Tasks(Box::new([child]));
     let (step, connector, code, _) = world.procedure_inputs.last().expect("procedure started");
     world.send(root::Event::connector_up(
         *connector,
@@ -278,7 +279,10 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
             task: procedure,
             step: *step,
             code: u32::from(*code),
-            decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create { batch }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            },
         }),
     ));
     assert_eq!(live_row(&world, procedure).delegates.len(), 1, "the procedure admitted its job");

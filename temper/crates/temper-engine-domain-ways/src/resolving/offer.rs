@@ -165,6 +165,7 @@ mod tests {
                 rules: Box::new([]),
                 priority: None,
                 share: None,
+                catch_up: temper_protocol_temper_dir::CatchUp::WhenNeeded,
             };
             assert_eq!(landing_offer_prompt(&change, spend).as_ref(), expected);
         }

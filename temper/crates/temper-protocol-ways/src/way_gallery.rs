@@ -154,9 +154,12 @@ const ENTRIES: &[GalleryEntry] = &[
         GalleryEntry {
             name: b"one-landing-milestone",
             kind: GalleryKind::Way,
-            line: b"Keep a milestone on its own branch, catch up after each landing, and land it whole.",
-            needs: Some(b"a milestone holding a branch of its own, caught up after each landing"),
-            files: &[],
+            line: b"Keep a milestone on its own branch, catch up after each landing, and land it whole on an owner's approval.",
+            needs: None,
+            files: &[GalleryFile {
+                path: b".temper/ways/one-landing-milestone.toml",
+                text: include_bytes!("gallery/one-landing-milestone.toml"),
+            }],
         },
 ];
 

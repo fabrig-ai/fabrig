@@ -1,10 +1,10 @@
 //! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/README.md, 3–6).
-mod landing;
+pub(crate) mod landing;
 pub use landing::{ChangeResolving, CharterNames, loosens};
 mod offer;
 pub use offer::{capture_landing_exit, landing_offer_prompt};
 mod template;
-pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE};
+pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE, gate_charter};
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::templates::Template;

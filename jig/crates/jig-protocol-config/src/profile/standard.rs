@@ -192,6 +192,8 @@ pub(super) const DOCUMENTS: core::documents::DocumentLimits = core::documents::D
     executors: super::authority_executors(&TASKS, &AUTHORITY),
     implications: AUTHORITY.implications,
     rows: 8,
+    card_bytes: 65_536,
+    inbox_bytes: 1_048_576,
     text_bytes: 8_192,
     chips: 8,
     lines: 16,

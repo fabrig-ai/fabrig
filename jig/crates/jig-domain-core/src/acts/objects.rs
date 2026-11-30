@@ -71,7 +71,7 @@ pub(super) fn admit(
                 Admission::Refused(people::Refusal::NotOffered)
             }
         }
-        documents::Subject::Inbox { party: owner } | documents::Subject::Frame { party: owner } => {
+        documents::Subject::Inbox { party: owner, .. } | documents::Subject::Frame { party: owner } => {
             if act == Act::Seen && *owner == party {
                 Admission::Allowed
             } else {

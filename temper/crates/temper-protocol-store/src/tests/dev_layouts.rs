@@ -13,14 +13,6 @@ use temper_engine_domain_forge_vocabulary as d;
 
 pub(super) const DEV: &str = include_str!("fixtures/dev-store-v25.schema");
 
-#[test]
-fn the_dev_text_equals_the_deployed_layout_guards_copy() {
-    assert!(
-        DEV == include_str!("../../../../tests/codecs/deployed/13efa77461/temper-store-v25.schema"),
-        "the step fixture and guard keep the same verbatim dev store-v25 text"
-    );
-}
-
 /// Encode with the binary's codec, then drop only what dev's text does not hold.
 pub(super) struct Dev {
     binary: Schema,

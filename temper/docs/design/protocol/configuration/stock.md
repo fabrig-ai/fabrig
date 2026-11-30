@@ -159,7 +159,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
 - **Built at each start** by `temper-service`'s `stock` module, as
   typed values, the instructions held in the binary, charters 5 and
-  2's compiled in from `temper/docs/charters/stock/` and assembled by
+  2's compiled in from `temper/crates/temper-engine-service-stock/charters/` and assembled by
   `temper-charter-set` (`../../domain/agent/charter.md`, 1). Those
   files are code to every gate: compiled in and read by tests, a change
   to them lands through a goal like code, never by hand as

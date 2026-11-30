@@ -998,14 +998,14 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts), .. } => {
                 let Some(accounts) = &model else { continue };
                 Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(accounts.clone()))),
                 }
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::forges::watch(&f::limits().forge).as_ref() =>
             {
                 Up::FamilyDelivered {
@@ -1019,6 +1019,7 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
                             linked,
                         }),
                     },
+                    digest: [0; 32],
                 }
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } } => {

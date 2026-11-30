@@ -275,6 +275,7 @@ fn linked() -> Walk {
     walk.streamed(&w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: owned(value.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+        digest: [0; 32],
     }));
     walk
 }
@@ -313,6 +314,7 @@ fn sign_in(no_event: bool, refuse_tab: bool, snapshot: &mut dyn FnMut(&Walk)) ->
         walk.streamed(&w::StreamEvent::Delivery(w::Delivery {
             watch,
             document: owned(value.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+            digest: [0; 32],
         }));
     }
     walk.recorder.end(&walk.page)
@@ -396,6 +398,7 @@ fn key_ready() -> Walk {
     walk.streamed(&w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: owned(value.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+        digest: [0; 32],
     }));
     walk.act_on(Role::Link, b"Add key", Act::Press);
     walk

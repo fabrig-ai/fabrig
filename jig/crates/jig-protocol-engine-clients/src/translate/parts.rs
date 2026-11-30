@@ -10,6 +10,14 @@ pub(crate) enum Slot {
     NotServed(w::NotServed),
 }
 
+pub(super) fn asks(value: List<w::PartAsk>) -> List<d::PartAsk> {
+    let mut parts = List::with_capacity(value.len());
+    for ask in value.into_boxed() {
+        parts.push(mapped::part_ask_to_domain(ask)).expect("bounded parts");
+    }
+    parts
+}
+
 pub(crate) fn plan(asks: &List<d::PartAsk>, settings: &crate::Settings) -> List<Slot> {
     let mut slots = List::with_capacity(asks.len());
     for ask in asks {
@@ -72,6 +80,7 @@ pub(crate) fn row(value: &List<d::RowPart>, slots: &List<Slot>) -> Result<List<w
                     record: skein_lib::bytes::copy_of(bytes),
                 }),
                 d::RowPart::Unknown => w::RowPart::Unknown,
+                d::RowPart::Nothing => w::RowPart::Nothing,
                 d::RowPart::Failed(why) => {
                     w::RowPart::Failed(w::PartFailed { why: mapped::part_failure_to_record(why) })
                 }

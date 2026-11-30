@@ -2,7 +2,7 @@
 use super::*;
 use temper_engine_domain_forge_change::Way as LandingWay;
 use temper_engine_domain_forge_vocabulary::{Follows, GateLast, JudgeFreshness, settings::RuleApproval};
-use temper_engine_domain_ways::{Inputs, Opens, Step, Tier};
+use temper_engine_domain_ways::{Actor, Inputs, NESTED_STOPS, Opens, STOPS, Step, Stop, Tier};
 
 #[test]
 fn recorded_path_replays_and_includes_work_gates_and_approvals() {
@@ -10,41 +10,63 @@ fn recorded_path_replays_and_includes_work_gates_and_approvals() {
     let charter_names = project_charters();
     let composed_keys = composed();
     for seed in 0..SEEDS {
-        let case = generated_way(seed);
-        let work = resolve(&case.input(&room, &charter_names, &composed_keys), &case.way).expect("judged way resolves");
-        let role = case.held.rules[0].approvals[0].role;
-        let inputs = seeded_floor(seed, role);
-        let path = derivation::drawn(&work, inputs.clone());
-        assert_eq!(path, derivation::drawn(&work, inputs.clone()), "seed {seed}: replay");
-        let bar = path.stops.iter().position(|stop| stop.step == Step::Branch).unwrap();
-        assert_eq!(path.stops[bar].words.as_ref(), b"goal branch", "seed {seed}: held segment");
-        let (held, base) = path.stops.split_at(bar);
-        for (segment, change) in [(held, &case.held), (base, &case.base)] {
-            for gate in &change.gates {
-                // The generator's gates use project charters, so none shares a floor gate.
-                if !gate.advisory {
-                    assert!(
-                        segment
-                            .iter()
-                            .any(|stop| stop.step == Step::Review && stop.opens == Opens::Recipe(gate.name.clone())),
-                        "seed {seed}: blocking gate {:?}, {:?}",
-                        gate.name,
-                        change.into
-                    );
-                }
+        for (gathering, bound) in [(false, STOPS), (true, NESTED_STOPS)] {
+            let case = generated_way(seed, gathering);
+            let work =
+                resolve(&case.input(&room, &charter_names, &composed_keys), &case.way).expect("judged way resolves");
+            let role = case.held.rules[0].approvals[0].role;
+            let inputs = seeded_floor(seed, role);
+            let path = derivation::drawn_with_bound(&work, inputs.clone(), bound);
+            assert_eq!(path, derivation::drawn_with_bound(&work, inputs.clone(), bound), "seed {seed}: replay");
+            let goal_landing = case.parent.as_ref().unwrap_or(&case.base);
+            let expected = [
+                Some((b"goal branch".as_slice(), &case.held, Some(goal_landing.catch_up))),
+                case.parent.as_ref().map(|change| (b"milestone branch".as_slice(), change, Some(case.base.catch_up))),
+                Some((inputs.branch.as_ref(), &case.base, None)),
+            ];
+            let mut segments = path.stops.split_inclusive(|stop| stop.step == Step::Branch);
+            for (bar, change, catch_up) in expected.into_iter().flatten() {
+                let segment = segments.next().expect("one segment per branch");
+                assert_eq!(segment.last().unwrap().words.as_ref(), bar, "seed {seed}: branch order");
+                assert_policies(seed, segment, change, &inputs);
+                let expected_catch_up = match catch_up {
+                    Some(CatchUp::AfterEachLanding) => Some((Actor::Code, Opens::Nothing, false)),
+                    Some(CatchUp::WhenNeeded) if inputs.merge_job => Some((Actor::Code, Opens::Nothing, true)),
+                    Some(CatchUp::WhenNeeded) | None => None,
+                };
+                let catches: Box<[_]> = segment
+                    .iter()
+                    .filter(|stop| stop.step == Step::CatchUp)
+                    .map(|stop| (stop.actor.clone(), stop.opens.clone(), stop.needed))
+                    .collect();
+                assert_eq!(catches.as_ref(), expected_catch_up.as_slice(), "seed {seed}: catch-up on {bar:?}");
             }
-            for approval in change.landing.approvals.iter().chain(change.rules.iter().flat_map(|rule| &rule.approvals))
-            {
-                let role = inputs.roles.iter().find(|role| role.number == approval.role).unwrap();
-                assert_eq!(
-                    segment.iter().filter(|stop| stop.step == Step::Approve && stop.card.name == role.name).count(),
-                    1,
-                    "seed {seed}: role {}, {:?}",
-                    approval.role,
-                    change.into
-                );
-            }
+            assert_eq!(segments.next(), None, "seed {seed}: no extra segment");
         }
+    }
+}
+
+fn assert_policies(seed: u64, segment: &[Stop], change: &WayChange, inputs: &Inputs) {
+    for gate in &change.gates {
+        // The generator's gates use project charters, so none shares a floor gate.
+        if !gate.advisory {
+            assert!(
+                segment.iter().any(|stop| stop.step == Step::Review && stop.opens == Opens::Recipe(gate.name.clone())),
+                "seed {seed}: blocking gate {:?}, {:?}",
+                gate.name,
+                change.into
+            );
+        }
+    }
+    for approval in change.landing.approvals.iter().chain(change.rules.iter().flat_map(|rule| &rule.approvals)) {
+        let role = inputs.roles.iter().find(|role| role.number == approval.role).unwrap();
+        assert_eq!(
+            segment.iter().filter(|stop| stop.step == Step::Approve && stop.card.name == role.name).count(),
+            1,
+            "seed {seed}: role {}, {:?}",
+            approval.role,
+            change.into
+        );
     }
 }
 
@@ -74,7 +96,7 @@ fn seeded_floor(seed: u64, number: u32) -> Inputs {
     if inputs.by == LandingWay::Turn {
         repository.gates = Box::new([name(b"unit")]);
     }
-    // One tier per fixture leaves room for both segments' gate and sign-off stops.
+    // One tier per fixture leaves room for the segments' gate and sign-off stops.
     repository.tiers = Box::new([Tier {
         name: name(b"focused"),
         follows: if rng.chance(500) { Follows::Goals } else { Follows::Landing },

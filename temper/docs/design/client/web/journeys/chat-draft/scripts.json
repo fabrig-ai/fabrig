@@ -61,7 +61,7 @@
       ]
     },
     {
-      "cue": "away-mode\n\nImplement this draft.",
+      "cue": "away-mode\nDraft: docs/design/draft/away-mode.md",
       "turns": [
         {
           "lines": [

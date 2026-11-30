@@ -310,7 +310,8 @@ fn populate_page(
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                        down:
+                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
             } => {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -355,7 +356,7 @@ fn populate_page(
                         .unwrap();
                     let panel = w::ChangesPanel {
                         catching_up: None,
-                        landed_default: skein_lib::List::with_capacity(0),
+                        landed_default: landed.clone(),
                         landed_default_more: 0,
                         project: subject.project,
                         landing: b"main".as_slice().into(),
@@ -376,6 +377,7 @@ fn populate_page(
                                         version: wire::CLIENT_VERSION,
                                         bytes: wire::changes_panel(&panel),
                                     },
+                                    digest: [0; 32],
                                 },
                             },
                         },
@@ -408,7 +410,7 @@ fn populate_page(
                 request:
                     jig_client::UnlinkedRequest::Down {
                         down:
-                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) }
+                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. }
                             | jig_client::Down::Continue { watch, subject },
                     },
             } => {

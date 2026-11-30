@@ -95,7 +95,7 @@ A look request's round trip: drawing it, landing it, accounting for it and check
 - **The person's tools:** `temper-client-walk`, built in the person's
   checkout with `TEMPER_INTERNAL_BUNDLE=none cargo build -p
   temper-client-walk`, minutes once and seconds after, prints the walks
-  of the checkout it is built from. The overlay, the pages' edits and
+  of the checkout it runs in (`../journey-walks.md`, 5). The overlay, the pages' edits and
   `look-refresh` are `journeys.md`, 7.
 - **The diff is the request:** the overlay's rules, the pages' changes
   and the sources of a walk it adds. The browser's print, selectors,

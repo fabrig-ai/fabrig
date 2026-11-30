@@ -181,6 +181,8 @@ fn needs(more: bool) -> Answer {
         d::InboxObject::Proposal { proposer: jig_domain_people::Proposer::Task(41), number: 2 },
     ] {
         rows.push(jig_domain_core::reads::PageRow::Inbox(d::InboxEntry {
+            parts: List::with_capacity(0),
+            card: None,
             reply: None,
             task: d::TaskLink::Live(chip()),
             project: Some(7),
@@ -204,6 +206,8 @@ fn question_needs() -> Answer {
         chip.number = task;
         let object = d::InboxObject::Question { message };
         rows.push(jig_domain_core::reads::PageRow::Inbox(d::InboxEntry {
+            parts: List::with_capacity(0),
+            card: None,
             reply: None,
             task: d::TaskLink::Live(chip),
             project: Some(7),

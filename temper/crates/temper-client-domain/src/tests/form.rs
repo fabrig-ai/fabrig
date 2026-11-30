@@ -491,6 +491,7 @@ fn deliver_first(
                             linked: false,
                         }),
                     },
+                    digest: [0; 32],
                 },
             },
         },

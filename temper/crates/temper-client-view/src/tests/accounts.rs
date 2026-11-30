@@ -41,7 +41,8 @@ fn opened(out: &skein_lib::Queue<d::Request>, subject: jig_client::Watchable) ->
     out.iter()
         .find_map(|request| {
             if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found } },
+                request:
+                    jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found, .. } },
             } = request
             {
                 (*found == subject).then_some(*watch)
@@ -117,6 +118,7 @@ fn trial_rows(root: &mut d::Domain, watch: Token, rows: &[v::TrialRow]) {
                         version: wire::CLIENT_VERSION,
                         bytes: writer.finish(),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -1304,26 +1306,27 @@ fn owner_root_with_accounts() -> (d::Domain, Token, Token) {
         },
         &mut out,
     );
-    let watch =
-        out.iter()
-            .find_map(|r| {
-                if let d::Request::Unlinked {
-                    request:
-                        jig_client::UnlinkedRequest::Down {
-                            down:
-                                jig_client::Down::Open {
-                                    watch,
-                                    subject: jig_client::Watchable::Jig(c::Subject::Deployment),
-                                },
-                        },
-                } = r
-                {
-                    Some(*watch)
-                } else {
-                    None
-                }
-            })
-            .unwrap();
+    let watch = out
+        .iter()
+        .find_map(|r| {
+            if let d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Open {
+                                watch,
+                                subject: jig_client::Watchable::Jig(c::Subject::Deployment),
+                                ..
+                            },
+                    },
+            } = r
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .unwrap();
     let link = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges).unwrap();
     let deployment = jig_client_protocol_link::translate::documents::deployment(
         jig_client_test_records::deployment_rows_record(),

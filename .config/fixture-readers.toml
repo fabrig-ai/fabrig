@@ -168,42 +168,47 @@ pair = "fuzzy"
 package = "skein-forge"
 filter = "all()"
 
-# llm world archives.rs: archive(scenario, request.json).
+# llm world archives.rs: reads the captured request wrapper.
 [[fixture]]
-paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/request.json"]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/request.json"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & test(/historical_messages_captures/)"
 
-# skein-llm/src/derive/tests.rs; llm world derive.rs: capture/captured_head.
+# skein-llm/src/derive/tests.rs embeds its own copies of the response heads.
 [[fixture]]
 paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/response.headers"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm"
 filter = "kind(lib)"
+
+# llm world derive.rs: captured_head.
+[[fixture]]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/response.headers"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & test(/archived_heads_fit_with_headroom/)"
 
-# llm world archives.rs: archive(); derive.rs: capture().
+# llm world archives.rs and derive.rs replay the captured stream.
 [[fixture]]
-paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/response.sse"]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/response.sse"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & (test(/historical_messages_captures/) | test(/archived_heads_fit_with_headroom/))"
 
-# Capture provenance and recorder metadata for the archived Anthropic responses.
+# The archive's provenance and the step copies' pointer to it.
 [[fixture]]
 paths = [
+    "skein/tests/llm/tests/fixtures/anthropic/README.md",
+    "skein/tests/llm/tests/fixtures/anthropic/*/meta.json",
     "skein/crates/skein-llm/src/anthropic/fixtures/README.md",
-    "skein/crates/skein-llm/src/anthropic/fixtures/*/meta.json",
 ]
 disposition = "provenance"
-reason = "Capture provenance and recorder metadata for the archived Anthropic responses."
+reason = "Capture provenance and recorder metadata for the archived Anthropic responses, and the step copies' pointer to them."
 
 # src/tests.rs: test_key(); tests/documents.rs reads discovery/key-set goldens.
 [[fixture]]
@@ -252,12 +257,12 @@ filter = "all()"
 # tls-world pki::Chain selects the alternate chains.
 [[fixture]]
 paths = [
-    "skein/tests/tls/fixtures/big.der",
-    "skein/tests/tls/fixtures/ca.der",
-    "skein/tests/tls/fixtures/client.der",
-    "skein/tests/tls/fixtures/self.der",
+    "skein/testing/skein-tls-fixtures/fixtures/big.der",
+    "skein/testing/skein-tls-fixtures/fixtures/ca.der",
+    "skein/testing/skein-tls-fixtures/fixtures/client.der",
+    "skein/testing/skein-tls-fixtures/fixtures/self.der",
 ]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls-world"
@@ -270,8 +275,8 @@ filter = "all()"
 # tls-world pki::Chain::Untrusted; temper-forge-setup-shell suite/fetch.rs passes pki::OTHER to
 # the refusal table.
 [[fixture]]
-paths = ["skein/tests/tls/fixtures/other.der"]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+paths = ["skein/testing/skein-tls-fixtures/fixtures/other.der"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls-world"
@@ -285,17 +290,17 @@ pair = "default"
 package = "temper-forge-setup-shell"
 filter = "binary(=suite) & test(=fetch::local_tls_fetch)"
 
-# skein-tls tests::fixture; tls-world pki::{ROOT,INTERMEDIATE,LEAF,KEY,roots,client,server};
+# skein-tls step tests; tls-world pki::{ROOT,INTERMEDIATE,LEAF,KEY,roots,client,server};
 # fake-peers transport::{ROOT,native::config}; their world, shell and application callers.
 # Package/profile supersets keep shared callers covered.
 [[fixture]]
 paths = [
-    "skein/tests/tls/fixtures/root.der",
-    "skein/tests/tls/fixtures/intermediate.der",
-    "skein/tests/tls/fixtures/leaf.der",
-    "skein/tests/tls/fixtures/leaf.key",
+    "skein/testing/skein-tls-fixtures/fixtures/root.der",
+    "skein/testing/skein-tls-fixtures/fixtures/intermediate.der",
+    "skein/testing/skein-tls-fixtures/fixtures/leaf.der",
+    "skein/testing/skein-tls-fixtures/fixtures/leaf.key",
 ]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "github-conformance"
@@ -527,8 +532,8 @@ filter = "all()"
 
 # src/tests/rs256.rs calls tests::fixture() for RSA size refusals.
 [[fixture]]
-paths = ["skein/tests/tls/fixtures/rsa-*.der"]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+paths = ["skein/testing/skein-tls-fixtures/fixtures/rsa-*.der"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls"
@@ -745,6 +750,40 @@ pair = "default"
 package = "temper-service"
 filter = "kind(lib)"
 
+# Charter text exercised by the service and compared with the deployment set.
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/fabrig_overlay/*.md"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(/::fabrig_overlay::/)"
+[[fixture.reader]]
+pair = "default"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=temper::fabrig_overlay_fixtures_match_the_deployment_set)"
+
+# Synthetic keys for the service's push and provider-admission unit tests.
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/vapid.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(=startup::push_configuration::optional_push_reads_its_private_key_services_and_public_half)"
+
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/rsa-2048-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(=tests::startup::a_2048_bit_provider_key_refuses_checked_start_with_a_valid_client)"
+
+[[fixture]]
+paths = ["temper/crates/temper-service-shell/src/tests/fixtures/rsa-3072-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service-shell"
+filter = "kind(lib) & test(=tests::an_absent_provider_client_secret_names_its_member_and_path)"
+
 # The engine vocabulary's step tests keep their private fixture copy.
 [[fixture]]
 paths = ["temper/crates/temper-engine-service-vocabulary/src/tests/fixtures/*.rs"]
@@ -780,6 +819,14 @@ filter = "kind(lib)"
 pair = "fuzzy"
 package = "temper-engine-service-component"
 filter = "kind(lib)"
+
+# Store settings read the preceding layout with numeric owners.
+[[fixture]]
+paths = ["temper/crates/temper-protocol-store/src/tests/fixtures/store-before-named-owners.schema"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-protocol-store"
+filter = "kind(lib) & test(=tests::settings::numeric_area_and_triager_owners_read_from_the_preceding_store_layout)"
 
 # The worker service's own step tests keep their private fixture copy.
 [[fixture]]
@@ -992,8 +1039,12 @@ package = "temper-box"
 filter = "binary(=proof_live) & test(=rung_b0s_walk_passes_offline_on_its_twin)"
 [[fixture.reader]]
 pair = "default"
-package = "temper-twin-tool"
-filter = "binary(=suite) & (test(/b0_plan_scripts_match_the_twin_without_the_chat_wakeup/) | test(/ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form/))"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::b0_plan_scripts_match_the_twin_without_the_chat_wakeup)"
+[[fixture.reader]]
+pair = "default"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form)"
 [[fixture.reader]]
 pair = "default"
 package = "fabrig-boundary"
@@ -1015,8 +1066,8 @@ package = "temper-system-world"
 filter = "binary(=suite) & test(=fuzzy::repair::a_change_failing_ci_is_repaired_and_lands)"
 [[fixture.reader]]
 pair = "default"
-package = "temper-twin-tool"
-filter = "binary(=suite) & test(/b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form/)"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form)"
 [[fixture.reader]]
 pair = "default"
 package = "fabrig-boundary"

@@ -8,6 +8,8 @@ use skein_lib::Wall;
 const G: u64 = FIRST;
 const A: u64 = 3;
 const B: u64 = 4;
+const CLOSE: people::Closer = people::Closer { connector: CONNECTOR, code: PROCEDURE };
+const CLOSER_REPORT: &[u8] = b"Milestone T9: x";
 const NO_QUESTIONS: &[jig_domain_core::documents::InboxObject] = &[];
 
 fn world(seed: u64) -> World {
@@ -16,11 +18,22 @@ fn world(seed: u64) -> World {
 fn with_role(seed: u64, role: Option<people::Role>, holder: bool) -> World {
     with_initial(seed, role, holder, None)
 }
-
+fn closer_world(seed: u64) -> World {
+    gathering_world(seed, Some(people::Role::Member), true, true, None)
+}
 fn with_initial(
     seed: u64,
     role: Option<people::Role>,
     holder: bool,
+    initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
+) -> World {
+    gathering_world(seed, role, holder, false, initial)
+}
+fn gathering_world(
+    seed: u64,
+    role: Option<people::Role>,
+    holder: bool,
+    closer: bool,
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
 ) -> World {
     jig_core_world::stories::offers::world_with_policy_and_initial(
@@ -42,8 +55,19 @@ fn with_initial(
                 policy.roles = Box::new([policy.roles[0].clone(), member]);
                 policy.escalation_role = None;
             }
-            let kinds: Box<[a::Executor]> =
-                Box::new([a::Executor::Charter(CHARTER), a::Executor::Procedure(jig_domain_core::GATHERING)]);
+            let kinds: Box<[a::Executor]> = if closer {
+                const EXECUTOR_KINDS: u32 = 3; // Agent, gathering, and closer.
+                limits.core.authority.executors = EXECUTOR_KINDS;
+                limits.core.tasks.executor_kinds = EXECUTOR_KINDS;
+                limits.core.documents.executors = EXECUTOR_KINDS;
+                Box::new([
+                    a::Executor::Charter(CHARTER),
+                    a::Executor::Procedure(CLOSE.code),
+                    a::Executor::Procedure(jig_domain_core::GATHERING),
+                ])
+            } else {
+                Box::new([a::Executor::Charter(CHARTER), a::Executor::Procedure(jig_domain_core::GATHERING)])
+            };
             for authority in [&mut rules.ceiling, &mut policy.ceiling] {
                 authority.delegation = a::Delegation { kinds: kinds.clone(), tasks: 12, depth: 3 };
             }
@@ -285,6 +309,81 @@ fn a_party_fills_then_concludes_a_gathering_and_its_two_delegates_end_it() {
             words: b"Concluded: 2 done, 0 failed, 0 cancelled.".as_slice().into()
         }))
     );
+}
+
+fn with_closer() -> people::Member {
+    let mut parent = gathering();
+    parent.flags.ended_by = people::EndedBy::Closer(CLOSE);
+    parent
+}
+
+#[test]
+fn a_party_cannot_name_a_closer_its_gathering_cannot_delegate() {
+    let mut world = closer_world(394);
+    create(&mut world, Box::new([with_closer()]));
+    refusal(
+        &world,
+        people::Refusal::Authority {
+            lacking: people::Lack::TaskKind {
+                executor: Some(people::TaskExecutor::Procedure { connector: CLOSE.connector, code: CLOSE.code }),
+            },
+            proposable: None,
+        },
+    );
+}
+
+#[test]
+fn a_partys_gathering_ends_with_its_procedures_result() {
+    use jig_domain_contract as jig;
+    use jig_domain_core as core;
+    let mut world = closer_world(395);
+    world.hold_procedures = true;
+    let mut parent = with_closer();
+    parent.authority.delegation.kinds =
+        Box::new([people::Executor::Charter(CHARTER), people::Executor::Procedure(CLOSE.code)]);
+    create(&mut world, Box::new([parent]));
+    made(&world, G, G, None);
+    delegate(&mut world, 130, G, Box::new([people_member(b"joined work", 10)]));
+    let sign_in = world.sign_in.expect("signed in");
+    ask_as(
+        &mut world,
+        sign_in,
+        131,
+        jig_domain_people::PartyIntent::one(
+            jig::requests::ApplicationScope::Project(PROJECT),
+            ops::Op::Conclude { task: G },
+        ),
+    );
+    finish(&mut world); // the pre-existing chat frees the worker
+    finish(&mut world);
+    let closer = live_row(&world, G).closer.expect("live closer");
+    let query = core::documents::TaskQuery {
+        project: Some(PROJECT),
+        requester: None,
+        ..jig_test_profile::fixtures::own_tasks()
+    };
+    jig_core_world::reads::ask(&mut world, 132, core::reads::Read::Tasks { query, live: None, ended: None });
+    let core::reads::Answer::Tasks(page) = jig_core_world::reads::latest(&world) else { panic!("task page") };
+    let line = page.live.iter().find(|line| line.chip.number == G).expect("gathering line");
+    assert_eq!((line.delegates_done, line.delegates_total), (1, 1));
+
+    let &(step, connector, code, _) = world.procedure_inputs.last().expect("procedure input");
+    let result = tasks::TaskResult::Report { words: CLOSER_REPORT.into() };
+    world.send(jig_test_domain::Event::connector_up(
+        connector,
+        jig::Up::Procedures(jig::procedures::Up::Step {
+            task: closer,
+            step,
+            code: u32::from(code),
+            decision: core::ProcedureStep::new(core::StepEnd::Result(result.clone())),
+        }),
+    ));
+    let jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Ended(row))) =
+        world.store.rows.get(&task_key(tasks::Key::Ended(G))).expect("ended gathering")
+    else {
+        panic!("ended gathering row")
+    };
+    assert_eq!(row.phase, tasks::Phase::Ended(tasks::Ending::Done(result)));
 }
 
 fn question_world(seed: u64) -> World {

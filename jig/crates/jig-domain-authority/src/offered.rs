@@ -8,6 +8,7 @@ pub fn offered(by: &Actor, op: &Op) -> bool {
     match by {
         Actor::Party { .. } => party(op),
         Actor::Run { .. } => run(op),
+        Actor::Procedure { .. } => procedure(op),
         Actor::Deployment { .. } => match op {
             Op::Close { .. }
             | Op::AddKey { .. }
@@ -59,6 +60,73 @@ pub fn offered(by: &Actor, op: &Op) -> bool {
             | Op::AccountChange { .. }
             | Op::Application { .. } => false,
         },
+    }
+}
+
+fn procedure(op: &Op) -> bool {
+    match op {
+        Op::Create { batch } => match batch {
+            Batch::Tasks(_) => true,
+            Batch::People(_) => false,
+        },
+        Op::Amend { change, .. } => match change {
+            Amending::Tasks { keep_parameters, .. } => !keep_parameters,
+            Amending::People { .. } => false,
+        },
+        Op::Cancel { .. } | Op::Message { .. } => true,
+        Op::Propose { proposed, as_holder, .. } => {
+            !as_holder
+                && match proposed {
+                    Proposed::Task(_) => true,
+                    Proposed::Batch(_) | Proposed::Goal { .. } | Proposed::Settings { .. } | Proposed::Amend { .. } => {
+                        false
+                    }
+                }
+        }
+        Op::Close { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Adopt { .. }
+        | Op::MakeProject { .. }
+        | Op::RemoveProject { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Release { .. }
+        | Op::Measure { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::Rename { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::Application { .. } => false,
     }
 }
 
@@ -403,7 +471,7 @@ mod tests {
         }
     }
 
-    fn goal() -> jig_domain_contract::procedures::Delegate {
+    pub(super) fn goal() -> jig_domain_contract::procedures::Delegate {
         use jig_domain_contract::{ops as t, procedures};
         let spec = t::Spec {
             job: None,
@@ -530,5 +598,183 @@ mod tests {
         ] {
             assert_eq!(offered(&by, &op), answer, "{op:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod procedure_tests {
+    use super::*;
+    use jig_domain_contract::{
+        lifecycle::{Adoption, ResourceName, ResourceRole},
+        ops::{Amendment, ProposalAction, Role, SubscriptionKind, notes},
+    };
+    use skein_lib::{List, Wall};
+
+    #[test]
+    #[expect(clippy::too_many_lines, reason = "one table covers every operation family and the distinguished forms")]
+    fn the_procedure_row_offers_only_the_five_step_forms() {
+        let by = Actor::Procedure { task: 1, step: 2 };
+        let change = Amendment {
+            tracked: None,
+            addressed: None,
+            instructions: None,
+            release: None,
+            spec: None,
+            wake: None,
+            dependencies: None,
+            authority: None,
+            llm: None,
+            reason: Box::new([]),
+        };
+        let people_change = party::Amendment {
+            tracked: None,
+            addressed: None,
+            instructions: None,
+            spec: None,
+            wake: None,
+            dependencies: None,
+            authority: None,
+            llm: None,
+            reason: Box::new([]),
+        };
+        let adoption = Adoption {
+            resource: ResourceName { connector: 1, path: Box::new([Box::from(&b"item"[..])]) },
+            role: ResourceRole::Owned,
+            options: Box::new([]),
+        };
+        let entry = notes::New {
+            name: 1,
+            scope: notes::Scope::Deployment,
+            description: Box::new([]),
+            body: Box::new([]),
+            references: List::with_capacity(0),
+            author: notes::Author::Task { task: 1, attempt: 1 },
+        };
+        let propose = |proposed, as_holder| Op::Propose { proposed, reason: Box::new([]), as_holder };
+        let batch_proposal = Proposed::Task(ProposalAction::Batch(Box::new([])));
+        let check = |rows: &[(Op, bool)]| {
+            for (op, expected) in rows {
+                assert_eq!(offered(&by, op), *expected, "{op:?}");
+            }
+        };
+        check(&[
+            (Op::Create { batch: Batch::Tasks(Box::new([])) }, true),
+            (Op::Create { batch: Batch::People(Box::new([])) }, false),
+            (Op::Delegate { task: 1, batch: Box::new([]) }, false),
+            (Op::Conclude { task: 1 }, false),
+            (Op::Message { task: 1, kind: MessageKind::Words, words: Box::new([]) }, true),
+            (Op::Message { task: 1, kind: MessageKind::Question, words: Box::new([]) }, true),
+            (Op::Message { task: 1, kind: MessageKind::Answer { question: 3 }, words: Box::new([]) }, true),
+            (Op::Talk { task: 1, words: Box::new([]) }, false),
+            (Op::Leave { task: 1 }, false),
+            (Op::Introduce { left: 1, right: 2 }, false),
+            (
+                Op::Amend {
+                    task: 1,
+                    revision: 1,
+                    change: Amending::Tasks { amendment: Box::new(change.clone()), keep_parameters: false },
+                },
+                true,
+            ),
+            (
+                Op::Amend {
+                    task: 1,
+                    revision: 1,
+                    change: Amending::Tasks { amendment: Box::new(change), keep_parameters: true },
+                },
+                false,
+            ),
+            (
+                Op::Amend {
+                    task: 1,
+                    revision: 1,
+                    change: Amending::People { amendment: Box::new(people_change.clone()), release: None },
+                },
+                false,
+            ),
+            (Op::Cancel { task: 1, reason: Box::new([]), grace: None }, true),
+            (Op::Release { task: 1, revision: 1, again: None }, false),
+            (Op::Measure { task: 1, revision: 1 }, false),
+            (Op::Stop { task: 1, reason: Box::new([]) }, false),
+            (Op::Move { task: 1, reason: Box::new([]) }, false),
+        ]);
+        check(&[
+            (Op::MoveToNewest { revision: 1 }, false),
+            (Op::Lift { hold: 1, revision: 1, with_tasks: true }, false),
+            (Op::MarkRead { messages: Box::new([1]) }, false),
+            (Op::Seen { seen: party::Seen::Results { through: 1 } }, false),
+            (Op::PauseWorker { worker: 1, mode: jig_domain_link::PauseMode::Pause }, false),
+            (propose(batch_proposal.clone(), false), true),
+            (propose(batch_proposal, true), false),
+            (propose(Proposed::Batch(Batch::People(Box::new([]))), false), false),
+            (propose(Proposed::Batch(Batch::Tasks(Box::new([]))), false), false),
+            (propose(Proposed::Goal { goal: Box::new(tests::goal()), priority: 1 }, false), false),
+            (propose(Proposed::Settings { against: 1, digest: [0; 32] }, false), false),
+            (propose(Proposed::Amend { task: 1, revision: 1, amendment: Box::new(people_change) }, false), false),
+            (Op::Withdraw { proposal: 1 }, false),
+            (
+                Op::DecideProposal {
+                    proposer: party::Proposer::Task(1),
+                    proposal: 1,
+                    decision: party::ProposalDecision::Pass,
+                    running: None,
+                },
+                false,
+            ),
+            (Op::DecideEscalation { task: 1, revision: 1, decision: party::EscalationDecision::Release }, false),
+            (Op::TakePerson { task: 1 }, false),
+            (Op::HandBackPerson { task: 1 }, false),
+            (
+                Op::AnswerPerson { task: 1, revision: 1, result: party::PersonResult::Report { words: Box::new([]) } },
+                false,
+            ),
+            (Op::Subscribe { kind: SubscriptionKind::Timer { at: Wall::EPOCH, period: None } }, false),
+            (Op::Unsubscribe { subscription: 1 }, false),
+        ]);
+        check(&[
+            (Op::Note { entry: entry.clone(), recalled: None, records: Box::new([]) }, false),
+            (
+                Op::NoteLines {
+                    entry,
+                    recalled: 1,
+                    range: notes::LineRange { first: 1, remove: 0, join: false },
+                    records: Box::new([]),
+                },
+                false,
+            ),
+            (
+                Op::EditNote {
+                    name: 1,
+                    place: Box::new(NotePlace::People(party::NoteScope::Project)),
+                    change: Box::new(party::NoteChange::Delete { recalled: 1 }),
+                },
+                false,
+            ),
+            (Op::ChangeSettings { against: 1, digest: [0; 32], projects: Box::new([]) }, false),
+            (Op::Restore { revision: 1, reason: Box::new([]) }, false),
+            (Op::MakeProject { name: "Project".into(), policy: 1, maker: None }, false),
+            (Op::Rename { name: "Project".into() }, false),
+            (Op::RemoveProject { grace: None }, false),
+            (Op::SetVisibility { public: true }, false),
+            (Op::SetRoles { holdings: Box::new([]) }, false),
+            (Op::SetPool { person: 8, budget: 2 }, false),
+            (Op::ChangePolicy { change: party::PolicyChange::ProjectSpend { period_spend: 1 } }, false),
+            (Op::Adopt { adoption }, false),
+            (Op::MakeService { name: Box::new([]), role: Role::Member }, false),
+            (Op::ReissueService { party: 1 }, false),
+            (Op::AccountSignIn { holder: party::AccountHolder::Own, provider: 1 }, false),
+            (Op::AccountSignOut { holder: party::AccountHolder::Own, source: 1 }, false),
+            (
+                Op::AccountChange {
+                    holder: party::AccountHolder::Own,
+                    change: party::AccountChange::ReadLists { provider: 1 },
+                },
+                false,
+            ),
+            (Op::AddKey { provider: 1, join: None, digest: [0; 32] }, false),
+            (Op::RemoveAccount { account: 1 }, false),
+            (Op::Close { task: 1, reason: Box::new([]), grace: None }, false),
+            (Op::Application { connector: 1, digest: [0; 32] }, false),
+        ]);
     }
 }

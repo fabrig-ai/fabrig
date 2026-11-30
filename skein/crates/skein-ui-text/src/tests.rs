@@ -273,31 +273,27 @@ fn control_bytes_print_as_replacements_everywhere() {
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the reader's report and hand-checked text golden are shared fixtures")]
+#[expect(clippy::disallowed_macros, reason = "the hand-checked text golden stays beside its test")]
 fn a_markdown_table_prints_each_row_with_its_cells() {
     const READER_LEVELS: u32 = 5; // ui/markdown.md: table, row, cell, link, text.
-    let print = markdown_print(include_bytes!("../../skein-ui/src/tests/markdown/13.md"), 1, READER_LEVELS);
+    let print = markdown_print(skein_ui_fixtures::MARKDOWN_TABLE, 1, READER_LEVELS);
     assert_eq!(print.text.as_slice(), include_bytes!("tests/golden/markdown-table.txt"));
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "acceptance cases and hand-checked fallback text are shared fixtures")]
+#[expect(clippy::disallowed_macros, reason = "the hand-checked text golden stays beside its test")]
 fn a_markdown_flow_prints_its_name_and_fallback() {
     const READER_LEVELS: u32 = 3; // ui/markdown.md, 1: drawing, fallback paragraph, text.
-    let input = skein_lib::bytes::concat(&[
-        include_bytes!("../../../docs/design/draft/diagrams/how-hello-works.md"),
-        b"\n",
-        include_bytes!("../../../docs/design/draft/diagrams/review.md"),
-    ]);
+    let input = skein_lib::bytes::concat(&[skein_ui_fixtures::HOW_HELLO_WORKS, b"\n", skein_ui_fixtures::REVIEW_FLOW]);
     let print = markdown_print(&input, 0, READER_LEVELS);
     assert_eq!(print.text.as_slice(), include_bytes!("tests/golden/markdown-flow.txt"));
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the reader's report and hand-checked text golden are shared fixtures")]
+#[expect(clippy::disallowed_macros, reason = "the hand-checked text golden stays beside its test")]
 fn numbered_markdown_prints_its_numbers_as_written() {
     const READER_LEVELS: u32 = 6; // ui/markdown.md: two list/item pairs, link, text.
-    let print = markdown_print(include_bytes!("../../skein-ui/src/tests/markdown/17.md"), 2, READER_LEVELS);
+    let print = markdown_print(skein_ui_fixtures::MARKDOWN_NUMBERED_LIST, 2, READER_LEVELS);
     assert_eq!(print.text.as_slice(), include_bytes!("tests/golden/markdown-numbered.txt"));
 }
 

@@ -5,8 +5,16 @@ use crate::generated::client;
 use crate::translate::text_problem;
 use alloc::boxed::Box;
 use jig_client_domain::contract as c;
-use jig_client_protocol_wire as w;
-use skein_lib::{List, Map, Wall, bytes};
+use jig_client_protocol_wire::{self as w, Record as _};
+use skein_lib::{List, Map, Reader, Wall, bytes};
+
+/// Decode a complete standalone hold category at the client wire's version.
+#[must_use]
+pub fn decode_hold_category(bytes: &[u8]) -> Option<c::HoldCategory> {
+    let mut reader = Reader::new(bytes);
+    let value = w::HoldCategory::decode(&w::CEILINGS, &mut reader).ok()?;
+    if reader.is_empty() { Some(hold_category(&value)) } else { None }
+}
 
 pub(crate) fn hold_category(value: &w::HoldCategory) -> c::HoldCategory {
     client::hold_category_to_domain(value.clone())
@@ -160,8 +168,7 @@ pub(crate) fn chip_hold(value: &w::ChipHold, limits: &Limits) -> Result<c::ChipH
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jig_client_protocol_wire::Record as _;
-    use skein_lib::{Reader, Writer};
+    use skein_lib::Writer;
 
     #[test]
     fn infrastructure_holds_and_tries_round_trip_through_wire_and_client_facts() {

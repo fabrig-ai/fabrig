@@ -133,9 +133,12 @@ fn status(name: &str, project: u32) -> w::ProjectStatus {
     w::ProjectStatus {
         project,
         landed,
+        main: landed,
         seen: if nothing_new { landed } else { 0 },
+        seen_main: if nothing_new { landed } else { 0 },
         previous: Some(since(name, if name == "home-step-team" { 3765 } else { 540 }).as_nanos()),
         last_landed: (landed > 0).then(|| since(name, landed_age).as_nanos()),
+        last_main: (landed > 0).then(|| since(name, landed_age).as_nanos()),
         queued: u32::from(project == 4) * 3,
         branch: b"main".as_slice().into(),
         unpaid: false,
@@ -145,6 +148,7 @@ fn status(name: &str, project: u32) -> w::ProjectStatus {
             lede: lede.as_bytes().into(),
             at: since(name, if nothing_new { 601 } else { age }).as_nanos(),
             landed,
+            main: landed,
         }),
     }
 }
@@ -408,6 +412,7 @@ fn family(root: &mut Domain, name: &str, watch: Token, bytes: Box<[u8]>, out: &m
                 up: Up::FamilyDelivered {
                     watch,
                     record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest: [0; 32],
                 },
             },
         },
@@ -458,7 +463,7 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
         let Some(request) = out.pop() else { break };
         let Some(request) = down(request) else { continue };
         match request {
-            Down::Open { watch, subject: Watchable::Jig(subject) } => {
+            Down::Open { watch, subject: Watchable::Jig(subject), .. } => {
                 let value = match subject {
                     c::Subject::Accounts => c::Delivery::Accounts(Box::new(super::accounts(World::Solo, Then::Shown))),
                     c::Subject::Settings => {
@@ -507,7 +512,7 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                     &mut out,
                 );
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("whole-story watch");
                 let bytes = match &watching.watch {
                     w::Watch::Forges => forges(name),
@@ -615,14 +620,22 @@ fn away_rows(name: &str) -> List<w::AwayRow> {
             since: since(name, 534).as_nanos(),
             until: None,
             landed: 12,
+            main: 12,
             off: Some(since(name, 4).as_nanos()),
         })
         .expect("away spell");
     }
     if matches!(name, "all-home-away" | "all-home-away-on") {
         for project in [2, 3] {
-            rows.push(w::AwayRow { project, since: since(name, 30).as_nanos(), until: None, landed: 0, off: None })
-                .expect("away spell");
+            rows.push(w::AwayRow {
+                project,
+                since: since(name, 30).as_nanos(),
+                until: None,
+                landed: 0,
+                off: None,
+                main: 0,
+            })
+            .expect("away spell");
         }
     }
     rows
@@ -666,6 +679,7 @@ fn toggle_all(root: &mut Domain, name: &str, watch: Token) {
             since: now(name).as_nanos(),
             until: request.until,
             landed: 0,
+            main: 0,
             off: None,
         })
         .expect("away spell");

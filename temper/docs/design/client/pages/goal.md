@@ -171,8 +171,10 @@ an open need on it, whether it has a report, and its direct delegates' total.
   answer is its next report.
 - **The composer,** `task.md`, 4's, last, under a `max-width: 720px` box.
 - **The goal's words,** which Start goal writes (3) and the page reads back
-  by a line's start, in `goal::draft_of(words) -> (Option<path>, Option<chat>)`,
-  pure and the domain's: `Draft: PATH` and `Chat: T4`.
+  in `goal::draft_of(words) -> (Option<path>, Option<chat>)`, pure and the
+  domain's: the first `Draft: PATH` and the first `Chat: T4`, by the one
+  reading the closer and late-red filing share
+  (`../../domain/goal-provenance.md`, 2).
 - **Where it is decided:** the domain's `pages/goal.rs` holds what the page
   reads and decides, pure where it can be: its counts, its headline's case, a
   task's line, its landing's case, `draft_of`, its reds' order and where each
@@ -277,14 +279,24 @@ view: a `Role::Dialog` over the page (`dialog.sheet`, `::backdrop`), opened by
 Cancel or Escape. A domain struct on `Pages` holds its fields, so that any page
 can open it. `draft` is the draft's path in the repository
 (`docs/design/draft/away-mode.md`), and its FILE the path's last segment.
+A goal starts with a name and a request, a draft, or both
+(`../../draft/any-project.md`, 6.1): the request is the person's own words of
+what the goal is to do, and a draft keeps its path, its proposal and its
+funding as they were.
 
 - **A form,** in order:
   - `h2` "Start a goal from FILE", then `.muted` 14px "The goal takes the draft
     as it is now. Later edits reach it through Amend." With no draft given: `h2`
-    "Start a goal", and a `.field` "Draft", a text field, placeholder
-    "docs/design/draft/name.md", which Start requires;
+    "Start a goal";
+  - `.field` "Request": a `TextArea`, placeholder "What the goal is to do, in
+    your words", empty when the sheet opens; `Act::StartRequest { words }`
+    changes it, as `Act::StartDraft` changes the Draft. Drawn wherever no chat
+    opened the sheet: a chat's sheet draws none, its document being what the
+    goal builds (`chat/document.md`, 1);
+  - with no draft given, `.field` "Draft": a text field, placeholder "Optional:
+    a file in the repository";
   - `.field` "Name": `input.text`, FILE without `.md`, following the Draft field
-    until the person edits it;
+    until the person edits it; with no draft, the person's own;
   - `fieldset`, legend "How it runs": a `ChoiceGroup` of `label.option` per way
     (the project's tracked templates in number order, `work.md`, 1, *Ways*):
     `<b>WAY</b><small>TEXT</small>`. The default adds " PROJECT’s default." to
@@ -300,7 +312,9 @@ can open it. `draft` is the draft's path in the repository
     `Act::StartWay` changes the way. Both choices are disabled while a request
     is out.
   - `.foot`: `.btn.quiet` "Cancel", `.btn.primary` "Start goal", disabled while
-    Name or Draft is empty or a request is out.
+    Name is empty, while both Request and Draft are empty (a chat's sheet and a
+    landed draft's have their draft), or while a request is out. A field holding
+    only whitespace is empty.
 - **Not drawn:** "Budget": nothing stands behind it yet (`../README.md`, section 5).
 - **With nothing to fund it:** while the project's first creating bound gives no
   budget (`creating.within.budget` 0) and the way's budget isn't a fixed amount,
@@ -312,30 +326,46 @@ can open it. `draft` is the draft's path in the repository
   pool is one chat's spend, so one open chat takes it, and an owner's is eighty's
   (`../../../../crates/temper-docs/help/budget.md`).
 - **Start** calls `shapes::set_goal_from(me, project, number, GoalDraft { words,
-  executor, budget, deadline: None, priority: None, llm: None }, "Started from
-  its draft")`: `executor` the template's charter, else `Agent { charter: 1 }`;
-  `budget` the first creating bound's (jig's `client/domain/contract/documents.md`, 3).
+  executor, budget, deadline: None, priority: None, llm: None }, REASON)`:
+  REASON "Started from its draft" where the goal has a draft, "Started from its
+  request" where it has a request alone; `executor` the template's charter, else
+  `Agent { charter: 1 }`; `budget` the first creating bound's (jig's
+  `client/domain/contract/documents.md`, 3).
 - **The goal's words,** which the goal's page reads back (2):
 
   ```
   NAME
-
-  Build docs/design/draft/FILE.
   Draft: docs/design/draft/FILE
   Chat: T4
+
+  Build docs/design/draft/FILE.
+
+  REQUEST
   ```
 
-  The first line is the task's title, as jig takes it. `Chat:` only when a chat
-  opened the sheet, whose document's snapshot then stands in the "Build" line's
-  place (`README.md`). "Always ask" appends the exact line `Asks: always`;
+  The first line is the task's title, as jig takes it. The `Draft:` and `Chat:`
+  lines follow it, ahead of the words (`../../domain/goal-provenance.md`, 1).
+  `Chat:` only when a chat opened the sheet, whose document's snapshot then
+  stands in the "Build" line's place (`chat/document.md`, 1). The request,
+  trimmed, follows the draft's line after a blank line; a request alone is
+  NAME, a blank line and the request, with no `Draft:` line and no "Build"
+  line. "Always ask" appends the exact line `Asks: always`, last;
   "As the project says" adds no asking line. Nothing stores the choice
-  apart from these words.
+  apart from these words. The words are within `long_text` where they hold a
+  request or a chat's snapshot, else within `text`, and are refused in place
+  past it, as a Name or a Draft past its bound is.
 - **Its ends:** `Judged::Create`: sent, and on its answer to the goal's page, which
   shows planning. `Judged::Propose`: sent, the sheet closes, toast "Proposed to
   WHOM: it starts once accepted." `Judged::Refused`, `NotOffered` or a refused
-  answer: `.sheet-error` in the sheet, in jig's words, and it stays open.
+  answer: `.sheet-error` in the sheet, in jig's words, and it stays open. Before
+  any of them, words a line of which the person typed would read as a
+  provenance line, a request line starting `Draft: ` or `Chat: ` or a Name or a
+  Draft holding a line break (`../../domain/goal-provenance.md`, 3), send
+  nothing: `.sheet-error` "temper writes a goal’s “Draft:” and “Chat:” lines
+  itself: start no line of the request with one, and keep the name and the
+  draft to one line each.", and the sheet stays open.
 - **Where it opens:** on a chat, its "Start goal…" (`README.md`); on Goals, the `.link`
-  "Start one from a draft" at the section head (`work.md`, 1, *Goals*), with no draft, shown
+  "Start one" at the section head (`work.md`, 1, *Goals*), with no draft, shown
   while the project has a tracked template: `Act::OpenStart { draft: None, chat:
   None }`, a button in the link's look, as it moves nowhere, for the project in the
   address; on Work, a landed draft's card (*From a landed draft*, below); a draft
@@ -347,11 +377,13 @@ can open it. `draft` is the draft's path in the repository
   `../../domain/forge/drafts.md`): Work's card opens the sheet for the
   project in view with `draft` the row's path and no chat, the sheet holding
   the row's repository, its owner and name, and its path. Its form is the one
-  with a draft given, "Start a goal from FILE", Name FILE without `.md`; its
-  words are the path's form, "Build PATH." and `Draft: PATH`, with no `Chat:`
+  with a draft given, "Start a goal from FILE", Name FILE without `.md`, and
+  its Request, empty unless the person writes one; its
+  words are the path's form, `Draft: PATH` and "Build PATH.", then the request
+  where there is one, with no `Chat:`
   line whatever chat the row names, since the goal builds the file as it
   landed. The card's "Start a goal: WAY" opens it with WAY chosen and presses
-  "Start goal" at once, which sends only where "Start goal" is enabled; the
+  "Start goal" at once, with no request, which sends only where "Start goal" is enabled; the
   sheet then shows its request out, and stays open only to show what the sheet
   shows of a refusal or an empty pool. On `Judged::Create` the client sends
   `SetDraft { project, repository: { owner, name }, path, change: started {

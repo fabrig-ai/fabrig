@@ -3,6 +3,7 @@ use crate::{ES256_KEY_BYTES, es256_public, seal_aes128gcm, seal_aes128gcm_from, 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use skein_lib::base64::{Alphabet, decode};
+use skein_tls_fixtures::RSA_1024;
 
 const SECRET: &[u8] = b"kyrL1jIIOHEzg3sM2ZWRHDRB62YACZhhSlknJ672kSs";
 const SENDER: &[u8] = b"BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
@@ -47,14 +48,14 @@ fn es256_refuses_other_keys_and_past_bound() {
     .expect("P-384 test key");
     let mut oversized = key();
     oversized.resize(ES256_KEY_BYTES.checked_add(1).expect("past bound"), 0);
-    let rsa = super::fixture("rsa-1024.der");
+    let rsa = RSA_1024;
     let mut pkcs8 = Vec::from([0x30, 0x82]);
     pkcs8.extend_from_slice(
         &u16::try_from(rsa.len().checked_add(22).expect("PKCS#8 wrapper")).expect("length").to_be_bytes(),
     );
     pkcs8.extend_from_slice(&[2, 1, 0, 0x30, 0x0d, 6, 9, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, 1, 5, 0, 4, 0x82]);
     pkcs8.extend_from_slice(&u16::try_from(rsa.len()).expect("RSA length").to_be_bytes());
-    pkcs8.extend_from_slice(&rsa);
+    pkcs8.extend_from_slice(rsa);
     for key in [&[][..], pkcs8.as_slice(), p384.as_ref(), &oversized] {
         assert!(sign_es256(key, TEXT).is_none());
         assert!(es256_public(key).is_none());

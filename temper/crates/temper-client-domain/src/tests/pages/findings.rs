@@ -65,7 +65,7 @@ fn setup_watches_with(
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) },
+                    down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. },
                 },
         } = request
         {
@@ -74,7 +74,7 @@ fn setup_watches_with(
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                    down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                 },
         } = request
         {
@@ -139,6 +139,7 @@ fn deliver(root: &mut Domain, watch: Token, document: w::Findings) -> Queue<Requ
                         version: wire::CLIENT_VERSION,
                         bytes: wire::findings(&document),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -353,7 +354,7 @@ fn finding_acts_send_the_forge_requests_and_keep_the_card_until_refresh() {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }) },
+                    down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }), .. },
                 },
         } = request
         {
@@ -528,7 +529,7 @@ fn open_findings(out: &Queue<Request>) -> Option<Token> {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                    down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                 },
         } = request
             && let w::Watch::Findings(subject) = wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch
@@ -559,6 +560,7 @@ fn group_inbox(limits: &crate::Limits) -> (Domain, Token, Token) {
                             version: wire::CLIENT_VERSION,
                             bytes: wire::decisions(&document),
                         },
+                        digest: [0; 32],
                     },
                 },
             },

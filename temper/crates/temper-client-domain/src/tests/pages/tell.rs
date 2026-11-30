@@ -191,7 +191,7 @@ fn read_findings(root: &mut Domain, parts: w::Findings) {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                    down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                 },
         } = request
             && let w::Watch::Findings(subject) = &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch
@@ -212,6 +212,7 @@ fn read_findings(root: &mut Domain, parts: w::Findings) {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::findings(&parts),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -325,7 +326,11 @@ fn watched_task(root: &mut Domain, out: &Queue<Request>, task: c::Task) {
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        Down::Open { watch: token, subject: jig_client::Watchable::Jig(c::Subject::Task { task: number }) },
+                        Down::Open {
+                            watch: token,
+                            subject: jig_client::Watchable::Jig(c::Subject::Task { task: number }),
+                            ..
+                        },
                 },
         } = request
             && *number == task.chip.task
@@ -355,7 +360,11 @@ fn tell_keeps_the_page_left_with_its_title_but_not_its_entry_pages() {
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        Down::Open { watch: token, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }) },
+                        Down::Open {
+                            watch: token,
+                            subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                            ..
+                        },
                 },
         } = request
             && query.label == Some(3)
@@ -429,7 +438,7 @@ fn tell_watches_its_findings_and_releases_them_when_left() {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch: token, subject: jig_client::Watchable::Family { record, .. } },
+                    down: Down::Open { watch: token, subject: jig_client::Watchable::Family { record, .. }, .. },
                 },
         } = request
             && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
@@ -451,6 +460,7 @@ fn tell_watches_its_findings_and_releases_them_when_left() {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::findings(&document()),
                     },
+                    digest: [0; 32],
                 },
             },
         },

@@ -118,6 +118,7 @@ pub(super) fn drive(root: &mut Domain, event: Event) -> Vec<Request> {
                     version: jig_client_test_protocol_wire::VERSION,
                     bytes: crate::family::wire::encode_document(&value),
                 },
+                digest: [0; 32],
             }
         }
         Event::First(first::Event::Ended { watch, end }) => jig_client::Up::WatchEnded { watch, end: family_end(end) },

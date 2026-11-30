@@ -68,7 +68,11 @@ is not among its task's dependencies refuses the step whole (1.3).
 
 ### 1.3 What a step decides
 
-One decision, committed with its new state:
+A step is an envelope around its operations, `ProcedureStep`: the
+specification words its task takes, the dependencies its work started
+from, its operations (`operations.md`, 1), its notices and its end.
+Only the operations are an act's, the procedure's; the rest is the
+step's. One decision, committed with its new state:
 
 - optional specification words for its own task: `ProcedureStep.words`
   reaches `ProcedureDecision.words`, replaces only its specification
@@ -80,29 +84,37 @@ One decision, committed with its new state:
   if `tasks.tasks` procedure effect proposals are already in flight,
   the core tells the connector to drop the effect with a `Proposal`
   refusal, and the procedure goes idle;
-- batches of delegates: agents for what needs judgement (a triage, a
-  diagnosis, a repair), people for what needs a decision, each task
-  with what a party's `Create` names (tasks/README.md, section 4);
-- amendments of its delegates and the tasks below them, each naming the
-  revision of the spec it was told, but for a change of priority alone
-  (tasks/changes.md);
-- cancels of its delegates and their trees, with a reason, and a grace
-  when the step gives one, in which the task is asked to finish first
-  (tasks/changes.md);
-- proposals, for what its task's authority does not cover, while the
-  rest of the step commits: a batch, an amendment, an effect, or a
-  widening of its task's authority (authority.md, section 9);
-- messages: words to its delegates and to the tasks its task references
-  (tasks/messages.md, 5), and an answer to a delegate's question; and up, a
-  question, an escalation, news its requester should have;
+- its operations, `ProcedureStep.ops`, in the tasks' forms
+  (`operations.md`, 2 and 3), the order of operations of different
+  kinds carrying no meaning and each kind's kept:
+  - at most one create, a batch of delegates beneath its own task:
+    agents for what needs judgement (a triage, a diagnosis, a repair),
+    people for what needs a decision, each task with what a party's
+    `Create` names (tasks/README.md, section 4);
+  - amendments of its delegates and the tasks below them, each naming
+    the revision of the spec it was told, but for a change of priority
+    alone (tasks/changes.md);
+  - cancels of its delegates and their trees, with a reason, and a grace
+    when the step gives one, in which the task is asked to finish first
+    (tasks/changes.md);
+  - at most one proposal of a task's action, for what its task's
+    authority does not cover, while the rest of the step commits: a
+    batch, an amendment, or a widening of its task's authority
+    (authority.md, section 9); an effect its task's authority doesn't
+    cover is proposed by its check, as the effects above are kept, not
+    by an operation;
+  - messages: words to its delegates and to the tasks its task
+    references (tasks/messages.md, 5), and an answer to a delegate's
+    question; and up, a question, an escalation, news its requester
+    should have;
 - in the step that takes the answer to a question its task asked, one
   **notice** of that question: words to the answer's sender, at most 256
   bytes, sent in the room the question kept (tasks/messages.md, 2) and
-  counted apart from the step's other messages and their `tasks.batch`.
-  A step message names it by the question's number,
-  `StepMessage.notice`, none for every other message. A notice naming a
-  question whose answer the step does not take, sent to another task
-  than that answer's sender, in another form than words, past 256
+  counted apart from the step's messages and their `tasks.batch`. The
+  envelope holds it apart from the operations, `ProcedureStep.notices`,
+  each a `StepNotice` naming the question's number, the task it goes to
+  and its words. A notice naming a question whose answer the step does
+  not take, sent to another task than that answer's sender, past 256
   bytes, or a second for one question, refuses the step whole, as any
   failed check does (below);
 - marks on pending dependencies of its task, started from (1.1);
@@ -110,13 +122,17 @@ One decision, committed with its new state:
   the hold's cause gone while the task is held, may ask the root to release
   the task as the deployment's (tasks/changes.md): the procedure then steps
   as after any release, and no person is asked;
-- its result, which ends its task: in jig's terms (a report, a verdict),
-  or a connector's result it keeps, with words summarising it (tasks/README.md,
-  section 3).
+- its end, `StepEnd`: waiting; a hold, or a hold from a source; or its
+  result, which ends its task: in jig's terms (a report, a verdict), or
+  a connector's result it keeps, with words summarising it
+  (tasks/README.md, section 3).
 
-Every effect and batch is checked against its task's authority, as any
-decision is (authority-checks.md, section 1); a procedure's authority is its
-task's, given by its creator.
+**Offered first.** Each of a step's operations is checked against
+authority's table for a procedure (`operations.md`, 3) before any other
+check of the step: one it doesn't offer refuses the step whole, *not
+offered*. Every effect and batch is then checked against its task's
+authority, as any decision is (authority-checks.md, section 1); a
+procedure's authority is its task's, given by its creator.
 
 **Kept, it steps as ever.** While its task is kept (tasks/lifecycle-endings.md, 1), a
 step may do all of the above but two: ask an effect of a kind that
@@ -125,10 +141,10 @@ either is refused whole, its connector told which dependencies are
 pending, and the procedure steps again once they are done. A step may
 still hold its task, or end it failed.
 
-**The same operations, by the same rules.** A step's batches,
-amendments, cancels, proposals and messages are the operations a
-party's requests and a run's tools make (people/acts.md, 1; engine/executors-tools.md,
-1), and reach the same rules: who may amend or cancel a task, what an
+**The same operations, by the same rules.** A step's operations are
+the operations a party's requests and a run's tools make
+(`operations.md`, 2; people/acts.md, 1; engine/executors-tools.md, 1),
+and reach the same rules: who may amend or cancel a task, what an
 amendment may change, a grace's bound (tasks/changes.md); who may
 message whom (tasks/messages.md, 5). What a procedure never does is decide: it
 releases no hold and decides no proposal or escalation, which pass over
@@ -149,7 +165,10 @@ numbers a step's batch as it admits it, so the step cannot know its
 delegates' numbers; the core tells the procedure's connector, through
 the root, the number of the first task the step made, or that it made
 none, with the revisions of the specs it made or amended; or that the
-step was refused, and why. A connector that must know what that task is
+step was refused, and why, in an act's refusal's shape at no place
+(`operations.md`, 5). A step for a step other than its task's due one
+commits nothing: it is refused for its task's attempt where it makes a
+batch, and otherwise dropped unanswered. A connector that must know what that task is
 for (an incident's lead) keeps, in its procedure's state, what the step
 made it for, and
 records the number when it hears it, durably, in that decision, so a

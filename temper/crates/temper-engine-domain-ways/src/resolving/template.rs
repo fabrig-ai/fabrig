@@ -67,8 +67,10 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe, start: bool) -> Resul
     }
     template.flags.conversation = conversation;
     template.flags.ended_by = match row.executor {
+        Executor::Gathering | Executor::Agent { .. } if branch => {
+            EndedBy::Closer(Closer { connector: input.forge, code: GOAL_CLOSER_CODE })
+        }
         Executor::Gathering => EndedBy::Requester,
-        Executor::Agent { .. } if branch => EndedBy::Closer(Closer { connector: input.forge, code: GOAL_CLOSER_CODE }),
         Executor::Agent { .. } if conversation && !copy => EndedBy::Requester,
         Executor::Person | Executor::Agent { .. } | Executor::Change => EndedBy::Result,
     };
@@ -181,21 +183,24 @@ fn deployment(input: &CharterNames<'_>, name: &temper_protocol_temper_dir::Name)
     Err(Unresolved::NoCharter(name.clone()))
 }
 
-pub(super) fn gate_charter(
-    input: &CharterNames<'_>,
+pub(crate) fn gate_charter(
+    input: Option<&CharterNames<'_>>,
     way: &[u8],
     row: &Recipe,
     stock: bool,
 ) -> Result<GateCharter, Unresolved> {
-    let resolved = charter(input, way, row, stock)?;
-    let Executor::Agent { charter, .. } = &row.executor else { unreachable!("only agents resolve to a charter") };
-    Ok(match resolved {
-        RecipeCharter::Project(name) => GateCharter { name, scope: CharterScope::Project },
-        RecipeCharter::Deployment(_) => {
-            let AgentCharter::Named(name) = charter else { unreachable!("a deployment charter has a name") };
-            GateCharter { name: name.clone(), scope: CharterScope::Deployment }
-        }
-        RecipeCharter::Composed => GateCharter { name: row.name.clone(), scope: CharterScope::Composed },
+    if let Some(input) = input {
+        charter(input, way, row, stock)?;
+    }
+    let Executor::Agent { charter, .. } = &row.executor else {
+        return Err(Unresolved::NoCharter(row.name.clone()));
+    };
+    Ok(match charter {
+        AgentCharter::Named(name) => GateCharter {
+            name: name.clone(),
+            scope: if stock { CharterScope::Deployment } else { CharterScope::Project },
+        },
+        AgentCharter::Composed { .. } => GateCharter { name: row.name.clone(), scope: CharterScope::Composed },
     })
 }
 

@@ -262,9 +262,12 @@ impl Operation {
             return None;
         }
         match self.command {
-            Command::SnapshotFetch { .. } => Some(git::Kind::Fetch),
+            Command::SnapshotFetch { .. } | Command::Contents(Contents::Fetch { .. }) => Some(git::Kind::Fetch),
             Command::TreeMerge(Tree::Commit { .. }) => Some(git::Kind::Commit),
-            Command::Clean | Command::Project(_) | Command::Copy(crate::copies::Command::Clean) => None,
+            Command::Clean
+            | Command::Project(_)
+            | Command::Contents(Contents::Missing { roots: contents::Roots::Projected(_), .. })
+            | Command::Copy(crate::copies::Command::Clean) => None,
             Command::Unmerged if kind == Some(git::Kind::Merge) => None,
             Command::Reds(_)
             | Command::SnapshotHead
@@ -298,7 +301,7 @@ impl Operation {
                 | Tree::Merge { .. }
                 | Tree::Restore { .. },
             )
-            | Command::Contents(_)
+            | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
             | Command::Unmerged
             | Command::UpdateIndex { .. }
             | Command::Add

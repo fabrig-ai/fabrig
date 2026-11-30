@@ -114,7 +114,7 @@ fn live(body: Option<&[u8]>, mode: Mode) -> (d::Domain, Token, Token) {
             d::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Run { .. }) },
+                        down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Run { .. }), .. },
                     },
             } => run = Some(watch),
             d::Request::Unlinked {

@@ -132,7 +132,11 @@ impl Frame {
         let task = parts;
         let value = w::DeliveryValue::Task(Box::new(task));
         let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: encode!(value) };
-        let event = w::StreamEvent::Delivery(w::Delivery { watch: self.wait_task.expect("wait watch"), document });
+        let event = w::StreamEvent::Delivery(w::Delivery {
+            watch: self.wait_task.expect("wait watch"),
+            document,
+            digest: [0; 32],
+        });
         self.sockets.get_mut(&self.stream.expect("open stream")).expect("stream socket").reply.extend(sse(&event));
     }
     pub fn no_directory(&self) -> bool {

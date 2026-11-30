@@ -78,6 +78,7 @@ pub(in crate::codec) fn wire_me_project(value: &c::MeProject, limits: &w::Limits
     Ok(w::MeProject {
         left_out: value.left_out,
         public: None,
+        members: value.members,
         project: value.project,
         name: wire_document_text(&value.name),
         role: wire_held_role(&value.role),

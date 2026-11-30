@@ -186,8 +186,16 @@ pub enum Op {
     },
     /// Set the source tree's root `.goal` entry to the base's. Commit on tip and source
     /// (one parent if identical), or end `Unchanged` if a distinct tip already represents source.
-    /// Local; does not touch the index, work tree or refs.
-    ProjectHead { at: Place, tip: Commit, source: Commit, base: Commit, title: Box<[u8]>, identity: u32 },
+    /// Fetch missing contents of the projected tree before delivery. Does not touch the index, work tree or refs.
+    ProjectHead {
+        at: Place,
+        tip: Commit,
+        source: Commit,
+        base: Commit,
+        title: Box<[u8]>,
+        identity: u32,
+        account: Option<u64>,
+    },
 }
 
 /// Whether a workspace was saved by a drain or was held when its worker stopped.
@@ -430,7 +438,8 @@ impl Op {
             | Op::CheckOut { .. }
             | Op::Replay { .. }
             | Op::Merge { .. }
-            | Op::Contents { .. } => true,
+            | Op::Contents { .. }
+            | Op::ProjectHead { .. } => true,
             Op::Commit { snapshot, .. } => snapshot.is_some(),
             Op::Reds { .. }
             | Op::Reset { .. }
@@ -441,7 +450,6 @@ impl Op {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
-            | Op::ProjectHead { .. }
             | Op::DiffPaths { .. }
             | Op::FinishHook { .. }
             | Op::Tracked { .. }

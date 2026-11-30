@@ -172,6 +172,7 @@ pub struct Recipe {
     pub landing: Landing,
     pub questions: Option<Questions>,
     pub share: Option<Share>,
+    pub catch_up: Option<CatchUp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -280,6 +281,12 @@ pub enum Into {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CatchUp {
+    WhenNeeded,
+    AfterEachLanding,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StockWay {
     pub name: &'static [u8],
     pub text: &'static [u8],
@@ -297,6 +304,7 @@ pub struct WayChange {
     pub rules: Box<[WayRule]>,
     pub priority: Option<u32>,
     pub share: Option<Share>,
+    pub catch_up: CatchUp,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

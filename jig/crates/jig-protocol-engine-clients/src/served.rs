@@ -7,12 +7,15 @@ use jig_domain_core_vocabulary::documents;
 use jig_domain_people::ApplicationScope;
 use skein_lib::List;
 pub(crate) fn serves(settings: &Settings, family: Option<u16>, version: u32) -> bool {
+    layout(settings, family, version).is_some()
+}
+pub(crate) fn layout(settings: &Settings, family: Option<u16>, version: u32) -> Option<&[u8; 32]> {
     for owner in &settings.served {
         if owner.family == family && owner.version == version {
-            return true;
+            return Some(&owner.layout);
         }
     }
-    false
+    None
 }
 pub(crate) fn not_served(settings: &Settings, owner: w::Owner) -> w::NotServed {
     w::NotServed { owner, served: wire_ranges(settings) }
@@ -64,15 +67,29 @@ pub(crate) fn watch(
             let value = translate::watches::decode(&subject.record, limits)?;
             let mut event = translate::watches::watch(watcher, sign_in, value, rows)?;
             let mut parts = List::with_capacity(0);
-            if let jig_domain_core_vocabulary::Event::Watch { subject: documents::Watched::Query { query }, .. } =
-                &mut event
-            {
-                parts = translate::parts::plan(&query.parts, settings);
-                query.parts = translate::parts::served(&parts);
-            }
             let mut rows = rows;
-            if let jig_domain_core_vocabulary::Event::Watch { window, .. } = &event {
+            if let jig_domain_core_vocabulary::Event::Watch { subject, window, .. } = &mut event {
                 rows = window.rows;
+                match subject {
+                    documents::Watched::Query { query } => {
+                        parts = translate::parts::plan(&query.parts, settings);
+                        query.parts = translate::parts::served(&parts);
+                    }
+                    documents::Watched::Inbox { parts: asks, .. } => {
+                        parts = translate::parts::plan(asks, settings);
+                        *asks = translate::parts::served(&parts);
+                    }
+                    documents::Watched::Application { .. }
+                    | documents::Watched::Frame
+                    | documents::Watched::Task { .. }
+                    | documents::Watched::Tree { .. }
+                    | documents::Watched::Chips { .. }
+                    | documents::Watched::Accounts
+                    | documents::Watched::Terminal { .. }
+                    | documents::Watched::Run { .. }
+                    | documents::Watched::Deployment
+                    | documents::Watched::Settings => (),
+                }
             }
             Some(Opening { request: crate::Request::Core(Box::new(event)), rows, parts })
         }

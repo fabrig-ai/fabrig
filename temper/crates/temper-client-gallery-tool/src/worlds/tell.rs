@@ -43,10 +43,10 @@ fn fill(root: &mut Domain, reader: u64, out: &mut Queue<temper_client_domain::Re
     while let Some(request) = out.pop() {
         let Some(request) = down(request) else { continue };
         match request {
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 52 }) } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 52 }), .. } => {
                 deliver(root, watch, c::Delivery::Task(Box::new(super::team::prover(reader))), out);
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }) }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                 if query.label == Some(3) =>
             {
                 deliver(
@@ -63,7 +63,7 @@ fn fill(root: &mut Domain, reader: u64, out: &mut Queue<temper_client_domain::Re
             Down::Read { read, what: Readable::Jig(c::Read::Project { project: 1 }) } => {
                 answer(root, read, c::ReadValue::Project(Box::new(super::team::project(reader, true))), out);
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 let mut inbox = temper_fixtures::client_documents::inbox(
                     List::with_capacity(0),
                     0,
@@ -88,7 +88,7 @@ fn fill(root: &mut Domain, reader: u64, out: &mut Queue<temper_client_domain::Re
                     out,
                 );
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } }
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. }
                 if wire::decode_watching(&record.bytes, &w::CEILINGS)
                     .is_some_and(|watching| matches!(&watching.watch, w::Watch::Findings(_))) =>
             {
@@ -103,6 +103,7 @@ fn fill(root: &mut Domain, reader: u64, out: &mut Queue<temper_client_domain::Re
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::findings(&document()),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },

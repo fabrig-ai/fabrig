@@ -1,6 +1,7 @@
 //! Small limits for tests alone (temper/docs/design/protocol/configuration/limits.md).
 #![no_std]
 extern crate alloc;
+pub mod engine_figures;
 pub mod root_resume;
 pub mod start_forge;
 use skein_lib::Duration;

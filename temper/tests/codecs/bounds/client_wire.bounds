@@ -31,9 +31,15 @@ AreaRole: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AreaRow: ceilings encoded=567 decoded=544; at_most(3) encoded=33 decoded=9
 AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Asked: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
+Attention: ceilings encoded=526 decoded=512; at_most(3) encoded=24 decoded=3
+AttentionFailed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+AttentionForgeHeld: ceilings encoded=525 decoded=512; at_most(3) encoded=16 decoded=3
+AttentionHeld: ceilings encoded=276 decoded=256; at_most(3) encoded=23 decoded=3
+AttentionReds: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+AttentionRepairing: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AuthorityHold: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
-AwayRow: ceilings encoded=38 decoded=0; at_most(3) encoded=38 decoded=0
-Aways: ceilings encoded=38918 decoded=57344; at_most(3) encoded=120 decoded=168
+AwayRow: ceilings encoded=46 decoded=0; at_most(3) encoded=46 decoded=0
+Aways: ceilings encoded=47110 decoded=65536; at_most(3) encoded=144 decoded=192
 BlameStrength: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 BlamedGate: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
 BlamedGoal: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
@@ -43,6 +49,7 @@ Card: ceilings encoded=1100 decoded=1184; at_most(3) encoded=60 decoded=120
 CatchingUp: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 ChangeFrom: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
 ChangePanel: ceilings encoded=84399229 decoded=84696576; at_most(3) encoded=1029 decoded=1023
+ChangePart: ceilings encoded=529 decoded=512; at_most(3) encoded=27 decoded=3
 ChangeSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ChangeWait: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangesLanded: ceilings encoded=3592 decoded=3584; at_most(3) encoded=276 decoded=213
@@ -190,7 +197,7 @@ GateReason: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 GitHubApp: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 GitHubManifest: ceilings encoded=517 decoded=512; at_most(3) encoded=8 decoded=3
 GoalFrom: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
-GoalPart: ceilings encoded=537 decoded=512; at_most(3) encoded=28 decoded=3
+GoalPart: ceilings encoded=1064 decoded=1024; at_most(3) encoded=53 decoded=6
 GoalReport: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 GroupFailed: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 HandFinding: ceilings encoded=248 decoded=232; at_most(3) encoded=22 decoded=6
@@ -338,7 +345,7 @@ Member: ceilings encoded=24217 decoded=24576; at_most(3) encoded=541 decoded=369
 MilestoneAnswer: ceilings encoded=73 decoded=0; at_most(3) encoded=73 decoded=0
 MilestoneGoal: ceilings encoded=16905 decoded=16896; at_most(3) encoded=15 decoded=6
 MilestoneLanding: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
-MilestonePart: ceilings encoded=270569 decoded=270848; at_most(3) encoded=134 decoded=114
+MilestonePart: ceilings encoded=271096 decoded=271360; at_most(3) encoded=159 decoded=117
 MilestoneRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 MilestoneResult: ceilings encoded=71 decoded=0; at_most(3) encoded=71 decoded=0
 MilestoneTotals: ceilings encoded=70 decoded=0; at_most(3) encoded=70 decoded=0
@@ -390,7 +397,7 @@ ProjectClasses: ceilings encoded=5866 decoded=6912; at_most(3) encoded=137 decod
 ProjectGates: ceilings encoded=1114244 decoded=1114240; at_most(3) encoded=7 decoded=3
 ProjectLanding: ceilings encoded=550915 decoded=555136; at_most(3) encoded=293 decoded=366
 ProjectQuestions: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ProjectStatus: ceilings encoded=1899 decoded=1824; at_most(3) encoded=84 decoded=9
+ProjectStatus: ceilings encoded=1932 decoded=1824; at_most(3) encoded=117 decoded=9
 ProjectTriager: ceilings encoded=37 decoded=32; at_most(3) encoded=9 decoded=3
 ProjectWays: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 ProjectWords: ceilings encoded=608 decoded=600; at_most(3) encoded=14 decoded=6
@@ -492,7 +499,7 @@ StartWork: ceilings encoded=23003 decoded=22928; at_most(3) encoded=159 decoded=
 Started: ceilings encoded=14144 decoded=14160; at_most(3) encoded=47 decoded=63
 StartedDraft: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 StartsWith: ceilings encoded=8261 decoded=8448; at_most(3) encoded=26 decoded=57
-StatusBrief: ceilings encoded=824 decoded=800; at_most(3) encoded=30 decoded=6
+StatusBrief: ceilings encoded=832 decoded=800; at_most(3) encoded=38 decoded=6
 StatusSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Step: ceilings encoded=262310 decoded=262656; at_most(3) encoded=59 decoded=57
 StockWay: ceilings encoded=10520936 decoded=10525896; at_most(3) encoded=439 decoded=1020

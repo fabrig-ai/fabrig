@@ -243,7 +243,7 @@ fn family_watch(rows: &[Request]) -> Token {
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. } },
+                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. }, .. },
                     },
             } => Some(*watch),
             _ => None,
@@ -266,7 +266,7 @@ fn family_page(root: &mut Domain) -> Vec<Request> {
         Event::First(first::Event::Compose {
             address: first::Address { project: 3, item: 5 },
             composition: crate::family::PageComposition {
-                task: 9,
+                lead: contract::ObjectKey::Task(9),
                 second: None,
                 proposals: {
                     let mut proposals = List::with_capacity(1);

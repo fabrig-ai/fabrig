@@ -23,18 +23,19 @@ pub(crate) fn set_away(
         d.connect.answer(request, token, Answered::SetAway(SetAwayAnswer::TooLarge), out);
         return;
     }
-    let landed = match d.project_facts.get(&project) {
-        Some(row) => row.landed,
-        None => 0,
+    let (landed, main) = match d.project_facts.get(&project) {
+        Some(row) => (row.landed, row.main),
+        None => (0, 0),
     };
     let mut row = match held {
         Some(row) => row,
-        None => Away { party, project, since: env.wall, until, landed, off: Some(env.wall) },
+        None => Away { party, project, since: env.wall, until, landed, off: Some(env.wall), main },
     };
     if on {
         if !row.on_at(env.wall) {
             row.since = env.wall;
             row.landed = landed;
+            row.main = main;
             row.off = None;
         }
     } else if row.on_at(env.wall) {

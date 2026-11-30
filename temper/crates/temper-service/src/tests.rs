@@ -1,3 +1,5 @@
+use temper_reference_settings as reference_settings;
+
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 mod checks;
@@ -22,7 +24,3 @@ mod worker_alone;
 mod worker_parts;
 mod workers;
 mod workspace_reuse;
-
-#[expect(clippy::disallowed_methods, reason = "the shared test helper decodes the reference fixture")]
-#[path = "../../../testing/reference_settings.rs"]
-mod reference_settings;

@@ -484,7 +484,7 @@ fn reference_lede_names_the_worlds_templates_in_number_order() {
         nodes[start..end].iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
     assert_eq!(
         String::from_utf8(text).expect("lede UTF-8"),
-        "A goal turns a draft into landed work, its own way: task by task, plan, tasks, land whole, plan, then wait for me, one agent, one branch."
+        "A goal turns a request or a draft into landed work, its own way: task by task, plan, tasks, land whole, plan, then wait for me, one agent, one branch."
     );
 }
 
@@ -770,7 +770,7 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
         (
             "home-away",
             4,
-            "57 changes landed. Four things were decided for you.",
+            "57 pieces of work landed. Four things were decided for you.",
             "While you were away · Mon 23:10 to now",
             4,
             false,
@@ -779,7 +779,7 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
         (
             "home-away-one",
             1,
-            "57 changes landed. One thing was decided for you.",
+            "57 pieces of work landed. One thing was decided for you.",
             "While you were away · Mon 23:10 to 08:03",
             0,
             true,
@@ -788,7 +788,7 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
         (
             "home-away-overturned",
             4,
-            "57 changes landed. Four things were decided for you.",
+            "57 pieces of work landed. Four things were decided for you.",
             "While you were away · Mon 23:10 to now",
             2,
             true,
@@ -900,7 +900,7 @@ fn finding_home(root: &mut temper_client_domain::Domain) {
     );
     while let Some(request) = out.pop() {
         match crate::driver::down(request) {
-            Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) }) => {
+            Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. }) => {
                 crate::driver::deliver(
                     root,
                     watch,

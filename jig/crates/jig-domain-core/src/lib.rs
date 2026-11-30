@@ -92,8 +92,8 @@ pub use crate::{
         brief_text::{BriefPart, BriefTextLimits, note_index_text, read_brief_part},
         conversation::{DeliveryOutcome, Settled, SettledAnswer, SettledCall},
         delegation::{
-            Delegate, Delegating, Dependency, ProcedureStep, StepAmendment, StepCancel, StepEnd, StepMessage,
-            resolved_delegate_authority, symbolic_grants,
+            Delegate, Delegating, Dependency, ProcedureStep, StepEnd, StepNotice, resolved_delegate_authority,
+            symbolic_grants,
         },
         host_rule::HostRule,
         live::LiveAsk,
@@ -123,7 +123,7 @@ pub use crate::{
     },
     vocabulary::{
         Ask, Assignment, Carried, Carrying, Claimed, ClaimedRun, CoreBriefBudgets, Event, Held, HoldingsRefusal,
-        Limits, Now, PublicIndexLimits, Request, RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
+        Limits, Now, PublicIndexLimits, Request, RetentionLimits, Timer, ToolKind, WatchRefusal, Write,
     },
 };
 
@@ -199,6 +199,8 @@ pub struct Core {
     /// Subjects owned by the parent; the child echoes each watch token.
     pub(crate) view_names: skein_lib::Slab<WatchedSubject>,
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
+    pub(crate) watch_part_marks: skein_lib::Set<skein_lib::Token>,
+    pub(crate) part_load_limit: Option<u32>,
     pub(crate) loads: loads::Loads,
     /// Retained dependency results held for preparation.
     pub(crate) dependency_results: Map<u64, Box<[RetainedResult]>>,
@@ -362,6 +364,9 @@ impl Core {
         assert_connector_registry(&config.connectors);
         declarations::check(connectors, &config.connectors, limits.tasks.hold_kinds)?;
         reads::parts::assert_kinds(&config.parts, &config.connectors);
+        if !reads::parts::inbox_fits(limits, &config.parts) {
+            return Err(StartProblem::InboxBytes { limit: limits.documents.inbox_bytes });
+        }
         let mut previous = None;
         for job in &config.jobs {
             if let Some(kind) = previous {
@@ -480,6 +485,8 @@ impl Core {
             seed_projects: config.seed_projects,
             view_names: skein_lib::Slab::with_capacity(limits.views.watchers),
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
+            watch_part_marks: skein_lib::Set::with_capacity(limits.views.watchers),
+            part_load_limit: None,
             loads: loads::Loads::new(limits.load_slots.saturating_add(2), limits.load_slots, limits.tasks.tasks),
             part_kinds: config.parts,
             ended_groups: ended_groups::Marks::new(limits.tasks.tasks),

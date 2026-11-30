@@ -50,6 +50,16 @@ impl Domain {
     /// Count uncleared reds once per finding, whatever its triage state (red-findings.md, 10).
     #[must_use]
     pub fn reds_owed(&self, project: u32, milestone: u64) -> u32 {
+        self.reds_owed_by(project, FindingsFilter::Milestone(milestone))
+    }
+
+    /// The same count for a goal, using all the landing's blames (red-findings.md, 10).
+    #[must_use]
+    pub fn goal_reds_owed(&self, project: u32, goal: u64) -> u32 {
+        self.reds_owed_by(project, FindingsFilter::Goal(goal))
+    }
+
+    fn reds_owed_by(&self, project: u32, filter: FindingsFilter) -> u32 {
         let mut count = 0u32;
         for (_, finding) in self.findings(project) {
             if !finding.uncleared_red() {
@@ -59,7 +69,13 @@ impl Domain {
             let mut blamed = false;
             for landing in &blame.landings {
                 for goal in &landing.goals {
-                    blamed |= goal.milestone == Some(milestone);
+                    blamed |= match filter {
+                        FindingsFilter::Goal(task) => goal.goal == task,
+                        FindingsFilter::Milestone(task) => goal.milestone == Some(task),
+                        FindingsFilter::Triage { .. } => {
+                            unreachable!("count reds for a blamed task")
+                        }
+                    };
                 }
             }
             if blamed {
@@ -374,18 +390,18 @@ impl Domain {
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
         let FindingWrite { row, erase } = write;
         let mut subjects = Map::uncapped();
-        let mut milestones = Map::uncapped();
+        let mut part_tasks = Map::uncapped();
         if let Some(previous) = self.finding(row.project, row.number) {
-            blame_marks(previous, &mut subjects, &mut milestones);
+            blame_marks(previous, &mut subjects, &mut part_tasks);
         }
 
         if let Some(number) = erase
             && let Some(previous) = self.finding(row.project, number)
         {
-            blame_marks(previous, &mut subjects, &mut milestones);
+            blame_marks(previous, &mut subjects, &mut part_tasks);
         }
 
-        blame_marks(&row, &mut subjects, &mut milestones);
+        blame_marks(&row, &mut subjects, &mut part_tasks);
         if let Some(number) = erase {
             self.finding_rows_mut(limits).remove(&(row.project, number));
             out.push(Request::Erase { key: Key::Finding { project: row.project, number } });
@@ -405,8 +421,8 @@ impl Domain {
         if !batch.is_empty() {
             out.push(Request::Marked { tasks: batch.into_boxed() });
         }
-        for (task, ()) in &milestones {
-            out.push(Request::MilestoneMarked { task: *task });
+        for (task, ()) in &part_tasks {
+            out.push(Request::PartMarked { task: *task });
         }
     }
     pub fn answer_finding(
@@ -440,15 +456,16 @@ pub(crate) fn blamed_landing(
     BlamedLanding { commit, goals: goals.into_boxed() }
 }
 /// Union the old, written and evicted blames; one finding can name a goal more than once.
-fn blame_marks(row: &Finding, subjects: &mut Map<u64, ()>, milestones: &mut Map<u64, ()>) {
+fn blame_marks(row: &Finding, subjects: &mut Map<u64, ()>, part_tasks: &mut Map<u64, ()>) {
     let Some(blame) = &row.blame else { return };
     for landing in &blame.landings {
         for goal in &landing.goals {
+            part_tasks.insert(goal.goal, ()).expect("blamed goal");
             if let Some(subject) = findings_subject(row.project, FindingsFilter::Goal(goal.goal)) {
                 subjects.insert(subject, ()).expect("blame subjects");
             }
             if let Some(milestone) = goal.milestone {
-                milestones.insert(milestone, ()).expect("blamed milestones");
+                part_tasks.insert(milestone, ()).expect("blamed milestone");
                 if let Some(subject) = findings_subject(row.project, FindingsFilter::Milestone(milestone)) {
                     subjects.insert(subject, ()).expect("blame subjects");
                 }

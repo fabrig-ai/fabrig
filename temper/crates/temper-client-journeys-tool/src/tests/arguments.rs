@@ -89,6 +89,7 @@ fn print_recording(file: &str, recording: &[u8], build: &crate::Build) -> Outcom
     let before = snapshot(&output);
     let reads = Cell::new(0);
     let answer = print_command(
+        Path::new("/checkout"),
         &words(&[file, OUT]),
         build,
         |out| Ok(out.to_owned()),
@@ -129,6 +130,7 @@ fn usage_echoes_nothing_given() {
     ] {
         let mut output = Memory::default();
         let answer = print_command(
+            Path::new("/checkout"),
             &words(arguments),
             &build(),
             |_| panic!("usage does not resolve OUT"),
@@ -169,6 +171,7 @@ fn output_in_either_writer_root_is_usage_even_through_links_and_parents() {
             Path::new(client).join("../journeys/refused-print"),
         ] {
             let answer = print_command(
+                repo,
                 &words(&["missing.recording", out.to_str().expect("fixture path")]),
                 &build(),
                 |out| {

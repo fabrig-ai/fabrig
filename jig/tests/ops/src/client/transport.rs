@@ -250,7 +250,7 @@ impl Front<Ops> for Scripted {
                 let token = self.open(client, read, Channel::Jig);
                 self.engine.read(now, party, token, what).expect("jig read admitted");
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. } => {
                 let token = self.open(client, watch, Channel::Jig);
                 self.last_watch = Some(token);
                 self.engine.open(now, party, token, subject).expect("jig watch admitted");
@@ -276,7 +276,7 @@ impl Front<Ops> for Scripted {
                     .read_scoped_application(now, party, token, record.family, subject_scope(&subject), &subject)
                     .expect("family read admitted");
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { scope, record, .. } } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { scope, record, .. }, .. } => {
                 let (channel, subject) = family_subject(&record, scope);
                 let token = self.open(client, watch, channel);
                 self.last_watch = Some(token);
@@ -367,6 +367,7 @@ impl Front<Ops> for Scripted {
                                     version: jig_ops_client_protocol_wire::VERSION,
                                     bytes,
                                 },
+                                digest: [0; 32],
                             },
                         },
                     }
@@ -461,7 +462,7 @@ impl Front<Ops> for Scripted {
                 event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: WatchEvent::Delivered(_) } },
             } => (*watch, Channel::Jig),
             Event::Client {
-                event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } },
+                event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, .. } },
             } => (*watch, if record.family == 1 { Channel::Observability } else { Channel::Infrastructure }),
             Event::Start { .. }
             | Event::Went { .. }

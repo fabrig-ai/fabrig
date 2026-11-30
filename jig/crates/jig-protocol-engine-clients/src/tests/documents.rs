@@ -160,7 +160,7 @@ fn a_run_text_keeps_its_turn_retry_and_offsets() {
 fn an_inbox_with_both_groups_becomes_its_record() {
     let limits = fixtures::wire_limits();
     assert_eq!(
-        translate::inbox::document(&fixtures::inbox_document(), &limits),
+        translate::inbox::document(&fixtures::inbox_document(), &[], &limits),
         Ok(jig_client_test_records::inbox_both_groups_record())
     );
 }
@@ -176,7 +176,7 @@ fn an_inbox_entry_33_goals_deep_encodes_at_the_wire_ceiling() {
         selection.goals.push(goal).unwrap();
     }
     let expected = selection.clone();
-    let record = translate::inbox::document(&source, &w::CEILINGS).unwrap();
+    let record = translate::inbox::document(&source, &[], &w::CEILINGS).unwrap();
     let mut encoded = Writer::new(
         usize::try_from(record.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
     );

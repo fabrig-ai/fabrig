@@ -457,6 +457,7 @@ fn first_page(root: &mut f::Harness, connection: w::Connection, state: w::FirstS
                     linked: false,
                 }),
             },
+            digest: [0; 32],
         },
     });
 }

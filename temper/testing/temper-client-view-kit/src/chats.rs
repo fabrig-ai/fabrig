@@ -188,7 +188,11 @@ pub fn open_chats(
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        jig_client::Down::Open { watch: token, subject: jig_client::Watchable::Jig(Subject::Tasks { .. }) },
+                        jig_client::Down::Open {
+                            watch: token,
+                            subject: jig_client::Watchable::Jig(Subject::Tasks { .. }),
+                            ..
+                        },
                 },
         } = request
         {

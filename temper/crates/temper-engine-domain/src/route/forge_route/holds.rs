@@ -7,6 +7,8 @@ use super::{
     authority, decimal, forge, tasks,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Op;
+use jig_domain_contract::ops::Why;
 
 pub(super) use forge::hold_account::{
     account as change_account, fallback as change_fallback, fallback_reason as change_fallback_reason,
@@ -48,9 +50,8 @@ pub(super) fn decision_as(
     if let Some(row) = domain.engine.core().tasks.task(task)
         && let tasks::Party::Task(target) = row.requester
     {
-        decision.messages = Box::new([jig_domain_core::StepMessage {
-            notice: None,
-            target,
+        decision.ops = Box::new([Op::Message {
+            task: target,
             kind: tasks::MessageKind::Words,
             words: forge::text::fit(
                 &words,
@@ -123,7 +124,7 @@ pub(crate) fn refused_step(
     recovery(domain, task, &mut words);
     let decision = decision(domain, env, task, words.into_boxed());
     let decision = append_change_replies(domain, env, task, decision);
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 
 pub(crate) fn hold(domain: &mut Domain, task: u64, reason: &[u8]) {
@@ -318,7 +319,7 @@ pub(in crate::route) fn hold_changed_charter(
     task: u64,
     step: u64,
     delegation: Option<temper_engine_domain_forge_change::Delegate>,
-    refusal: &jig_domain_core::StepRefusal,
+    refusal: &Why,
 ) -> bool {
     use temper_engine_domain_forge_change::{Delegate, GateKind};
     let Some((owner, 2, current)) = domain.engine.core().tasks.procedure_due(task) else { return false };
@@ -349,7 +350,7 @@ pub(in crate::route) fn hold_changed_charter(
         }
     };
     let model_and_speed = match refusal {
-        jig_domain_core::StepRefusal::Denied { findings, .. }
+        Why::Denied { findings, .. }
             if executor_refused(findings)
                 && (!domain
                     .engine
@@ -364,21 +365,22 @@ pub(in crate::route) fn hold_changed_charter(
         {
             None
         }
-        jig_domain_core::StepRefusal::Refused(tasks::Problem {
-            why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter },
-            ..
-        }) => Some((*model, None)),
-        jig_domain_core::StepRefusal::Refused(tasks::Problem {
-            why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed },
-            ..
-        }) => {
+        Why::Problem(tasks::Problem { why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter }, .. }) => {
+            Some((*model, None))
+        }
+        Why::Problem(tasks::Problem { why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed }, .. }) => {
             let Some(choice) = choice else { return false };
             let Some(speed) = super::refused_speed(domain, *model, choice) else { return false };
             Some((*model, Some(speed)))
         }
-        jig_domain_core::StepRefusal::Moved { .. }
-        | jig_domain_core::StepRefusal::Refused(_)
-        | jig_domain_core::StepRefusal::Denied { .. } => {
+        Why::Moved { .. }
+        | Why::Problem(_)
+        | Why::Denied { .. }
+        | Why::Refusal(_)
+        | Why::Note(_)
+        | Why::HoldOwner { .. }
+        | Why::Again { .. }
+        | Why::Unavailable => {
             return false;
         }
     };

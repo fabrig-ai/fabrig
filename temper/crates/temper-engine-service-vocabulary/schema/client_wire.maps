@@ -353,7 +353,7 @@ record ChangesSigned = f::ChangesSigned { party = person, at via s::wall }
 record ChangesLanded = f::ChangesLanded { signed slice, at via s::wall }
 record ChangesPanel = f::ChangesView { queues slice, landed slice, landed_default slice }
 record StatusBrief by hand
-record ProjectStatus = f::StatusView { last_landed via s::wall, previous via s::wall }
+record ProjectStatus = f::StatusView { last_landed via s::wall, previous via s::wall, last_main via s::wall }
 record Queued { ahead slice }
 enum Reason by hand
 record Repairing stands for reason

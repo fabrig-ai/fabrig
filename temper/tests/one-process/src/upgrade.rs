@@ -445,6 +445,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Jig, "jig-store-tasks", "live_cold"),
     (Owner::Application, "temper-store", "application"),
     (Owner::Application, "temper-store", "setting"), // Named area and triager owners.
+    (Owner::Application, "temper-store", "hold"),    // Catch-up tip defaults to none.
     (Owner::Application, "temper-store", "landing"),
     (Owner::Application, "temper-store", "closer"),
     (Owner::Application, "temper-store", "subscription"),

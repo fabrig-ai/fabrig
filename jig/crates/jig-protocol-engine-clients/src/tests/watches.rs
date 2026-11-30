@@ -475,11 +475,61 @@ fn family_delivery(watcher: Token, bytes: usize) -> Event {
     Event::Application(FromApplication::Delivery { watcher, family: 9, record: fixtures::message_bytes(bytes) })
 }
 #[test]
+fn an_equal_application_document_is_taken_without_another_record() {
+    let (mut world, stream) = stream_world();
+    let owner = *world.component.streams.first().expect("stream").0;
+    let watcher = application_watch(&mut world, stream, 1);
+    let taken = crate::FromTransport::StreamTaken { stream: owner };
+    world.component.down(&world.env, Event::Transport(taken), &mut world.out);
+    while world.component.up(&world.env, &mut world.out) {}
+    world.out.clear();
+
+    world.component.down(&world.env, family_delivery(watcher, 128), &mut world.out);
+    while world.component.up(&world.env, &mut world.out) {}
+    let Some(Request::Transport(crate::ToTransport::Streamed { message: crate::Streamed::Record(record), .. })) =
+        world.out.pop()
+    else {
+        panic!("application document streamed");
+    };
+    let w::StreamEvent::Delivery(delivery) =
+        w::StreamEvent::decode(&fixtures::wire(), &mut Reader::new(&record)).expect("stream record")
+    else {
+        panic!("whole application document");
+    };
+    let layout = crate::served::layout(&fixtures::settings(), Some(9), 2).copied().expect("application layout");
+    let subject = fixtures::family_subject().encode(&fixtures::wire()).expect("encoded application subject");
+    let mut hash = skein_lib::sha256::Sha256::new();
+    hash.update(&layout);
+    hash.update(&subject);
+    hash.update(&delivery.document.record);
+    assert_eq!(delivery.digest, hash.finish());
+    world.component.down(
+        &world.env,
+        Event::Transport(crate::FromTransport::StreamTaken { stream: owner }),
+        &mut world.out,
+    );
+    assert_delivery_taken(&mut world, watcher);
+
+    world.component.down(&world.env, family_delivery(watcher, 128), &mut world.out);
+    assert_delivery_taken(&mut world, watcher);
+    while world.component.up(&world.env, &mut world.out) {}
+    assert!(world.out.is_empty(), "equal application delivery produced no stream record");
+}
+
+fn assert_delivery_taken(world: &mut fixtures::Exchange, watcher: Token) {
+    let Some(Request::Core(event)) = world.out.pop() else { panic!("delivery settled") };
+    let core::Event::Delivered { watcher: got } = *event else { panic!("delivery acknowledgement") };
+    assert_eq!(got, watcher);
+}
+
+#[test]
 fn a_stream_queue_includes_the_in_flight_record_at_its_exact_bound() {
     for short in [false, true] {
         let (mut world, stream) = stream_world();
         let watcher = application_watch(&mut world, stream, 1);
-        let packet = watches::application_packet(9, 2, Box::new([77; 128]), 1);
+        let document =
+            w::Owned { owner: w::Owner::Family(w::Family { number: 9 }), version: 2, record: Box::new([77; 128]) };
+        let packet = w::StreamEvent::Delivery(w::Delivery { watch: 1, document, digest: [0; 32] });
         let exact =
             world.stream().bytes + packet.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture");
         world.env.limits.queued_bytes = exact - u32::from(short);
@@ -627,7 +677,8 @@ fn two_streams_for_one_party_deliver_their_own_sign_ins_saved_expiries() {
     let b = open(&mut world, 7, Wall::from_nanos(1_900_000_000_000_000_000));
     for first in [true, false] {
         for (owner, watcher, expires) in [a, b] {
-            let frame = fixtures::frame_two_projects();
+            let mut frame = fixtures::frame_two_projects();
+            frame.words_bytes = frame.words_bytes.saturating_add(u32::from(!first));
             let party = frame.party;
             world.component.down(
                 &world.env,
@@ -719,12 +770,11 @@ fn a_streams_zero_name_cannot_be_opened_or_closed_by_its_client() {
         &mut world.out,
     );
     world.out.clear();
+    let mut frame = fixtures::frame_two_projects();
+    frame.words_bytes = frame.words_bytes.saturating_add(1);
     world.component.down(
         &world.env,
-        Event::Delivery {
-            watcher,
-            document: Box::new(core::documents::Document::Frame(fixtures::frame_two_projects())),
-        },
+        Event::Delivery { watcher, document: Box::new(core::documents::Document::Frame(frame)) },
         &mut world.out,
     );
     while world.component.up(&world.env, &mut world.out) {}

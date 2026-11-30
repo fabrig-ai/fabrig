@@ -75,7 +75,7 @@ fn record_first_on(number: u16, connection: w::Connection, first: Option<w::Firs
 fn deliver(root: &mut f::Harness, record: client::Family) {
     let subject = forge::forges::watch(&root.limits.domain.forge).unwrap();
     let token = root.watch_token(&subject);
-    root.client(client::Event::Up { up: client::Up::FamilyDelivered { watch: token, record } });
+    root.client(client::Event::Up { up: client::Up::FamilyDelivered { watch: token, record, digest: [0; 32] } });
 }
 #[test]
 fn forge_list_prints_the_document_host_in_text_and_json() {

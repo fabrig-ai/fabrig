@@ -153,7 +153,7 @@ fn fixture_with_task(
     let subject = d::forge::decided::watch(f::PROJECT, &limits().forge).unwrap();
     for request in &opening {
         if let d::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found, .. } },
         } = request
             && found == &subject
         {
@@ -162,7 +162,7 @@ fn fixture_with_task(
     }
     for request in &opening {
         if let d::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = request
             && Some(subject) == d::forge::decided::watch(f::SECOND_PROJECT, &limits().forge).as_ref()
         {
@@ -330,6 +330,7 @@ pub fn deliver_asked_for(
                         version: wire::CLIENT_VERSION,
                         bytes: wire::decisions(&document),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -378,6 +379,7 @@ pub fn decisions_delivered(
                 up: jig_client::Up::FamilyDelivered {
                     watch,
                     record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest: [0; 32],
                 },
             },
         },
@@ -418,10 +420,10 @@ pub fn decided_fixture(filter: d::address::Filter, count: u32, open: bool) -> d:
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 empty_decided_inbox(&mut root, watch, &mut out);
             }
-            jig_client::Down::Open { watch, subject } => {
+            jig_client::Down::Open { watch, subject, .. } => {
                 for project in [f::PROJECT, f::SECOND_PROJECT] {
                     if Some(subject.clone()) != d::forge::decided::watch(project, &limits().forge) {
                         continue;
@@ -639,7 +641,7 @@ pub fn kinds_owned(
     );
     while let Some(request) = out.pop() {
         if let d::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = &request
             && Some(subject) == d::forge::decided::watch(f::PROJECT, &limits().forge).as_ref()
         {

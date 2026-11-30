@@ -52,7 +52,11 @@ impl Frame {
             version: wire::CLIENT_VERSION,
             record: wire::change_panel(&panel),
         };
-        let event = w::StreamEvent::Delivery(w::Delivery { watch: self.wait_task.expect("change watch"), document });
+        let event = w::StreamEvent::Delivery(w::Delivery {
+            watch: self.wait_task.expect("change watch"),
+            document,
+            digest: [0; 32],
+        });
         self.sockets.get_mut(&self.stream.expect("stream")).expect("stream socket").reply.extend(sse(&event));
     }
     pub fn change_task_not_ready(&mut self) {

@@ -70,6 +70,7 @@ fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
         (b"owner-approved-milestone", &[GOAL_FILE, BUILD_FILE, REVIEW_FILE], &[]),
         (SECOND_OPINION, &[BUILD_FILE, REVIEW_FILE], &[DATA_SAFETY]),
         (b"careful-newcomer", &[BUILD_FILE, REVIEW_FILE], &[]),
+        (b"one-landing-milestone", &[GOAL_FILE, BUILD_FILE, REVIEW_FILE], &[]),
     ] {
         let way = [b".temper/ways/", name, b".toml"].concat();
         let offer = [b"offer = [\"", name, b"\"]\n"].concat();
@@ -153,8 +154,8 @@ fn keeps_a_gallery_charter_file_already_in_the_checkout() {
 #[test]
 fn names_only_the_built_ways_when_an_unknown_name_is_refused() {
     for (name, why) in [
-        (b"fast".as_slice(), b"temper ctl: the gallery has no way named fast; its ways: land, hand-it-over, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer\n".as_slice()),
-        (b"pair", b"temper ctl: the gallery has no way named pair; its ways: land, hand-it-over, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer\n"),
+        (b"fast".as_slice(), b"temper ctl: the gallery has no way named fast; its ways: land, hand-it-over, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n".as_slice()),
+        (b"pair", b"temper ctl: the gallery has no way named pair; its ways: land, hand-it-over, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n"),
     ] {
         refused_from_gallery(name, why);
     }
@@ -169,14 +170,6 @@ fn names_the_kind_when_an_entry_is_not_a_way() {
     ] {
         refused_from_gallery(name, why);
     }
-}
-
-#[test]
-fn names_what_a_held_way_needs() {
-    refused_from_gallery(
-        b"one-landing-milestone",
-        b"temper ctl: way one-landing-milestone isn't in this build: it needs a milestone holding a branch of its own, caught up after each landing\n",
-    );
 }
 
 #[test]
@@ -277,5 +270,5 @@ fn judge(case: &Case) -> Verdict {
         bytes: Some(u64::from(FILE_BYTES)),
         parts: 4,
     });
-    reading.judge(Home::Here, &DeploymentCharters { offered: Box::new(offered), limit: CHARTER_FILES })
+    reading.judge(Home::Here, &DeploymentCharters { reviewer: None, offered: Box::new(offered), limit: CHARTER_FILES })
 }

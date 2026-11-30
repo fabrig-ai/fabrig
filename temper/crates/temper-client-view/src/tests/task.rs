@@ -520,7 +520,10 @@ fn agent_work_root(page: c::ActivityPage, writing: Option<&[u8]>) -> (Domain, sk
         if let temper_client_domain::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Run { .. }) },
+                    down:
+                        jig_client::Down::Open {
+                            watch, subject: jig_client::Watchable::Jig(c::Subject::Run { .. }), ..
+                        },
                 },
         } = request
         {

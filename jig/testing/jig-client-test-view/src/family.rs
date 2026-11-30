@@ -47,7 +47,7 @@ pub fn page(
     b.open(Role::List);
     object(b, side, id, words, jig, bindings);
     if let Some(composition) = side.composition() {
-        jig_slot(b, ObjectKey::Task(composition.task), words, bindings);
+        jig_slot(b, composition.lead, words, bindings);
         for (index, proposal) in composition.proposals.iter().enumerate() {
             if index == 0 {
                 crate::proposal::section(b, root, *proposal, jig, words, bindings, hide_effect);

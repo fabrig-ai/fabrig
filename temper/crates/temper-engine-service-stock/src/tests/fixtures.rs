@@ -1,4 +1,6 @@
 use crate::{limits, settings};
+use temper_limits_fixtures::engine_figures::over as jig_limits_over;
+
 pub const DIALECT: u32 = 3;
 
 pub const ENGINE: &[u8] = br#"{
@@ -108,9 +110,6 @@ pub fn small_model() -> jig_domain_core::settings::CatalogueModel {
     }
 }
 
-#[path = "../../../../testing/engine_limit_figures.rs"]
-mod engine_figures;
-use engine_figures::over as jig_limits_over;
 fn jig_limits() -> jig_protocol_config::Limits {
     jig_limits_over(&jig_protocol_config_fixtures::small())
 }

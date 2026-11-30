@@ -1,5 +1,6 @@
 use crate::{limits, settings};
 use skein_lib::Token;
+use temper_limits_fixtures::engine_figures;
 
 // smith's protocol/agent.md, section 4: OpenAI's public Responses dialect.
 pub const DIALECT: u32 = 3;
@@ -126,8 +127,6 @@ pub fn small_model() -> jig_domain_core::settings::CatalogueModel {
 pub fn parse_engine(bytes: &[u8]) -> jig_protocol_config::Engine {
     parse_engine_over(bytes, &engine_figures::over(&jig_protocol_config_fixtures::small()))
 }
-#[path = "../../engine_limit_figures.rs"]
-mod engine_figures;
 
 #[must_use]
 pub fn parse_engine_over(bytes: &[u8], base: &jig_protocol_config::Limits) -> jig_protocol_config::Engine {
@@ -182,6 +181,7 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         recipe: None,
         recipe_counts: Box::new([]),
         concluded: None,
+        application_delegate: false,
         session: None,
         talk: None,
         activation_open: false,

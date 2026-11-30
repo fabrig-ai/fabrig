@@ -99,6 +99,7 @@ enum For {
     EveryRecipe,
     Agent,
     AgentOrPerson,
+    AgentOrGathering,
     PersonVerdict,
     Tracked,
     Gathering,
@@ -112,6 +113,7 @@ impl For {
             Self::EveryRecipe => b"For every recipe. ",
             Self::Agent => b"For an agent. ",
             Self::AgentOrPerson => b"For an agent or a person. ",
+            Self::AgentOrGathering => b"For an agent or a gathering. ",
             Self::PersonVerdict => b"For a person's verdict. ",
             Self::Gathering => b"For a gathering. ",
             Self::Tracked => b"For a tracked agent or person, or a gathering. ",
@@ -189,7 +191,7 @@ impl Place {
             Self::Takes => (b"The values of `takes`", TAKES),
             Self::Recipe => (b"A recipe in `[tasks.NAME]`", RECIPE),
             Self::Change => (b"A change recipe", CHANGE),
-            Self::Branch => (b"An agent recipe holding a branch", BRANCH),
+            Self::Branch => (b"An agent or gathering recipe holding a branch", BRANCH),
             Self::Delegation => (b"A `delegates` entry", DELEGATION),
             Self::Agent => (b"An agent's `executor`", AGENT),
             Self::Composition => (b"An `executor.agent` table", COMPOSITION),
@@ -319,7 +321,7 @@ const RECIPE: &[Row] = &[
         b"Give the person the verdicts they can return.",
     ),
     recipe(
-        For::Agent,
+        For::AgentOrGathering,
         b"holds",
         b"`[\"branch\"]` or `[]`",
         b"`[]`",
@@ -364,7 +366,7 @@ const RECIPE: &[Row] = &[
         b"gathers",
         b"A recipe of this way, not a producer or gate",
         b"Required",
-        b"Choose what the gathering starts.",
+        b"Choose what the gathering starts. If the gathering holds a branch, its child must land into it (`into = \"parent\"`).",
     ),
 ];
 
@@ -418,10 +420,21 @@ const CHANGE: &[Row] = &[
 ];
 const BRANCH: &[Row] = &[
     row(b"lands", b"`whole`", b"`whole`", b"Land the held branch as one landing."),
-    INTO,
+    row(
+        b"into",
+        b"`base` or `parent`; `base` only for a gathering",
+        b"`base`",
+        INTO.line,
+    ),
     GATES,
     LANDING_KEY,
     SHARE_KEY,
+    row(
+        b"catch_up",
+        b"`when-needed` or `after-each-landing`",
+        b"`when-needed`",
+        b"Catch up when the holder or its closer asks, or automatically after each landing into the branch's base. Set only in the branch's recipe.",
+    ),
 ];
 const SHARE: &[Row] = &[
     row(

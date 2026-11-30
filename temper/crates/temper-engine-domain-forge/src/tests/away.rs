@@ -16,7 +16,7 @@ const LATER: Wall = Wall::from_nanos(200);
 const KEY: NamedCall = NamedCall { task: 3, attempt: 4, completion: 5, position: 6 };
 
 fn away() -> Away {
-    Away { party: PARTY, project: PROJECT, since: Wall::EPOCH, until: None, landed: 2, off: None }
+    Away { party: PARTY, project: PROJECT, since: Wall::EPOCH, until: None, landed: 2, off: None, main: 1 }
 }
 fn decision(number: u32) -> Decided {
     Decided {
@@ -108,21 +108,28 @@ fn overturn(d: &mut Domain, party: u64, number: u32) -> Box<[Request]> {
 
 #[test]
 fn a_new_spell_takes_the_wall_and_the_landed_count() {
-    for landed in [None, Some(9)] {
+    for (on, counts) in [(true, None), (true, Some((9, 4))), (false, Some((9, 4)))] {
         let mut d = domain();
-        if let Some(landed) = landed {
+        if let Some((landed, main)) = counts {
             outputs(
                 &mut d,
                 Event::Restore {
-                    record: Stored::ProjectFacts(ProjectFacts { project: PROJECT, landed, last_landed: Wall::EPOCH }),
+                    record: Stored::ProjectFacts(ProjectFacts {
+                        project: PROJECT,
+                        landed,
+                        main,
+                        last_landed: NOW,
+                        last_main: NOW,
+                    }),
                 },
             );
         }
+        let (landed, main) = counts.unwrap_or((0, 0));
         set_saved(
             &mut d,
-            true,
+            on,
             Some(LATER),
-            Away { since: NOW, until: Some(LATER), landed: landed.unwrap_or(0), ..away() },
+            Away { since: NOW, until: Some(LATER), landed, main, off: (!on).then_some(NOW), ..away() },
         );
     }
 }
@@ -155,7 +162,7 @@ fn past_until_it_is_not_on_and_the_spell_is_unchanged() {
 fn on_past_until_is_a_new_spell() {
     for row in [Away { until: Some(NOW), ..away() }, Away { off: Some(Wall::EPOCH), ..away() }] {
         let mut d = with(&[Stored::Away(row)]);
-        set_saved(&mut d, true, None, Away { since: NOW, landed: 0, ..away() });
+        set_saved(&mut d, true, None, Away { since: NOW, landed: 0, main: 0, ..away() });
     }
 }
 #[test]
@@ -169,7 +176,7 @@ fn off_with_no_row_keeps_the_choices() {
         &mut domain(),
         false,
         Some(LATER),
-        Away { since: NOW, until: Some(LATER), landed: 0, off: Some(NOW), ..away() },
+        Away { since: NOW, until: Some(LATER), landed: 0, off: Some(NOW), main: 0, ..away() },
     );
 }
 #[test]

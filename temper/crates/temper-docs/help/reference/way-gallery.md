@@ -668,6 +668,54 @@ The grant is part of the role's words, not a repository file.
 
 Kind: a way.
 
-Keep a milestone on its own branch, catch up after each landing, and land it whole.
+Keep a milestone on its own branch, catch up after each landing, and land it whole on an owner's approval.
 
-This build doesn't hold it: it needs a milestone holding a branch of its own, caught up after each landing.
+### `.temper/ways/one-landing-milestone.toml`
+
+```
+# .temper/ways/one-landing-milestone.toml
+format = 1
+headline = "One big landing: goals gather on the milestone's branch"
+start = "milestone"
+
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+gates = []
+catch_up = "after-each-landing"
+landing = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1, freshness = "clean" }] }
+
+[tasks.goal]
+executor = { agent = "goal" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "parent"
+gates = ["review"]
+landing = { ci = true, up_to_date = true }
+delegates = { change = { at_most = 40 } }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+gates = []
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"
+```
+
+Copy the way into the project's home repository and land the files.
+
+```
+temper ctl DIR way copy one-landing-milestone
+```

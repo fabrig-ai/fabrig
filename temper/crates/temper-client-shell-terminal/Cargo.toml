@@ -23,6 +23,7 @@ temper-client-view.workspace = true
 temper-client-protocol-wire.workspace = true
 
 [dev-dependencies]
+jig-protocol-config.workspace = true
 temper-test-env.workspace = true
 temper-fixtures.workspace = true
 jig-client-test-records.workspace = true

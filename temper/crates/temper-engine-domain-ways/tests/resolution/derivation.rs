@@ -6,8 +6,8 @@ use temper_engine_domain_forge_vocabulary::{
     settings::{Held, LandingRule, RuleApproval, RuleGate},
 };
 use temper_engine_domain_ways::{
-    ASKED, Actor, FACTS, Inputs, LABEL, NAME, OVER, Opens, Path, PathRules, Repository, Role, STOPS, Start, Step, Stop,
-    VALUE, WHO, WORDS, derive, way_start,
+    ASKED, Actor, FACTS, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path, PathRules, Repository, Role, STOPS,
+    Start, Step, Stop, VALUE, WHO, WORDS, derive, stop_count, way_start,
 };
 
 #[path = "../../src/tests/invariants.rs"]
@@ -18,6 +18,7 @@ const PROJECT_NUMBER: u32 = 7;
 const FLOOR_RULE: u32 = 1;
 const FLOOR_GATE: u32 = 1;
 const FLOOR_REVIEW: Opens = Opens::Gate { number: FLOOR_GATE, charter: REVIEWER };
+const FLOOR_OPEN: Opens = Opens::Rule { kind: 2, scope: PROJECT_NUMBER, number: FLOOR_RULE };
 const OWNER_ROLE: u32 = 0;
 const CHARTERS: [&[u8]; 4] = [b"draft", b"implementer", b"reviewer", b"data-safety-reviewer"];
 
@@ -59,15 +60,23 @@ pub(super) fn floor() -> Inputs {
     }
 }
 
-pub(super) fn drawn(work: &Resolved, mut inputs: Inputs) -> Path {
+pub(super) fn drawn(work: &Resolved, inputs: Inputs) -> Path {
+    drawn_with_bound(work, inputs, STOPS)
+}
+
+pub(super) fn drawn_with_bound(work: &Resolved, inputs: Inputs, bound: usize) -> Path {
+    let path = derive(&path_inputs(work, inputs));
+    invariants::bounds_at(&path, bound);
+    path
+}
+
+fn path_inputs(work: &Resolved, mut inputs: Inputs) -> Inputs {
     let mut reviewer = jig_test_profile::start_values::charter();
     reviewer.name = Some(name(b"reviewer"));
     reviewer.number = inputs.reviewer;
     inputs.start =
         Start::Way(Box::new(way_start(&work.recipes, &work.start, Some(&reviewer), None).expect("work lands")));
-    let path = derive(&inputs);
-    invariants::bounds(&path);
-    path
+    inputs
 }
 
 fn stop(path: &Path, step: Step) -> &Stop {
@@ -250,4 +259,229 @@ contract = "change"
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("nonlanding way resolves");
         assert_eq!(way_start(&work.recipes, &work.start, None, None), None);
     }
+}
+
+// temper/docs/design/draft/ways-gallery.md, 2.6.
+const ONE_LANDING_MILESTONE: &str = r#"format = 1
+headline = "One big landing: goals gather on the milestone's branch"
+start = "milestone"
+
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+gates = []
+catch_up = "after-each-landing"
+landing = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1, freshness = "clean" }] }
+
+[tasks.goal]
+executor = { agent = "goal" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "parent"
+gates = ["review"]
+landing = { ci = true, up_to_date = true }
+delegates = { change = { at_most = 40 } }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+gates = []
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"
+"#;
+
+fn resolve_path_fixture(room: &Room, word: &[u8], text: &str) -> Resolved {
+    let way = read_way(word, text.as_bytes()).expect("path fixture reads");
+    resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("path fixture resolves over deployment charters")
+}
+
+#[test]
+fn one_landing_milestone_draws_its_branch_before_main() {
+    use {
+        Actor::{Agent, Bar, Code, Person},
+        Opens::{Nothing, Queue},
+        Step::*,
+    };
+
+    let work = resolve_path_fixture(&Room::new(), b"one-landing-milestone", ONE_LANDING_MILESTONE);
+    for (yours, sign_off) in [(true, b"you approve".as_slice()), (false, b"an owner approves".as_slice())] {
+        let mut inputs = floor();
+        inputs.roles[0].yours = yours;
+        let path = drawn_with_bound(&work, inputs, NESTED_STOPS);
+        let stops: Box<[_]> = path.stops.iter().map(|stop| (drawn_stop(stop), &stop.opens)).collect();
+        assert_eq!(
+            stops.as_ref(),
+            [
+                ((&Person, &Draft, b"draft".as_slice(), false, b"".as_slice()), &Nothing),
+                ((&Agent, &Plan, b"plan", false, b""), &opens(b"goal")),
+                ((&Agent, &ProduceMany, "produce ×n".as_bytes(), false, b""), &opens(b"change")),
+                // The change adds nothing to the stock floor, which still applies here.
+                ((&Code, &Check, b"check", false, b""), &FLOOR_OPEN),
+                ((&Agent, &Review, b"review", false, b""), &FLOOR_REVIEW),
+                ((&Agent, &Repair, b"repair", true, b"tests, review"), &opens(b"change")),
+                ((&Code, &Check, b"check", false, b""), &FLOOR_OPEN),
+                ((&Code, &Conflict, b"conflict", true, b""), &Queue),
+                ((&Agent, &Resolve, b"resolve", true, b""), &opens(b"change")),
+                ((&Code, &Merge, b"merge", false, b"into goal"), &Queue),
+                ((&Bar, &Branch, b"goal branch", false, b""), &Nothing),
+                ((&Code, &Check, b"check", false, b""), &FLOOR_OPEN),
+                // The goal's deployment reviewer is the same floor review, not an extra recipe stop.
+                ((&Agent, &Review, b"review", false, b""), &FLOOR_REVIEW),
+                ((&Code, &Conflict, b"conflict", true, b""), &Queue),
+                ((&Agent, &Resolve, b"resolve", true, b""), &opens(b"goal")),
+                ((&Code, &Merge, b"merge", false, b"into milestone"), &Queue),
+                ((&Code, &CatchUp, b"catch up", false, b""), &Nothing),
+                ((&Bar, &Branch, b"milestone branch", false, b""), &Nothing),
+                ((&Code, &Check, b"check", false, b""), &FLOOR_OPEN),
+                ((&Agent, &Review, b"review", false, b""), &FLOOR_REVIEW),
+                ((&Person, &Approve, sign_off, false, b""), &opens(b"milestone")),
+                ((&Code, &Conflict, b"conflict", true, b""), &Queue),
+                ((&Agent, &Resolve, b"resolve", true, b""), &opens(b"milestone")),
+                ((&Code, &Merge, b"merge", false, b""), &Queue),
+                ((&Bar, &Branch, b"main", false, b""), &Nothing),
+            ]
+        );
+        let when = stop(&path, CatchUp).card.facts.iter().find(|fact| fact.label.as_ref() == b"When").unwrap();
+        assert_eq!(when.value.as_ref(), b"after each landing into main");
+    }
+}
+
+#[test]
+fn when_needed_catch_up_requires_a_merge_job() {
+    let room = Room::new();
+    let original = stock(b"milestone");
+    let mut explicit = original.clone();
+    for row in &mut explicit.tasks {
+        if row.holds == Some(temper_protocol_temper_dir::Holding::Branch) {
+            row.catch_up = Some(CatchUp::WhenNeeded);
+        }
+    }
+    for way in [original, explicit] {
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("the goal resolves");
+        for (merge_job, expected) in [(false, &[][..]), (true, &[(Actor::Code, Opens::Nothing, true)][..])] {
+            let path = drawn(&work, Inputs { merge_job, ..floor() });
+            let catches: Box<[_]> = path
+                .stops
+                .iter()
+                .filter(|stop| stop.step == Step::CatchUp)
+                .map(|stop| (stop.actor.clone(), stop.opens.clone(), stop.needed))
+                .collect();
+            assert_eq!(catches.as_ref(), expected);
+        }
+    }
+}
+
+const GOAL_INTO_GOAL: &str = r#"headline = "A goal into another goal"
+start = "parent"
+
+[tasks.parent]
+executor = { agent = "goal" }
+holds = ["branch"]
+delegates = { child = { at_most = 1 } }
+gates = []
+landing = { ci = false, up_to_date = true }
+
+[tasks.child]
+executor = { agent = "goal" }
+holds = ["branch"]
+into = "parent"
+delegates = { change = { at_most = 2 } }
+gates = []
+landing = { ci = true, approvals = [{ role = "owner", people = 1 }] }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+gates = []
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+"#;
+
+#[test]
+fn an_agents_child_branch_draws_before_the_parents() {
+    use {
+        Opens::{Nothing, Queue},
+        Step::*,
+    };
+
+    let work = resolve_path_fixture(&Room::new(), b"goal-into-goal", GOAL_INTO_GOAL);
+    let path = drawn_with_bound(&work, Inputs { rules: Box::default(), ..floor() }, NESTED_STOPS);
+    let stops: Box<[_]> = path.stops.iter().map(|stop| (&stop.step, stop.words.as_ref(), &stop.opens)).collect();
+    assert_eq!(
+        stops.as_ref(),
+        [
+            (&Draft, b"draft".as_slice(), &Nothing),
+            (&Plan, b"plan", &opens(b"parent")),
+            (&ProduceMany, "produce ×n".as_bytes(), &opens(b"change")),
+            (&Merge, b"merge", &Queue),
+            (&Branch, b"goal branch", &Nothing),
+            (&Check, b"check", &opens(b"child")),
+            (&Repair, b"repair", &opens(b"child")),
+            (&Check, b"check", &opens(b"child")),
+            (&Approve, b"you approve", &opens(b"child")),
+            (&Merge, b"merge", &Queue),
+            (&Branch, b"goal branch", &Nothing),
+            (&Conflict, b"conflict", &opens(b"parent")),
+            (&Resolve, b"resolve", &opens(b"parent")),
+            (&Merge, b"merge", &Queue),
+            (&Branch, b"main", &Nothing),
+        ]
+    );
+}
+
+#[test]
+fn nested_and_nonnested_paths_keep_their_own_stop_bounds() {
+    let room = Room::new();
+    let mut inputs = floor();
+    // Enough distinct floor gates to fill either path before the final bars.
+    let gate_count = u32::try_from(NESTED_STOPS).unwrap();
+    inputs.rules[0].rule.gates =
+        (0..gate_count).map(|number| RuleGate { number, blocking: true, freshness: JudgeFreshness::Clean }).collect();
+    let nested = resolve_path_fixture(&room, b"one-landing-milestone", ONE_LANDING_MILESTONE);
+    let milestone = stock(b"milestone");
+    let ordinary =
+        resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).expect("stock milestone resolves");
+    for (work, bound, bars) in [
+        (nested, NESTED_STOPS, &[b"goal branch".as_slice(), b"milestone branch", b"main"][..]),
+        (ordinary, STOPS, &[b"main".as_slice()][..]),
+    ] {
+        let path = drawn_with_bound(&work, inputs.clone(), bound);
+        assert_eq!(path.stops.len(), bound);
+        let drawn: Box<[_]> =
+            path.stops.iter().filter(|stop| stop.step == Step::Branch).map(|stop| stop.words.as_ref()).collect();
+        assert_eq!(drawn.as_ref(), bars);
+    }
+}
+
+#[test]
+fn the_nested_stop_count_includes_the_first_undrawn_stop() {
+    // The gallery's 25 stops, plus two review gates on all three segments and two main-only sign-offs.
+    const PATH_STOPS: usize = 33;
+    let work = resolve_path_fixture(&Room::new(), b"one-landing-milestone", ONE_LANDING_MILESTONE);
+    let mut inputs = path_inputs(&work, floor());
+    let extra_review = RuleGate { number: FLOOR_GATE + 1, blocking: false, freshness: JudgeFreshness::Clean };
+    inputs.rules[0].rule.gates =
+        Box::new([inputs.rules[0].rule.gates[0], extra_review, RuleGate { number: FLOOR_GATE + 2, ..extra_review }]);
+    let mut main = inputs.rules[0].clone();
+    main.number = FLOOR_RULE + 1;
+    main.rule.pattern.last = GateLast::Exact(b"main".as_slice().into());
+    main.rule.gates = Box::default();
+    main.rule.approvals = [1, 2].map(|role| RuleApproval { role, people: 1, freshness: JudgeFreshness::Clean }).into();
+    inputs.rules = Box::new([inputs.rules[0].clone(), main]);
+    assert_eq!((stop_count(&inputs), derive(&inputs).stops.len()), (PATH_STOPS, NESTED_STOPS));
 }

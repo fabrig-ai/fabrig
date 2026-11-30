@@ -25,21 +25,26 @@ pub(crate) struct Batch {
 pub(crate) enum Kind {
     /// A root, delegate or ordinary accepted proposal.
     Creation { creator: tasks::Party, maker: Option<u64>, places: Box<[tasks::DependencyPlace]> },
+    /// A root-made delegate keeps its origin even when waiting for a resource report.
+    ApplicationDelegate { task: u64 },
     /// An accepted result proposal belonging to a closing task.
     Result { proposer: u64, proposal: u64 },
 }
 
 impl Kind {
-    fn by(&self) -> tasks::Party {
+    pub(crate) fn by(&self) -> tasks::Party {
         match self {
             Kind::Creation { creator, .. } => *creator,
-            Kind::Result { proposer, .. } => tasks::Party::Task(*proposer),
+            Kind::ApplicationDelegate { task } | Kind::Result { proposer: task, .. } => tasks::Party::Task(*task),
         }
     }
     pub(crate) fn event(self, reply_to: ReplyTo, batch: Box<[tasks::New]>) -> tasks::Event {
         match self {
             Kind::Creation { creator, maker, places } => {
                 tasks::Event::Make { reads_project: false, reply_to, creator, maker, batch, places }
+            }
+            Kind::ApplicationDelegate { task } => {
+                tasks::Event::MakeApplicationDelegate { reads_project: false, reply_to, task, batch }
             }
             Kind::Result { proposer, proposal } => {
                 tasks::Event::MakeResultFollowups { reads_project: false, reply_to, proposer, proposal, batch }

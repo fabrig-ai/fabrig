@@ -1,13 +1,14 @@
-//! Task row parts (temper/docs/design/client/forge/parts.md, 5).
+//! Task row parts (temper/docs/design/client/forge/parts.md, 3 and 5).
 use alloc::boxed::Box;
 use jig_client::contract::{self as c, RowPart};
 use jig_client_protocol_link as link;
 use jig_client_protocol_wire as jig;
+pub use link::translate::decode_hold_category;
 use skein_lib::{List, Reader, Wall};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{
     self as wire,
-    v1::{ChatPart, GoalPart, MilestonePart, MilestoneTotals},
+    v1::{Attention, ChangePart, ChatPart, GoalPart, MilestoneTotals},
 };
 
 #[must_use]
@@ -25,7 +26,7 @@ fn value(line: &c::TaskLine) -> Option<&[u8]> {
                 None
             }
         }
-        RowPart::Unknown | RowPart::NotServed(_) | RowPart::Failed(_) => None,
+        RowPart::Nothing | RowPart::Unknown | RowPart::NotServed(_) | RowPart::Failed(_) => None,
     }
 }
 
@@ -41,21 +42,25 @@ pub fn chat(line: &c::TaskLine) -> Option<ChatPart> {
     if reader.is_empty() { Some(part) } else { None }
 }
 
+#[must_use]
+pub fn change(line: &c::TaskLine) -> Option<ChangePart> {
+    let mut reader = Reader::new(value(line)?);
+    let part = ChangePart::decode(&wire::v1::CEILINGS, &mut reader).ok()?;
+    if reader.is_empty() { Some(part) } else { None }
+}
+
 #[derive(Debug)]
 pub struct MilestoneRow {
     pub whole: Option<Wall>,
     pub totals: MilestoneTotals,
     pub goals: List<(c::TaskLine, Option<Box<[u8]>>)>,
     pub more: u32,
+    pub attention: Option<Attention>,
 }
 
 #[must_use]
 pub fn milestone(line: &c::TaskLine, limits: &link::Limits) -> Option<MilestoneRow> {
-    let mut reader = Reader::new(value(line)?);
-    let part = MilestonePart::decode(&wire::v1::CEILINGS, &mut reader).ok()?;
-    if !reader.is_empty() {
-        return None;
-    }
+    let part = wire::decode_milestone_part(value(line)?, &wire::v1::CEILINGS)?;
 
     let mut goals = List::with_capacity(part.goals.len());
     let mut more = part.more;
@@ -74,6 +79,7 @@ pub fn milestone(line: &c::TaskLine, limits: &link::Limits) -> Option<MilestoneR
         totals: part.totals,
         goals,
         more,
+        attention: part.attention,
     })
 }
 

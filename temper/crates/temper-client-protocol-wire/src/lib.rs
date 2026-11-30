@@ -81,12 +81,16 @@ pub const GOAL_PART: u32 = 1;
 pub const CHAT_PART: u32 = 2;
 /// A milestone's totals and goals (temper/docs/design/client/forge/parts.md, 2).
 pub const MILESTONE_PART: u32 = 3;
+/// A change's attention (temper/docs/design/client/forge/parts.md, 2).
+pub const CHANGE_PART: u32 = 4;
 /// A goal part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const GOAL_PART_BYTES: u32 = 1024;
 /// A chat part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const CHAT_PART_BYTES: u32 = 1024;
 /// A milestone part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const MILESTONE_PART_BYTES: u32 = 32768;
+/// A change part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+pub const CHANGE_PART_BYTES: u32 = 1024;
 /// The application's stable owners on jig's client wire (client/forge/records.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -736,6 +740,45 @@ pub const GOAL_SCOPE: &[u8] =
 pub const GOAL_AGREED: &[u8] =
     b"The work is to be agreed: before anything is changed, ask your requester your plan with message, as a question, and wait for the answer.";
 
+/// The first draft line's path, if nonempty (temper/docs/design/domain/goal-provenance.md, 2).
+#[must_use]
+pub fn goal_draft(words: &[u8]) -> Option<&[u8]> {
+    let path = goal_line(words, b"Draft: ")?;
+    if path.is_empty() { None } else { Some(path) }
+}
+
+/// The first chat line's task number, if valid (temper/docs/design/domain/goal-provenance.md, 2).
+#[must_use]
+pub fn goal_chat(words: &[u8]) -> Option<u64> {
+    let number = goal_line(words, b"Chat: T")?;
+    if number.is_empty() || (number.len() > 1 && number.first() == Some(&b'0')) {
+        return None;
+    }
+    let mut value = 0_u64;
+    for byte in number {
+        if !byte.is_ascii_digit() {
+            return None;
+        }
+        value = value.checked_mul(10)?.checked_add(u64::from(byte.checked_sub(b'0')?))?;
+    }
+    Some(value)
+}
+
+fn goal_line<'a>(words: &'a [u8], prefix: &[u8]) -> Option<&'a [u8]> {
+    let mut start = 0;
+    for end in 0..=words.len() {
+        if end != words.len() && words.get(end) != Some(&b'\n') {
+            continue;
+        }
+        let line = words.get(start..end).expect("line boundaries within the words");
+        if let Some(rest) = line.strip_prefix(prefix) {
+            return Some(rest.trim_ascii_end());
+        }
+        start = end.saturating_add(1);
+    }
+    None
+}
+
 /// Encode a person's devices (temper/docs/design/client/forge/records.md).
 #[must_use]
 pub fn devices(record: &v1::Devices) -> Box<[u8]> {
@@ -787,18 +830,38 @@ pub fn decode_goal_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::GoalPar
     match v1::GoalPart::decode(limits, &mut reader) {
         Ok(part) if reader.is_empty() => Some(part),
         Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => {
-            // Row parts carry the owner's version only. A part ending exactly
-            // before own_branch takes that field's default.
-            let mut out = skein_lib::Writer::new(bytes.len().checked_add(1)?);
-            out.put(bytes).ok()?;
-            out.put(&[0]).ok()?;
-            let corrected = out.finish();
-            let mut reader = Reader::new(&corrected);
-            let part = v1::GoalPart::decode(limits, &mut reader).ok()?;
-            if reader.is_empty() { Some(part) } else { None }
+            let bytes = with_part_defaults(bytes, &[0, 0])?;
+            v1::GoalPart::decode(limits, &mut Reader::new(&bytes)).ok()
+        }
+        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => {
+            let bytes = with_part_defaults(bytes, &[0])?;
+            v1::GoalPart::decode(limits, &mut Reader::new(&bytes)).ok()
         }
         Ok(_) | Err(_) => None,
     }
+}
+
+/// Decode a complete milestone row part (temper/docs/design/client/forge/parts.md, 3).
+#[must_use]
+pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::MilestonePart> {
+    let mut reader = Reader::new(bytes);
+    match v1::MilestonePart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => Some(part),
+        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => {
+            let bytes = with_part_defaults(bytes, &[0])?;
+            v1::MilestonePart::decode(limits, &mut Reader::new(&bytes)).ok()
+        }
+        Ok(_) | Err(_) => None,
+    }
+}
+
+// Opaque parts carry the owner's version only. Default only a tail ending
+// exactly at the start of a defaulted field, not a truncated value in it.
+fn with_part_defaults(bytes: &[u8], tail: &[u8]) -> Option<Box<[u8]>> {
+    let mut out = skein_lib::Writer::new(bytes.len().checked_add(tail.len())?);
+    out.put(bytes).ok()?;
+    out.put(tail).ok()?;
+    Some(out.finish())
 }
 
 /// Encode a milestone's totals (temper/docs/design/domain/milestones.md, 7).

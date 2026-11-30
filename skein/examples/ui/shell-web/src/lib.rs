@@ -3,6 +3,11 @@
 
 pub mod duties;
 
+/// The notes example's loading placeholder markup.
+pub const LOADING_HTML: &[u8] = include_bytes!("../loading.html");
+/// The notes example's loading placeholder stylesheet.
+pub const LOADING_CSS: &[u8] = include_bytes!("../loading.css");
+
 #[cfg(target_arch = "wasm32")]
 use skein_lib::Queue;
 #[cfg(target_arch = "wasm32")]

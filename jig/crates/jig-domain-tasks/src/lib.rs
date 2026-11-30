@@ -162,16 +162,16 @@ pub use activity::{
     ActivityLine, DecidedProposal, EndKind, Fresh, Line, NOW_LINE, STOOD_WORDS, Why, line_bytes_limit,
     lines_per_decision,
 };
-pub use batch::{bounded_batch, valid_authority, valid_contract, valid_spec};
+pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, valid_spec};
 pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
     InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass, NewsWait, NoticeState,
     Parameter, Party, PersonAddress, PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots,
-    Problem, ProcedureDecision, ProcedureEnd, ProcedureInput, ProcedureMessage, QuestionAnswerer, QuestionCredit,
-    QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState, RecurringTemplate, Refusal,
-    ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext,
-    SavedResource, SettingsRevision, Spec, Stage, Status, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy,
+    Problem, ProcedureDecision, ProcedureInput, ProcedureMessage, QuestionAnswerer, QuestionCredit, QuestionNotice,
+    QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState, RecurringTemplate, Refusal, ReplyHint, Request,
+    ResourceAccess, ResultField, ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext, SavedResource,
+    SettingsRevision, Spec, Stage, Status, StepEnd, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy,
     Suspended, Suspension, TaskRecord, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{

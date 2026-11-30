@@ -1,7 +1,7 @@
 use jig_domain_tasks::{
     self as tasks, Active, Amendment, Cancel, Cause, End, Ending, Event, Executor, Funder, Hold, HoldKind, Holding,
-    Key, Line, Name, Party, PersonAddress, Phase, ProcedureDecision, ProcedureEnd, Refusal, Release, ResourceKind,
-    SavedResource, Status, Stored, Taken, TaskResult,
+    Key, Line, Name, Party, PersonAddress, Phase, ProcedureDecision, Refusal, Release, ResourceKind, SavedResource,
+    Status, StepEnd, Stored, Taken, TaskResult,
 };
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, done, refused, response, task};
 use skein_lib::Duration;
@@ -82,7 +82,7 @@ fn keep(world: &mut World) {
     assert_eq!(world.record(1).waiting_on.as_ref(), [2]);
 }
 
-fn procedure(world: &mut World, number: u64, end: ProcedureEnd) -> Reply {
+fn procedure(world: &mut World, number: u64, end: StepEnd) -> Reply {
     let context = &world.contexts[&number];
     let read = context.inbox.last().map(|word| word.number);
     let step = world.record(number).attempt + 1;
@@ -238,17 +238,17 @@ fn a_procedures_done_step_is_refused_whole_while_kept_but_wait_and_failure_still
     let mut new = task(1, &[]);
     new.executor = Executor::Procedure { connector: 1, code: 1 };
     world.make(PERSON_PARTY, vec![new, task(2, &[])]);
-    assert_eq!(procedure(&mut world, 1, ProcedureEnd::Wait), Reply::Done);
+    assert_eq!(procedure(&mut world, 1, StepEnd::Wait), Reply::Done);
     keep(&mut world);
     assert_eq!(world.contexts[&1].pending.as_ref(), [2]);
     let before = world.records.clone();
-    refused(procedure(&mut world, 1, ProcedureEnd::Result(report())), 1, Refusal::Kept, &[2]);
+    refused(procedure(&mut world, 1, StepEnd::Result(report())), 1, Refusal::Kept, &[2]);
     assert_eq!(world.records, before);
-    assert_eq!(procedure(&mut world, 1, ProcedureEnd::Wait), Reply::Done);
+    assert_eq!(procedure(&mut world, 1, StepEnd::Wait), Reply::Done);
     done(&mut world, 2);
     assert_eq!(world.record(1).phase, Phase::Active(Active::Due));
     assert!(world.contexts[&1].pending.is_empty());
-    assert_eq!(procedure(&mut world, 1, ProcedureEnd::Result(report())), Reply::Done);
+    assert_eq!(procedure(&mut world, 1, StepEnd::Result(report())), Reply::Done);
     world.settle(1);
     assert!(matches!(world.results[&1], Ending::Done(_)));
 
@@ -258,10 +258,7 @@ fn a_procedures_done_step_is_refused_whole_while_kept_but_wait_and_failure_still
     new.executor = Executor::Procedure { connector: 1, code: 1 };
     world.make(PERSON_PARTY, vec![new, task(2, &[])]);
     keep(&mut world);
-    assert_eq!(
-        procedure(&mut world, 1, ProcedureEnd::Result(TaskResult::Failure { reason: Box::new([1]) })),
-        Reply::Done
-    );
+    assert_eq!(procedure(&mut world, 1, StepEnd::Result(TaskResult::Failure { reason: Box::new([1]) })), Reply::Done);
     world.settle(1);
     assert!(matches!(world.results[&1], Ending::Failed { .. }));
 }
@@ -276,7 +273,7 @@ fn a_procedures_invalid_done_step_is_refused_as_kept() {
     keep(&mut world);
     let before = world.records.clone();
     let invalid = TaskResult::Report { words: Box::new([7, 8]) };
-    refused(procedure(&mut world, 1, ProcedureEnd::Result(invalid)), 1, Refusal::Kept, &[2]);
+    refused(procedure(&mut world, 1, StepEnd::Result(invalid)), 1, Refusal::Kept, &[2]);
     assert_eq!(world.records, before);
 }
 

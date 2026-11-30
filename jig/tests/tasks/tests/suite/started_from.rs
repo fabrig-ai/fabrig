@@ -1,4 +1,4 @@
-use jig_domain_tasks::{self as tasks, Event, Executor, KeptStart, Party, ProcedureDecision, ProcedureEnd, Refusal};
+use jig_domain_tasks::{self as tasks, Event, Executor, KeptStart, Party, ProcedureDecision, Refusal, StepEnd};
 use jig_tasks_world::{LIMITS, PERSON_PARTY as REQUESTER, Reply, World, done, step, task};
 use skein_lib::ReplyTo;
 
@@ -29,7 +29,7 @@ fn mark(world: &mut World, dependencies: &[u64]) {
         step(
             world,
             PROCEDURE,
-            ProcedureDecision { started_from: dependencies.into(), ..ProcedureDecision::new(ProcedureEnd::Wait) }
+            ProcedureDecision { started_from: dependencies.into(), ..ProcedureDecision::new(StepEnd::Wait) }
         ),
         Reply::Done
     );
@@ -116,7 +116,7 @@ fn a_mark_naming_no_dependency_refuses_the_step_whole() {
                         eligible: true,
                     },
                 })]),
-                ..ProcedureDecision::new(ProcedureEnd::Hold(tasks::Hold::Drift))
+                ..ProcedureDecision::new(StepEnd::Hold(tasks::Hold::Drift))
             },
         ),
         &[OTHER],
@@ -177,7 +177,7 @@ fn a_procedure_amendment_cannot_drop_a_delegates_marked_dependency() {
                     stop_run: false,
                     amendment: Box::new(amendment(&[])),
                 }]),
-                ..ProcedureDecision::new(ProcedureEnd::Wait)
+                ..ProcedureDecision::new(StepEnd::Wait)
             },
         }),
         &[DEPENDENCY],
