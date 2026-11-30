@@ -745,6 +745,18 @@ pair = "default"
 package = "temper-service"
 filter = "kind(lib)"
 
+# Charter text exercised by the service and compared with the deployment set.
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/fabrig_overlay/*.md"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(/::fabrig_overlay::/)"
+[[fixture.reader]]
+pair = "default"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=temper::fabrig_overlay_fixtures_match_the_deployment_set)"
+
 # Synthetic keys for the service's push and provider-admission unit tests.
 [[fixture]]
 paths = ["temper/crates/temper-service/src/tests/fixtures/vapid.pem"]

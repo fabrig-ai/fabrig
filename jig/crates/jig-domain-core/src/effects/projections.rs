@@ -92,17 +92,45 @@ fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u6
     let Some(state) = core.projections.get_mut(&number) else { return };
     let before = header(state);
     if row.number == number {
-        let mut next = state.goal.clone();
-        next.words.clone_from(&row.spec.words);
-        next.phase.clone_from(&row.phase);
-        if let Some(priority) = row.tracked {
-            next.priority = priority;
+        let priority = row.tracked.unwrap_or(state.goal.priority);
+        let words_changed = state.goal.words != row.spec.words;
+        state.changed |= words_changed || state.goal.priority != priority || state.goal.phase != row.phase;
+        if words_changed {
+            state.goal.words.clone_from(&row.spec.words);
         }
-        state.changed |= state.goal != next;
-        if fresh || state.goal.words != next.words {
-            write(out, ProjectionRecord::GoalWords { goal: number, task: number, words: next.words.clone() });
+        if fresh || words_changed {
+            write(out, ProjectionRecord::GoalWords { goal: number, task: number, words: state.goal.words.clone() });
         }
-        state.goal = next;
+        state.goal.priority = priority;
+        if state.goal.phase != row.phase {
+            state.goal.phase.clone_from(&row.phase);
+        }
+    }
+    save_plan_task(state, row, limits.tasks.tree_tasks, out);
+    let after = header(state);
+    if fresh || before != after {
+        write(out, after);
+    }
+}
+
+fn save_plan_task(state: &mut Projection, row: &tasks::TaskRecord, capacity: u32, out: &mut Queue<Request>) {
+    let goal = state.goal.number;
+    for old in &mut state.plan {
+        if old.number != row.number {
+            continue;
+        }
+        if old.requester != row.requester || old.phase != row.phase {
+            old.requester = row.requester;
+            old.phase.clone_from(&row.phase);
+            write(out, ProjectionRecord::TaskHot { goal, task: old.hot() });
+            state.changed = true;
+        }
+        if old.words != row.spec.words {
+            old.words.clone_from(&row.spec.words);
+            write(out, ProjectionRecord::TaskWords { goal, task: row.number, words: old.words.clone() });
+            state.changed = true;
+        }
+        return;
     }
     let next = ProjectionTask {
         number: row.number,
@@ -110,36 +138,13 @@ fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u6
         words: row.spec.words.clone(),
         phase: row.phase.clone(),
     };
-    let mut found = false;
-    for old in &mut state.plan {
-        if old.number == row.number {
-            state.changed |= *old != next;
-            if old.hot() != next.hot() {
-                write(out, ProjectionRecord::TaskHot { goal: number, task: next.hot() });
-            }
-            if old.words != next.words {
-                write(out, ProjectionRecord::TaskWords { goal: number, task: row.number, words: next.words.clone() });
-            }
-            *old = next.clone();
-            found = true;
-            break;
-        }
-    }
-    if !found {
-        write(out, ProjectionRecord::TaskHot { goal: number, task: next.hot() });
-        write(out, ProjectionRecord::TaskWords { goal: number, task: row.number, words: next.words.clone() });
-        let mut plan = List::with_capacity(limits.tasks.tree_tasks);
-        for old in core::mem::replace(&mut state.plan, Box::new([])) {
-            plan.push(old).expect("bounded tree plan");
-        }
-        plan.push(next).expect("lifetime tree task room admitted");
-        state.plan = plan.into_boxed();
-        state.changed = true;
-    }
-    let after = header(state);
-    if fresh || before != after {
-        write(out, after);
-    }
+    write(out, ProjectionRecord::TaskHot { goal, task: next.hot() });
+    write(out, ProjectionRecord::TaskWords { goal, task: row.number, words: next.words.clone() });
+    let mut plan = List::from_boxed(core::mem::replace(&mut state.plan, Box::new([])));
+    plan.raise(capacity);
+    plan.push(next).expect("lifetime tree task room admitted");
+    state.plan = plan.into_boxed();
+    state.changed = true;
 }
 
 pub(crate) fn history(

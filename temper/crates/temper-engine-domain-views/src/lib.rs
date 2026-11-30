@@ -1,0 +1,11 @@
+//! The root’s read model for forge rows (temper/docs/design/client/forge/parts.md, 4;
+//! temper/docs/design/client/forge/records.md, Where each row came from).
+#![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
+
+extern crate alloc;
+
+pub mod changes_from;
+pub mod milestones;
+pub mod parts;
+pub mod status;

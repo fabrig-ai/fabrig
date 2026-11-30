@@ -27,7 +27,6 @@ mod goal;
 mod kinds;
 pub(crate) mod landing;
 mod limit_settings;
-mod milestones;
 pub(crate) mod now;
 mod panels;
 pub(crate) mod parts;
@@ -79,6 +78,11 @@ fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
         | tasks::Phase::Ended(_)
         | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Closing(_), .. } => None,
     }
+}
+
+fn procedure_step(connector: u16, task: u64, step: u64, code: u32, decision: ProcedureStep) -> Work {
+    use jig_domain_contract::{Connector, Up, procedures};
+    Work::Connector(Connector(connector), Up::Procedures(procedures::Up::Step { task, step, code, decision }))
 }
 
 /// Route one admitted input and its synchronous continuations in one decision.
@@ -207,7 +211,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             None | Some(_) => domain.work.push(Work::Core(core::Event::Period { project, period, budget, next })),
         },
         Event::Party(crate::PartyInput::ProcedureStep { task, step, connector, code, decision }) => {
-            domain.work.push(Work::Core(core::Event::ProcedureStep { task, step, connector, code, decision }));
+            domain.work.push(procedure_step(connector, task, step, code, decision));
         }
         Event::Party(crate::PartyInput::Whose { reply_to, sign_in }) => {
             domain.work.push(Work::People(people::Event::Whose { reply_to, sign_in }));
@@ -445,7 +449,7 @@ pub(crate) fn route_engine_requests(
                 {
                     domain.give_deployment_charters();
                 }
-                parts::saved(domain, &record);
+                temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
                 forge_route::revision_saved(domain, env, decision, &record);
@@ -484,7 +488,7 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             core::Request::Write(core::Write::Erase(key)) => {
-                parts::erased(domain, &key, &note_projects);
+                temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
                 }
@@ -830,6 +834,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
+        temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {
             if let Some(row) = domain.engine.core().tasks.task(task) {

@@ -1531,7 +1531,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::SaveTemperRevision { .. }
                 | top::Request::MarkedForges
                 | top::Request::Waits { .. }
-                | top::Request::MilestoneMarked { .. }
+                | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. }
                 | top::Request::Erase { .. }
                 | top::Request::Taken { .. }
@@ -2311,16 +2311,17 @@ fn landing_subscriptions_admit_shared_watches_and_refuse_a_full_union() {
     assert!(!world.stored().contains_key(&key), "a refused watch must retain no subscription");
 }
 
-#[test]
-fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
-    use skein_fake_forge_domain::api::Check;
-    use skein_lib::Duration;
+const OUTAGE_CHANGE: u64 = 51;
+const OUTAGE_BRANCH: &[u8] = b"temper/51";
+const OUTAGE_SPAN: skein_lib::Duration = skein_lib::Duration::from_secs(180);
+
+fn pending_ci_change() -> (World, skein_forge::api::Commit) {
     let mut world = World::new(292);
     world.adopt();
-    world.produce(b"temper/51");
-    let pull = world.open_pull(b"temper/51", b"main");
-    world.status(b"temper/51", Check::Pending);
-    let head = translate::commit(world.branch(b"temper/51"));
+    world.produce(OUTAGE_BRANCH);
+    let pull = world.open_pull(OUTAGE_BRANCH, b"main");
+    world.status(OUTAGE_BRANCH, skein_fake_forge_domain::api::Check::Pending);
+    let head = translate::commit(world.branch(OUTAGE_BRANCH));
     let mut row = change_row();
     row.pull = Some(pull);
     row.change.state = change::State::Checking { head };
@@ -2329,7 +2330,7 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
     world.event(top::Event::Change { row });
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
-            task: 51,
+            task: OUTAGE_CHANGE,
             number: 1,
             topic: top::Topic::Ci { repository: REPO, head },
             own_change: None,
@@ -2339,16 +2340,14 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
     });
     world.run_for(1);
     world.take_seen();
-    let from = world.wall();
-    let away = Duration::from_secs(180);
-    assert!(away > temper_engine_forge_world::LIMITS.change_policy.stall);
-    assert!(away > temper_engine_forge_world::LIMITS.client.lifetime);
-    let until = Wall::from_nanos(from.as_nanos() + away.as_nanos());
-    world.unavailable(from, until);
+    (world, head)
+}
+
+fn request_pending_ci_step(world: &mut World, entry: u64) {
     world.event(top::Event::StepChange {
         merge_job: false,
-        task: 51,
-        entry: 1,
+        task: OUTAGE_CHANGE,
+        entry,
         heard: change::Heard {
             review_request: None,
             closer_waiting: false,
@@ -2369,11 +2368,23 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
         pending: Box::new([]),
         kept: false,
     });
+}
+
+#[test]
+fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
+    use skein_fake_forge_domain::api::Check;
+    let (mut world, head) = pending_ci_change();
+    let from = world.wall();
+    assert!(OUTAGE_SPAN > temper_engine_forge_world::LIMITS.change_policy.stall);
+    assert!(OUTAGE_SPAN > temper_engine_forge_world::LIMITS.client.lifetime);
+    let until = Wall::from_nanos(from.as_nanos() + OUTAGE_SPAN.as_nanos());
+    world.unavailable(from, until);
+    request_pending_ci_step(&mut world, 1);
     world.run_for(90);
-    assert!(matches!(world.change(51).change.state, change::State::Checking { .. }));
-    world.status(b"temper/51", Check::Passed); // no hook or Hint reaches the connector
+    assert!(matches!(world.change(OUTAGE_CHANGE).change.state, change::State::Checking { .. }));
+    world.status(OUTAGE_BRANCH, Check::Passed); // no hook or Hint reaches the connector
     world.run_to(until);
-    assert!(matches!(world.change(51).change.state, change::State::Checking { .. }));
+    assert!(matches!(world.change(OUTAGE_CHANGE).change.state, change::State::Checking { .. }));
     world.run_for(60);
     let recovered = world.take_seen();
     assert!(recovered.iter().any(|r| matches!(r, top::Request::News { news: top::News::Ci { head: seen, status: skein_forge::api::Ci::Passed }, .. } if *seen == head)), "forge back refreshes the subscription: {recovered:?}");
@@ -2403,8 +2414,71 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
     }
     assert_eq!(landed, Some(translate::commit(world.branch(b"main"))));
     assert_eq!(world.writes(), 1, "one merge, no duplicate effect");
-    assert_eq!(world.change(51).change.repairs, 0);
+    assert_eq!(world.change(OUTAGE_CHANGE).change.repairs, 0);
     assert!(world.hints().is_empty(), "no delivery supplied the green status");
+}
+
+#[test]
+fn an_outage_moves_a_checking_changes_reported_stall() {
+    use jig_domain_core::{AtBound, Bound, ReportedBound, Thing, Unbounded, WaitKind, WaitObject, reported_wait};
+    use skein_lib::{Duration, List, Time};
+    use temper_client_protocol_wire::waits::{CHANGE_CHECKING, THING_FORGE};
+    use temper_engine_forge_world::LIMITS;
+
+    const FIRST_READ: Duration = Duration::from_secs(8);
+    const BEFORE_OUTAGE: u64 = 5;
+    const SLOW_READ: Duration = Duration::from_secs(40);
+
+    let (mut world, _) = pending_ci_change();
+    // Count part of the gather's stall before the forge stops answering.
+    world.slow_calls(FIRST_READ);
+    request_pending_ci_step(&mut world, 1);
+    world.run_for(BEFORE_OUTAGE);
+    let [prior] = world.wait_report(OUTAGE_CHANGE) else { panic!("one checking wait before outage") };
+    let origin = prior.since;
+    let ReportedBound::At { at: before, then: AtBound::Hold } = prior.bound else {
+        panic!("checking is bounded by a hold: {prior:?}");
+    };
+    let from = world.wall();
+    let until = Wall::from_nanos(from.as_nanos() + OUTAGE_SPAN.as_nanos());
+    assert!(origin < from && from < before && before < until, "outage interrupts a counting stall");
+    world.unavailable(from, until);
+    let things = List::from_boxed(Box::new([Thing { what: THING_FORGE, number: u64::from(REPO.forge), owner: None }]));
+    for at in [before, until] {
+        world.run_to(at);
+        let started = world.outage_since().expect("forge recorded the outage");
+        assert!(started > origin);
+        let [report] = world.wait_report(OUTAGE_CHANGE) else { panic!("one checking wait during outage") };
+        let record = reported_wait(OUTAGE_CHANGE, report, report.since, LIMITS.waits, None);
+        assert_eq!(record.kind, WaitKind::Step);
+        assert_eq!(record.object, WaitObject::Procedure { step: CHANGE_CHECKING, things: things.clone() });
+        assert_eq!(record.since, started.max(origin));
+        assert_eq!(record.bound, Bound::None(Unbounded::Outage));
+        world.check().expect("whole at the outage's quiet point");
+    }
+    let started = world.outage_since().expect("still waiting for the forge's answer");
+    // The forge answers again, but the gather still has reads to finish.
+    world.slow_calls(SLOW_READ);
+    let horizon = Time::from_nanos(until.as_nanos() + LIMITS.client.poll_max.as_nanos() + SLOW_READ.as_nanos());
+    while world.outage_since().is_some() {
+        assert!(world.step_until(horizon), "forge answers before the horizon");
+    }
+    let answered = world.wall();
+    world.run_to(answered);
+    let moved = Wall::from_nanos(before.as_nanos() + (answered.as_nanos() - started.as_nanos()));
+    let [report] = world.wait_report(OUTAGE_CHANGE) else { panic!("one checking wait after the answer") };
+    assert_eq!(report.since, origin);
+    assert_eq!(
+        report.bound,
+        ReportedBound::At { at: moved, then: AtBound::Hold },
+        "origin {origin:?}, old bound {before:?}, outage {started:?} to {answered:?}: {report:?}"
+    );
+    world.run_to(moved);
+    let change::State::Held { hold, .. } = &world.change(OUTAGE_CHANGE).change.state else {
+        panic!("checking holds at its moved bound: {:?}", world.change(OUTAGE_CHANGE).change.state);
+    };
+    assert_eq!((hold.cause, hold.since), (change::Cause::Stalled, moved));
+    assert!(world.wait_report(OUTAGE_CHANGE).is_empty(), "the hold clears the report");
 }
 
 #[test]

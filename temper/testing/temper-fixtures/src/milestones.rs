@@ -17,7 +17,7 @@ pub fn part(
         rows.push(w::MilestoneGoal { line: line_bytes(line), headline: headline.map(Into::into) })
             .expect("fixture goals");
     }
-    let part = w::MilestonePart { whole: whole.map(Wall::as_nanos), totals, goals: rows, more };
+    let part = w::MilestonePart { whole: whole.map(Wall::as_nanos), totals, goals: rows, more, attention: None };
     let mut writer = Writer::new(
         usize::try_from(part.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
             .expect("fixture size"),

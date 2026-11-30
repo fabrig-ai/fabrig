@@ -6,8 +6,8 @@ holds a plan of its own in `.goal/` on its branch: whose `.goal/` is,
 how the goal's design delivery bounds it, the prepared landing head
 that leaves it out of what lands, the part of the check before landing
 that binds to that head, the close, and the record that keeps it once
-the goal lands. No charter word tells a goal to use it yet
-(`../../draft/any-project.execution.md`, section 2).
+the goal lands. The stock's `design` file tells a goal to use it, by the
+path its brief names (2; `../../draft/any-project.md`, 4.2).
 
 ## 1. In one page
 
@@ -53,12 +53,25 @@ the goal lands. No charter word tells a goal to use it yet
   at. A g found already there keeps what its hold holds.
 - **Never changed:** the record holds for the goal's life. A base that
   gains `.goal/` later changes nothing of it (5).
-- **Said in its brief:** where the hold says `project`, a design writer's
-  Home line (`branches.md`, 3, *Its brief says so*) is followed by a
-  second: `This goal holds no .goal/: its base held one as the goal
-  began, so .goal/ is the project's, ordinary content.` Where it says
-  `goal` or `unrecorded`, the brief is as before, so the goals of a
-  project with no `.goal/` read nothing new.
+- **Said in its brief:** a design writer's Home line (`branches.md`, 3,
+  *Its brief says so*) is followed by a second that names the goal's
+  plan, or says the goal holds none, so that the charter's words name
+  the plan by the path the brief gives and never `.goal/` itself
+  (`../../draft/one-door.execution.md`, 2):
+  - `goal`: `The goal's plan is .goal/ on the goal branch: Markdown
+    files at its top level, delivered as design, left out of what lands
+    and kept on the goal's record.`
+  - `project`: `This goal holds no plan of its own: its base held .goal/
+    as the goal began, so .goal/ is the project's, ordinary content.`
+  - `unrecorded`: no second line. Such a goal lands as before (4), so
+    its brief names no plan, and the charter's words keep its plan in
+    its specs and its report note.
+
+  The words that read these lines are the stock's `design` file
+  (`../../draft/any-project.md`, 4.2): "the path your brief names for
+  the goal's plan", and "where your brief names no plan of the goal's
+  own". The line's words are the brief's alone; a later path for the
+  plan (one door's documents) changes the `goal` line and no charter.
 
 ## 3. Delivered
 
@@ -314,10 +327,15 @@ admits a change to a turn asks both.
 - **No wire moves:** the worker isn't told whose `.goal/` is (3).
 - **Goals already running** hold `unrecorded` and land as before. A goal
   of this build whose branch never holds `.goal/` lands as before.
-- **dev.fabrig.ai** needs no step by hand: fabrig's main holds no
-  `.goal/`, so its goals hold `goal`, and none writes `.goal/` until a
-  later goal's words ask it to (`../../draft/any-project.execution.md`,
-  section 1, A3); their landings stay on g as before.
+- **dev.fabrig.ai** needs no step by hand for the plan: fabrig's main
+  holds no `.goal/`, so its goals hold `goal`. Its goals write
+  `.goal/contracts.md` once the stock's `design` file asks them to,
+  from the charters A3's by-hand step applies
+  (`../../draft/any-project.execution.md`, section 1, A3), and their
+  landings leave it out.
+- **The brief's second line** (2) is the engine's: a goal's next run
+  after a redeploy reads it, whatever charter revision it runs under.
+  A goal holding `unrecorded` reads none.
 
 ## 9. Testing
 
@@ -327,7 +345,8 @@ worlds for the delivery and job 5, a real-git story compiled; fuzzy
 where it says.
 
 - **Whose:** g made at a tip with no `.goal` holds `goal`, with one
-  `project`, and then the brief's line; a failed probe waits; a restart
+  `project`, and the brief's second line says each, word for word (2);
+  a hold `unrecorded` gives no second line; a failed probe waits; a restart
   cut before the entry probes the tip it then makes g at.
 - **Delivered:** a design delivery adding `.goal/plan.md` reaches g; a
   link, a directory, a file past 65,536 bytes, a 33rd file and a plan

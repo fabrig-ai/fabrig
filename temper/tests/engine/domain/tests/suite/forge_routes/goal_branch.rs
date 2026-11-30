@@ -22,6 +22,9 @@ const GOAL_BUDGET: u64 = 300; // Leaves 200 of the owner's 500 units for an outs
 // The stock coordinator's 11K allowance at the fixture's Sol prices (K = 8,720).
 const STOCK_GOAL_BUDGET: u64 = 95_920;
 
+pub(super) const GOAL_PLAN_LINE: &str = "The goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
+                                        delivered as design, left out of what lands and kept on the goal's record.";
+
 pub(super) fn stock_defaults() -> jig_domain_core::settings::Defaults {
     static DEFAULTS: std::sync::OnceLock<jig_domain_core::settings::Defaults> = std::sync::OnceLock::new();
     temper_engine_domain_world::oracle::config::copy_defaults(DEFAULTS.get_or_init(build_stock_defaults))
@@ -370,13 +373,19 @@ fn a_modifying_goals_first_run_waits_for_making_and_writes_design() {
     );
     let charter = temper_engine_smith::charter(&goal);
     assert!(charter.grants.deliver.is_some(), "the first run can deliver its first-wave design");
+    assert_design_home(&goal, GOAL_PLAN_LINE);
+    early_start::stop(&mut world, &goal);
+}
+
+pub(super) fn assert_design_home(goal: &engine::Assignment, plan: &str) {
+    const DELIVERY_LINE: &str = "deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.";
     let home = goal
         .sections
         .iter()
         .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-        .expect("design delivery line");
-    assert_eq!(home.body, engine::BriefBody::Text(b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.".as_slice().into()));
-    early_start::stop(&mut world, &goal);
+        .expect("design Home section");
+    let expected = format!("{DELIVERY_LINE}\n{plan}").into_bytes().into_boxed_slice();
+    assert_eq!(home.body, engine::BriefBody::Text(expected));
 }
 
 #[test]
@@ -386,18 +395,10 @@ fn a_design_brief_says_when_dot_goal_belongs_to_the_project() {
         .expect("main gains the project's .goal directory");
     ask(&mut world, GOAL_REQUEST, request);
     let goal = reviews::next_assignment(&mut world, FIRST_RUN);
-    let home = goal
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-        .expect("design delivery lines");
-    assert_eq!(
-        home.body,
-        engine::BriefBody::Text(
-            b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.\nThis goal holds no .goal/: its base held one as the goal began, so .goal/ is the project's, ordinary content."
-                .as_slice()
-                .into()
-        )
+    assert_design_home(
+        &goal,
+        "This goal holds no plan of its own: its base held .goal/ \
+         as the goal began, so .goal/ is the project's, ordinary content.",
     );
     early_start::stop(&mut world, &goal);
 }

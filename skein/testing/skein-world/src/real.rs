@@ -279,6 +279,7 @@ pub struct World<P, R> {
     heap: Option<Heap>,
     backend: Option<Backend>,
     adopted: Option<Adopted<P>>,
+    allowed_native: BTreeSet<Box<[u8]>>,
 }
 
 impl<P: Host, R: Referee<P>> World<P, R> {
@@ -310,6 +311,7 @@ impl<P: Host, R: Referee<P>> World<P, R> {
             heap: None,
             backend: None,
             adopted: None,
+            allowed_native: BTreeSet::new(),
         }
     }
 
@@ -320,10 +322,15 @@ impl<P: Host, R: Referee<P>> World<P, R> {
         self
     }
 
-    /// Refuses a spawn that has no hosted factory. No native child is launched.
+    /// Refuses a spawn with neither a hosted factory nor a named native program.
     /// `adopted` collects descriptors a shell opens outside the ring during a turn.
     pub fn require_hosted(&mut self, adopted: fn(&mut P, &mut BTreeSet<Fd>)) {
         self.adopted = Some(adopted);
+    }
+
+    /// Names a program a hosted-only world may launch on the kernel. A hosted factory takes precedence.
+    pub fn allow_native(&mut self, program: &[u8]) {
+        self.allowed_native.insert(program.into());
     }
 
     /// Starts a checked world under skein's counting allocator. Build every
@@ -495,6 +502,7 @@ impl<P: Host, R: Referee<P>> World<P, R> {
             waiting_children: BTreeMap::new(),
             reap_after_sample: BTreeSet::new(),
             spawn_started: BTreeMap::new(),
+            native_children: BTreeSet::new(),
             housekeeping: BTreeMap::new(),
             cleanup: VecDeque::new(),
             killed: Vec::new(),
@@ -596,6 +604,8 @@ struct Running<P, R> {
     waiting_children: BTreeMap<Token, usize>,
     reap_after_sample: BTreeSet<Token>,
     spawn_started: BTreeMap<Token, Time>,
+    // Hosted-only cleanup tracks real handles independently of scheduler sampling.
+    native_children: BTreeSet<Fd>,
     housekeeping: BTreeMap<Token, usize>,
     cleanup: VecDeque<(usize, Op)>,
     killed: Vec<Killed>,
@@ -959,7 +969,8 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         // End owned trees before reporting a verdict, including when the verdict
         // aborts. Observers retain descriptors still named by pending records.
         let hosted_only = self.world.adopted.is_some();
-        let mut children = self.world.controls.owned.spawned();
+        let mut children =
+            if hosted_only { core::mem::take(&mut self.native_children) } else { self.world.controls.owned.spawned() };
         let mut descriptors = children.clone();
         if hosted_only {
             descriptors.extend(self.world.signals.iter().filter_map(|(host, source)| {
@@ -994,6 +1005,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 } else if let Some(binding) = self.ring.bindings.get(&complete.op) {
                     // Returns already in `ready` recorded ownership when reaped.
                     self.processes.get_mut(binding.host).expect("a completion has an owner").completed(&complete);
+                    children.extend(native_pidfd(&complete));
                 }
             }
             if kernel.in_flight() == 0 {
@@ -1131,11 +1143,16 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
     fn accept_reaped(&mut self) {
         while let Some(mut complete) = self.ring.arrived.pop() {
             let owned = &self.world.controls.owned;
-            if matches!(complete.kind, Op::Spawn { .. })
-                && let Some(launched) = self.spawn_started.remove(&complete.op)
-                && let Ok(Done::Spawned { pidfd, .. }) = &complete.result
-            {
-                owned.admit(*pidfd, None, Some(launched));
+            if matches!(complete.kind, Op::Spawn { .. }) {
+                let launched = self.spawn_started.remove(&complete.op);
+                if let Some(pidfd) = native_pidfd(&complete) {
+                    if let Some(launched) = launched {
+                        owned.admit(pidfd, None, Some(launched));
+                    }
+                    if self.world.adopted.is_some() {
+                        self.native_children.insert(pidfd);
+                    }
+                }
             }
             if let Op::Wait { pidfd, reap } = &mut complete.kind {
                 if owned.watches(*pidfd) && matches!(complete.result, Ok(Done::Exit(_))) {
@@ -1184,8 +1201,15 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     self.spawn_started.insert(record.op, Clock::new().now().now);
                 }
             }
+            Op::Wait { pidfd, .. } | Op::Signal { pidfd, .. }
+                if self.world.adopted.is_some()
+                    && !self.processes.get(host).expect("an operation owner").fds.contains(pidfd) =>
+            {
+                self.synthetic(record, Err(Error::Other(9)));
+                return;
+            }
             Op::Wait { pidfd, reap } => {
-                if let Some(child) = self.hosted_child(host, *pidfd).and_then(|child| self.children.get_mut(&child)) {
+                if let Some(child) = self.placeholders.get(pidfd).and_then(|child| self.children.get_mut(child)) {
                     match child.exit {
                         Some(exit) => self.synthetic(record, Ok(Done::Exit(exit))),
                         None => {
@@ -1195,10 +1219,6 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     }
                     return;
                 }
-                if self.world.adopted.is_some() {
-                    self.synthetic(record, Err(Error::Other(9)));
-                    return;
-                }
                 if *reap && self.world.controls.owned.watches(*pidfd) {
                     // Observe the zombie before Linux removes its schedstat.
                     self.reap_after_sample.insert(record.op);
@@ -1206,7 +1226,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 }
             }
             Op::Signal { pidfd, signal, reason, .. } => {
-                if let Some(child) = self.hosted_child(host, *pidfd).and_then(|child| self.children.get(&child)) {
+                if let Some(child) = self.placeholders.get(pidfd).and_then(|child| self.children.get(child)) {
                     let child_host = child.host;
                     let writer = child.signal_writer;
                     let result = if child.exit.is_some()
@@ -1233,12 +1253,9 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     self.synthetic(record, result);
                     return;
                 }
-                if self.world.adopted.is_some() {
-                    self.synthetic(record, Err(Error::Other(9)));
-                    return;
-                }
             }
             Op::Close { fd } => {
+                self.native_children.remove(fd);
                 self.world.controls.owned.forget(*fd);
                 if let Some(host) = self.placeholders.remove(fd) {
                     let child = self.children.get_mut(&host).expect("registered placeholder");
@@ -1284,20 +1301,14 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         self.ring.submits.push(record);
     }
 
-    fn hosted_child(&self, requester: usize, pidfd: Fd) -> Option<usize> {
-        if self.world.adopted.is_some()
-            && !self.processes.get(requester).expect("a process per host").fds.contains(&pidfd)
-        {
-            return None;
-        }
-        self.placeholders.get(&pidfd).copied()
-    }
-
     fn try_hosted_spawn(&mut self, host: usize, spawn: &mut Spawn) -> Option<Result<Done, Error>> {
         if let Some(program) = self.world.programs.iter().position(|entry| entry.program == spawn.program) {
             return Some(self.spawn(host, program, spawn));
         }
         self.world.adopted?;
+        if self.world.allowed_native.contains(&spawn.program) {
+            return None;
+        }
         self.unhosted.get_or_insert_with(|| {
             format!("host {host} tried to spawn unregistered program {}", String::from_utf8_lossy(&spawn.program))
         });
@@ -1493,6 +1504,11 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 let fds = core::mem::take(&mut process.fds);
                 process.cleaned = true;
                 for fd in fds {
+                    if self.native_children.remove(&fd) {
+                        // An exited hosted process cannot finish closing its own child.
+                        skein_shell::keeper::abandon_binary(Some(fd), &[]);
+                        self.world.controls.owned.forget(fd);
+                    }
                     self.queue_cleanup(host, Op::Close { fd });
                 }
                 let child = self.children.get(&host).expect("registered child");
@@ -1542,6 +1558,14 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             process.cleanup = process.cleanup.checked_add(1).expect("cleanup operations fit");
             self.ring.submits.push(Submit { op, kind });
         }
+    }
+}
+
+fn native_pidfd(complete: &Complete) -> Option<Fd> {
+    if let (Op::Spawn { .. }, Ok(Done::Spawned { pidfd, .. })) = (&complete.kind, &complete.result) {
+        Some(*pidfd)
+    } else {
+        None
     }
 }
 
@@ -1818,6 +1842,7 @@ mod tests {
             waiting_children: BTreeMap::new(),
             reap_after_sample: BTreeSet::new(),
             spawn_started: BTreeMap::new(),
+            native_children: BTreeSet::new(),
             housekeeping: BTreeMap::new(),
             cleanup: VecDeque::new(),
             killed: Vec::new(),
@@ -2347,6 +2372,59 @@ mod tests {
         send(&mut running, 0, Token::new(1), Op::Spawn { spawn: Box::new(spawn) }, Time::ZERO);
         assert_eq!(running.unhosted.as_deref(), Some("host 0 tried to spawn unregistered program /unregistered"));
         assert!(running.ring.submits.is_empty(), "the kernel must not receive a native spawn");
+    }
+
+    #[test]
+    fn a_hosted_only_world_submits_only_named_native_programs() {
+        const GIT: &[u8] = b"/usr/bin/git";
+        let mut running = children_after_descriptor_cleanup();
+        running.world.require_hosted(|_, _| {});
+        running.world.allow_native(GIT);
+        let spawn = |program: &[u8]| Op::Spawn {
+            spawn: Box::new(skein_io::kernel::Spawn {
+                program: program.into(),
+                args: Box::new([]),
+                env: Box::new([]),
+                root: Fd::new(3),
+                dir: b".".as_slice().into(),
+                pipes: Box::new([]),
+                reach: None,
+            }),
+        };
+        send(&mut running, ROOT, Token::new(1), spawn(GIT), Time::ZERO);
+        assert_eq!(running.unhosted, None);
+        let submitted = running.ring.submits.pop().expect("git reaches the kernel");
+        assert!(matches!(submitted.kind, Op::Spawn { spawn } if spawn.program.as_ref() == GIT));
+
+        send(&mut running, ROOT, Token::new(2), spawn(b"/unregistered"), Time::ZERO);
+        assert_eq!(running.unhosted.as_deref(), Some("host 0 tried to spawn unregistered program /unregistered"));
+        assert!(running.ring.submits.is_empty(), "only the named program can reach the kernel");
+    }
+
+    #[test]
+    fn only_the_owner_can_submit_wait_and_signal_on_a_native_child() {
+        const NATIVE: Fd = Fd::new(41);
+        let mut running = children_after_descriptor_cleanup();
+        running.world.require_hosted(|_, _| {});
+        running.processes.get_mut(ROOT).expect("native child owner").fds.insert(NATIVE);
+
+        wait_for(&mut running, HOSTED, NATIVE);
+        send_kill(&mut running, HOSTED, NATIVE, Target::Group, Reason::Closed);
+        assert!(running.ring.submits.is_empty(), "neither request from a non-owner reaches the kernel");
+        let mut returned = Queue::with_capacity(2);
+        running.ring.deliver(HOSTED, &mut returned);
+        for op in [WAIT, SIGNAL] {
+            let complete = returned.pop().expect("each refused operation returns");
+            assert_eq!(complete.op, op);
+            assert_eq!(complete.result, Err(Error::Other(9)));
+        }
+
+        wait_for(&mut running, ROOT, NATIVE);
+        send_kill(&mut running, ROOT, NATIVE, Target::Group, Reason::Closed);
+        let wait = running.ring.submits.pop().expect("owner's wait reaches the kernel");
+        assert!(matches!(wait.kind, Op::Wait { pidfd: NATIVE, reap: false }));
+        let signal = running.ring.submits.pop().expect("owner's signal reaches the kernel");
+        assert!(matches!(signal.kind, Op::Signal { pidfd: NATIVE, to: Target::Group, signal: Signal::Kill, .. }));
     }
 
     #[test]

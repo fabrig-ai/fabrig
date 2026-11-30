@@ -37,6 +37,8 @@ pub const LANDING_READ: u32 = 211;
 pub const LANDING_READY: u32 = 212;
 pub const LANDING_JUDGEMENT: u32 = 213;
 pub const LANDING_ROOM: u32 = 214;
+pub const LANDING_READ_RUN: u32 = 215;
+pub const LANDING_READ_JOB: u32 = 216;
 
 pub const CLOSER_CLOSING: u32 = 301;
 pub const CLOSER_LANDING: u32 = 302;
@@ -101,6 +103,8 @@ pub const fn step_name(code: u32) -> Option<&'static [u8]> {
         LANDING_READ => Some(b"read"),
         LANDING_JUDGEMENT => Some(b"judgement"),
         LANDING_ROOM => Some(b"room"),
+        LANDING_READ_RUN => Some(b"read run"),
+        LANDING_READ_JOB => Some(b"read job state"),
         CLOSER_CLOSING => Some(b"closing"),
         CLOSER_REPORTING => Some(b"reporting"),
         CLOSER_MAKING => Some(b"its goal branch's making"),

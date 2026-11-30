@@ -109,7 +109,7 @@ pub(super) fn specification(
     now: Wall,
 ) -> (Box<[u8]>, Box<[u64]>) {
     let covered = match brief {
-        Some(brief) => brief.landed,
+        Some(brief) => brief.main,
         None => 0,
     };
     let hours = now
@@ -121,8 +121,10 @@ pub(super) fn specification(
     append(&mut words, b"Since the last brief: ");
     append(&mut words, Decimal::of(hours).as_bytes());
     append(&mut words, b" hours; ");
-    append(&mut words, Decimal::of(row.landed.saturating_sub(covered)).as_bytes());
-    append(&mut words, b" changes landed.\nLandings, newest first:\n");
+    let main = row.main.saturating_sub(covered);
+    append(&mut words, Decimal::of(main).as_bytes());
+    append(&mut words, if main == 1 { b" piece" } else { b" pieces" });
+    append(&mut words, b" of work landed into main.\nLandings, newest first:\n");
     let mut titles = Map::uncapped();
     for (repository, log) in &d.landing_logs {
         let Some(adopted) = d.repositories.get(repository) else { continue };
@@ -130,7 +132,7 @@ pub(super) fn specification(
             continue;
         }
         for landing in &log.landings {
-            if landing.at <= since {
+            if landing.at <= since || landing.branch != adopted.landing {
                 continue;
             }
             for change in &landing.changes {

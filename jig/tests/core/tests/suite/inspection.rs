@@ -177,10 +177,15 @@ fn a_settling_backoff_waits_for_the_next_start() {
     world.end(tasks::End::Failed(tasks::Class::Transient), 0);
     let task = world.task();
     world.send(root::Event::Core(core::Event::Settling));
-    world.advance(Duration::from_secs(60));
+    let account = record(&world, task, core::WaitKind::Account);
+    assert_eq!(account.task, task);
+    let core::Bound::At { at, then: core::AtBound::Hold } = account.bound else { panic!("bounded account wait") };
+    let wall = world.clocks().1;
+    world.advance(Duration::from_nanos(at.as_nanos() - wall.as_nanos()).saturating_add(Duration::from_millis(1)));
+    assert!(world.domain.core().inspection_wall() > at);
+    assert_eq!(record(&world, task, core::WaitKind::Account).bound, account.bound);
     let inspection = inspect(&world, seed);
     let wait = waiting(&inspection, task, "backing off");
-    assert_eq!(record(&world, task, core::WaitKind::Account).task, task);
     assert_eq!(wait.bound, None);
     assert!(wait.wakes.contains(&Wake::Party("the next start".into())));
     let mut child = Inspection::new("jig", jig_inspect::KINDS);

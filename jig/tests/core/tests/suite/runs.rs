@@ -1068,14 +1068,18 @@ fn live_funding_work() -> World {
     let (mut world, procedure) = job_world(160, true);
     let child = jig_core_world::fixtures::job(&world, TIER_JOB, b"tier".as_slice().into(), TIER_DEADLINE);
     let (step, connector, code, _) = world.procedure_inputs.last().expect("tier procedure");
-    let event = core::Event::ProcedureStep {
+    let event = jig_domain_contract::procedures::Up::Step {
         task: procedure,
         step: *step,
-        connector: *connector,
         code: u32::from(*code),
-        decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        decision: core::ProcedureStep {
+            ops: Box::new([jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
+            }]),
+            ..core::ProcedureStep::new(core::StepEnd::Wait)
+        },
     };
-    world.send(root::Event::Core(event));
+    world.send(root::Event::connector_up(*connector, jig_domain_contract::Up::Procedures(event)));
     world.job_hello(
         Token::new(8),
         1,

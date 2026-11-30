@@ -33,7 +33,12 @@ fn step(world: &World, task: u64, child: core::Delegate) -> In {
             task,
             step: *step,
             code: u32::from(*code),
-            decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
+                }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            },
         }),
     )
 }
@@ -54,7 +59,7 @@ fn no_child(world: &World, task: u64) {
 
 // Inspect the core's refusal before the root translates its diagnostics into the
 // connector's refusal vocabulary, then deliver the same refused step through the root.
-fn decide(world: &mut World, task: u64, child: core::Delegate) -> core::StepRefusal {
+fn decide(world: &mut World, task: u64, child: core::Delegate) -> jig_domain_contract::ops::Refused {
     let event = step(world, task, child.clone());
     let env = world.env().with(world.env().limits.core);
     let mut requests = Queue::uncapped();
@@ -74,16 +79,19 @@ fn decide(world: &mut World, task: u64, child: core::Delegate) -> core::StepRefu
     why
 }
 
-fn refused(why: &core::StepRefusal, task: u64, expected: tasks::Refusal) {
+fn refused(why: &jig_domain_contract::ops::Refused, task: u64, expected: tasks::Refusal) {
     assert_eq!(
         why,
-        &core::StepRefusal::Refused(tasks::Problem {
-            task: Some(task),
-            why: expected,
-            blocked_by: None,
-            recipe: None,
-            capacity: None,
-        })
+        &jig_domain_contract::ops::Refused {
+            at: None,
+            why: jig_domain_contract::ops::Why::Problem(tasks::Problem {
+                task: Some(task),
+                why: expected,
+                blocked_by: None,
+                recipe: None,
+                capacity: None,
+            })
+        }
     );
 }
 
@@ -128,8 +136,12 @@ fn without_job_delegation(world: &mut World, procedure: u64) {
     assert!(live_row(world, procedure).authority.delegation.kinds.is_empty());
 }
 
-fn denied(why: core::StepRefusal, expected: authority::Answer, source: authority::Source) {
-    let core::StepRefusal::Denied { answer, findings } = why else { panic!("authority denial: {why:?}") };
+fn denied(why: jig_domain_contract::ops::Refused, expected: authority::Answer, source: authority::Source) {
+    let jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Denied { answer, findings } } =
+        why
+    else {
+        panic!("authority denial: {why:?}")
+    };
     assert_eq!(answer, expected);
     assert!(findings.contains(&authority::Finding::Executor { source }));
 }

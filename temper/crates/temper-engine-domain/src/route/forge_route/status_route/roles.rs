@@ -124,7 +124,10 @@ fn append_role(domain: &Domain, read: &mut Reading, body: &[u8]) {
     let role = *read.roles.get(read.at).expect("pending role");
     super::super::append(&mut read.words, Decimal::of(role).as_bytes());
     if let Some(row) = domain.engine.core().tasks.task(role) {
-        super::append_open_questions(&mut read.words, super::open_to_a_person(domain, row));
+        super::status::append_open_questions(
+            &mut read.words,
+            super::status::open_to_a_person(domain.engine.core(), row),
+        );
     }
     super::super::append(&mut read.words, b":\n");
     super::super::append(&mut read.words, body);

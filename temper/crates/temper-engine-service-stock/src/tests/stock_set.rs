@@ -95,20 +95,21 @@ fn assert_no_repository_path(name: &str, text: &str) {
 }
 
 fn repository_path(text: &str) -> Option<&str> {
-    for path in ["docs/", "skein/", "smith/", "jig/", "temper/", "hearth/", "tools/", "examples/", ".config/"] {
+    for path in [".goal/", "docs/", "skein/", "smith/", "jig/", "temper/", "hearth/", "tools/", "examples/", ".config/"]
+    {
         if text.contains(path) {
             return Some(path);
         }
     }
     for word in text.split(|ch: char| !ch.is_alphanumeric() && !"._-/".contains(ch)) {
         let path = word.trim_end_matches('.');
-        if path == ".goal/contracts.md" {
+        if path == "contracts.md" || path == "AGENTS.md" {
             continue;
         }
         for file in path.split('/') {
             let file = file.trim_end_matches('.');
             let markdown = file.rsplit_once('.').is_some_and(|(_, extension)| extension == "md");
-            if markdown && file != "AGENTS.md" {
+            if markdown {
                 return Some(path);
             }
         }
@@ -117,16 +118,57 @@ fn repository_path(text: &str) -> Option<&str> {
 }
 
 #[test]
-fn stock_paths_allow_tempers_goal_workspace_but_not_repository_paths() {
-    assert_eq!(repository_path("Keep it in `.goal/` and describe it in `.goal/contracts.md`."), None);
+fn stock_paths_allow_bare_contracts_but_not_the_plans_directory() {
+    assert_eq!(repository_path("the plan's `contracts.md`"), None);
+    assert_eq!(repository_path("Read `AGENTS.md`."), None);
+    assert_eq!(repository_path("Keep it in `.goal/`."), Some(".goal/"));
+    assert_eq!(repository_path("Read `.goal/contracts.md`."), Some(".goal/"));
     assert_eq!(repository_path("Read `docs/design/x.md`."), Some("docs/"));
     assert_eq!(repository_path("Read `notes.md`."), Some("notes.md"));
-    assert_eq!(repository_path("Read `.goal/notes.md`."), Some(".goal/notes.md"));
-    assert_eq!(repository_path("Read `some/.goal/contracts.md`."), Some("some/.goal/contracts.md"));
+    assert_eq!(repository_path("Read `some/contracts.md`."), Some("some/contracts.md"));
+    assert_eq!(repository_path("Read `some/AGENTS.md`."), Some("some/AGENTS.md"));
 }
 
 fn assembled_goal() -> temper_charter_set::GoalAgent<Reasons> {
     temper_charter_set::goal_agent(&crate::stock::charter_set(), |name| Reasons::named(name.as_bytes())).unwrap()
+}
+
+#[test]
+fn the_stock_uses_the_projects_convention_or_the_goals_plan() {
+    let set = crate::stock::charter_set();
+    for (file, text) in [
+        (File::Common, set.common),
+        (File::Goal, set.goal),
+        (File::Design, set.design),
+        (File::Designer, set.designer),
+        (File::Coordinator, set.coordinator),
+        (File::Implementer, set.implementer),
+    ] {
+        let text = text.expect("stock charter file");
+        for phrase in [
+            "contracts document",
+            "**Not yet**",
+            "in flight",
+            "**Design departs**",
+            "outlast the goal",
+            "world or file",
+            "test kits'",
+            "Never edit the draft's text",
+        ] {
+            assert!(!text.contains(phrase), "{}: project-specific rule {phrase:?}", file.name());
+        }
+    }
+    let engine = engine(&generated());
+    let charter = engine.charters.iter().find(|charter| charter.number == 5).unwrap();
+    let design = concat!(
+        "# How this project keeps design\n\n",
+        "- **The project's convention first:** where the repository's guide says where design lives and how it is kept (decision records, a design tree, a page per feature), keep the goal's design that way, in its place and form, with its rules for drafts and status.\n",
+        "- **Where it says nothing,** the design is the goal's own plan: write it at the path your brief names for the goal's plan, and deliver it before the specs that cite it; your changes' checkouts read it there. Code leaves the plan out of what lands and keeps it on the goal's record. Where your brief names no plan of the goal's own, keep the plan in your specs and your report note. Write nothing else the request doesn't ask for.\n",
+        "- **Shapes your changes share,** the types, fields and signatures no lasting document needs, go in the plan's `contracts.md` whatever the convention, or in the specs that share them where the goal holds no plan: binding while the goal runs, gone when it lands.\n",
+        "- **A request the convention lets go without design** (a fix, a small change, where it allows one) needs none: its words and your specs are the contract.\n",
+        "- **Where what is built differs** from a design the project keeps, record it as its convention says; otherwise in your report note.",
+    );
+    assert!(charter.policy.instructions.ends_with(design.as_bytes()), "charter 5's design instructions");
 }
 
 #[test]
@@ -139,7 +181,8 @@ fn the_goal_specs_keep_only_steps_at_the_boundary() {
     let report = instructions.split("\n\n").find(|paragraph| paragraph.starts_with("**Your report note:**")).unwrap();
     assert!(report.contains("What the request asks for in its result goes in the body too."));
     let change = instructions.split("\n\n").find(|paragraph| paragraph.starts_with("**A change** for code")).unwrap();
-    assert!(change.contains("While the change deleting the goal's contracts document is live, `amend` its `after` to name each change you cut."));
+    assert!(!change.contains("While the change deleting the goal's contracts document is live"));
+    assert!(instructions.contains("Sketch the tests (place in the project's test layout, setup, checks);"));
 }
 
 #[test]
@@ -161,12 +204,14 @@ fn the_designer_keeps_a_lean_design_and_temporary_contracts() {
     let part = assembled.parts.first().unwrap();
     assert_eq!(part.reasons.as_ref(), &[Reasons::FIRST]);
     let designer = core::str::from_utf8(&part.text).unwrap();
-    assert!(designer.contains("1. **A lean design, eventually.** Every part of the request designed, in documents that outlast the goal. They keep concepts and their rules, invariants and transitions, stored formats and wires, failures and their order, order and time, trust, the edges between areas, and why; they leave to the code the types, fields and steps that no other area reads."));
+    assert!(designer.contains("1. **A lean design, eventually.** Design every requested part, as **How this project keeps design** says: concepts and rules, invariants and transitions, stored and wire forms, failures and their order, order and time, trust, edges between areas, and why. Leave types, fields and steps no other area reads to the code."));
     assert!(!designer.contains("A complete design, eventually"));
-    assert!(designer.contains("- **A wave's design** comes before its changes: the sections the request asks for, keeping what a lasting design keeps, with wire and stored forms; the shapes its changes share and no other area reads (types, fields, signatures) as binding contracts in the goal's contracts document, a document of the goal's own named `contracts`, beside the area's design and with its own status where the project keeps status, which no lasting document cites; both by path and section; and the status the project keeps, as it will stand once the goal lands. Never edit the draft's text. `deliver` it before you cut the changes that cite it, by path and section."));
+    assert!(designer.contains("- **A wave's design:** the requested sections, with wire and stored forms, and binding shared shapes as **How this project keeps design** says. Lasting documents never cite the plan's `contracts.md`. `deliver` before cutting changes that cite the design and contracts by path and section."));
     assert!(!designer.contains("and the shapes that cross changes (types, fields, signatures, wire forms)"));
-    assert!(designer.contains("- **Fewer concepts:** your note lists the concepts the goal adds and removes, with every public type it adds or removes, test kits' included."));
-    assert!(designer.contains("- **The contracts document goes:** where the goal has one, cut a last change before you park, after every other, that deletes it and its status."));
+    assert!(designer.contains(
+        "- **Fewer concepts:** list added and removed concepts and every added or removed public type in your note."
+    ));
+    assert!(!designer.contains("**The contracts document goes:**"));
 }
 
 #[test]
@@ -174,7 +219,7 @@ fn the_coordinator_prefers_fewer_concepts_and_corrects_the_design_on_results() {
     let assembled = assembled_goal();
     let questions = assembled.parts.iter().find(|part| part.reasons.contains(&Reasons::QUESTION)).unwrap();
     let questions = core::str::from_utf8(&questions.text).unwrap();
-    assert!(questions.contains("- **Decide** by the design and spec, preferring the design's shape and, among options that keep it, the one with fewer concepts; accept a simplification that keeps the behaviour and the lasting design true. If wrong or missing a shared shape, revise and `deliver` it before answering, a shape the changes share going in the contracts document, with a **Design departs** entry for what is built differently."));
+    assert!(questions.contains("- **Decide** by the design and spec. Prefer the design's shape, then fewer concepts. Accept simplifications that preserve behaviour and lasting design. Correct errors and missing shared shapes before answering: revise and `deliver`, putting shared shapes in the plan's `contracts.md` (or specs without a plan). Record deviations as **How this project keeps design** says."));
     assert!(!questions.contains("preferring the design's shape. If wrong or missing a shared shape"));
     let results = assembled.parts.iter().find(|part| part.reasons.contains(&Reasons::RESULT)).unwrap();
     let mut lines = core::str::from_utf8(&results.text).unwrap().lines();
@@ -182,7 +227,11 @@ fn the_coordinator_prefers_fewer_concepts_and_corrects_the_design_on_results() {
     assert!(ended.ends_with("With nothing left to cut, park: the closer lands the goal."));
     let detail = lines.next().unwrap();
     assert!(detail.starts_with("- **Detail on demand:**"));
-    assert!(detail.contains("- **Detail on demand:** where a finished change's report, its `## Left` and `## Simpler` included, shows the design or a spec short or untrue, correct it before you park: what a lasting design keeps in the design, a shape changes share in the contracts document, the rest in the specs still to run, by `amend`. Never accept such a report as outside acceptance: correct the design, or have its status say Not yet or Design departs. Each correction goes in your note: what was missing or wrong, what showed it, and where it went."));
+    assert_eq!(
+        detail,
+        "- **Detail on demand:** if a finished change's report (including `## Left` and `## Simpler`) shows gaps or errors in design or spec, correct them before parking: design in design, shared shapes in the plan's `contracts.md` (or specs without a plan), the rest by `amend` to pending specs. Never dismiss this as outside acceptance: correct the design or record the mismatch as **How this project keeps design** says. Each correction goes in your note: what was missing or wrong, what showed it, and where it went."
+    );
+    assert!(!core::str::from_utf8(&results.text).unwrap().contains("have its status say Not yet or Design departs"));
 }
 
 #[test]
@@ -231,7 +280,7 @@ fn the_goals_report_headline_says_whats_done_and_left_for_a_person() {
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("**Your report note:**"))
         .expect("goal report note");
-    assert!(report.contains("a one-line headline for a person of what's done and what's left, in the work's own terms, with no task, change or pull numbers, codes (P1), branch (g) or words of how goals run (change, cut, wave, delivery, landing, repair, spec): \"Three of the four parts are done; the page part is still being built.\""));
+    assert!(report.contains("a one-line headline for a person of what the work does for the project, what's done and left, not which suite or tier failed, with no task, change or pull numbers, codes (P1), branch (g) or words of how goals run (change, cut, wave, delivery, landing, repair, spec): \"Sign-in works; the page is next.\""));
     assert!(!report.contains("5 of its 7 changes"));
     assert!(instructions.contains("plain words saying what it does, at most 30 characters, no Markdown, codes or internal names (\"Cancel a landed change's runs\")"));
     let designer = core::str::from_utf8(&assembled.parts.first().unwrap().text).unwrap();
@@ -291,8 +340,9 @@ fn the_coordinator_settles_left_work_before_releasing_the_closer() {
         .find(|line| line.starts_with("- **Your closer's escalation**"))
         .expect("closer escalation bullet");
     assert!(closer.contains(
-        "Held on your `Left:` line: cut what it names, or have the status mark a dropped part not built, why on the line; then release once."
+        "Held on `Left:`: cut the work or record it as not built as **How this project keeps design** says, with why on the line; then release once."
     ));
+    assert!(!closer.contains("have the status mark a dropped part not built"));
     let ended = words.lines().find(|line| line.starts_with("- **A change ended**")).expect("change ended bullet");
     assert!(ended.ends_with("With nothing left to cut, park: the closer lands the goal."));
 }

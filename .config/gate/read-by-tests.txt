@@ -24,5 +24,7 @@ skein/docs/design/draft/diagrams/**
 temper/docs/design/client/web/journeys/**
 temper/docs/design/client/tui/journeys/**
 temper/crates/temper-engine-service-stock/charters/**
+temper/crates/temper-service/src/tests/fixtures/fabrig_overlay/*.md
+temper/docs/charters/fabrig/**
 temper/docs/development/qa.md
 temper/docs/development/qa/setups/**

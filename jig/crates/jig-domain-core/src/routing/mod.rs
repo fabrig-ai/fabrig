@@ -440,7 +440,7 @@ pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<R
     let mut out = step_work(core, env, first, &mut work);
     drain_siblings(core, env, &mut work, &mut out, remaining, true);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     core.start_collect_failure();
     if core.start_failure().is_some() {
@@ -493,7 +493,7 @@ pub fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     let mut work = Queue::uncapped();
     let mut out = route_account(core, env, &mut work, accounts::Event::Want);
     assert!(work.is_empty(), "wanting the accounts answers no party");
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     if core.start_phase().is_some() {
         let mut writes = Queue::uncapped();
@@ -561,7 +561,7 @@ pub fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     assert!(work.is_empty(), "fleet resumption produces no sibling continuations");
     crate::admission::deletion::advance(core, env, &mut out);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     core.judgements.issued(&out);
     out
@@ -637,6 +637,21 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
+            Actor::Procedure { task, step } => {
+                let out = effect::procedure::refused(
+                    core,
+                    task,
+                    step,
+                    jig_domain_contract::ops::Why::Refusal(people::Refusal::NotOffered),
+                );
+                let carried = match carrying {
+                    Some(crate::Carrying::Key(value)) => Some(value),
+                    Some(crate::Carrying::Application { carried, .. }) => carried,
+                    Some(crate::Carrying::Settings(_) | crate::Carrying::Proposed(_) | crate::Carrying::Model(_))
+                    | None => None,
+                };
+                application_routes::first(application_routes::number(carried), out)
+            }
         },
         Event::ApplicationPart { request, ops } => application_routes::part(core, env, work, request, *ops),
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
@@ -720,19 +735,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::Waits { connector, task, waits } => crate::runs::waits::report(core, env, connector, task, waits),
         Event::Marked { connector, subjects } => view::routes::marked(core, connector, subjects),
         Event::ProjectionSettled { goal, connector } => children::route_projection_settled(core, goal, connector),
-        Event::ProcedureStep { task, step, code, decision, connector } => {
-            if core.settling {
-                return stopping::empty();
-            }
-            run::delegation::procedure_step(
-                core,
-                env,
-                work,
-                effect::procedure::ProcedureCall { task, step, connector },
-                code,
-                decision,
-            )
-        }
     }
 }
 
@@ -833,7 +835,7 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
     };
     crate::admission::deletion::advance(core, env, &mut out);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
-    crate::runs::waits::alarm::refresh(core, env);
+    crate::runs::waits::alarm::refresh(core);
     core.finish_extent(oldest, &mut out);
     core.judgements.issued(&out);
     out

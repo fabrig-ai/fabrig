@@ -45,8 +45,8 @@ pub enum BriefSource {
     Request { item: BriefItem, head: BriefCommit, reviewed: BriefCommit },
     /// A pull request against its base at a pinned head.
     Pull { item: BriefItem, head: BriefCommit },
-    /// Why a task reads its project's adopted home without pushing.
-    Home { repository: skein_forge::api::Repository, design: bool, project_dot_goal: bool },
+    /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
+    Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal },
 }
 
 /// The connector's bounded section, or a failed gather.
@@ -3474,8 +3474,8 @@ pub enum Request {
     },
     /// The deployment's forges document changed.
     MarkedForges,
-    /// A finding's blame changed a milestone's parts (domain/red-findings.md, 10).
-    MilestoneMarked {
+    /// A finding's blame marks its goals' and milestones' parts (domain/red-findings.md, 10).
+    PartMarked {
         task: u64,
     },
     /// Replace a procedure's current waits in the core.

@@ -107,12 +107,9 @@ fn the_committed_universe_is_what_the_cases_read_of_the_index() {
     let pin = hearth_test_mirror::Pin::committed();
     let fetched = hearth_test_mirror::Mirror::find(&pin).expect("fetched, per 08.2");
     let cut = fake_mmdebstrap::cut(&fetched, &pin);
+    let universe = hearth_test_mirror::universe();
     if hearth_recordings::recording_on() {
-        std::fs::write(hearth_conformance_world::fixtures::universe(), &cut).expect("written under the flag");
+        std::fs::write(&universe, &cut).expect("written under the flag");
     }
-    assert_eq!(
-        &*std::fs::read(hearth_conformance_world::fixtures::universe()).expect("committed"),
-        &*cut,
-        "unlike the cut: rerun with HEARTH_RECORD=1"
-    );
+    assert_eq!(&*std::fs::read(universe).expect("committed"), &*cut, "unlike the cut: rerun with HEARTH_RECORD=1");
 }

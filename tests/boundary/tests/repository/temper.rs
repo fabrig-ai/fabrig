@@ -62,6 +62,18 @@ fn box_walk_creates_a_project_before_it_is_funded() {
 }
 
 #[test]
+fn fabrig_overlay_fixtures_match_the_deployment_set() {
+    let root = paths::workspace().join("temper");
+    let deployment = root.join("docs/charters/fabrig");
+    let fixtures = root.join("crates/temper-service/src/tests/fixtures/fabrig_overlay");
+    for name in ["common.md", "goal.md", "designer.md", "coordinator.md", "implementer.md"] {
+        let source = fs::read(deployment.join(name)).unwrap_or_else(|why| panic!("deployment overlay {name}: {why}"));
+        let fixture = fs::read(fixtures.join(name)).unwrap_or_else(|why| panic!("overlay fixture {name}: {why}"));
+        assert!(fixture == source, "update {name} in {} to match {}", fixtures.display(), deployment.display());
+    }
+}
+
+#[test]
 fn reference_coding_run_matches_stock() {
     let init = temper_config_shell::init_document(false);
     let limits = config::DocumentLimits { bytes: 1_048_576, tokens: 16_384, depth: 32 };

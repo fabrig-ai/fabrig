@@ -50,9 +50,12 @@ fn status(
     Status::Shown(Box::new(w::ProjectStatus {
         project,
         landed,
+        main: landed,
         seen,
+        seen_main: seen,
         previous,
         last_landed: last,
+        last_main: last,
         queued: 0,
         red,
         branch: b"main".as_slice().into(),
@@ -115,26 +118,26 @@ fn landed_and_needs_sentences_compose_from_the_facts() {
                 project(4, "fabrig", 1, 0),
             ],
             Needs::Count { count: 2, cut: false, findings: Counted::default() },
-            "31 changes landed across four projects. Two things need you.",
-            "31 changes landed. Two things need you.",
+            "31 pieces of work landed across four projects. Two things need you.",
+            "31 pieces of work landed. Two things need you.",
         ),
         (
             vec![project(1, "vsr", 3, 0)],
             Needs::Count { count: 1, cut: false, findings: Counted::default() },
-            "3 changes landed in vsr. One thing needs you.",
-            "3 changes landed. One thing needs you.",
+            "3 pieces of work landed in vsr. One thing needs you.",
+            "3 pieces of work landed. One thing needs you.",
         ),
         (
             vec![project(1, "vsr", 1, 0)],
             Needs::Count { count: 0, cut: false, findings: Counted::default() },
-            "One change landed in vsr. Nothing needs you.",
-            "One change landed. Nothing needs you.",
+            "One piece of work landed in vsr. Nothing needs you.",
+            "One piece of work landed. Nothing needs you.",
         ),
         (
             vec![project(1, "vsr", 3, 3)],
             Needs::Count { count: 12, cut: true, findings: Counted::default() },
-            "The last change landed 2 hours ago. 12+ things need you.",
-            "The last change landed 2 hours ago. 12+ things need you.",
+            "The last piece of work landed 2 hours ago. 12+ things need you.",
+            "The last piece of work landed 2 hours ago. 12+ things need you.",
         ),
         (
             vec![],
@@ -212,6 +215,7 @@ fn briefs_join_four_sentences_with_strong_project_names() {
                 let brief = w::StatusBrief {
                     at: BRIEF_AT - u64::try_from(i).unwrap() * MINUTE,
                     landed: 1,
+                    main: 1,
                     sentence: b"Never the headline.".as_slice().into(),
                     lede: b"First sentence. Second sentence!".as_slice().into(),
                 };
@@ -433,6 +437,7 @@ fn the_shared_headline_and_joined_brief_are_the_pages_words() {
         let brief = w::StatusBrief {
             at: BRIEF_AT - u64::from(project.project) * MINUTE,
             landed: 1,
+            main: 1,
             sentence: b"A change landed.".as_slice().into(),
             lede: b"Ready for review. More details.".as_slice().into(),
         };

@@ -28,8 +28,12 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
   `temper/crates/temper-engine-service-stock/charters/`, holds all six, and an overlay's
   (`../../draft/stock-charters.md`, 4) any of them, so that an overlay
   without `design` makes the charter it made before the set had one.
-  `design` says how a goal keeps the project's design: charter 5 reads
-  it on every wake, after `goal`, and charter 2 never. The assembly
+  `design` says how a goal keeps the project's design: the project's
+  convention first, and otherwise the goal's own plan, named by the path
+  the goal's brief gives (`../forge/goal-plan.md`, 2) and never by
+  `.goal/` itself, so that the stock's words name no form and no path
+  of a project's. Charter 5 reads it on every wake, after `goal`, and
+  charter 2 never. The assembly
   makes two charters' texts from it:
 
   | Charter | Its instructions | Its parts, in order |
@@ -56,6 +60,9 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
     among them, are no part of the set. The stock's set is assembled at
     each start and held by the stock's focused tests, which assemble it
     and list its directory, so a stock the assembly refuses never lands;
+    they refuse, in the stock's text, a model's name, a repository path,
+    a Markdown file but `AGENTS.md` and the plan's contracts file, and
+    `.goal/` itself (`design` above);
     an overlay's is refused at apply (that draft's section 4).
   - **The code:** the step crate `temper-charter-set`, which names
     neither the service nor jig's types, so that the stock module and
@@ -88,10 +95,16 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
   files of `../../draft/stock-charters.md`, 10, and beside them
   `settings.json`, the overlays of charters 5 and 2 naming that
   directory with that draft's section 5's fields, and template 4 whole
-  with that section's models. It is documentation, not code: no test
-  reads it, it lands by hand, and `settings apply`'s check is its gate;
-  the deployment's own lines for its machines are a set kept with the
-  deployment, applied with fabrig's in one call.
+  with that section's models. Its words carry fabrig's method, the
+  rules of `DESIGN.md`'s model the stock leaves to it among them
+  (`../../draft/any-project.md`, 4.3). It is documentation, not code:
+  it lands by hand, and `settings apply`'s check is its gate. A focused
+  test assembles it over the stock, as `settings apply` does, and holds,
+  on every wake of charters 5 and 2, the fixed part within the
+  allowance and the brief's floor (`room.md`, 4.3) and each rule the
+  stock left to it on the wakes the stock gave it. The deployment's own
+  lines for its machines are a set kept with the deployment, applied
+  with fabrig's in one call.
 - **The brief:** the sections jig's core gathers (jig's
   `domain/engine/briefs.md`, section 1) and the forge's (../forge/README.md, section 2),
   each rendered as one of smith's titled sections, titled by its kind:
@@ -286,24 +299,28 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
     it, and each option in one line; commits, figures and task or pull
     numbers go in its why." So the option `took` names reads as one line.
   - **A goal's report headline** (`agents.md`, 3, *A goal's report*):
-    one line for a person saying plainly, in the work's own terms, what
-    the goal has done and what's left. It names no task, change or pull
+    one line for a person saying plainly what the work does for the
+    project, what the goal has done and what's left, not which suite or
+    tier failed: a red, a gate or a repair is said by what it holds up.
+    It names no task, change or pull
     request by number, no draft or milestone code (P1, R1), no branch
     (g), and none of the words of how goals run: change, cut, wave,
     delivery, landing, repair, spec. A count is a person's; a number
     they would have to look up is the body's, and so is the plan's
     vocabulary. Charter 5's report note (its `goal` file) says "a
-    one-line headline for a person of what's done and what's left, in
-    the work's own terms, with no task, change or pull numbers, codes
-    (P1), branch (g) or words of how goals run (change, cut, wave,
-    delivery, landing, repair, spec): "Three of the four parts are done;
-    the page part is still being built."", and its designer's last words leave the headline to that
+    one-line headline for a person of what the work does for the
+    project, what's done and left, not which suite or tier failed, with
+    no task, change or pull numbers, codes (P1), branch (g) or words of
+    how goals run (change, cut, wave, delivery, landing, repair, spec):
+    "Sign-in works; the page is next."", no longer than the words it
+    replaced, and its designer's last words leave the headline to that
     note, keeping its brief within the receiving bounds. Charter 1's
     goal paragraph says it in fewer words: "a one-line headline for the
-    person saying, in the work's own terms, what the goal has done and
-    what's left, naming no task, change or pull request by number, no
-    draft code or branch, and none of the words of how goals run, as
-    "Most of it is in; the last two parts are being built."". Each
+    person saying what the work does for the project, what the goal has
+    done and what's left, not which suite or tier failed, naming no
+    task, change or pull request by number, no draft code or branch, and
+    none of the words of how goals run, as "Most of it is in; the last
+    two parts are being built."". Each
     replaces the sentence it had, so each charter's first wake keeps
     its room (section 1). Charter 5's brief is the largest the room
     admits, so its `goal` file gives up what its tools or other lines
@@ -315,11 +332,14 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
     no longer than it was.
   - **A project's brief,** charter 9's, the lines at the top of Home
     (`../forge/attention.md`, 3): one sentence of at most 25 words on
-    what landed, then at most two plain sentences, 70 words in all, so
-    the 200- and 600-byte fits that save it never cut it mid-word. It
-    names work by what it does, a goal by its milestone where it has
-    one, with no codes from titles (K3), no wire or protocol versions,
-    and none of the words of how goals run, "delegates" among them. It
+    what moved for the person, then at most two plain sentences, 70
+    words in all, so the 200- and 600-byte fits that save it never cut
+    it mid-word. It says no count the page's headline says, names at
+    most three landings into main, by what they did for the project and
+    never by their titles, names work by what it does, a goal by its
+    milestone where it has one, with no codes from titles (K3), kinds'
+    codes, UTC times or wire or protocol versions, and none of the words
+    of how goals run, "delegates" among them. It
     says someone is waited on only where its facts show a question open
     now: a goal's and a role's line count the questions they have open
     to a person, so a role's Now still saying it waits on its person,
