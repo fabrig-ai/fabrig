@@ -292,6 +292,9 @@ pub(crate) fn question(
     if row.requester != tasks::Party::Person(party) {
         return Err(people::Refusal::Unknown);
     }
+    if core.procedure_answers_off(row) {
+        return Err(people::Refusal::NotOffered);
+    }
     if let Some(ticket) = ticket {
         if ticket.asked != number {
             return Err(people::Refusal::Unknown);

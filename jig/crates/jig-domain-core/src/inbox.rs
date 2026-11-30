@@ -180,8 +180,19 @@ impl Core {
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
         }
     }
+    /// A procedure's recorded requester may answer directly only with the application's opt-in.
+    pub(crate) fn procedure_answers_off(&self, row: &tasks::TaskRecord) -> bool {
+        match row.executor {
+            tasks::Executor::Procedure { .. } => !self.person_answers,
+            tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => false,
+        }
+    }
+
     /// The recorded person reader, or the person who answers under the direct-answer policy.
     pub(crate) fn question_requester(&self, row: &tasks::TaskRecord, message: u64) -> Option<u64> {
+        if self.procedure_answers_off(row) {
+            return None;
+        }
         if let Some(ticket) = self.tasks.question_ticket(row.number, message) {
             if let tasks::QuestionAnswerer::Person(person) = ticket.first {
                 return Some(person);
