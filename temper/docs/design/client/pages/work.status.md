@@ -15,6 +15,10 @@
   beside the stream before the hello, and the chats' chips watch and an
   owner's `deployment` watch each open a wave past the batch [in flight:
   change 7925].
+- **Not yet:** 1, *Its budget*, *Shown again*: the shell's focused test of
+  a tab kept and hidden, drawing nothing across a run of deliveries and
+  once at shown, is Chats' alone, none on Home or Work [in flight: change
+  27257].
 
 - **Not yet:** 1, *Work*: no landed draft is read, placed or drawn, and
   no goal starts from one [in flight: change 664].
