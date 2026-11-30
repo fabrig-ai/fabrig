@@ -258,6 +258,10 @@ fn compare(path: &Path, taken: &[Taken]) -> Result<(), String> {
 
 pub(crate) fn assert_taken(world: &World, root: u64, party: u64, changes: &[u64]) {
     let path = world.root.work_path(root, party, None).expect("a gallery work path");
+    assert_path_taken(world, root, &path, changes);
+}
+
+fn assert_path_taken(world: &World, root: u64, path: &Path, changes: &[u64]) {
     let repository = world.root.project_home(PROJECT).expect("gallery home");
     let mut taken = Vec::new();
     for (segment, &change) in changes.iter().enumerate() {
@@ -326,10 +330,18 @@ pub(crate) fn assert_taken(world: &World, root: u64, party: u64, changes: &[u64]
             State::Landed { .. } | State::Red { .. } | State::Cleared { .. } | State::Uncleared { .. }
         ) || matches!(row.ending, Some(forge_top::Ending::Landed))
         {
-            taken.extend([Taken::Step(Step::Merge), Taken::Step(Step::Branch)]);
+            if row.catch_up.is_some() {
+                // A catch-up lands within the segment, before the bar for that branch.
+                let preceding = changes[..segment].last().expect("a catch-up follows the branch's landing stop");
+                assert_eq!(row.base, super::light_rules::change_row(world, *preceding).base);
+                assert_eq!(taken.pop(), Some(Taken::Step(Step::Branch)));
+                taken.extend([Taken::Step(Step::CatchUp), Taken::Step(Step::Branch)]);
+            } else {
+                taken.extend([Taken::Step(Step::Merge), Taken::Step(Step::Branch)]);
+            }
         }
     }
-    if let Err(why) = compare(&path, &taken) {
+    if let Err(why) = compare(path, &taken) {
         let drawn: Vec<_> = path.stops.iter().map(|stop| String::from_utf8_lossy(&stop.words)).collect();
         let taken: Vec<_> = taken.iter().map(Taken::name).collect();
         panic!("work T{root}, changes {changes:?}: {why}\ndrawn: {drawn:?}\ntaken: {taken:?}");
@@ -448,6 +460,7 @@ fn every_built_gallery_entry_reads_good() {
             b"night-batch" => Some(b"offer = [\"night-batch\"]\n".as_slice()),
             b"careful-newcomer" => Some(b"offer = [\"careful-newcomer\"]\n".as_slice()),
             b"owner-approved-milestone" => Some(b"offer = [\"owner-approved-milestone\"]\n".as_slice()),
+            b"one-landing-milestone" => Some(b"offer = [\"one-landing-milestone\"]\n".as_slice()),
             _ => None,
         };
         if let Some(bytes) = copied {

@@ -1,12 +1,17 @@
 //! Milestone gallery stories from a goal's branch to main (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{REPO, apply_settings, assert_taken, gallery_world, gallery_world_with_owners};
+use super::{
+    PROJECT, REPO, Step, apply_settings, assert_path_taken, assert_taken, gallery_world, gallery_world_with,
+    gallery_world_with_owners,
+};
 use crate::forge_routes::{
-    Token, World, approval_identity, engine, forge_top,
-    goal_branch::branch_tip,
+    StoryLimits, Token, World, approval_identity, catch_up, engine, forge_top,
+    goal_branch::{branch_tip, stock_defaults},
     goal_closer, goal_closes,
     goal_landing::{finish_run, status},
     light_rules::change_row,
-    live_task, raw, reviews, tasks, ways,
+    live_task,
+    merge_job::{Writer, push_merge_tree},
+    milestone_branch, milestones, people, protocol, raw, reviews, tasks, translate, ways,
 };
 use skein_lib::List;
 use temper_client_protocol_wire::v1 as wire;
@@ -15,6 +20,8 @@ use temper_engine_domain_world::tier_runs::{LANDING_TICKS, until};
 
 const MILESTONE: &[u8] = b"milestone";
 const OWNER_WAY: &[u8] = b"owner-approved-milestone";
+const ONE_LANDING: &[u8] = b"one-landing-milestone";
+const HAND_IT_OVER: &[u8] = b"hand-it-over";
 const MAIN: &[u8] = b"main";
 const FIRST_OWNER: u64 = 7;
 const SECOND_OWNER: u64 = 8;
@@ -32,17 +39,21 @@ const MILESTONE_BUDGET: u64 = 200_000;
 const GOAL_BUDGET: u64 = 95_920;
 const EXAMPLE: &[u8] = b"examples/second.md";
 const CONTENT: &[u8] = b"A second clear example.\n";
-// Cover branch/temper/** as well as the world's existing rule for main.
-// Goal branches require CI from the floor even though the change recipe does not ask for it.
-const GOAL_BRANCH_RULE: &[u8] = br#"{
-  "items": [{
-    "setting": { "kind": "landing-rule", "project": 1, "number": 2 },
-    "set": {
-      "pattern": { "segments": ["6272616e6368", "74656d706572"], "last": { "open": "" } },
-      "enforce": true, "ci": true, "up_to_date": false, "gates": [], "approvals": []
-    }
-  }]
-}"#;
+// Cover branch/temper/** explicitly; without a rule the procedure defaults to waiting for CI.
+fn set_held_branch_rule(world: &mut World, ci: bool) {
+    let rule = format!(
+        r#"{{
+      "items": [{{
+        "setting": {{ "kind": "landing-rule", "project": {PROJECT}, "number": 2 }},
+        "set": {{
+          "pattern": {{ "segments": ["6272616e6368", "74656d706572"], "last": {{ "open": "" }} }},
+          "enforce": true, "ci": {ci}, "up_to_date": false, "gates": [], "approvals": []
+        }}
+      }}]
+    }}"#
+    );
+    apply_settings(world, rule.as_bytes());
+}
 
 #[test]
 fn milestone_lands_its_goal_branch_whole() {
@@ -77,6 +88,180 @@ fn milestone_started_with_owner_two_waits_for_both_owners() {
     world.close();
 }
 
+#[test]
+fn one_landing_milestone_lands_its_branch_whole() {
+    const TITLE: &[u8] = b"Ship the examples together";
+    const FIRST_EXAMPLE: &[u8] = b"examples/first.md";
+    const FIRST_GOAL: u8 = 110;
+    const DELEGATE_FIRST_CHANGE: u64 = 113;
+    const OTHER_CHANGE: u8 = 111;
+    const CONCLUDE: u8 = 112;
+    const NEWS: &[u8] = b"news.md";
+    const NEWS_WORDS: &[u8] = b"News from another change.\n";
+    let mut world = gallery_world_with(
+        &[ONE_LANDING, HAND_IT_OVER],
+        OWNERS,
+        &stock_defaults(),
+        StoryLimits {
+            merge_kind: true,
+            forge_commits: Some(20), // Home, two goals' edits and landings, unrelated work, catch-up and final merge.
+            ..StoryLimits::default()
+        },
+    );
+    // Only the goal and milestone branch landings require CI, not the change into a goal or the catch-up.
+    set_held_branch_rule(&mut world, false);
+    let spend = world.root.core().authority.rules().maximum_run_spend;
+    goal_closes::hello_goal_worker(&mut world, WORKER, 0, spend, Box::new([protocol::merge_bound()]));
+    let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner sign-in")).expect("owner");
+    let mut request = ways::start_request(wire::Command::Milestone, MILESTONE_BUDGET, TITLE);
+    request.way = Some(ONE_LANDING.into());
+    let milestone = start(&mut world, START_MILESTONE, request, ONE_LANDING);
+    let branch = format!("temper/{milestone}/g{milestone}");
+    let branch = branch.as_bytes();
+    let main_before = branch_tip(&mut world, MAIN);
+
+    let goals = [(FIRST_GOAL, DELEGATE_FIRST_CHANGE, FIRST_EXAMPLE), (ADD_GOAL, DELEGATE_CHANGE, EXAMPLE)]
+        .map(|(key, call, file)| land_nested_goal(&mut world, milestone, branch, key, call, file));
+    assert_eq!(branch_tip(&mut world, MAIN), main_before, "both goals land only into the milestone");
+
+    let mut request = ways::start_request(wire::Command::Change, GOAL_BUDGET, b"Post unrelated news");
+    request.way = Some(HAND_IT_OVER.into());
+    let other = start(&mut world, OTHER_CHANGE, request, HAND_IT_OVER);
+    let producer = reviews::producer_for(&mut world, other);
+    let at = world.assigned.len();
+    ways::produce(&mut world, other, &producer, &[(NEWS, NEWS_WORDS)], raw::Check::Passed);
+    review_landing(&mut world, other, at);
+    assert_taken(&world, other, person, &[other]);
+    let main = branch_tip(&mut world, MAIN);
+    assert_ne!(main, main_before, "the unrelated change landed in main");
+    let catch_up = catch_up_milestone(&mut world, milestone, branch, main);
+    let caught_up = branch_tip(&mut world, branch);
+    assert_file(&mut world, caught_up, NEWS, NEWS_WORDS);
+    let path = world.root.work_path(milestone, person, None).expect("the milestone's path while live");
+    assert_eq!(
+        path.stops.iter().filter(|stop| stop.step == Step::CatchUp).map(|stop| stop.needed).collect::<Vec<_>>(),
+        [false],
+        "the catch-up by way is required, not only when needed",
+    );
+
+    let at = world.assigned.len();
+    assert!(matches!(
+        milestones::ask(&mut world, CONCLUDE, people::Ask::Conclude { project: PROJECT, task: milestone }),
+        people::Outcome::Concluded { .. }
+    ));
+    let closer = wait_for_closer(&mut world, milestone);
+    let landing = goal_closer::wait_landing(&mut world, closer);
+    let row = change_row(&world, landing);
+    assert_eq!((row.branch.as_ref(), row.base.as_ref()), (branch, MAIN));
+    let head = branch_tip(&mut world, branch);
+    status(&mut world, head, raw::Check::Passed);
+    approve_review(&mut world, landing, at);
+    // The fake forge's queue merge brings in the catch-up's files, not its second parent.
+    // The final queue update records that ancestry and CI must check the new head.
+    until(&mut world, LANDING_TICKS, "the clean queue update", |world| {
+        world.fake.branch(REPO, branch).is_some_and(|tip| tip != head)
+    });
+    let updated = branch_tip(&mut world, branch);
+    status(&mut world, updated, raw::Check::Passed);
+    assert_approval_wait(&mut world, landing, main, DEFAULT_SIGN_OFFS, None);
+    approval_identity::post_approval_read(&mut world, landing, FIRST_OWNER);
+    ways::landed(&mut world, landing);
+    goal_closer::wait_ended(&mut world, milestone);
+    assert_eq!(change_row(&world, landing).signed.len(), 1);
+
+    for (change, goal_landing) in goals {
+        assert_path_taken(&world, milestone, &path, &[change, goal_landing, catch_up, landing]);
+    }
+    let main = branch_tip(&mut world, MAIN);
+    for (path, words) in [(FIRST_EXAMPLE, CONTENT), (EXAMPLE, CONTENT), (NEWS, NEWS_WORDS)] {
+        assert_file(&mut world, main, path, words);
+    }
+    let row = milestones::stored(&world, milestone);
+    assert_eq!(row.ended.as_ref().expect("milestone end").outcome, forge_top::MilestoneOutcome::Complete);
+    let totals = milestone_branch::totals(&mut world, milestone);
+    assert_eq!((totals.done, totals.failed, totals.closed, totals.live), (2, 0, 0, 0));
+    let report = goal_closer::result_words(&world, milestone);
+    assert_eq!(report, goal_closer::result_words(&world, closer));
+    let title = std::str::from_utf8(TITLE).expect("milestone title");
+    assert!(
+        report.starts_with(
+            format!("Milestone T{milestone}: {title}\nConcluded: 2 done, 0 failed, 0 cancelled.\n").as_bytes()
+        ),
+        "{}",
+        String::from_utf8_lossy(report)
+    );
+    world.close();
+}
+
+fn land_nested_goal(world: &mut World, milestone: u64, branch: &[u8], key: u8, call: u64, file: &[u8]) -> (u64, u64) {
+    let mut request = ways::start_request(wire::Command::Goal, GOAL_BUDGET, b"Polish one example");
+    request.milestone = Some(milestone);
+    let at = world.assigned.len();
+    let goal = start(world, key, request, ONE_LANDING);
+    let run = reviews::next_assignment(world, at);
+    assert_eq!(run.task, goal);
+    let goal_branch = format!("temper/{milestone}/g{goal}");
+    let change = delegate_change(world, &run, goal_branch.as_bytes(), call);
+    let producer = reviews::producer_for(world, change);
+    ways::produce(world, change, &producer, &[(file, CONTENT)], None);
+    ways::landed(world, change);
+
+    let at = world.assigned.len();
+    finish_run(world, &run, tasks::TaskResult::Report { words: b"The example is ready.".as_slice().into() });
+    let closer = wait_for_closer(world, goal);
+    let landing = goal_closer::wait_landing(world, closer);
+    let row = change_row(world, landing);
+    assert_eq!((row.branch.as_ref(), row.base.as_ref()), (goal_branch.as_bytes(), branch));
+    let tip = branch_tip(world, goal_branch.as_bytes());
+    status(world, tip, raw::Check::Passed);
+    review_landing(world, landing, at);
+    goal_closer::wait_ended(world, goal);
+    (change, landing)
+}
+
+fn catch_up_milestone(world: &mut World, milestone: u64, branch: &[u8], main: u64) -> u64 {
+    let job = catch_up::next_job(world, milestone);
+    let tasks::Party::Task(change) = live_task(world, job.run.raw()).requester else { panic!("catch-up change") };
+    let row = live_task(world, change);
+    assert_eq!(row.requester, tasks::Party::Task(milestone));
+    let commit = translate::commit(main);
+    let hex = forge_top::commit_text(&commit);
+    let short = std::str::from_utf8(&hex[..12]).expect("short commit");
+    assert_eq!(row.spec.words.as_ref(), format!("Catch milestone {milestone} up from main at {short}.").as_bytes());
+    let row = change_row(world, change);
+    assert_eq!(row.base.as_ref(), branch);
+    assert_eq!(row.catch_up, Some(commit));
+    let head = branch_tip(world, branch);
+    // The edits are disjoint; preserve the held tree and the new file from main.
+    let main_tree = &world.fake.object(main).expect("main's tip").tree;
+    let held_tree = &world.fake.object(head).expect("milestone branch tip").tree;
+    let tree: std::collections::BTreeMap<_, _> =
+        main_tree.iter().chain(held_tree.iter()).map(|(path, content)| (path.clone(), content.clone())).collect();
+    let files = tree.into_iter().map(|(path, content)| raw::File { path, content }).collect();
+    push_merge_tree(world, Writer::Job(WORKER, &job), head, main, files);
+    catch_up::finish_job(world, &job, b"{\"left\":[]}");
+    ways::landed(world, change);
+    goal_closer::wait_ended(world, change);
+    change
+}
+
+fn approve_review(world: &mut World, landing: u64, at: usize) {
+    let floor = ways::floor_words(world);
+    let reviewer = ways::reviewer(world, landing, at, &floor);
+    assert!(!matches!(change_row(world, landing).change.state, State::Landed { .. }), "waits for review");
+    ways::approve(world, &reviewer);
+}
+
+fn review_landing(world: &mut World, landing: u64, at: usize) {
+    approve_review(world, landing, at);
+    ways::landed(world, landing);
+}
+
+fn wait_for_closer(world: &mut World, task: u64) -> u64 {
+    until(world, LANDING_TICKS, "the work made its closer", |world| live_task(world, task).closer.is_some());
+    live_task(world, task).closer.expect("the closer")
+}
+
 struct Landing {
     root: u64,
     person: u64,
@@ -87,7 +272,7 @@ struct Landing {
 }
 
 fn begin_landing(world: &mut World, way: &[u8], approvals: Option<u32>) -> Landing {
-    apply_settings(world, GOAL_BRANCH_RULE);
+    set_held_branch_rule(world, true);
     let spend = world.root.core().authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(world, WORKER, 0, spend, Box::new([]));
     let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner sign-in")).expect("owner");
@@ -121,14 +306,11 @@ fn begin_landing(world: &mut World, way: &[u8], approvals: Option<u32>) -> Landi
         &goal_run,
         tasks::TaskResult::Report { words: b"The second example is ready.".as_slice().into() },
     );
-    until(world, LANDING_TICKS, "the goal made its closer", |world| live_task(world, goal).closer.is_some());
-    let closer = live_task(world, goal).closer.expect("the goal's closer");
+    let closer = wait_for_closer(world, goal);
     let task = goal_closer::wait_landing(world, closer);
     let row = change_row(world, task);
     assert_eq!((row.branch.as_ref(), row.base.as_ref()), (branch.as_bytes(), MAIN));
-    let floor = ways::floor_words(world);
-    let reviewer = ways::reviewer(world, task, at, &floor);
-    ways::approve(world, &reviewer);
+    approve_review(world, task, at);
     Landing { root, person, goal, change, task, main_before }
 }
 
@@ -140,10 +322,10 @@ fn start(world: &mut World, key: u8, request: wire::StartWork, expected: &[u8]) 
     task
 }
 
-fn land_change(world: &mut World, goal: &engine::Assignment, branch: &[u8], review: bool) -> u64 {
+fn delegate_change(world: &mut World, goal: &engine::Assignment, branch: &[u8], call: u64) -> u64 {
     let answer = world.scripted_call(
         goal,
-        DELEGATE_CHANGE,
+        call,
         engine::Tool::Change {
             changes: Box::new([engine::ChangeCall::words(
                 b"Revise the example on the goal branch".as_slice().into(),
@@ -155,6 +337,11 @@ fn land_change(world: &mut World, goal: &engine::Assignment, branch: &[u8], revi
     let [change] = made.as_ref() else { panic!("one delegated change: {made:?}") };
     let task = change.task;
     assert_eq!(change_row(world, task).base.as_ref(), branch);
+    task
+}
+
+fn land_change(world: &mut World, goal: &engine::Assignment, branch: &[u8], review: bool) -> u64 {
+    let task = delegate_change(world, goal, branch, DELEGATE_CHANGE);
     let producer = reviews::producer_for(world, task);
     let at = world.assigned.len();
     let head = ways::produce(world, task, &producer, &[(EXAMPLE, CONTENT)], raw::Check::Pending);
@@ -198,14 +385,24 @@ fn assert_path(world: &World, landing: &Landing, sign_off: Option<&str>) {
 }
 
 fn assert_waiting(world: &mut World, landing: &Landing, required: u32, starter_signed: bool) {
+    assert_approval_wait(world, landing.task, landing.main_before, required, starter_signed.then_some(landing.person));
+}
+
+fn assert_approval_wait(world: &mut World, task: u64, main_before: u64, required: u32, signer: Option<u64>) {
     approval_identity::settle(world);
     let waits = world.root.forge().approval_waits(world.env.wall, &world.env.limits.forge);
-    let wait = waits.iter().find(|wait| wait.task == landing.task).expect("the branch landing awaits approval");
+    let wait = waits.iter().find(|wait| wait.task == task).unwrap_or_else(|| {
+        let row = change_row(world, task);
+        panic!(
+            "the branch landing T{task} awaits approval: {:?}; drift {:?}; CI {:?}; policy {:?}",
+            row.change.state, row.drift, row.ci, row.way_policy
+        )
+    });
     let approval = wait.short.iter().find(|approval| approval.role == OWNER_ROLE).expect("owner approval");
     assert_eq!(approval.required, required);
     let counted: Vec<_> = approval.counted.iter().map(|reviewer| reviewer.person).collect();
-    assert_eq!(counted, starter_signed.then_some(landing.person).as_slice());
-    assert_eq!(branch_tip(world, MAIN), landing.main_before, "main still waits for an owner's approval");
+    assert_eq!(counted, signer.as_slice());
+    assert_eq!(branch_tip(world, MAIN), main_before, "main still waits for an owner's approval");
 }
 
 fn assert_landed(world: &mut World, landing: &Landing, signed: u32) {
@@ -214,8 +411,14 @@ fn assert_landed(world: &mut World, landing: &Landing, signed: u32) {
     assert_eq!(change_row(world, landing.task).signed.len(), usize::try_from(signed).expect("sign-off count"));
     assert_taken(world, landing.root, landing.person, &[landing.change, landing.task]);
     let main = branch_tip(world, MAIN);
+    assert_file(world, main, EXAMPLE, CONTENT);
+}
+
+fn assert_file(world: &mut World, commit: u64, path: &[u8], words: &[u8]) {
     assert_eq!(
-        world.external(FORGE_BOT, raw::Op::Read(raw::Read::File { commit: main, path: EXAMPLE.into() })),
-        raw::Answer::File(CONTENT.into()),
+        world.external(FORGE_BOT, raw::Op::Read(raw::Read::File { commit, path: path.into() })),
+        raw::Answer::File(words.into()),
+        "{}",
+        String::from_utf8_lossy(path),
     );
 }

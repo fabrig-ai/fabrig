@@ -4,7 +4,9 @@ extern crate alloc;
 use alloc::collections::BTreeSet;
 use jig_domain_people::settings::is_name;
 use settings_form::{Limits, file};
-use temper_protocol_ways::{GalleryKind, gallery, read_grant, read_way, read_ways_toml, stock_ways};
+use temper_protocol_ways::{
+    AgentCharter, Executor, GalleryKind, gallery, read_grant, read_way, read_ways_toml, stock_ways,
+};
 
 #[test]
 fn gallery_has_ordered_unique_names_and_complete_entries() {
@@ -33,12 +35,7 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
         ("night-batch", Way, None, &[".temper/ways/night-batch.toml"]),
         ("careful-newcomer", Way, None, &[".temper/ways/careful-newcomer.toml"]),
         ("standing-triage", Grant, None, &["grant"]),
-        (
-            "one-landing-milestone",
-            Way,
-            Some("a milestone holding a branch of its own, caught up after each landing"),
-            &[],
-        ),
+        ("one-landing-milestone", Way, None, &[".temper/ways/one-landing-milestone.toml"]),
     ];
     let mut names = BTreeSet::new();
     assert_eq!(gallery().len(), EXPECTED.len());
@@ -71,7 +68,18 @@ fn gallery_way_files_and_grant_read_without_faults() {
     for entry in gallery() {
         for file in entry.files {
             if let Some(name) = file.path.strip_prefix(b".temper/ways/").and_then(|path| path.strip_suffix(b".toml")) {
-                read_way(name, file.text).expect("gallery way reads");
+                let way = read_way(name, file.text).expect("gallery way reads");
+                if name == b"one-landing-milestone" {
+                    let charters: BTreeSet<_> = way
+                        .tasks
+                        .iter()
+                        .filter_map(|recipe| match &recipe.executor {
+                            Executor::Agent { charter: AgentCharter::Named(name), .. } => Some(name.as_ref()),
+                            Executor::Agent { .. } | Executor::Change | Executor::Gathering | Executor::Person => None,
+                        })
+                        .collect();
+                    assert_eq!(charters, BTreeSet::from([b"goal".as_slice(), b"implementer", b"reviewer"]));
+                }
             } else if file.path == b".temper/ways.toml" {
                 read_ways_toml(file.text).expect("gallery defaults read");
             } else if file.path == b"grant" {
@@ -79,6 +87,16 @@ fn gallery_way_files_and_grant_read_without_faults() {
             }
         }
     }
+}
+
+#[test]
+fn one_landing_milestone_file_matches_the_draft_byte_for_byte() {
+    let draft = include_str!("../../../../docs/design/draft/ways-gallery.md");
+    let (_, section) = draft.split_once("### 2.6 One-landing milestone\n").expect("section 2.6");
+    let (_, example) = section.split_once("```toml\n").expect("the way's TOML block");
+    let (text, _) = example.split_once("```").expect("the end of the block");
+    let entry = gallery().iter().find(|entry| entry.name == b"one-landing-milestone").expect("gallery entry");
+    assert_eq!(entry.files.first().expect("built way file").text, text.as_bytes());
 }
 
 #[test]
