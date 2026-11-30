@@ -423,9 +423,10 @@ pub(super) fn connector_ask(
         | Ask::Lifecycle(lifecycle::Ask::Adopted { .. }) => {
             unreachable!("the connector takes these notifications in the step that asked for them")
         }
-        Ask::Requests(requests::Ask::Call { owner, to, key, .. }) => {
+        Ask::Requests(requests::Ask::Call { owner, to, key, caller, .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
-            super::host_route::take_up(domain, env, decision, owner, to, key);
+            let settings = super::settings_parts::Caller { tools: caller.tools, roster: caller.roster };
+            super::host_route::take_up(domain, env, decision, owner, to, key, Some(settings));
         }
         Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number, .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");
@@ -505,8 +506,6 @@ pub(super) fn connector_ask(
         ) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {
-                // The start has restored and switched settings before the forge reads the homes.
-                domain.give_deployment_charters();
                 forward(domain, Ask::Lifecycle(lifecycle::Ask::CatchUp));
             }
         }

@@ -1,7 +1,7 @@
 //! The room a deployment's named charters leave a project's words
 //! (temper/docs/design/protocol/temper-dir.md, 8.1).
 use alloc::boxed::Box;
-use jig_domain_core::{Charter, Core, settings::Setting};
+use jig_domain_contract::settings::{Charter, CharterFacts};
 use jig_domain_core_vocabulary::limits::{parts_owned_bytes, policy_owned_bytes};
 use jig_domain_tasks::{REASON_NAMES, Reasons};
 use skein_lib::List;
@@ -11,21 +11,33 @@ use crate::room::{BRIEF_ROOM, HostPart};
 use crate::{Domain, Limits};
 
 impl Domain {
-    pub(crate) fn give_deployment_charters(&mut self) {
+    pub(crate) fn give_deployment_charters(&mut self, charters: &[CharterFacts]) {
         let reviewer = self.forge.charters().review;
-        self.forge.give_deployment_charters(snapshot(self.engine.core(), reviewer, &self.limits, &self.host_part));
+        self.forge.give_deployment_charters(snapshot(charters, reviewer, &self.limits, &self.host_part));
     }
 }
 
-pub(crate) fn snapshot(core: &Core, reviewer: u32, limits: &Limits, host: &HostPart) -> DeploymentCharters {
+pub(crate) fn snapshot(
+    charters: &[CharterFacts],
+    reviewer: u32,
+    limits: &Limits,
+    host: &HostPart,
+) -> DeploymentCharters {
     let bounds = crate::limits::core_limits(limits);
-    let numbers = core.current.offered_charters();
-    let mut offered = List::with_capacity(u32::try_from(numbers.len()).expect("bounded charter numbers"));
-    for number in numbers {
-        let Some(charter) = core.charter(number) else { continue };
+    let mut review = None;
+    let mut offered = List::with_capacity(u32::try_from(charters.len()).expect("bounded charter numbers"));
+    for facts in charters {
+        let Some(charter) = &facts.offered else { continue };
+        if charter.number == reviewer {
+            review = Some(FloorReviewer {
+                name: charter.name.clone(),
+                instructions: charter.policy.instructions.clone(),
+                parts: charter.parts.clone(),
+            });
+        }
         let Some(name) = &charter.name else { continue };
-        let mut base = charter.clone();
-        if let Some(overlay) = core.current.overlay(Setting::Charter(number)) {
+        let mut base = charter.as_ref().clone();
+        if let Some(overlay) = &facts.overlay {
             base.policy.instructions.clone_from(&overlay.instructions);
             base.parts.clone_from(&overlay.parts);
         } else {
@@ -37,17 +49,7 @@ pub(crate) fn snapshot(core: &Core, reviewer: u32, limits: &Limits, host: &HostP
         let bytes = if held > bounds.tasks.charter_parts { None } else { word_room(&base, bounds.run_bytes, host) };
         offered.push(CharterRoom { name: name.clone(), bytes, parts }).expect("bounded offered charters");
     }
-    #[expect(clippy::manual_map, reason = "step code builds the optional review words without a closure")]
-    let reviewer = if let Some(charter) = core.charter(reviewer) {
-        Some(FloorReviewer {
-            name: charter.name.clone(),
-            instructions: charter.policy.instructions.clone(),
-            parts: charter.parts.clone(),
-        })
-    } else {
-        None
-    };
-    DeploymentCharters { offered: offered.into_boxed(), limit: bounds.tasks.charters, reviewer }
+    DeploymentCharters { offered: offered.into_boxed(), limit: bounds.tasks.charters, reviewer: review }
 }
 
 fn word_room(base: &Charter, run_bytes: u32, host: &HostPart) -> Option<u64> {

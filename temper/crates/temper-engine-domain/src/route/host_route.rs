@@ -20,6 +20,7 @@ pub(crate) struct Flight {
     pub attempt: u64,
     pub key: Option<CallKey>,
     pub note_decoding: bool,
+    pub settings_caller: Option<Box<super::settings_parts::Caller>>,
     pub render: FlightRender,
     pub name: Box<[u8]>,
     pub tool: Box<[u8]>,
@@ -34,6 +35,7 @@ impl Flight {
             attempt: key.attempt,
             key: Some(key),
             note_decoding: false,
+            settings_caller: None,
             render,
             name,
             tool,
@@ -371,7 +373,8 @@ pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mu
     {
         flight.note_decoding = false;
         let body = super::checked_call(body, &env.limits);
-        relay_payload(domain, env, decision, to, key, body);
+        let caller = flight.settings_caller.take();
+        relay_payload(domain, env, decision, to, key, body, caller.as_deref());
     }
 }
 
@@ -382,6 +385,7 @@ pub(super) fn take_up(
     owner: Token,
     to: ReplyTo,
     key: CallKey,
+    mut caller: Option<super::settings_parts::Caller>,
 ) {
     let Staged { name, tool, body } = domain.staged_calls.remove(&owner).expect("take up the one staged call");
     if domain.settling.active() || domain.stopping {
@@ -429,7 +433,12 @@ pub(super) fn take_up(
     flight.render = render;
     flight.job = job;
     flight.page = page;
-    relay_payload(domain, env, decision, to, key, body);
+    if let crate::Tool::ProposeSettingsNote { .. } = &body.tool
+        && let Some(settings) = caller.take()
+    {
+        flight.settings_caller = Some(Box::new(settings));
+    }
+    relay_payload(domain, env, decision, to, key, body, caller.as_ref());
 }
 
 fn change_choice(domain: &Domain, task: u64, changes: &[crate::ChangeCall]) -> FlightRender {

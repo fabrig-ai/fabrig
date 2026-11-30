@@ -305,6 +305,7 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
                 attempt: 1,
                 key: Some(key),
                 note_decoding: false,
+                settings_caller: None,
                 job: None,
                 page: None,
                 render: crate::route::host_route::FlightRender::Plain,

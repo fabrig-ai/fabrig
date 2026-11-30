@@ -92,15 +92,22 @@ fn items() -> Box<[Item]> {
     ])
 }
 fn change() -> PartyInput {
+    change_after(1)
+}
+fn change_after(against: u8) -> PartyInput {
     {
-        let change = Box::new(settings::Change { against: 1, items: items(), running: settings::Running::Stays });
+        let change = Box::new(settings::Change {
+            against: u32::from(against),
+            items: items(),
+            running: settings::Running::Stays,
+        });
         PartyInput::Act {
             act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [1; 16] },
+                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [against; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
                 ops::Op::ChangeSettings {
                     against: change.against,
-                    digest: [2; 32],
+                    digest: [against; 32],
                     projects: settings::application::projects(&change.items),
                 },
             )),
@@ -160,8 +167,7 @@ fn a_partys_change_counts_every_part() {
     charter.policy.resume = false;
     let mut limits = resume_fixture::limits();
     limits.journal.run_bytes = 8_192;
-    let (mut root, env) = owner_root_with_limits(&limits);
-    root.host_part = host;
+    let (mut root, env) = owner_root_with_host(&host, &limits);
     charter.parts = parts(3_000);
     assert_eq!(
         settled(&mut root, &env, with_items(change(), item(charter.clone()))),
@@ -201,8 +207,7 @@ fn party_overlays(propose: bool) {
         (overlay(0, Some(fitting)), false),
         (overlay(0, None), false),
     ] {
-        let (mut root, env) = owner_root();
-        root.host_part = HOST;
+        let (mut root, env) = owner_root_with_host(&HOST, &resume_fixture::limits());
         let input = with_items(if propose { proposal() } else { change() }, overlay_items(overlay));
         let reply = settled(&mut root, &env, input);
         if short {
@@ -224,22 +229,28 @@ fn party_overlays(propose: bool) {
 
 #[test]
 fn an_overlay_is_judged_over_the_default_not_the_current_change() {
-    let (mut root, env) = owner_root();
+    let (mut root, env) = owner_root_with_host(&HOST, &resume_fixture::limits());
+    let mut whole = short_charter();
+    whole.policy.instructions = super::bytes(SHORT_INSTRUCTIONS - 1);
+    let whole =
+        Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Charter(Box::new(whole))) }]);
     assert_eq!(
-        settled(&mut root, &env, change()),
+        settled(&mut root, &env, with_items(change(), whole)),
         people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })
     );
-    root.host_part = HOST;
-    // The current whole charter is short; a fields-only overlay replaces it with the fitting default.
-    assert_eq!(crate::route::room_refusal(&root, &overlay_items(overlay(0, None))), None);
+    // These words fit the default, but would overflow the current whole charter.
+    let overlay = overlay_items(overlay(1, None));
+    assert_eq!(
+        settled(&mut root, &env, with_items(change_after(2), overlay)),
+        people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 })
+    );
 }
 
 fn restored_overlay(
     host: &crate::room::HostPart,
     overlay: settings::Overlay,
 ) -> (Domain, Env<Limits>, resume_fixture::StartStore) {
-    let (mut root, env) = super::resume::at_phase(false, core::start::Phase::LoadCore);
-    root.host_part = *host;
+    let (root, env) = at_load_core(host);
     let mut old_default = resume_fixture::charter();
     old_default.policy.instructions = Box::new([]);
     let old = settings::overlaid(&old_default, &overlay);
@@ -280,6 +291,21 @@ fn restored_overlay(
         },
     }))));
     (root, env, store)
+}
+
+fn at_load_core(host: &crate::room::HostPart) -> (Domain, Env<Limits>) {
+    let mut config = resume_fixture::config(7);
+    config.host_part = *host;
+    let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits: resume_fixture::limits() };
+    let mut root = Domain::new(config, &env.limits).unwrap();
+    crate::step(&mut root, &env, Event::Restart { pending: false });
+    resume_fixture::StartStore::new().advance(
+        &mut root,
+        &env,
+        resume_fixture::Until::Phase(core::start::Phase::LoadCore),
+    );
+    assert_eq!(root.start_phase(), Some(core::start::Phase::LoadCore));
+    (root, env)
 }
 
 fn finish_load_core(root: &mut Domain, env: &Env<Limits>, mut store: resume_fixture::StartStore) {
@@ -325,7 +351,7 @@ fn a_partys_proposal_refuses_the_short_charter_item() {
 fn a_reset_carries_its_previously_admitted_value() {
     let (mut root, env) = owner_root();
     let _changed = settled(&mut root, &env, change());
-    // Even the default leaves zero bytes under this new host bound.
+    // A root-local measurement would leave zero bytes; it must not rejudge the reset.
     root.host_part = crate::room::HostPart { bound: Some(0), ..HOST };
     let reply = settled(&mut root, &env, {
         let change = Box::new(settings::Change {
@@ -361,14 +387,13 @@ fn fixed_host(charter: &crate::Charter) -> crate::room::HostPart {
 
 #[test]
 fn a_root_without_an_agent_checks_fixed_but_not_rendered_room() {
-    let (mut root, env) = owner_root();
-    root.host_part = crate::room::HostPart { bound: None, allowance: 65_536, ..HOST };
+    let host = crate::room::HostPart { bound: None, allowance: 65_536, ..HOST };
+    let (mut root, env) = owner_root_with_host(&host, &resume_fixture::limits());
     assert_eq!(
         settled(&mut root, &env, change()),
         people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })
     );
-    let (mut root, env) = owner_root();
-    root.host_part = fixed_host(&short_charter());
+    let (mut root, env) = owner_root_with_host(&fixed_host(&short_charter()), &resume_fixture::limits());
     assert_eq!(
         settled(&mut root, &env, change()),
         people::Reply::Refused(people::Refusal::Judged {
@@ -383,19 +408,17 @@ fn a_root_without_an_agent_checks_fixed_but_not_rendered_room() {
 fn fixed_parts_refuse_party_changes_proposals_and_default_overlays() {
     for propose in [false, true] {
         for overlaid in [false, true] {
-            let (mut root, env) = owner_root();
             let mut input = if propose { proposal() } else { change() };
-            let at;
-            if overlaid {
-                let overlay = overlay(0, Some(100));
+            let (host, at) = if overlaid {
+                // Enough overlay bytes that the configured default still fits at start.
+                let overlay = overlay(0, Some(1_000));
                 let charter = settings::overlaid(&resume_fixture::charter(), &overlay);
-                root.host_part = fixed_host(&charter);
                 input = with_items(input, overlay_items(overlay));
-                at = 0;
+                (fixed_host(&charter), 0)
             } else {
-                root.host_part = fixed_host(&short_charter());
-                at = 1;
-            }
+                (fixed_host(&short_charter()), 1)
+            };
+            let (mut root, env) = owner_root_with_host(&host, &resume_fixture::limits());
             assert_eq!(
                 settled(&mut root, &env, input),
                 people::Reply::Refused(people::Refusal::Judged {
@@ -412,11 +435,47 @@ fn deployment_charter(name: &[u8]) -> crate::Charter {
     crate::Charter { name: Some(name.into()), ..resume_fixture::charter() }
 }
 
+fn declare_charter_settings(config: &mut crate::Config) {
+    config.core.kinds = Box::new([settings::Kind {
+        number: 3,
+        scope: settings::KindScope::Deployment,
+        connector: config.core.connectors[0],
+        value_bytes: 8,
+        per_scope: 2,
+        charters: 1,
+    }]);
+}
+
+fn start_with_charter_settings(mut config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>) {
+    declare_charter_settings(&mut config);
+    config.core.owners[0].project = people::DEPLOYMENT;
+    let key = config.core.owners[0].identity.clone();
+    let mut root = Domain::new(config, limits).unwrap();
+    let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits: *limits };
+    crate::step(&mut root, &env, Event::Restart { pending: false });
+    resume_fixture::StartStore::new().run(&mut root, &env, false);
+    assert!(root.ready(), "{:?}", root.start_stop());
+    let reply = settled(
+        &mut root,
+        &env,
+        PartyInput::SignedIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(REPLY),
+            identity: people::Identity { key, login: Box::default(), name: Box::default() },
+        },
+    );
+    let people::Reply::SignedIn { sign_in: 1, .. } = reply else { panic!("fixture owner signs in: {reply:?}") };
+    (root, env)
+}
+
 #[test]
 fn a_settings_decision_replaces_the_forges_deployment_charters() {
     let mut limits = resume_fixture::limits();
     limits.tasks.charters = 2;
-    let (mut root, env) = owner_root_with_limits(&limits);
+    let mut config = resume_fixture::config(7);
+    config.kinds_stock = Box::default();
+    let (mut root, env) = start_with_charter_settings(config, &limits);
     assert!(root.forge.deployment_charters().offered.is_empty(), "the stock charter is unnamed");
     assert_eq!(root.forge.deployment_charters().limit, limits.tasks.charters);
     for (against, name) in [(1_u8, b"implementer".as_slice()), (2, b"renamed".as_slice())] {
@@ -468,7 +527,7 @@ fn a_settings_decision_updates_the_forges_floor_review_words() {
         number: 2, // kind 3's floor review slot
         value: forge::SizedValue { value: forge::Value::Charter(CHARTER), size: 8 },
     }]);
-    let (mut root, env) = owner_root_with_config(config, &resume_fixture::limits());
+    let (mut root, env) = start_with_charter_settings(config, &resume_fixture::limits());
     let mut charter = deployment_charter(NAME);
     charter.policy.instructions = INSTRUCTIONS.into();
     let part = core::CharterPart {
@@ -496,7 +555,10 @@ fn the_forge_has_restored_deployment_charters_before_its_first_read() {
     store.keep(changed_row(crate::Charter { number: 33, ..deployment_charter(b"restored") }));
     let repo = forge::Repository { home: true, role: forge::Role::Adopted, ..repository() };
     store.keep(crate::Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
-    let mut root = Domain::new(resume_fixture::config(7), &env.limits).unwrap();
+    let mut config = resume_fixture::config(7);
+    declare_charter_settings(&mut config);
+    config.kinds_stock = Box::default();
+    let mut root = Domain::new(config, &env.limits).unwrap();
     assert!(root.forge.deployment_charters().offered.is_empty());
     crate::step(&mut root, &env, Event::Restart { pending: true });
     assert!(store.advance(&mut root, &env, Until::ForgeRead).is_some(), "the home starts reading");
@@ -598,7 +660,12 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
             let mut limits = env.limits;
             limits.journal.run_bytes = run_bytes;
             limits.tasks.charter_parts = PARTS;
-            let deployment = crate::deployment_charters::snapshot(core, CHARTER, &limits, &host);
+            let facts = jig_domain_contract::settings::CharterFacts {
+                made: fields.clone(),
+                offered: Some(Box::new(fields.clone())),
+                overlay: if overlaid { Some(Box::new(words.clone())) } else { None },
+            };
+            let deployment = crate::deployment_charters::snapshot(&[facts], CHARTER, &limits, &host);
             let offered = &deployment.offered[0];
             assert_eq!(
                 (offered.bytes, offered.parts),
@@ -630,8 +697,7 @@ fn changed_row(charter: crate::Charter) -> crate::Record {
 
 #[test]
 fn a_stored_short_charter_refuses_before_the_next_start_phase() {
-    let (mut root, env) = super::resume::at_phase(false, core::start::Phase::LoadCore);
-    root.host_part = HOST;
+    let (mut root, env) = at_load_core(&HOST);
     let mut store = resume_fixture::StartStore::new();
     store.keep(changed_row(short_charter()));
     finish_load_core(&mut root, &env, store);
@@ -652,9 +718,8 @@ fn a_stored_short_charter_refuses_before_the_next_start_phase() {
 fn a_stored_unfit_charter_refuses_before_rendered_room() {
     // The rendered check either also fails or is skipped without a local agent.
     for bound in [HOST.bound, None] {
-        let (mut root, env) = super::resume::at_phase(false, core::start::Phase::LoadCore);
         let charter = short_charter();
-        root.host_part = crate::room::HostPart { bound, ..fixed_host(&charter) };
+        let (mut root, env) = at_load_core(&crate::room::HostPart { bound, ..fixed_host(&charter) });
         let mut store = resume_fixture::StartStore::new();
         store.keep(changed_row(charter));
         finish_load_core(&mut root, &env, store);
@@ -722,12 +787,12 @@ fn a_stored_charter_that_fits_both_checks_opens() {
     assert_eq!(root.engine.core().current.charter(CHARTER).unwrap().policy.instructions, super::bytes(INSTRUCTIONS));
 }
 
-fn run_root() -> (Domain, Env<Limits>, u64) {
+fn run_root(host: &crate::room::HostPart) -> (Domain, Env<Limits>, u64) {
     let (source, _, task) = super::live_task(None, jig_domain_tasks::Executor::Agent { charter: CHARTER });
     let mut row = source.engine.core().tasks.task(task).unwrap().clone();
     row.authority.tools = core::RunPolicy::EVERY_FAMILY;
     let mut config = resume_fixture::config(7);
-    config.host_part = HOST;
+    config.host_part = *host;
     config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
     config.core.seed_projects[0].policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
     let (mut root, env) = resume_fixture::root_with_records(
@@ -777,8 +842,39 @@ fn run_proposal(
                 kinds: Box::new([]),
             },
         },
+        Some(&crate::route::settings_parts::Caller {
+            tools: resume_fixture::charter().policy.tools,
+            roster: jig_domain_contract::settings::Roster { scope: 1, members: Box::default() },
+        }),
     );
     (key, decision)
+}
+
+fn engine_room_reply(root: &mut Domain, env: &Env<Limits>, decision: &mut crate::Decision) -> core::SettledCall {
+    let Some(crate::Work::Engine(input @ core::Event::Hosting(core::engine::host::Hosting::Act { .. }))) =
+        root.work.pop()
+    else {
+        panic!("the run proposal reaches the engine without a root preflight");
+    };
+    let mut outputs = Queue::uncapped();
+    jig_domain_core::engine::step(&mut root.engine, &crate::limits::environment_core(env), input, &mut outputs);
+    let mut typed = false;
+    for request in &outputs {
+        if let core::Request::Now(core::Peer::Hosting(core::engine::host::Assemble::CharterRoom { .. })) = request {
+            typed = true;
+        }
+    }
+    assert!(typed, "engine refuses the proposal with typed room facts");
+    crate::route::route_engine_requests(root, env, decision, outputs);
+    let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
+        to,
+        answer: Some(call),
+    }))) = root.work.pop()
+    else {
+        panic!("the room words go back to the run")
+    };
+    assert_eq!(to.into_token(), REPLY);
+    call
 }
 
 #[test]
@@ -792,17 +888,10 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
         (overlay(0, Some(added - 1)), false),
         (overlay(0, None), false),
     ] {
-        let (mut root, env, task) = run_root();
-        run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
+        let (mut root, env, task) = run_root(&HOST);
+        let (_, mut decision) = run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
         if short {
-            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
-                to,
-                answer: Some(call),
-            }))) = root.work.pop()
-            else {
-                panic!("the short overlay is refused at the run's entrance");
-            };
-            assert_eq!(to.into_token(), REPLY);
+            let call = engine_room_reply(&mut root, &env, &mut decision);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
             let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
@@ -832,17 +921,9 @@ fn a_runs_unfit_proposal_is_answered_and_its_next_call_is_decided() {
 }
 
 fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
-    let (mut root, env, task) = run_root();
-    root.host_part = *host;
+    let (mut root, env, task) = run_root(host);
     let (key, mut decision) = run_proposal(&mut root, &env, task, items(), b"a charter");
-    let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
-        to,
-        answer: Some(call),
-    }))) = root.work.pop()
-    else {
-        panic!("the host error goes straight back to the run");
-    };
-    assert_eq!(to.into_token(), REPLY);
+    let call = engine_room_reply(&mut root, &env, &mut decision);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
     assert!(!root.engine.core().call_parts.contains_key(&key));
     assert_eq!(root.engine.core().current.newest(), 1);
@@ -854,6 +935,7 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
         ReplyTo::new(REPLY),
         next,
         crate::Call { completion: 2, position: 0, tool: crate::Tool::Unavailable },
+        None,
     );
     crate::route::route_into(&mut root, &env, &mut decision);
     assert_eq!(root.engine.core().call_parts.get(&next), Some(&core::CallPart::Unavailable));
@@ -867,6 +949,12 @@ fn owner_root() -> (Domain, Env<Limits>) {
 
 pub(crate) fn owner_root_with_limits(limits: &Limits) -> (Domain, Env<Limits>) {
     owner_root_with_config(resume_fixture::config(7), limits)
+}
+
+fn owner_root_with_host(host: &crate::room::HostPart, limits: &Limits) -> (Domain, Env<Limits>) {
+    let mut config = resume_fixture::config(7);
+    config.host_part = *host;
+    owner_root_with_config(config, limits)
 }
 
 fn owner_root_with_config(mut config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>) {
@@ -954,20 +1042,33 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
 
 #[test]
 fn applying_a_charter_reserves_its_brief_floor_with_or_without_an_agent() {
-    let charter = short_charter();
+    let mut charter = short_charter();
+    charter.parts = parts(3_000);
+    let mut limits = resume_fixture::limits();
+    limits.journal.run_bytes = 8_192;
     let base = crate::room::HostPart { allowance: 65_536, bound: None, ..HOST };
     let bytes = base.on_wake(&charter, jig_domain_tasks::Reasons::FIRST).owned;
     for bound in [Some(100_000), None] {
         for propose in [false, true] {
             for (fixed, fits) in [(54_320, false), (51_656, true)] {
-                let (mut root, env) = owner_root();
-                root.host_part = crate::room::HostPart {
+                let host = crate::room::HostPart {
                     bound,
                     fixed: crate::room::Cost { owned: fixed - bytes, ..ZERO },
                     floor: crate::room::Cost { owned: 13_880, encoded: 13_500, ..ZERO },
                     ..base
                 };
+                let (mut root, env) = owner_root_with_host(&host, &limits);
                 let input = if propose { proposal() } else { change() };
+                let input = with_items(
+                    input,
+                    Box::new([
+                        Item { setting: Setting::Rules, edit: Edit::Reset },
+                        Item {
+                            setting: Setting::Charter(CHARTER),
+                            edit: Edit::Set(Value::Charter(Box::new(charter.clone()))),
+                        },
+                    ]),
+                );
                 let reply = settled(&mut root, &env, input);
                 if fits && propose {
                     let people::Reply::Outcome(people::Outcome::Proposed { .. }) = reply else { panic!("{reply:?}") };

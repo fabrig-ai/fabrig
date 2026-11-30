@@ -182,7 +182,6 @@ pub(crate) fn restore_page(
         crate::store_route::load_forge(domain, env, decision, next);
         return;
     }
-    super::settings_parts::restored(domain);
     let mut output = Queue::uncapped();
     let convert_branch_writes = domain.convert_branch_writes;
     domain.convert_branch_writes = false;
@@ -208,10 +207,7 @@ pub(crate) fn restore_page(
             forge::StartLink::Link(link) => crate::StartStop::ForgeLink { phase: domain.start_phase(), link },
         };
         domain.stop_start(stop);
-        return;
     }
-    super::kinds::restored_figures(domain, env, decision);
-    super::kinds::restored_repairs(domain, env.limits.tasks.spec_bytes);
 }
 
 /// The project's role for a collaborator's forge permission (domain/forge/adoption.md).

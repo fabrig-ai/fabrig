@@ -76,7 +76,10 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let to = super::host_route::bind_jig(domain, to, key);
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
-        Assemble::ProofRestored { .. } | Assemble::ProofDropped { .. } => {}
+        Assemble::ProofRestored { task, attempt, tools } => {
+            super::settings_parts::restored(domain, task, attempt, tools);
+        }
+        Assemble::ProofDropped { task, attempt } => super::settings_parts::dropped(domain, task, attempt),
         Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("held host assembly"),
     }
 }

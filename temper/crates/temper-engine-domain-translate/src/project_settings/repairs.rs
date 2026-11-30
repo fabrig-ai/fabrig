@@ -1,7 +1,8 @@
 //! Resolve named repair choices when proposed and at each start (domain/red-repairs.md, 7).
 use alloc::boxed::Box;
-use jig_domain_core::{Core, Limits};
-use jig_domain_core::{
+use jig_domain_contract::settings::{Facts, Values};
+use jig_domain_core_vocabulary::Limits;
+use jig_domain_core_vocabulary::{
     Model,
     settings::{CatalogueModel, catalogue, charters, check},
 };
@@ -10,11 +11,12 @@ use skein_lib::List;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge::settings::{NamedLlm, NamedModel, RepairGoal, RepairSettings, Repairs};
 
-pub fn restored_repairs(core: &Core, forge: &mut forge::Domain, limits: &Limits, spec_bytes: u32) {
-    for &project in &core.projects {
+pub fn restored_repairs(facts: &Facts, forge: &mut forge::Domain, limits: &Limits, spec_bytes: u32) {
+    for project in &facts.projects {
+        let project = project.number;
         let Some(landing) = forge.landing_settings(project) else { continue };
         let Some(settings) = &landing.repairs else { continue };
-        let resolved = match resolve(core, limits, settings) {
+        let resolved = match resolve(&facts.current, limits, settings) {
             Ok(_) if spec_bytes < 8_192 => Err(b"tasks.spec_bytes".as_slice()),
             Ok(repairs) => Ok(repairs),
             Err(field) => Err(field),
@@ -22,14 +24,14 @@ pub fn restored_repairs(core: &Core, forge: &mut forge::Domain, limits: &Limits,
         forge.take_project_repairs(project, resolved);
     }
 }
-pub(super) fn resolve(core: &Core, limits: &Limits, v: &RepairSettings) -> Result<Repairs, &'static [u8]> {
-    let charter = core.current.charter(v.goal.charter).ok_or(b"goal.charter".as_slice())?;
-    let entries = catalogue::entries(&core.current);
-    let models = catalogue::rows(&entries);
-    let charter = charters::resolved(charter, &entries, limits).ok_or(b"goal.llm".as_slice())?;
+pub(super) fn resolve(values: &Values, limits: &Limits, v: &RepairSettings) -> Result<Repairs, &'static [u8]> {
+    let offered = super::offered(values, v.goal.charter).ok_or(b"goal.charter".as_slice())?;
+    let entries = &values.catalogue;
+    let models = catalogue::rows(entries);
+    let charter = charters::resolved(offered, entries, limits).ok_or(b"goal.llm".as_slice())?;
     let llm = match &v.goal.llm {
         Some(named) => {
-            let choice = choice(named, &entries).ok_or(b"goal.llm".as_slice())?;
+            let choice = choice(named, entries).ok_or(b"goal.llm".as_slice())?;
             if !check::choice_valid(&models, &choice)
                 || !jig_domain_core_vocabulary::runs::llm::takes(&models, &charter.policy, &choice)
             {

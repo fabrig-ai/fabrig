@@ -168,6 +168,7 @@ fn tool_call(
         owner,
         skein_lib::ReplyTo::new(right),
         crate::CallKey { task, attempt: 1, completion: 1, position },
+        None,
     );
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "route start failure: {:?}", domain.start_stop());

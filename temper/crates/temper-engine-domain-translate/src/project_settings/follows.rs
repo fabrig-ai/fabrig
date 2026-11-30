@@ -1,7 +1,7 @@
 //! Cross-domain checks of kind 12 (temper/docs/design/domain/forge/follows.md, 2).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use alloc::boxed::Box;
-use jig_domain_core::Core;
+use jig_domain_contract::settings::Facts;
 use skein_lib::{Decimal, List};
 use temper_client_protocol_wire::v1::Record;
 use temper_engine_domain_forge::{
@@ -42,7 +42,7 @@ fn copy_source<'a>(
 }
 
 pub(crate) fn refusal(
-    core: &Core,
+    facts: &Facts,
     forge: &temper_engine_domain_forge::Domain,
     asked: &settings::Asked,
     standing_owner: bool,
@@ -93,9 +93,11 @@ pub(crate) fn refusal(
     }
     match follow.owner {
         FollowOwner::Person(owner) => {
-            if core.people.role(owner, asked.scope).is_none()
-                || core.people.kind(owner) != Some(jig_domain_people::Kind::Person)
-            {
+            let person = match super::member(facts, asked.scope, owner) {
+                Some(member) => member.kind == jig_domain_people::Kind::Person,
+                None => false,
+            };
+            if !person {
                 let owner = Decimal::of(owner);
                 return Some(words(
                     asked.number,
@@ -123,7 +125,7 @@ pub(crate) fn refusal(
         None => None,
     }
     .unwrap_or(forge.charters().change);
-    if core.charter(charter).is_none() {
+    if super::offered(&facts.current, charter).is_none() {
         let charter = Decimal::of(u64::from(charter));
         return Some(words(
             asked.number,
