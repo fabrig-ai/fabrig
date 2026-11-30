@@ -696,6 +696,7 @@ impl World {
             | Event::Message { .. }
             | Event::PersonQuestion { .. }
             | Event::PersonQuestionAnswer { .. }
+            | Event::ApplicationQuestionAnswer { .. }
             | Event::PassQuestion { .. }
             | Event::AnswerOfferedQuestion { .. }
             | Event::Talk { .. }
@@ -740,6 +741,7 @@ impl World {
             Event::Message { operation: tasks::Message { word, .. }, .. }
             | Event::PersonQuestion { word, .. }
             | Event::PersonQuestionAnswer { word, .. }
+            | Event::ApplicationQuestionAnswer { operation: tasks::Message { word, .. }, .. }
             | Event::AnswerOfferedQuestion { word, .. }
             | Event::Talk { operation: tasks::Message { word, .. }, .. }
             | Event::AuthorizedMessage { operation: tasks::Message { word, .. }, .. }

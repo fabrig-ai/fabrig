@@ -253,6 +253,7 @@ pub(crate) fn take_reply(reply: &mut skein_lib::ReplyTo) -> skein_lib::ReplyTo {
     core::mem::replace(reply, skein_lib::ReplyTo::new(Token::new(0)))
 }
 
+#[expect(clippy::too_many_lines, reason = "one exhaustive table identifies the events carrying a reply right")]
 fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::ReplyTo> {
     use jig_domain_tasks as tasks;
     match event {
@@ -284,6 +285,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::PersonQuestion { reply_to, .. }
         | tasks::Event::AnswerOfferedQuestion { reply_to, .. }
         | tasks::Event::PersonQuestionAnswer { reply_to, .. }
+        | tasks::Event::ApplicationQuestionAnswer { reply_to, .. }
         | tasks::Event::Talk { reply_to, .. }
         | tasks::Event::Leave { reply_to, .. }
         | tasks::Event::AuthorizedMessage { reply_to, .. }

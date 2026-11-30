@@ -487,6 +487,7 @@ pub(crate) fn act(
     act: Act,
     carrying: Option<Carrying>,
     models: &[Box<[u8]>],
+    application_answer: bool,
 ) -> Queue<Request> {
     let mut offered = true;
     for op in &act.ops {
@@ -501,17 +502,16 @@ pub(crate) fn act(
         return unavailable(to, key);
     }
     let op = ops.swap_remove(0).expect("one run operation");
+    let continuation = if let Op::Create { .. } = op { true } else { application_answer };
     if core.stopping {
-        if let Op::Create { .. } = op {
+        if continuation {
             return crate::routing::stopping::continued_call(core, to, key);
         }
         return crate::routing::stopping::call(to);
     }
     let mut out = Queue::uncapped();
-    let to = if core.pending_calls.get(&key) == Some(&CallHolder::Application)
-        && let Op::Create { .. } = op
-    {
-        // A connector that loaded words for this batch hands on its reserved place.
+    let to = if continuation && core.pending_calls.get(&key) == Some(&CallHolder::Application) {
+        // The application hands on its reserved place after judging the call.
         if !core.current_proof(key.task, key.attempt) {
             core.release_pending_call(key);
             return out;
@@ -526,7 +526,7 @@ pub(crate) fn act(
         core.release_pending_call(key);
         return unavailable(to, key);
     }
-    decide_act(core, env, work, Call { to, key }, op, carrying)
+    decide_act(core, env, work, Call { to, key }, op, carrying, application_answer)
 }
 
 fn unavailable(to: ReplyTo, key: CallKey) -> Queue<Request> {
@@ -534,6 +534,27 @@ fn unavailable(to: ReplyTo, key: CallKey) -> Queue<Request> {
     // Like an unavailable read or effect, this answer has no call row to render durably.
     out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
     out
+}
+
+fn application_question(
+    core: &Core,
+    conversation: u64,
+    asker: u64,
+    question: u64,
+) -> Result<Option<u64>, tasks::Refusal> {
+    let row = core.tasks.task(conversation).ok_or(tasks::Refusal::Unknown)?;
+    let person = core.conversation_requester(row).ok_or(tasks::Refusal::Reference)?;
+    let ticket = core.tasks.question_ticket(conversation, question).ok_or(tasks::Refusal::Reference)?;
+    if ticket.asked != conversation || ticket.asker != asker {
+        return Err(tasks::Refusal::Reference);
+    }
+    if let Some(by) = ticket.by {
+        return Err(tasks::Refusal::QuestionAnswered { question, by });
+    }
+    if core.people.question_person(conversation, question) != Some(person) {
+        return Err(tasks::Refusal::Reference);
+    }
+    Ok(Some(question))
 }
 
 fn in_project(core: &Core, task: u64, scope: ApplicationScope) -> bool {
@@ -548,6 +569,7 @@ fn decide_act(
     call: Call,
     op: Op,
     carrying: Option<Carrying>,
+    application_answer: bool,
 ) -> Queue<Request> {
     let Call { to, key } = call;
     let mut out = Queue::uncapped();
@@ -604,21 +626,30 @@ fn decide_act(
             })));
         }
         Op::Message { task: target, kind, words } => {
+            let mut conversation_answer = None;
             if core.person_answers
                 && let tasks::MessageKind::Answer { question } = kind
-                && core.people.question_person(key.task, question).is_some()
             {
-                call_decision(
-                    core,
-                    &mut out,
-                    ReplyTo::new(token),
-                    key,
-                    CallPart::MessageRefused(tasks::Problem::new(
-                        Some(target),
-                        tasks::Refusal::PersonAnswers { question },
-                    )),
-                );
-                return out;
+                let admission = if application_answer {
+                    application_question(core, key.task, target, question)
+                } else if core.people.question_person(key.task, question).is_some() {
+                    Err(tasks::Refusal::PersonAnswers { question })
+                } else {
+                    Ok(None)
+                };
+                match admission {
+                    Ok(answer) => conversation_answer = answer,
+                    Err(why) => {
+                        call_decision(
+                            core,
+                            &mut out,
+                            ReplyTo::new(token),
+                            key,
+                            CallPart::MessageRefused(tasks::Problem::new(Some(target), why)),
+                        );
+                        return out;
+                    }
+                }
             }
             let Some(context) = core.tasks.delegation(key.task) else {
                 call_decision(
@@ -654,22 +685,26 @@ fn decide_act(
                 return out;
             };
             let token = core.fly_call(token, RoutedCall::Message(key));
-            work.push(Work::Event(Event::Tasks(tasks::Event::Message {
-                reply_to: ReplyTo::new(token),
-                project,
-                operation: tasks::Message {
-                    task: target,
-                    word: tasks::Word {
-                        number,
-                        from: tasks::Party::Task(key.task),
-                        kind,
-                        words,
-                        at: env.wall,
-                        hits: 1,
-                        eligible: false,
-                    },
+            let reply_to = ReplyTo::new(token);
+            let operation = tasks::Message {
+                task: target,
+                word: tasks::Word {
+                    number,
+                    from: tasks::Party::Task(key.task),
+                    kind,
+                    words,
+                    at: env.wall,
+                    hits: 1,
+                    eligible: false,
                 },
-            })));
+            };
+            let event = match conversation_answer {
+                Some(question) => {
+                    tasks::Event::ApplicationQuestionAnswer { reply_to, project, asked: key.task, question, operation }
+                }
+                None => tasks::Event::Message { reply_to, project, operation },
+            };
+            work.push(Work::Event(Event::Tasks(event)));
         }
         Op::Introduce { left, right } => {
             let token = core.fly_call(token, RoutedCall::Introduce(key));

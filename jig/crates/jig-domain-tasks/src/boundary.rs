@@ -834,6 +834,14 @@ pub enum Event {
         notice: u64,
         word: Word,
     },
+    /// The core admitted an application-made answer as the conversation asked, not as its person.
+    ApplicationQuestionAnswer {
+        reply_to: ReplyTo,
+        project: u32,
+        asked: u64,
+        question: u64,
+        operation: Message,
+    },
     /// A person's words whose project standing was admitted by the core; retains that actor.
     AuthorizedMessage {
         reply_to: ReplyTo,

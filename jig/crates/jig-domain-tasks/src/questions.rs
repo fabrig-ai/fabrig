@@ -456,6 +456,22 @@ pub(crate) fn person_answer(
     out.push(Request::Sent { reply_to, task, word });
 }
 
+pub(crate) fn application_answer(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    reply_to: ReplyTo,
+    project: u32,
+    (conversation, question): (u64, u64),
+    operation: crate::Message,
+    out: &mut Queue<Request>,
+) {
+    let crate::Message { task: asker, word } = operation;
+    match party_answer(domain, env, project, asker, question, word, QuestionAnswerer::Task(conversation), false, out) {
+        Ok((task, word)) => out.push(Request::Sent { reply_to, task, word }),
+        Err(why) => refused(reply_to, Some(asker), why, out),
+    }
+}
+
 pub(crate) fn offered_answer(
     domain: &mut Domain,
     env: &Env<Limits>,

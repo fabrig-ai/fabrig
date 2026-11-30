@@ -978,6 +978,9 @@ pub fn step_with_charters(
                 out,
             );
         }
+        Event::ApplicationQuestionAnswer { reply_to, project, asked, question, operation } => {
+            crate::questions::application_answer(domain, env, reply_to, project, (asked, question), operation, out);
+        }
         Event::Talk { reply_to, project, operation } => {
             crate::inbox::talk(domain, env, reply_to, project, operation, out);
         }

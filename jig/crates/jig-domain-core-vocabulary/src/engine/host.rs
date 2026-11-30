@@ -149,6 +149,15 @@ pub enum Hosting {
         carrying: Option<Carrying>,
         models: Box<[Box<[u8]>]>,
     },
+    /// The application answers a question as the run whose named call it judged.
+    ApplicationAnswer {
+        to: ReplyTo,
+        key: CallKey,
+        project: u32,
+        asker: u64,
+        question: u64,
+        words: Box<[u8]>,
+    },
     /// A read translated with the application's own state.
     Read {
         reader: crate::reads::Reader,
@@ -187,7 +196,8 @@ impl Hosting {
             | Self::Answered { .. }
             | Self::Rendered { .. }
             | Self::Asked { .. }
-            | Self::Decided { .. } => Class::Taken,
+            | Self::Decided { .. }
+            | Self::ApplicationAnswer { .. } => Class::Taken,
         }
     }
 }
