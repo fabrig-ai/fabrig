@@ -14,6 +14,24 @@ use crate::v1;
 use alloc::boxed::Box;
 use skein_lib::{List, Reader};
 
+#[test]
+fn goal_provenance_reads_the_first_line_of_each_kind() {
+    type Case<'a> = (&'a [u8], Option<&'a [u8]>, Option<u64>);
+    let rows: &[Case<'_>] = &[
+        (b"Away\nDraft: a.md\nChat: T4\n\nBuild a.md.\nDraft: b.md\nChat: T5", Some(b"a.md"), Some(4)),
+        (b"Away\n\nBuild a.md.\nDraft: a.md \r\nChat: T4\t \r", Some(b"a.md"), Some(4)),
+        (b"Away\nChat: T04\nChat: T4", None, None),
+        (b"It says Draft: x\nIt says Chat: T4\n Draft: y\n Chat: T5", None, None),
+        (b"Draft: \t\r\nDraft: b.md", None, None),
+        (b"Chat: T18446744073709551616\nChat: T4", None, None),
+        (b"Chat: T18446744073709551615", None, Some(u64::MAX)),
+        (b"Chat: T0", None, Some(0)),
+    ];
+    for (words, draft, chat) in rows {
+        assert_eq!((crate::goal_draft(words), crate::goal_chat(words)), (*draft, *chat), "{words:?}");
+    }
+}
+
 /// A version is its schema's family line (jig/docs/design/protocol/client/versions.md, section 1).
 #[test]
 fn version_constants_match_their_schemas() {

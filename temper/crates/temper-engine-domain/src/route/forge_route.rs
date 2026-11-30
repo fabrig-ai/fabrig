@@ -1161,16 +1161,8 @@ fn may_push(
 
 /// The first draft line retained for late blame (domain/red-findings.md, 3).
 fn goal_draft(words: &[u8]) -> Option<Box<[u8]>> {
-    let path = match words.strip_prefix(b"Draft: ") {
-        Some(path) => path,
-        None => {
-            let start = skein_lib::bytes::find(words, b"\nDraft: ")?.checked_add(b"\nDraft: ".len())?;
-            words.get(start..).expect("draft prefix within goal words")
-        }
-    };
-    let end = skein_lib::bytes::find(path, b"\n").unwrap_or(path.len());
-    let path = path.get(..end).expect("draft line within goal words");
-    Some(forge::text::fit(path.trim_ascii_end(), 256, "…".as_bytes()))
+    let path = temper_client_protocol_wire::goal_draft(words)?;
+    Some(forge::text::fit(path, 256, "…".as_bytes()))
 }
 
 fn tracked_ancestor(domain: &Domain, requester: tasks::Party) -> Option<u64> {

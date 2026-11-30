@@ -10,6 +10,7 @@ mod questions;
 
 const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
+const GOAL_WORDS: &[u8] = b"TITLE\n\nBuild PATH.\nDraft: PATH";
 
 fn goal_world(close: bool, branch: bool) -> (World, engine::Assignment, Box<[u8]>) {
     goal_world_in(close, branch, None, false)
@@ -64,7 +65,6 @@ impl CloseKind {
 
 #[expect(
     clippy::too_many_arguments,
-    clippy::too_many_lines,
     clippy::fn_params_excessive_bools,
     reason = "the update stories reuse the closer fixture with independent containment and read timing"
 )]
@@ -80,6 +80,26 @@ fn goal_world_with_updates(
     stall: Option<Duration>,
     attempts: u8,
 ) -> (World, engine::Assignment, Box<[u8]>) {
+    let mut world = prepared_world(close, tier, main_ci, silent_ci, passes, commits, up_to_date, stall, attempts);
+    let (goal, branch) = start_goal_in(&mut world, branch, GOAL_WORDS);
+    (world, goal, branch)
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "these stories share setup while varying close, CI and landing rules independently"
+)]
+fn prepared_world(
+    close: CloseKind,
+    tier: Option<temper_engine_domain_world::tier_runs::Tier>,
+    main_ci: bool,
+    silent_ci: bool,
+    passes: u32,
+    commits: Option<u32>,
+    up_to_date: bool,
+    stall: Option<Duration>,
+    attempts: u8,
+) -> World {
     let landing_rules = Box::new([
         engine::LandingRule {
             sets: Box::new([]),
@@ -175,21 +195,25 @@ fn goal_world_with_updates(
         deadline: Duration::from_secs(86_400),
     }]);
     world.send(event);
-    let intent = goal_request(&world, true);
+    world
+}
+
+fn start_goal_in(world: &mut World, branch: bool, words: &[u8]) -> (engine::Assignment, Box<[u8]>) {
+    let intent = goal_request(world, true);
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
         intent.ops.into_boxed().into_iter().next()
     else {
         panic!("goal request")
     };
-    batch[0].words = b"TITLE\n\nBuild PATH.\nDraft: PATH".as_slice().into();
+    batch[0].words = words.into();
     batch[0].contract = people::Contract::Report { words: 4096 };
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
     if !branch {
         batch[0].symbols = Box::new([]);
     }
     let goal = assigned_chat(
-        &mut world,
+        world,
         92,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(project),
@@ -202,6 +226,15 @@ fn goal_world_with_updates(
     } else {
         b"main".as_slice().into()
     };
+    (goal, branch)
+}
+
+pub(super) fn goal_world_for_words(
+    words: &[u8],
+    tier: temper_engine_domain_world::tier_runs::Tier,
+) -> (World, engine::Assignment, Box<[u8]>) {
+    let mut world = prepared_world(CloseKind::Undeclared, Some(tier), false, true, STEPS, None, false, None, 1);
+    let (goal, branch) = start_goal_in(&mut world, true, words);
     (world, goal, branch)
 }
 

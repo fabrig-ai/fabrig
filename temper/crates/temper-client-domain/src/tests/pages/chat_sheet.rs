@@ -8,6 +8,7 @@ use crate::{
     pages::{
         Act, Event,
         chat::sheet::{self, WayKind},
+        goal,
         start_goal::Failure,
     },
 };
@@ -18,7 +19,7 @@ const CHAT: u64 = fixtures::chat::TASK;
 const BODY: &[u8] = b"# Our draft\nKeep the work whole.\n";
 // The snapshot, its goal line and provenance fit in the long-text entrance.
 const LONG_TEXT: u32 = 2048;
-const SNAPSHOT: &[u8] = b"a-draft\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/a-draft.md.\n\n# Our draft\nKeep the work whole.\n\n\nYou are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor.\nDraft: docs/design/draft/a-draft.md\nChat: T9";
+const SNAPSHOT: &[u8] = b"a-draft\nDraft: docs/design/draft/a-draft.md\nChat: T9\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/a-draft.md.\n\n# Our draft\nKeep the work whole.\n\n\nYou are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor.";
 
 fn with_document(me: c::Me, body: &[u8]) -> Harness {
     let mut h = Harness::new(me);
@@ -59,11 +60,16 @@ fn the_shared_sheet_takes_a_snapshot_and_provenance() {
     let document = h.pages.chat().unwrap().document;
     let handle = jig_client::Handle { number: document.number.checked_add(2).unwrap(), ..document };
     h.event(Event::Told { told: Told::Page { handle, page: notes_page(&[draft_note(1, 2, b"# Changed")]) } });
+    h.act(Act::StartRequest { words: b"Draft: unowned.md".as_slice().into() });
     h.act(Act::StartGoal);
     let (_, ask) = h.sent();
     let c::Ask::Create { tasks, .. } = ask else { panic!("create from document") };
     let spec = tasks.get(0).unwrap().spec.words.bytes();
     assert_eq!(spec, SNAPSHOT);
+    let path = b"docs/design/draft/a-draft.md".as_slice();
+    assert_eq!(temper_client_protocol_wire::goal_draft(spec), Some(path));
+    assert_eq!(temper_client_protocol_wire::goal_chat(spec), Some(CHAT));
+    assert_eq!(goal::draft_of(spec), (Some(path.into()), Some(CHAT)));
 }
 
 #[test]

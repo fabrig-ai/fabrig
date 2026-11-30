@@ -530,7 +530,7 @@ const SWITCHES: [(&str, &str, &str); 3] = [
         "A chat keeps a document beside it, in docs/design/draft/, that a goal can start from.",
         "On",
     ),
-    ("Goals", "Bigger work from a draft: a plan, tasks, landing.", "Shown"),
+    ("Goals", "Bigger work, from a request or a draft: a plan, tasks, landing.", "Shown"),
     ("Changes", "The landing queue, as Work's filter.", "Shown"),
 ];
 const QUESTIONS: &str = "Questions a goal can answer from its plan";
