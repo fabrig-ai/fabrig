@@ -158,6 +158,8 @@ pub fn task_record() -> w::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: chip_record(),
         goal: None,
         priority: None,

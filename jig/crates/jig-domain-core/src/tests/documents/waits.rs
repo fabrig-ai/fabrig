@@ -471,6 +471,7 @@ fn party_question_uses_asking_time_and_distinguishes_pass_up_from_overdue() {
         since: SINCE,
         bound: at(SINCE, limits.waits.party, AtBound::PassUp),
         hears: Some(REQUESTER),
+        deferral: None,
     };
     let document = document_matching_line(&core, &limits, &row);
     assert_eq!(document.waits.get(0), Some(&expected));
@@ -510,6 +511,7 @@ fn party_entries_keep_the_escalation_proposal_and_person_clocks() {
                 since: SINCE,
                 bound: at(SINCE, limits.tasks.escalation_stall, AtBound::PassUp),
                 hears: Some(PARENT),
+                deferral: None,
             },
             Wait {
                 task: 2,
@@ -521,6 +523,7 @@ fn party_entries_keep_the_escalation_proposal_and_person_clocks() {
                 since: SINCE,
                 bound: at(SINCE, limits.tasks.proposal_stall, AtBound::Overdue),
                 hears: Some(PARENT),
+                deferral: None,
             },
         ]
     );
@@ -556,6 +559,7 @@ fn party_entries_keep_the_escalation_proposal_and_person_clocks() {
             since: SINCE,
             bound: at(SINCE, limits.tasks.person_stall, AtBound::Overdue),
             hears: Some(PARENT),
+            deferral: None,
         })
     );
 }
@@ -592,6 +596,7 @@ fn a_person_offer_moves_the_one_party_wait_and_its_bound() {
             since,
             bound: at(since, stall, then),
             hears: Some(PARENT),
+            deferral: None,
         };
         assert_eq!(document.waits.as_slice(), core::slice::from_ref(&expected));
         assert_eq!(document.wait, Some(expected));
@@ -613,6 +618,7 @@ fn requester_question_precedes_pending_dependency_and_respects_the_deadline() {
         since: SINCE,
         bound: at(SINCE, limits.waits.question, AtBound::PassUp),
         hears: Some(PARENT),
+        deferral: None,
     };
     let document = document_matching_line(&core, &limits, &row);
     assert_eq!(document.waits.get(0), Some(&expected));
@@ -641,6 +647,7 @@ fn dependency_records_use_addition_time_and_keep_the_count_past_the_cap() {
             since: row.created_at,
             bound: Bound::None(Unbounded::NoDeadline),
             hears: Some(PARENT),
+            deferral: None,
         },
         Wait {
             task: 2,
@@ -649,6 +656,7 @@ fn dependency_records_use_addition_time_and_keep_the_count_past_the_cap() {
             since: SINCE,
             bound: Bound::None(Unbounded::NoDeadline),
             hears: Some(PARENT),
+            deferral: None,
         },
     ];
     let document = document_matching_line(&core, &limits, &row);
@@ -686,6 +694,7 @@ fn resource_wait_names_the_holder_and_counts_from_the_latest_join() {
         since: SINCE,
         bound: at(SINCE, limits.tasks.hold_wait, AtBound::Hold),
         hears: Some(REQUESTER),
+        deferral: None,
     };
     assert_eq!(core.waits(2).first, Some(expected.clone()));
     assert_eq!(core.waits_on(&limits, 2), WaitsOn::Nothing);
@@ -713,6 +722,7 @@ fn delegates_use_their_making_time_and_replace_news() {
             since: Wall::EPOCH,
             bound: Bound::None(Unbounded::NoDeadline),
             hears: Some(REQUESTER),
+            deferral: None,
         },
         Wait {
             task: 1,
@@ -721,6 +731,7 @@ fn delegates_use_their_making_time_and_replace_news() {
             since: SINCE,
             bound: Bound::None(Unbounded::NoDeadline),
             hears: Some(REQUESTER),
+            deferral: None,
         },
     ];
     let document = document_matching_line(&core, &limits, &row);
@@ -758,6 +769,7 @@ fn parked_news_keeps_four_subscriptions_and_the_timer_but_standing_has_no_bound(
         kind: WaitKind::News,
         since: SINCE,
         hears: Some(PARENT),
+        deferral: None,
         object: WaitObject::News { subscriptions: List::from_boxed(Box::new([6, 7, 8, 9])), timer: Some(SOON) },
         bound: at(SINCE, limits.waits.news, AtBound::Hold),
     };
@@ -821,6 +833,7 @@ fn a_goal_keeps_its_descendants_question_and_the_earliest_bound() {
         since: SINCE,
         bound: Bound::At { at: later, then: AtBound::PassUp },
         hears: Some(REQUESTER),
+        deferral: None,
     };
     for (deadline, nearest) in [
         (SOON, Nearest { at: SOON, then: AtBound::Hold, kind: WaitKind::Dependency }),

@@ -86,6 +86,8 @@ pub fn task() -> c::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: chip(),
         goal: None,
         priority: None,

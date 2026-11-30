@@ -4401,6 +4401,8 @@ fn base_task(number: u64, title: &str) -> c::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         goal: None,
         priority: None,
         lineage_chips: List::with_capacity(0),

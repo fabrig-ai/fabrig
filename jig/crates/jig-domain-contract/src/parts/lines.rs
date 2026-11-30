@@ -6,7 +6,7 @@ use crate::ops::{
     Active, Added, Circle, Endings, EscalationDecider, EscalationHolder, Executor, Flags, Funder, Hold, Mode, Numbers,
     Party, PersonAddress, PersonWait, ResultField, RetryNotice, Scope, Stage, Status, Tries, WakePolicy,
 };
-use crate::ops::{AtBound, Unbounded, WaitKind, WaitObject};
+use crate::ops::{AtBound, DeferUntil, Unbounded, WaitKind, WaitObject};
 use crate::resources::Writer;
 use alloc::boxed::Box;
 use skein_lib::{List, Token, Wall};
@@ -331,6 +331,15 @@ pub struct Wait {
     pub since: Wall,
     pub bound: Bound,
     pub hears: Option<EscalationHolder>,
+    pub deferral: Option<WaitDeferral>,
+}
+
+/// A holder's deferral of the question a wait is for (jig/docs/design/domain/engine/waits.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaitDeferral {
+    pub until: DeferUntil,
+    pub words: Box<[u8]>,
+    pub since: Wall,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

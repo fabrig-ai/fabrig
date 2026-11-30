@@ -91,6 +91,9 @@ pub struct Task {
     pub waits: List<super::Wait>,
     /// All of the task's waits, including those beyond the line limit.
     pub wait_count: u32,
+    /// The askers' waits for questions this task holds, within the document's lines.
+    pub received: List<super::Wait>,
+    pub received_count: u32,
     pub chip: Chip,
     /// The actual goal this task serves, including itself when it is a goal.
     pub goal: Option<u64>,

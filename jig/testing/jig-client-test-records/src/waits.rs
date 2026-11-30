@@ -11,8 +11,16 @@ pub fn structured_waits() -> (List<w::Wait>, List<c::Wait>) {
         let since = 11 + u64::from(wire.len());
         let (wire_bound, client_bound) = bounds(wire.len());
         let (wire_holder, client_holder) = holders(wire.len());
-        wire.push(w::Wait { task: 7, kind: kind.0, object: object.0, since, bound: wire_bound, hears: wire_holder })
-            .expect("ten supplied wait examples fit");
+        wire.push(w::Wait {
+            task: 7,
+            kind: kind.0,
+            object: object.0,
+            since,
+            bound: wire_bound,
+            hears: wire_holder,
+            deferral: None,
+        })
+        .expect("ten supplied wait examples fit");
         client
             .push(c::Wait {
                 task: 7,
@@ -21,6 +29,7 @@ pub fn structured_waits() -> (List<w::Wait>, List<c::Wait>) {
                 since: Wall::from_nanos(since),
                 bound: client_bound,
                 hears: client_holder,
+                deferral: None,
             })
             .expect("ten supplied wait examples fit");
     }

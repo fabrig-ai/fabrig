@@ -180,6 +180,8 @@ pub(in crate::codec) fn wire_task(value: &c::Task, limits: &w::Limits) -> Result
         nearest: value.nearest.as_ref().map(wire_nearest),
         waits: list(value.waits.iter().map(wire_wait)),
         wait_count: value.wait_count,
+        received: list(value.received.iter().map(wire_wait)),
+        received_count: value.received_count,
         chip: facts::chip(&value.chip, limits)?,
         goal: value.goal,
         priority: value.priority,

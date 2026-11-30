@@ -158,6 +158,7 @@ impl Client {
 fn text() -> contract::Text {
     contract::Text::new(Box::from([]), 0).unwrap()
 }
+#[expect(clippy::too_many_lines, reason = "one complete Task literal exercises the client domain")]
 fn document(number: u64) -> contract::Task {
     contract::Task {
         work: 0,
@@ -186,6 +187,8 @@ fn document(number: u64) -> contract::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: document_chip(number),
         goal: None,
         priority: None,

@@ -86,7 +86,8 @@
     (`requests.md`, 2), to what fits; its fields
     (`requests.md`, 2): tracked and priority, label, flags, when it was made
     (`made`, its record's `created_at`), last activity, what it
-    waits on, and its waits with their count; the LLM choice its next run takes, what it was given or, given
+    waits on, and its waits with their count; its received questions with
+    their count (below, *Its waits*); the LLM choice its next run takes, what it was given or, given
     none, what its check would take now (`../../../domain/accounts-uses.md`, 1.3):
     its `later`, when present, as the choice's main and sub-agents with
     `later` none, once the task's reasons hold no `first` and its charter's
@@ -336,6 +337,21 @@ result and the desired cleanup state. Bounded diagnostics say when cut.
   waits on is their summary, as the engine computes it. A party's entry
   names its kind and its number: the question's, the proposal's, the
   escalation's revision or the person task's own.
+  - *A deferral:* a wait for a question carries its holder's deferral,
+    `deferral: Option<WaitDeferral>`, `WaitDeferral { until: DeferUntil,
+    words: Text, since: Wall }`, `DeferUntil` one of `Answer { question
+    }`, `Task { task }` and `At { at }`, none where its holding keeps
+    none (`../../../domain/engine/waits.md`, 2). The wire's member is an
+    option with its default, none, so a record kept at the layout before
+    it reads as the wait without it. A client at that layout is refused
+    at its hello and reloads, as at every layout change
+    (`../../../protocol/client/versions.md`, 1): clients are not bridged
+    (its 2).
+  - *Received questions:* a task's document carries, apart from its own
+    waits, its askers' waits for the questions it holds, `received:
+    List<Wait>`, oldest first, within its lines, and `received_count`,
+    how many there are (`../../../domain/engine/waits.md`, 4). The wire's
+    members default to an empty list and 0.
 - **Its last activity** is when it last heard words, replied, or had a
   delegate end: a wall time, kept on every task, by which lists order.
 

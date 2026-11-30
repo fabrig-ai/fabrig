@@ -134,7 +134,7 @@ use vocabulary::{CoreEvent, Output};
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,
     PartFailure, PartInputs, PartsAsk, RECURRING, ReportRefusal, Reported, ReportedBound, RowPart, RunSources,
-    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitKind, WaitObject, Waits,
+    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject, Waits,
 };
 
 /// The engine's children, routing and durable live state (domain/engine/README.md,

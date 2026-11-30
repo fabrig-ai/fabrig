@@ -198,6 +198,8 @@ pub fn task() -> Task {
         nearest: None,
         waits: skein_lib::List::with_capacity(0),
         wait_count: 0,
+        received: skein_lib::List::with_capacity(0),
+        received_count: 0,
         chip: Chip {
             task: 9,
             title: DocumentText::complete(text(b"Chat nine")),

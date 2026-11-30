@@ -3,6 +3,7 @@ use super::TaskText;
 use crate::Limits;
 use alloc::boxed::Box;
 use core::mem::{size_of, size_of_val};
+use jig_domain_contract::parts::Wait;
 use jig_domain_tasks as tasks;
 use skein_lib::length::len_u64;
 
@@ -36,6 +37,9 @@ pub struct TaskRead {
     pub dependencies: Box<[u64]>,
     /// Durable unanswered credits, bounded by `tasks.inbox_messages`.
     pub questions: Box<[tasks::QuestionCredit]>,
+    /// The askers' waits for questions this task holds, within the document's lines.
+    pub received: Box<[Wait]>,
+    pub received_count: u32,
     pub words: TaskText,
     /// Verdict selected by a result read; offsets still count only reason bytes.
     pub verdict_code: Option<u32>,
@@ -49,6 +53,12 @@ pub fn owned_bytes(read: &TaskRead) -> u64 {
     let mut bytes = len_u64(read.words.bytes.len());
     bytes = bytes.saturating_add(u64::try_from(size_of_val(read.dependencies.as_ref())).expect("bounded dependencies"));
     bytes = bytes.saturating_add(u64::try_from(size_of_val(read.questions.as_ref())).expect("bounded questions"));
+    bytes = bytes.saturating_add(u64::try_from(size_of_val(read.received.as_ref())).expect("bounded received waits"));
+    for wait in &read.received {
+        if let Some(deferral) = &wait.deferral {
+            bytes = bytes.saturating_add(len_u64(deferral.words.len()));
+        }
+    }
     if let Some(TaskHold { words: Some(words), .. }) = &read.hold {
         bytes = bytes.saturating_add(len_u64(words.len()));
     }
@@ -57,6 +67,9 @@ pub fn owned_bytes(read: &TaskRead) -> u64 {
 /// The most a task read's carrier and metadata take, without its words.
 #[must_use]
 pub fn answer_carrier_bound(limits: &Limits) -> Option<u64> {
+    // Received waits are question records: only the deferral's words own heap bytes.
+    let received = u64::from(limits.documents.lines)
+        .checked_mul(u64::try_from(size_of::<Wait>().checked_add(tasks::DEFERRAL_WORDS)?).ok()?)?;
     u64::try_from(size_of::<Result<TaskRead, tasks::Refusal>>())
         .ok()?
         .checked_add(u64::from(limits.tasks.dependencies).checked_mul(u64::try_from(size_of::<u64>()).ok()?)?)?
@@ -64,6 +77,7 @@ pub fn answer_carrier_bound(limits: &Limits) -> Option<u64> {
             u64::from(limits.tasks.inbox_messages)
                 .checked_mul(u64::try_from(size_of::<tasks::QuestionCredit>()).ok()?)?,
         )?
+        .checked_add(received)?
         .checked_add(u64::try_from(tasks::HOLD_WORDS).ok()?)
 }
 /// Maximum task-read carrier and payload under the admitted limits.

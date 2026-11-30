@@ -537,6 +537,7 @@ fn live_goals_draw_their_first_wait_beneath_the_headline() {
         since: SINCE,
         bound: Bound::At { at: PASS_UP, then: c::AtBound::PassUp },
         hears: Some(reader),
+        deferral: None,
     });
     descendant.nearest = Some(c::Nearest { kind: WaitKind::News, at: NEAREST, then: c::AtBound::Hold });
     let mut own = line(OWN, b"S6 Wire the layout");
@@ -547,6 +548,7 @@ fn live_goals_draw_their_first_wait_beneath_the_headline() {
         since: SINCE,
         bound: Bound::None(c::Unbounded::NoDeadline),
         hears: None,
+        deferral: None,
     });
     let mut ended = done(ENDED, b"S1 Draft the layout", 401);
     // Even a lingering wait on an ended row does not draw.

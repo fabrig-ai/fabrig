@@ -12,7 +12,7 @@ mod unread;
 pub(super) mod waits;
 mod workers;
 pub(super) use proposal::projects_text;
-pub use waits::wait_text;
+pub use waits::{deferral_text, encode_deferral, wait_text};
 pub(super) mod question;
 pub(crate) mod settings;
 use super::{Text, acts};
@@ -433,6 +433,7 @@ fn task_with_specification(
     out.put(b"\n");
     unread::text(task, me, out);
     waits::text(task, me, vocabulary, out);
+    waits::received_text(task, me, vocabulary, out);
     task_details(task, me, book, vocabulary, out);
 }
 fn task_details(
@@ -559,6 +560,17 @@ fn waiting(
     }
     waits::summary(task.wait.as_ref(), task.nearest, out);
 }
+
+fn inline_words(bytes: &[u8]) -> Box<[u8]> {
+    let mut words = skein_lib::bytes::copy_of(bytes);
+    for byte in &mut words {
+        if byte.is_ascii_control() {
+            *byte = b' ';
+        }
+    }
+    words
+}
+
 pub(super) fn utc(wall: skein_lib::Wall, out: &mut Text) {
     let minute = wall.as_secs() / 60;
     let hour = (minute / 60) % 24;

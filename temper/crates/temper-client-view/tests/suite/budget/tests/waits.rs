@@ -187,6 +187,7 @@ fn blocker() -> w::WaitRow {
                 then: w::AtBound::Overdue,
             }),
             hears: Some(w::EscalationHolder::Task(w::EscalationHolderTask { value: HEARER })),
+            deferral: None,
         },
     }
 }
@@ -204,6 +205,7 @@ fn signing() -> w::WaitRow {
                 then: w::AtBound::Overdue,
             }),
             hears: None,
+            deferral: None,
         },
     }
 }
