@@ -21,73 +21,27 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
     limits.forge.landing_members = 3;
     limits.tasks.holdings = limits.forge.landing_members;
     let (mut domain, env) = super::procedure_root_with_limits(limits);
-    forge::step(
-        &mut domain.forge,
-        &crate::translate::environment_forge(&env),
-        forge::Event::Connection {
-            forge: 1,
-            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
-        },
-        &mut Queue::uncapped(),
-    );
+    super::connect_train_forge(&mut domain, &env);
     super::fresh_procedure_forge(&mut domain, &env);
     let (fixture, _, task) = crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: 2 });
     let template = fixture.engine.core().tasks.task(task).unwrap();
     let mut batch = List::with_capacity(4);
     for number in core::iter::once(LATCH).chain(changes.iter().copied()) {
-        batch
-            .push(tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: jig_domain_tasks::CharterScope::Project,
-                number,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Procedure { connector: 0, code: 2 },
-                llm: None,
-                spec: tasks::Spec {
-                    parameters: if number == LATCH {
-                        Box::new([])
-                    } else {
-                        Box::new([
-                            tasks::Parameter::Resource { name: 1, connector: 0, resource: forge::tag(1, 1) },
-                            tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-                        ])
-                    },
-                    ..template.spec.clone()
-                },
-                contract: if number == LATCH {
-                    tasks::Contract::Report { words: 32 }
-                } else {
-                    tasks::Contract::Change { connector: 0, kind: 1, words: 32, choices: Box::new([]) }
-                },
-                deadline: tasks::Deadline::Named,
-                authority: template.authority.clone(),
-                numbers: template.numbers,
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: if number == LATCH { Box::new([]) } else { Box::new([LATCH]) },
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            })
-            .unwrap();
+        let latch = number == LATCH;
+        let parameters = if latch { Box::new([]) } else { super::train_change_parameters(1) };
+        let dependencies: Box<[u64]> = if latch { Box::new([]) } else { Box::new([LATCH]) };
+        let contract = if latch {
+            tasks::Contract::Report { words: 32 }
+        } else {
+            tasks::Contract::Change { connector: 0, kind: 1, words: 32, choices: Box::new([]) }
+        };
+        batch.push(super::train_task(template, number, parameters, contract, dependencies)).unwrap();
     }
     let mut made = Queue::uncapped();
     crate::tests::step_core_for_test(
         &mut domain.engine,
         &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: super::super::super::internal(u64::MAX),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: batch.into_boxed(),
-        }),
+        jig_domain_core::Event::Tasks(super::train_batch(batch.into_boxed())),
         &mut made,
     );
     assert!(domain.engine.core().tasks.task(LATCH).is_some(), "{made:?}");
