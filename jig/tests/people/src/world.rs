@@ -122,7 +122,7 @@ struct Commit {
 
 #[derive(Debug)]
 enum Change {
-    Save(Stored),
+    Save(Box<Stored>),
     Erase(Key),
 }
 
@@ -497,7 +497,7 @@ impl World {
             .values()
             .chain(self.commits.iter().flat_map(|c| {
                 c.changes.iter().filter_map(|change| match change {
-                    Change::Save(row) => Some(row),
+                    Change::Save(row) => Some(row.as_ref()),
                     Change::Erase(_) => None,
                 })
             }))
@@ -607,7 +607,7 @@ impl World {
                 }
                 Request::ConnectorActed { .. } => unreachable!("world uses reply tokens for acts"),
                 Request::Acted { to, outcome } => replies.push((to.into_token().raw(), Reply::Outcome(outcome))),
-                Request::Save { record } => changes.push(Change::Save(record)),
+                Request::Save { record } => changes.push(Change::Save(Box::new(record))),
                 Request::Erase { key } => changes.push(Change::Erase(key)),
                 Request::Reply { to, reply } => {
                     if let Reply::Full { earliest, .. } = &reply {
@@ -1207,7 +1207,7 @@ impl World {
             for change in commit.changes {
                 match change {
                     Change::Save(row) => {
-                        self.records.insert(row.key(), row);
+                        self.records.insert(row.key(), *row);
                     }
                     Change::Erase(key) => {
                         self.records.remove(&key);

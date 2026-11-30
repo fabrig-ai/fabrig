@@ -26,6 +26,7 @@ pub(crate) fn control(
                     blocked_by: None,
                     recipe: None,
                     capacity: None,
+                    deferral: None,
                 }),
             );
             return out;

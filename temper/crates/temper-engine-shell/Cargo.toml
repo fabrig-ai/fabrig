@@ -49,6 +49,7 @@ temper-protocol-store.workspace = true
 temper-protocol-worker-wire.workspace = true
 
 [dev-dependencies]
+temper-configuration-fixtures.workspace = true
 temper-fetch-shell.workspace = true
 skein-codec.workspace = true
 temper-worker-shell.workspace = true

@@ -212,7 +212,7 @@ pub(crate) fn world() -> PersonWorld {
         42,
         engine::Tool::Message { target: goal.task, form: engine::MessageForm::Question, words: QUESTION.into() },
     );
-    let engine::CallAnswer::Sent { message: question } = answer else { panic!("{answer:?}") };
+    let engine::CallAnswer::Sent { message: question, deferred: false } = answer else { panic!("{answer:?}") };
     world.driver.send(protocol::turn(
         CHANNEL,
         goal.task,

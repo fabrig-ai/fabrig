@@ -47,7 +47,7 @@ A loose file, a `#[path]` module borrowed from another package, or a target buil
 
 ### 3.5 Generated output lives beside its source
 
-- **CLI references** (the user's choice, which changes `skein/docs/foundation/cli.md`, section 8): each binary's `<binary>-args.md` and `<binary>-env.md` move from `<tree>/docs/design/cli/` to its own crate, next to the table they're generated from, and its test checks them there. `test-env.md` moves into the crate holding the tree's test table. Design documents cite them at their new paths. `common-env.md` is section 10's.
+- **CLI references** (the user's choice, which changes `skein/docs/foundation/cli.md`, section 8): each binary's `<binary>-args.md` and `<binary>-env.md` move from `<tree>/docs/design/cli/` to its own crate, next to the table they're generated from, and its test checks them there. `test-env.md` moves into the crate holding the tree's test table. Design documents cite them at their new paths. The common env page went when its question settled.
 - **Generated code:** a drift check runs in the crate holding the generated file, with the source it's generated from beside it. skein-oauth-world's check of `skein/crates/skein-oauth-codec/src/generated/oauth.rs` is the first; if the schema's crate and the codec crate would depend on each other, the schema moves into the codec crate.
 
 ### 3.6 A test runs the program it tests
@@ -105,9 +105,8 @@ The survey corrected two lines: temper-client-world's `tests/suite/names.rs` sca
 
 ## 9. Later
 
-- temper-box-machine's rule that the box depends on no temper crate but the setup could join the repository step's dependency rules, beside jig-boundary's.
-- A read built at run time could be held by the kernel, a read-only limit around each test program (Landlock on Linux), once section 5's guard has run a while.
+- A read built at run time could be held by the kernel, a read-only limit around each test program (Landlock on Linux), once section 5's guard has run a while. The guard can't see such a read: the second milestone's goals took the survey's 140 run-time reads and 59 walks, but for those the status records, and until the kernel limit, review holds new ones.
 
 ## 10. Open questions
 
-- **Run-time reads the guard can't see:** 140 run-time reads and 59 walks, by the survey. Each goal of the second milestone takes its tree's from the survey, and the reviewer holds new ones until the kernel limit of section 9.
+None.

@@ -139,6 +139,13 @@ The default, for a project with no prepare command:
   branch goes on after it lands, and merges onto main; a change into a
   goal's branch ends when it lands, and squashes. A squash meets the
   conflicts its merge would, and has its tree, so its keys (`landing-proof.md`, 1.1).
+- **What the branch holds stays.** A member's combination is git's
+  merge of its head onto the prefix below, so a head that holds the
+  prefix brings its own tree whole: git counts what the head merged as
+  merged. A head's merge claims only what its tree keeps
+  (`../protocol/git-operations.md`, 1.7; `worker/checkouts-push.md`,
+  1), so a landing takes off the branch nothing but what the change's
+  own edits undo.
 - **A member that brings its upstream's commits is merged** whatever
   `combine` says: one whose head holds a commit the round's base lacks
   and the train's upstream holds, as a catch-up of main made as a

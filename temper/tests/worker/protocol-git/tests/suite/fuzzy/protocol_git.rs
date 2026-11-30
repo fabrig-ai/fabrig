@@ -51,3 +51,50 @@ fn drawn_sweep_runs_leave_only_the_stuck_file_until_the_retry() {
         crate::protocol_git::sweep_past_a_stuck_file(seed);
     }
 }
+
+#[test]
+fn every_merge_check_invocation_can_fail_without_committing_or_leaving_an_index() {
+    use temper_worker_protocol_git_world::{
+        io::{Fault, Node},
+        referee::Expected,
+        world::Stop,
+    };
+    let mut workload = Streams::new(fixtures::SEED).rng(Stream::Workload, "merge check faults");
+    let mut scenario = fixtures::kept_snapshot();
+    for invocation in 5..=10 {
+        let first = workload.below(4);
+        for offset in 0..4 {
+            let index = usize::try_from(invocation - 1).expect("script index");
+            let fault = match (first + offset) % 4 {
+                0 => {
+                    scenario.stop = Stop::Cancel(invocation);
+                    git::Fault::Cancelled
+                }
+                1 => {
+                    scenario.stop = Stop::Deadline(invocation);
+                    git::Fault::TimedOut
+                }
+                2 => {
+                    scenario.script.invocations[index].fault = Fault::Signal;
+                    git::Fault::Broken
+                }
+                _ => {
+                    scenario.script.invocations[index].fault = Fault::Spawn;
+                    git::Fault::Broken
+                }
+            };
+            scenario.expected = Expected::fault(fault).after_remove(fixtures::CHECK_INDEX);
+            let outcome = world::run(&scenario, workload.next_u64());
+            assert_eq!(outcome.verdict, Verdict::Passed, "invocation {invocation}: {fault:?}");
+            assert_eq!(outcome.spawns, invocation, "no further git commands run after a fault");
+            let Some(Node::File(worker_index)) = outcome.tree.get(fixtures::WORKER_INDEX) else {
+                panic!("worker index remains")
+            };
+            assert_eq!(worker_index.as_ref(), fixtures::INDEX_BYTES);
+            assert!(!outcome.tree.contains_key(fixtures::CHECK_INDEX));
+            assert!(!outcome.tree.contains_key(b"gitdirs/7/specimen/temper-scan.lock".as_slice()));
+            scenario.stop = Stop::None;
+            scenario.script.invocations[index].fault = Fault::None;
+        }
+    }
+}

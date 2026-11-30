@@ -694,7 +694,7 @@ pub(crate) fn admission_problem_staged(
 }
 
 fn proposal_problem(task: u64, why: Refusal) -> crate::Problem {
-    crate::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None }
+    crate::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None, deferral: None }
 }
 
 /// Check the one proposal a verdict creates before any result expense is posted.

@@ -35,7 +35,14 @@ pub(crate) fn delegate_refused(
         &mut out,
         to,
         key,
-        CallPart::DelegationRefused(tasks::Problem { task, why, blocked_by: None, recipe: None, capacity: None }),
+        CallPart::DelegationRefused(tasks::Problem {
+            task,
+            why,
+            blocked_by: None,
+            recipe: None,
+            capacity: None,
+            deferral: None,
+        }),
     );
     out
 }

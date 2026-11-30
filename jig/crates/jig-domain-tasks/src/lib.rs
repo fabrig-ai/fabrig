@@ -99,6 +99,7 @@ mod holds;
 mod inbox;
 mod words;
 pub use words::directing_words;
+mod deferrals;
 mod index;
 mod inspect;
 mod questions;
@@ -116,7 +117,9 @@ mod placed;
 mod positions;
 pub use notice_room::NoticeCredit;
 pub use placed::{Mode, Owner, PlacedHold, Scope};
-pub use positions::{AnswerLine, ProposalRow, QuestionAnswerNotice, QuestionLine, QuestionResolution};
+pub use positions::{
+    AnswerLine, ProposalRow, QuestionAnswerNotice, QuestionDeferral, QuestionHolding, QuestionLine, QuestionResolution,
+};
 pub use questions::ANSWER_NOTICE_BYTES;
 mod charter_binding;
 mod person;
@@ -166,13 +169,14 @@ pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, vali
 pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
-    InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass, NewsWait, NoticeState,
-    Parameter, Party, PersonAddress, PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots,
-    Problem, ProcedureDecision, ProcedureInput, ProcedureMessage, QuestionAnswerer, QuestionCredit, QuestionNotice,
-    QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState, RecurringTemplate, Refusal, ReplyHint, Request,
-    ResourceAccess, ResultField, ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext, SavedResource,
-    SettingsRevision, Spec, Stage, Status, StepEnd, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy,
-    Suspended, Suspension, TaskRecord, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
+    HoldingEntry, HoldingEntryKind, InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass,
+    NewsWait, NoticeState, NumberedEntry, Parameter, Party, PersonAddress, PersonAnswer, PersonOffer,
+    PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput, ProcedureMessage,
+    QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState,
+    RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups, ResultKind,
+    ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage, Status, StepEnd, Stored, Stub,
+    Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord, TaskResult, Verdict, WakePolicy,
+    WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{
     Hint, MessageFamily, Separate, Slot, Spoken, WAIT_WORDS, finish_requested, message_family, procedure_input,
@@ -208,9 +212,9 @@ pub use proposals::{
     ProposalDecision, ProposalHolder, ProposalKind, ProposalOutcome, ProposalState, SETTINGS_ITEMS, Setting,
     SettingEdit, SettingHead, SettingsDecision, SettingsOutcome,
 };
-pub use questions::{OpenQuestion, QuestionTicket, open_question_reason};
+pub use questions::holdings::holding_entry;
+pub use questions::{OpenQuestion, QuestionTicket, WaitingQuestion};
 pub use runtime::{REASON_BYTES, RetryNotice};
-pub use stuck::StuckLink;
 pub use value::{
     Authority, AuthorityExecutor, Budget, Delegation, Funder, Grant, Last, Models, Numbers, Pattern, ResourceScope,
     Scopes, Tools,
@@ -230,6 +234,7 @@ pub struct Kept {
     pub versions: u32,
 }
 
+pub use jig_domain_contract::ops::{DeferUntil, DeferralRefusal};
 pub use jig_domain_contract::resources::{ResourceKind, Rule as HoldKind, Taken};
 
 pub use jig_domain_contract::recipes::{

@@ -969,8 +969,9 @@ pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context
         jig_domain_core_vocabulary::CallPart::ControlDenied { answer: field_000000 } => crate::core_v6::CallPart::ControlDenied(crate::core_v6::CallPartControlDenied {
             answer: answer_to_record(field_000000)
         }),
-        jig_domain_core_vocabulary::CallPart::Sent { message: field_000000 } => crate::core_v6::CallPart::Sent(crate::core_v6::CallPartSent {
-            message: *field_000000
+        jig_domain_core_vocabulary::CallPart::Sent { message: field_000000, deferred: field_000001 } => crate::core_v6::CallPart::Sent(crate::core_v6::CallPartSent {
+            message: *field_000000,
+            deferred: *field_000001
         }),
         jig_domain_core_vocabulary::CallPart::Introduced => crate::core_v6::CallPart::Introduced,
         jig_domain_core_vocabulary::CallPart::MessageRefused(held) => crate::core_v6::CallPart::MessageRefused(crate::core_v6::CallPartMessageRefused { value: crate::codec::core::task_bytes_to_record(held, context)? }),
@@ -1198,9 +1199,10 @@ pub fn call_part_to_domain(record: crate::core_v6::CallPart, context: &crate::co
             }
         },
         crate::core_v6::CallPart::Sent(held) => {
-            let crate::core_v6::CallPartSent { message: field_000000 } = held;
+            let crate::core_v6::CallPartSent { message: field_000000, deferred: field_000001 } = held;
             jig_domain_core_vocabulary::CallPart::Sent {
-                message: field_000000
+                message: field_000000,
+                deferred: field_000001
             }
         },
         crate::core_v6::CallPart::Introduced => jig_domain_core_vocabulary::CallPart::Introduced,

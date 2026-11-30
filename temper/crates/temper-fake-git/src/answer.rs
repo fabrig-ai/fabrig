@@ -7,8 +7,9 @@ use skein_fake_checkout::{
     in_git,
 };
 use temper_worker_domain_checkout::git::Commit;
-use temper_worker_protocol_git::invocation::{self, Command, CopyCommand, Project, Source};
+use temper_worker_protocol_git::invocation::{self, Command, CopyCommand, Project, SnapshotCheck, Source};
 
+mod documents;
 mod hooks;
 pub(super) mod replay;
 
@@ -45,7 +46,8 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         git::set_directory(checkout, at, directory);
     }
     match &checked.command {
-        Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => Answer::local_failure(),
+        Command::Contents(_) | Command::TreeMerge(_) => Answer::local_failure(),
+        Command::Documents(step) => documents::answer(checkout, at, transport, step, &checked.message),
         Command::Copy(CopyCommand::Clean) => clean_copy(checkout, at),
         Command::Copy(
             command @ (CopyCommand::HookDirectory { .. }
@@ -98,14 +100,15 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
             }
             Answer::success(Vec::new())
         }
-        Command::SnapshotReachable { second, .. } => {
+        Command::SnapshotReachable { parents, .. } => {
             let head = checkout
                 .tree(&meta(checkout, at, b"temper-delivery-heads"))
                 .into_values()
                 .map(|bytes| count_bytes(&bytes))
-                .find(|head| transport.is_ancestor(count(*second), *head));
+                .find(|head| transport.is_ancestor(count(parents.second), *head));
             Answer::success(head.map_or_else(Vec::new, |head| [id(head).as_slice(), b"\n"].concat()))
         }
+        Command::SnapshotCheck(check) => check_merge(checked, checkout, at, transport, *check),
         Command::SnapshotReset { commit } => {
             checkout.write(&meta(checkout, at, b"temper-head"), &count(*commit).to_le_bytes());
             checkout.remove(&meta(checkout, at, b"MERGE_HEAD"));
@@ -243,8 +246,18 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
             Answer::success(bytes)
         }
         Command::Add => {
-            stage(checkout, at);
-            checkout.remove(&meta(checkout, at, b"temper-conflicts"));
+            let tree = staged_work(checkout, at);
+            if let Some(index) = &checked.private_index {
+                if !checkout.exists(index) {
+                    return Answer::local_failure();
+                }
+                let id = tree_id(&tree);
+                checkout.replace_tree(&projected_tree(checkout, at, id), &tree);
+                checkout.write(index, &id.to_le_bytes());
+            } else {
+                write_index(checkout, at, tree);
+                checkout.remove(&meta(checkout, at, b"temper-conflicts"));
+            }
             Answer::success(Vec::new())
         }
         Command::DiffPaths { before, after } => {
@@ -273,7 +286,15 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
             out.exit = u8::from(staged(checkout, at) != transport.tree(count(*parent)));
             out
         }
-        Command::WriteTree => Answer::success([id(tree_id(&staged(checkout, at))).as_slice(), b"\n"].concat()),
+        Command::WriteTree => {
+            let tree = if let Some(index) = &checked.private_index {
+                let Some(bytes) = checkout.content(index) else { return Answer::local_failure() };
+                count_bytes(bytes)
+            } else {
+                tree_id(&staged(checkout, at))
+            };
+            Answer::success([id(tree).as_slice(), b"\n"].concat())
+        }
         Command::CommitTree { tree, parent, merging } => {
             let mut snapshot = staged(checkout, at);
             if count(*tree) != tree_id(&snapshot) {
@@ -298,16 +319,20 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
             {
                 return Answer::local_failure();
             }
-            let ours = ancestors(transport, count(*head));
-            let theirs = ancestors(transport, count(*upstream));
-            let shared: Vec<_> = ours.intersection(&theirs).copied().collect();
-            let bases: Vec<_> = shared
-                .iter()
-                .filter(|candidate| {
-                    !shared.iter().any(|other| candidate != &other && transport.is_ancestor(**candidate, *other))
-                })
-                .copied()
-                .collect();
+            let bases = if checked.private_index.is_some() {
+                crate::merge_kept::bases(transport, count(*head), count(*upstream))
+            } else {
+                let ours = ancestors(transport, count(*head));
+                let theirs = ancestors(transport, count(*upstream));
+                let shared: Vec<_> = ours.intersection(&theirs).copied().collect();
+                shared
+                    .iter()
+                    .filter(|candidate| {
+                        !shared.iter().any(|other| candidate != &other && transport.is_ancestor(**candidate, *other))
+                    })
+                    .copied()
+                    .collect()
+            };
             let mut bytes = Vec::new();
             for base in bases {
                 bytes.extend(id(base));
@@ -383,14 +408,17 @@ fn merge(checkout: &mut Checkout, at: &[u8], transport: &mut impl Transport, the
     }
 }
 fn pushed(remote: &[u8], branch: &[u8], commit: u64, flag: u8, summary: &str, exit: u8) -> Answer {
+    pushed_ref(remote, &[b"refs/heads/", branch].concat(), commit, flag, summary, exit)
+}
+fn pushed_ref(remote: &[u8], reference: &[u8], commit: u64, flag: u8, summary: &str, exit: u8) -> Answer {
     Answer {
         exit,
         stdout: format!(
-            "To {}\n{}\t{}:refs/heads/{}\t{}\nDone\n",
+            "To {}\n{}\t{}:{}\t{}\nDone\n",
             text(remote),
             char::from(flag),
             text(&id(commit)),
-            text(branch),
+            text(reference),
             summary
         )
         .into_bytes(),
@@ -488,7 +516,7 @@ fn clean_copy(checkout: &mut Checkout, at: &[u8]) -> Answer {
 }
 
 // protocol/git-operations.md, 1.7: excluded logs retain the index's contents, even when deleted.
-fn stage(checkout: &mut Checkout, at: &[u8]) {
+fn staged_work(checkout: &Checkout, at: &[u8]) -> Tree {
     let mut tree = working(checkout, at);
     let prior = staged(checkout, at);
     let patterns = tree.get(b".gitignore".as_slice()).cloned().unwrap_or_default();
@@ -498,7 +526,7 @@ fn stage(checkout: &mut Checkout, at: &[u8]) {
             tree.insert(name, content);
         }
     }
-    write_index(checkout, at, tree);
+    tree
 }
 fn hidden_log(path: &[u8]) -> bool {
     path.rsplit(|b| *b == b'/')
@@ -506,6 +534,9 @@ fn hidden_log(path: &[u8]) -> bool {
         .is_some_and(|name| name.len() > b".log".len() && name.starts_with(b".") && name.ends_with(b".log"))
 }
 fn write_index(checkout: &mut Checkout, at: &[u8], tree: Tree) {
+    // The hosted component streams this file into its private validation index.
+    // The fake keeps the entries in temper-index and the file carries their tree id.
+    checkout.write(&meta(checkout, at, b"index"), &tree_id(&tree).to_le_bytes());
     let index = meta(checkout, at, b"temper-index");
     checkout.remove(&index);
     checkout.mkdir(&index);
@@ -618,6 +649,56 @@ fn project_entries(checkout: &Checkout, at: &[u8], transport: &mut impl Transpor
 
 fn root_name(path: &[u8]) -> &[u8] {
     path.split(|&byte| byte == b'/').next().expect("the root component")
+}
+
+fn check_merge(
+    checked: &Checked,
+    checkout: &mut Checkout,
+    at: &[u8],
+    transport: &impl Transport,
+    check: SnapshotCheck,
+) -> Answer {
+    match check {
+        SnapshotCheck::Read { parents, tree, base } => {
+            let Some(index) = &checked.private_index else { return Answer::local_failure() };
+            let object = projected_tree(checkout, at, count(tree));
+            if !checkout.exists(index)
+                || !checkout.exists(&object)
+                || !git::object_present(checkout, at, count(base))
+                || !git::object_present(checkout, at, count(parents.second))
+            {
+                return Answer::local_failure();
+            }
+            let proposed = checkout.tree(&object);
+            let base = transport.tree(count(base));
+            let theirs = transport.tree(count(parents.second));
+            let mut listing = Vec::new();
+            for path in crate::merge_kept::drops(&base, &theirs, &proposed) {
+                listing.extend(path);
+                listing.push(0);
+            }
+            checkout.write(index, &listing);
+            Answer::success(Vec::new())
+        }
+        SnapshotCheck::Drops { .. } => {
+            let Some(bytes) = checked.private_index.as_ref().and_then(|index| checkout.content(index)) else {
+                return Answer::local_failure();
+            };
+            Answer::success(bytes.to_vec())
+        }
+        SnapshotCheck::Changed { head, tree } => {
+            let object = projected_tree(checkout, at, count(tree));
+            if !checkout.exists(&object) || !git::object_present(checkout, at, count(head)) {
+                return Answer::local_failure();
+            }
+            let mut answer = Answer::success(Vec::new());
+            answer.exit = u8::from(checkout.tree(&object) != transport.tree(count(head)));
+            answer
+        }
+        SnapshotCheck::Stage { .. } | SnapshotCheck::Tree { .. } | SnapshotCheck::Bases { .. } => {
+            unreachable!("shared argv parses as Add, WriteTree or MergeBases")
+        }
+    }
 }
 
 fn projected_tree(checkout: &Checkout, at: &[u8], tree: u64) -> Vec<u8> {

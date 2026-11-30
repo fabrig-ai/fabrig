@@ -88,6 +88,8 @@ struct OpenFile {
     after: Option<Vec<u8>>,
 }
 /// Owns outputs and answers them from a script, one event or completion at a time.
+type Environment = Box<[Box<[u8]>]>;
+
 #[derive(Debug)]
 pub struct Below {
     pub out: Outputs,
@@ -102,6 +104,8 @@ pub struct Below {
     pub closed_children: u32,
     pub signals: u32,
     pub arguments: Vec<Vec<Box<[u8]>>>,
+    /// Opt in where a test needs the component's whole spawn environment.
+    pub environments: Option<Vec<Environment>>,
     pub messages: Vec<Vec<u8>>,
     pub index_overrides: Vec<IndexOverride>,
     children: BTreeMap<Token, Child>,
@@ -130,6 +134,7 @@ impl Below {
             closed_children: 0,
             signals: 0,
             arguments: Vec::new(),
+            environments: None,
             messages: Vec::new(),
             index_overrides: Vec::new(),
             children: BTreeMap::new(),
@@ -149,6 +154,9 @@ impl Below {
         self.view_step = 0;
         self.closed_children = 0;
         self.arguments.clear();
+        if let Some(environments) = &mut self.environments {
+            environments.clear();
+        }
         self.messages.clear();
         self.index_overrides.clear();
     }
@@ -287,6 +295,9 @@ impl Below {
         }
         let init = word == Some(b"init".as_slice());
         self.observe_indexes(&spawn.env);
+        if let Some(environments) = &mut self.environments {
+            environments.push(spawn.env);
+        }
         self.arguments.push(spawn.args.into_vec());
         if invocation.fault == Fault::Spawn {
             self.event(records::Event::Failed { owner, error: records::Error::Other });

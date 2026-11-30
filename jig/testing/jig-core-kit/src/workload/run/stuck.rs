@@ -3,15 +3,14 @@ use super::{Bound, Driver, Expect, Kind, Sweep, TaskKind, Workload, World, answe
 use crate::parks as faults;
 use jig_domain_contract::ops;
 use skein_lib::Rng;
-use std::fmt::Write as _;
 
 const QUESTION: &str = "Which next?";
 const IDLE: tasks::Phase = tasks::Phase::Active(tasks::Active::Idle);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Pair {
-    goal: usize,
-    child: usize,
+    pub(super) goal: usize,
+    pub(super) child: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,8 +110,7 @@ impl Draw {
     pub(super) fn expect(&self, index: usize) -> Option<Expect> {
         match self {
             Self::Circle(members) => {
-                let at = members.iter().position(|pair| pair.goal == index || pair.child == index)?;
-                Some(if at + 1 == members.len() && members[at].goal == index { Expect::Stuck } else { Expect::Waits })
+                members.iter().any(|pair| pair.goal == index || pair.child == index).then_some(Expect::Waits)
             }
             Self::Nothing(pair) if pair.child == index => Some(Expect::Stuck),
             Self::Nothing(pair) if pair.goal == index => Some(Expect::Waits),
@@ -218,24 +216,34 @@ impl Driver {
                 return Ok(true);
             }
         }
-        let (last, before) = members.split_last().expect("the circle has at least one pair");
+        let last = members.last().expect("the circle has at least one pair");
+        for (at, pair) in members.iter().enumerate() {
+            if self.progress[pair.goal].parked {
+                continue;
+            }
+            for earlier in &members[..at] {
+                let goal = self.stuck_row(world, earlier.goal).expect("parked circle goal");
+                self.idle_without_tries(world, earlier.goal, goal)?;
+            }
+            let goal = self.stuck_row(world, pair.goal).expect("circle goal");
+            if !parks::running(goal) {
+                return Err(self.stuck_finding(world, pair.goal, "the goal did not run to read its question"));
+            }
+            let run = (goal.number, goal.attempt);
+            if pair == last {
+                self.record_park(world, pair.goal, faults::STUCK_IN_A_CIRCLE)?;
+            }
+            self.park_stuck(pair.goal, run, world);
+            return Ok(true);
+        }
+        // The final park starts the reminders; each reminded run must fence its
+        // entry before parking again, so the other members can take their turns.
         for pair in members {
             let goal = self.stuck_row(world, pair.goal).expect("circle goal");
-            if !self.progress[pair.goal].parked || pair == last && parks::running(goal) {
-                if !parks::running(goal) {
-                    return Err(self.stuck_finding(world, pair.goal, "the goal did not run to read its question"));
-                }
-                let run = (goal.number, goal.attempt);
-                if pair == last && !self.progress[pair.goal].parked {
-                    self.progress[pair.goal].stuck_words = Some(self.circle_words(world, *last, before)?);
-                    self.record_park(world, pair.goal, faults::STUCK_IN_A_CIRCLE)?;
-                    eprintln!("parks circle: {} goals", members.len());
-                }
-                self.park_stuck(pair.goal, run, world);
+            if parks::running(goal) {
+                self.require_reminded(world, *pair)?;
+                self.park_stuck(pair.goal, (goal.number, goal.attempt), world);
                 return Ok(true);
-            }
-            if pair != last {
-                self.idle_without_tries(world, pair.goal, goal)?;
             }
         }
         Ok(false)
@@ -390,21 +398,18 @@ impl Driver {
         Ok(true)
     }
 
-    fn circle_words(&self, world: &World, last: Pair, before: &[Pair]) -> Result<String, String> {
-        let asker = self.stuck_row(world, last.child).expect("circle's asker");
-        let question = self.stuck_question(world, last.child, asker)?;
-        let mut words = format!("Task {}'s question {question} is still open", asker.number);
-        for (at, pair) in before.iter().enumerate() {
-            let child = self.stuck_row(world, pair.child).expect("other asker");
-            let goal = self.progress[pair.goal].number.expect("other goal");
-            let question = self.stuck_question(world, pair.child, child)?;
-            let separator = if at == 0 { ", through tasks " } else { ", " };
-            write!(words, "{separator}{} (question {question}), {goal}", child.number).expect("writing a String");
+    fn require_reminded(&self, world: &World, pair: Pair) -> Result<(), String> {
+        let goal = self.stuck_row(world, pair.goal).expect("circle goal");
+        let asker = self.stuck_row(world, pair.child).expect("circle asker");
+        let question = self.stuck_question(world, pair.child, asker)?;
+        if goal
+            .question_lines
+            .iter()
+            .any(|line| line.message == question && line.holding.as_ref().is_some_and(|holding| holding.reminded))
+        {
+            return Ok(());
         }
-        words.push_str(": ");
-        words.push_str(QUESTION);
-        words.truncate(words.len().min(tasks::REASON_BYTES as usize));
-        Ok(words)
+        Err(self.stuck_finding(world, pair.goal, &format!("did not take the reminder for question {question}")))
     }
 
     fn read_stuck_run(&mut self, world: &mut World, index: usize) -> Result<bool, String> {
@@ -449,6 +454,19 @@ impl Driver {
     }
 
     pub(super) fn stuck_settled(&self, world: &World, bound: Bound) -> Result<bool, String> {
+        if let Some(Draw::Circle(members)) = &self.stuck {
+            let mut settled = true;
+            for pair in members {
+                if self.stuck_row(world, pair.goal).is_some_and(|goal| goal.phase == IDLE) {
+                    continue;
+                }
+                if bound.spent((world.clocks().0, world.iterations()), self.progress[pair.goal].last) {
+                    return Err(self.stuck_finding(world, pair.goal, "circle did not settle after its reminders"));
+                }
+                settled = false;
+            }
+            return Ok(settled);
+        }
         let Some(Draw::Nothing(pair)) = &self.stuck else { return Ok(true) };
         let goal = self.stuck_row(world, pair.goal).expect("settling the held delegate's requester");
         if goal.phase == IDLE {
@@ -463,13 +481,10 @@ impl Driver {
     pub(super) fn check_stuck(&self, world: &World) -> Result<(), String> {
         match &self.stuck {
             Some(Draw::Circle(members)) => {
-                let (_, before) = members.split_last().expect("circle");
                 for pair in members {
                     let asker = self.stuck_row(world, pair.child).expect("settled asker");
                     self.idle_without_tries(world, pair.child, asker)?;
-                    self.stuck_question(world, pair.child, asker)?;
-                }
-                for pair in before {
+                    self.require_reminded(world, *pair)?;
                     let goal = self.stuck_row(world, pair.goal).expect("settled waiter");
                     self.idle_without_tries(world, pair.goal, goal)?;
                 }

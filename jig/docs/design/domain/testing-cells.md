@@ -22,7 +22,7 @@ jig's half is its park kinds, each with its column:
 | `WATCHES_A_TASK_THAT_CAN_ANSWER` | resumes | its watch's notice wakes it |
 | `ANSWERED_AFTER_ITS_END` | ends | its task ends first, and the answer is dropped |
 | `COORDINATOR_ENDS_WHILE_A_CHILD_WAITS` | ends | the child's task ends with its coordinator's |
-| `STUCK_IN_A_CIRCLE` | ends | the goal that closes the circle is held, never resumed by it |
+| `STUCK_IN_A_CIRCLE` | resumes | each holding's one reminder wakes its goal, whose run takes it and parks again until the question passes up at its bound (`tasks/deferrals.md`, 5 and 6) |
 
 smith's half is the three states a parked answer can leave, `WITHHELD_WAIT`, `JOB_RUNNING` and `HOST_CALL_ANSWERED` (`smith/docs/design/parks.md`, 2), each with its outcome under each column:
 

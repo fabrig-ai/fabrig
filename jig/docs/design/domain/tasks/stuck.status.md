@@ -1,5 +1,5 @@
 # stuck: status
 
-2026-11-25. Where the tree's code lags or departs from [stuck.md](stuck.md).
+2026-11-30. Where the tree's code lags or departs from [stuck.md](stuck.md).
 
 No gap.

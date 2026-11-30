@@ -279,10 +279,8 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
     }
     // An open suspension advances the cap as time passes. Its own window
     // rechecks placement; leaving suspension fixes the deadline again.
-    let (deadline, moving) = match deadline {
-        Some(at) if row.suspension.is_some() && at > core.run_wall => (None, Some(at)),
-        Some(_) | None => (deadline, None),
-    };
+    let moving = moving_cap(core, row, deadline);
+    let deadline = if moving.is_some() { None } else { deadline };
     // Without a question or a deadline, only news and next-run clocks
     // can give this alarm work. The other waits have their own owners.
     if row.questions.is_empty()
@@ -308,6 +306,11 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
     }
     // The actions coalesce into one hold bearing the words of all the waits.
     Some(Agenda { first: first?, waits, deadline, attempt: tasks::run_attempt(&row.phase) })
+}
+
+fn moving_cap(core: &Core, row: &TaskRecord, deadline: Option<Wall>) -> Option<Wall> {
+    let at = deadline?;
+    if row.suspension.is_some() && at > core.run_wall { Some(at) } else { None }
 }
 
 fn may_wait_for_run_or_news(row: &TaskRecord, parked: Option<Wall>) -> bool {
@@ -412,26 +415,54 @@ fn pass_question(
     from: Holder,
     out: &mut Queue<Request>,
 ) {
-    let Some(row) = core.tasks.task(asker) else { return };
-    let Some(holder) = crate::admission::escalation::next_question_holder(core, &core.wait_limits, row, from) else {
-        return;
-    };
+    if let Some(event) = question_pass(core, env.wall, asker, question, from) {
+        crate::routing::children::append_tasks(core, env, event, out);
+    }
+}
+
+/// A meeting must not outrun this question's bound, even when an input
+/// arrives before the timer pass (jig/docs/design/domain/tasks/deferrals.md, 4).
+pub(crate) fn pass_before_meeting(core: &mut Core, wall: Wall, holder: u64, question: u64) -> Option<tasks::Event> {
+    let asker = core.tasks.held_question_asker(holder, question)?;
+    let row = core.tasks.task(asker)?;
+    if let Phase::Closing(_) | Phase::Ended(_) = row.phase {
+        return None;
+    }
+    for credit in &row.questions {
+        if credit.number != question {
+            continue;
+        }
+        let wait = own::task_question(core, &core.wait_limits, row, credit)?;
+        let moving = moving_cap(core, row, tasks::deadline(row, core.run_wall));
+        let outcome = dispatch(&wait, core.wait_limits.waits, moving, false)?;
+        if outcome.at <= wall
+            && let Action::PassQuestion { question, from } = outcome.action
+        {
+            return question_pass(core, wall, asker, question, from);
+        }
+        return None;
+    }
+    None
+}
+
+fn question_pass(core: &mut Core, wall: Wall, asker: u64, question: u64, from: Holder) -> Option<tasks::Event> {
+    let row = core.tasks.task(asker)?;
+    let holder = crate::admission::escalation::next_question_holder(core, &core.wait_limits, row, from)?;
     let relay = match holder {
         Holder::Task(_) => {
-            let Some(ticket) = core.tasks.question_ticket(asker, question) else { return };
-            let Some(words) =
-                core.open_question_words(tasks::OpenQuestion { asker, number: question, line: ticket.line })
-            else {
-                return;
-            };
-            let words = Box::from(words);
-            let Some(entry) = crate::fresh(&mut core.counters, crate::Family::Message) else { return };
+            let ticket = core.tasks.question_ticket(asker, question)?;
+            let words = Box::from(core.open_question_words(tasks::OpenQuestion {
+                asker,
+                number: question,
+                line: ticket.line,
+            })?);
+            let entry = crate::fresh(&mut core.counters, crate::Family::Message)?;
             Some(tasks::QuestionRelay { entry, words })
         }
         Holder::Person(_) | Holder::Role { .. } => None,
     };
-    let offer = tasks::QuestionOffer { holder, since: env.wall, relay };
-    crate::routing::children::append_tasks(core, env, tasks::Event::PassQuestion { asker, question, offer }, out);
+    let offer = tasks::QuestionOffer { holder, since: wall, relay, holding: None, context: None };
+    Some(tasks::Event::PassQuestion { asker, question, offer })
 }
 
 fn clock(wait: &Wait, figures: Figures) -> Option<(Duration, Wall)> {

@@ -169,6 +169,48 @@ fn asking_a_procedure_question_prices_one_more_slot_and_256_bytes() {
 }
 
 #[test]
+fn a_procedure_step_marks_only_questions_its_fence_takes_as_seen() {
+    let mut h = setup();
+    for number in [QUESTION, QUESTION + 1] {
+        sent(
+            &h.send(Event::Message {
+                reply_to: to(),
+                project: 1,
+                operation: message(ASKER, number, Party::Task(ASKED), MessageKind::Question, b"?"),
+            }),
+            true,
+        );
+        if number == QUESTION {
+            let context = h.domain.run_context(ASKER).expect("due procedure context");
+            h.domain.offer_procedure(&context);
+        }
+    }
+    let (_, _, step) = h.domain.procedure_due(ASKER).expect("due procedure");
+    for (read, refusal) in [(None, Some(Refusal::Read)), (Some(QUESTION), None)] {
+        stepped(
+            &h.send(Event::Procedure {
+                reply_to: to(),
+                task: ASKER,
+                step,
+                read,
+                reads_project: false,
+                decision: ProcedureDecision::new(StepEnd::Wait),
+            }),
+            refusal,
+        );
+        let Some(crate::Stored::Live(row)) = h.stored.get(&crate::Key::Live(ASKER)) else {
+            panic!("saved procedure row");
+        };
+        assert_eq!(row.question_lines.len(), 2, "taking a word keeps its question position");
+        for line in &row.question_lines {
+            let taken = read == Some(line.message);
+            assert_eq!(row.inbox.iter().any(|word| word.number == line.message), !taken);
+            assert_eq!(line.holding.as_ref().is_some_and(|holding| holding.seen), taken, "question {}", line.message);
+        }
+    }
+}
+
+#[test]
 fn a_taken_answer_can_spend_its_notice_in_a_full_inbox_after_restart() {
     let mut h = setup();
     stepped(&ask(&mut h, ASKED), None);

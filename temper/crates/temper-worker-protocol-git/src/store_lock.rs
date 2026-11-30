@@ -61,6 +61,7 @@ impl Access {
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
             | Command::Origin { .. }

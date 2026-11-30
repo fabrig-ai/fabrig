@@ -27,9 +27,10 @@ A chat is a conversation between a party and an agent in a project: an untracked
 - **A failed settings proposal** creates no proposal to accept. Its activity
   summary says "failed to propose a change" and counts failed attempts
   separately from successful proposals; expand the activity to read the refusal.
-- **Its conversation** is what `chat show` reads: each turn's words, from
-  the party and from the agent, the brief supplied to each run, and each
-  run's start and end.
+- **Its conversation** is what `chat show` reads. The page with its start
+  opens with the chat's asked words, then each turn's words from the party
+  and the agent and each run's start and end. Read any brief supplied as
+  system text with `task turn`.
 - **A reply is not a result.** The agent's words answer the party,
   and the chat goes on: it ends only when its party closes it.
 - **A change is another task's.** The stock chat can inspect its workspace;

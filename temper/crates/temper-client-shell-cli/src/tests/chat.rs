@@ -1,13 +1,13 @@
-use super::fixtures::Frame;
+use super::fixtures::{Frame, chat::TASK};
 use jig_client_protocol_wire as w;
 use jig_client_test_records::{activity_rows, turn_line};
 use skein_io::kernel::Exit;
 use skein_lib::{List, Writer, bytes};
 use smith_transcript::{self as transcript, Record as _};
 
+const REQUEST: &str = "Hello there";
 const REPLY: &[u8] = b"World answer";
 const EARLY: &[u8] = b"World";
-const TASK: u64 = 7;
 const ATTEMPT: u64 = 44;
 
 fn committed_turn() -> Box<[u8]> {
@@ -36,21 +36,25 @@ fn committed_turn() -> Box<[u8]> {
 }
 
 fn show(rows: &[w::DecodedActivityLine], committed_turn: u32, writing: Option<w::RunText>) -> Frame {
-    let mut frame = Frame::read(&["chat", "show", "7"]);
+    let mut frame = Frame::read(&["chat", "show", &TASK.to_string()]);
     let activity = w::ActivityPage { cut: false, after: None, ..activity_rows(rows) };
     frame.script_chat_read(
         activity,
         w::RunState { task: TASK, attempt: Some(ATTEMPT), committed_turn, writing, call: None },
+        REQUEST.as_bytes(),
     );
     frame.sign_in_then_deliver_me();
+    let stdout = core::str::from_utf8(frame.stdout()).expect("UTF-8 stdout");
     assert_eq!(
         frame.exit(),
         Some(Exit::Code(0)),
-        "after {} requests at committed turn {committed_turn}: {} {}",
+        "after {} requests at committed turn {committed_turn}: {stdout} {}",
         frame.requests(),
-        core::str::from_utf8(frame.stdout()).expect("UTF-8 stdout"),
         core::str::from_utf8(frame.stderr()).expect("UTF-8 stderr")
     );
+    let asked = format!("asked: {REQUEST}");
+    assert_eq!(stdout.lines().next(), Some(asked.as_str()), "{stdout}");
+    assert_eq!(stdout.matches(&asked).count(), 1, "{stdout}");
     frame
 }
 

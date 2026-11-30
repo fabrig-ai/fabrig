@@ -16,7 +16,14 @@ pub(crate) struct ProcedureCall {
 }
 
 pub(crate) fn problem(task: u64, why: tasks::Refusal) -> Why {
-    Why::Problem(tasks::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None })
+    Why::Problem(tasks::Problem {
+        task: Some(task),
+        why,
+        blocked_by: None,
+        recipe: None,
+        capacity: None,
+        deferral: None,
+    })
 }
 
 pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Request> {

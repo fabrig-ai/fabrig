@@ -309,9 +309,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   read capacity, or sign-in still settling) retries after one second, doubling
   to at most 30 seconds; a successful answer resets the wait. Kinds 7 and 8
   retry while their project is open or its card shown, kind 6 while the tab is
-  open; leaving that scope drops its retry. Until first read, or after a lasting refusal, the optional entries
-  read as hidden, with `../view-navigation.md`, 1's exceptions for a current page and a project holding a
-  goal; `drafts_offered` is false, with an Ask temper chat's exception (`README.md`).
+  open; leaving that scope drops its retry. Until first read, or after a lasting refusal, Goals and Changes
+  hide none of Work's filters (`work.md`, 1, *Its filters*); `drafts_offered` is false, with an Ask temper chat's exception (`README.md`).
   The tab's live controls draw the stock, disabled; a value of none reads as
   the stock (`../../protocol/configuration/stock.md`).
   How work runs also holds, while it is open: the forge's `follows`

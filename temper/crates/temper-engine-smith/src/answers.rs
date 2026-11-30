@@ -917,10 +917,16 @@ fn rendered(
             text.add(b"Done")?;
             false
         }
-        CallAnswer::Sent { message } => {
-            text.add(b"Message ")?;
-            text.number(*message)?;
-            text.add(b" sent")?;
+        CallAnswer::Sent { message, deferred } => {
+            if *deferred {
+                text.add(b"Question ")?;
+                text.number(*message)?;
+                text.add(b" deferred")?;
+            } else {
+                text.add(b"Message ")?;
+                text.number(*message)?;
+                text.add(b" sent")?;
+            }
             false
         }
         CallAnswer::Introduced => {
@@ -1339,8 +1345,64 @@ fn dependency_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> R
     Ok(())
 }
 
-#[expect(clippy::too_many_lines, reason = "the exhaustive tasks refusal vocabulary stays together")]
+fn deferral_problem(
+    text: &mut Text,
+    problem: &jig_domain_tasks::Problem,
+    why: jig_domain_tasks::DeferralRefusal,
+) -> Result<(), Problem> {
+    use jig_domain_tasks::DeferralRefusal;
+    match why {
+        DeferralRefusal::NotOpen { question } => deferral_question(text, question, b" is not open"),
+        DeferralRefusal::NotHeld { question } => {
+            deferral_question(text, question, b" is not held by this task; only its current holder defers it")
+        }
+        DeferralRefusal::NoBound { question } => {
+            deferral_question(text, question, b" has no bound to fall back on; answer it, or ask your requester")
+        }
+        DeferralRefusal::Words => text.add(b"a deferral's words are 1 to 200 bytes on one line"),
+        DeferralRefusal::Answer { question } => {
+            text.add(b"until answer ")?;
+            text.number(question)?;
+            text.add(b": ")?;
+            text.number(question)?;
+            text.add(b" is no open question of this task's")
+        }
+        DeferralRefusal::Task { task } => {
+            text.add(b"until task ")?;
+            text.number(task)?;
+            text.add(b": ")?;
+            ordinary_task_problem(text, problem)
+        }
+        DeferralRefusal::AtPast => text.add(b"until at: the time is not after now"),
+        DeferralRefusal::AtBound { question, bound } => {
+            text.add(b"until at: the time is not before question ")?;
+            text.number(question)?;
+            text.add(b"'s bound, ")?;
+            text.number(bound.as_nanos())
+        }
+        DeferralRefusal::Circle { question } => {
+            text.add(b"deferring question ")?;
+            text.number(question)?;
+            text.add(b" so would close a circle of deferrals")
+        }
+    }
+}
+
+fn deferral_question(text: &mut Text, question: u64, why: &[u8]) -> Result<(), Problem> {
+    text.add(b"question ")?;
+    text.number(question)?;
+    text.add(why)
+}
+
 fn task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<(), Problem> {
+    if let Some(why) = problem.deferral {
+        return deferral_problem(text, problem, why);
+    }
+    ordinary_task_problem(text, problem)
+}
+
+#[expect(clippy::too_many_lines, reason = "the exhaustive tasks refusal vocabulary stays together")]
+fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<(), Problem> {
     use jig_domain_tasks::Refusal;
     if let Refusal::Circle { .. } | Refusal::DependencyEnded { .. } | Refusal::Kept = problem.why {
         return dependency_problem(text, problem);
@@ -2277,7 +2339,7 @@ fn refused_problem(
 ) -> Result<(), Problem> {
     text.add(b"Refused: ")?;
     task_problem(text, problem)?;
-    if recover_question && problem.why == jig_domain_tasks::Refusal::Reference {
+    if recover_question && problem.deferral.is_none() && problem.why == jig_domain_tasks::Refusal::Reference {
         text.add(b". Use read_task on the target task to find its open question number and authorized answerer; send message with target, form=answer and question set to that number.")?;
     }
     Ok(())

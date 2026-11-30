@@ -20,6 +20,7 @@ pub enum Case {
     ContainedMerge,
     Squash,
     EmptySquash,
+    KeptMergeSquash,
     HeadTrailers,
     NoHeadMessage,
     MalformedHeadTrailers,
@@ -61,6 +62,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             | Case::ContainedMerge
             | Case::Squash
             | Case::EmptySquash
+            | Case::KeptMergeSquash
             | Case::HeadTrailers
             | Case::NoHeadMessage
             | Case::MalformedHeadTrailers
@@ -91,6 +93,12 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let conflict = matches!(case, Case::ConflictMerge | Case::ConflictSquash);
     let mut head = world.forge.advance(REMOTE, b"topic", if conflict { b"code" } else { b"feature" }, b"head\n");
     let base = world.forge.advance(REMOTE, b"main", if conflict { b"code" } else { b"base" }, b"base\n");
+    if case == Case::KeptMergeSquash {
+        let mut tree = world.forge.tree(base);
+        tree.insert(b"feature".to_vec(), b"head\n".to_vec());
+        head = world.forge.store(head, Some(base), true, tree, b"Kept base changes").expect("merged head");
+        world.forge.push(REMOTE, b"topic", head, None).expect("publish merged head");
+    }
     let brings = matches!(case, Case::Upstream | Case::MemberSquashBringsUpstream);
     let upstream = if brings || case == Case::NoContribution {
         world.forge.create_branch(REMOTE, b"upstream", original).expect("upstream");
@@ -281,6 +289,13 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
                 expected.insert(b"upstream".to_vec(), b"upstream\n".to_vec());
             }
             assert_eq!(world.forge.tree(candidate), expected, "merge and squash have the merged tree");
+            if case == Case::KeptMergeSquash {
+                assert_eq!(
+                    world.forge.tree(candidate),
+                    world.forge.tree(head),
+                    "a contained base leaves the head's exact tree"
+                );
+            }
             assert_eq!(world.report.pushes, if matches!(case, Case::Replay | Case::ReplaySquash) { 2 } else { 1 });
             assert!(work.left.is_some());
             world.report.tree = expected;

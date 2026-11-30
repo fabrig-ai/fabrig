@@ -297,7 +297,7 @@ fn resumed_question(driver: &mut Driver, cast: &Cast) {
         },
     );
     driver.settle();
-    let Some(engine::CallAnswer::Sent { message }) = driver.answered(934) else {
+    let Some(engine::CallAnswer::Sent { message, deferred: false }) = driver.answered(934) else {
         panic!("numbered question: {:?}", driver.answered(934))
     };
     assert!(live(driver, cast.director.task).inbox.iter().any(|question| question.number == *message
