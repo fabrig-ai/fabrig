@@ -173,7 +173,11 @@
   - *Answered:* `../goal.md`, 3's ends; on `Judged::Create` the fact `GoalFrom` is sent (`../../forge/records.md`)
     and the goal's `Task { task }` opens.
   - *After:* the fact's chat shows `.turn-tool`: pen, "Started goal", `.file` TITLE, its
-    state, "Open", placed among the turns by the fact's `at`. Goals an
+    state, "Open", placed among the turns by the fact's `at`, live or ended, as the
+    bar's "Goal TITLE →" stays: the goal's chip comes from the `chips` watch while
+    it holds the goal, and once it doesn't (an ended task leaves it, and a watch
+    opened after the goal ended is refused) from one read of the goal's task,
+    `Read::Task`, whose retained document's chip carries its title and state. Goals an
     agent started with the `goal` tool keep their line in the conversation (`../../view.md`, 5).
 
 ## 2. Open questions
