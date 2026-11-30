@@ -123,32 +123,30 @@ A sixth file in the stock's set ([stock-charters.md](stock-charters.md), section
 | `coordinator`, on the reasons the stock's parts name today, `first` among them | a corrected shared shape delivered before the answer; on a result, missing detail sent to the lasting design, the contracts or an amended spec, as fits; the correction in the note, with its **Not yet** or departure entry where design and delivery part |
 
 The stock's words drop the same in that landing, so that nothing is said twice.
-- **What goes in `.goal/` for fabrig:** only the goal's contracts document, the shapes its changes share that no lasting document needs. Today it sits beside the area's design as a document named `contracts`, with a status file of its own, and the goal's last change deletes both ([design-economy.md](design-economy.md), 4.3). Until 2026-11-09 it lived under a tree's `docs/plan/GOAL/notes/` instead, now retired. In `.goal/contracts.md` it has no status file, and code leaves it out of what lands. The words that delete it, and that amend the deleting change's `after`, go, and [design-economy.md](design-economy.md), 4.3 follows (10, question 4).
+- **What goes in the goal's documents for fabrig:** only the goal's contracts document, the shapes its changes share that no lasting document needs. Under the charters before A3's it sits beside the area's design as a document named `contracts`, with a status file of its own, and the goal's last change deletes both ([design-economy.md](design-economy.md), 4.3). Until 2026-11-09 it lived under a tree's `docs/plan/GOAL/notes/` instead, now retired. As the documents' `contracts.md` it has no status file, and nothing of it lands. The words that delete it, and that amend the deleting change's `after`, go, and [design-economy.md](design-economy.md), 4.3 follows (10, question 4).
 - **What stays where it is:** the lasting design in each tree's `docs/design/`, the drafts with their status and execution files, as `DESIGN.md` says; the specs, which are the changes' words in temper's store and never files; and the goal's decisions, in its report note.
 
 ## 5. A goal's own plan
 
-### 5.1 `.goal/`
+### 5.1 Its documents
 
-- **A directory at the root of a goal's branch,** g, and nowhere else. A change into the base, a Pair offer or any other direct landing has no `.goal/`: one there is ordinary content.
-- **The goal's only where the base has none:** at the goal's start, code records whether its base holds `.goal/`. Where it does, the path is the project's, the goal holds no `.goal/`, and its brief says so (4.2). A base that gains `.goal/` while the goal runs holds its landing, naming the path, and keeps the base's entry.
-- **Written by the goal's own delivery,** which takes Markdown as it does today (`temper/crates/temper-worker-domain-checkout/src/hold/design.rs`), there as regular files within bounds, never links. The designer and the coordinator deliver it before they cut or amend a spec that cites it.
-- **Read where design is read:** each change starts from g's tip or its dependencies' checked work, so its checkout holds `.goal/`, and a spec cites it by path and heading as it cites any design. A lasting document never cites it.
-- **Never in what lands, left on g:** the closer's prepared landing head ([../domain/landing-prepare.md](../domain/landing-prepare.md)) leaves out what the goal added under `.goal/`, so the tree that lands holds `.goal/` exactly as the base does. g keeps it through catch-ups, a refused close and repairs. Each preparation leaves it out again, at its own head, and a check binds to that head: nothing under `.goal/` lands. A head or base that moves is prepared and checked again. A goal whose only diff was its plan lands nothing, and says so.
-- **One check with `.temper/`'s:** the check of the tree that lands is the one [ways-temper-dir.md](ways-temper-dir.md), section 6 asks for `.temper/`. Whichever lands first builds it at today's queue and turn, and the other adds to it.
-- **Kept on the goal's record:** at the landing, code keeps `.goal/`'s files on the goal's record, from the head that lands, within bounds per file and in all, as long as the goal's record is kept. The landing pull request names the goal and lists the files, never their text, so a project's transient shapes don't become the forge's.
-- **Shown while it runs and after:** the goal's page reads `.goal/` at g's tip while it runs, and from its record after. How it draws it is the next pass's.
+- **The goal's documents** ([one-door.md](one-door.md), 3.3): a goal's plan is its documents, in a git ref of the goal's own under `refs/temper/`, on no branch, in no history and in no pull request. They are no file of the repository: a `.goal/` in any tree is ordinary content.
+- **Written by its design writers,** in a directory of their workspace that their brief names (4.2), outside every repository there, as regular Markdown files within bounds, never links, and saved by the host as they deliver and as each run ends. The designer and the coordinator deliver before they cut or amend a spec that cites them.
+- **Read where design is read:** each run on the goal's changes holds them read-only, at the path its brief names, at the goal's commit of them as the run starts, and hears of a correction as news. A spec cites them by path and heading as it cites any design. A lasting document never cites them.
+- **Never in what lands:** on no branch, they reach no landing, so no landing leaves them out and no check guards them.
+- **Kept on the goal's record:** the ref stays once the goal ends, and its last version is kept on the goal's record, within bounds per file and in all, as long as the record is kept.
+- **Shown while it runs and after:** the goal's page shows them with their versions and the change between two, from temper's reads of the ref. How it draws them is the next pass's.
 
 ### 5.2 Why code, not words
 
-- Today the designer is told to cut "a last change before you park, after every other, that deletes" the contracts document. That costs an implementer's run per goal, and it fails when the model forgets. Taking the plan out is a mechanism, so code does it ("LLM for judgement, code for mechanisms").
-- The path is fixed, temper's own, the same in every project, so neither a setting nor the words need to say it.
+- The designer was told to cut "a last change before you park, after every other, that deletes" the contracts document. That costs an implementer's run per goal, and it fails when the model forgets. Keeping the plan out of what lands is a mechanism, so code does it ("LLM for judgement, code for mechanisms"): the plan is on no branch.
+- The path is the brief's, the same in every project, so neither a setting nor the charter's words need to say it.
 
 ### 5.3 At every rung
 
-- **Rung 1:** the goal writes nothing to `.goal/`, and its page shows no plan.
-- **Rung 2:** the whole design is in `.goal/`.
-- **Rungs 3 and 4:** the design that stays goes where the project keeps it, delivered to g like any design and landing with the goal. `.goal/contracts.md` holds only the shapes the goal's changes share.
+- **Rung 1:** the goal writes no documents, and its page shows no plan.
+- **Rung 2:** the whole design is in its documents.
+- **Rungs 3 and 4:** the design that stays goes where the project keeps it, delivered to g like any design and landing with the goal. The documents' `contracts.md` holds only the shapes the goal's changes share.
 
 ## 6. Goals and milestones in any project
 

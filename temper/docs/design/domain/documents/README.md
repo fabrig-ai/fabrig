@@ -266,7 +266,7 @@ the task, refused otherwise as `task show` refuses:
   from the home repository pinned to the commits, as a goal's kept plan
   is read (`../forge/goal-plan.md`, 7), the read answering once its
   forge reads are in, as `forge repositories` waits for its forge's
-  (`../../client/ctl/tools-reads.md`, 1). A read that fails answers so,
+  (`../../client/ctl/areas-forges.md`, 1). A read that fails answers so,
   naming the forge's error; nothing is cached.
 - **On the client's wire,** its version frozen, the reads added as
   requests and their answers as records, so a client of another layout

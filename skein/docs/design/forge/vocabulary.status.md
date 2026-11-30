@@ -36,4 +36,4 @@
 
 - **Not yet:** 1.6: `Pull`'s `size` and `Size`, the forge's own counts at the pull request's head [in flight: change 532].
 
-- **Not yet:** 1.2: `Read::History`, and `Commits`' and `History`'s committer's time on each commit.
+- **Not yet:** 1.2: `Read::History`, and `Commits`' and `History`'s committer's time on each commit [in flight: change 25876].

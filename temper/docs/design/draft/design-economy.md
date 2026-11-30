@@ -51,7 +51,7 @@ Characters other than whitespace, at main `2267794d41`:
 
 ### 4.3 Contracts between a goal's changes
 
-The shapes that a goal's changes share and no other area reads (types, fields, signatures) are written, while the goal runs, in the goal's own plan, at the path the goal's brief names (`.goal/contracts.md` today), with no status file ([any-project.md](any-project.md), 4.3; [../domain/forge/goal-plan.md](../domain/forge/goal-plan.md), 2). They bind as any delivered design section does, and are revised the same way. The lasting documents keep only what 4.1 keeps and don't cite it. Once the goal's changes have landed, the code holds those shapes; the plan never lands, so no change deletes it ([any-project.md](any-project.md), 5.2).
+The shapes that a goal's changes share and no other area reads (types, fields, signatures) are written, while the goal runs, in the goal's own plan, at the path the goal's brief names (`contracts.md` in the goal's documents), with no status file ([any-project.md](any-project.md), 4.3; [../domain/documents/README.md](../domain/documents/README.md), 3). They bind as any delivered design section does, and are revised the same way. The lasting documents keep only what 4.1 keeps and don't cite it. Once the goal's changes have landed, the code holds those shapes; the plan never lands, so no change deletes it ([any-project.md](any-project.md), 5.2).
 
 ### 4.4 Documents
 
