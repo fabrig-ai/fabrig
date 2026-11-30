@@ -84,9 +84,9 @@ If omitted: `["approve", "request-changes"]`.
 
 ### `holds`
 
-For an agent. A branch holder is tracked and not a conversation. A copy holder is untracked, in a conversation, with a report contract and no delegation.
+For an agent or a gathering. Branch holders are tracked and not conversations. A copy holder reports in an untracked conversation and cannot delegate.
 
-Form: `["branch"]`, `["copy"]` or `[]`.
+Form: `["branch"]` or `[]`; an agent can also hold `["copy"]`.
 If omitted: `[]`.
 
 ### `conversation`
@@ -161,7 +161,7 @@ If omitted: `clean`.
 
 ### `gathers`
 
-For a gathering. Choose what the gathering starts.
+For a gathering. Choose what the gathering starts. If the gathering holds a branch, its child must land into it (`into = "parent"`).
 
 Form: A recipe of this way, not a producer or gate.
 If omitted: Required.
@@ -217,7 +217,7 @@ Narrow how this landing shares a turn. The project's `batch`, `landing_members` 
 Form: A nonempty share table.
 If omitted: The landing uses the project's packing.
 
-## An agent recipe holding a branch
+## An agent or gathering recipe holding a branch
 
 ### `lands`
 
@@ -230,7 +230,7 @@ If omitted: `whole`.
 
 Land into the repository's landing branch or into the starting task's held branch.
 
-Form: `base` or `parent`.
+Form: `base` or `parent`; `base` only for a gathering.
 If omitted: `base`.
 
 ### `gates`
@@ -253,6 +253,13 @@ Narrow how this landing shares a turn. The project's `batch`, `landing_members` 
 
 Form: A nonempty share table.
 If omitted: The landing uses the project's packing.
+
+### `catch_up`
+
+Catch up when the holder or its closer asks, or automatically after each landing into the branch's base. Set only in the branch's recipe.
+
+Form: `when-needed` or `after-each-landing`.
+If omitted: `when-needed`.
 
 ## An agent recipe holding a copy
 

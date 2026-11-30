@@ -325,6 +325,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let subscriptions = task.subscriptions.clone();
     let placed = task.placed;
     let mut ended = task.clone();
+    let application_delegate = ended.application_delegate;
     ended.placed = None;
     ended.room_wait = None;
     crate::placed::ended(domain, env, number, out);
@@ -458,7 +459,9 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             }
             task.record.delegates = remaining.into_boxed();
             crate::index::add_endings(&mut task.record.ended_below, endings);
-            task.record.ended_delegates = crate::index::with_ending(task.record.ended_delegates, status);
+            if !application_delegate || !crate::gathering::executor(task.record.executor) {
+                task.record.ended_delegates = crate::index::with_ending(task.record.ended_delegates, status);
+            }
             task.record.last_activity = env.wall;
             wake = crate::closer::wake_for_delegate(&task.record, number, &ending);
             crate::closer::ended(domain, env, parent, number, &ending, out);

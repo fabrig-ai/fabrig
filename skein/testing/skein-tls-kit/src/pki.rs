@@ -1,5 +1,5 @@
-//! The certificates the worlds use, kept in `fixtures/` and made by
-//! `fixtures/make.sh`, and the configurations made of them: the client's,
+//! The certificates the worlds use, from `skein-tls-fixtures`, and the
+//! configurations made of them: the client's,
 //! which trusts the test root, and the server's, which presents a chain (net/tls.md, 5).
 //!
 //! Every certificate is valid from 2026-01-01 to 2036-01-01. A world checks
@@ -28,24 +28,24 @@ pub const KEY_UPDATE_RECORD: usize = 27;
 /// A TLS 1.2 alert's sealed record.
 pub const TLS12_ALERT_RECORD: usize = 31;
 
-/// The root the client trusts.
-pub const ROOT: &[u8] = include_bytes!("../../../tests/tls/fixtures/root.der");
-/// The intermediate the root signed, which signed the server's certificates.
-pub const INTERMEDIATE: &[u8] = include_bytes!("../../../tests/tls/fixtures/intermediate.der");
-/// The server's certificate, for skein.test and 127.0.0.1.
-pub const LEAF: &[u8] = include_bytes!("../../../tests/tls/fixtures/leaf.der");
 /// The server's certificate for big.skein.test and 1,500 more names.
-pub const BIG: &[u8] = include_bytes!("../../../tests/tls/fixtures/big.der");
-/// A certificate for skein.test that a root no one trusts signed.
-pub const OTHER: &[u8] = include_bytes!("../../../tests/tls/fixtures/other.der");
-/// A certificate for skein.test that signed itself.
-pub const SELF: &[u8] = include_bytes!("../../../tests/tls/fixtures/self.der");
+pub use skein_tls_fixtures::BIG;
 /// A CA's certificate for skein.test, which the root signed.
-pub const CA: &[u8] = include_bytes!("../../../tests/tls/fixtures/ca.der");
+pub use skein_tls_fixtures::CA;
 /// A certificate for skein.test, for client authentication only.
-pub const CLIENT: &[u8] = include_bytes!("../../../tests/tls/fixtures/client.der");
+pub use skein_tls_fixtures::CLIENT;
+/// The intermediate the root signed, which signed the server's certificates.
+pub use skein_tls_fixtures::INTERMEDIATE;
 /// The key of every one of them.
-pub const KEY: &[u8] = include_bytes!("../../../tests/tls/fixtures/leaf.key");
+pub use skein_tls_fixtures::KEY;
+/// The server's certificate, for skein.test and 127.0.0.1.
+pub use skein_tls_fixtures::LEAF;
+/// A certificate for skein.test that a root no one trusts signed.
+pub use skein_tls_fixtures::OTHER;
+/// The root the client trusts.
+pub use skein_tls_fixtures::ROOT;
+/// A certificate for skein.test that signed itself.
+pub use skein_tls_fixtures::SELF;
 
 /// 2030-01-01: every certificate is valid.
 pub const VALID: Wall = Wall::from_nanos(1_893_456_000 * 1_000_000_000);

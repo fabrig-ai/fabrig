@@ -4,6 +4,7 @@ use super::{
     Decision, Delivery, Domain, Env, Limits, List, ReplyTo, Work, emit, forge, forge_release_ending, forge_route,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Why;
 use jig_domain_contract::{
     Ask, Connector, Released, Up, effects, lifecycle, parts, procedures, projections, requests, resources, settings,
     topics,
@@ -79,6 +80,7 @@ pub(super) fn connector_ask(
             step_made(domain, env, decision, task, step, first);
         }
         Ask::Procedures(procedures::Ask::StepRefused { task, step, why }) => {
+            let jig_domain_contract::ops::Refused { why, .. } = why;
             if connector == domain.config.forge_connector && forge_route::closer_refused(domain, task, step, &why) {
                 return;
             }
@@ -88,7 +90,7 @@ pub(super) fn connector_ask(
             if connector == domain.config.forge_connector
                 && forge_route::follow_route::refused(domain, task, step, &why)
             {
-                if let core::StepRefusal::Refused(problem) = &why
+                if let Why::Problem(problem) = &why
                     && domain.facts.try_push(crate::Fact::StepRefused { task, step, problem: problem.clone() }).is_err()
                 {
                     domain.facts_lost = domain.facts_lost.saturating_add(1);
@@ -110,7 +112,7 @@ pub(super) fn connector_ask(
             }
             let held = connector == domain.config.forge_connector
                 && forge_route::hold_changed_charter(domain, task, step, delegation, &why);
-            if let core::StepRefusal::Denied { findings, .. } = &why {
+            if let Why::Denied { findings, .. } = &why {
                 if connector == domain.config.forge_connector
                     && let Some(kind) = delegation
                 {
@@ -120,7 +122,7 @@ pub(super) fn connector_ask(
                     forge_route::refused_step(domain, env, task, step, findings);
                 }
             }
-            if let core::StepRefusal::Refused(problem) = why {
+            if let Why::Problem(problem) = why {
                 if connector == domain.config.forge_connector
                     && tasks::freeing_count(&problem).is_some()
                     && let Some(kind) = delegation
@@ -493,8 +495,15 @@ pub(super) fn connector_ask(
                 forward(domain, Ask::Lifecycle(lifecycle::Ask::CatchUp));
             }
         }
+        Ask::Resources(resources::Ask::Hold { task, resource, entry }) => {
+            if connector == domain.config.forge_connector
+                && !forge_route::hold_goal_at_base(domain, env, task, entry, &resource)
+            {
+                forward(domain, Ask::Resources(resources::Ask::Hold { task, resource, entry }));
+            }
+        }
         ask @ (Ask::Lifecycle(lifecycle::Ask::ReleaseProject { .. })
-        | Ask::Resources(resources::Ask::Hold { .. } | resources::Ask::Unname { .. })
+        | Ask::Resources(resources::Ask::Unname { .. })
         | Ask::Effects(effects::Ask::Resolve { .. } | effects::Ask::DropProposal { .. })
         | Ask::Topics(topics::Ask::Ended { .. })
         | Ask::Parts(parts::Ask::DropDocument { .. })

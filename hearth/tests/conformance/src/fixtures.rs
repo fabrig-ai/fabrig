@@ -14,7 +14,6 @@ use hearth_test_git::{
     expect::{Expected, Failure},
     world::Blob,
 };
-use skein_scratch::paths;
 use std::{path::PathBuf, sync::OnceLock};
 const MISSING: &[u8] = b"0000000000000000000000000000000000000000";
 #[derive(Debug)]
@@ -277,10 +276,4 @@ pub fn take(
             return;
         }
     }
-}
-
-/// The committed index cut is anchored beside the mirror pin.
-#[must_use]
-pub fn universe() -> PathBuf {
-    paths::tree().join("testing/mirror/universe")
 }

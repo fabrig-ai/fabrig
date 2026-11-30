@@ -445,11 +445,15 @@ fn a_finding_write_marks_the_previous_written_and_evicted_blames() {
             }
             assert_eq!(marks, 1, "each old or new filtered subject: {filter:?}");
         }
-        let mut marked = false;
-        for request in &out {
-            marked |= *request == Request::MilestoneMarked { task: milestone };
+        for task in [goal, milestone] {
+            let mut marks = 0u32;
+            for request in &out {
+                if *request == (Request::PartMarked { task }) {
+                    marks = marks.saturating_add(1);
+                }
+            }
+            assert_eq!(marks, 1, "parts of task {task}");
         }
-        assert!(marked, "parts of milestone {milestone}");
     }
 }
 

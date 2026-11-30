@@ -51,8 +51,12 @@
     anything has landed, "last landed 6 min ago"; with nothing queued and
     something landed, "main last moved 1 h ago" and "nothing queued"; with
     neither, "nothing has landed yet"; then, for each branch `red`, "main
-    red", in the signal's colour. The times are `../view.md`, 6's *ago*. No green
-    time is kept, so none is said;
+    red", in the signal's colour. The times are `../view.md`, 6's *ago*, of
+    the newest landing into main, "landed" meaning that
+    (`../../domain/forge/attention.md`, 2, `main`): `landed_default`'s
+    first row's `at` (`records.md`, 9), or, on Home, the status document's
+    `last_main` (`records.md`, 11); a landing into a goal's branch alone
+    is no landing here. No green time is kept, so none is said;
   - "Queue", a section, with its rows: at the left the change's title, a
     space and, in the mono face, where it came from; at the right, on the
     first, "checking" in the good colour and " · checks started 6 min

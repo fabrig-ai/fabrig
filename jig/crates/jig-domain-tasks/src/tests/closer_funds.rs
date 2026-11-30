@@ -2,7 +2,7 @@
 use super::revisions::{Harness, amendment, task, to};
 use crate::{
     Active, AuthorityExecutor, Cause, Closer, End, EndedBy, Event, Funder, Numbers, Party, Phase, ProcedureDecision,
-    ProcedureEnd, Reasons, TaskResult, Why,
+    Reasons, StepEnd, TaskResult, Why,
 };
 use skein_lib::Queue;
 
@@ -91,7 +91,7 @@ fn wait(h: &mut Harness) {
         task: CLOSER,
         step,
         read,
-        decision: ProcedureDecision::new(ProcedureEnd::Wait),
+        decision: ProcedureDecision::new(StepEnd::Wait),
     });
     assert_eq!(h.domain.task(CLOSER).expect("waiting closer").phase, Phase::Active(Active::Idle));
 }

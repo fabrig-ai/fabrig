@@ -11,12 +11,13 @@ use skein_forge::forgejo::{
     request::{Method, Page, Repo, Request},
     server,
 };
+use skein_forge_conformance::corpus::Corpus;
 use skein_json::tokenizer;
 use skein_lib::{
     Env, Intake, Queue, Time, Wall,
     stream::{Down, Up},
 };
-use std::{collections::BTreeSet, fs};
+use std::collections::BTreeSet;
 #[derive(Debug)]
 pub struct Transcript {
     pub method: Method,
@@ -27,9 +28,8 @@ pub struct Transcript {
 }
 #[must_use]
 pub fn transcript(case: &str) -> Transcript {
-    let root = skein_scratch::paths::tree().join("tests/forge/conformance/transcripts").join(case);
-    let request = fs::read(root.join("request")).expect("request transcript");
-    let response = fs::read(root.join("response")).expect("response transcript");
+    let request = Corpus::Transcripts.request(case).expect("request transcript");
+    let response = Corpus::Transcripts.response(case).expect("response transcript");
     let line = request.split(|b| *b == b'\r').next().expect("request line");
     let mut words = line.split(|b| *b == b' ');
     let method = match words.next().expect("method") {
@@ -437,14 +437,7 @@ pub fn json_cases() -> Vec<(String, Option<Request>)> {
 }
 #[must_use]
 pub fn transcript_cases() -> Vec<String> {
-    let root = skein_scratch::paths::tree().join("tests/forge/conformance/transcripts");
-    let mut entries: Vec<_> = fs::read_dir(root)
-        .expect("transcripts directory")
-        .map(|entry| entry.expect("transcript entry"))
-        .filter(|entry| entry.file_type().expect("entry type").is_dir())
-        .collect();
-    entries.sort_by_key(fs::DirEntry::file_name);
-    entries.into_iter().map(|entry| entry.file_name().into_string().expect("transcript name")).collect()
+    Corpus::Transcripts.cases().expect("transcript cases")
 }
 
 #[must_use]
@@ -534,8 +527,7 @@ pub struct DeliveryRequest {
 }
 #[must_use]
 pub fn delivery(case: &str) -> DeliveryRequest {
-    let root = skein_scratch::paths::tree().join("tests/forge/conformance/deliveries").join(case);
-    let request = fs::read(root.join("request")).expect("delivery request");
+    let request = Corpus::Deliveries.request(case).expect("delivery request");
     let end = request.windows(4).position(|w| w == b"\r\n\r\n").expect("delivery head");
     let event = request[..end]
         .split(|b| *b == b'\n')

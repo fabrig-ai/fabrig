@@ -8,9 +8,9 @@
 
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
 use temper_protocol_ways::{
-    Approval, CharterScope, Combine, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, Share,
-    WayChange, WayGate, WayLlm, WayModel, WayRule, read_change, read_classes, read_llm, write_change, write_classes,
-    write_llm,
+    Approval, CatchUp, CharterScope, Combine, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding,
+    Share, WayChange, WayGate, WayLlm, WayModel, WayRule, read_change, read_classes, read_llm, write_change,
+    write_classes, write_llm,
 };
 
 // A work text from before the gate and rule members, including a path-only gate and an escaped pattern.
@@ -56,6 +56,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         producer_llm: None,
         priority: None,
         share: None,
+        catch_up: CatchUp::WhenNeeded,
         questions: Questions::None,
         landing: ResolvedLanding {
             ci: true,
@@ -116,19 +117,47 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         ],
     );
     assert_eq!(read_change(&text).unwrap(), value);
-    let branch = WayChange {
+}
+
+fn branch_record() -> WayChange {
+    WayChange {
         into: Into::Base,
         producer: None,
         handed: false,
         producer_llm: None,
         priority: None,
         share: None,
+        catch_up: CatchUp::WhenNeeded,
         questions: Questions::Up,
         gates: Box::new([]),
         rules: Box::new([]),
         landing: ResolvedLanding { ci: false, up_to_date: false, approvals: Box::new([]) },
-    };
-    assert_eq!(read_change(&write_change(&branch)).unwrap(), branch);
+    }
+}
+
+#[test]
+fn branch_record_writes_only_automatic_catch_up_and_round_trips() {
+    for (catch_up, expected_line) in
+        [(CatchUp::AfterEachLanding, Some(r#"catch_up = "after-each-landing""#)), (CatchUp::WhenNeeded, None)]
+    {
+        let value = WayChange { catch_up, ..branch_record() };
+        let written = write_change(&value);
+        let text = core::str::from_utf8(&written).expect("TOML text");
+        assert_eq!(text.lines().find(|line| line.starts_with("catch_up")), expected_line);
+        assert_eq!(read_change(&written), Ok(value));
+    }
+}
+
+#[test]
+fn changes_with_producers_or_handed_heads_never_write_catch_up() {
+    let produced = WayChange { catch_up: CatchUp::AfterEachLanding, ..read_change(EXAMPLE).unwrap() };
+    let handed = WayChange { catch_up: CatchUp::AfterEachLanding, handed: true, ..branch_record() };
+    for value in [produced, handed] {
+        let written = write_change(&value);
+        let text = core::str::from_utf8(&written).expect("TOML text");
+        assert!(!text.contains("catch_up"));
+        assert_eq!(read_change(&written).unwrap().catch_up, CatchUp::WhenNeeded);
+    }
 }
 
 #[test]
@@ -476,7 +505,12 @@ mod fuzzy {
             .collect();
         let priority = (producer.is_some() && rng.chance(500)).then(|| u32::try_from(rng.below(1_u64 << 32)).unwrap());
         let share = rng.chance(500).then(|| share(rng));
-        WayChange { into, producer, producer_llm, handed, questions, landing, gates, rules, priority, share }
+        let catch_up = if producer.is_none() && !handed {
+            pick(rng, &[CatchUp::WhenNeeded, CatchUp::AfterEachLanding])
+        } else {
+            CatchUp::WhenNeeded
+        };
+        WayChange { into, producer, producer_llm, handed, questions, landing, gates, rules, priority, share, catch_up }
     }
 
     fn share(rng: &mut Rng) -> Share {

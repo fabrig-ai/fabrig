@@ -161,12 +161,15 @@
   `docs/design/draft/NAME.md`, the chat and a snapshot of the document's body; its
   "Name" is the slug without `.md`, and its ways and default are `../goal.md`, 3's.
   - *Sent:* its words, within `long_text` on the client's side and `tasks.spec_bytes`
-    on the engine's, refused in place if over, are "NAME", a blank line, "Implement
+    on the engine's, refused in place if over, are "NAME", then the lines
+    `Draft: docs/design/draft/SLUG.md` and `Chat: TN`, ahead of the words
+    (`../../../domain/goal-provenance.md`, 1), a blank line, "Implement
     this draft. First commit it, as it stands, at docs/design/draft/SLUG.md.", a blank
     line, the body, a blank line and the line `goal`'s root gives a goal, so that
     charter 1's instructions read it as a goal (`../../../domain/agent/tools-goal.md`, 1), a
     constant the root and the client reach, in `temper-client-protocol-wire`; then
-    `../goal.md`, 3's `Draft:` and `Chat:` lines, and `Asks: always` where it is chosen.
+    `Asks: always` where it is chosen. The sheet a chat opens draws no request
+    (`../goal.md`, 3): the chat's document is what the goal builds.
   - *Answered:* `../goal.md`, 3's ends; on `Judged::Create` the fact `GoalFrom` is sent (`../../forge/records.md`)
     and the goal's `Task { task }` opens.
   - *After:* the fact's chat shows `.turn-tool`: pen, "Started goal", `.file` TITLE, its

@@ -1,5 +1,5 @@
-//! Largest values at the ceilings, or at the largest clamp under the cap.
-//! Decoded-bound literals use the generated types' sizes on a 64-bit target.
+//! Largest values at the ceilings, or at the largest clamp under the encoded cap.
+//! Decoded bounds come from the generated types; the drift test pins their 64-bit ceiling bounds.
 
 use skein_codec::Record;
 use skein_codec_memory::family;
@@ -29,9 +29,6 @@ fn largest_roots_stay_within_decoded_bounds() {
             WaysPanel,
             ViewAnswer,
             HistoryAnswer,
-            GoalPart,
-            ChatPart,
-            MilestonePart,
             MilestoneAnswer,
             LimitsAnswer,
             LimitHoldsAnswer,
@@ -46,6 +43,10 @@ fn largest_roots_stay_within_decoded_bounds() {
             ChangesPanel,
             ProjectStatus,
             Watching,
+            GoalPart,
+            ChatPart,
+            MilestonePart,
+            ChangePart,
             ChangePanel,
             Answer,
             LandingRule,

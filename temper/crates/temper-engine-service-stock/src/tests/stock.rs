@@ -342,12 +342,13 @@ fn the_designer_allows_early_starts_but_orders_landings() {
     let words = crate::stock::charter_set().designer.unwrap();
     assert!(!words.contains("it starts the moment they have all landed"));
     assert!(!words.contains("c3 starts once both land"));
-    assert!(words.contains(
-        "With `after`, a change may\n  start from dependencies' checked work before they land, but lands after them"
-    ));
+    assert!(
+        words.contains("With `after`, a change may start from checked, unlanded dependencies but lands after them")
+    );
     assert!(words.contains("c3 may start from their checked work, but lands after both"));
-    assert!(words.contains("If it needs the earlier wave's landed result, not just checked work"));
-    assert!(words.contains("its spec says what to check first, and to ask if it doesn't hold"));
+    assert!(words.contains(
+        "If it needs landed results rather than checked work, specify what to check first and ask if it fails."
+    ));
 }
 
 #[test]
@@ -378,15 +379,15 @@ fn the_coordinators_charter_makes_no_landing_or_close_out() {
     let set = crate::stock::charter_set();
     assert!(set.common.unwrap().contains("No agent merges or lands."));
     let goal = set.goal.unwrap();
-    assert!(goal.contains("A goal never finishes itself: its closer lands g and ends it."));
-    assert!(set.design.unwrap().contains("[in flight: change N]"));
+    assert!(goal.contains("Only the closer lands g and ends the goal."));
+    assert!(set.design.unwrap().starts_with("# How this project keeps design\n"));
     assert!(goal.contains("never to main's"));
     assert!(goal.contains("Then `subscribe` to it"));
     assert!(set.designer.unwrap().contains("Your changes' questions and failures reach you as you work"));
     let coordinator = set.coordinator.unwrap();
     assert!(coordinator.contains("**A failure:** read its report."));
     assert!(coordinator.contains("**Your closer's escalation**"));
-    assert!(coordinator.contains("Never write g or land it yourself."));
+    assert!(coordinator.contains("Never write or land g yourself."));
     assert!(coordinator.contains("pass it up to your person with `decide_escalation`"));
 }
 
@@ -872,7 +873,7 @@ fn the_goals_charter_asks_for_one_report_revised_in_place() {
     for phrase in [
         "If your brief says [Requested by person N], your requester is that person, who has no task to message: wherever you would ask them with message, call delegate instead with one task: executor {kind: person, person: N}, N from that line and no one else; spec words your question; contract {kind: report, words: 4096}; authority {tools: 0, grants: [], delegation: {kinds: [], tasks: 0, depth: 0}, budget: {spend: 0}, notes: 0}. Then call wait: its result is their answer.",
         "After planning",
-        "report: ` then a one-line headline for the person saying, in the work's own terms, what the goal has done and what's left, naming no task, change or pull request by number, no draft code or branch, and none of the words of how goals run, as \"Most of it is in; the last two parts are being built.\"",
+        "report: ` then a one-line headline for the person saying what the work does for the project, what the goal has done and what's left, not which suite or tier failed, naming no task, change or pull request by number, no draft code or branch, and none of the words of how goals run, as \"Most of it is in; the last two parts are being built.\"",
         "Left: ",
         "Risk: ",
         "Decided: ",
@@ -1615,13 +1616,20 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(
         &mut jig,
         &env,
-        In::Core(Event::ProcedureStep {
-            task,
-            step: number,
-            connector: 1,
-            code: 3,
-            decision: ProcedureStep { batch: Box::new([delegate]), ..ProcedureStep::new(StepEnd::Wait) },
-        }),
+        In::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Step {
+                task,
+                step: number,
+                code: 3,
+                decision: ProcedureStep {
+                    ops: Box::new([jig_domain_contract::ops::Op::Create {
+                        batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
+                    }]),
+                    ..ProcedureStep::new(StepEnd::Wait)
+                },
+            }),
+        ),
         &mut out,
     );
     let mut refused = None;
@@ -2382,7 +2390,7 @@ fn the_status_charters_words_are_the_requests() {
     let words = include_str!("../stock/status.txt");
     assert_eq!(
         words,
-        "You write the few lines at the top of a project's home page, for a person, from the facts in your task. Write one sentence of at most 25 words on what landed, starting with the count, or, where nothing landed, on what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name findings by what they are about, grouped, as: \"Seven of the 11 findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked.\" Name a goal by its milestone where it has one and by what it does, with no codes (K3), wire or protocol versions or words of how goals run (delegates, cut, wave, spec), and say when a milestone completed and its last goal landed. Say a person is waited on only where a line counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice."
+        "You write the few lines at the top of a project's home page, for a person, from the facts in your task. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: \"Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked.\" Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where a line counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice."
     );
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);

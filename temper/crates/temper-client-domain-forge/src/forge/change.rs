@@ -134,13 +134,7 @@ pub fn line(panel: &w::ChangePanel) -> Said {
         w::Step::First => return landing_line(W::FirstLine, panel),
         w::Step::Updating => return landing_line(W::UpdateLine, panel),
         w::Step::Resolving => return landing_line(W::ResolveLine, panel),
-        w::Step::Repairing(repair) => match &repair.reason {
-            w::Reason::Ci => W::RepairCi,
-            w::Reason::Gate(gate) => return (W::RepairGate, Box::new([Hole::Number(gate.gate)])),
-            w::Reason::Semantic => W::RepairSemantic,
-            w::Reason::Review => W::RepairReview,
-            w::Reason::Landing(gate) => return (W::RepairLanding, Box::new([Hole::Number(gate.gate)])),
-        },
+        w::Step::Repairing(value) => return repair(&value.reason),
         w::Step::Landing => W::LandingLine,
         w::Step::Landed(landed) => return merged_line(W::LandedLine, &landed.merge),
         w::Step::Verifying(value) => return merged_line(W::VerifyingLine, &value.merge),
@@ -151,6 +145,19 @@ pub fn line(panel: &w::ChangePanel) -> Said {
     };
     (word, Box::new([]))
 }
+/// The panel's words for a repair and any number they name.
+#[must_use]
+pub fn repair(reason: &w::Reason) -> Said {
+    let word = match reason {
+        w::Reason::Ci => W::RepairCi,
+        w::Reason::Gate(gate) => return (W::RepairGate, Box::new([Hole::Number(gate.gate)])),
+        w::Reason::Semantic => W::RepairUpdatedHead,
+        w::Reason::Review => W::RepairReview,
+        w::Reason::Landing(gate) => return (W::RepairLanding, Box::new([Hole::Number(gate.gate)])),
+    };
+    (word, Box::new([]))
+}
+
 fn taking_line(panel: &w::ChangePanel) -> Said {
     let Some(source) = &panel.source else { return (W::Taking, Box::new([])) };
     let branch = Hole::Name(copy_of(&source.branch));
@@ -213,23 +220,38 @@ pub fn held_step(step: &w::Step) -> W {
 }
 #[must_use]
 pub const fn hold(hold: &w::Hold) -> W {
+    hold_words(hold).0
+}
+
+const fn hold_words(hold: &w::Hold) -> (W, Option<&w::AuthorityHold>) {
     match hold {
-        w::Hold::Stalled => W::Stalled,
-        w::Hold::Repairs => W::RepairsSpent,
-        w::Hold::Questions => W::QuestionsSpent,
-        w::Hold::Resolutions => W::ResolutionsSpent,
-        w::Hold::Updates => W::UpdatesSpent,
-        w::Hold::Moved => W::Moved,
-        w::Hold::Missing => W::Missing,
-        w::Hold::Closed => W::Closed,
-        w::Hold::Retargeted => W::Retargeted,
-        w::Hold::Failed => W::FailedHold,
-        w::Hold::Flake => W::FlakeHold,
-        w::Hold::NoTest => W::NoTestHold,
-        w::Hold::Rejected => W::Rejected,
-        w::Hold::Authority(_) => W::AuthorityHold,
+        w::Hold::Stalled => (W::Stalled, None),
+        w::Hold::Repairs => (W::RepairsSpent, None),
+        w::Hold::Questions => (W::QuestionsSpent, None),
+        w::Hold::Resolutions => (W::ResolutionsSpent, None),
+        w::Hold::Updates => (W::UpdatesSpent, None),
+        w::Hold::Moved => (W::Moved, None),
+        w::Hold::Missing => (W::Missing, None),
+        w::Hold::Closed => (W::Closed, None),
+        w::Hold::Retargeted => (W::Retargeted, None),
+        w::Hold::Failed => (W::FailedHold, None),
+        w::Hold::Flake => (W::FlakeHold, None),
+        w::Hold::NoTest => (W::NoTestHold, None),
+        w::Hold::Rejected => (W::Rejected, None),
+        w::Hold::Authority(value) => (W::AuthorityHold, Some(value)),
     }
 }
+/// The panel's hold cause, without the step it was held at.
+#[must_use]
+pub fn hold_cause(cause: &w::Hold) -> Said {
+    let (word, authority) = hold_words(cause);
+    let holes: Box<[Hole]> = match authority {
+        Some(value) => Box::new([Hole::Name(copy_of(&value.reason))]),
+        None => Box::new([]),
+    };
+    (word, holes)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Gate {
     pub name: W,
@@ -336,12 +358,8 @@ impl<'a> Change<'a> {
     #[must_use]
     pub fn hold(self) -> Option<(W, W, Box<[Hole]>)> {
         let cause = self.panel.hold.as_ref()?;
-        let holes: Box<[Hole]> = if let w::Hold::Authority(value) = cause {
-            Box::new([Hole::Name(copy_of(&value.reason))])
-        } else {
-            Box::new([])
-        };
-        Some((held_step(&self.panel.step), hold(cause), holes))
+        let (word, holes) = hold_cause(cause);
+        Some((held_step(&self.panel.step), word, holes))
     }
     #[must_use]
     pub fn way(self) -> W {

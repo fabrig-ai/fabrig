@@ -15,6 +15,24 @@ use crate::v1;
 use alloc::boxed::Box;
 use skein_lib::{List, Reader};
 
+#[test]
+fn goal_provenance_reads_the_first_line_of_each_kind() {
+    type Case<'a> = (&'a [u8], Option<&'a [u8]>, Option<u64>);
+    let rows: &[Case<'_>] = &[
+        (b"Away\nDraft: a.md\nChat: T4\n\nBuild a.md.\nDraft: b.md\nChat: T5", Some(b"a.md"), Some(4)),
+        (b"Away\n\nBuild a.md.\nDraft: a.md \r\nChat: T4\t \r", Some(b"a.md"), Some(4)),
+        (b"Away\nChat: T04\nChat: T4", None, None),
+        (b"It says Draft: x\nIt says Chat: T4\n Draft: y\n Chat: T5", None, None),
+        (b"Draft: \t\r\nDraft: b.md", None, None),
+        (b"Chat: T18446744073709551616\nChat: T4", None, None),
+        (b"Chat: T18446744073709551615", None, Some(u64::MAX)),
+        (b"Chat: T0", None, Some(0)),
+    ];
+    for (words, draft, chat) in rows {
+        assert_eq!((crate::goal_draft(words), crate::goal_chat(words)), (*draft, *chat), "{words:?}");
+    }
+}
+
 /// A version is its schema's family line (jig/docs/design/protocol/client/versions.md, section 1).
 #[test]
 fn version_constants_match_their_schemas() {
@@ -1185,9 +1203,15 @@ fn project_status_round_trips_and_refuses_trailing_bytes() {
         let status = crate::decode_project_status(bytes, &v1::CEILINGS).expect("project status fixed-rule value");
         assert_eq!(crate::project_status(&status).as_ref(), bytes);
         assert_eq!(crate::decode_project_status(&fixtures::trailing(bytes), &v1::CEILINGS), None);
-        for unpaid in [false, true] {
+        for (unpaid, main, last_main, seen_main) in [(false, 0, None, 0), (true, 9, Some(123), 5)] {
             let mut parts = status.clone();
             parts.unpaid = unpaid;
+            parts.main = main;
+            parts.last_main = last_main;
+            parts.seen_main = seen_main;
+            if let Some(brief) = &mut parts.brief {
+                brief.main = 7;
+            }
             let status = parts;
             let decoded = crate::decode_project_status(&crate::project_status(&status), &v1::CEILINGS).unwrap();
             assert_eq!(decoded.unpaid, unpaid);
@@ -1782,6 +1806,7 @@ fn aways_rows_are_bounded_at_construction_and_decode() {
         since: u64::MAX,
         until: Some(u64::MAX),
         landed: u64::MAX,
+        main: u64::MAX,
         off: Some(u64::MAX),
     };
     for count in [0, v1::CEILINGS.aways_rows, v1::CEILINGS.aways_rows + 1] {

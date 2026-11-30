@@ -208,6 +208,7 @@ fn a_prepared_changes_repair_and_resolution_write_under_the_source_hold() {
                 design_writers: Box::new([]),
                 beside: None,
                 drift: None,
+                caught_up: None,
                 dot_goal: DotGoal::Goal,
             }),
         },

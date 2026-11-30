@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{Domain, Limits, Work, route::forge_route as route};
 use jig_domain_authority as authority;
-use jig_domain_contract::{Ask, Up, effects};
+use jig_domain_contract::{Ask, Up, effects, ops, procedures};
 use jig_domain_core as core;
 use jig_domain_core::engine::{In, Out};
 use jig_domain_people as people;
@@ -285,6 +285,7 @@ impl Round {
                 },
                 task: 99,
                 writer: None,
+                caught_up: None,
                 dot_goal: forge::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
@@ -501,7 +502,7 @@ impl Round {
                 task: self.task,
                 step,
                 read: None,
-                decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+                decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
             },
         );
         assert!(self.domain.engine.core().tasks.procedure_due(self.task).is_none());
@@ -543,8 +544,8 @@ impl Round {
         let mut started = false;
         while let Some(work) = self.domain.work.pop() {
             match work {
-                Work::Core(event @ jig_domain_core::Event::ProcedureStep { .. }) => {
-                    self.step_core(event);
+                Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
+                    drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
                 }
                 Work::Core(jig_domain_core::Event::EffectStart { owner, .. }) => {
                     started = true;
@@ -585,15 +586,17 @@ impl Round {
         self.route(handoff);
         while let Some(work) = self.domain.work.pop() {
             match work {
-                Work::Core(jig_domain_core::Event::ProcedureStep { decision, .. }) if !decision.batch.is_empty() => {
+                Work::Connector(_, Up::Procedures(procedures::Up::Step { decision, .. }))
+                    if super::has_create(&decision.ops) =>
+                {
                     self.take_step();
                     for outcome in [None, Some(JobOutcome::Done)] {
                         let step = JobStep { task: job, attempt: 1, job: Job::Prepare, outcome, head: None };
                         self.send(forge::Event::JobHistory { task: self.task, job: step });
                     }
                 }
-                Work::Core(event @ jig_domain_core::Event::ProcedureStep { .. }) => {
-                    self.step_core(event);
+                Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
+                    drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
                 }
                 Work::Tasks(tasks::Event::WakeProcedure { task }) if task == self.task => self.wake(),
                 other => panic!("unexpected handoff {other:?}"),
@@ -770,13 +773,13 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         reason: b"Land after the other task finishes".as_slice().into(),
     };
     let result = r.core_requests(core::Event::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(AMEND), sign_in: OWNER_SIGN_IN, key: [1; 16] },
+        act: Box::new(ops::Act::one(
+            ops::Actor::Party { reply: ReplyTo::new(AMEND), sign_in: OWNER_SIGN_IN, key: [1; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::Amend {
+            ops::Op::Amend {
                 task: r.task,
                 revision: 0,
-                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+                change: ops::Amending::People { amendment: Box::new(amendment), release: None },
             },
         )),
         carrying: None,

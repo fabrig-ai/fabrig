@@ -15,6 +15,7 @@ mod features;
 mod fixture_paths;
 mod formats;
 mod generated_tests;
+mod github;
 mod hearth;
 mod host_tools;
 mod jig;

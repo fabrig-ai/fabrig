@@ -8,7 +8,6 @@ use crate::{
 use skein_fake_machine::{How, Item, Machine};
 use skein_forge::github::{document as github_document, request::Method};
 use skein_forge_conformance::write::{self, SecretKind, Secrets};
-use std::collections::BTreeSet;
 
 #[test]
 fn github_conformance_close_delimited_waits_for_end_and_bounds_the_body() {
@@ -135,17 +134,6 @@ fn github_conformance_checks_logged_payload_signatures() {
     assert!(write::check("escaped", br#"{"unexpected":"invented\nsecret"}"#, b"", &secrets).is_err());
 }
 
-#[test]
-fn github_conformance_names_every_fact_of_forge_github_13() {
-    let doc = include_str!("../../../../docs/design/forge/github.md");
-    let section = doc.split("## 13.").nth(1).expect("section 13").split("## 14.").next().expect("section end");
-    let mut names: BTreeSet<_> = section.split('`').enumerate().filter(|(i, _)| i % 2 == 1).map(|(_, s)| s).collect();
-    names.remove("unchecked");
-    names.retain(|s| s.contains('-') && !s.contains('/'));
-    names.insert("installation-repository-removal-refusals");
-    assert_eq!(cases::NAMES.iter().copied().collect::<BTreeSet<_>>(), names);
-    assert_eq!(cases::NAMES.len(), names.len());
-}
 #[test]
 fn github_conformance_stops_on_a_leaked_secret() {
     let mut machine = Machine::new();

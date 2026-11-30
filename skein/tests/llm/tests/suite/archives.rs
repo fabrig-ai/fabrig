@@ -4,11 +4,9 @@
 use skein_llm::{Block, Completion, Stop, client};
 use skein_llm_world::{World, call, limits_for};
 
-fn archive(scenario: &str, file: &str) -> Vec<u8> {
-    std::fs::read(
-        skein_scratch::paths::package().join("../../crates/skein-llm/src/anthropic/fixtures").join(scenario).join(file),
-    )
-    .expect("preserved historical archive")
+pub(super) fn read_capture(scenario: &str, file: &str) -> Vec<u8> {
+    let path = skein_scratch::paths::package().join("tests/fixtures/anthropic").join(scenario).join(file);
+    std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
 fn completion(world: &World) -> &Completion {
@@ -48,7 +46,7 @@ fn historical_messages_captures_flow_through_the_actual_shared_client() {
             output_items: 64,
             ..limits_for(skein_llm::Provider::Anthropic).native()
         };
-        let captured_request = archive(scenario, "request.json");
+        let captured_request = read_capture(scenario, "request.json");
         let wrapper =
             skein_llm::Json::from_bytes(&captured_request, &dialect.document()).expect("historical request wrapper");
         let document = wrapper.document();
@@ -81,7 +79,7 @@ fn historical_messages_captures_flow_through_the_actual_shared_client() {
         input.prompt.affinity = None;
         input.prompt.max_output_tokens = Some(4096);
         let mut wire = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".to_vec();
-        wire.extend_from_slice(&archive(scenario, "response.sse"));
+        wire.extend_from_slice(&read_capture(scenario, "response.sse"));
         let mut world = World::new(input, limits_for(skein_llm::Provider::Anthropic), wire, 7);
         world.fragmentation(23, 1);
         world.request(client::Request::Start);

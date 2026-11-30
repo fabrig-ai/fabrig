@@ -84,7 +84,8 @@ The Anthropic event vocabulary follows the
 The [design](../../docs/design/llm.md) defines lifecycle and memory contracts.
 `cargo nextest run -p skein-llm -p skein-llm-world` checks codecs and the full
 stack; the world crate's fuzzy profile varies fragmentation, flow control and
-close races. The archived response fixtures say where they came from.
+close races. The [Anthropic captures and their provenance](../../tests/llm/tests/fixtures/anthropic/README.md)
+are in the world crate; the step tests embed local copies of the response heads.
 
 The opt-in live suite exercises `client::Client` against the public OpenAI Responses and
 Anthropic Messages endpoints over certificate-verified TLS. It checks streamed

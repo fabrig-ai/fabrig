@@ -94,7 +94,7 @@ fn hello_close_worker(world: &mut World) {
     world.send(event);
 }
 
-fn close_bound() -> jig_domain_link::JobBound {
+pub(super) fn close_bound() -> jig_domain_link::JobBound {
     jig_domain_link::JobBound {
         kind: jig_domain_link::JobKind(forge_top::CLOSE_KIND),
         spec: 16_384,

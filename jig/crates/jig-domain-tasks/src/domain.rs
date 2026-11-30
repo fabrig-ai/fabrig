@@ -4,7 +4,9 @@
 //! A procedure keeps the transient inbox prefix offered to its current step;
 //! restoring reoffers its durable unread inbox. Tasks never performs IO or keeps
 //! full retained results or root shadows.
-use crate::{Active, Event, Fact, Limits, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord, Tries};
+use crate::{
+    Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord, Tries,
+};
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Env, Id, List, Map, Queue, ReplyTo, Rng, Slab, Time, Wall};
 
@@ -528,6 +530,29 @@ impl Domain {
         Some(&record(self, task)?.recurring.as_ref()?.template)
     }
 
+    pub(crate) fn is_gathering(&self, task: u64) -> bool {
+        let Some(row) = record(self, task) else { return false };
+        crate::gathering::executor(row.executor)
+    }
+
+    /// A gathering reports party delegates, while its tree includes the application's work too.
+    #[must_use]
+    pub fn live_delegate_count(&self, row: &TaskRecord) -> u32 {
+        if !crate::gathering::executor(row.executor) {
+            return u32::try_from(row.delegates.len()).expect("live delegates bounded by u32");
+        }
+        let mut count = 0_u32;
+        for &delegate in &row.delegates {
+            if let Some(child) = record(self, delegate)
+                && child.application_delegate
+            {
+                continue;
+            }
+            count = count.checked_add(1).expect("live delegates bounded by u32");
+        }
+        count
+    }
+
     /// Next fenced step for a due procedure, or none when it is not ready to step.
     #[must_use]
     pub fn procedure_due(&self, task: u64) -> Option<(u16, u32, u64)> {
@@ -874,7 +899,34 @@ pub fn step_with_charters(
         }
         Event::Make { reply_to, creator, maker, batch, places, reads_project } => {
             let owner = reply_to.into_token();
-            make(domain, env, ReplyTo::new(owner), creator, maker, batch, &places, reads_project, bindings, out);
+            make(
+                domain,
+                env,
+                ReplyTo::new(owner),
+                creator,
+                MakeOrigin::Ordinary(maker),
+                batch,
+                &places,
+                reads_project,
+                bindings,
+                out,
+            );
+            domain.unpin_reports(owner);
+        }
+        Event::MakeApplicationDelegate { reply_to, task, batch, reads_project } => {
+            let owner = reply_to.into_token();
+            make(
+                domain,
+                env,
+                ReplyTo::new(owner),
+                Party::Task(task),
+                MakeOrigin::ApplicationDelegate,
+                batch,
+                &[],
+                reads_project,
+                bindings,
+                out,
+            );
             domain.unpin_reports(owner);
         }
         Event::MakeResultFollowups { reply_to, proposer, proposal, batch, reads_project } => {
@@ -1618,7 +1670,7 @@ pub(crate) fn make(
     env: &Env<Limits>,
     to: ReplyTo,
     creator: Party,
-    maker: Option<u64>,
+    origin: MakeOrigin,
     batch: Box<[New]>,
     places: &[crate::DependencyPlace],
     reads_project: bool,
@@ -1626,12 +1678,12 @@ pub(crate) fn make(
     out: &mut Queue<Request>,
 ) {
     if let Err(problem) =
-        domain.check_make_with_charters(&env.limits, creator, maker, &batch, places, reads_project, bindings)
+        domain.check_make_with_charters(&env.limits, creator, origin, &batch, places, reads_project, bindings)
     {
         return crate::capacity::refused(domain, env, to, problem, out);
     }
-    let numbers = make_admitted(domain, env, creator, batch, bindings, out);
-    if let Some(person) = maker {
+    let numbers = make_admitted(domain, env, creator, origin, batch, bindings, out);
+    if let Some(person) = origin.party() {
         for &number in &numbers {
             crate::control::history(domain, number, env.wall, Party::Person(person), crate::Change::Made, &[], out);
             publish(domain, env, number, out);
@@ -1679,7 +1731,7 @@ fn make_result_followups(
         return crate::capacity::refused(domain, env, to, problem, out);
     }
     remember_result_followups(domain, &env.limits, proposer, &batch);
-    let numbers = make_admitted(domain, env, Party::Task(proposer), batch, bindings, out);
+    let numbers = make_admitted(domain, env, Party::Task(proposer), MakeOrigin::Ordinary(None), batch, bindings, out);
     out.push(Request::Made { reply_to: to, tasks: numbers });
 }
 
@@ -1700,6 +1752,7 @@ pub(crate) fn make_admitted(
     domain: &mut Domain,
     env: &Env<Limits>,
     creator: Party,
+    origin: MakeOrigin,
     batch: Box<[New]>,
     bindings: &[Option<crate::CharterBinding>],
     out: &mut Queue<Request>,
@@ -1715,6 +1768,14 @@ pub(crate) fn make_admitted(
     let parent = match creator {
         Party::Task(number) => Some(number),
         Party::Person(_) | Party::Deployment { .. } => None,
+    };
+    let application_delegate = match origin {
+        MakeOrigin::ApplicationDelegate => true,
+        MakeOrigin::Ordinary(Some(_)) => false,
+        MakeOrigin::Ordinary(None) => match parent {
+            Some(number) => domain.is_gathering(number),
+            None => false,
+        },
     };
     let inherited_work = match parent {
         Some(number) => record(domain, number).expect("creator admitted").work,
@@ -1848,6 +1909,7 @@ pub(crate) fn make_admitted(
             recipe: new.recipe,
             recipe_counts: Box::new([]),
             concluded: None,
+            application_delegate,
             session: None,
             talk: None,
             activation_open: false,

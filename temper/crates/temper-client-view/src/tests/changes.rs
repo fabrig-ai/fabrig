@@ -75,7 +75,7 @@ fn panel(queues: &[w::ChangesQueue], more: u32, landed: bool, landing: &[u8]) ->
     }
     w::ChangesPanel {
         catching_up: None,
-        landed_default: List::with_capacity(0),
+        landed_default: recent.clone(),
         landed_default_more: 0,
         project: f::PROJECT,
         landing: landing.into(),
@@ -261,6 +261,25 @@ fn landing_lines_cover_queued_landed_empty_and_red_with_no_queue() {
     assert!(has_style(view(&root, true).tree(), look::CHANGES_RED));
     let more = panel(&[queue(b"owner/repo", b"main", 1, false)], 11, false, b"main");
     assert_line(&more, &[("12 queued", false)]);
+}
+
+#[test]
+fn landing_line_uses_the_newest_main_landing_not_the_newest_goal_branch_landing() {
+    let mut panel = panel(&[], 0, true, b"main");
+    let newest_main = panel.landed.get(0).unwrap().clone();
+    let mut earlier_main = newest_main.clone();
+    earlier_main.at = SIX_MIN_AGO.saturating_sub(60_000_000_000);
+    earlier_main.task = 79;
+    let mut goal_branch = newest_main.clone();
+    goal_branch.at = NOW.as_nanos();
+    goal_branch.task = 81;
+    goal_branch.default_branch = false;
+    panel.landed = List::from_boxed(Box::new([goal_branch.clone(), newest_main.clone(), earlier_main.clone()]));
+    panel.landed_default = List::from_boxed(Box::new([newest_main, earlier_main]));
+    assert_line(&panel, &[("main last moved 6 min ago", false), ("nothing queued", false)]);
+    panel.landed = List::from_boxed(Box::new([goal_branch]));
+    panel.landed_default = List::with_capacity(0);
+    assert_line(&panel, &[("nothing has landed yet", false)]);
 }
 
 #[test]

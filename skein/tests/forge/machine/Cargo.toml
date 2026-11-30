@@ -22,6 +22,7 @@ skein-fake-forge-github.workspace = true
 skein-world.workspace = true
 
 [dev-dependencies]
+skein-forge-conformance.workspace = true
 skein-checks.workspace = true
 skein-rows.workspace = true
 skein-fake-forge-domain.workspace = true

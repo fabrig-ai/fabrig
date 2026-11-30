@@ -1,7 +1,10 @@
 //! Path bounds (temper/docs/design/domain/forge/change/branch-path.md).
 use super::*;
 pub(crate) fn bounds(path: &Path) {
-    assert!(path.stops.len() <= STOPS, "stop bound");
+    bounds_at(path, STOPS);
+}
+pub(crate) fn bounds_at(path: &Path, limit: usize) {
+    assert!(path.stops.len() <= limit, "stop bound");
     assert_eq!(path.stops.last().expect("bar").actor, Actor::Bar, "final bar");
     for stop in &path.stops {
         assert!(stop.words.len() <= WORDS, "words bound");

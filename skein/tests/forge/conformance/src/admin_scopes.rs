@@ -2,7 +2,7 @@
 use crate::{
     Result,
     cases::{Auth, Recorder},
-    facts::{Fact, Outcome, add, case},
+    facts::{Case, Fact, Outcome, add, case},
     fixture::Fixture,
     mask::Mask,
     setup,
@@ -171,13 +171,16 @@ pub(crate) fn record(r: &mut Recorder<'_>) -> Result<()> {
     Ok(())
 }
 pub(crate) fn facts(out: &Path) -> Result<Vec<Fact>> {
+    facts_from(|name| case(out, name))
+}
+pub(crate) fn facts_from(read: impl Fn(&str) -> Result<Case>) -> Result<Vec<Fact>> {
     let mut facts = Vec::new();
     for ((name, scope, status), fact) in NAMES.iter().zip(FACTS) {
-        let least = case(out, &format!("admin-scope-{name}-least"))?;
-        let without = case(out, &format!("admin-scope-{name}-without"))?;
-        let admin = case(out, &format!("admin-scope-{name}-admin"))?;
+        let least = read(&format!("admin-scope-{name}-least"))?;
+        let without = read(&format!("admin-scope-{name}-without"))?;
+        let admin = read(&format!("admin-scope-{name}-admin"))?;
         let denied = if scope.is_empty() {
-            without.status == 200 && case(out, "admin-scope-settings-anonymous")?.status == 200
+            without.status == 200 && read("admin-scope-settings-anonymous")?.status == 200
         } else {
             without.status == 403
                 && without
@@ -195,7 +198,7 @@ pub(crate) fn facts(out: &Path) -> Result<Vec<Fact>> {
     }
     let mut omissions = true;
     for name in ["user", "create-user", "create-repository", "add-collaborator"] {
-        omissions &= case(out, &format!("admin-scope-omit-{name}"))?.status == 403;
+        omissions &= read(&format!("admin-scope-omit-{name}"))?.status == 403;
     }
     add(
         &mut facts,

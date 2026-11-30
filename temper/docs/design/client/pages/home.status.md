@@ -1,6 +1,6 @@
 # home: status
 
-2026-11-19. Where the tree's code lags or departs from [home.md](home.md).
+2026-11-29. Where the tree's code lags or departs from [home.md](home.md).
 
 
 

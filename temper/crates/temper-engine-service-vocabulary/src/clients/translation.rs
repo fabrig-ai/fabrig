@@ -82,7 +82,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::People(..)
         | core::Event::Fleet(..)
         | core::Event::NamedAnswer { .. }
-        | core::Event::ProcedureStep { .. }
         | core::Event::Account(..)
         | core::Event::View(..)
         | core::Event::Notes(..)
@@ -94,7 +93,7 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
 fn is_party(by: &Actor) -> bool {
     match by {
         Actor::Party { .. } => true,
-        Actor::Deployment { .. } | Actor::Run { .. } => false,
+        Actor::Deployment { .. } | Actor::Run { .. } | Actor::Procedure { .. } => false,
     }
 }
 

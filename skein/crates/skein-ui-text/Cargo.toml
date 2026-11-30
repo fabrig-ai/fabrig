@@ -12,5 +12,8 @@ skein-ui.workspace = true
 skein-lib.workspace = true
 skein-io.workspace = true
 
+[dev-dependencies]
+skein-ui-fixtures.workspace = true
+
 [lints]
 workspace = true

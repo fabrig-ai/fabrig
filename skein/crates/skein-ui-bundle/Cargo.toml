@@ -11,6 +11,7 @@ publish.workspace = true
 skein-deflate.workspace = true
 skein-fail-stop.workspace = true
 skein-lib.workspace = true
+skein-ui-css.workspace = true
 wasm-bindgen-cli-support.workspace = true
 
 [dev-dependencies]

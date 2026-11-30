@@ -1345,6 +1345,7 @@ impl Chat {
             Act::Resume => self.send(env, client, Sending::Resume, None, serial, out),
             Act::OpenStart { .. }
             | Act::OpenLanded { .. }
+            | Act::StartRequest { .. }
             | Act::StartDraft { .. }
             | Act::StartName { .. }
             | Act::StartWay { .. }

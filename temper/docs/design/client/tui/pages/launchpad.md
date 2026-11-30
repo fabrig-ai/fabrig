@@ -21,7 +21,7 @@ Illustrative, a person in two projects, Hello and shop:
   ▄█▀▀   temper 0.0.0 (b948f40d6df1)
  ▄█▄█▄█  127.0.0.1:8367
 
- 4 changes landed across two projects. Two things need you.
+ 4 pieces of work landed across two projects. Two things need you.
  Hello: CSV export is in review. shop: Coupons are two of three in.
                                    written by the status agent 07:42 · /brief
 
@@ -173,8 +173,8 @@ is the quiet line's, and the address the header's second line.
 
 - *Home on All projects' headline,* once the inbox has answered: its
   landed sentence across projects and its needs sentence
-  (`shared::all_home_headline`), "4 changes landed across two projects.
-  Two things need you.", one paragraph, never a brief's sentence, since
+  (`shared::all_home_headline`), "4 pieces of work landed across two
+  projects. Two things need you.", one paragraph, never a brief's sentence, since
   across projects the headline is code's; before any project's status is
   shown, the needs sentence alone. While the inbox has not answered,
   nothing (`../../pages/README.md`: no page claims empty

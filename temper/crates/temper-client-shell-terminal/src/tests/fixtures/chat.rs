@@ -46,6 +46,16 @@ pub fn delegation_page(landed: bool) -> skein_ui::Tree {
 pub fn settings() -> skein_ui::Tree {
     first_run_page(client::Address::Settings { project: 1 }, true)
 }
+pub fn start_goal() -> skein_ui::Tree {
+    first_run_words(
+        client::Address::Goals { project: 1, filter: client::GoalsFilter::All },
+        false,
+        false,
+        None,
+        None,
+        Some(client::pages::Act::OpenStart { draft: None, chat: None }),
+    )
+}
 pub fn deleting_project() -> skein_ui::Tree {
     first_run_words(
         client::Address::Settings { project: 1 },

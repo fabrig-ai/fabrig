@@ -154,13 +154,13 @@ fn retry(domain: &mut Domain, env: &Env<Limits>, task: u64, step: u64) {
     }
     let until = skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(1_000_000_000));
     domain.forge.wait_change(&env.with(env.limits.forge), task, Some(until));
-    domain.work.push(Work::Core(core::Event::ProcedureStep {
+    domain.work.push(super::super::procedure_step(
+        domain.config.forge_connector,
         task,
         step,
-        connector: domain.config.forge_connector,
-        code: super::CHANGE_CODE,
-        decision: ProcedureStep::new(StepEnd::Wait),
-    }));
+        super::CHANGE_CODE,
+        ProcedureStep::new(StepEnd::Wait),
+    ));
 }
 
 pub(crate) fn loaded(

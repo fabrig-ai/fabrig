@@ -71,8 +71,8 @@ pub struct Domain {
     pub(crate) calendar: calendar::Calendar,
     pub(crate) trials: temper_engine_domain_trials::Trials,
     pub(crate) trial_waits: Map<u64, Option<jig_domain_core::documents::TaskRunWait>>,
-    pub(crate) parts: crate::route::parts::Memory,
-    pub(crate) changes_from: crate::changes_from::Memory,
+    pub(crate) parts: temper_engine_domain_views::parts::Memory,
+    pub(crate) changes_from: temper_engine_domain_views::changes_from::Memory,
     pub(crate) journal: Journal,
     pub(crate) journal_stop: Option<crate::JournalStop>,
     /// Store credit: sent and cumulatively answered commit numbers.
@@ -134,6 +134,8 @@ pub struct Domain {
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
     pub(crate) forge_reading:
         Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
+    pub(crate) catch_up_making: Map<u64, forge_route::way_catch_up::Target>,
+    pub(crate) catch_up_reading: Map<Token, forge_route::way_catch_up::Reading>,
     pub(crate) status_reading: Map<Token, forge_route::status_route::Reading>,
     pub(crate) next_status_owner: u32,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
@@ -678,7 +680,13 @@ impl Domain {
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         engine.core_mut().person_answers();
-        forge.give_deployment_charters(crate::deployment_charters::snapshot(engine.core(), limits, &config.host_part));
+        let reviewer = forge.charters().review;
+        forge.give_deployment_charters(crate::deployment_charters::snapshot(
+            engine.core(),
+            reviewer,
+            limits,
+            &config.host_part,
+        ));
         Ok(Domain {
             rehearsal: None,
             host_part: config.host_part,
@@ -751,12 +759,14 @@ impl Domain {
             try_answers: Map::with_capacity(limits.people.requests),
             trials: temper_engine_domain_trials::Trials::new(&crate::limits::trial_limits(limits)),
             trial_waits: Map::with_capacity(crate::limits::trial_limits(limits).rows),
-            parts: crate::route::parts::Memory::new(),
-            changes_from: crate::changes_from::Memory::new(),
+            parts: temper_engine_domain_views::parts::Memory::new(),
+            changes_from: temper_engine_domain_views::changes_from::Memory::new(),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
             forge_reading: Map::with_capacity(limits.fleet.calls),
+            catch_up_making: Map::uncapped(),
+            catch_up_reading: Map::uncapped(),
             status_reading: Map::uncapped(),
             next_status_owner: 0,
             forge_limit_holds: Map::with_capacity(limits.tasks.tasks),
@@ -924,6 +934,8 @@ impl Domain {
             && self.making_replies.is_empty()
             && self.forge_subscribing.is_empty()
             && self.forge_reading.is_empty()
+            && self.catch_up_reading.is_empty()
+            && self.catch_up_making.is_empty()
             && self.status_reading.is_empty()
             && self.forge.briefs_idle()
             && self.call_renders.is_empty()

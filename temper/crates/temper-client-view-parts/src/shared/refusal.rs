@@ -39,6 +39,7 @@ pub fn start_goal_refusal(root: &Domain, words: &Words) -> Option<Box<[u8]>> {
     let error = match &start.error {
         Some(Failure::Refused(why)) => Some(refused(why, words, false).words()),
         Some(Failure::NotOffered(_)) => Some(refused(&c::Refusal::NotOffered, words, false).words()),
+        Some(Failure::TypedProvenance) => Some(words.say(crate::words::Word::StartGoalTypedProvenance, &[])),
         Some(Failure::TooLong) => Some(
             refused(&c::Refusal::Limit { which: c::Limit::Words { limit: words.name_bytes } }, words, false).words(),
         ),

@@ -12,6 +12,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
     match now {
         core::Now::RequestRefused { request, problem } => {
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
+            forge_route::way_catch_up::make_refused(domain, env, request.raw(), &problem);
         }
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host continuations belong to the engine"),
         core::Now::SettledCallRefused { to, tool, .. } => {
@@ -145,20 +146,20 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
     } else {
         None
     };
-    let (design, project_dot_goal) = match &workspace {
+    let (design, dot_goal) = match &workspace {
         Some(workspace) if !workspace.designs.is_empty() => {
-            let mut project_dot_goal = false;
+            let mut dot_goal = forge::DotGoal::Unrecorded;
             if let Some(home) = domain.forge.home(context.project) {
                 for branch in &workspace.designs {
                     if branch.forge == home.provider.forge && branch.repository == home.provider.repository {
-                        project_dot_goal = domain.forge.dot_goal(branch) == forge::DotGoal::Project;
+                        dot_goal = domain.forge.dot_goal(branch);
                         break;
                     }
                 }
             }
-            (true, project_dot_goal)
+            (true, dot_goal)
         }
-        Some(_) | None => (false, false),
+        Some(_) | None => (false, forge::DotGoal::Unrecorded),
     };
     let workspace = match workspace {
         Some(workspace) => match keep_workspace(domain, env, context.task, workspace) {
@@ -167,7 +168,7 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         },
         None => parts::Workspace::Unprepared,
     };
-    finish_brief_plan(domain, env, &context, workspace, design, project_dot_goal);
+    finish_brief_plan(domain, env, &context, workspace, design, dot_goal);
 }
 
 fn keep_workspace(

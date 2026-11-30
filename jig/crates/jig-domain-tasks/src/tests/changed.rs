@@ -223,7 +223,7 @@ fn procedure_words_and_funding_transfers_save_the_cold_part() {
     let mut procedure = task(1, &[]);
     procedure.executor = Executor::Procedure { connector: 1, code: 1 };
     h.make(vec![procedure]);
-    let mut decision = crate::ProcedureDecision::new(crate::ProcedureEnd::Wait);
+    let mut decision = crate::ProcedureDecision::new(crate::StepEnd::Wait);
     decision.words = Some(Box::from(b"procedure words".as_slice()));
     let out = h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 1, step: 1, read: None, decision });
     assert_eq!(part_saves(&out, 1), [Key::Live(1), Key::LiveCold(1)]);

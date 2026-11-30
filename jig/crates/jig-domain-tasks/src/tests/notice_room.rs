@@ -9,8 +9,8 @@
 )]
 use super::revisions::{Harness, task, to};
 use crate::{
-    Cancel, Event, Executor, Funder, Message, MessageKind, Party, ProcedureDecision, ProcedureEnd, ProcedureMessage,
-    Refusal, Request, Word,
+    Cancel, Event, Executor, Funder, Message, MessageKind, Party, ProcedureDecision, ProcedureMessage, Refusal,
+    Request, StepEnd, Word,
 };
 
 const ROOT: u64 = 1;
@@ -86,7 +86,7 @@ fn step(h: &mut Harness, messages: Box<[ProcedureMessage]>) -> Vec<Request> {
         step: attempt.checked_add(1).expect("next fixture step"),
         read,
         reads_project: false,
-        decision: ProcedureDecision { messages, ..ProcedureDecision::new(ProcedureEnd::Wait) },
+        decision: ProcedureDecision { messages, ..ProcedureDecision::new(StepEnd::Wait) },
     })
 }
 

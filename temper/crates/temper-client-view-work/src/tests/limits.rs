@@ -259,7 +259,7 @@ fn a_request_and_a_composer_at_long_text_build() {
     let before = crate::Limits::of(&domain, &words).unwrap();
     domain.client.domain.long_text += bound;
     let after = crate::Limits::of(&domain, &words).unwrap();
-    // The document's Markdown takes twice its bytes; the request, composer
+    // Markdown takes twice its bytes; the page request, composer, sheet request
     // and one question read whole each take their bytes once, independent of lines.
-    assert_eq!(after.tree.text_bytes - before.tree.text_bytes, 5 * bound);
+    assert_eq!(after.tree.text_bytes - before.tree.text_bytes, 6 * bound);
 }

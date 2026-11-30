@@ -298,6 +298,15 @@ fn gallery_way(name: &[u8]) -> Result<&'static GalleryEntry, Vec<u8>> {
     Ok(entry)
 }
 
+#[test]
+fn names_what_a_held_way_needs() {
+    // `way copy pair` finds stock Pair before looking in the gallery.
+    assert_eq!(
+        gallery_way(b"pair").expect_err("Pair is held in the gallery"),
+        b"way pair isn't in this build: it needs a pair's own copy and its Land this",
+    );
+}
+
 fn charter_names(name: &[u8], text: &[u8]) -> Vec<Name> {
     let way = read_way(name, text).expect("the built-in way reads");
     let mut names = Vec::new();
