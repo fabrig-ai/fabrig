@@ -123,7 +123,7 @@ enum DraftRefusal { no_repository, path, missing, not_a_file, unreachable, unkno
 record DraftRefused { reason: DraftRefusal }
 enum FollowAct { start: FollowAt, hold: FollowReasonAct, skip: FollowReasonAct, merge: FollowMergeAct }
 record FollowActRequest { project: u32 follow: u32 act: FollowAct }
-# A person's devices (client/forge/records.md; domain/forge/attention.md, 7.1).
+# A person's devices (client/forge/records.md; domain/forge/being-told.md, 1).
 record AddDevice { endpoint: bytes 1024 p256dh: fixed 65 auth: fixed 16 label: bytes 60 }
 record RemoveDevice { number: u32 }
 record DeviceAdded { number: u32 }

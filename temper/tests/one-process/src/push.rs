@@ -1,4 +1,4 @@
-//! A need reaches a push service and Gone erases its device (attention.md, 7.3; testing/fakes.md, 6).
+//! A need reaches a push service and Gone erases its device (domain/forge/being-told.md, 3; testing/fakes.md, 6).
 use crate::{
     ctl::{Caller, Command},
     fixtures,

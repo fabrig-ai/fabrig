@@ -48,7 +48,7 @@ pub enum Delivery {
         agents: Box<temper_engine_domain_forge::settings::AgentFigures>,
         revision: u32,
     },
-    /// A need's push, held behind its decision's commit (attention.md, 7.2).
+    /// A need's push, held behind its decision's commit (domain/forge/being-told.md, 2).
     Push(crate::Push),
     /// The project's ways (temper/docs/design/domain/forge/change/branch-path.md).
     Ways {

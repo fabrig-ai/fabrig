@@ -1,0 +1,3 @@
+# Separate delivery to a person's devices and mail from what reaches the person.
+title temper/docs/design/domain/forge/being-told.md: Being told
+temper/docs/design/domain/forge/attention.md 7 -> temper/docs/design/domain/forge/being-told.md

@@ -195,11 +195,11 @@ configuration/limits.md).
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 43 | `Device` | `Device { party, number }`: the party, then the device's number | a browser's push subscription that the person turned push on with: `endpoint`, 1 to 1,024 bytes; `p256dh`, 65 bytes; `auth`, 16 bytes; `label`, 1 to 60 bytes; `at` (`../domain/forge/attention.md`, 7.1). Written by the party's `AddDevice`; erased by their `RemoveDevice`, by another party's `AddDevice` of the same endpoint, and by a push its service answers gone (`../domain/forge/attention.md`, 7.2); never with a project. A family of the forge connector's though it is people's, as `Binding` is | 8 times `bindings` |
+  | 43 | `Device` | `Device { party, number }`: the party, then the device's number | a browser's push subscription that the person turned push on with: `endpoint`, 1 to 1,024 bytes; `p256dh`, 65 bytes; `auth`, 16 bytes; `label`, 1 to 60 bytes; `at` (`../domain/forge/being-told.md`, 1). Written by the party's `AddDevice`; erased by their `RemoveDevice`, by another party's `AddDevice` of the same endpoint, and by a push its service answers gone (`../domain/forge/being-told.md`, 2); never with a project. A family of the forge connector's though it is people's, as `Binding` is | 8 times `bindings` |
 
   Its record, `Device`, is the schema's `Value` variant `device`.
   Push and mail delivery state stays in memory
-  (`../domain/forge/attention.md`, 7).
+  (`../domain/forge/being-told.md`).
 - **A goal's reds,** after the devices, at the next two free bytes when
   they land (44 and 45 where no other family has taken them since):
 

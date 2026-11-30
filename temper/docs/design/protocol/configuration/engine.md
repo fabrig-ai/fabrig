@@ -334,8 +334,8 @@ path and each script's cue, and reads the key at the playground's start,
 which makes the scripted account with it (../setup/playground.md); with `null`,
 the playground is not offered.
 
-**`push`:** pushing to people's devices (`../../domain/forge/attention.md`,
-7.3), absent or `null` for none. Unlike the members above, it may be
+**`push`:** pushing to people's devices (`../../domain/forge/being-told.md`,
+3), absent or `null` for none. Unlike the members above, it may be
 missing, so a document written before it reads as it did: absent is
 `null`, and nothing is pushed.
 
@@ -357,10 +357,10 @@ missing, so a document written before it reads as it did: absent is
   the deployment's name over HTTPS, `clients.public` (`../sign-in.md`,
   section 2), since a browser subscribes only on a secure origin; and
   the key kept for good, since every device subscribed with its public
-  half (`../../domain/forge/attention.md`, 7.3).
+  half (`../../domain/forge/being-told.md`, 3).
 
 **`mail`:** sending mail, designed and not built
-(`../../domain/forge/attention.md`, 7.4); absent or `null` for none, as
+(`../../domain/forge/being-told.md`, 4); absent or `null` for none, as
 `push`. On: `host`, a host name; `port`, 465 for TLS from the start or
 587 for STARTTLS; `from`, an address of 3 to 254 bytes; `user`, 1 to 256
 bytes; `password`, a data path, a secrets' file, private, 0o600. Until
@@ -382,7 +382,7 @@ any member it doesn't know.
 | `machine` | the test's GitHub place, `application.test.github`, or github.com's; an owned or fake forge's place is chosen at its set-up (../setup/place.md) |
 | `playground` | the box's scripted provider, 3, with `setup.deadline_ms`; none outside a box (`providers.md`, 4; ../setup/playground.md) |
 | `under_box` | whether `temper-box internal serve` was given `--box` (../setup/box.md, 1) |
-| `forge.push` | `application.push`'s `services`, none for absent or `null`, which `AddDevice` judges an endpoint by (`../../domain/forge/attention.md`, 7.1) |
+| `forge.push` | `application.push`'s `services`, none for absent or `null`, which `AddDevice` judges an endpoint by (`../../domain/forge/being-told.md`, 1) |
 
 Beside the root: the forge component takes each kept forge's number,
 kind, address and transport from its record, and its kind's log

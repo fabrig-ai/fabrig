@@ -2612,7 +2612,7 @@ pub enum Event {
         task: u64,
         signed: Box<[SignOff]>,
     },
-    /// The service's terminal for a push (attention.md, 7.2).
+    /// The service's terminal for a push (domain/forge/being-told.md, 2).
     Pushed {
         party: u64,
         device: u32,
