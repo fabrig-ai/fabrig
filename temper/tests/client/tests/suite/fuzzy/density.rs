@@ -833,7 +833,7 @@ fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) 
         .iter()
         .filter_map(|need| match need {
             needs::Need::Approval(row) => Some(row.size),
-            needs::Need::Card(_) => None,
+            needs::Need::Card(_) | needs::Need::Follow { .. } => None,
         })
         .collect();
     if expected.is_empty() {

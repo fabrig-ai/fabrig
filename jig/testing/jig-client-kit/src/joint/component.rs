@@ -498,6 +498,18 @@ impl Composition {
             }
         }
     }
+    fn mint_refused(&mut self, exchange: Token, why: clients::MintRefusal) {
+        let client = self.minting.remove(&exchange).expect("provider exchange");
+        self.callbacks.push(match why {
+            clients::MintRefusal::NotReady => Incoming::SignInAgain { client, why: people::Again::NotReady },
+            clients::MintRefusal::Busy => Incoming::SignInAgain { client, why: people::Again::Busy },
+            clients::MintRefusal::Full(full) => Incoming::SignInAgain { client, why: people::Again::TableFull(full) },
+            clients::MintRefusal::NotApplication | clients::MintRefusal::Bound => {
+                Incoming::SignInFailed { client, failure: SignInFailure::Capacity }
+            }
+        });
+    }
+
     fn request(&mut self, request: Request, driver: &mut Driver) {
         match request {
             Request::Party(event) => self.party(driver, *event),
@@ -577,19 +589,7 @@ impl Composition {
                     expires,
                 });
             }
-            Request::MintRefused { exchange, why } => {
-                let client = self.minting.remove(&exchange).expect("provider exchange");
-                self.callbacks.push(match why {
-                    clients::MintRefusal::NotReady => Incoming::SignInAgain { client, why: people::Again::NotReady },
-                    clients::MintRefusal::Busy => Incoming::SignInAgain { client, why: people::Again::Busy },
-                    clients::MintRefusal::Full(full) => {
-                        Incoming::SignInAgain { client, why: people::Again::TableFull(full) }
-                    }
-                    clients::MintRefusal::NotApplication | clients::MintRefusal::Bound => {
-                        Incoming::SignInFailed { client, failure: SignInFailure::Capacity }
-                    }
-                });
-            }
+            Request::MintRefused { exchange, why } => self.mint_refused(exchange, why),
             Request::TakeMoved { exchange, source } => {
                 let record = driver.world.take_moved(source);
                 self.event(Event::MovedTaken { exchange, record });
