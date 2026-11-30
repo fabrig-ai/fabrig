@@ -258,6 +258,8 @@ impl Project {
                 landed_more: 0,
                 landed_default: List::with_capacity(0),
                 landed_default_more: 0,
+                attending: List::with_capacity(0),
+                attending_more: 0,
             },
             drafts: f::DraftsPanel { project: PROJECT, drafts: List::with_capacity(drafts) },
             needs: vec![(1, 100)],

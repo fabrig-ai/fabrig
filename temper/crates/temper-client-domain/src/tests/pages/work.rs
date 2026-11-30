@@ -724,17 +724,20 @@ impl Fixture {
                 at: wall(NOW).as_nanos(),
             }]),
             landed_more: 0,
+            attending: List::with_capacity(0),
+            attending_more: 0,
         };
+        self.deliver_panel(&panel);
+        panel
+    }
+    fn deliver_panel(&mut self, panel: &w::ChangesPanel) {
+        let bytes = wire::changes_panel(panel);
+        let digest = skein_lib::sha256::digest(&bytes);
         self.up(Up::FamilyDelivered {
             watch: self.changes,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::changes_panel(&panel),
-            },
-            digest: [0; 32],
+            record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest,
         });
-        panel
     }
 }
 

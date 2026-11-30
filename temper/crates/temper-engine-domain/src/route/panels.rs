@@ -63,7 +63,7 @@ pub(crate) fn document(
         None
     };
     if let Some(temper_engine_domain_forge::Document::Changes(view)) = &mut panel {
-        crate::changes_from::fill(domain, env, decision, view);
+        crate::changes_from::fill(domain, env, decision, party, view);
     }
     if let Some(temper_engine_domain_forge::Document::Decisions(view)) = &mut panel {
         crate::decided::fill(domain, env, decision, view);

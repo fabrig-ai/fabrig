@@ -424,8 +424,22 @@ pub(super) fn on_its_way<'a>(root: &'a Domain, words: &Words, task: u64) -> Opti
     None
 }
 
+/// A lone change can be in flight without a queue; its attention line says why.
+pub(super) fn in_flight_change<'a>(root: &'a Domain, words: &Words, task: u64) -> Option<OnItsWay<'a>> {
+    if let Some(change) = on_its_way(root, words, task) {
+        return Some(change);
+    }
+    for row in &panel(root)?.attending {
+        if row.task == task {
+            return Some(OnItsWay { title: &row.title, state: Box::default(), waits: false });
+        }
+    }
+    None
+}
+
 fn change(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, task: u64, why: Option<&[u8]>) {
-    let Some(change) = on_its_way(root, words, task) else { return };
+    let Some(change) = in_flight_change(root, words, task) else { return };
+    let state = if change.state.is_empty() { None } else { Some(FromPart::Plain(change.state)) };
     linked_from(
         b,
         words,
@@ -434,7 +448,7 @@ fn change(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings
         look::WORK_CODE,
         change.title,
         Address::Task { task },
-        &[FromPart::Plain(change.state)],
+        state.as_slice(),
     );
     attention_line(b, why);
 }

@@ -561,6 +561,8 @@ fn random_changes(rng: &mut Rng) -> Option<w::ChangesPanel> {
         landed_more: 0,
         landed_default: rows,
         landed_default_more: u32::from(rng.chance(500)),
+        attending: List::with_capacity(0),
+        attending_more: 0,
     })
 }
 fn signed_oracle(changes: Option<&w::ChangesPanel>, party: u64) -> Option<team::Signed> {

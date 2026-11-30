@@ -210,6 +210,7 @@ impl Domain {
             if row.frozen() {
                 row.room = None;
             }
+            self.remember_change_step(&row);
             self.changes.insert(task, row).expect("change room checked");
         }
     }

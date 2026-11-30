@@ -5257,6 +5257,8 @@ fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
         more: 0,
         landed,
         landed_more: 0,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 

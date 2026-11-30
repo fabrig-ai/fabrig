@@ -66,8 +66,25 @@ pub fn home_documents_with_status(
     status: Option<&StatusFixture>,
 ) -> (d::Domain, Token) {
     let (root, accounts, _) =
-        home_documents(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+        home_documents_with_changes_watch(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
     (root, accounts)
+}
+
+#[must_use]
+#[expect(clippy::too_many_arguments, reason = "the same Home fixture, with its changes watch for repeated delivery")]
+pub fn home_documents_with_changes_watch(
+    rows: List<w::ForgeRow>,
+    configured: bool,
+    chat: bool,
+    needs: Option<NeedsFixture<'_>>,
+    chats: Option<ChatFixture>,
+    dismissed: Option<&[u32]>,
+    settings_delivered: bool,
+    status: Option<&StatusFixture>,
+) -> (d::Domain, Token, Option<Token>) {
+    let (root, accounts, traffic) =
+        home_documents(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+    (root, accounts, traffic.changes)
 }
 
 #[must_use]
@@ -375,6 +392,7 @@ pub fn settle_home(
 }
 
 struct StatusTraffic {
+    changes: Option<Token>,
     watch: Option<Token>,
     look: Option<Token>,
 }
@@ -392,22 +410,22 @@ pub fn empty_changes() -> w::ChangesPanel {
         landed_default: List::with_capacity(0),
         landed_default_more: 0,
         catching_up: None,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 
 pub fn deliver_changes(root: &mut d::Domain, watch: Token, changes: &w::ChangesPanel) -> Queue<d::Request> {
+    let bytes = wire::changes_panel(changes);
+    let digest = skein_lib::sha256::digest(&bytes);
     drive(
         root,
         d::Event::Client {
             event: jig_client::Event::Up {
                 up: jig_client::Up::FamilyDelivered {
                     watch,
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: wire::changes_panel(changes),
-                    },
-                    digest: [0; 32],
+                    record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest,
                 },
             },
         },
@@ -464,7 +482,7 @@ fn settle_home_traffic(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
 ) -> StatusTraffic {
-    let mut traffic = StatusTraffic { watch: None, look: None };
+    let mut traffic = StatusTraffic { changes: None, watch: None, look: None };
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
@@ -542,6 +560,7 @@ fn settle_home_traffic(
             jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::changes::watch(f::PROJECT, &home_limits().forge).as_ref() =>
             {
+                traffic.changes = Some(watch);
                 match status.and_then(|s| s.changes.as_ref()) {
                     Some(changes) => deliver_changes(root, watch, changes),
                     None => deliver_changes(root, watch, &empty_changes()),

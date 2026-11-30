@@ -1,54 +1,12 @@
 //! Join the row's attention from memory (temper/docs/design/client/forge/parts.md, 4).
 use super::{Core, List, Map, Memory, Queue, Set, TaskLine, Wall, d, encode, forge, tasks};
 use crate::changes_from;
+use encode::{ChangeFact, fact};
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge_change as change;
 
 #[cfg(test)]
 mod chat_tests;
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum ChangeFact {
-    Held { since: Wall, cause: change::Cause },
-    Repairing { since: Wall, why: change::Repair },
-}
-
-fn fact(row: &change::Change) -> Option<ChangeFact> {
-    match &row.state {
-        change::State::Held { hold, .. } => Some(ChangeFact::Held { since: hold.since, cause: hold.cause }),
-        change::State::Repairing { why, .. } => {
-            if let change::Repair::TemperDir { .. } = why {
-                None // The change panel calls this gating.
-            } else {
-                Some(ChangeFact::Repairing { since: row.since, why: *why })
-            }
-        }
-        change::State::Taking { .. }
-        | change::State::Producing { .. }
-        | change::State::Opening { .. }
-        | change::State::Recreating { .. }
-        | change::State::Reopening { .. }
-        | change::State::Checking { .. }
-        | change::State::Gating { .. }
-        | change::State::Ready { .. }
-        | change::State::Preparing { .. }
-        | change::State::CancellingGates { .. }
-        | change::State::Queued { .. }
-        | change::State::First { .. }
-        | change::State::Updating { .. }
-        | change::State::WaitingProducer { .. }
-        | change::State::Resolving { .. }
-        | change::State::WaitingCopy { .. }
-        | change::State::Landing { .. }
-        | change::State::Landed { .. }
-        | change::State::NoChange { .. }
-        | change::State::Ended
-        | change::State::Red { .. }
-        | change::State::Cleared { .. }
-        | change::State::Uncleared { .. }
-        | change::State::Judging { .. } => None,
-    }
-}
 
 #[derive(Clone, Copy)]
 enum Hold {
@@ -97,10 +55,7 @@ impl Joined {
         match self.held {
             Some(((since, task), Hold::Task(reason))) => return encode::held(task, since, reason),
             Some(((since, _), Hold::Forge(cause))) => {
-                return Some(w::Attention::ForgeHeld(w::AttentionForgeHeld {
-                    since: since.as_nanos(),
-                    hold: encode::panel_hold(Some(cause)).expect("a forge hold has its panel cause"),
-                }));
+                return Some(encode::forge_held(since, cause));
             }
             None => {}
         }
@@ -108,7 +63,7 @@ impl Joined {
             return Some(w::Attention::Failed(failed));
         }
         if let Some((_, why)) = self.repairing {
-            return Some(w::Attention::Repairing(w::AttentionRepairing { why: encode::reason_to_record(&why) }));
+            return Some(encode::repairing(why));
         }
         (reds != 0).then_some(w::Attention::Reds(w::AttentionReds { owed: reds }))
     }

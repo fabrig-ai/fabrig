@@ -177,7 +177,7 @@ fn live<'a>(
             })
         }
         work::Item::Change(task) => {
-            let change = work_view::on_its_way(root, words, task)?;
+            let change = work_view::in_flight_change(root, words, task)?;
             Some(Row {
                 address: Address::Task { task },
                 title: change.title,

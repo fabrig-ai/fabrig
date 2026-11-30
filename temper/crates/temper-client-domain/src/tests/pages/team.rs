@@ -1427,6 +1427,8 @@ pub(super) fn changes(rows: &[w::ChangesLanded], more: u32) -> w::ChangesPanel {
         landed_more: 0,
         landed_default: List::from_boxed(rows.into()),
         landed_default_more: more,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 

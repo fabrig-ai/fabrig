@@ -275,6 +275,8 @@ fn changes(reader: u64, alone: bool) -> w::ChangesPanel {
         landed_more: 0,
         landed_default: rows,
         landed_default_more: 0,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 

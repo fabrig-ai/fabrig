@@ -230,6 +230,83 @@ fn in_flight_orders_by_attention_then_clocks_and_task() {
     );
 }
 
+const LONE: u64 = 21;
+const OTHER_LONE: u64 = 22;
+const GOAL_CHANGE: u64 = 15;
+const CHAT_CHANGE: u64 = 12;
+
+fn attending(task: u64, since: u64, attention: w::Attention) -> w::ChangesAttending {
+    w::ChangesAttending { task, title: b"Lone change".as_slice().into(), since: wall(since).as_nanos(), attention }
+}
+
+fn settled() -> (Fixture, w::ChangesPanel) {
+    let mut fixture = Fixture::new();
+    fixture.lists();
+    let panel = fixture.panel();
+    (fixture, panel)
+}
+
+fn matching_cards(work: &work::Work, item: Item) -> List<&work::Card> {
+    let mut matching = List::with_capacity(work.in_flight.len());
+    for card in &work.in_flight {
+        if card.item == item {
+            matching.push(card).unwrap();
+        }
+    }
+    matching
+}
+
+#[test]
+fn a_lone_held_change_places_one_card_attention_first() {
+    let (mut fixture, mut panel) = settled();
+    panel.attending = list(&[attending(LONE, FIRST, forge_held(FIRST))]);
+    fixture.deliver_panel(&panel);
+    let work = placed(&fixture);
+    let mut expected = card(Item::Change(LONE), &[]);
+    expected.attention = Some(Attention::Part(forge_held(FIRST)));
+    assert_eq!(work.in_flight.get(0), Some(&expected));
+    assert_eq!(matching_cards(&work, expected.item).as_slice(), &[&expected]);
+}
+
+#[test]
+fn a_queued_attending_change_keeps_one_card_with_attention() {
+    let (mut fixture, mut panel) = settled();
+    panel.attending = list(&[attending(APPROVAL, FIRST, forge_held(FIRST))]);
+    fixture.deliver_panel(&panel);
+    let work = placed(&fixture);
+    let mut expected = card(Item::Change(APPROVAL), &[]);
+    expected.attention = Some(Attention::Part(forge_held(FIRST)));
+    assert_eq!(matching_cards(&work, expected.item).as_slice(), &[&expected]);
+}
+
+#[test]
+fn attending_changes_of_listed_goals_and_chats_add_no_card() {
+    let (mut fixture, mut panel) = settled();
+    let goal_change = panel.landed.get(0).unwrap().clone();
+    let chat_change = w::ChangesLanded {
+        task: CHAT_CHANGE,
+        goal: None,
+        chat: Some(w::ChangeFrom { task: CHAT, title: b"Chat".as_slice().into() }),
+        ..goal_change.clone()
+    };
+    panel.landed = list(&[goal_change, chat_change]);
+    panel.queues.clear(); // Only provenance, not queue placement, can group these rows.
+    panel.attending =
+        list(&[attending(GOAL_CHANGE, FIRST, forge_held(FIRST)), attending(CHAT_CHANGE, SECOND, forge_held(SECOND))]);
+    fixture.deliver_panel(&panel);
+    assert_eq!(placed(&fixture).in_flight.as_slice(), &[card(Item::Goal(HELD_GOAL), &[GOAL_CHANGE])]);
+}
+
+#[test]
+fn repairing_lone_changes_use_their_steps_as_activity() {
+    let (mut fixture, mut panel) = settled();
+    panel.attending = list(&[attending(LONE, FIRST, repairing()), attending(OTHER_LONE, SECOND, repairing())]);
+    fixture.deliver_panel(&panel);
+    let work = placed(&fixture);
+    assert_eq!(work.in_flight.get(0).unwrap().item, Item::Change(OTHER_LONE));
+    assert_eq!(work.in_flight.get(1).unwrap().item, Item::Change(LONE));
+}
+
 #[test]
 fn busy_parts_keep_each_cards_last_decoded_attention() {
     let mut fixture = Fixture::open(true);

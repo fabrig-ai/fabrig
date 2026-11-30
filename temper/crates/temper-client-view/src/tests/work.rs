@@ -286,6 +286,8 @@ impl Fixture {
             more: 0,
             landed,
             landed_more: 0,
+            attending: List::with_capacity(0),
+            attending_more: 0,
         };
         self.family(self.changes, wire::changes_panel(&panel));
     }
@@ -320,6 +322,78 @@ fn styled(tree: &Tree, style: skein_ui::Style) -> Box<[&skein_ui::Node]> {
         }
     }
     nodes.into_boxed()
+}
+
+const DRAFT_CHANGE: u64 = 23;
+const DRAFT_CHANGE_TITLE: &[u8] = b"Budget figures";
+const FORTY_MINUTES_AGO: u64 = NOW.as_nanos() - 40 * 60 * 1_000_000_000;
+
+fn lone_attending(attention: w::Attention) -> w::ChangesPanel {
+    w::ChangesPanel {
+        attending: list(&[w::ChangesAttending {
+            task: DRAFT_CHANGE,
+            title: DRAFT_CHANGE_TITLE.into(),
+            since: FORTY_MINUTES_AGO,
+            attention,
+        }]),
+        ..f::home::empty_changes()
+    }
+}
+
+fn assert_lone_work_card(page: &Fixture, reason: Option<&str>) {
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = page.tree(&words);
+        assert!(has(&tree, "Budget figures"));
+        assert_eq!(styled(&tree, look::WORK_CARD).len(), 1);
+        assert_eq!(styled(&tree, look::WORK_ATTENTION).len(), usize::from(reason.is_some()));
+        assert_eq!(styled(&tree, look::WORK_ATTENTION_LINE).len(), usize::from(reason.is_some()));
+        if let Some(reason) = reason {
+            assert!(has(&tree, reason));
+        }
+    }
+}
+
+#[test]
+fn work_marks_a_lone_held_change_then_clears_it() {
+    let mut page = Fixture::new(None, false);
+    page.populate(false);
+    let panel = lone_attending(w::Attention::ForgeHeld(w::AttentionForgeHeld {
+        since: FORTY_MINUTES_AGO,
+        hold: w::Hold::Repairs,
+    }));
+    page.family(page.changes, wire::changes_panel(&panel));
+    assert_lone_work_card(&page, Some("Held 40 min: its repairs are spent."));
+
+    let queued = w::ChangesPanel {
+        queues: list(&[w::ChangesQueue {
+            repository: b"owner/repo".as_slice().into(),
+            branch: b"main".as_slice().into(),
+            red: false,
+            changes: list(&[w::ChangesQueued {
+                task: DRAFT_CHANGE,
+                title: DRAFT_CHANGE_TITLE.into(),
+                ready_since: RECENT,
+                checks_since: None,
+                goal: None,
+                chat: None,
+                milestone: None,
+            }]),
+            way: w::Way::Queue,
+            in_flight: None,
+        }]),
+        ..f::home::empty_changes()
+    };
+    page.family(page.changes, wire::changes_panel(&queued));
+    assert_lone_work_card(&page, None);
+}
+
+#[test]
+fn work_shows_why_a_lone_change_is_repairing() {
+    let mut page = Fixture::new(None, false);
+    page.populate(false);
+    let panel = lone_attending(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }));
+    page.family(page.changes, wire::changes_panel(&panel));
+    assert_lone_work_card(&page, Some("Repairing: CI failed at its updated head."));
 }
 
 #[test]

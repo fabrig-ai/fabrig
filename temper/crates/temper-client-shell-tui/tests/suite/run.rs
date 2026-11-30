@@ -1117,6 +1117,8 @@ impl CommittedChat {
                 landed_default_more: 0,
                 landed,
                 landed_more: 0,
+                attending: skein_lib::List::with_capacity(0),
+                attending_more: 0,
             })
         } else if let w::Watch::Drafts(drafts) = &watch.watch
             && drafts.project == self.task.project

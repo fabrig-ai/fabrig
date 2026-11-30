@@ -18,6 +18,7 @@ pub struct Facts {
     pub milestones: List<Milestone>,
     pub goals: List<Goal>,
     pub changes: List<Change>,
+    pub attending: List<Attending>,
     pub chats: List<Chat>,
     pub landed: List<LandedDraft>,
     pub landed_default: List<Landing>,
@@ -110,6 +111,15 @@ pub struct Change {
     pub at: Where,
     pub belongs: Belongs,
     pub signed: Option<Box<[u8]>>,
+}
+
+/// A held or repairing change, whether or not its queue also holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Attending {
+    pub task: u64,
+    pub since: Wall,
+    pub belongs: Belongs,
+    pub attention: w::Attention,
 }
 
 /// A change's place in its queue or its landing time.
@@ -229,6 +239,7 @@ impl Default for Facts {
             milestones: List::uncapped(),
             goals: List::uncapped(),
             changes: List::uncapped(),
+            attending: List::uncapped(),
             chats: List::uncapped(),
             landed: List::uncapped(),
             landed_default: List::uncapped(),
@@ -341,6 +352,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
         }
     }
     let week_start = Wall::from_nanos(wall.as_nanos().saturating_sub(LANDED_THIS_WEEK.as_nanos()));
+    let mut queued = Set::with_capacity(changes.len());
     for change in &changes {
         match change.at {
             Where::Queued { place: _, since } => {
@@ -349,17 +361,23 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
                     Belongs::Chat(task) => chats.contains(&task),
                     Belongs::Nothing => false,
                 };
+                queued.insert(change.task).expect("one key per queued change");
                 if !held {
-                    let card = Card {
-                        item: Item::Change(change.task),
-                        changes: List::with_capacity(0),
-                        goals: List::with_capacity(0),
-                        attention: None,
-                    };
-                    insert_card(facts, &mut in_flight, ActiveCard { activity: since, task: change.task, card });
+                    change_card(facts, &mut in_flight, change.task, since);
                 }
             }
             Where::Landed { at: _, default_branch: _ } => {}
+        }
+    }
+    let mut attending = Set::with_capacity(facts.attending.len());
+    for row in &facts.attending {
+        let grouped = match row.belongs {
+            Belongs::Goal(task) => goals.contains(&task),
+            Belongs::Chat(task) => chats.contains(&task),
+            Belongs::Nothing => false,
+        };
+        if !grouped && !queued.contains(&row.task) && attending.insert(row.task).expect("one key per attending row") {
+            change_card(facts, &mut in_flight, row.task, row.since);
         }
     }
     work.goal_branches = goal_branches(&facts.changes, week_start, wall);
@@ -503,8 +521,18 @@ fn newer(left: Wall, left_task: u64, right: Wall, right_task: u64) -> bool {
     left > right || (left == right && left_task < right_task)
 }
 
+fn change_card(facts: &Facts, cards: &mut List<ActiveCard>, task: u64, since: Wall) {
+    let card = Card {
+        item: Item::Change(task),
+        changes: List::with_capacity(0),
+        goals: List::with_capacity(0),
+        attention: None,
+    };
+    insert_card(facts, cards, ActiveCard { activity: since, task, card });
+}
+
 fn insert_card(facts: &Facts, cards: &mut List<ActiveCard>, mut card: ActiveCard) {
-    card.card.attention = attention::join(&card.card, &facts.part_attention, &facts.needs);
+    card.card.attention = attention::join(&card.card, facts);
     for next in cards.iter_mut() {
         if card_before(facts, &card, next) {
             core::mem::swap(next, &mut card);
@@ -790,6 +818,17 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                     })
                     .expect("one fact per change row");
             }
+        }
+        for row in &panel.attending {
+            facts
+                .attending
+                .push(Attending {
+                    task: row.task,
+                    since: Wall::from_nanos(row.since),
+                    belongs: belongs(root, row.task),
+                    attention: row.attention.clone(),
+                })
+                .expect("one fact per attending change");
         }
         for row in &panel.landed {
             facts

@@ -2369,6 +2369,14 @@ const STAND: &[u8] = b"Where things stand";
 const AFTERNOON: u64 = STATUS_NOW + (15 * 60 + 3) * STATUS_MINUTE;
 
 fn stand_home(goals: ChatFixture, changes: w::ChangesPanel, status: Option<w::ProjectStatus>) -> d::Domain {
+    stand_home_with_changes_watch(goals, changes, status).0
+}
+
+fn stand_home_with_changes_watch(
+    goals: ChatFixture,
+    changes: w::ChangesPanel,
+    status: Option<w::ProjectStatus>,
+) -> (d::Domain, Token) {
     let fixture = StatusFixture {
         document: status,
         changes: Some(changes),
@@ -2383,7 +2391,7 @@ fn stand_home(goals: ChatFixture, changes: w::ChangesPanel, status: Option<w::Pr
     chat.chip.task = 70;
     chat.chip.title = f::task::document_words(b"The comment is stale");
     chat.last_activity = skein_lib::Wall::from_nanos(AFTERNOON);
-    home_documents_with_status(
+    let (root, _, changes) = f::home::home_documents_with_changes_watch(
         forge_rows(true),
         true,
         true,
@@ -2396,8 +2404,8 @@ fn stand_home(goals: ChatFixture, changes: w::ChangesPanel, status: Option<w::Pr
         Some(&[]),
         true,
         Some(&fixture),
-    )
-    .0
+    );
+    (root, changes.expect("Where things stand watches changes"))
 }
 
 fn stand_view(root: &d::Domain, browser: bool) -> crate::View {
@@ -2501,6 +2509,51 @@ fn queued_panel(changes: List<w::ChangesQueued>) -> w::ChangesPanel {
             changes,
         }])),
         ..f::home::empty_changes()
+    }
+}
+
+#[test]
+fn home_marks_a_lone_held_change_then_clears_it() {
+    const TASK: u64 = 71;
+    const UNRELATED_GOAL: u64 = 81;
+    const TITLE: &[u8] = b"Budget figures";
+    const HELD_AT: u64 = AFTERNOON + STATUS_MINUTE - 40 * STATUS_MINUTE;
+    const REASON: &str = "Held 40 min: its repairs are spent.";
+    let panel = w::ChangesPanel {
+        attending: List::from_boxed(Box::new([w::ChangesAttending {
+            task: TASK,
+            title: TITLE.into(),
+            since: HELD_AT,
+            attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: HELD_AT, hold: w::Hold::Repairs }),
+        }])),
+        ..f::home::empty_changes()
+    };
+    // A project with a goal gets Where things stand; this change does not belong to that goal.
+    let mut goals = chat_fixture(0, 0, false, false);
+    goals.live.rows = List::from_boxed(Box::new([goal_line(UNRELATED_GOAL, b"Store shape")]));
+    let (mut root, watch) = stand_home_with_changes_watch(goals, panel, Some(status_parts()));
+    for browser in [false, true] {
+        let mut view = stand_view(&root, browser);
+        stand_link(&mut view, b"! Budget figures", Address::Task { task: TASK });
+        let region = main_find(view.tree(), Role::Region, STAND);
+        assert!(skein_lib::bytes::find(&f::nodes_text(subtree(view.tree(), region)), REASON.as_bytes()).is_some());
+    }
+
+    let queued = queued_panel(List::from_boxed(Box::new([w::ChangesQueued {
+        task: TASK,
+        title: TITLE.into(),
+        ready_since: AFTERNOON,
+        checks_since: None,
+        goal: None,
+        chat: None,
+        milestone: None,
+    }])));
+    f::home::deliver_changes(&mut root, watch, &queued);
+    for browser in [false, true] {
+        let mut view = stand_view(&root, browser);
+        stand_link(&mut view, "▸ Budget figures · checking".as_bytes(), Address::Task { task: TASK });
+        let region = main_find(view.tree(), Role::Region, STAND);
+        absent(&f::nodes_text(subtree(view.tree(), region)), REASON);
     }
 }
 

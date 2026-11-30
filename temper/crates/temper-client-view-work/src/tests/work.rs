@@ -290,6 +290,8 @@ impl Fixture {
             more: 0,
             landed,
             landed_more: 0,
+            attending: List::with_capacity(0),
+            attending_more: 0,
         };
         self.up(Up::FamilyDelivered {
             watch: self.changes,
@@ -452,6 +454,8 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
         landed_more: 0,
         landed_default: list(&[landing]),
         landed_default_more: 0,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     };
     page.up(Up::FamilyDelivered {
         watch: page.changes,
@@ -992,6 +996,8 @@ fn send_panel(page: &mut Fixture, queued: &[w::ChangesQueued], landed: &[w::Chan
         }]),
         landed: list(landed),
         landed_default: list(landed),
+        attending: List::with_capacity(0),
+        attending_more: 0,
     };
     page.up(Up::FamilyDelivered {
         watch: page.changes,

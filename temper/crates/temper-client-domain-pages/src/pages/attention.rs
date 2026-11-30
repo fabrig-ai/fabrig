@@ -2,7 +2,7 @@
 
 use super::{
     Root,
-    work::{Card, Item},
+    work::{Card, Facts, Item},
 };
 use jig_client::contract as c;
 use skein_lib::{List, Map, Wall};
@@ -59,11 +59,11 @@ fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
     }
 }
 
-pub(super) fn join(card: &Card, parts: &List<(u64, w::Attention)>, needs: &List<Need>) -> Option<Attention> {
+pub(super) fn join(card: &Card, facts: &Facts) -> Option<Attention> {
     let (task, part) = match card.item {
-        Item::Milestone(task) | Item::Goal(task) | Item::Chat(task) => (task, part(parts, task)),
-        // The changes watch holds no task row (and hence no part).
-        Item::Change(task) => (task, None),
+        Item::Milestone(task) | Item::Goal(task) | Item::Chat(task) => (task, part(&facts.part_attention, task)),
+        // A lone change's fact comes from the changes watch rather than a task part.
+        Item::Change(task) => (task, change_part(facts, task)),
         Item::Draft(_) | Item::Landed(_) => return None,
     };
     if let Some(part) = part
@@ -72,7 +72,7 @@ pub(super) fn join(card: &Card, parts: &List<(u64, w::Attention)>, needs: &List<
         return Some(Attention::Part(part.clone()));
     }
     let mut waits: Option<Waits> = None;
-    for need in needs {
+    for need in &facts.needs {
         if names(need, task, card) {
             let count = waits.get_or_insert(Waits { needs: 0, questions: true, since: need.at });
             count.needs = count.needs.checked_add(1).expect("held needs fit");
@@ -93,6 +93,15 @@ fn part(parts: &List<(u64, w::Attention)>, task: u64) -> Option<&w::Attention> {
     for (number, part) in parts {
         if *number == task {
             return Some(part);
+        }
+    }
+    None
+}
+
+fn change_part(facts: &Facts, task: u64) -> Option<&w::Attention> {
+    for row in &facts.attending {
+        if row.task == task {
+            return Some(&row.attention);
         }
     }
     None
