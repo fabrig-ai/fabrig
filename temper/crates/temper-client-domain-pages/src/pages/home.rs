@@ -17,12 +17,20 @@ pub struct Home {
     project: u32,
     status: Option<Handle>,
     document: Option<Box<w::ProjectStatus>>,
+    sitting: Option<Sitting>,
     pub(super) look: Look,
     pub add: Option<AddSheet>,
     skip: Option<Key>,
     skipped: bool,
     skip_refused: bool,
     copies: List<Key>,
+}
+/// The first status delivery's sitting, held for the Home entry.
+#[derive(Debug)]
+struct Sitting {
+    previous: Option<u64>,
+    seen: u64,
+    seen_main: u64,
 }
 #[derive(Debug)]
 pub(super) enum Look {
@@ -38,6 +46,7 @@ impl Home {
             project,
             status: None,
             document: None,
+            sitting: None,
             look: Look::NotSent,
             skip: None,
             skipped: false,
@@ -125,6 +134,13 @@ impl Home {
                     },
                     None => None,
                 };
+                if let Some(document) = &self.document {
+                    self.sitting.get_or_insert(Sitting {
+                        previous: document.previous,
+                        seen: document.seen,
+                        seen_main: document.seen_main,
+                    });
+                }
                 true
             }
             Told::Ended { handle, .. } if Some(*handle) == self.status => {
@@ -168,7 +184,16 @@ impl Home {
             Look::NotSent | Look::Answered => false,
         }
     }
-    pub(super) fn shown_status(&self) -> Status {
+    fn shown_status(&self) -> Status {
+        let (Some(document), Some(sitting)) = (&self.document, &self.sitting) else { return Status::Unknown };
+        let mut shown = document.clone();
+        shown.previous = sitting.previous;
+        shown.seen = sitting.seen;
+        shown.seen_main = sitting.seen_main;
+        Status::Shown(shown)
+    }
+    /// Home on All projects counts the current document once the look is answered.
+    pub(super) fn shown_after_look(&self) -> Status {
         match self.look {
             Look::Answered => match &self.document {
                 Some(document) => Status::Shown(document.clone()),
@@ -359,7 +384,7 @@ pub struct Facts {
     pub decided: Option<super::decided::Shown>,
     pub spell: Option<Spell>,
 }
-/// Status stays unknown until this entry's look is answered and its document delivered.
+/// The status document the page can draw, if any.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Status {
     Unknown,
@@ -551,13 +576,21 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         }
         Some(_) | None => Needs::Unknown,
     };
-    let status = match home {
-        Some(home) => home.shown_status(),
-        None => Status::Unknown,
+    let mut facts = Facts {
+        configured,
+        repository,
+        needs,
+        delivered,
+        skip,
+        skip_refused,
+        status: Status::Unknown,
+        decided: None,
+        spell: None,
     };
-    let mut facts =
-        Facts { configured, repository, needs, delivered, skip, skip_refused, status, decided: None, spell: None };
-    if !facts.to_begin() && home.is_some() {
+    if !facts.to_begin()
+        && let Some(home) = home
+    {
+        facts.status = home.shown_status();
         facts.decided = root.pages().decided(Some(project), wall);
         if let Some(row) = root.forge().away(project) {
             let end = row.ended(wall);
@@ -566,12 +599,9 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
                 None => true,
             };
             if recent {
-                let landed = match home {
-                    Some(home) => match &home.document {
-                        Some(status) => Some(status.main.saturating_sub(row.main)),
-                        None => None,
-                    },
-                    None => None,
+                let landed = match &facts.status {
+                    Status::Shown(status) => Some(status.main.saturating_sub(row.main)),
+                    Status::Unknown => None,
                 };
                 facts.spell = Some(Spell { since: row.since, end, landed });
             }
@@ -840,12 +870,12 @@ pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Tell { .. }
         | crate::Address::Adopt { .. } => return,
     };
-    let facts = facts(&*root, project, env.wall);
     let Some(home) = root.pages().home.as_ref() else { return };
     match home.look {
         Look::NotSent => {}
         Look::Out(_) | Look::Answered => return,
     }
+    let facts = facts(&*root, project, env.wall);
     if !facts.delivered || !root.forge().settled() || facts.to_begin() {
         return;
     }

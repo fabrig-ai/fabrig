@@ -53,11 +53,7 @@ pub struct StatusFixture {
     pub away: Option<AwayFixture>,
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    clippy::too_many_lines,
-    reason = "one fixture delivers Home documents and their public replies together"
-)]
+#[expect(clippy::too_many_arguments, reason = "one fixture delivers Home documents and their public replies together")]
 #[must_use]
 pub fn home_documents_with_status(
     rows: List<w::ForgeRow>,
@@ -69,6 +65,41 @@ pub fn home_documents_with_status(
     settings_delivered: bool,
     status: Option<&StatusFixture>,
 ) -> (d::Domain, Token) {
+    let (root, accounts, _) =
+        home_documents(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+    (root, accounts)
+}
+
+#[must_use]
+pub fn home_status_entry() -> (d::Domain, Token, Token) {
+    let (root, _, traffic) = home_documents(
+        forge_rows(true),
+        true,
+        true,
+        Some(NeedsFixture { objects: &[], cut: false, read: true, decided: true }),
+        None,
+        Some(&[]),
+        true,
+        None,
+    );
+    (root, traffic.watch.expect("Home opens status"), traffic.look.expect("Home sends the look"))
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    reason = "one fixture delivers Home documents and their public replies together"
+)]
+fn home_documents(
+    rows: List<w::ForgeRow>,
+    configured: bool,
+    chat: bool,
+    needs: Option<NeedsFixture<'_>>,
+    chats: Option<ChatFixture>,
+    dismissed: Option<&[u32]>,
+    settings_delivered: bool,
+    status: Option<&StatusFixture>,
+) -> (d::Domain, Token, StatusTraffic) {
     let (mut root, me_watch, accounts, settings, needs_watch, away_watch) =
         f::home_root(&home_limits(), rows, dismissed, status.is_some_and(|fixture| fixture.shown));
     if let Some(spell) = status.and_then(|s| s.away.as_ref()).and_then(|a| a.spell.clone()) {
@@ -237,8 +268,8 @@ pub fn home_documents_with_status(
     while let Some(request) = refreshed.pop() {
         out.push(request);
     }
-    settle_home(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status);
-    (root, accounts)
+    let traffic = settle_home_traffic(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status);
+    (root, accounts, traffic)
 }
 
 pub fn read_done(root: &mut d::Domain, read: Token, value: c::ReadValue) -> Queue<d::Request> {
@@ -317,10 +348,6 @@ pub fn home_need_page(object: c::ObjectKey) -> c::ReadValue {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "test fixtures and assertions inspect semantic nodes and public event deliveries"
-)]
 pub fn settle_home(
     root: &mut d::Domain,
     out: &mut Queue<d::Request>,
@@ -328,6 +355,65 @@ pub fn settle_home(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
 ) {
+    settle_home_traffic(root, out, needs, chats, status);
+}
+
+struct StatusTraffic {
+    watch: Option<Token>,
+    look: Option<Token>,
+}
+
+pub fn deliver_status(root: &mut d::Domain, watch: Token, status: &w::ProjectStatus) -> Queue<d::Request> {
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::project_status(status),
+                    },
+                    digest: [0; 32],
+                },
+            },
+        },
+    )
+}
+
+pub fn answer_status_look(root: &mut d::Domain, attempt: Token) -> Queue<d::Request> {
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    why: None,
+                    answer: Some(jig_client::Answered::Family(jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::answer(&w::Answer { outcome: w::Outcome::Looked }),
+                    })),
+                },
+            },
+        },
+    )
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "test fixtures and assertions inspect semantic nodes and public event deliveries"
+)]
+fn settle_home_traffic(
+    root: &mut d::Domain,
+    out: &mut Queue<d::Request>,
+    needs: Option<&NeedsFixture<'_>>,
+    chats: Option<&ChatFixture>,
+    status: Option<&StatusFixture>,
+) -> StatusTraffic {
+    let mut traffic = StatusTraffic { watch: None, look: None };
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
@@ -396,48 +482,20 @@ pub fn settle_home(
             }
 
             jig_client::Down::Open { watch, subject, .. }
-                if Some(&subject) == d::forge::status::watch(f::PROJECT, &home_limits().forge).as_ref()
-                    && status.is_some() =>
+                if Some(&subject) == d::forge::status::watch(f::PROJECT, &home_limits().forge).as_ref() =>
             {
-                let status = status.unwrap();
-                drive(
-                    root,
-                    d::Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: wire::FORGE,
-                                    version: wire::CLIENT_VERSION,
-                                    bytes: wire::project_status(&status.document),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                )
+                traffic.watch = Some(watch);
+                let Some(status) = status else { continue };
+                deliver_status(root, watch, &status.document)
             }
             jig_client::Down::Send { attempt, request, .. }
-                if Some(&request) == d::forge::status::ask(f::PROJECT, &home_limits().forge).as_ref()
-                    && status.is_some_and(|status| status.answered) =>
+                if Some(&request) == d::forge::status::ask(f::PROJECT, &home_limits().forge).as_ref() =>
             {
-                drive(
-                    root,
-                    d::Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::Answer {
-                                attempt,
-                                envelope: skein_lib::RequestEnvelope::Final,
-                                why: None,
-                                answer: Some(jig_client::Answered::Family(jig_client::Family {
-                                    family: wire::FORGE,
-                                    version: wire::CLIENT_VERSION,
-                                    bytes: wire::answer(&w::Answer { outcome: w::Outcome::Looked }),
-                                })),
-                            },
-                        },
-                    },
-                )
+                traffic.look = Some(attempt);
+                if !status.is_some_and(|status| status.answered) {
+                    continue;
+                }
+                answer_status_look(root, attempt)
             }
             jig_client::Down::Open {
                 watch,
@@ -652,6 +710,7 @@ pub fn settle_home(
             out.push(request);
         }
     }
+    traffic
 }
 
 #[must_use]

@@ -356,11 +356,11 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
                     && project == row.project
                     && let Some(home) = &root.pages().home
                 {
-                    status = home.shown_status();
+                    status = home.shown_after_look();
                 }
                 for (project, home) in &reads.homes {
                     if *project == row.project {
-                        status = home.shown_status();
+                        status = home.shown_after_look();
                         break;
                     }
                 }

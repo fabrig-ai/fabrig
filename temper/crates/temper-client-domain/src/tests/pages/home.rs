@@ -1252,11 +1252,15 @@ fn no_look_goes_while_to_begin_shows() {
 fn a_skip_sends_the_look() {
     let mut f = fixture();
     ready(&mut f);
+    let document = crate::tests::fixtures::status::document(3, 1, None);
+    assert_eq!(look_sends(&status_document(&mut f, &document)), 0);
     let (skip_key, out) = skip(&mut f);
     assert_eq!(look_sends(&out), 1);
     assert_eq!(look_key(&f).number, skip_key.number + 1);
     assert_eq!(look_key(&f).asker, crate::owner::Owner::Pages.asker());
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
+    let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+    assert!(!facts.to_begin());
+    assert_eq!(facts.status, home::Status::Shown(Box::new(document)));
     skip_answer(&mut f, skip_key, family_answer(w::Outcome::Dismissed));
     assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Change)), 0);
 }
@@ -1280,6 +1284,9 @@ fn a_second_entry_looks_again() {
     let mut f = enter_skipped();
     let first = look_key(&f);
     assert!(f.root.client().pending(first).is_some());
+    let document = crate::tests::fixtures::status::document(3, 1, None);
+    status_document(&mut f, &document);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).landed_since(), 2);
     event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     let out = looked(&mut f, first, family_answer(w::Outcome::Looked));
     assert_eq!(look_sends(&out), 0, "an answer after leaving sends nothing");
@@ -1289,6 +1296,8 @@ fn a_second_entry_looks_again() {
     let out = go(&mut f.root, f::PROJECT);
     assert!(opened(&out, &Watchable::Jig(c::Subject::Settings)).is_none(), "settings stays with the session");
     assert_eq!(look_sends(&out), 0, "the new facts must settle");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
+    let watch = opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
@@ -1313,6 +1322,13 @@ fn a_second_entry_looks_again() {
     assert_eq!(look_sends(&out), 1, "facts={:?}; output={out:?}", home::facts(&f.root, f::PROJECT, Wall::EPOCH));
     assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Default)), 0);
     assert_ne!(look_key(&f), first);
+    assert_eq!(look_sends(&status_document(&mut f, &document)), 0, "a delivery to the old watch changes nothing");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
+    f.status = watch;
+    let mut next = crate::tests::fixtures::status::document(4, 3, None);
+    next.previous = Some(150);
+    status_document(&mut f, &next);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(next)));
 }
 #[test]
 fn a_refused_watch_leaves_status_unknown() {
@@ -1339,34 +1355,43 @@ fn a_refused_watch_leaves_status_unknown() {
     }
 }
 #[test]
-fn status_waits_for_the_looks_answer() {
+fn status_draws_from_the_first_sitting_in_either_answer_order() {
     for document_first in [true, false] {
         let mut f = enter_skipped();
         let key = look_key(&f);
-        let document = crate::tests::fixtures::status::document(3, 1, Some(3));
-        if document_first {
-            status_document(&mut f, &document);
-        }
+        let mut first = crate::tests::fixtures::status::document(3, 2, None);
+        first.seen_main = 1;
+        let expected = home::Status::Shown(Box::new(first.clone()));
         assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
-        looked(&mut f, jig_client::Key { number: key.number + 1, ..key }, family_answer(w::Outcome::Looked));
-        assert_eq!(
-            home::facts(&f.root, f::PROJECT, Wall::EPOCH).status,
-            home::Status::Unknown,
-            "only the look's answer"
-        );
+        if document_first {
+            status_document(&mut f, &first);
+            assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, expected);
+        }
         looked(&mut f, key, family_answer(w::Outcome::Looked));
         if !document_first {
-            assert_eq!(
-                home::facts(&f.root, f::PROJECT, Wall::EPOCH).status,
-                home::Status::Unknown,
-                "the document must arrive too"
-            );
-            status_document(&mut f, &document);
+            assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
+            status_document(&mut f, &first);
         }
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(document)));
-        let next = crate::tests::fixtures::status::document(4, 1, Some(4));
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, expected);
+
+        let mut next = first.clone();
+        next.previous = Some(150);
+        next.seen = 3;
+        next.seen_main = 3;
         status_document(&mut f, &next);
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(next)));
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, expected);
+
+        next.main = 4;
+        next.last_main = Some(200);
+        next.queued = 1;
+        status_document(&mut f, &next);
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!(facts.landed_since(), 3);
+        assert_eq!(facts.last_landed(), Some(Wall::from_nanos(200)));
+        first.main = 4;
+        first.last_main = Some(200);
+        first.queued = 1;
+        assert_eq!(facts.status, home::Status::Shown(Box::new(first)));
         assert_eq!(home::facts(&f.root, OTHER_PROJECT, Wall::EPOCH).status, home::Status::Unknown);
     }
 }
@@ -1379,8 +1404,10 @@ fn a_refused_look_still_shows_the_document() {
         let key = look_key(&f);
         let document = crate::tests::fixtures::status::document(3, 1, None);
         status_document(&mut f, &document);
+        let before = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!(before.status, home::Status::Shown(Box::new(document)));
         assert_eq!(look_sends(&looked(&mut f, key, answer)), 0);
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(document)));
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH), before);
     }
 }
 #[test]

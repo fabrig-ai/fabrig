@@ -1802,19 +1802,77 @@ fn the_headline_counts_what_landed() {
     }
 }
 #[test]
-fn the_headline_is_as_now_until_status_is_shown() {
-    for root in
-        [Box::new(everyday(false, &[], false, true)), Box::new(status_home(status_parts(), false, false, false))]
-    {
-        for browser in [false, true] {
-            let view = status_view(&root, browser);
-            main_find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.");
-            let text = f::main_text(view.tree());
-            absent(&text, "you last looked");
-            absent(&text, "Landing:");
-        }
+fn the_headline_counts_needs_without_a_status_document() {
+    needs_alone(&everyday(false, &[], false, true));
+}
+
+fn needs_alone(root: &d::Domain) {
+    for browser in [false, true] {
+        let view = status_view(root, browser);
+        main_find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.");
+        let text = f::main_text(view.tree());
+        absent(&text, "you last looked");
+        absent(&text, "Landing:");
+        no_brief_prose(&view);
     }
 }
+#[test]
+fn home_draws_the_first_sitting_before_or_after_the_look_answers() {
+    use f::home::{answer_status_look, deliver_status, home_status_entry};
+    let (mut root, watch, attempt) = home_status_entry();
+    needs_alone(&root);
+    let mut status = status_parts();
+    deliver_status(&mut root, watch, &status);
+    let first = home_drawings(&root);
+    for text in &first {
+        contains(text, "you last looked 9 hours ago");
+        contains(text, "Two pieces of work landed since you last looked. Nothing needs you.");
+        contains(text, "Landing: 3 queued");
+    }
+
+    let (mut answered, second_watch, second_attempt) = home_status_entry();
+    answer_status_look(&mut answered, second_attempt);
+    needs_alone(&answered);
+    deliver_status(&mut answered, second_watch, &status);
+    same_home_drawings(&answered, &first, "answer before the delivery");
+
+    answer_status_look(&mut root, attempt);
+    same_home_drawings(&root, &first, "answer after the delivery");
+    status.previous = Some(STATUS_NOW);
+    status.seen = status.landed;
+    status.seen_main = status.main;
+    deliver_status(&mut root, watch, &status);
+    same_home_drawings(&root, &first, "only the sitting in the document moved");
+
+    status.main += 1;
+    status.queued = 2;
+    status.last_main = Some(STATUS_NOW - STATUS_MINUTE);
+    deliver_status(&mut root, watch, &status);
+    for text in home_drawings(&root) {
+        contains(&text, "Three pieces of work landed since you last looked. Nothing needs you.");
+        contains(&text, "Landing: 2 queued · last landed 1 min ago");
+    }
+
+    // A brief with no main count can only be new by the first sitting's time.
+    status.brief = brief_parts(0, BRIEF_LEDE, STATUS_NOW - STATUS_MINUTE).brief;
+    deliver_status(&mut root, watch, &status);
+    for text in home_drawings(&root) {
+        contains(&text, BRIEF_SENTENCE);
+        contains(&text, BRIEF_LEDE);
+        contains(&text, "Written by the status agent at Sun 23:59");
+    }
+    for (mut root, watch, end) in [
+        (Box::new(root), watch, c::WatchEnd::SubjectEnded),
+        (Box::new(answered), second_watch, c::WatchEnd::NotAllowed),
+    ] {
+        drive(
+            &mut root,
+            d::Event::Client { event: jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end } } },
+        );
+        needs_alone(&root);
+    }
+}
+
 #[test]
 fn the_foot_says_what_is_queued() {
     for (queued, last, red, branch, expected) in [
@@ -2856,10 +2914,10 @@ fn no_brief_prose(view: &crate::View) {
 }
 
 #[test]
-fn a_brief_above_seen_says_its_words() {
+fn a_brief_above_seen_says_its_words_before_the_look_answers() {
     let mut parts = brief_parts(2, BRIEF_LEDE, STATUS_NOW);
     parts.unpaid = true;
-    let root = status_home(parts, true, false, false);
+    let root = status_home(parts, false, false, false);
     for browser in [false, true] {
         let view = status_view(&root, browser);
         absent(&f::main_text(view.tree()), "No brief: no account pays for your work here.");
@@ -2913,10 +2971,10 @@ fn an_old_brief_with_new_landings_uses_the_computed_words() {
 }
 
 #[test]
-fn unpaid_without_a_new_brief_links_accounts_in_the_lede() {
+fn unpaid_without_a_new_brief_links_accounts_before_the_look_answers() {
     for mut parts in [status_parts(), brief_parts(1, BRIEF_LEDE, STATUS_NOW - 10 * 60 * STATUS_MINUTE)] {
         parts.unpaid = true;
-        let root = status_home(parts, true, false, false);
+        let root = status_home(parts, false, false, false);
         for browser in [false, true] {
             let mut view = status_view(&root, browser);
             main_find(
@@ -2946,13 +3004,9 @@ fn unpaid_without_a_new_brief_links_accounts_in_the_lede() {
 
 #[test]
 fn no_brief_no_lede_no_byline() {
-    for root in [
-        Box::new(status_home(status_parts(), true, false, false)),
-        Box::new(status_home(brief_parts(2, BRIEF_LEDE, STATUS_NOW), false, false, false)),
-    ] {
-        for browser in [false, true] {
-            no_brief_prose(&status_view(&root, browser));
-        }
+    let root = status_home(status_parts(), true, false, false);
+    for browser in [false, true] {
+        no_brief_prose(&status_view(&root, browser));
     }
 }
 
