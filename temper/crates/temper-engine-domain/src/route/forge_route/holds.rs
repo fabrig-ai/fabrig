@@ -141,14 +141,10 @@ pub(super) fn recovery(domain: &Domain, task: u64, words: &mut List<u8>) {
 pub(crate) fn refused_step(
     domain: &mut Domain,
     env: &Env<Limits>,
-    task: u64,
-    step: u64,
+    (task, step, code): (u64, u64, u32),
     findings_: &[authority::Finding],
 ) {
-    let Some((connector, code @ (2 | 3), current)) = domain.forge.offered_step(task) else { return };
-    if current != step || connector != domain.config.forge_connector {
-        return;
-    }
+    let connector = domain.config.forge_connector;
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, if code == 3 { b"Landing prepare delegate refused" } else { b"Delegate refused" });
     findings(&mut words, findings_);
@@ -353,15 +349,10 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
 pub(in crate::route) fn hold_changed_charter(
     domain: &mut Domain,
     task: u64,
-    step: u64,
     delegation: Option<temper_engine_domain_forge_change::Delegate>,
     refusal: &Why,
 ) -> bool {
     use temper_engine_domain_forge_change::{Delegate, GateKind};
-    let Some((owner, 2, current)) = domain.forge.offered_step(task) else { return false };
-    if owner != domain.config.forge_connector || current != step {
-        return false;
-    }
     let Some(row) = domain.forge.change(task) else { return false };
     let (role, charter, choice): (&[u8], u32, _) = match delegation {
         Some(Delegate::Gate { number, .. }) => {

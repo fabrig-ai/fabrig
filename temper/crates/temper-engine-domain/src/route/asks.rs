@@ -655,16 +655,25 @@ fn step_refused(
     {
         return;
     }
+    // The outcome retired this offer; use the fence captured before taking it.
+    let code = match offer {
+        Some((owner, code, current)) if owner == connector && current == step => Some(code),
+        Some(_) | None => None,
+    };
     let held = connector == domain.config.forge_connector
-        && forge_route::hold_changed_charter(domain, task, step, delegation, &why);
+        && code == Some(2)
+        && forge_route::hold_changed_charter(domain, task, delegation, &why);
     if let Why::Denied { findings, .. } = &why {
         if connector == domain.config.forge_connector
             && let Some(kind) = delegation
         {
             domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
         }
-        if !held {
-            forge_route::refused_step(domain, env, task, step, findings);
+        if !held
+            && connector == domain.config.forge_connector
+            && let Some(code @ (2 | 3)) = code
+        {
+            forge_route::refused_step(domain, env, (task, step, code), findings);
         }
     }
     if let Why::Problem(problem) = why {
@@ -679,9 +688,7 @@ fn step_refused(
         if !held
             && connector == domain.config.forge_connector
             && forge_route::waiting_effect_problem(domain, task).as_ref() == Some(&problem)
-            && let Some((owner, code @ 2, current)) = offer
-            && owner == connector
-            && current == step
+            && let Some(code @ 2) = code
         {
             let decision =
                 forge_route::append_change_replies(domain, env, task, core::ProcedureStep::new(core::StepEnd::Wait));

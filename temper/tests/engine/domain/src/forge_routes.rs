@@ -1908,6 +1908,7 @@ impl World {
         if let Some(command) = timing.merge_command {
             crate::oracle::config::landing(&mut config, 1).merge_job = Some(command.into());
         }
+        crate::oracle::config::size_landing_stock(&mut config.kinds_stock);
         let deployment = stock.and_then(|(_, _, deployment)| deployment);
         let store_limits = Self::store_limits(&limits, timing, stock.is_some(), deployment);
         let store = if stock.is_some() {

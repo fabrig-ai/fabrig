@@ -333,6 +333,10 @@ fn a_prepared_goals_queue_update_merges_into_the_source_and_prepares_again() {
         (Some(translate::commit(final_head)), Some(translate::commit(merged)))
     );
     assert_eq!(world.merges, 1);
+    // The race above consumes a fresh read without a hint. Now deliver the
+    // external push's hook so the live watch has caught up before comparing starts.
+    super::goal_branch::hint_goal_branch(&mut world, b"main");
+    world.until(Until::Ready);
     world.close();
 }
 

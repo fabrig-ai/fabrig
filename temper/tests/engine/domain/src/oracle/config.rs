@@ -13,19 +13,11 @@ pub fn copy_defaults(defaults: &core::settings::Defaults) -> core::settings::Def
 pub fn copy(config: &engine::Config) -> engine::Config {
     let c = &config.core;
     let s = &c.settings;
+    let mut kinds_stock = config.kinds_stock.clone();
+    size_landing_stock(&mut kinds_stock);
     engine::Config {
         host_part: config.host_part,
-        kinds_stock: config
-            .kinds_stock
-            .iter()
-            .map(|v| {
-                let mut v = v.clone();
-                if v.kind == 4 || v.kind == 5 {
-                    v.value.size = temper_engine_smith::kinds::size(&v.value.value);
-                }
-                v
-            })
-            .collect(),
+        kinds_stock,
         ways_stock: config.ways_stock.clone(),
         period_span: config.period_span,
         core: core::Config {
@@ -92,6 +84,15 @@ pub fn set_landing(config: &mut engine::Config, project: u32, landing: temper_la
     }
     config.kinds_stock = stock.into_boxed_slice();
 }
+/// Size the editable fixture defaults from their final values before opening a root.
+pub fn size_landing_stock(stock: &mut [temper_engine_domain_forge::settings::Stock]) {
+    for item in stock {
+        if item.kind == 4 || item.kind == 5 {
+            item.value.size = temper_engine_smith::kinds::size(&item.value.value);
+        }
+    }
+}
+
 pub fn landing(config: &mut engine::Config, project: u32) -> &mut temper_engine_domain_forge::settings::ProjectLanding {
     use temper_engine_domain_forge::settings as s;
     let index = config.kinds_stock.iter().position(|v| v.kind == 4 && v.scope == project);

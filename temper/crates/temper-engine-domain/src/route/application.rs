@@ -220,9 +220,8 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 
 fn sole_owner(domain: &mut Domain, person: Option<u64>) {
     domain.sole_owner = person;
-    if domain.opened {
-        domain.work.push(Work::Forge(forge::Event::Owner { party: person }));
-    }
+    // The engine tells the owner at open, after the forge's restore links.
+    domain.work.push(Work::Forge(forge::Event::Owner { party: person }));
 }
 
 fn funding_period(domain: &mut Domain, env: &Env<Limits>, project: u32, period: FundingPeriod) {

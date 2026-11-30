@@ -222,8 +222,7 @@ pub(super) fn restore_links(domain: &mut Domain, env: &Env<Limits>, decision: &m
             domain.forge.bind_goal_base(name, base);
         }
     }
-    let linked =
-        domain.forge.restore_finished(&forge_env, &live, domain.sole_owner, convert_branch_writes, &mut output);
+    let linked = domain.forge.restore_finished(&forge_env, &live, convert_branch_writes, &mut output);
     outputs(domain, env, decision, &mut output);
     if let Err(failure) = linked {
         let phase = Some(jig_domain_core::start::Phase::RestoreConnector { connector: domain.config.forge_connector });
@@ -3099,7 +3098,7 @@ fn change_batch_with(
         let mut member = if let Some(run) = work {
             work_change::member(domain, env, run, &member_context, change, spend, &mut ignored)?
         } else {
-            change_member(domain, env, task, &member_context, change, batch.as_slice(), spend)?
+            change_member(domain, env, (task, &member_context), change, batch.as_slice(), spend, &mut ignored)?
         };
         member.dependencies = dependencies;
         batch.push(member).expect("bounded change batch");
@@ -3266,11 +3265,11 @@ fn change_dependencies(
 fn change_member(
     domain: &Domain,
     env: &Env<Limits>,
-    task: u64,
-    context: &tasks::DelegationContext,
+    (task, context): (u64, &tasks::DelegationContext),
     change: &crate::ChangeCall,
     earlier: &[super::Delegate],
     spend: u64,
+    ignored: &mut List<Box<[u8]>>,
 ) -> Result<super::Delegate, ChangeRefused> {
     let repository = match change_repository(domain, context.project, change.repository.as_deref()) {
         Ok(repository) => repository,
@@ -3287,15 +3286,23 @@ fn change_member(
     let base = change_destination(domain, env, task, &repository, change)?;
     change_repairs(domain, env, change, &repository, &base)?;
     let origin = ChangeOrigin::plain(context.authority.clone(), context.tasks_left);
+    let mut change = change.clone();
+    let charters = domain.forge.charters();
+    work_change::model_hints(
+        domain,
+        (change.producer.unwrap_or(charters.change), charters.review),
+        context.authority.models,
+        &mut change.llm,
+        ignored,
+    );
     let draft = match head {
         ChangeHead::Prepared(source) => {
             let goal = domain.forge.task_context(task).expect("the calling goal");
-            let mut change = change.clone();
             change.words.clone_from(&goal.spec.words);
             prepared_change(domain, env, &origin, &change, &repository, base, source, spend)
         }
-        ChangeHead::Held(branch) => chat_change(domain, env, &origin, change, &repository, base, Some(branch), spend),
-        ChangeHead::Own => chat_change(domain, env, &origin, change, &repository, base, None, spend),
+        ChangeHead::Held(branch) => chat_change(domain, env, &origin, &change, &repository, base, Some(branch), spend),
+        ChangeHead::Own => chat_change(domain, env, &origin, &change, &repository, base, None, spend),
     };
     match draft {
         Ok(member) => Ok(member),
@@ -5799,14 +5806,8 @@ fn outputs_judging(
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing);
             }
             forge::Request::News { task, subscription, news, class, .. } => {
-                if let forge::News::Documents { .. } = news
-                    && match domain.forge.task_context(task) {
-                        Some(row) => copy_closed(&row.phase),
-                        None => true,
-                    }
-                {
-                    continue;
-                }
+                // A subscribed reader need not be a procedure or a resource holder.
+                // Jig checks that the subscription and its task still accept news.
                 let class = match class {
                     forge::Class::Wakes => tasks::NewsClass::Wakes,
                     forge::Class::Kept => tasks::NewsClass::Kept,

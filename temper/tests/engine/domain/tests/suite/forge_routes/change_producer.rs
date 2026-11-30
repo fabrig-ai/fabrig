@@ -221,15 +221,32 @@ fn a_change_naming_a_charter_the_run_may_not_delegate_to_is_refused() {
 }
 
 #[test]
-fn a_change_naming_a_model_its_producer_s_charter_does_not_allow_is_refused() {
+fn a_change_ignores_a_model_its_producer_s_charter_does_not_offer() {
     let (mut world, goal) = goal(true);
-    let before = task_rows(&world);
-    let answer = change(&mut world, &goal, 1);
-    assert!(matches!(&answer, engine::CallAnswer::DelegationRefused(problem)
-        if problem.why == tasks::Refusal::Llm { model: SECOND_MODEL, why: tasks::LlmFault::Charter }));
-    assert_eq!(task_rows(&world), before, "refusal makes no task");
-    assert_eq!(world.assigned.len(), PRODUCER_RUN, "only the goal runs");
-    let text = error_text(&answer);
-    assert!(text.contains("model outside the charter"), "{text}");
+    let before = task_rows(&world).len();
+    // .goal/contracts.md, 9 (An outcome's hold, and a change's charters):
+    // role model choices are hints; an unoffered one is dropped, not a refusal to build.
+    let engine::CallAnswer::Delegated(made) = change(&mut world, &goal, 1) else {
+        panic!("change admitted: {:?}", world.answers);
+    };
+    assert_eq!(made.len(), ONE_CHANGE);
+    let change = made[0].task;
+    let row = change_row(&world, change);
+    assert_eq!(row.producing_charter, 1);
+    assert_eq!(row.producing_llm, None);
+    assert_eq!(row.review_llm, Some(choice(0)), "the supported review choice is kept");
+    let producer = reviews::next_assignment(&mut world, PRODUCER_RUN);
+    let record = live_task(&world, producer.task);
+    assert_eq!(record.requester, tasks::Party::Task(change));
+    assert_eq!(record.executor, tasks::Executor::Agent { charter: 1 });
+    assert_eq!(record.llm, None);
+    assert_eq!(producer.run.policy.model.name.as_ref(), FIRST);
+    assert_eq!(task_rows(&world).len(), before + 2, "one change and its producer are made");
+    assert_eq!(world.assigned.len(), PRODUCER_RUN + 1, "only the goal and its producer run");
+    let text = world.call_notices.last().expect("ignored producer model notice");
+    assert_eq!(
+        text.as_ref(),
+        b"Ignored producer llm: model scripted-second is not offered by its charter or authority."
+    );
     world.close();
 }

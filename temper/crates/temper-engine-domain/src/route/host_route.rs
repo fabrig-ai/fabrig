@@ -522,7 +522,6 @@ pub(super) fn admission_refused(
     if refusal.detail == host::AdmissionDetail::Read {
         let file = refusal.check_position > skein_lib::usize_of(staged.first_read_check);
         let rendered = CallAnswer::ToolDenied { answer, findings };
-        super::forge_route::reads::refused(domain, key, "authority", "connector read denied", &rendered);
         let mut tool = staged.tool;
         let render = if let crate::Tool::See { line, from } = staged.body.tool {
             let reading = if file { super::see::SeeReading::File } else { super::see::SeeReading::Head };
@@ -545,6 +544,7 @@ pub(super) fn admission_refused(
         let mut flight = Flight::new(key, staged.name, tool, render);
         flight.reply_bound = staged.reply_bound;
         domain.call_renders.insert(right, flight).expect("engine admitted the read reply slot");
+        super::forge_route::reads::refused(domain, key, "authority", "connector read denied", &rendered);
         return read(domain, ReplyTo::new(right), rendered);
     }
     let mut render = FlightRender::Plain;

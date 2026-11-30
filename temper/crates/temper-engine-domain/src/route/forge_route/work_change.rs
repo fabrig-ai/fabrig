@@ -102,7 +102,7 @@ pub(in crate::route) fn standing(
             prepare(domain, env, &mut member, setup)?;
             member
         } else {
-            super::change_member(domain, env, task, &context, change, batch.as_slice(), spend)?
+            super::change_member(domain, env, (task, &context), change, batch.as_slice(), spend, &mut ignored)?
         };
         let earlier = changes.get(..index).expect("earlier changes in the same call");
         member.dependencies = super::change_dependencies(change, earlier)?;
@@ -313,26 +313,26 @@ fn tool_values(
         recipe.producer = Some(dir::GateCharter { name: name.clone(), scope: dir::CharterScope::Deployment });
     }
     let mut llm = change.llm.clone();
-    if llm.producer.is_some() {
-        let producer = producer(domain, binding, recipe.producer.as_ref())?;
-        filter_change_choice(
-            domain.forge_charters.charter(producer),
-            domain.models(),
-            context.authority.models,
-            b"producer",
-            &mut llm.producer,
-            ignored,
-        );
-    }
-    filter_change_choice(
-        domain.forge_charters.charter(domain.forge.charters().review),
-        domain.models(),
-        context.authority.models,
-        b"review",
-        &mut llm.review,
-        ignored,
-    );
+    let charters = domain.forge.charters();
+    let producing =
+        if llm.producer.is_some() { producer(domain, binding, recipe.producer.as_ref())? } else { charters.change };
+    model_hints(domain, (producing, charters.review), context.authority.models, &mut llm, ignored);
     Ok(llm)
+}
+
+/// The two optional choices name models the selected charters and caller allow.
+pub(super) fn model_hints(
+    domain: &Domain,
+    (producer, review): (u32, u32),
+    allowed: tasks::Models,
+    llm: &mut ChangeLlm,
+    ignored: &mut List<Box<[u8]>>,
+) {
+    for (number, role, choice) in
+        [(producer, b"producer".as_slice(), &mut llm.producer), (review, b"review", &mut llm.review)]
+    {
+        filter_change_choice(domain.forge_charters.charter(number), domain.models(), allowed, role, choice, ignored);
+    }
 }
 
 fn producer(domain: &Domain, binding: Binding<'_>, producer: Option<&dir::GateCharter>) -> Result<u32, ChangeRefused> {

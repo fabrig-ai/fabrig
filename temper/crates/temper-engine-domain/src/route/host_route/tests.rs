@@ -7,6 +7,52 @@ use jig_domain_host::{LinkDown, Relayed};
 use skein_lib::Queue;
 
 #[test]
+fn a_staged_read_refusal_names_the_call_before_rendering() {
+    let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+    let key = CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    let staged = Staged {
+        task,
+        attempt: ATTEMPT,
+        name: b"one read".as_slice().into(),
+        tool: b"read_forge".as_slice().into(),
+        body: Call {
+            completion: key.completion,
+            position: key.position,
+            tool: crate::Tool::ReadForge {
+                repository: skein_forge::api::Repository { forge: 1, repository: 1 },
+                read: skein_forge::api::Read::Settings,
+            },
+        },
+        reply_bound: None,
+        first_read_check: 0,
+    };
+    let finding = jig_domain_authority::Finding::Grant { source: Source::Task };
+    let refusal = host::AdmissionRefusal {
+        check_position: 0,
+        refused: ops::Refused {
+            at: None,
+            why: ops::Why::Denied { answer: Answer::Refuse, findings: Box::new([finding]) },
+        },
+        detail: host::AdmissionDetail::Read,
+    };
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    admission_refused(&mut domain, &env, &mut decision, ReplyTo::new(Token::new(1)), key, staged, refusal);
+    assert_eq!(
+        domain.facts.pop(),
+        Some(crate::Fact::ReadRefused {
+            task,
+            attempt: ATTEMPT,
+            tool: b"read_forge".as_slice().into(),
+            layer: "authority",
+            reason: "connector read denied",
+            findings: Box::new([finding]),
+            error: None,
+            job: None,
+        }),
+    );
+}
+
+#[test]
 fn a_change_refusal_keeps_the_named_producer_words() {
     const PRODUCER: u32 = 12;
     const NAME: &[u8] = b"one change";

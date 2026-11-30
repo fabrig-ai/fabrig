@@ -79,12 +79,10 @@ impl Domain {
         &mut self,
         env: &Env<Limits>,
         tasks: &skein_lib::Set<u64>,
-        party: Option<u64>,
         convert_branch_writes: bool,
         out: &mut Queue<Request>,
     ) -> Result<(), StartLink> {
         self.start_links(tasks, env, convert_branch_writes, out)?;
-        super::step(self, env, crate::Event::Owner { party }, out);
         super::restored(self, env, skein_forge_client::RecoveryClock::Wall, out);
         Ok(())
     }

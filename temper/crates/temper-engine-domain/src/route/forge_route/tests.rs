@@ -4357,7 +4357,16 @@ fn a_changes_llm_choices_are_checked_against_their_own_charters_and_run_models()
             llm,
             ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
         };
-        drop(change_choice_batch(&domain, &env, &context, change.clone()).unwrap());
+        let Ok(plan) = test_change_batch(&domain, &env, 1, &context, core::slice::from_ref(&change)) else {
+            panic!("a model hint does not refuse the change");
+        };
+        assert_eq!(plan.ignored.len(), 1);
+        assert!(
+            plan.batch[0]
+                .spec
+                .parameters
+                .contains(&tasks::Parameter::Bytes { name: 11, value: b"6;;".as_slice().into() })
+        );
         let (charter, choice) = if let Some(choice) = &change.llm.producer {
             (6, choice)
         } else {
@@ -4375,7 +4384,13 @@ fn a_changes_llm_choices_are_checked_against_their_own_charters_and_run_models()
         llm,
         ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
     };
-    drop(change_choice_batch(&domain, &env, &context, change.clone()).unwrap());
+    let Ok(plan) = test_change_batch(&domain, &env, 1, &context, core::slice::from_ref(&change)) else {
+        panic!("a model hint outside the caller's authority does not refuse the change");
+    };
+    assert_eq!(plan.ignored.len(), 2);
+    assert!(
+        plan.batch[0].spec.parameters.contains(&tasks::Parameter::Bytes { name: 11, value: b"6;;".as_slice().into() })
+    );
     assert_eq!(
         domain.engine.core().tasks.check_llm(6, context.authority.models, change.llm.producer.as_ref().unwrap()),
         Err(tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Authority })
@@ -6327,6 +6342,81 @@ fn a_refused_change_delegate_holds_with_words_and_recovery() {
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("refusal words") };
     assert!(skein_lib::bytes::find(words, b"delegate admission was refused").is_some());
     assert!(skein_lib::bytes::find(words, b"task release").is_some());
+}
+
+#[test]
+fn a_denied_landing_prepare_holds_on_the_refused_steps_fence() {
+    use super::{LANDING_CODE, StepEnd, Work, authority, tasks};
+    use jig_domain_contract::ops::{Refused, Why};
+    const STEP: u64 = 7;
+    let (mut domain, env, task) =
+        crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: LANDING_CODE });
+    let context = domain.engine.core().tasks.run_context(task).expect("landing context");
+    domain.forge.offer_procedure_step(0, LANDING_CODE, STEP, context.clone());
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::super::asks::ask(
+        &mut domain,
+        &env,
+        &mut decision,
+        0,
+        jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
+            task,
+            step: STEP,
+            context: Some(context),
+            why: Refused {
+                at: None,
+                why: Why::Denied {
+                    answer: authority::Answer::Refuse,
+                    findings: Box::new([authority::Finding::Executor { source: authority::Source::Task }]),
+                },
+            },
+        }),
+    );
+    let Some(Work::Connector(
+        Connector(0),
+        Up::Procedures(procedures::Up::Step { task: held, step: STEP, code: LANDING_CODE, decision }),
+    )) = domain.work.pop()
+    else {
+        panic!("a refused prepare offers a hold on the same step")
+    };
+    assert_eq!(held, task);
+    let StepEnd::HoldFrom { source, .. } = decision.end else { panic!("landing held by the forge") };
+    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("authority account") };
+    assert!(words.starts_with(b"Landing prepare delegate refused"));
+    assert!(skein_lib::bytes::find(words, b"executor").is_some());
+}
+
+#[test]
+fn a_documents_subscribers_news_does_not_require_a_procedure_or_hold() {
+    use super::{Work, forge, tasks, topics};
+    const READER: u64 = 27;
+    const SUBSCRIPTION: u64 = 12;
+    let (mut domain, env, _) = change_start_fixture();
+    assert!(domain.forge.task_context(READER).is_none());
+    let mut out = skein_lib::Queue::with_capacity(1);
+    out.push(forge::Request::News {
+        task: READER,
+        subscription: SUBSCRIPTION,
+        topic: forge::Topic::Documents { goal: 3 },
+        news: forge::News::Documents { before: SHA1, after: SHA256, change: Box::default() },
+        class: forge::Class::Wakes,
+    });
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    let Some(Work::Connector(
+        Connector(0),
+        Up::Topics(topics::Up::News {
+            task: READER,
+            subscription: SUBSCRIPTION,
+            class: tasks::NewsClass::Wakes,
+            words,
+            ..
+        }),
+    )) = domain.work.pop()
+    else {
+        panic!("the subscription is handed to jig to admit")
+    };
+    assert!(words.starts_with(b"The goal's documents moved"));
 }
 
 #[test]

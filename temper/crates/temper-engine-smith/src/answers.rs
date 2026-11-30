@@ -1002,7 +1002,18 @@ fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), 
         RefusalWhy::Denied { answer, findings } => {
             authority_findings(text, *answer, findings, tool, call.context == RefusalContext::Delegation)
         }
-        RefusalWhy::Problem(problem) => refused_problem(text, problem, call.context == RefusalContext::Message),
+        RefusalWhy::Problem(problem) => {
+            refused_problem(text, problem, call.context == RefusalContext::Message)?;
+            if tool == b"subscribe_forge"
+                && let Some(tasks::Capacity { cause: tasks::CapacityCause::Subscriptions { limit }, .. }) =
+                    problem.capacity
+            {
+                text.add(b"; tasks.subscriptions (limit ")?;
+                text.number(u64::from(limit))?;
+                text.add(b")")?;
+            }
+            Ok(())
+        }
         RefusalWhy::HoldOwner { task, hold, revision, owner } => hold_owner(text, *task, *hold, *revision, *owner),
         RefusalWhy::Moved { task, now } => moved(text, *task, now),
         RefusalWhy::Again { task, required } => {

@@ -321,7 +321,7 @@ fn inspecting_goal() -> (World, engine::Assignment, Box<[u8]>) {
     charter.policy.turns = 32;
     world.send(engine::Event::Party({
         let change = Box::new(s::Change {
-            against: 1,
+            against: temper_engine_domain_world::kinds::revision(&world.store.rows),
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),

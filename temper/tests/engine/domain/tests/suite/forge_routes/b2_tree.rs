@@ -993,7 +993,10 @@ fn a_goals_early_finish_parks_until_the_answer_then_lands() {
 
 #[test]
 fn an_agreed_goal_finishing_before_asking_is_parked_then_woken_and_asks() {
-    let (mut world, chat) = stock_world();
+    // This story uses a writable run branch to exercise the writer across the wake.
+    let mut configured = defaults();
+    configured.charters[0].policy.modify = true;
+    let (mut world, chat) = world_with(&configured);
     let task = goal(&mut world, &chat, false);
     advance(&mut world);
     let work = admitted(&world, task);
@@ -1058,7 +1061,7 @@ fn an_agreed_goal_asks_in_its_reserve_turn() {
     short.policy.turns = 8;
     world.send(engine::Event::Party({
         let change = Box::new(s::Change {
-            against: 1,
+            against: temper_engine_domain_world::kinds::revision(&world.store.rows),
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(short))),
