@@ -78,6 +78,7 @@ fn connector_class(up: &Up) -> Class {
             resources::Up::Holdings { .. }
             | resources::Up::DelegateHoldings { .. }
             | resources::Up::ProcedureHoldings { .. }
+            | resources::Up::TaskContexts { .. }
             | resources::Up::ReadAfresh { .. }
             | resources::Up::Retained { .. }
             | resources::Up::Writer { .. }

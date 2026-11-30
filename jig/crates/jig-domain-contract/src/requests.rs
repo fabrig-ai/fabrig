@@ -103,11 +103,11 @@ pub struct Caller {
     pub tail_priority: u32,
 }
 
-/// A task named by a staged request. These facts are for the connector, not a party's answer.
-#[derive(PartialEq, Eq, Hash, Debug)]
+/// A task named in a connector exchange. These facts are for the connector, not a party's answer.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct NamedTask {
     pub task: u64,
-    /// `None` when there is no live task with this number.
+    /// `None` when the task is not live or outside the scope of the exchange.
     pub context: Option<Box<RunContext>>,
 }
 

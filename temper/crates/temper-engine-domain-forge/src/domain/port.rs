@@ -93,7 +93,7 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
 fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Queue<Request>) {
     match ask {
         resources::Ask::Unname { task } => decide(d, env, Event::Unnamed { task }, out),
-        resources::Ask::Hold { task, resource, entry } => {
+        resources::Ask::Hold { task, resource, entry, .. } => {
             if let Some(name) = crate::routing::forge_name(resource.connector, &resource, env.limits.name_bytes) {
                 if let Some(project) = super::copy_branch::idle_project(d, &name, task) {
                     // A queued recipe might have named the holding before a settings change.
@@ -104,6 +104,7 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
         }
         resources::Ask::HoldTaken { .. }
         | resources::Ask::HoldReleased { .. }
+        | resources::Ask::TaskContexts { .. }
         | resources::Ask::TaskHold { .. }
         | resources::Ask::TaskHoldRefused { .. }
         | resources::Ask::WriterTaken { .. }

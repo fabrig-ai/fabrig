@@ -1,8 +1,8 @@
 //! Task and call facts carried by activation snapshots.
 
 use super::{
-    Authority, Class, Contract, EndedBy, Executor, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase, Spec,
-    TaskResult, Word,
+    Authority, Class, Contract, EndedBy, Executor, Flags, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase,
+    Spec, TaskResult, Word,
 };
 use crate::parts::ExecutorKind;
 use crate::recipes::{Name, Recipes};
@@ -203,6 +203,7 @@ pub struct RunContext {
     /// Why this run runs (jig/docs/design/domain/tasks/messages.md, 6).
     pub reasons: Reasons,
     pub ended_by: EndedBy,
+    pub flags: Flags,
     pub llm: Option<LlmChoice>,
     /// Current financial payer; preparations must recheck it before admission.
     pub payer: Payer,
@@ -224,6 +225,9 @@ pub struct RunContext {
     pub phase_since: Wall,
     pub held_since: Option<Wall>,
     pub last_activity: Wall,
+    pub created_at: Wall,
+    /// Latest position in the task's activity history.
+    pub activity: u64,
     /// Raw inbox position handed off for the current procedure step.
     pub procedure_offered: Option<u64>,
     /// The current due step has been handed off, even if the offered inbox is empty.
@@ -265,6 +269,10 @@ pub struct RunContext {
     /// This task's recipe and the current recipes of the work it belongs to.
     pub recipe: Option<Name>,
     pub recipes: Option<Box<Recipes>>,
+    /// Root of this task's work, which may differ from its tree root.
+    pub work_root: Option<u64>,
+    /// The work's charter set revision for future creations; zero if the work has no set.
+    pub work_charters: Option<u64>,
     /// Bounded result contract root includes in the brief.
     pub contract: Contract,
     /// Requester included in preparation semantics.

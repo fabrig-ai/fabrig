@@ -562,6 +562,7 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
                 result: None,
             },
             entry: 80,
+            saved: Box::new([]),
         }),
     );
     let finding = domain.forge.finding(1, number).unwrap();

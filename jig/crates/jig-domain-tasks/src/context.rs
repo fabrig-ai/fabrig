@@ -21,7 +21,20 @@ impl Domain {
     /// Fresh connector facts about any live task, including a person task with no run.
     #[must_use]
     pub fn task_context(&self, number: u64) -> Option<Box<RunContext>> {
-        read(self, record(self, number)?, None)
+        read(self, live_task(self, number)?, None)
+    }
+
+    /// Facts of a live task with a standing or pending holding or a writer slot on this connector's resources.
+    #[must_use]
+    pub fn resource_context(&self, connector: u16, number: u64) -> Option<Box<RunContext>> {
+        let task = live_task(self, number)?;
+        if crate::holds::names_connector(self, task, connector)
+            || crate::writers::held_by_connector(self, number, connector)
+        {
+            read(self, task, None)
+        } else {
+            None
+        }
     }
 
     /// The next priority after this project's live tracked tasks, saturating at the ceiling.
@@ -56,7 +69,21 @@ impl Domain {
     }
 }
 
-fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<Box<Recipes>>) -> Option<Box<RunContext>> {
+fn live_task(domain: &Domain, number: u64) -> Option<&TaskRecord> {
+    let task = record(domain, number)?;
+    match task.phase {
+        Phase::Ended(_) => None,
+        Phase::Waiting | Phase::Active(_) | Phase::Held { .. } | Phase::Closing(_) => Some(task),
+    }
+}
+
+pub(crate) struct WorkFacts {
+    root: u64,
+    recipes: Box<Recipes>,
+    charters: u64,
+}
+
+fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Option<Box<RunContext>> {
     let number = task.number;
     let payer = domain.payer(number)?;
     let delegates = delegates(domain, task);
@@ -73,11 +100,20 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<Box<Recipes>>) ->
         questions.push(credit.context()).expect("counted question credits");
     }
     let (lineage, served_chat, goal) = ancestors(domain, task);
+    let binding = match ended_work {
+        Some(binding) => Some(binding),
+        None => work_facts(domain, number),
+    };
+    let (work_root, recipes, work_charters) = match binding {
+        Some(work) => (Some(work.root), Some(work.recipes), Some(work.charters)),
+        None => (None, None, None),
+    };
     Some(Box::new(RunContext {
         session_wake: task.flags.ended_by == crate::EndedBy::Standing && !task.activation_open,
         session_kinds: crate::wake::session_kinds(domain, number, &inbox),
         reasons,
         ended_by: task.flags.ended_by,
+        flags: task.flags,
         llm: task.llm.clone(),
         payer,
         task: number,
@@ -100,6 +136,8 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<Box<Recipes>>) ->
             Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => None,
         },
         last_activity: task.last_activity,
+        created_at: task.created_at,
+        activity: task.activity,
         procedure_offered: domain.procedure_offered(number),
         procedure_pending: task.ended_at.is_none() && domain.procedure_pending(number),
         questions: questions.into_boxed(),
@@ -124,10 +162,9 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<Box<Recipes>>) ->
         executor: task.executor,
         spec: task.spec.clone(),
         recipe: task.recipe.clone(),
-        recipes: match ended_work {
-            Some(recipes) => Some(recipes),
-            None => recipes(domain, number),
-        },
+        recipes,
+        work_root,
+        work_charters,
         contract: task.contract.clone(),
         requester: task.requester,
         authority: task.authority.clone(),
@@ -141,8 +178,9 @@ pub(crate) fn tasks_left(task: &TaskRecord) -> Option<u32> {
     task.authority.delegation.tasks.checked_sub(task.made.checked_sub(1)?)
 }
 
-fn recipes(domain: &Domain, number: u64) -> Option<Box<Recipes>> {
-    Some(domain.work_record(number)?.recipes.clone())
+fn work_facts(domain: &Domain, number: u64) -> Option<WorkFacts> {
+    let work = domain.work_record(number)?;
+    Some(WorkFacts { root: work.root, recipes: work.recipes.clone(), charters: work.charters })
 }
 
 fn procedure_owner(task: &TaskRecord) -> Option<u16> {
@@ -184,15 +222,15 @@ pub(crate) fn messaged(domain: &Domain, number: u64, word: &Word, out: &mut Queu
     out.push(Request::ProcedureNotice { connector, ask });
 }
 
-/// A last work member's recipe set is still readable before settlement releases it.
-pub(crate) fn ending_recipes(domain: &Domain, task: &TaskRecord) -> Option<Box<Recipes>> {
+/// A last work member's work facts are still readable before settlement releases the work.
+pub(crate) fn ending_work(domain: &Domain, task: &TaskRecord) -> Option<WorkFacts> {
     procedure_owner(task)?;
-    recipes(domain, task.number)
+    work_facts(domain, task.number)
 }
 
-pub(crate) fn ended(domain: &Domain, task: &TaskRecord, recipes: Option<Box<Recipes>>, out: &mut Queue<Request>) {
+pub(crate) fn ended(domain: &Domain, task: &TaskRecord, work: Option<WorkFacts>, out: &mut Queue<Request>) {
     let Some(connector) = procedure_owner(task) else { return };
-    let context = read(domain, task, recipes).expect("ending retains the task facts through settlement");
+    let context = read(domain, task, work).expect("ending retains the task facts through settlement");
     out.push(Request::ProcedureNotice { connector, ask: Ask::Ended { context } });
 }
 

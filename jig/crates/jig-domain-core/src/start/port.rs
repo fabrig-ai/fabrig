@@ -88,8 +88,12 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
     }
 }
 
+pub(crate) fn restoring(core: &Core, connector: Connector) -> bool {
+    core.start.port.wait == Wait::Restored(connector)
+}
+
 pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, up: Up, out: &mut Queue<Output>) {
-    let restoring = core.start.port.wait == Wait::Restored(number);
+    let restoring = restoring(core, number);
     match up {
         Up::Effects(effects::Up::EntryNumbers(up)) => {
             crate::routing::connectors::entry_numbers(core, number.0, up, out);

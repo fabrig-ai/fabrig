@@ -130,7 +130,12 @@ pub(crate) fn taken(
         match holding {
             tasks::Holding::Write { resource, .. } => {
                 let entry = entries.next().expect("one numbered entry per write holding");
-                resource_notice(out, resource.connector, contract::resources::Ask::Hold { task, resource, entry });
+                let context = core.tasks.task_context(task).expect("taking a hold has a live task");
+                resource_notice(
+                    out,
+                    resource.connector,
+                    contract::resources::Ask::Hold { task, resource, entry, context },
+                );
             }
             tasks::Holding::Slot { pool: resource, .. } => {
                 resource_notice(out, resource.connector, contract::resources::Ask::HoldTaken { task, resource });

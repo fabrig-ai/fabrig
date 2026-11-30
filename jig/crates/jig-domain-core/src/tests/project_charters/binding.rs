@@ -769,6 +769,46 @@ fn work_recipes(start: tasks::Recipe, child: tasks::Recipe) -> tasks::Recipes {
 }
 
 #[test]
+fn work_members_carry_the_charter_set_the_work_started_with() {
+    const CHARTER_SET: u64 = 2;
+    const WORK_MEMBER: u64 = 3;
+    const WORK_BUDGET: u64 = 20;
+    const AGENT: Executor = Executor::Agent { charter: 1 };
+    for (set, expected) in [(None, Some(0)), (Some(CHARTER_SET), Some(CHARTER_SET))] {
+        // A tree root, a nested work root and one member two edges below the tree root.
+        const TREE_TASKS: u32 = 3;
+        const TREE_DEPTH: u32 = 2;
+        let (mut core, mut env) = fixture_with_room(&[], &[0, 1, PROJECT], TREE_TASKS);
+        env.limits.tasks.tree_tasks = TREE_TASKS;
+        env.limits.tasks.depth = TREE_DEPTH;
+        if let Some(revision) = set {
+            take(&mut core, &env, revision, b"careful", PROJECT_WORDS);
+        }
+        let tree = maker(&core, AGENT);
+        let depth = tree.authority.delegation.depth.checked_sub(1).unwrap();
+        parent(&mut core, &env, tree);
+        let mut work = new_row(&core, CHILD, tasks::Funder::Task(PARENT), None);
+        work.project = PROJECT;
+        work.authority.delegation.depth = depth;
+        work.authority.budget.spend = WORK_BUDGET;
+        work.numbers.budget = WORK_BUDGET;
+        let mut child = member(&core, WORK_MEMBER, tasks::Funder::Task(CHILD));
+        work.recipe = Some(b"start".as_slice().into());
+        child.recipe = Some(b"child".as_slice().into());
+        work.recipes = Some(Box::new(work_recipes(
+            recipe(b"start", 1, work.contract.clone()),
+            recipe(b"child", 2, child.contract.clone()),
+        )));
+        fixtures::make_batch(&mut core, &env.limits, tasks::Party::Task(PARENT), Box::new([work]));
+        fixtures::make_batch(&mut core, &env.limits, tasks::Party::Task(CHILD), Box::new([child]));
+        for task in [CHILD, WORK_MEMBER] {
+            let context = core.tasks.run_context(task).expect("live work member");
+            assert_eq!((context.root, context.work_root, context.work_charters), (PARENT, Some(CHILD), expected));
+        }
+    }
+}
+
+#[test]
 fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     let (mut core, mut env) = fixture(&[]);
     env.limits.documents.executors = 4;
@@ -907,6 +947,8 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     let out = make(&mut core, &env, ordinary);
     let Some(row) = core.tasks.task(3) else { panic!("non-work task refused: {out:?}") };
     assert_eq!((row.work, row.charters, row.executor), (0, NEXT_SET, REQUESTED));
+    let context = core.tasks.run_context(3).unwrap();
+    assert_eq!((context.work_root, context.work_charters), (None, None));
 
     recipes.revision = 2;
     let mut out = step(

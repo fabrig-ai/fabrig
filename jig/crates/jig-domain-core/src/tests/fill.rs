@@ -234,7 +234,7 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
     while let Some(request) = out.pop() {
         if let Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry }),
+            contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry, .. }),
         )) = request
         {
             assert_eq!(task, 1);
@@ -300,6 +300,51 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
     assert_eq!(core.counters.deployment().connector_rows, before.checked_add(1).unwrap());
     drop(connector_step(&mut core, &env, 1, contract::Up::Effects(contract::effects::Up::Released { task: 1 })));
     assert!(core.tasks.task(1).is_none(), "one declarer's answer closes the task");
+}
+
+#[test]
+fn releasing_an_agent_task_tells_the_connector_its_saved_resources() {
+    const TASK: u64 = 1;
+    const PERSON: u64 = 1;
+    const CONNECTOR: u16 = 1;
+    const PERIOD: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
+    let (mut core, limits) = tree_core_with_kinds(Box::new([declared_write()]), Box::new([]));
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let member = new_row(&core, TASK, PERIOD, None);
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(PERSON), Box::new([member]));
+    let mut row = core.tasks.task(TASK).expect("agent task").clone();
+    let ledger = *core.tasks.funding(PERIOD).expect("task funding");
+    let saved = [tasks::SavedResource { connector: CONNECTOR, path: Box::new([b"kept work".as_slice().into()]) }];
+    row.saved = Box::new(saved.clone());
+    fixtures::restore(&mut core, &limits, Box::new([row]));
+    for event in
+        [tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) }, tasks::Event::Check, tasks::Event::Restored]
+    {
+        send_task(&mut core, &limits, event);
+    }
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(7204)),
+            by: tasks::Party::Person(PERSON),
+            operation: tasks::Cancel { task: TASK, reason: Box::new([]), grace: None, message: None },
+        }),
+    ));
+    drop(finish_decision(&mut core, &env));
+    let out =
+        connector_step(&mut core, &env, CONNECTOR, contract::Up::Effects(contract::effects::Up::Closed { task: TASK }));
+    let mut resources = None;
+    for request in &out {
+        if let Output::Port(Request::Ask(
+            contract::Connector(CONNECTOR),
+            contract::Ask::Effects(contract::effects::Ask::Release { task: TASK, saved, .. }),
+        )) = request
+        {
+            resources = Some(saved.as_ref());
+        }
+    }
+    assert_eq!(resources, Some(&saved[..]));
 }
 
 #[test]

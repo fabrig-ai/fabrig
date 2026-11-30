@@ -13,7 +13,7 @@ use crate::{
     start::{ApplicationWhy, Failure, Linked, Phase, RestoreRange},
     tests::{empty_declarations, finish_start, fixtures, make_task, new_row, people, tasks},
 };
-use jig_domain_contract::{Ask, Connector, Up, lifecycle, procedures, resources, settings};
+use jig_domain_contract::{Ask, Connector, Up, lifecycle, procedures, requests, resources, settings};
 use skein_lib::{Env, List, Map, Queue, Token, Wall};
 
 const FIRST: Connector = Connector(1);
@@ -707,6 +707,49 @@ fn only_the_current_connector_finishes_restore_and_roles_decide_nothing() {
     world.restore(SECOND);
     world.step(restored(FIRST));
     assert!(world.out.is_empty(), "a stale report cannot complete the next connector");
+}
+
+fn restored_task_contexts(world: &mut World, connector: Connector, tasks: Box<[u64]>) -> Box<[requests::NamedTask]> {
+    const REQUEST: Token = Token::new(91);
+    world.step(Event::Connector(connector, Up::Resources(resources::Up::TaskContexts { request: REQUEST, tasks })));
+    let Some(Request::Ask(answerer, Ask::Resources(resources::Ask::TaskContexts { request: REQUEST, tasks }))) =
+        world.out.pop()
+    else {
+        panic!("the exchange answers during restore");
+    };
+    assert_eq!(answerer, connector);
+    assert!(world.out.is_empty(), "the exchange does not advance startup");
+    tasks
+}
+
+#[test]
+fn only_the_restoring_connector_can_read_live_nonholders() {
+    const AGENT: u64 = 1;
+    const ENDED: u64 = 2;
+    const ROWS: u32 = 6; // The five live fixture rows and one archived task.
+    let mut rows = List::with_capacity(ROWS);
+    let ended = fixtures::ended_report(ENDED, tasks::Party::Person(1));
+    rows.push(Record::Tasks(tasks::Stored::Ended(Box::new(ended)))).unwrap();
+    for mut row in live_rows() {
+        if let Record::Core(CoreRecord::Deployment(header)) = &mut row {
+            header.tasks = ENDED;
+        }
+        rows.push(row).unwrap();
+    }
+    let mut world = World::new(rows.into_boxed(), ROWS);
+    world.reach_loaded_restore();
+    let answers = restored_task_contexts(&mut world, FIRST, Box::new([AGENT, ENDED]));
+    let [requests::NamedTask { task: AGENT, context: Some(agent) }, requests::NamedTask { task: ENDED, context: None }] =
+        answers.as_ref()
+    else {
+        panic!("only the live agent has facts: {answers:?}");
+    };
+    assert_eq!((agent.task, agent.executor), (AGENT, tasks::Executor::Agent { charter: 1 }));
+    let absent = [requests::NamedTask { task: AGENT, context: None }];
+    assert_eq!(restored_task_contexts(&mut world, SECOND, Box::new([AGENT])).as_ref(), &absent);
+    world.step(restored(FIRST));
+    world.restore(SECOND);
+    assert_eq!(restored_task_contexts(&mut world, FIRST, Box::new([AGENT])).as_ref(), &absent);
 }
 
 #[test]
