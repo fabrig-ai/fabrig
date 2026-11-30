@@ -18,12 +18,16 @@ written in each file's own style.
   the `question` part's reason, is always offered, and always wakes.
 - `ops/acts.rs`, `Op`: `Defer { task: u64, question: u64, until: DeferUntil, words: Box<[u8]> }`,
   `task` the question's asker, as `Op::Message`'s `task` is its target.
-- `ops/admission.rs`: `pub enum DeferralRefusal { NotOpen, NotHeld, NoBound, Words, Answer, Task, AtPast, AtBound { bound: Wall }, Circle }`,
-  and `Problem` gains `deferral: Option<DeferralRefusal>`, none for every
-  other refusal. A defer's refusal sets it beside `why`: `Refusal::State`
-  for each, `Refusal::Circle { cut }` for `Circle`, the watch's own
-  refusal for `Task`, `QuestionAnswered` with no `deferral` for an
-  answered question (`deferrals.md`, 3, the refusals' table).
+- `ops/admission.rs`: `pub enum DeferralRefusal { NotOpen { question: u64 }, NotHeld { question: u64 }, NoBound { question: u64 }, Words, Answer { question: u64 }, Task { task: u64 }, AtPast, AtBound { question: u64, bound: Wall }, Circle { question: u64 } }`,
+  each payload the number its words name (`question` N, but Q for
+  `Answer`; `task` T), since a renderer reads the durable `Problem`
+  alone; and `Problem` gains `deferral: Option<DeferralRefusal>`, none
+  for every other refusal. A defer's refusal sets it beside `why`:
+  `Refusal::State` for each, `Refusal::Circle { cut }` for `Circle`, the
+  watch's own refusal for `Task`, `QuestionAnswered` with no `deferral`
+  for an answered question, and an `at` until's timer refused for the
+  subscription room is `subscribe`'s own refusal with no `deferral`
+  (`deferrals.md`, 3, the refusals' table).
 - The call answer: the domain's `Sent` call answer gains `deferred: bool`,
   false for every message sent; a defer answers `Sent { message: N, deferred: true }`,
   N the question's number.
@@ -67,7 +71,7 @@ written in each file's own style.
   - `QuestionLine`: `droppable holding: option QuestionHolding = none`
   - `QuestionOffer`: `droppable holding: option QuestionHolding = none` and `droppable context: option QuestionDeferral = none`
   - `MessageKind`: `deferral_met: AnswerMessage` and `question_reminder: AnswerMessage`, after `passed_answer`
-  - `TaskProblem`: `droppable deferral: option DeferralRefusal = none`, with `enum DeferralRefusal` its variants
+  - `TaskProblem`: `droppable deferral: option DeferralRefusal = none`, with `enum DeferralRefusal` its variants and their payloads (1)
 - core family: `CallPartSent`: `droppable deferred: bool = false`.
 
 The maps (`jig/crates/jig-protocol-store-records/schema/tasks.maps`) and

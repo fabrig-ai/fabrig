@@ -156,6 +156,7 @@ yet designed.
   | task | `Refused: until task T: ` then the watch's own refusal, as `subscribe` answers it |
   | at, past | `Refused: until at: the time is not after now` |
   | at, bound | `Refused: until at: the time is not before question N's bound, B` (B in Unix-epoch nanoseconds) |
+  | at, room | as `subscribe` answers a full subscription room |
   | circle | `Refused: deferring question N so would close a circle of deferrals` |
 
 ## 4. What a deferral does
