@@ -505,12 +505,13 @@
     `SettingAnswer` carries the same rows, as `files`, `[]` when absent,
     for a read of kind 4 or 5 of a project, and none for any other.
   - beside them, for the newest value alone, never a revision's:
-    `areas_from`, option, none when absent, a `HeldAreas { revision,
-    names }` on a read of kind 14, where the home's last good revision
-    holds `.temper/areas.toml` (`../../domain/areas.md`, section 2):
+    `areas_from`, option, none when absent, a `HeldAreas { home,
+    revision, names }` on a read of kind 14, where the home's last good
+    revision holds `.temper/areas.toml` (`../../domain/areas.md`, section
+    2): `home` the home's name as a `RepositoryFile`'s `name` gives it,
     `revision` its `FileRevision`, `names` the file's areas' names in
     order, at most 16 of 32 bytes; and `combine_from`, option, none when
-    absent, a `HeldCombine { revision, main, other }` on a read of kind
+    absent, a `HeldCombine { home, revision, main, other }` on a read of kind
     4, where that revision's `ways.toml` holds `[defaults] combine`
     (`../../domain/landing-share.md`, 4): `main` and `other` each
     `merge` or `squash`, as the file gives them, a member left out at

@@ -39,8 +39,12 @@ from ways.toml" (2.2); read by "Show and propose file-held areas".
 
 ### 2.2 The setting answer
 
-- `record HeldAreas { revision: FileRevision names: list 16 text 32 }`
-- `record HeldCombine { revision: FileRevision main: SettingsCombine other: SettingsCombine }`
+- `record HeldAreas { home: text 256 revision: FileRevision names: list 16 text 32 }`
+- `record HeldCombine { home: text 256 revision: FileRevision main: SettingsCombine other: SettingsCombine }`
+- `home` is the home repository's name as the inventory names it, the
+  `OWNER/NAME` a `RepositoryFile`'s `name` gives, so a client writes the
+  lines' `HOME` from the answer alone (revised 2026-11-30, on change
+  27437's question).
 - `versioned record SettingAnswer` gains, last, `areas_from: option HeldAreas = none`
   and `combine_from: option HeldCombine = none`, in that order. Both
   fields are added by "The project's combine from ways.toml"; it fills
