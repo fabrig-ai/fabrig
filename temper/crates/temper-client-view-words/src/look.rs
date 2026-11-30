@@ -1612,15 +1612,15 @@ pub const NAMES: Names<'static> = Names {
         b"temper-ms-mark",
         b"temper-ms-goal",
         b"temper-work-from-quiet",
-        b"temper-reserved-812",
-        b"temper-reserved-813",
-        b"temper-reserved-814",
-        b"temper-reserved-815",
-        b"temper-reserved-816",
-        b"temper-reserved-817",
-        b"temper-reserved-818",
-        b"temper-reserved-819",
-        b"temper-reserved-820",
+        b"temper-home-lines",
+        b"temper-home-line",
+        b"temper-home-decided",
+        b"temper-home-line-glyph",
+        b"temper-home-line-age",
+        b"temper-home-line-detail",
+        b"temper-home-decided-line",
+        b"temper-home-decided-work",
+        b"temper-home-compact",
         b"temper-reserved-821",
         b"temper-reserved-822",
         b"temper-reserved-823",
@@ -2227,6 +2227,15 @@ pub const TELL_CONTEXT: Style = Style { owner: owner(), token: 781 };
 pub const FINDING_ROWS: Style = Style { owner: owner(), token: 487 };
 /// A finding row’s kind and age.
 pub const FINDING_WHEN: Style = Style { owner: owner(), token: 488 };
+pub const HOME_COMPACT: Style = Style { owner: owner(), token: 820 };
+pub const HOME_LINES: Style = Style { owner: owner(), token: 812 };
+pub const HOME_LINE: Style = Style { owner: owner(), token: 813 };
+pub const HOME_DECIDED: Style = Style { owner: owner(), token: 814 };
+pub const HOME_LINE_GLYPH: Style = Style { owner: owner(), token: 815 };
+pub const HOME_LINE_AGE: Style = Style { owner: owner(), token: 816 };
+pub const HOME_LINE_DETAIL: Style = Style { owner: owner(), token: 817 };
+pub const HOME_DECIDED_LINE: Style = Style { owner: owner(), token: 818 };
+pub const HOME_DECIDED_WORK: Style = Style { owner: owner(), token: 819 };
 /// Home’s remaining cards.
 pub const HOME_MORE: Style = Style { owner: owner(), token: 489 };
 /// A group's question, rows and context (client/pages/home.md, 1).

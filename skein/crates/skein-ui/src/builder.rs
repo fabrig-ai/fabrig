@@ -300,6 +300,9 @@ impl Builder {
 
     /// Add a semantic state once.
     pub fn state(&mut self, state: State) {
+        if state == State::InlineActs {
+            assert!(self.node().role == Role::Paragraph, "inline acts belong to a paragraph");
+        }
         if state == State::ShownFolded {
             self.check_shown_folded();
         }

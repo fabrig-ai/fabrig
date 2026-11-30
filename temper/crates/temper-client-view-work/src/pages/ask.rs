@@ -149,15 +149,7 @@ pub(super) fn need_when_at(
     w: &Words,
     times: &mut Times,
 ) -> Box<[u8]> {
-    let kind = if let Some(ReadValue::Escalation(held)) = &card.page
-        && let Some(hold) = &held.task.hold
-        && hold.reason == jig_client::contract::HoldCategory::Budget
-    {
-        Word::NeedsKindFunds
-    } else {
-        card_kind(card)
-    };
-    let kind = w.say(kind, &[]);
+    let kind = w.say(when_kind(card), &[]);
     match super::inbox::card_since(card, row) {
         Some(since) => crate::accounts::words::join(&[
             &kind,
@@ -165,6 +157,16 @@ pub(super) fn need_when_at(
             &times.say(w, TimeForm::Span, since),
         ]),
         None => kind,
+    }
+}
+pub(super) fn when_kind(card: &Card) -> Word {
+    if let Some(ReadValue::Escalation(held)) = &card.page
+        && let Some(hold) = &held.task.hold
+        && hold.reason == jig_client::contract::HoldCategory::Budget
+    {
+        Word::NeedsKindFunds
+    } else {
+        card_kind(card)
     }
 }
 #[must_use]

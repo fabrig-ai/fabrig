@@ -122,7 +122,12 @@ fn state_words(n: &Node, paint: Paint, out: &mut Canvas, frame: &mut Frame, opti
                     b""
                 }
             }
-            State::ShownFolded | State::FoldsAway | State::Continues | State::ToLogEnd | State::Options => b"",
+            State::ShownFolded
+            | State::FoldsAway
+            | State::Continues
+            | State::ToLogEnd
+            | State::Options
+            | State::InlineActs => b"",
         };
         out.safe(word, paint, false, frame);
     }

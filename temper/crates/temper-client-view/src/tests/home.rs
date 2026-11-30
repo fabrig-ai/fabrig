@@ -11,11 +11,15 @@ pub(super) use super::fixtures::home::{
 const UNKNOWN: u32 = 99;
 
 pub(super) fn group_view(root: &d::Domain, browser: bool) -> crate::View {
+    home_view_at(root, browser, f::groups::NOW)
+}
+
+fn home_view_at(root: &d::Domain, browser: bool, now: skein_lib::Wall) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };
     let domain = home_limits();
     let limits = crate::Limits::of(&domain, &words).unwrap();
     let mut view = crate::View::new(&limits, &domain, words, f::FORGE);
-    crate::build(&mut view, root, f::groups::NOW, &mut Queue::uncapped());
+    crate::build(&mut view, root, now, &mut Queue::uncapped());
     view
 }
 
@@ -1074,18 +1078,19 @@ fn unread_need_waits_in_both_shells_and_keeps_unknown_headline() {
 }
 #[test]
 #[expect(clippy::disallowed_methods, clippy::disallowed_macros, reason = "the table inspects card counts and actions")]
-fn additional_needs_stop_at_three_and_link_to_the_project() {
-    for (count, more) in [(1, None), (3, None), (4, Some("One more")), (5, Some("Two more")), (7, Some("Four more"))] {
+fn additional_needs_stop_at_five_lines_and_link_to_the_project() {
+    for (count, more) in [(1, None), (6, None), (7, Some("One more"))] {
         let root = everyday(false, &QUESTIONS[..count], true);
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             let region = styled(view.tree(), crate::look::HOME_NEEDS);
             let nodes = subtree(view.tree(), region.id);
-            assert_eq!(
-                nodes.iter().filter(|n| n.styles.as_slice().contains(&crate::look::NEED_CARD)).count(),
-                count.min(3)
-            );
+            assert_eq!(nodes.iter().filter(|n| n.styles.as_slice().contains(&crate::look::NEED_CARD)).count(), 1);
             assert!(!nodes.iter().any(|n| n.styles.as_slice().contains(&crate::look::CHIP)));
-            assert!(!nodes.iter().any(|n| n.role == Role::List));
+            assert_eq!(
+                nodes.iter().filter(|n| n.styles.as_slice().contains(&crate::look::HOME_LINE)).count(),
+                count.saturating_sub(1).min(5)
+            );
+            assert_eq!(nodes.iter().any(|n| n.styles.as_slice().contains(&crate::look::HOME_MORE)), more.is_some());
             let heading = format!("Needs you · {count}");
             main_find(view.tree(), Role::Heading { level: 2 }, heading.as_bytes());
             assert_action(&mut view, Role::Link, b"All needs", inbox_act());
@@ -1094,6 +1099,85 @@ fn additional_needs_stop_at_three_and_link_to_the_project() {
             }
         }
     }
+}
+#[test]
+#[expect(clippy::disallowed_methods, reason = "inspect the folded and open parts of the line")]
+fn a_compact_question_keeps_its_choice_and_undo_in_place() {
+    use d::pages::needs::Act as N;
+    let mut root = everyday(false, &[QUESTIONS[0], PARSED], true);
+    let choice = N::Choose { object: PARSED, words: b"MIT".as_slice().into() };
+    let mut browser = f::browser_page_view(&root);
+    let line = styled(browser.tree(), crate::look::HOME_LINE);
+    let parts = children(subtree(browser.tree(), line.id));
+    assert_eq!(parts[0].styles.as_slice(), &[crate::look::HOME_LINE_GLYPH]);
+    assert_eq!(parts[0].size, 1, "a question keeps an empty glyph place");
+    assert_eq!(parts[1].role, Role::Disclosure);
+    let opened = children(subtree(browser.tree(), parts[1].id));
+    assert!(opened[0].states.as_slice().contains(&skein_ui::State::ShownFolded));
+    assert_eq!(opened[0].hint.as_deref(), Some(b"a question".as_slice()));
+    assert_eq!(f::nodes_text(subtree(browser.tree(), opened[0].id)).as_ref(), b"Which license?");
+    assert_eq!(parts[2].name.as_deref(), Some(b"under 1 min".as_slice()));
+    assert_eq!(parts[3].name.as_deref(), Some(b"MIT".as_slice()));
+    let detail = subtree(browser.tree(), opened[1].id);
+    assert!(!detail.iter().any(|node| node.name.as_deref() == Some(b"MIT")));
+    assert!(!detail.iter().any(|node| node.states.as_slice().contains(&skein_ui::State::ShownFolded)));
+    assert_action(
+        &mut browser,
+        Role::Link,
+        b"Tell it something else",
+        d::pages::Act::Needs(N::Open { object: PARSED }),
+    );
+    assert_action(
+        &mut browser,
+        Role::Button,
+        b"Apache",
+        d::pages::Act::Needs(N::Choose { object: PARSED, words: b"Apache".as_slice().into() }),
+    );
+    assert_action(&mut browser, Role::Button, b"MIT", d::pages::Act::Needs(choice.clone()));
+
+    let mut terminal = f::page_view(&root);
+    let mut print = skein_ui_text::Print::new(&terminal.limits().tree).unwrap();
+    skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
+    let mut numbers = List::with_capacity(2);
+    for (role, label, action) in [
+        (Role::Link, b"Which license?".as_slice(), N::Open { object: PARSED }),
+        (Role::Button, b"MIT".as_slice(), choice.clone()),
+    ] {
+        let node = main_find(terminal.tree(), role, label);
+        let number = print.numbers.iter().position(|id| *id == node).unwrap() + 1;
+        let number = skein_lib::Decimal::of(u64::try_from(number).unwrap());
+        let skein_ui_text::Command::Act { node: pressed, first, .. } = skein_ui_text::command(
+            number.as_bytes(),
+            Some(print.numbers.as_slice()),
+            terminal.tree(),
+            terminal.limits().tree.text_per_node,
+        ) else {
+            panic!("inline command")
+        };
+        assert_eq!(pressed, node);
+        assert_eq!(crate::act(&mut terminal, pressed, first), Some(d::Action::Pages(d::pages::Act::Needs(action))));
+        numbers.push(number).unwrap();
+    }
+    let line = skein_lib::bytes::concat(&[
+        b"[",
+        numbers.get(0).unwrap().as_bytes(),
+        b"] Which license? \xc2\xb7 under 1 min [",
+        numbers.get(1).unwrap().as_bytes(),
+        b"] MIT",
+    ]);
+    assert!(skein_lib::bytes::find(print.text.as_slice(), &line).is_some());
+    needs_act(&mut root, choice);
+    let mut answered = f::browser_page_view(&root);
+    assert_action(&mut answered, Role::Button, b"Undo", d::pages::Act::Needs(N::Undo { object: PARSED }));
+    assert!(!main_nodes(answered.tree()).iter().any(|node| node.styles.as_slice().contains(&crate::look::HOME_LINE)));
+    needs_act(&mut root, N::Undo { object: PARSED });
+    let mut restored = f::browser_page_view(&root);
+    assert_action(
+        &mut restored,
+        Role::Button,
+        b"MIT",
+        d::pages::Act::Needs(N::Choose { object: PARSED, words: b"MIT".as_slice().into() }),
+    );
 }
 #[test]
 fn nonquestion_need_keeps_its_kind_and_deciding_act() {
@@ -1730,9 +1814,7 @@ fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: 
     .0
 }
 fn status_view(root: &d::Domain, browser: bool) -> crate::View {
-    let mut view = f::view_of(if browser { f::browser_words() } else { f::words() });
-    crate::build(&mut view, root, skein_lib::Wall::from_nanos(STATUS_NOW), &mut Queue::uncapped());
-    view
+    home_view_at(root, browser, skein_lib::Wall::from_nanos(STATUS_NOW))
 }
 fn kicker(root: &d::Domain, browser: bool) -> Box<[u8]> {
     let view = status_view(root, browser);
@@ -1785,7 +1867,7 @@ fn the_headline_counts_what_landed() {
         (9, 2, 3, 3, "The last piece of work landed 6 minutes ago. Nothing needs you."),
         (9, 2, 3, 2, "One piece of work landed since you last looked. Nothing needs you."),
         (9, 2, 3, 1, "Two pieces of work landed since you last looked. Nothing needs you."),
-        (15, 2, 12, 2, "10 pieces of work landed since you last looked. Nothing needs you."),
+        (15, 2, 14, 2, "12 pieces of work landed since you last looked. Nothing needs you."),
     ] {
         let mut parts = status_parts();
         parts.landed = landed;
@@ -1853,7 +1935,7 @@ fn home_draws_the_first_sitting_before_or_after_the_look_answers() {
     deliver_status(&mut root, watch, &status);
     for text in home_drawings(&root) {
         contains(&text, "Three pieces of work landed since you last looked. Nothing needs you.");
-        contains(&text, "Landing: 2 queued · last landed 1 min ago");
+        contains(&text, "Landing: 2 queued · last landed a minute ago");
     }
 
     // A brief with no main count can only be new by the first sitting's time.
@@ -1884,18 +1966,25 @@ fn the_foot_says_what_is_queued() {
             Some(STATUS_NOW - 6 * STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: 3 queued · last landed 6 min ago · Changes",
+            "Landing: 3 queued · last landed 6 min ago · Work · Changes",
+        ),
+        (
+            3,
+            Some(STATUS_NOW - STATUS_MINUTE),
+            false,
+            b"main".as_slice(),
+            "Landing: 3 queued · last landed a minute ago · Work · Changes",
         ),
         (
             0,
             Some(STATUS_NOW - 60 * STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: main last moved 1 h ago · nothing queued · Changes",
+            "Landing: main last moved 1 h ago · nothing queued · Work · Changes",
         ),
-        (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Changes"),
-        (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Changes"),
-        (0, None, true, b"".as_slice(), "Landing: nothing has landed yet · landing red · Changes"),
+        (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Work · Changes"),
+        (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Work · Changes"),
+        (0, None, true, b"".as_slice(), "Landing: nothing has landed yet · landing red · Work · Changes"),
     ] {
         let mut parts = status_parts();
         parts.queued = queued;
@@ -1921,23 +2010,22 @@ fn the_foot_says_what_is_queued() {
     }
 }
 #[test]
-fn the_foot_links_to_changes() {
+fn the_foot_links_to_work_and_changes() {
     let root = status_home(status_parts(), true, false, false);
     for browser in [false, true] {
         let mut view = status_view(&root, browser);
-        let foot = home_foot(view.tree());
-        let mut link = None;
-        for node in subtree(view.tree(), foot.id) {
-            if node.role == Role::Link {
-                link = Some(node.id);
-            }
+        for (label, url, address) in [
+            (
+                b"Work".as_slice(),
+                b"/projects/1/work".as_slice(),
+                Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
+            ),
+            (b"Changes".as_slice(), b"/projects/1/changes".as_slice(), Address::Changes { project: f::PROJECT }),
+        ] {
+            let link = main_find(view.tree(), Role::Link, label);
+            assert_eq!(crate::href(&mut view, link).as_deref(), Some(url));
+            assert_eq!(crate::act(&mut view, link, Act::Press), Some(d::Action::Pages(d::pages::Act::Go { address })));
         }
-        let link = link.unwrap();
-        assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/projects/1/changes".as_slice()));
-        assert_eq!(
-            crate::act(&mut view, link, Act::Press),
-            Some(d::Action::Pages(d::pages::Act::Go { address: Address::Changes { project: f::PROJECT } }))
-        );
     }
 }
 #[test]
@@ -2129,21 +2217,23 @@ fn home_answered_window_expires_and_sets_the_next_change() {
     }
 }
 #[test]
-fn later_home_card_keeps_its_card_and_meta() {
+fn later_need_keeps_its_line_or_its_full_card_meta() {
     use d::pages::needs::Act as N;
-    let mut root = everyday(false, &[PARSED, QUESTIONS[0]], true);
-    needs_act(&mut root, N::Later { object: PARSED });
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let mut last = None;
-        for node in main_nodes(view.tree()) {
-            if node.styles.as_slice().contains(&crate::look::NEED_CARD) {
-                last = Some(node);
+    for objects in [&[PARSED][..], &[PARSED, QUESTIONS[0]][..]] {
+        let mut root = everyday(false, objects, true);
+        needs_act(&mut root, N::Later { object: PARSED });
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let card = styled(view.tree(), crate::look::NEED_CARD);
+            let text = f::nodes_text(subtree(view.tree(), card.id));
+            contains(&text, "Which license?");
+            if objects.len() == 1 {
+                contains(&text, "later");
+            } else {
+                absent(&text, "later");
+                let line = styled(view.tree(), crate::look::HOME_LINE);
+                contains(&f::nodes_text(subtree(view.tree(), line.id)), "Which license?");
             }
         }
-        let card = last.unwrap();
-        let text = f::nodes_text(subtree(view.tree(), card.id));
-        contains(&text, "Which license?");
-        contains(&text, "later");
     }
 }
 #[test]
@@ -2248,9 +2338,22 @@ fn home_funds_and_proposal_keep_decisions_confirmation_and_short_lines() {
             drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::Cancel) });
         }
     }
-    let root = everyday(false, &[PARSED, funds], true);
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        main_find(view.tree(), Role::Paragraph, b"31 of 40 used.");
+    let mut root = everyday(false, &[PARSED, funds], true);
+    for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+        let line = styled(view.tree(), crate::look::HOME_LINE);
+        contains(&f::nodes_text(subtree(view.tree(), line.id)), "31 of 40 used.");
+        let release = main_find(view.tree(), Role::Button, b"Release");
+        let Some(d::Action::Pages(action @ d::pages::Act::Decide { act: c::ActKind::Release, object, .. })) =
+            crate::act(&mut view, release, Act::Press)
+        else {
+            panic!("release from the line")
+        };
+        assert_eq!(object, funds);
+        drive(&mut root, d::Event::Act { action: d::Action::Pages(action) });
+        let mut confirmed = f::browser_page_view(&root);
+        main_find(confirmed.tree(), Role::Dialog, b"Release this task?");
+        assert_action(&mut confirmed, Role::Button, b"Release", d::pages::Act::Confirm);
+        drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::Cancel) });
     }
 }
 
@@ -2713,13 +2816,12 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
             .collect();
         assert_eq!(rows.len(), 3, "one milestone and two plain goals, no standalone K3–K6 rows");
         assert_eq!(rows.iter().filter(|node| node.styles.as_slice().contains(&crate::look::MS_ROW)).count(), 1);
-        assert_eq!(
-            main_nodes(view.tree())
-                .iter()
-                .filter(|node| node.styles.as_slice().contains(&crate::look::NEED_CARD))
-                .count(),
-            3
-        );
+        for (style, count) in [(crate::look::NEED_CARD, 1), (crate::look::HOME_LINE, 3)] {
+            assert_eq!(
+                main_nodes(view.tree()).iter().filter(|node| node.styles.as_slice().contains(&style)).count(),
+                count
+            );
+        }
     }
     assert_eq!(root.pages().inbox().unwrap().rows.len(), 4);
     assert_eq!(root.pages().inbox().unwrap().needs().filter(|card| card.page.is_some()).count(), 4);
@@ -2867,6 +2969,10 @@ const BRIEF_SENTENCE: &str = "41 changes landed overnight.";
 const BRIEF_LEDE: &str =
     "first-run-projects is six of nine tasks in. Its store task hit the wasm size limit twice and was split in two.";
 
+fn brief_words() -> Box<[u8]> {
+    skein_lib::bytes::concat(&[BRIEF_SENTENCE.as_bytes(), b" ", BRIEF_LEDE.as_bytes()])
+}
+
 fn brief_parts(landed: u64, lede: &str, at: u64) -> w::ProjectStatus {
     let mut parts = status_parts();
     parts.brief = Some(w::StatusBrief {
@@ -2893,41 +2999,50 @@ fn no_brief_prose(view: &crate::View) {
 
 #[test]
 fn a_brief_above_seen_says_its_words_before_the_look_answers() {
-    let mut parts = brief_parts(2, BRIEF_LEDE, STATUS_NOW);
+    let mut parts = brief_parts(6, "L.", STATUS_NOW + (17 * 60 + 31) * STATUS_MINUTE);
+    parts.main = 6;
+    parts.brief.as_mut().unwrap().sentence = b"S.".as_slice().into();
     parts.unpaid = true;
-    let root = status_home(parts, false, false, false);
-    for browser in [false, true] {
-        let view = status_view(&root, browser);
-        absent(&f::main_text(view.tree()), "No brief: no account pays for your work here.");
-        main_find(view.tree(), Role::Heading { level: 1 }, b"41 changes landed overnight. Nothing needs you.");
-        let lede = styled(view.tree(), crate::look::HOME_LEDE);
-        let byline = styled(view.tree(), crate::look::HOME_BYLINE);
-        assert_eq!(lede.name.as_deref(), Some(BRIEF_LEDE.as_bytes()));
-        assert_eq!(byline.name.as_deref(), Some(b"Written by the status agent at 00:00".as_slice()));
-        let intro = children(subtree(view.tree(), styled(view.tree(), crate::look::HOME_INTRO).id));
-        if browser {
-            assert_eq!(intro.len(), 4);
-            assert_eq!(intro[2].id, lede.id);
-            assert_eq!(intro[3].id, byline.id);
-        } else {
-            assert_eq!(intro[1].role, Role::Paragraph);
-            let expected = crate::accounts::words::join(&[
-                b"Monday, 00:00 \xc2\xb7 you last looked 9 hours ago 41 changes landed overnight. Nothing needs you. ",
-                BRIEF_LEDE.as_bytes(),
-            ]);
-            assert_eq!(f::nodes_text(subtree(view.tree(), intro[1].id)).as_ref(), expected.as_ref());
-        }
-        let print = printed(&view);
-        let kicker = skein_lib::bytes::find(&print, b"you last looked").unwrap();
-        let headline = if browser {
-            kicker
-        } else {
-            skein_lib::bytes::find_from(&print, BRIEF_SENTENCE.as_bytes(), kicker).unwrap()
+    let now = parts.brief.as_ref().unwrap().at;
+    let mut drawings = None;
+    for look in [false, true] {
+        let fixture = StatusFixture {
+            document: parts.clone(),
+            answered: look,
+            goals: false,
+            shown: false,
+            goal_rows: None,
+            away: None,
         };
-        let lede = skein_lib::bytes::find(&print, BRIEF_LEDE.as_bytes()).unwrap();
-        let byline = skein_lib::bytes::find(&print, b"Written by the status agent").unwrap();
-        assert!(kicker <= headline && headline < lede && lede < byline);
-        absent(&print, "2 pieces of work landed since");
+        let (root, _) = home_documents_with_status(
+            forge_rows(true),
+            true,
+            true,
+            Some(NeedsFixture { objects: &QUESTIONS[..5], delivered: true, decided: true }),
+            None,
+            Some(&[]),
+            true,
+            Some(&fixture),
+        );
+        let expected = b"Five pieces of work landed since you last looked. Five things need you.";
+        let mut drawn = List::with_capacity(2);
+        for words in [f::words(), f::browser_words()] {
+            let mut view = f::view_of(words);
+            crate::build(&mut view, &root, skein_lib::Wall::from_nanos(now), &mut Queue::uncapped());
+            main_find(view.tree(), Role::Heading { level: 1 }, expected);
+            let lede = styled(view.tree(), crate::look::HOME_LEDE);
+            let byline = styled(view.tree(), crate::look::HOME_BYLINE);
+            assert_eq!(lede.name.as_deref(), Some(b"S. L.".as_slice()));
+            assert_eq!(byline.name.as_deref(), Some(b"Written by the status agent at 17:31".as_slice()));
+            let text = f::main_text(view.tree());
+            absent(&text, "No brief: no account pays for your work here.");
+            drawn.push(text).unwrap();
+        }
+        if look {
+            assert_eq!(drawings.as_ref(), Some(&drawn));
+        } else {
+            drawings = Some(drawn);
+        }
     }
 }
 
@@ -2993,9 +3108,7 @@ fn an_empty_lede_keeps_the_byline() {
     let root = status_home(brief_parts(2, "", STATUS_NOW), true, false, false);
     for browser in [false, true] {
         let view = status_view(&root, browser);
-        for node in main_nodes(view.tree()) {
-            assert!(!node.styles.as_slice().contains(&crate::look::HOME_LEDE));
-        }
+        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(BRIEF_SENTENCE.as_bytes()));
         assert_eq!(
             styled(view.tree(), crate::look::HOME_BYLINE).name.as_deref(),
             Some(b"Written by the status agent at 00:00".as_slice())
@@ -3439,7 +3552,7 @@ fn lede_and_byline_stand() {
     let root = away_home(away_fixture(1), false, &[], brief_parts(2, BRIEF_LEDE, STATUS_NOW));
     for browser in [false, true] {
         let view = status_view(&root, browser);
-        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(BRIEF_LEDE.as_bytes()));
+        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(brief_words().as_ref()));
         assert_eq!(
             styled(view.tree(), crate::look::HOME_BYLINE).name.as_deref(),
             Some(b"Written by the status agent at 00:00".as_slice())
@@ -3481,7 +3594,7 @@ fn spell_intro_without_decisions_uses_the_needs_sentence() {
             assert_eq!(kicker(&root, browser).as_ref(), kicker_words.as_bytes());
             main_find(view.tree(), Role::Heading { level: 1 }, headline.as_bytes());
             for node in main_nodes(view.tree()) {
-                assert!(!node.styles.as_slice().contains(&crate::look::DECIDED));
+                assert!(!node.styles.as_slice().contains(&crate::look::HOME_DECIDED));
             }
         }
     }
@@ -3513,7 +3626,7 @@ fn no_decided_region_with_no_row_or_to_begin() {
         let view = status_view(&root, true);
         absent(&f::main_text(view.tree()), "decided for you");
         for node in main_nodes(view.tree()) {
-            assert!(!node.styles.as_slice().contains(&crate::look::DECIDED));
+            assert!(!node.styles.as_slice().contains(&crate::look::HOME_DECIDED));
         }
     }
 }
@@ -3747,36 +3860,41 @@ fn needs_heads_count_findings_by_severity_in_both_shells_and_away() {
 }
 
 #[test]
-fn its_count_is_every_row_showing() {
-    let root = default_away(away_fixture(10));
-    let view = status_view(&root, true);
-    main_find(view.tree(), Role::Heading { level: 2 }, "Decided for you · 10".as_bytes());
-    let mut count = 0_u32;
-    for node in main_nodes(view.tree()) {
-        if node.styles.as_slice().contains(&crate::look::DECISION) {
-            count += 1;
-        }
+fn its_count_is_every_row_showing_and_the_newest_three_are_short() {
+    let mut fixture = away_fixture(5);
+    for (row, took) in
+        fixture.rows.iter_mut().zip(["First", "Second", "Third. This stays in the full row.", "Fourth", "Fifth"])
+    {
+        row.took = took.as_bytes().into();
     }
-    assert_eq!(count, 7);
-}
-#[test]
-fn limits_goes_to_settings() {
-    let root = default_away(away_fixture(1));
+    let root = default_away(fixture);
     for browser in [false, true] {
         let mut view = status_view(&root, browser);
-        let id = main_find(view.tree(), Role::Button, b"Limits");
-        let (node, act) = if browser {
-            (id, Act::Press)
-        } else {
-            f::terminal_command(view.tree(), &view.limits().tree, id, b"Limits", "Decided for you · 1".as_bytes())
-        };
-        assert_eq!(
-            crate::act(&mut view, node, act),
-            Some(d::Action::Pages(d::pages::Act::Away(d::pages::away::Act::Limits { project: f::PROJECT })))
-        );
+        main_find(view.tree(), Role::Heading { level: 2 }, "Decided for you · 5".as_bytes());
+        assert_action(&mut view, Role::Link, b"All decided", inbox_act());
+        let list = styled(view.tree(), crate::look::HOME_DECIDED);
+        let rows = children(subtree(view.tree(), list.id));
+        assert_eq!(rows.len(), 3);
+        for (row, took) in rows.iter().zip(["Third", "Fourth", "Fifth"]) {
+            let nodes = subtree(view.tree(), row.id);
+            let first = &nodes[1];
+            if browser {
+                assert_eq!(first.role, Role::Disclosure);
+                let folded = &nodes[2];
+                assert!(folded.states.as_slice().contains(&skein_ui::State::ShownFolded));
+                let text = f::nodes_text(subtree(view.tree(), folded.id));
+                contains(&text, "Sun 23:05");
+                contains(&text, took);
+                absent(&text, "Fix in the store or serve?");
+                absent(&text, "This stays in the full row.");
+            } else {
+                assert_eq!(row.role, Role::Paragraph);
+                contains(&f::nodes_text(nodes), took);
+            }
+            assert_eq!(nodes.last().unwrap().name.as_deref(), Some(b"Overturn".as_slice()));
+        }
     }
 }
-
 #[test]
 fn decided_row_names_its_tasks_milestone() {
     let mut away = away_fixture(1);
@@ -3785,8 +3903,8 @@ fn decided_row_names_its_tasks_milestone() {
     let root = default_away(away);
     for browser in [false, true] {
         let view = status_view(&root, browser);
-        let row = styled(view.tree(), crate::look::DECISION);
-        contains(&f::nodes_text(subtree(view.tree(), row.id)), "Store shape › welcome-stall · Sun 23:05");
+        let row = styled(view.tree(), crate::look::HOME_DECIDED_LINE);
+        contains(&f::nodes_text(subtree(view.tree(), row.id)), "In serve · Store shape");
     }
 }
 
@@ -3818,9 +3936,9 @@ fn a_row_says_title_and_clock() {
         let root = default_away(away);
         for browser in [false, true] {
             let view = status_view(&root, browser);
-            let row = styled(view.tree(), crate::look::DECISION);
+            let row = styled(view.tree(), crate::look::HOME_DECIDED_LINE);
             let text = f::nodes_text(subtree(view.tree(), row.id));
-            contains(&text, "welcome-stall · Sun 23:05");
+            contains(&text, "In serve · welcome-stall");
             contains(&text, "Fix in the store or serve?");
             contains(&text, "In serve");
             absent(&text, "The store changes a record.");
@@ -3830,19 +3948,10 @@ fn a_row_says_title_and_clock() {
                 }
             }
             main_find(view.tree(), Role::Button, b"Overturn");
-            let mut line = None;
-            for node in main_nodes(view.tree()) {
-                if node.styles.as_slice().contains(&crate::look::DECISION_ALLOWED) {
-                    line = node.name.as_deref();
-                }
+            match allowed {
+                Some(allowed) => contains(&text, allowed),
+                None => absent(&text, "Allowed:"),
             }
-            assert_eq!(
-                line,
-                match allowed {
-                    Some(allowed) => Some(allowed.as_bytes()),
-                    None => None,
-                }
-            );
             if let Some(allowed) = allowed {
                 let took = skein_lib::bytes::find(&text, b"In serve").unwrap();
                 let allowed_at = skein_lib::bytes::find(&text, allowed.as_bytes()).unwrap();
@@ -3850,7 +3959,7 @@ fn a_row_says_title_and_clock() {
             }
             if !browser {
                 let printed = printed(&view);
-                contains(&printed, "welcome-stall · Sun 23:05 Fix in the store or serve? In serve");
+                contains(&printed, "Sun 23:05 In serve · welcome-stall Fix in the store or serve?");
                 if let Some(allowed) = allowed {
                     contains(&printed, allowed);
                 }
@@ -3868,9 +3977,9 @@ fn a_row_without_facts_shows_task_number_and_no_action() {
     let root = default_away(away);
     for browser in [false, true] {
         let view = status_view(&root, browser);
-        let row = styled(view.tree(), crate::look::DECISION);
+        let row = styled(view.tree(), crate::look::HOME_DECIDED_LINE);
         let nodes = subtree(view.tree(), row.id);
-        contains(&f::nodes_text(nodes), "Task 99 · Sun 23:05");
+        contains(&f::nodes_text(nodes), "In serve · Task 99");
         for node in nodes {
             assert!(!node.styles.as_slice().contains(&crate::look::DECISION_LATE));
         }
@@ -3880,18 +3989,13 @@ fn a_row_without_facts_shows_task_number_and_no_action() {
 fn assert_decision_end(ended: Option<w::DecidedEnd>, overturned: bool, late: &str) {
     let mut away = away_fixture(1);
     let row = away.rows.get_mut(0).unwrap();
-    let landed = match &ended {
-        Some(ended) => ended.done,
-        None => false,
-    };
     row.facts.as_mut().unwrap().ended = ended;
     row.overturned = overturned;
     let root = default_away(away);
     for browser in [false, true] {
         let view = status_view(&root, browser);
-        let node = styled(view.tree(), crate::look::DECISION_LATE);
-        assert_eq!(node.name.as_deref(), Some(late.as_bytes()));
-        assert_eq!(node.styles.as_slice().contains(&crate::look::DECISION_LANDED), landed);
+        let row = styled(view.tree(), crate::look::HOME_DECIDED_LINE);
+        contains(&f::nodes_text(subtree(view.tree(), row.id)), late);
         if !browser {
             let print = printed(&view);
             contains(&print, late);
@@ -3899,7 +4003,10 @@ fn assert_decision_end(ended: Option<w::DecidedEnd>, overturned: bool, late: &st
             absent(&print, "✓");
         }
         assert_eq!(
-            styled(view.tree(), crate::look::DECISION).styles.as_slice().contains(&crate::look::DECISION_OVERTURNED),
+            styled(view.tree(), crate::look::HOME_DECIDED_LINE)
+                .styles
+                .as_slice()
+                .contains(&crate::look::DECISION_OVERTURNED),
             overturned
         );
         assert_eq!(styled(view.tree(), crate::look::DECISION_TOOK).name.as_deref(), Some(b"In serve".as_slice()));
@@ -3907,27 +4014,29 @@ fn assert_decision_end(ended: Option<w::DecidedEnd>, overturned: bool, late: &st
 }
 #[test]
 fn done_says_landed() {
-    for (at, late) in
-        [(STATUS_NOW, "landed 00:00"), (STATUS_NOW - (24 * 60 + 4 * 60 + 59) * STATUS_MINUTE, "landed Sat 19:01")]
-    {
+    for (at, late) in [
+        (STATUS_NOW, "Its work landed 00:00."),
+        (STATUS_NOW - (24 * 60 + 4 * 60 + 59) * STATUS_MINUTE, "Its work landed Sat 19:01."),
+    ] {
         assert_decision_end(Some(w::DecidedEnd { at, done: true }), false, late);
     }
 }
 #[test]
 fn ended_says_ended() {
-    for (at, late) in
-        [(STATUS_NOW, "ended 00:00"), (STATUS_NOW - (24 * 60 + 2 * 60 + 38) * STATUS_MINUTE, "ended Sat 21:22")]
-    {
+    for (at, late) in [
+        (STATUS_NOW, "Its work ended 00:00."),
+        (STATUS_NOW - (24 * 60 + 2 * 60 + 38) * STATUS_MINUTE, "Its work ended Sat 21:22."),
+    ] {
         assert_decision_end(Some(w::DecidedEnd { at, done: false }), false, late);
     }
 }
 #[test]
 fn overturned_says_it_asks_again_and_strikes_took() {
-    assert_decision_end(None, true, "Overturned: it asks you again");
+    assert_decision_end(None, true, "Overturned: it asks you again.");
 }
 #[test]
 fn ended_and_overturned_says_landed_and_strikes_took() {
-    assert_decision_end(Some(w::DecidedEnd { at: STATUS_NOW, done: true }), true, "landed 00:00");
+    assert_decision_end(Some(w::DecidedEnd { at: STATUS_NOW, done: true }), true, "Its work landed 00:00.");
 }
 #[test]
 fn away_needs_head_is_still_only_while_needs_show() {
@@ -4036,7 +4145,7 @@ fn a_brief_written_since_the_last_look_shows_with_nothing_new_landed() {
     for browser in [false, true] {
         let view = status_view(&root, browser);
         contains(&f::main_text(view.tree()), BRIEF_SENTENCE);
-        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(BRIEF_LEDE.as_bytes()));
+        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(brief_words().as_ref()));
         assert_eq!(
             styled(view.tree(), crate::look::HOME_BYLINE).name.as_deref(),
             Some(b"Written by the status agent at 00:00".as_slice())
@@ -4055,7 +4164,7 @@ fn a_brief_covering_unseen_main_work_shows_even_if_written_before_the_look() {
     for browser in [false, true] {
         let view = status_view(&root, browser);
         contains(&f::main_text(view.tree()), BRIEF_SENTENCE);
-        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(BRIEF_LEDE.as_bytes()));
+        assert_eq!(styled(view.tree(), crate::look::HOME_LEDE).name.as_deref(), Some(brief_words().as_ref()));
     }
 }
 

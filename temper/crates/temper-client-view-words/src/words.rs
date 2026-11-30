@@ -1553,6 +1553,10 @@ pub enum Word {
     Overturn,
     HomeDecisionOverturned,
     HomeDecisionEnded,
+    HomeAllDecided,
+    HomeDecisionWorkLanded,
+    HomeDecisionWorkEnded,
+    HomeDecisionAskedAgain,
     HomeDecisionLanded,
     HomeDecidedCount,
     HomeDecidedMany,
@@ -2405,7 +2409,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing searches show the probe, both bounds and blamed prefixes (domain/landing-search.md, 8).
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
-const PHRASES: u32 = 2980;
+// Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
+const PHRASES: u32 = 2984;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2434,10 +2439,11 @@ const PHRASES: u32 = 2980;
 // The composer picker removes the bar and explicit-apply phrase segments (3.5).
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
-const SEGMENTS: u32 = 5559;
+// Project Home decisions add eight literal and hole segments.
+const SEGMENTS: u32 = 5567;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69158;
-const ALL: [Word; 2226] = [
+const ENGLISH_BYTES: u32 = 69232;
+const ALL: [Word; 2230] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3912,6 +3918,10 @@ const ALL: [Word; 2226] = [
     Word::Overturn,
     Word::HomeDecisionOverturned,
     Word::HomeDecisionEnded,
+    Word::HomeAllDecided,
+    Word::HomeDecisionWorkLanded,
+    Word::HomeDecisionWorkEnded,
+    Word::HomeDecisionAskedAgain,
     Word::HomeDecisionLanded,
     Word::HomeDecidedCount,
     Word::HomeDecidedMany,
@@ -6194,6 +6204,10 @@ impl Word {
             Self::Overturn => 3654,
             Self::HomeDecisionOverturned => 3653,
             Self::HomeDecisionEnded => 3652,
+            Self::HomeAllDecided => 9971,
+            Self::HomeDecisionWorkLanded => 9972,
+            Self::HomeDecisionWorkEnded => 9973,
+            Self::HomeDecisionAskedAgain => 9974,
             Self::HomeDecisionLanded => 3651,
             Self::HomeDecidedCount => 3648,
             Self::HomeDecidedMany => 3647,
@@ -9032,6 +9046,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::Overturn => (&[b"Overturn"], &[]),
         Word::HomeDecisionOverturned => (&[b"Overturned: it asks you again"], &[]),
         Word::HomeDecisionEnded => (&[b"ended ", b""], &[Name]),
+        Word::HomeAllDecided => (&[b"All decided"], &[]),
+        Word::HomeDecisionWorkLanded => (&[b"Its work landed ", b"."], &[Name]),
+        Word::HomeDecisionWorkEnded => (&[b"Its work ended ", b"."], &[Name]),
+        Word::HomeDecisionAskedAgain => (&[b"Overturned: it asks you again."], &[]),
         Word::HomeDecisionLanded => (&[b"landed ", b""], &[Name]),
         Word::ReachWording => (&[b"wording choices"], &[]),
         Word::ReachRetry => (&[b"retries and splits"], &[]),
