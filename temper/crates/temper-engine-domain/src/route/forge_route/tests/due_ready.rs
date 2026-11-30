@@ -19,36 +19,13 @@ pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Li
     let mut batch = List::with_capacity(8);
     for number in changes {
         batch
-            .push(tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: jig_domain_tasks::CharterScope::Project,
-                number: *number,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Procedure { connector: 0, code: 2 },
-                llm: None,
-                spec: tasks::Spec {
-                    parameters: Box::new([
-                        tasks::Parameter::Resource { name: 1, connector: 0, resource: forge::tag(1, 1) },
-                        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-                    ]),
-                    ..template.spec.clone()
-                },
-                contract: template.contract.clone(),
-                deadline: tasks::Deadline::Named,
-                authority: template.authority.clone(),
-                numbers: template.numbers,
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            })
+            .push(super::train_task(
+                template,
+                *number,
+                super::train_change_parameters(1),
+                template.contract.clone(),
+                Box::new([]),
+            ))
             .unwrap();
         let mut row = super::change_row(Some(*number));
         row.task = *number;
@@ -66,29 +43,14 @@ pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Li
     tasks::step(
         &mut domain.engine.core_mut().tasks,
         &env.with(env.limits.tasks),
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: super::super::super::internal(u64::MAX),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: batch.into_boxed(),
-        },
+        super::train_batch(batch.into_boxed()),
         &mut made,
     );
     for task in changes {
         assert!(domain.engine.core().tasks.task(*task).is_some(), "{made:?}");
         settle(&mut domain, &env, *task);
     }
-    forge::step(
-        &mut domain.forge,
-        &crate::translate::environment_forge(&env),
-        forge::Event::Connection {
-            forge: 1,
-            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
-        },
-        &mut Queue::uncapped(),
-    );
+    super::connect_train_forge(&mut domain, &env);
     for event in [forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, forge::Event::CatchUp]
     {
         forge::step(&mut domain.forge, &crate::translate::environment_forge(&env), event, &mut Queue::uncapped());
@@ -100,19 +62,7 @@ pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Li
 
 // As in train_root, end the completed readiness step without changing its ready row.
 pub(super) fn settle(domain: &mut Domain, env: &Env<Limits>, task: u64) {
-    let (_, _, step) = domain.engine.core().tasks.procedure_due(task).expect("step due before settling");
-    super::task_event(
-        domain,
-        env,
-        tasks::Event::Procedure {
-            reads_project: false,
-            reply_to: super::super::super::internal(u64::MAX),
-            task,
-            step,
-            read: None,
-            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
-        },
-    );
+    super::wait_train_task(domain, env, task);
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
     domain.forge.offered_change(task);
     domain.forge.wait_change(&crate::translate::environment_forge(env), task, None);

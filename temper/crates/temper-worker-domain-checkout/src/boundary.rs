@@ -62,6 +62,8 @@ pub enum Event {
     DependencyLanded { hold: Token, landed: bool },
     /// A push waits for an answer before it touches the remote.
     PushAdmission { hold: Token, answer: Result<(), Box<[u8]>> },
+    /// The engine settled this hold's documents push, or explicitly refused its outcome.
+    DocumentsTold { hold: Token, answer: Result<(), Box<[u8]>> },
     /// A clear supersedes check writes still in flight.
     Reds { hold: Token, action: crate::git::Reds },
     /// Prepare a workspace for `spec`, on behalf of `client`, which holds it
@@ -121,6 +123,12 @@ pub enum Request {
         expected: Option<Commit>,
         commit: Commit,
         admission: Admission,
+    },
+    /// Tell the engine a finished documents push before doing anything else with the delivery.
+    TellDocuments {
+        client: Token,
+        hold: Token,
+        outcome: Box<Landing>,
     },
     WithdrawAdmission {
         client: Token,
@@ -198,6 +206,7 @@ pub struct Spec {
     pub rerun: Option<u32>,
     /// The repositories, side by side, each named once.
     pub repositories: Box<[Repository]>,
+    pub documents: Option<Box<crate::documents::Item>>,
 }
 
 /// A repository of a spec.
@@ -255,6 +264,7 @@ pub enum Admission {
     Ordinary,
     Offer { message: Message, finish: FinishHook, way: Option<Box<[u8]>>, hook: Option<Box<[u8]>> },
     Rewind,
+    Documents(crate::documents::Change),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -420,7 +430,7 @@ pub enum Refusal {
 pub enum Outcome {
     /// What came of each repository, in the spec's order. Pushing several is
     /// not atomic: each lands or not on its own.
-    Pushed { landings: Box<[Landing]> },
+    Pushed { landings: Box<[Landing]>, documents: Option<Box<crate::documents::Saved>> },
     /// Refused at the entrance: nothing was committed or pushed.
     Refused { refusal: Refusal },
 }

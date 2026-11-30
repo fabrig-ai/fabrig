@@ -1190,7 +1190,7 @@ fn a_change_hot_written_without_ci_recheck_defaults_it_to_none() {
 }
 
 #[test]
-fn a_copy_offer_in_the_previous_layout_defaults_its_exit_and_hook() {
+fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
     use super::fixtures;
     use crate::records;
     use skein_codec::{
@@ -1212,6 +1212,7 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_and_hook() {
     let old_root = old.root(b"Row", Some(b"copy")).unwrap();
     let new_root = new.root(b"Row", Some(b"copy")).unwrap();
     let mut old_offer = CopyOffer {
+        documents: Some([6; 32]),
         number: 1,
         commit: [4; 32],
         base: [2; 32],
@@ -1248,6 +1249,7 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_and_hook() {
     old_offer.spend = None;
     old_offer.prompt = Box::new([]);
     old_offer.hook = None;
+    old_offer.documents = None;
     copy.offer = Some(old_offer);
     assert_eq!(records::decode(current.as_slice(), &bounds), Ok(Stored::Copy(Box::new(copy))));
 }
@@ -1324,4 +1326,67 @@ fn a_goal_base_release_defaults_to_false_for_an_old_hot_change() {
     };
     let goal_hold = d::Stored::ChangeHot(Box::new(hot));
     assert_eq!(records::decode(&records::encode(&goal_hold), &bounds), Ok(goal_hold));
+}
+
+#[test]
+fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
+    use super::fixtures;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let current = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let documents = current.lines().find(|line| line.starts_with("record Documents {")).unwrap();
+    let previous = current
+        .replace(documents, "")
+        .replace(", documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments }", " }")
+        .replace("kept_documents was goal_plan: KeptDocuments", "goal_plan: GoalPlan")
+        .replace("KeptDocuments was GoalPlan", "GoalPlan")
+        .replace("work was goal: u64", "goal: u64")
+        .replace("DocumentFile was GoalPlanFile", "GoalPlanFile")
+        .replace("pieces DocumentFile", "pieces GoalPlanFile")
+        .replace("KeptFiles was KeptGoalPlan", "KeptGoalPlan")
+        .replace("kept: KeptFiles", "kept: KeptGoalPlan")
+        .replace("KeptState was GoalPlanState", "GoalPlanState")
+        .replace("state: KeptState", "state: GoalPlanState")
+        .replace("enum DotGoal { unrecorded, goal, project, documents }", "enum DotGoal { unrecorded, goal, project }")
+        .replace(" documents: option fixed 32 = none", "");
+    let old = skein_codec::schema::parse(previous.as_bytes()).unwrap();
+    let new = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let (_, d::Stored::Hold(mut hold)) =
+        fixtures::names_holds_and_topics().into_iter().find(|(name, _)| *name == "run branch").unwrap()
+    else {
+        panic!("a run branch hold")
+    };
+    let kept = d::KeptDocuments {
+        work: hold.task,
+        repository: skein_forge::api::Repository { forge: hold.name.forge, repository: hold.name.repository },
+        commit: [7; 32],
+        state: d::KeptState::Kept {
+            files: Box::new([d::DocumentFile { name: b"plan.md".as_slice().into(), bytes: b"Plan".as_slice().into() }]),
+            left: 1,
+        },
+    };
+    hold.dot_goal = d::DotGoal::Goal;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    for (was, now, row) in
+        [("goal_plan", "kept_documents", d::Stored::KeptDocuments(kept)), ("hold", "hold", d::Stored::Hold(hold))]
+    {
+        let before = old.root(b"Row", Some(was.as_bytes())).unwrap();
+        let after = new.root(b"Row", Some(now.as_bytes())).unwrap();
+        let upgrade = Plan::derive(&old, before, &[], &new, after, &[]).expect("previous layout upgrades");
+        let write_old = Plan::between(Mode::Read, &new, after, &[], &old, before, &[]).unwrap();
+        let mut work = Workspace::new();
+        let mut prior = skein_lib::Buffer::with_capacity(4096);
+        assert!(work.fit(&write_old));
+        write_old.convert(&crate::records::encode(&row), &mut prior, &mut work).unwrap();
+        let mut restored = skein_lib::Buffer::with_capacity(4096);
+        assert!(work.fit(&upgrade));
+        upgrade.convert(prior.as_slice(), &mut restored, &mut work).unwrap();
+        assert_eq!(crate::records::decode(restored.as_slice(), &bounds), Ok(row));
+    }
+    // The existing store key for work 7 is unchanged by the value's rename.
+    let mut writer = skein_kv::KeyWriter::new(99);
+    writer.tag(55).u64(7);
+    let key = writer.finish().unwrap();
+    assert_eq!(crate::keys::decode(&key, &fixtures::LIMITS), Some(d::Key::KeptDocuments { work: 7 }));
 }

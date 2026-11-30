@@ -519,7 +519,10 @@ loop (`real-loop.md`) and from another process.
   keeping its git state in each repository's `.git` as skein's fake
   checkout keeps it, and reaches the fake forge through its typed
   transport. Its commits are the fake forge's counts, written as 40-digit
-  ids (skein's `testing/fakes/forgejo.md`, section 1).
+  ids (skein's `testing/fakes/forgejo.md`, section 1). skein's fake
+  checkout keeps no ignore rules, so a copy's clean
+  (../protocol/git-operations.md, 1.16) removes every untracked file, as
+  `clean -ffdxq` does.
 - **What it prints:** what real git prints for those invocations: the
   porcelain lines, the NUL-separated paths and the ids ../protocol/git.md
   reads, and git's exit statuses; and, for the fake forge's refusals and

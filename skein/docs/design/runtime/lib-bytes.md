@@ -166,3 +166,36 @@ signature, a token or a state with it.
 - **Its users.** temper's engine, naming a file of a pull request by its
   blob id where the repository is SHA-1 (temper's
   `domain/forge/change/repairs.md`, a resolution's pull section).
+
+### 1.4 A line diff
+
+`lib::diff` renders the change between two texts as git's unified diff,
+for a person or an agent to read what changed in a file. It applies
+nothing and parses nothing.
+
+- **`diff::unified(name: &[u8], before: Option<&[u8]>, after:
+  Option<&[u8]>, out: &mut Buffer) -> u64`** appends one file's change
+  to the caller's bounded `Buffer` and returns how many bytes it left
+  out: `before` none for a file added, `after` none for one removed, an
+  empty text being a present file. Two equal texts write nothing.
+- **The form,** with three lines of context: `--- a/NAME` or
+  `--- /dev/null`, then `+++ b/NAME` or `+++ /dev/null`, then each hunk,
+  `@@ -L,S +L,S @@` with both counts always written and L 0 for an empty
+  side, then its lines, each starting ` `, `-` or `+`. A last line with
+  no line feed is followed by `\ No newline at end of file`. Lines are the
+  bytes between line feeds, compared as bytes; two changes with at most
+  six unchanged lines between them are in one hunk, so contexts that
+  touch join as well as those that overlap.
+- **An edit script of least length,** so the diff is the shortest one;
+  applying its hunks to the text before gives the text after. Texts of
+  65,536 bytes each are diffed within a bound on steps the module states,
+  `SEARCH_BUDGET`, past which, and for a longer text, it writes the
+  change as the whole of one side removed and the whole of the other
+  added.
+- **Cut at a whole line:** a line that doesn't fit the buffer is left
+  out, with every line after it, and their bytes counted, so a reader
+  sees a diff that stops at a line, never one that stops inside it. The
+  two file headers fit together or neither is written.
+- **Its users.** temper's worker, writing the change a work's documents'
+  save makes, and its client's `documents change` (temper's
+  `domain/documents/README.md`, 4 and 8).

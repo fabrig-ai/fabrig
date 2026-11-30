@@ -57,6 +57,11 @@ fn ctl_hello_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session() {
 }
 
 #[test]
+fn chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session() {
+    repository::chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(&workspace());
+}
+
+#[test]
 fn committed_qa_recipes_never_set_up_the_owned_forge() {
     repository::committed_qa_recipes_never_set_up_the_owned_forge(&workspace());
 }

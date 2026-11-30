@@ -1,6 +1,13 @@
 # box-backends: status
 
-2026-11-22. Where the tree's code lags or departs from [box-backends.md](box-backends.md).
+2026-11-30. Where the tree's code lags or departs from [box-backends.md](box-backends.md).
+
+- **Design departs:** 1: the request of 2026-11-30 (QA gaps 65 and 71)
+  asked that a chat in its own copy and a pair, each started on a fresh
+  box, offer their work and land it. "Pair" names no way since
+  `../../draft/one-door.md`, 7: a pair is the chat in its own copy, so
+  one script serves both and nothing starts a pair apart. The goal's
+  designer decided it, the request's intent kept.
 
 - **Departs:** 1: a malformed `TEMPER_INTERNAL_FAKE_BOX_PORTS` refuses even a
   retained sandbox, where the section says it keeps its ports whatever

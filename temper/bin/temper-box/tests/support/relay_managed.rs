@@ -530,7 +530,7 @@ pub fn run() -> io::Result<()> {
     let shared = Arc::new(Shared {
         fake: fake.is_some(),
         transport: Transport::new(fake)?,
-        guard: Guard { owner: OWNER.into(), repository: NAME.into(), installation: 0, prefix },
+        guard: Guard { owner: OWNER.into(), repository: NAME.into(), installation: 0, prefix, document_ref: None },
         person,
         state: Mutex::new(State::default()),
         journal: Mutex::new(
@@ -607,6 +607,7 @@ fn policy_shared() -> Shared {
             repository: "temper-probe-2".into(),
             installation: 0,
             prefix: "temper/live-test/".into(),
+            document_ref: None,
         },
         person: "alice".into(),
         state: Mutex::new(State::default()),
@@ -660,6 +661,7 @@ fn journal_distinguishes_learn_redirect_guard_and_upstream_refusals() {
             repository: "temper-probe-2".into(),
             installation: 0,
             prefix: "temper/live-test/".into(),
+            document_ref: None,
         },
         person: "alice".into(),
         state: Mutex::new(State { tokens: vec!["private-token".into()], ..State::default() }),
@@ -750,6 +752,7 @@ fn delivery_polls_have_their_own_cap_and_leave_the_git_budget_available() {
             repository: "temper-probe-2".into(),
             installation: 0,
             prefix: "temper/live-test/".into(),
+            document_ref: None,
         },
         person: "alice".into(),
         state: Mutex::new(State {

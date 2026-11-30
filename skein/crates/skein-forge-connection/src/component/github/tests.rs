@@ -334,3 +334,42 @@ fn failed_later_page_preserves_committed_table() {
 
 #[path = "../../tests/github_events.rs"]
 mod events;
+
+#[test]
+fn github_log_full_ref_push_is_reported_once_without_a_hint() {
+    const DOCUMENTS: &[u8] = br#"{"repository":{"id":2},"ref":"refs/temper/temper/1/d2","after":"0100000000000000000000000000000000000000","deleted":false,"sender":{"id":3}}"#;
+    const BRANCH: &[u8] = br#"{"repository":{"id":2},"ref":"refs/heads/work","after":"0100000000000000000000000000000000000000","deleted":false,"sender":{"id":3}}"#;
+    let (mut component, env) = pending();
+    let limits = crate::limits::documents(&env.limits);
+    let super::super::ForgeEntry { base, dialect } = component.forges.get_mut(0).unwrap();
+    let super::super::Dialect::GitHub(gh) = dialect else { panic!("GitHub fixture") };
+    let mut up = Queue::with_capacity(4);
+    base.own = Some(skein_lib::Token::new(7));
+    for wire in [DOCUMENTS, BRANCH] {
+        let delivery = github::delivery::decode(b"push", wire, &limits).expect("push delivery");
+        component.common.github_logged(
+            base,
+            gh,
+            github::log::Logged { event: Box::from(*b"push"), delivery, repository: None },
+            &mut up,
+        );
+    }
+    assert!(!component.common.github_log_local(base, gh, &env, &mut up));
+    let Event::Fact { forge, fact } = up.pop().unwrap() else { panic!("custom ref's diagnostic") };
+    assert_eq!(forge, base.forge.number);
+    assert_eq!(fact, Fact::IgnoredPush { repository: 2 });
+    let Event::Hint(hint) = up.pop().unwrap() else { panic!("the branch push still hints") };
+    assert_eq!(
+        hint.hint.change,
+        api::Change::BranchMoved {
+            branch: Box::from(*b"work"),
+            head: {
+                let mut id = [0; 32];
+                id[0] = 1;
+                id
+            },
+            actor: 3
+        }
+    );
+    assert!(up.is_empty());
+}

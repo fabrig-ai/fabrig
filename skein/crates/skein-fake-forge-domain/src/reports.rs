@@ -217,16 +217,34 @@ pub(crate) fn commits(
         if old.contains(&id) {
             continue;
         }
-        let object = domain.object(id).expect("commit history");
-        let mut parents = List::with_capacity(2);
-        for parent in [object.parent, object.merge_parent].into_iter().flatten() {
-            parents.push(parent).expect("two parents");
-        }
-        commits
-            .push(api::CommitMessage { id, parents: parents.into_boxed(), message: object.message.clone() })
-            .expect("bounded history");
+        commits.push(commit_message(domain, id)).expect("bounded history");
     }
     Ok(Answer::Commits { commits: commits.into_boxed() })
+}
+
+pub(crate) fn history(domain: &Domain, repository: &Repository, head: u64) -> Result<Answer, Error> {
+    if !repository.has.contains(&head) {
+        return Err(Error::Missing(What::Commit));
+    }
+    let history = crate::git::ancestors(domain, head);
+    let mut commits = List::with_capacity(history.len());
+    for &id in &history {
+        commits.push(commit_message(domain, id)).expect("one row per ancestor");
+    }
+    let mut commits = commits.into_boxed();
+    // Children have higher ids than their parents, so this keeps head first
+    // and lists each reachable commit once even on a converging history.
+    commits.reverse();
+    Ok(Answer::Commits { commits })
+}
+
+fn commit_message(domain: &Domain, id: u64) -> api::CommitMessage {
+    let object = domain.object(id).expect("commit history");
+    let mut parents = List::with_capacity(2);
+    for parent in [object.parent, object.merge_parent].into_iter().flatten() {
+        parents.push(parent).expect("two parents");
+    }
+    api::CommitMessage { id, time: object.time, parents: parents.into_boxed(), message: object.message.clone() }
 }
 
 /// Every latest job attempt completed without a runner fault.

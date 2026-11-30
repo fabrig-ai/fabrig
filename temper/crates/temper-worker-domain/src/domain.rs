@@ -65,7 +65,8 @@ pub struct Domain {
     /// Each run's workspace items, until the engine has its answer, by the
     /// token the root names them by to the hub, and by the engine's names
     /// for the run and the attempt.
-    pub(crate) items: Map<Token, Items>,
+    // Keep the larger item records out of the tree nodes.
+    pub(crate) items: Map<Token, Box<Items>>,
     pub(crate) items_by_run: Map<(Token, Token), Token>,
     /// The token the next items are named by.
     pub(crate) next_items: u64,
@@ -448,7 +449,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         agent::fire(&mut domain.agent, &route::agent_env(env), &mut domain.agent_out);
     }
     crate::reds::fire(domain, env);
-    crate::push_admission::fire(domain, env);
+    crate::push_admission::fire(domain, env, out);
     host::fire_sources(&mut domain.host, &route::host_env(env), &mut domain.host_out);
     settle(domain, env, out);
     crate::stopping::fire(domain, env, out);

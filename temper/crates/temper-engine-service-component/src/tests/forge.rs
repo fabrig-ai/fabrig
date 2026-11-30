@@ -1035,3 +1035,18 @@ fn a_refused_origin_waits_for_note_room() {
     assert_eq!(engine.notes.len(), 1);
     assert!(engine.forge.above.is_empty());
 }
+
+#[test]
+fn ignored_full_ref_push_only_reaches_the_engine_log() {
+    let mut service = fixtures::ready();
+    let engine = service.engine.as_mut().expect("engine");
+    engine.forge.above.push(skein_forge_connection::Event::Fact {
+        forge: 1,
+        fact: skein_forge_connection::Fact::IgnoredPush { repository: 2 },
+    });
+    crate::engine::forge_pass(engine);
+    assert!(engine.events.is_empty(), "no branch event reaches the engine domain");
+    crate::engine::forge_pass(engine);
+    assert_eq!(service.notes().pop(), Some(crate::Note::ForgeIgnoredPush { number: 1, repository: 2 }));
+    assert!(service.notes().is_empty(), "the diagnostic is emitted once");
+}

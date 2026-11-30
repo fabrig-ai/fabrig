@@ -1,6 +1,7 @@
 # tools-reads: status
 
-2026-11-29. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-11-30. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+
 
 
 
@@ -17,6 +18,7 @@
 - **Not yet:** 1: `role list` and `role show`; 3: `role start` (`../../domain/agent/standing.md`, section 6).
 
 - **Not yet:** 1: `landing times` [in flight: change 2671].
+
 
 
 

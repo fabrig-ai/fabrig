@@ -104,7 +104,9 @@ pub fn read(
         | Read::Run { .. }
         | Read::Tree { .. }
         | Read::Artifact { .. }
-        | Read::Commits { .. } => crate::What::Repository,
+        | Read::Commits { .. }
+        | Read::Ref { .. }
+        | Read::History { .. } => crate::What::Repository,
     };
     out.push(crate::Request::ResourceRefused {
         task,

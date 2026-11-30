@@ -22,6 +22,7 @@ mod account_acts;
 mod choices;
 mod copy;
 
+mod chat_request;
 mod chat_template;
 
 mod amend_choice;

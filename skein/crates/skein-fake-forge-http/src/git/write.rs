@@ -56,6 +56,7 @@ pub(super) fn call(json: &mut Encoder, call: &Call) -> Result<(), writer::Refusa
             text(json, b"repository", repository);
             match want {
                 api::Want::Branch(branch) => text(json, b"branch", branch),
+                api::Want::Ref(reference) => text(json, b"ref", reference),
                 api::Want::Commit(commit) => number(json, b"commit", *commit),
                 api::Want::Default => {}
             }
@@ -72,6 +73,20 @@ pub(super) fn call(json: &mut Encoder, call: &Call) -> Result<(), writer::Refusa
             if let Some(expected) = expected {
                 number(json, b"expected", *expected);
             }
+        }
+        Call::PushRef { repository, reference, commit, expected } => {
+            text(json, b"repository", repository);
+            text(json, b"ref", reference);
+            number(json, b"commit", *commit);
+            if let Some(expected) = expected {
+                number(json, b"expected", *expected);
+            }
+        }
+        Call::PushWithLease { repository, branch, commit, expected } => {
+            text(json, b"repository", repository);
+            text(json, b"branch", branch);
+            number(json, b"commit", *commit);
+            number(json, b"lease", *expected);
         }
         Call::Branch { repository, branch } => {
             text(json, b"repository", repository);

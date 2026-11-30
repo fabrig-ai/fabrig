@@ -80,6 +80,7 @@ impl Plan {
             }
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Items { .. }
@@ -91,6 +92,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Checks { .. }
             | Read::Protection { .. }
@@ -191,6 +193,7 @@ impl Plan {
             Read::Statuses { .. }
             | Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Items { .. }
@@ -202,6 +205,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Checks { .. }
             | Read::Protection { .. }
@@ -343,6 +347,7 @@ fn is_statuses(read: &Read) -> bool {
         | Read::PullFor { .. }
         | Read::Locate { .. }
         | Read::Settings
+        | Read::Ref { .. }
         | Read::Branch { .. }
         | Read::Branches { .. }
         | Read::Items { .. }
@@ -354,6 +359,7 @@ fn is_statuses(read: &Read) -> bool {
         | Read::File { .. }
         | Read::Compare { .. }
         | Read::Commits { .. }
+        | Read::History { .. }
         | Read::PullFiles { .. }
         | Read::Checks { .. }
         | Read::Protection { .. }

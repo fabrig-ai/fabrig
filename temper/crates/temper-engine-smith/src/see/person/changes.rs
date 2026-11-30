@@ -216,6 +216,7 @@ pub(super) fn queues(
             Document::Change(_)
             | Document::Landing(_)
             | Document::Drafts(_)
+            | Document::Copy(_)
             | Document::Changes(_)
             | Document::Follows(_)
             | Document::Status(_)

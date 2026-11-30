@@ -72,7 +72,9 @@ pub(crate) fn assign(
         Ok(items) => items,
         Err(wire::Undecodable) => return refuse(domain, run, attempt, b"workspace items", env, out),
     };
-    let checked = if !items.repositories.is_empty() && job.workspace.is_none() {
+    let checked = if items.documents.is_some() {
+        Err(b"documents require a hosted run".as_slice())
+    } else if !items.repositories.is_empty() && job.workspace.is_none() {
         Err(b"workstream".as_slice())
     } else {
         crate::assignment::check(&items, &env.limits)
@@ -165,7 +167,7 @@ fn refused(domain: &mut Domain, run: Token, attempt: Token, refusal: host::JobRe
         run,
         attempt,
         answer,
-        work: wire::Work { landed: Box::new([]), saved: None, replayed: Box::new([]) },
+        work: wire::Work { documents: None, landed: Box::new([]), saved: None, replayed: Box::new([]) },
         preparation: None,
     });
 }
@@ -544,7 +546,7 @@ fn delivery_why(outcome: &crate::checkout::Outcome) -> Option<Box<[u8]>> {
         Outcome::Refused { refusal: Refusal::Full } => return Some(Box::from(b"checkout full".as_slice())),
         Outcome::Refused { refusal: Refusal::Busy } => return Some(Box::from(b"checkout busy".as_slice())),
         Outcome::Refused { refusal: Refusal::Invalid } => return Some(Box::from(b"invalid push".as_slice())),
-        Outcome::Pushed { landings } => landings,
+        Outcome::Pushed { landings, .. } => landings,
     };
     for landing in landings {
         let why = match landing {

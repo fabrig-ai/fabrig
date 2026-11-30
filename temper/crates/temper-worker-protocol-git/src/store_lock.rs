@@ -16,6 +16,10 @@ impl Access {
     /// Only store invocations retain an access; a repository invocation releases it.
     pub fn for_command(op: &git::Op, command: &Command) -> Option<Access> {
         match command {
+            Command::Documents(_) => {
+                let git::Op::Documents { at, .. } = op else { unreachable!("documents store") };
+                Some(Access { store: at.store, shared: true })
+            }
             Command::CountObjects { store: Some(store) } | Command::Repack { store: Some(store) } => {
                 Some(Access { store: *store, shared: false })
             }
@@ -46,6 +50,7 @@ impl Access {
                 | git::Op::ProjectHead { .. }
                 | git::Op::Commit { .. }
                 | git::Op::Push { .. }
+                | git::Op::Documents { .. }
                 | git::Op::PushLeased { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
             },
             Command::CountObjects { store: None }

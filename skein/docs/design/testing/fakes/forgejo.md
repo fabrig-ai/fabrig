@@ -22,6 +22,7 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
   secrets to user numbers; `users`, numbers to logins; each repository's
   `id`, full name and protected branch; `max_response_items`,
   `default_paging_num` and `faults`.
+- **Full ref reads** serve `git/refs/{name}` as a list; the client keeps only the row with the exact name.
 - **Routes.** Outside the setup's, each route is one domain call: decoded by
   the server side of `skein-forge` (../../forge/forgejo-operations.md, section 1), translated to a
   `Read` or `Write`, and its answer encoded as Forgejo encodes it. A write
@@ -31,6 +32,10 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
   40-digit SHA-1 id: SplitMix64's finalizer of the domain's count, then the
   count, each eight bytes big-endian, then four zero bytes; any other id
   names none.
+  A commit's history (`Read::History`, ../../forge/forgejo-operations.md,
+  section 1) is served from the domain's, newest first, `more` on a full
+  page, each commit with its committer's date; a full ref's commits are
+  read by hash as any other.
   Contents reads and combined status reads also accept a named branch:
   the layer reads that branch with the caller's permission, then reads its
   commit, answering `404` when the branch is absent, including before a
@@ -174,12 +179,16 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
   Members may arrive in any order.
   - `clone`: `{"repository"}` answers `{"default", "branches":
     [{"branch", "commit"}]}`.
-  - `fetch`: `{"repository"}` with at most one of `"branch"` or `"commit"`
-    answers `{"commit"}`; neither asks for the default branch.
+  - `fetch`: `{"repository"}` with at most one of `"branch"`, `"ref"` or
+    `"commit"` answers `{"commit"}`; none asks for the default branch.
+    `"ref"` is a full ref's complete name (`forge.md`, section 3).
   - `create`: `{"repository", "branch", "commit"}` answers
     `{"result":"created"|"exists"}`.
   - `push`: `{"repository", "branch", "commit"}` with optional `"expected"`
-    answers `{"result":"pushed"|"rejected"}`.
+    answers `{"result":"pushed"|"rejected"}`. With `"ref"` in place of
+    `"branch"` (the two exclusive) it is `PushRef`: `"expected"` absent
+    leases the ref's absence; a lease that doesn't hold is `409` with
+    `{"error":"stale"}`. A full ref's push is delivered to no hook.
   - `branch`: `{"repository", "branch"}` answers `{"commit"}`.
   - `objects`: `{"commits":[..]}` answers `{"objects":[{"commit", "parent",
     "merge_parent", "tree":[{"path", "content"}], "message"}],

@@ -48,7 +48,7 @@ fn a_prepared_head_reaches_its_own_branch_with_the_base_entry_through_real_git()
         panic!("projected checkout")
     };
     let hold = world.hold.expect("held checkout");
-    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } =
+    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } =
         world.finish(checkout::Event::Push {
             way: None,
             hold,

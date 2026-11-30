@@ -447,6 +447,27 @@ def root_manifest_moves_more(repository, env, base, root):
         return True
 
 
+def close_nextest_config(text):
+    """The nextest settings close uses: top-level keys and the default and fuzzy profiles."""
+    config = tomllib.loads(text)
+    profiles = config.get('profile')
+    if isinstance(profiles, dict):
+        for name in profiles.keys() - {'default', 'fuzzy'}:
+            del profiles[name]
+        if not profiles:
+            del config['profile']
+    return config
+
+
+def nextest_moves_close(repository, env, base, root):
+    """Whether the nextest settings close uses changed since base."""
+    try:
+        before = checked_git(['show', f'{base}:.config/nextest.toml'], repository, env).decode()
+        return close_nextest_config(before) != close_nextest_config((root / '.config/nextest.toml').read_text())
+    except (ValueError, OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return True
+
+
 def code_inputs(paths, data, root, *, local_manifests=False):
     """Use package ownership and the gate's declared readers (section 3)."""
     directories = package_directories(members(data))
@@ -1323,8 +1344,9 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
         if inputs:
             wide = [p for p in inputs if workspace_wide(p)]
             if base_id and counts_source:
-                # Adding a crate edits the lock and the members; the crates that use it changed too.
-                narrow = {'Cargo.lock': lock_moves_externals, 'Cargo.toml': root_manifest_moves_more}
+                # Narrow workspace-wide inputs to the settings shared by close's packages and profiles.
+                narrow = {'Cargo.lock': lock_moves_externals, 'Cargo.toml': root_manifest_moves_more,
+                          '.config/nextest.toml': nextest_moves_close}
                 wide = [p for p in wide if p not in narrow or narrow[p](*counts_source, base_id, root)]
             if wide:
                 print(f"pre-pr: every package: {', '.join(wide)} changed", flush=True)

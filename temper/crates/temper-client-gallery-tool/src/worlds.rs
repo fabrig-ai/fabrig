@@ -1110,6 +1110,9 @@ fn world_in_layout(
                         | v1::Read::RevisionSetting(_)
                         | v1::Read::ProposalItems(_)
                         | v1::Read::Ways(_)
+                        | v1::Read::TaskDetails(_)
+                        | v1::Read::DocumentsShow(_)
+                        | v1::Read::DocumentsVersions(_)
                         | v1::Read::Copy(_) => {}
                     }
                 }
@@ -1236,6 +1239,7 @@ fn world_in_layout(
                         | w::Watch::Ways(_)
                         | w::Watch::Trials
                         | w::Watch::Approvals
+                        | w::Watch::Copy(_)
                         | w::Watch::Findings(_)
                         | w::Watch::Changes(_)
                         | w::Watch::Dismissed => {

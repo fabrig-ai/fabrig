@@ -293,9 +293,16 @@ pub(crate) fn model_document(socket: &[u8], data: &[u8]) -> Result<Box<[u8]>, Re
     // Open chats cue from the latest request; restored chats may cue from their
     // opening brief in the system text. Both cues share the same input rules.
     let farewell = br##""turns":[{"lines":[{"call":"note","arguments":{"scope":{"kind":"goal","project":1,"goal":2},"description":"Farewell line","body":"# Farewell line\n\n_Draft, with the user._\n\n## Purpose\n\nAdd a farewell line to hello, alongside its greeting.\n\n## Checks\n\nCheck README.md keeps its greeting and contains one farewell line.\n\n## Open questions\n\nWhere should the farewell line go?\nRecommendation: at the end of README.md so it closes the page.\n"}}],"finish":"tool_calls","tokens":200},"I wrote the farewell draft beside us. Where should the farewell line go?\n\n1. At the end of README.md \u2014 it closes the page\n2. In its own file \u2014 the greeting stays alone\n3. Tell me something else",{"lines":[{"call":"note","arguments":{"scope":{"kind":"goal","project":1,"goal":2},"description":"Farewell line","body":"Put the farewell line at the end of README.md.\nNo open questions block the work.\n","name":2,"recalled":1,"first":15,"remove":2}}],"finish":"tool_calls","tokens":200},"I settled the location at the end of README.md. The draft is ready; nothing blocks the work."],"inputs":[{"cue":"Note 2 revision 2 written","turn":3},{"cue":"Note 2 revision 1 written","turn":1},{"cue":"At the end of README.md","turn":2},{"cue":"","turn":0}]"##;
+    let copy_chat = br#"{"cue":"Add a copy note to hello.","turns":[
+        {"lines":[{"call":"write","arguments":{"path":"notes/copy.txt","content":"Written in the chat's own copy on the local fake box.\n"}}],"finish":"tool_calls","tokens":32},
+        {"lines":[{"call":"deliver","arguments":{"fields":{"title":"Add a copy note","body":"Add notes/copy.txt, written in the chat's own copy."}}}],"finish":"tool_calls","tokens":32},
+        {"lines":[{"text":"I wrote notes/copy.txt in my copy and offered it to land. Accept the offer to land it."}],"finish":"stop","tokens":24}
+    ]}"#;
     Ok(read::joined(&[b"{\"listen\":", &address(socket)?, b",\"key\":", &text(&path(data, b"llm.key"))?,
         b",\"added_keys\":[", &text(&path(data, b"signed-in.key"))?,
-        br#"],"tls":null,"models":[{"name":"gpt-6.1-sol","window":1048576,"output":8192},{"name":"gpt-6-luna","window":1048576,"output":8192},{"name":"gpt-6-astra","window":1048576,"output":8192},{"name":"gpt-6.1-terra","window":1048576,"output":8192},{"name":"gpt-6.2-sol","window":1048576,"output":8192}],"cued":[{"cue":"Plan a farewell line for hello.","#,
+        br#"],"tls":null,"models":[{"name":"gpt-6.1-sol","window":1048576,"output":8192},{"name":"gpt-6-luna","window":1048576,"output":8192},{"name":"gpt-6-astra","window":1048576,"output":8192},{"name":"gpt-6.1-terra","window":1048576,"output":8192},{"name":"gpt-6.2-sol","window":1048576,"output":8192}],"cued":["#,
+        copy_chat,
+        br#",{"cue":"Plan a farewell line for hello.","#,
         farewell,
         br#"},{"cue":"At the end of README.md","#,
         farewell,

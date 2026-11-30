@@ -50,6 +50,24 @@ impl Delivery {
             | Self::Job { .. } => None,
         }
     }
+    /// The repository of a push we report without forming a hint.
+    #[must_use]
+    pub fn ignored_push(&self) -> Option<u64> {
+        match self {
+            Self::Push { repository, reference, .. }
+                if !reference.starts_with(b"refs/heads/") && !reference.starts_with(b"refs/tags/") =>
+            {
+                Some(*repository)
+            }
+            Self::Push { .. }
+            | Self::Issue { .. }
+            | Self::Pull { .. }
+            | Self::Comment { .. }
+            | Self::Review { .. }
+            | Self::Ref { .. }
+            | Self::Job { .. } => None,
+        }
+    }
     /// A branch deletion's push has an all-zero `after` (forge/forgejo.md,
     /// section 1).
     #[must_use]

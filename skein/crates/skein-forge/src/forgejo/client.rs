@@ -87,6 +87,7 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::Compare { .. }
         | Request::Contents { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
         | Request::WorkflowRuns { .. }
@@ -95,6 +96,7 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::Job { .. }
         | Request::Jobs { .. }
         | Request::JobLog { .. } => files::encode(request, limits),
+        Request::Ref { reference, .. } => reviews::encode_ref(request, reference, limits),
         Request::Reviews { .. }
         | Request::ReviewComments { .. }
         | Request::Branch { .. }
@@ -145,6 +147,7 @@ pub fn decoder(request: &Request, limits: &Limits) -> Option<Decoder> {
     let kind = match request {
         Request::Artifacts { .. } => Kind::Action(ActionKind::Artifacts),
         Request::Commits { .. } => Kind::File(FileKind::Range),
+        Request::History { .. } => Kind::File(FileKind::Messages),
         Request::CreateFile { .. } | Request::ChangeFiles { .. } => Kind::Setup(setup::SetupKind::CreatedFile),
         Request::CreateRepository { .. } | Request::Migrate { .. } => Kind::Setup(setup::SetupKind::CreatedRepository),
         Request::Org { .. } | Request::CreateOrg { .. } => Kind::Setup(setup::SetupKind::Org),
@@ -185,6 +188,7 @@ pub fn decoder(request: &Request, limits: &Limits) -> Option<Decoder> {
         Request::Reviews { .. } => Kind::Review(ReviewKind::Reviews),
         Request::ReviewComments { .. } => Kind::Review(ReviewKind::Comments),
         Request::Branch { .. } | Request::CreateBranch { .. } => Kind::Branch(BranchKind::Branch),
+        Request::Ref { .. } => Kind::Branch(BranchKind::RefTips),
         Request::Branches { prefix, .. } => {
             Kind::Branch(if prefix.is_some() { BranchKind::Refs } else { BranchKind::Branches })
         }

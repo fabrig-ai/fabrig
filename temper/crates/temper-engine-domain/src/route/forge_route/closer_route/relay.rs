@@ -47,7 +47,7 @@ pub(super) fn apply(
     let room = c::relay::Room { left: super::super::message_room(decision, batch), batch };
     let relayed = c::relay::relay(
         &row.relay,
-        super::subject(domain, row.goal),
+        super::view::subject(domain.tasks(), row.goal),
         done,
         room,
         env.limits.tasks.message_bytes,

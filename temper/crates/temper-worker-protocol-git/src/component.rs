@@ -101,6 +101,7 @@ impl Component {
                 crate::files::Phase::Sweep(_) => true,
                 crate::files::Phase::Reds(_)
                 | crate::files::Phase::Results(_)
+                | crate::files::Phase::Documents(_)
                 | crate::files::Phase::Layout(_, _)
                 | crate::files::Phase::KeptLayout(_)
                 | crate::files::Phase::Keep(_)
@@ -277,6 +278,7 @@ impl Component {
         out: &mut Outputs,
     ) {
         let needs_identity = match &op {
+            git::Op::Documents { operation, .. } => operation.identity().is_some(),
             git::Op::Store { .. }
             | git::Op::CheckOut { .. }
             | git::Op::Contents { .. }
@@ -478,7 +480,9 @@ impl Component {
                 let command = if merging.is_some() { Command::Unmerged } else { Command::Add };
                 Next::Run(command)
             }
-            other @ (Next::Results { .. }
+            other @ (Next::ReadDocuments
+            | Next::WriteDocuments { .. }
+            | Next::Results { .. }
             | Next::Reds { .. }
             | Next::Run(_)
             | Next::Keep
@@ -572,6 +576,8 @@ impl Component {
                 };
                 self.file_start(id, Task::make(*workspace, stores.clone()), out);
             }
+            Next::ReadDocuments => self.documents_files(id, None, out),
+            Next::WriteDocuments { files } => self.documents_files(id, Some(files), out),
             Next::Look { directory } => self.file_start(id, Task::look(directory), out),
             Next::Store => {
                 let Some(git::Op::Store { store, aside, remote, .. }) = &self.slots.get(id).expect("live index").op
@@ -640,6 +646,7 @@ impl Component {
                     | git::Op::ProjectHead { .. }
                     | git::Op::Contents { .. }
                     | git::Op::Push { .. }
+                    | git::Op::Documents { .. }
                     | git::Op::PushLeased { .. } => unreachable!("scan sequence"),
                 };
                 let directory = crate::invocation::git_dir(at);
@@ -654,6 +661,18 @@ impl Component {
             }
         }
     }
+    fn documents_files(
+        &mut self,
+        id: Id<Operation>,
+        files: Option<Box<[checkout::documents::File]>>,
+        out: &mut Outputs,
+    ) {
+        let Some(git::Op::Documents { at, .. }) = &self.slots.get(id).expect("live documents operation").op else {
+            unreachable!("documents file sequence")
+        };
+        self.file_start(id, Task::documents(at.clone(), files), out);
+    }
+
     fn view_start(
         &mut self,
         id: Id<Operation>,
@@ -805,7 +824,8 @@ impl Component {
                         Next::End(git::Done::Failed { fault })
                     };
                 }
-                let make = operation.op.as_ref().expect("file op").kind() == git::Kind::Make;
+                let make =
+                    operation.op.as_ref().expect("file op").kind() == git::Kind::Make || task.replaces_documents();
                 self.advance(id, next, out);
                 self.maintain(make, out);
             }

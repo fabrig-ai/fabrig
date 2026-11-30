@@ -23,6 +23,9 @@ impl Domain {
         now: skein_lib::Wall,
         limits: &Limits,
     ) -> Option<Document> {
+        if crate::copy_task(subject).is_some() {
+            return None;
+        }
         let project = match scope {
             ApplicationScope::Own => {
                 return if subject == DISMISSED_SUBJECT {

@@ -107,6 +107,10 @@ fn repo_route(owner: Box<[u8]>, name: Box<[u8]>, tail: &[u8], query: &Query) -> 
             None => Some(Request::Job { owner, name, id: bytes::decimal(tail)? }),
         };
     }
+    if let Some(reference) = tail.strip_prefix(b"git/ref/") {
+        let reference = bytes::concat(&[b"refs/", &request::unescape(reference)?]);
+        return Some(Request::Ref { owner, name, reference });
+    }
     if tail == b"branches" {
         return Some(Request::Branches { owner, name, page: query.page()?, per_page: query.size()? });
     }
@@ -115,6 +119,15 @@ fn repo_route(owner: Box<[u8]>, name: Box<[u8]>, tail: &[u8], query: &Query) -> 
             Some(branch) => Some(Request::ClassicProtection { owner, name, branch: request::unescape(branch)? }),
             None => Some(Request::Branch { owner, name, branch: request::unescape(branch)? }),
         };
+    }
+    if tail == b"commits" {
+        return Some(Request::History {
+            owner,
+            name,
+            head: id::commit(query.get(b"sha")?)?,
+            page: query.page()?,
+            per_page: query.size()?,
+        });
     }
     if let Some(tail) = tail.strip_prefix(b"compare/") {
         let at = bytes::find(tail, b"...")?;
@@ -340,6 +353,30 @@ fn branch_json(name: &[u8], commit: &[u8], json: &mut Encoder) {
     json.object_end();
     json.object_end();
 }
+/// Writes a full ref name and its object SHA.
+pub fn reference(row: &document::Branch, out: &mut Writer) -> Result<(), Overflow> {
+    let commit = id::write_commit(&row.commit).ok_or(Overflow)?;
+    let limits = output_limits(out)?;
+    let mut measure = Encoder::measure(&limits);
+    reference_json(&row.name, &commit, &mut measure);
+    let Ok(length) = measure.measured() else { return Err(Overflow) };
+    let mut json = Encoder::write(length, &limits);
+    reference_json(&row.name, &commit, &mut json);
+    out.put(&json.finish())
+}
+fn reference_json(name: &[u8], commit: &[u8], json: &mut Encoder) {
+    json.object_start();
+    json.key(b"ref");
+    json.string(name);
+    json.key(b"object");
+    json.object_start();
+    json.key(b"type");
+    json.string(b"commit");
+    json.key(b"sha");
+    json.string(commit);
+    json.object_end();
+    json.object_end();
+}
 /// Writes the names in one branch page.
 pub fn branches(names: &[&[u8]], out: &mut Writer) -> Result<(), Overflow> {
     let limits = output_limits(out)?;
@@ -476,7 +513,7 @@ mod reviews;
 pub use reviews::{remarks, reviews};
 
 mod files;
-pub use files::{commits, compare, file_rows};
+pub use files::{commits, compare, file_rows, history};
 
 /// Writes a directory contents response in forge order.
 pub fn entries(entries: &[crate::api::Entry], out: &mut Writer) -> Result<(), Overflow> {

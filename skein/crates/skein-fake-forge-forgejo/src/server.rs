@@ -706,10 +706,12 @@ fn merged_state_edit(
 fn missing_scope(request: &Request, scopes: &Scopes) -> Option<&'static [u8]> {
     let (granted, read, write): (bool, &[u8], &[u8]) = match request {
         Request::Repository { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::ChangeFiles { .. }
@@ -827,6 +829,7 @@ fn table(service: &Service, request: &Request, user: u64) -> Option<documents::A
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -838,6 +841,7 @@ fn table(service: &Service, request: &Request, user: u64) -> Option<documents::A
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
@@ -921,6 +925,7 @@ fn respond(server: &mut Server, limits: &Limits, mut reply: response::Reply) {
                     response::Select::Raw(_) => b"text/plain",
                     response::Select::Document
                     | response::Select::Permission(_)
+                    | response::Select::Ref(_)
                     | response::Select::Branch(_)
                     | response::Select::Branches(_)
                     | response::Select::Review(_)

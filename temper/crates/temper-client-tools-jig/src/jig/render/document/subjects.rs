@@ -62,7 +62,7 @@ pub(super) fn task_read(
     limits: &Limits,
     digest: Option<crate::jig::digest::Digest>,
     vocabulary: &dyn crate::jig::render::Parts,
-    page: Option<&jig_client::Readout>,
+    page: Option<crate::jig::render::TaskDetails<'_>>,
     out: &mut Encoder,
 ) {
     let mut cut =

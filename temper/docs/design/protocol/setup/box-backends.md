@@ -111,6 +111,35 @@ file, and `llm.json`'s generated scripts answer again. The retained
 stay. So scripts are the start's, the same at every place, and never
 change while the box runs.
 
+**A chat in its own copy, scripted.** The generated scripts hold one
+for a chat in its own copy (`../../domain/copies/README.md`), so that on
+a fresh box its work is offered and, once accepted, lands. It is
+`cued`, by `Add a copy note to hello.`, the words a person gives
+`temper ctl chat start` with no template, which reach the chat's system
+text as its task, a Finite run's brief (smith's `domain/run-start.md`,
+1.3 and 1.4). Its three turns,
+one line each, the first two finishing `tool_calls`:
+
+1. `write` of `notes/copy.txt`: one line, `Written in the chat's own
+   copy on the local fake box.`, and a newline;
+2. `deliver`, its fields' `title` `Add a copy note` and `body` `Add
+   notes/copy.txt, written in the chat's own copy.`, naming no way, so
+   that, passing, it is an offer for the project's landing exit, the
+   stock `land` (`../../domain/copies/offers.md`, 2);
+3. the text `I wrote notes/copy.txt in my copy and offered it to land.
+   Accept the offer to land it.`, finishing `stop`, which parks the
+   chat (`../../domain/copies/README.md`, 3).
+
+Its person's `temper ctl task accept` then opens the change that lands
+it by `land`, after CI on the fake Forgejo, with no review
+(`../../domain/copies/offers.md`, 3). What the script can't know it
+doesn't say: the offer's number, its commit, and whether the delivery
+passed. A later word to the chat finds no turn left and fails, strict.
+A retained sandbox keeps the `llm.json` its first preparation wrote, so
+a box made by an earlier build lacks the script. The one-process world
+plays it from `chat start` to the change landed
+(`../../testing/tiers.md`, 1.5).
+
 The box owns the peers' held listeners before spawning them. First
 preparation transfers its reservations exactly once; on reuse the ordinary
 box listener mechanism binds the retained documents' addresses. Each is

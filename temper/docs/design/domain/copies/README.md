@@ -138,7 +138,9 @@ copy and run as before (`../agent/agents.md`).
   last saved copy: the copy's record keeps the outcome and when, `task
   show` says that the edits since are on that worker alone, and the
   chat hears it as news kept for its next turn. Starting a chat agrees
-  to these saves: `chat start`'s answer says so (6).
+  to these saves: `chat start`'s answer says so (6). Its documents are
+  saved with it, as each turn ends and as it delivers
+  (`../documents/README.md`, 4).
 - **Its history** resumes from the transcript, compacted as smith
   compacts (smith's `domain/session-context.md`, 1); a fresh start, on
   any worker, prepares the copy from its ref, and the offers, their
@@ -161,7 +163,8 @@ copy and run as before (`../agent/agents.md`).
   what you change and why; ask one question at a time, only one the
   code can't answer, as numbered choices with your recommendation first;
   a draft goes where the project's guide keeps drafts, as a file of your
-  copy, and where it names no place, in your replies; when the work's
+  copy, and where it names no place, in your documents
+  (`../documents/README.md`, 3); when the work's
   shape is clear, suggest the exit that fits it from your brief's
   *Exits*, and deliver for it on your person's yes, or at once where the
   exit is plain, as a finished small change's; your repairs come to you
@@ -216,8 +219,9 @@ copy and run as before (`../agent/agents.md`).
 - **Its start:** `temper ctl chat start --project P --budget B WORDS`,
   with no `--way` (`../../client/ctl/ways.md`, 1;
   `../ways/README.md`, 2), printing the chat's task, then `chat: SOURCE`,
-  where its recipe was read, and the line `Your chat saves its copy at
-  each turn's end.` A `chat start` naming a template runs as today, a
+  where its recipe was read, and the line `Your chat saves its copy and
+  its documents at each turn's end, where whoever can read the repository
+  can read them.` A `chat start` naming a template runs as today, a
   chat with no copy.
 - **Its record,** made with it as a way's work's is
   (`../ways/README.md`, 6): jig's recipes named `chat`, a name no way's
@@ -230,11 +234,15 @@ copy and run as before (`../agent/agents.md`).
 - **`temper ctl task show TASK`** on a chat adds its copy: the ref and
   head, its base, the last save and its outcome; its exits, each name,
   kind, headline, line and `takes`, in `offer`'s order; its standing
-  offers (`offers.md`, 2): each number, way, commit, title, the edits
-  after it and its prompt; its change and that change's state; and its
-  asks, the change's repair hold and the idle hold. The client's wire
-  serves them as the copy's record (`offers.md`, 8), for the terminal's
-  `/ways` and its prompts to draw later.
+  offers (`offers.md`, 2): each number, way, commit, its documents'
+  commit, title, the edits after it and its prompt; its change and that
+  change's state; its asks, the change's repair hold and the idle hold;
+  and its documents' line (`../documents/README.md`, 8). The client's wire
+  serves the joined details on read, and the copy's record (`offers.md`, 8)
+  is watched by its `Copy { task }` watch under the read's visibility,
+  delivered again at each change to the record, which
+  `task show --until offered` waits on (`../../client/ctl/tools-waiting.md`),
+  and which the terminal's `/ways` and its prompts are to draw later.
 - **Talking and closing** are `task message`, `task answer` for the
   agent's own questions, `task release` for its asks, and `task cancel`.
 
@@ -297,9 +305,9 @@ Focused, with fuzzy where it says; a story in temper's world.
 
 ## 9. Later
 
-- **Delegate exits,** a work's documents, and a close moving the chat's
-  live work to its person (`../../draft/one-door.execution.md`, C2 and
-  C3); following its work (C4).
+- **Delegate exits,** and a close moving the chat's live work to its
+  person (`../../draft/one-door.execution.md`, C3); following its work
+  (C4).
 - **One copy, one change,** closed at landing, as a way of its own.
 - **The pages:** a chat's offers drawn as prompts, the diff and the
   states, from the reads above (`../../draft/one-door.execution.md`, C5

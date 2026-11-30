@@ -268,7 +268,12 @@ impl World {
             Read::Commits { before, after: GREEN, page } if before == self.main => match self.history {
                 PrefixHistory::Unscripted => Ok(Answer::Commits {
                     commits: if self.main == [19; 32] {
-                        Box::new([api::CommitMessage { id: GREEN, parents: Box::new([]), message: Box::new([]) }])
+                        Box::new([api::CommitMessage {
+                            time: 0,
+                            id: GREEN,
+                            parents: Box::new([]),
+                            message: Box::new([]),
+                        }])
                     } else {
                         Box::new([])
                     },
@@ -300,7 +305,7 @@ impl World {
             Read::Commits { before, after, .. } => Ok(Answer::Commits {
                 // The outside tip contains neither the source head nor the prepared prefix.
                 commits: if before == self.main && (after == fixtures::HEAD || after == MOVED) {
-                    Box::new([api::CommitMessage { id: after, parents: Box::new([]), message: Box::new([]) }])
+                    Box::new([api::CommitMessage { time: 0, id: after, parents: Box::new([]), message: Box::new([]) }])
                 } else {
                     Box::new([])
                 },
@@ -604,7 +609,9 @@ fn history_page(page: u32, pages: u32) -> Answer {
         } else {
             Box::new([fixtures::BASE])
         };
-        commits.push(api::CommitMessage { id: history_id(number, tip), parents, message: Box::new([]) }).unwrap();
+        commits
+            .push(api::CommitMessage { time: 0, id: history_id(number, tip), parents, message: Box::new([]) })
+            .unwrap();
     }
     Answer::Commits { commits: commits.into_boxed(), more: last < tip }
 }

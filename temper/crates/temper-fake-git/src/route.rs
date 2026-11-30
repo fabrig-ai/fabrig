@@ -179,15 +179,8 @@ impl Remote for Route {
         Ok(existing)
     }
     fn push(&mut self, remote: &[u8], branch: &[u8], commit: u64, expected: Option<u64>) -> Result<Pushed, Fault> {
-        let Answer::Pushed(pushed) =
-            self.faulting(Call::Push { repository: repository(remote), branch: branch.into(), commit, expected })?
-        else {
-            panic!("push answer");
-        };
-        Ok(match pushed {
-            api::Pushed::Pushed => Pushed::Pushed,
-            api::Pushed::Rejected => Pushed::Rejected,
-        })
+        self.faulting(Call::Push { repository: repository(remote), branch: branch.into(), commit, expected })
+            .map(|answer| pushed(&answer))
     }
     fn parent(&self, commit: u64) -> Option<u64> {
         self.parents(commit).and_then(|p| p.parent)
@@ -234,6 +227,10 @@ impl Transport for Route {
             other => panic!("branch decoded {other:?}"),
         }
     }
+    fn push_with_lease(&mut self, remote: &[u8], branch: &[u8], commit: u64, expected: u64) -> Result<Pushed, Fault> {
+        self.faulting(Call::PushWithLease { repository: repository(remote), branch: branch.into(), commit, expected })
+            .map(|answer| pushed(&answer))
+    }
     fn is_ancestor(&mut self, ancestor: u64, commit: u64) -> bool {
         match self.logged(Call::Ancestor { ancestor, commit }) {
             Some(Ok(Answer::Ancestor(answer))) => answer,
@@ -266,6 +263,13 @@ impl Transport for Route {
     }
     fn receive(&mut self, call: Call, answer: Result<Answer, api::Error>, authenticated: bool) {
         Self::receive(self, call, answer, authenticated);
+    }
+}
+fn pushed(answer: &Answer) -> Pushed {
+    let Answer::Pushed(pushed) = answer else { panic!("push answer") };
+    match pushed {
+        api::Pushed::Pushed => Pushed::Pushed,
+        api::Pushed::Rejected => Pushed::Rejected,
     }
 }
 fn files(tree: Tree) -> Box<[api::File]> {

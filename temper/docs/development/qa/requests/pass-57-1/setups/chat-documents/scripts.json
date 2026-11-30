@@ -1,0 +1,121 @@
+{
+  "cued": [
+    {
+      "cue": "Add a copy note to hello, with its plan in your documents.",
+      "turns": [
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "content": "# Copy note\n\nWrite notes/copy.txt in the chat's own copy and offer it to land.\n",
+                "path": "/documents/copy-plan.md"
+              },
+              "call": "write"
+            }
+          ],
+          "tokens": 32
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "content": "Written in the chat's own copy on the local fake box.\n",
+                "path": "notes/copy.txt"
+              },
+              "call": "write"
+            }
+          ],
+          "tokens": 32
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "fields": {
+                  "body": "Add notes/copy.txt, written in the chat's own copy.",
+                  "title": "Add a copy note"
+                }
+              },
+              "call": "deliver"
+            }
+          ],
+          "tokens": 32
+        },
+        {
+          "finish": "stop",
+          "lines": [
+            {
+              "text": "I wrote notes/copy.txt in my copy, kept its plan in my documents and offered it to land. Accept the offer to land it."
+            }
+          ],
+          "tokens": 24
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "content": "# Copy note\n\nWrite notes/copy.txt in the chat's own copy and offer it to land.\n\nIt lands into main after CI once the person accepts the offer.\n",
+                "path": "/documents/copy-plan.md"
+              },
+              "call": "write"
+            }
+          ],
+          "tokens": 32
+        },
+        {
+          "finish": "stop",
+          "lines": [
+            {
+              "text": "I revised the plan in my documents."
+            }
+          ],
+          "tokens": 12
+        }
+      ]
+    },
+    {
+      "cue": "Review this change at the named head",
+      "turns": [
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "fields": {},
+                "form": "verdict",
+                "items": [],
+                "label": "1",
+                "text": "The local README change is ready."
+              },
+              "call": "finish"
+            }
+          ],
+          "tokens": 16
+        }
+      ]
+    },
+    {
+      "cue": "You write the few lines at the top of a project's home page",
+      "turns": [
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "fields": {},
+                "form": "report",
+                "text": "1 change landed on the local forge."
+              },
+              "call": "finish"
+            }
+          ],
+          "tokens": 32
+        }
+      ]
+    }
+  ]
+}

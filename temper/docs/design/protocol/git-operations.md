@@ -12,6 +12,8 @@ This document holds the checkout's git operations, split from [`git.md`](git.md)
 | `Counts` | 2: one in the store, one in the worker's directory (1.3) | `Fetched { commit }`, `Succeeded` |
 | `Create` | 1 | `Succeeded`, `Exists` |
 | `CheckOut` | 2 | `Succeeded` |
+| `Replay` | 3 or 4 (1.16) | `Replayed { commit }`, `Conflicted { files }` |
+| `FinishHook` | 1 to 3 (1.16) | `FinishHook { finish, hook }` |
 | `Merge` | 1 or 2, and 6 to 9 from given trees (1.6) | `Merged`, `Conflicted { files }` |
 | `Contents` | 2 or more (1.15) | `Succeeded` |
 | `Commit` | 1 to 4; a delivery adds 2 to 5, and a scan of files for a merge | `Committed { commit }`, `Unchanged`, `Conflicted { files }` |
@@ -234,8 +236,9 @@ on the old value. The status line of `refs/heads/<branch>` decides:
 
 ### 1.5 CheckOut
 
-`CheckOut { at, commit, clean, identity, account }`: the working tree
-exactly `commit`'s tree.
+`CheckOut { at, commit, clean, keep_ignored, identity, account }`: the
+working tree exactly `commit`'s tree; with `keep_ignored`, a copy's,
+its clean is 1.16's.
 
 ```
 git -c remote.origin.promisor=true checkout --force --detach <commit>     with the identity's header (section 5)
@@ -829,6 +832,54 @@ git -c remote.origin.promisor=true fetch origin --filter=blob:none --stdin     e
   checks out (`../domain/worker/jobs.md`, section 2), so before its push
   the worker runs the last two invocations on that commit's tree alone:
   the push's pack reads contents of that tree a blob-less store lacks.
+
+### 1.16 A copy's operations
+
+A chat's copy (`../domain/copies/README.md`, 3;
+`../domain/worker/hosted-runs.md`, 1.1) checks out
+keeping ignored files, and has two operations of its own.
+
+- **Its check out,** `CheckOut` with `keep_ignored`: its second
+  invocation is `git clean -ffdq`, which removes untracked files and
+  directories but those git's ignore rules match, so a build's outputs
+  outlive a turn. Exit 0 is `Succeeded`, any other `Broken`.
+- **`FinishHook { at, commit }`:** the finish hook's relation in
+  `commit`'s tree, never the working files (`../domain/copies/offers.md`, 2).
+
+  ```
+  git ls-tree -z <commit> -- .temper/hooks
+  git ls-tree -z <tree> -- deliver finish      where .temper/hooks is a tree, <tree> its id
+  git cat-file blob <blob>                     where finish is a link, <blob> its id, beside a deliver file
+  ```
+
+  Each `ls-tree` prints NUL-separated entries, `<mode> <type> <id>`, a
+  tab and the path. No `.temper/hooks`, or one that isn't a tree:
+  `Same`, no hook. In the tree, `deliver`'s id is the hook's identity,
+  none where it is absent; no `finish`: `None`; `finish` a link
+  (`120000 blob`) whose target, the third's stdout, is exactly
+  `deliver`, beside a `deliver` of mode `100644` or `100755`: `Same`;
+  any other `finish`: `Other`. Any other exit, or an entry that doesn't
+  read, is `Broken`.
+- **`Replay { at, from, onto, identity, account }`:** the checkout's
+  commits after `from`, merge commits dropped, replayed in order onto
+  `onto`, an exact commit (`../domain/copies/offers.md`, 6).
+
+  ```
+  git rebase --quit                                  exit 0, or 128 with no replay to quit
+  git rebase --quiet --no-rebase-merges --no-autostash --no-update-refs --no-autosquash --no-fork-point --no-gpg-sign --reapply-cherry-picks --empty=keep --force-rebase --onto <onto> <from>
+  git rev-parse --verify HEAD                        after exit 0: Replayed { commit }, the new detached head
+  git diff-files --name-only -z --diff-filter=U      after exit 1: the files in conflict
+  git rebase --abort                                 then Conflicted { files }
+  ```
+
+  The first clears what a cut replay left. The replay and its abort may
+  fetch contents the worker's directory lacks, as a check out does (1.5),
+  with the identity's header, under the operation's one remote deadline.
+  A conflict's files are kept as a merge's are (1.6), the first
+  `conflicts` and a cut marked; the abort leaves the checkout at the
+  copy's head, and a `Conflicted` naming no file and not cut is
+  `Broken`. Only a `Replayed` head is pushed, by `Push`'s rewind (1.8).
+  Any other exit is `Broken`.
 
 ## 2. Open questions
 

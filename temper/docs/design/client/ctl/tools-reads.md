@@ -28,7 +28,7 @@ watch's subject, its digest (4). It needs no key.
 | `follow show --project PROJECT FOLLOW` | one follow whole: its setting, its task, its lag's entries oldest first, each with its change and state, its skips with their reasons and its parity (`../../domain/forge/follows.md`, section 7) | the forge's family |
 | `qa passes --project PROJECT` | the project's QA passes: the cleared main, the marks covered, the tester, its outcome and findings | the forge's family |
 | `hold list --project PROJECT` | the project's placed holds: owner, mode, scope, reason, what lifts it, the tasks it holds and exempts, and whether the party may lift it | `holds{project}` |
-| `chat show TASK [--before CURSOR]` | a conversation: turns, words and, where the run's host gives it, provisional text, in order, a page from its end | `activity{n}`, `run{n}`, through `thread` |
+| `chat show TASK [--before CURSOR]` | a conversation: its asked words where the page holds its start, then turns, words and, where the run's host gives it, provisional text, in order, a page from its end | `activity{n}`, `run{n}`, through `thread`; `task{n}` and its specification's text for the asked words |
 | `task activity TASK [--before CURSOR] [--limit COUNT]` | a task's activity, a page from its end | `activity{n}` |
 | `task turn TASK TURN [--part PART] [--from OFFSET]` | one turn of the task, TURN as `A.T`, attempt A, turn T, whole: its text, each call and its result | `turn{n, attempt, turn}` (jig's `client/domain/contract/reads.md`, section 1) |
 | `task notes TASK --project PROJECT [--after CURSOR]` | a page of the notes of the task's own scope, each whole, as a chat's document pane reads them: number, revision, description, body | `notes{project, task}` (jig's `client/domain/contract/reads.md`, section 1) |
@@ -128,6 +128,24 @@ watch's subject, its digest (4). It needs no key.
   summaries to `task turn TASK TURN`. Those payloads consume no conversation
   text budget. Conversational text shares the bounded window in order;
   an oversized reply keeps its archived part number and continuation.
+- **A conversation opens with its request.** Where `chat show`'s page
+  holds the conversation's start, its first line with no older page,
+  it prints first the task's asked words, its specification's words,
+  as a chat's page draws its request (`../pages/chat/conversation.md`,
+  1): a run's brief may sit in its system text, which a conversation
+  leaves to `task turn`, and its first turn's words be the run's cue,
+  so the turns alone never say what was asked. Text prints them as
+  `task show` does, `asked: WORDS`, filled by the same specification
+  reads when the overview is cut and ending a rest with its `task text
+  TASK --field specification --from OFFSET` call (`results.md`, 4),
+  ahead of the first line. JSON's `asked` is `{"words": TEXT,
+  "read_on": CALL}`, `read_on` null when the words are whole. A page
+  with an older one, or a task whose specification's words are empty,
+  prints no such line, and JSON's `asked` is null. The words are the
+  specification's as it stands, an amendment's once amended. The turns
+  print as they did, a run's cue and a brief in its first message
+  among them: the asked words are what the task was asked, the turns
+  what each run was given.
 - **A turn too large for a page** comes in a page by its size in place
   of its bytes (jig's `client/domain/contract/documents.md`, 1). `task
   activity`, `chat show` and `task show --activity` print it as one
@@ -152,6 +170,10 @@ watch's subject, its digest (4). It needs no key.
   read family (`../forge/served.md`), the deployment's part is a tool,
   `forge list`, and a change's panel another, `change show` (`areas.md`, area
   6); the others join the table as tools of their own (`README.md`, section 11).
+- **A work's documents are temper's own,** though their ref is on the
+  forge: `documents show`, `documents versions` and `documents change`
+  read them, and `task show` says them on a goal or a chat
+  (`../../domain/documents/README.md`, 8).
 
 ## 2. Open questions
 

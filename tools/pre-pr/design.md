@@ -78,7 +78,12 @@ when an input every package builds with changed (`Cargo.lock`, the root
 manifest, the toolchain, `.cargo/`, `.config/nextest.toml`). A lock that
 moved no package from outside the workspace, or a root manifest that only
 added or removed the workspace's own crates, reaches no more than the
-manifests of the crates that use them. Prose reaches
+manifests of the crates that use them. `.config/nextest.toml` reaches every
+package only where what close reads of it changed: the file without its
+profiles but `default` and `fuzzy`, the two close runs, so that its top-level
+keys, `test-groups` and those two profiles with their overrides count, and an
+edit to a slower tier's profile alone reaches none. Any of these three that
+doesn't parse, at the base or at the head, reaches every package. Prose reaches
 tests only where `.config/gate/read-by-tests.txt` or the fixture readers
 declare it. It runs the Python suites of changed Python files alone, runs the
 tests through one-process and judges instruction growth at the goal's base

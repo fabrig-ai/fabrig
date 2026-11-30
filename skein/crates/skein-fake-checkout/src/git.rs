@@ -295,8 +295,7 @@ pub fn push(
     forge.push(remote, branch, commit, None)
 }
 
-/// Merge result after the working tree and merge metadata were written;
-/// no commit or remote reference was created (testing/fakes/checkout.md, section 4).
+/// Conflicts from applying three trees, as in a merge (testing/fakes/checkout.md, section 4).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Merged {
     /// Sorted relative paths requiring resolution, each holding conflict
@@ -332,6 +331,17 @@ pub fn merge_trees(
     ours_tree: &Tree,
     theirs_tree: &Tree,
 ) -> Merged {
+    let (tree, merged) = apply_changes(base, ours_tree, theirs_tree);
+    checkout.replace_tree(at, &tree);
+    checkout.write(&[directory(checkout, at).as_slice(), b"/MERGE_HEAD"].concat(), &theirs.to_le_bytes());
+    write_conflicts(checkout, at, &merged);
+    merged
+}
+
+/// Apply the changes from `base` to `theirs_tree` onto `ours_tree`, with
+/// conflict markers and sorted paths, without changing the checkout.
+#[must_use]
+pub fn apply_changes(base: &Tree, ours_tree: &Tree, theirs_tree: &Tree) -> (Tree, Merged) {
     let paths: BTreeSet<_> = base.keys().chain(ours_tree.keys()).chain(theirs_tree.keys()).cloned().collect();
     let mut tree = Tree::new();
     let mut conflicts = Vec::new();
@@ -358,16 +368,18 @@ pub fn merge_trees(
             tree.insert(path, content);
         }
     }
-    checkout.replace_tree(at, &tree);
-    checkout.write(&[directory(checkout, at).as_slice(), b"/MERGE_HEAD"].concat(), &theirs.to_le_bytes());
+    (tree, Merged { conflicts })
+}
+
+/// Replace the checkout's conflict listing, without setting a merge parent.
+pub fn write_conflicts(checkout: &mut Checkout, at: &[u8], merged: &Merged) {
     checkout.remove(&[directory(checkout, at).as_slice(), b"/temper-conflicts"].concat());
-    for (index, path) in conflicts.iter().enumerate() {
+    for (index, path) in merged.conflicts.iter().enumerate() {
         checkout.write(
             &[directory(checkout, at).as_slice(), format!("/temper-conflicts/{index}").as_bytes()].concat(),
             path,
         );
     }
-    Merged { conflicts }
 }
 
 /// Merge commit refusal before creating an object or changing metadata

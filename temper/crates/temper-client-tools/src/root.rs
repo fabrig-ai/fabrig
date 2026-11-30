@@ -28,6 +28,7 @@ pub struct Root {
     maker: crate::making::Maker,
     forges: crate::forges::Forges,
     changes: crate::change::Changes,
+    documents: crate::documents::Documents,
     opens: crate::change::open::Opens,
     landings: crate::landing::Landings,
     devices: crate::push::Devices,
@@ -101,6 +102,7 @@ impl Root {
             maker: crate::making::Maker::new(),
             forges: crate::forges::Forges::new(),
             changes: crate::change::Changes::new(),
+            documents: crate::documents::Documents::new(),
             opens: crate::change::open::Opens::new(),
             landings: crate::landing::Landings::new(),
             devices: crate::push::Devices::new(),
@@ -182,6 +184,7 @@ impl Root {
         self.changed();
     }
 }
+#[expect(clippy::too_many_lines, reason = "routing keeps the bounded ctl call admissions together")]
 pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();
     let mut child = Queue::uncapped();
@@ -229,7 +232,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 .saturating_add(root.devices.calls())
                 .saturating_add(root.tiers.calls())
                 .saturating_add(root.opens.calls())
-                .saturating_add(root.ways.calls());
+                .saturating_add(root.ways.calls())
+                .saturating_add(root.documents.calls());
             if active >= usize::try_from(env.limits.tools.rows).expect("rows fit") {
                 let mut printed = jig::render::failure(b"call limit", json, 1);
                 if call.tool == jig::rows::EXPORT_AT {
@@ -253,6 +257,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     crate::tier::call(&mut root.tiers, &root.client, env, called, &mut child);
                 } else if crate::follow::owns(&called.call) {
                     crate::follow::call(&mut root.follows, &root.client, env, called, &mut child);
+                } else if crate::documents::owns(&called.call) {
+                    crate::documents::call(&mut root.documents, env, called, &mut child);
                 } else if crate::landing::owns(&called.call) {
                     crate::landing::call(&mut root.landings, &root.client, env, called, &mut child);
                 } else if crate::way::owns(&called.call) {
@@ -536,6 +542,7 @@ fn route_owner(
             crate::tier::told(&mut root.tiers, env, &told, child);
             crate::follow::told(&mut root.follows, &root.client, env, &told, child);
             crate::landing::told(&mut root.landings, &root.client, env, &told, child);
+            crate::documents::told(&mut root.documents, &root.client, env, &told, child);
             crate::change::told(&mut root.changes, &root.client, env, &told, child);
             crate::forges::told(&mut root.forges, &root.client, env, &told, child);
             crate::drafts::told(&mut root.drafts, &root.client, env, &told, child);
@@ -649,11 +656,17 @@ impl jig::render::Parts for Parts {
     fn task_details_read(&self, project: u32, task: u64) -> Option<jig_client::Readable> {
         Some(crate::copy::read(project, task))
     }
-    fn task_details_text(&self, page: &jig_client::Readout, out: &mut jig::render::Text) {
-        crate::copy::text(page, out);
+    fn task_details_watch(&self, task: u64) -> Option<jig_client::Watchable> {
+        Some(crate::copy::watch(task))
     }
-    fn task_details_json(&self, page: &jig_client::Readout, out: &mut skein_json::writer::Encoder) {
-        crate::copy::json(page, out);
+    fn task_details_offered(&self, record: &jig_client::Family) -> bool {
+        crate::copy::offered(record)
+    }
+    fn task_details_text(&self, details: jig::render::TaskDetails<'_>, out: &mut jig::render::Text) {
+        crate::copy::text(details, out);
+    }
+    fn task_details_json(&self, details: jig::render::TaskDetails<'_>, out: &mut skein_json::writer::Encoder) {
+        crate::copy::json(details, out);
     }
     fn extra_read(&self, reading: &runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         match crate::settings::inventory_next(reading) {

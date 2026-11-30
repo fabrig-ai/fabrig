@@ -395,6 +395,34 @@ fn git_branch_moves_share_the_domain() {
     );
 }
 #[test]
+fn git_push_with_lease_checks_the_head_before_uploading_a_rewind() {
+    let mut h = fixtures::Harness::new(fixtures::config());
+    for message in [b"old".as_slice(), b"replacement"] {
+        ask(&mut h, &Call::CommitTree { parent: FIRST, merging: None, tree: tree(), message: boxed(message) });
+    }
+    let Answer::Stored(Some(replacement)) = answer(&h, Name::CommitTree) else { panic!("stored replacement") };
+    ask(&mut h, &Call::PushNew { repository: boxed(b"org/repo"), branch: boxed(b"work"), commit: SECOND });
+    assert_eq!(answer(&h, Name::PushNew), Answer::PushNew { existing: None });
+
+    for (expected, status, head) in [(FIRST, api::Pushed::Rejected, SECOND), (SECOND, api::Pushed::Pushed, replacement)]
+    {
+        let call = Call::PushWithLease {
+            repository: boxed(b"org/repo"),
+            branch: boxed(b"work"),
+            commit: replacement,
+            expected,
+        };
+        ask(&mut h, &call);
+        assert_eq!(answer(&h, Name::Push), Answer::Pushed(status));
+        assert_eq!(
+            h.domain.inspect(&h.fake_env.limits, b"org/repo", &api::Read::Branch { branch: boxed(b"work") }),
+            Ok(api::Answer::Commit(head))
+        );
+        assert_eq!(h.domain.has(b"org/repo").contains(&replacement), head == replacement);
+    }
+}
+
+#[test]
 fn git_push_new_uploads_and_reports_the_atomic_existing_head() {
     let mut h = fixtures::Harness::new(fixtures::config());
     assert!(Name::PushNew.repository() && Name::PushNew.writes());
@@ -1058,4 +1086,73 @@ fn git_ancestor_reads_both_parents_and_answers_false() {
         assert_eq!(answer(&h, Name::Ancestor), Answer::Ancestor(want));
     }
     assert_eq!(h.domain_calls(), 0);
+}
+
+#[test]
+fn forgejo_fake_git_round_trips_a_leased_documents_ref() {
+    use skein_forge::forgejo::{
+        client,
+        document::Row,
+        request::{Page, Request},
+    };
+    const THIRD: u64 = 3;
+    const REF: &[u8] = b"refs/temper/temper/1/d2";
+    let mut h = fixtures::Harness::new(fixtures::config());
+    let clone = Call::Clone { repository: boxed(b"org/repo") };
+    ask(&mut h, &clone);
+    let initial = answer(&h, Name::Clone);
+    for parent in [FIRST, SECOND] {
+        ask(
+            &mut h,
+            &Call::CommitTree {
+                parent,
+                merging: None,
+                tree: Box::new([api::File { path: boxed(b"plan.md"), content: boxed(b"plan bytes") }]),
+                message: boxed(b"document save\n"),
+            },
+        );
+    }
+    let push =
+        |commit, expected| Call::PushRef { repository: boxed(b"org/repo"), reference: boxed(REF), commit, expected };
+    let fetch = Call::Fetch { repository: boxed(b"org/repo"), want: api::Want::Ref(boxed(REF)) };
+    for (call, status) in
+        [(push(SECOND, None), 200), (push(THIRD, Some(FIRST)), 409), (push(THIRD, Some(SECOND)), 200), (fetch, 200)]
+    {
+        ask(&mut h, &call);
+        assert_eq!(h.status(), status, "{call:?}");
+    }
+    assert_eq!(answer(&h, Name::Fetch), Answer::Commit(THIRD));
+    ask(&mut h, &clone);
+    assert_eq!(answer(&h, Name::Clone), initial);
+    let prefix = b"/api/v1/repos/org/repo/git/refs/heads/refs%2Ftemper%2F";
+    h.ask(b"GET", prefix, b"");
+    assert_eq!(h.status(), 404, "searching heads does not find full refs");
+    let head = crate::routes::object(THIRD);
+    for (reference, commit) in
+        [(REF, Some(head)), (b"refs/heads/main", Some(crate::routes::object(FIRST))), (b"refs/temper/temper/1/d", None)]
+    {
+        let request = Request::Ref { at: fixtures::at(), reference: boxed(reference) };
+        let encoded = client::encode(&request, &h.env.limits.documents).unwrap();
+        h.ask(b"GET", &encoded.target, b"");
+        if let Some(commit) = commit {
+            assert_eq!(h.status(), 200, "{reference:?}");
+            let decoded = h.decoded(&request);
+            let [Row::Branch(row)] = decoded.rows.as_ref() else { panic!("one ref row") };
+            assert_eq!((row.name.as_ref(), row.commit), (reference, commit));
+        } else {
+            assert_eq!(h.status(), 404, "{reference:?}");
+        }
+    }
+    for (page, ids) in [(1, [THIRD, SECOND].as_slice()), (2, [FIRST].as_slice())] {
+        let request = Request::History { at: fixtures::at(), head, page: Page { page: Some(page), limit: Some(2) } };
+        let encoded = client::encode(&request, &h.env.limits.documents).unwrap();
+        h.ask(b"GET", &encoded.target, b"");
+        assert_eq!(h.status(), 200);
+        let rows = h.decoded(&request).rows;
+        assert_eq!(rows.len(), ids.len());
+        for (row, id) in rows.iter().zip(ids) {
+            let Row::CommitMessage(message) = row else { panic!("history row") };
+            assert_eq!(message.id, crate::routes::object(*id));
+        }
+    }
 }

@@ -215,6 +215,8 @@ pub fn answer_for_read(answer: &CallAnswer, read: &api::Read, max_bytes: u32, fo
         | api::Read::Tree { .. }
         | api::Read::Artifact { .. }
         | api::Read::Commits { .. }
+        | api::Read::Ref { .. }
+        | api::Read::History { .. }
         | api::Read::Protection { .. }
         | api::Read::Settings
         | api::Read::Collaborators { .. }
@@ -1565,6 +1567,10 @@ fn subscription_topic(text: &mut Text, topic: &temper_engine_domain_forge::Topic
             text.add(b"copy task ")?;
             return text.number(*holder);
         }
+        Topic::Documents { goal } => {
+            text.add(b"documents of goal ")?;
+            return text.number(*goal);
+        }
         Topic::Findings { project } => {
             text.add(b"findings project ")?;
             return text.number(u64::from(*project));
@@ -1583,7 +1589,11 @@ fn subscription_topic(text: &mut Text, topic: &temper_engine_domain_forge::Topic
             text.add(match topic {
                 Topic::Pull { .. } => b"pull ",
                 Topic::Participation { .. } => b"participation ",
-                Topic::Landings { .. } | Topic::Ci { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {
+                Topic::Landings { .. }
+                | Topic::Ci { .. }
+                | Topic::Findings { .. }
+                | Topic::Copy { .. }
+                | Topic::Documents { .. } => {
                     unreachable!("numbered topic")
                 }
             })?;

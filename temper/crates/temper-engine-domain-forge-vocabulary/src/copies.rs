@@ -3,6 +3,20 @@ use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::Wall;
 
+const COPY_SUBJECT_BIT: u64 = 1 << 63;
+
+/// A copy record's subject tags its holder's task number.
+#[must_use]
+pub const fn copy_subject(task: u64) -> u64 {
+    COPY_SUBJECT_BIT | task
+}
+
+/// Decode a tagged copy subject; an untagged number names no copy subject.
+#[must_use]
+pub const fn copy_task(subject: u64) -> Option<u64> {
+    if subject > COPY_SUBJECT_BIT { Some(subject & !COPY_SUBJECT_BIT) } else { None }
+}
+
 /// The copy's readable facts, joined to the holder and change at the root.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyView {
@@ -16,6 +30,45 @@ pub struct CopyView {
     pub asks: Box<[CopyAsk]>,
     pub state: CopyState,
     pub exits: Box<[CopyExitView]>,
+}
+
+impl CopyView {
+    #[must_use]
+    pub fn owned_bytes(&self) -> usize {
+        let mut size = size_of::<Self>()
+            .saturating_add(self.branch.len())
+            .saturating_add(size_of_val(self.conflicts.as_ref()))
+            .saturating_add(size_of_val(self.asks.as_ref()))
+            .saturating_add(size_of_val(self.exits.as_ref()));
+        for path in &self.conflicts {
+            size = size.saturating_add(path.len());
+        }
+        if let Some(offer) = &self.offer {
+            size = size.saturating_add(offer.title.len());
+            if let Some(prompt) = &offer.prompt {
+                size = size.saturating_add(prompt.len());
+            }
+            if let Some(way) = &offer.way {
+                size = size.saturating_add(way.len());
+            }
+        }
+        if let Some(change) = &self.change {
+            size = size.saturating_add(change.state.len());
+        }
+        for ask in &self.asks {
+            size = size.saturating_add(ask.words.len());
+        }
+        for exit in &self.exits {
+            size = size
+                .saturating_add(exit.name.len())
+                .saturating_add(exit.headline.len())
+                .saturating_add(size_of_val(exit.takes.as_ref()));
+            if let Some(line) = &exit.line {
+                size = size.saturating_add(line.len());
+            }
+        }
+        size
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -72,6 +125,7 @@ pub enum CopySaveOutcome {
 pub struct CopyOfferView {
     pub number: u32,
     pub commit: Commit,
+    pub documents: Option<Commit>,
     pub title: Box<[u8]>,
     pub saves_after: u32,
     pub prompt: Option<Box<[u8]>>,
@@ -137,6 +191,22 @@ pub struct CopySave {
     pub outcome: CopyLanding,
 }
 
+impl CopySave {
+    #[must_use]
+    pub fn view(&self) -> CopySaveView {
+        let outcome = match self.outcome {
+            CopyLanding::Conflicted { .. } => CopySaveOutcome::Conflicted,
+            CopyLanding::Explained(_) => CopySaveOutcome::Explained,
+            CopyLanding::Landed { .. } => CopySaveOutcome::Landed,
+            CopyLanding::Moved => CopySaveOutcome::Moved,
+            CopyLanding::Failed => CopySaveOutcome::Failed,
+            CopyLanding::Refused => CopySaveOutcome::Refused,
+            CopyLanding::Unchanged => CopySaveOutcome::Unchanged,
+        };
+        CopySaveView { at: self.at, outcome }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyLanding {
     Conflicted { files: Box<[Box<[u8]>]> },
@@ -198,6 +268,7 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub documents: Option<Commit>,
     pub number: u32,
     pub commit: Commit,
     pub base: Commit,

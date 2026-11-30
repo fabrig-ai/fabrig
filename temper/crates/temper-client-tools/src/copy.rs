@@ -1,26 +1,66 @@
-//! The joined copy section of `task show` (temper/docs/design/domain/copies/README.md, 6).
-use crate::jig::render::Text;
-use jig_client::{Readable, Readout, contract as c};
+//! The joined copy and documents sections of `task show` (temper/docs/design/domain/copies/README.md, 6).
+use crate::jig::render::{TaskDetails, Text};
+use jig_client::{Family, Readable, Readout, Watchable, contract as c};
 use skein_json::writer::Encoder;
-use skein_lib::{Wall, bytes};
+use skein_lib::{Reader, Wall, bytes};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use w::Record;
 
 pub(super) fn read(project: u32, task: u64) -> Readable {
-    let bytes = wire::reading(&w::Reading { read: w::Read::Copy(w::CopyRead { task }) });
+    let bytes = wire::reading(&w::Reading { read: w::Read::TaskDetails(w::TaskDetailsRead { task }) });
     Readable::Family {
         scope: c::Scope::Project(project),
         window: c::Window { rows: 1, after: None },
-        record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
     }
 }
 
-fn record(page: &Readout) -> Option<w::CopyAnswer> {
-    let Readout::Family { family: wire::FORGE, record: Some(record) } = page else { return None };
-    wire::decode_copy_answer(record, &w::CEILINGS)
+pub(super) fn watch(task: u64) -> Watchable {
+    let bytes = wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task }) });
+    Watchable::Family {
+        scope: c::Scope::Deployment,
+        window: c::Window { rows: 1, after: None },
+        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+    }
 }
 
-pub(super) fn text(page: &Readout, out: &mut Text) {
-    let Some(copy) = record(page) else { return };
+pub(super) fn offered(record: &Family) -> bool {
+    let Some(copy) = watched_copy(record) else { return false };
+    copy.offer.is_some()
+}
+
+fn watched_copy(record: &Family) -> Option<w::CopyAnswer> {
+    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+        return None;
+    }
+    wire::decode_copy_answer(&record.bytes, &w::CEILINGS)
+}
+
+fn read_details(page: &Readout) -> Option<w::TaskDetailsAnswer> {
+    let Readout::Family { family: wire::FORGE, record: Some(record) } = page else { return None };
+    let mut reader = Reader::new(record);
+    let answer = w::TaskDetailsAnswer::decode(&w::CEILINGS, &mut reader).ok()?;
+    reader.is_empty().then_some(answer)
+}
+
+pub(super) fn text(details: TaskDetails<'_>, out: &mut Text) {
+    match details {
+        TaskDetails::Read(page) => {
+            let Some(details) = read_details(page) else { return };
+            if let Some(copy) = details.copy {
+                copy_text(&copy, out);
+            }
+            documents_text(details.documents.as_ref(), out);
+        }
+        TaskDetails::Watched(record) => {
+            if let Some(copy) = watched_copy(record) {
+                copy_text(&copy, out);
+            }
+        }
+    }
+}
+
+fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     out.put(b"copy: ");
     out.put(&copy.branch);
     out.put(b" at ");
@@ -81,8 +121,24 @@ pub(super) fn text(page: &Readout, out: &mut Text) {
     out.put(b"\n");
 }
 
-pub(super) fn json(page: &Readout, out: &mut Encoder) {
-    let Some(copy) = record(page) else { return };
+pub(super) fn json(details: TaskDetails<'_>, out: &mut Encoder) {
+    match details {
+        TaskDetails::Read(page) => {
+            let Some(details) = read_details(page) else { return };
+            if let Some(copy) = details.copy {
+                copy_json(&copy, out);
+            }
+            documents_json(details.documents.as_ref(), out);
+        }
+        TaskDetails::Watched(record) => {
+            if let Some(copy) = watched_copy(record) {
+                copy_json(&copy, out);
+            }
+        }
+    }
+}
+
+fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     out.key(b"copy");
     out.object_start();
     out.key(b"branch");
@@ -114,8 +170,65 @@ pub(super) fn json(page: &Readout, out: &mut Encoder) {
         offer_json(offer, out);
     }
     out.array_end();
-    links_json(&copy, out);
+    links_json(copy, out);
     out.object_end();
+}
+
+fn documents_text(documents: Option<&w::DocumentsSummary>, out: &mut Text) {
+    out.put(b"documents: ");
+    let Some(documents) = documents else {
+        out.put(b"none\n");
+        return;
+    };
+    line(&documents.reference, out);
+    out.put(b" at ");
+    if let Some(head) = &documents.head {
+        out.put(&crate::documents::commit(head));
+    } else {
+        out.put(b"no head");
+    }
+    if let Some(saved) = &documents.saved {
+        out.put(b", last save ");
+        out.put(save_outcome(&saved.outcome));
+        out.put(b" at ");
+        out.put(&Wall::from_nanos(saved.at).utc_second());
+    } else {
+        out.put(b", no save");
+    }
+    out.put(b"\n");
+}
+
+fn documents_json(documents: Option<&w::DocumentsSummary>, out: &mut Encoder) {
+    out.key(b"documents");
+    let Some(documents) = documents else {
+        out.null();
+        return;
+    };
+    out.object_start();
+    out.key(b"ref");
+    out.string(&bytes::utf8_replaced(&documents.reference));
+    out.key(b"head");
+    commit_json(documents.head.as_ref(), out);
+    out.key(b"saved");
+    if let Some(saved) = &documents.saved {
+        out.object_start();
+        out.key(b"at");
+        out.unsigned(saved.at);
+        out.key(b"outcome");
+        out.string(save_outcome(&saved.outcome));
+        out.object_end();
+    } else {
+        out.null();
+    }
+    out.object_end();
+}
+
+fn commit_json(commit: Option<&[u8; 32]>, out: &mut Encoder) {
+    if let Some(commit) = commit {
+        out.string(&crate::documents::commit(commit));
+    } else {
+        out.null();
+    }
 }
 
 fn exit_json(exit: &w::ChatExit, out: &mut Encoder) {
@@ -151,6 +264,8 @@ fn offer_json(offer: &w::StandingOffer, out: &mut Encoder) {
     out.unsigned(u64::from(offer.saves_after));
     out.key(b"prompt");
     optional_json(offer.prompt.as_deref(), out);
+    out.key(b"documents");
+    commit_json(offer.documents.as_ref(), out);
     out.object_end();
 }
 
@@ -260,6 +375,12 @@ fn offer_text(offer: Option<&w::StandingOffer>, out: &mut Text) {
     out.number(u64::from(offer.saves_after));
     out.put(if offer.saves_after == 1 { b" save after it, " } else { b" saves after it, " });
     line(offer.prompt.as_deref().unwrap_or(b"landing requirements unavailable"), out);
+    out.put(b"; documents: ");
+    if let Some(commit) = &offer.documents {
+        out.put(&crate::documents::commit(commit));
+    } else {
+        out.put(b"none");
+    }
     out.put(b"\n");
 }
 

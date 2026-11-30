@@ -8,6 +8,7 @@ use skein_forge_client::{Resource, What as ClientWhat};
 use skein_lib::List;
 use temper_engine_domain_forge_vocabulary::writes::{Full, Operation, Sender, WRITES, WriteState, Writes, Written};
 
+pub(super) mod documents;
 pub(super) mod kept;
 pub(crate) mod outbox;
 
@@ -298,12 +299,39 @@ impl Domain {
         push: CopyPush,
         out: &mut Queue<Request>,
     ) -> Result<(), Box<[u8]>> {
+        if documents::is_ref(name) {
+            return Err(b"a documents ref needs a documents push".as_slice().into());
+        }
         let copy = match copy_branch::admission(self, name, expected, commit, sender, push) {
             Ok(copy) => copy,
             Err(words) => return Err(Box::from(words)),
         };
         let operation = Operation::Push { before: expected, after: commit };
+        let documents = if let (Some(CopyWrite::Offer { .. }), Sender::Attempt { task, .. }) = (copy.as_deref(), sender)
+        {
+            match self.documents(task) {
+                Some(row) => row.head,
+                None => None,
+            }
+        } else {
+            None
+        };
         let admitted = self.admit_with_head(name, operation, sender, None, copy, out);
+        if let (Ok(order), Some(commit)) = (&admitted, documents) {
+            self.pending_offer_documents.insert((name.clone(), *order), commit).expect("one commit per admitted offer");
+            emit(
+                out,
+                Request::Save {
+                    record: Stored::PendingOfferDocuments(crate::PendingOfferDocuments {
+                        name: name.clone(),
+                        order: *order,
+                        commit,
+                    }),
+                    read_afresh: None,
+                    release: None,
+                },
+            );
+        }
         if !self.write_heads.is_empty() {
             super::drain(self, env, out);
         }
@@ -346,6 +374,11 @@ impl Domain {
                 .expect("uncapped branch write records");
         }
         let row = self.writes.get_mut(name).expect("the branch has its record");
+        let documents_ref = documents::is_ref(name);
+        if documents_ref {
+            // Keep a refusal for duplicate end asks, until the next admission.
+            prune_refused(row);
+        }
         let order = row.next;
         let Some(next) = order.checked_add(1) else {
             return Err(Full { name: name.clone(), senders: senders(row) });
@@ -354,7 +387,9 @@ impl Domain {
         // when the record has no settled link to that worker's first lease.
         let mut leased = false;
         let mut facts = List::uncapped();
-        if let (Sender::Attempt { .. }, Operation::Push { before: Some(expected), .. }) = (sender, &operation) {
+        if !documents_ref
+            && let (Sender::Attempt { .. }, Operation::Push { before: Some(expected), .. }) = (sender, &operation)
+        {
             for prior in &mut row.entries {
                 if prior.state.unsettled()
                     && let Operation::Push { after, .. } = prior.operation
@@ -363,7 +398,7 @@ impl Domain {
                     prior.state = WriteState::Confirmed;
                     leased = true;
                     if let Some(fact) = prior.copy.take() {
-                        facts.push((after, *fact)).expect("one fact per settled write");
+                        facts.push((prior.order, after, *fact)).expect("one fact per settled write");
                     }
                 }
             }
@@ -403,6 +438,22 @@ impl Domain {
         }
         Ok(order)
     }
+}
+
+pub(super) fn take_offer_documents(
+    d: &mut Domain,
+    name: &Name,
+    order: u64,
+    out: &mut Queue<Request>,
+) -> Option<Commit> {
+    if d.pending_offer_documents.is_empty() {
+        return None;
+    }
+    let name = name.clone();
+    let key = (name, order);
+    let commit = d.pending_offer_documents.remove(&key)?;
+    emit(out, Request::Erase { key: crate::Key::PendingOfferDocuments { name: key.0, order } });
+    Some(commit)
 }
 
 /// A full record's bounded hold words, oldest senders first.
@@ -560,7 +611,7 @@ impl Domain {
                         if let Some(fact) = entry.copy.take()
                             && let Operation::Push { after, .. } = entry.operation
                         {
-                            facts.push((after, *fact)).expect("one fact per settled write");
+                            facts.push((entry.order, after, *fact)).expect("one fact per settled write");
                         }
                     }
                 }
@@ -669,8 +720,13 @@ impl Domain {
         for (name, row) in &self.writes {
             for entry in &row.entries {
                 if entry.sender == sender && entry.state.unsettled() {
+                    let documents_ref = documents::is_ref(name);
                     work.push((name.clone(), entry.order)).expect("uncapped readbacks");
-                    if lost && entry.state != WriteState::Uncertain && changed.last() != Some(name) {
+                    if (lost || documents_ref)
+                        && entry.state != WriteState::Uncertain
+                        && !(documents_ref && entry.state == WriteState::Sent)
+                        && changed.last() != Some(name)
+                    {
                         changed.push(name.clone()).expect("one change per record");
                     }
                 }
@@ -678,8 +734,12 @@ impl Domain {
         }
         for name in changed.into_boxed() {
             let row = self.writes.get_mut(&name).expect("selected write record");
+            let documents_ref = documents::is_ref(&name);
             for entry in &mut row.entries {
-                if entry.sender == sender && entry.state.unsettled() {
+                if entry.sender == sender
+                    && entry.state.unsettled()
+                    && !(documents_ref && entry.state == WriteState::Sent)
+                {
                     entry.state = WriteState::Uncertain;
                 }
             }

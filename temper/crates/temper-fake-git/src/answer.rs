@@ -7,10 +7,10 @@ use skein_fake_checkout::{
     in_git,
 };
 use temper_worker_domain_checkout::git::Commit;
-use temper_worker_protocol_git::{
-    copies,
-    invocation::{self, Command, Project, Source},
-};
+use temper_worker_protocol_git::invocation::{self, Command, CopyCommand, Project, Source};
+
+mod hooks;
+pub(super) mod replay;
 
 /// Bytes written to the invocation's pipes and its terminal status.
 #[derive(Debug, PartialEq, Eq)]
@@ -45,8 +45,19 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         git::set_directory(checkout, at, directory);
     }
     match &checked.command {
-        Command::Copy(copies::Command::Clean) => clean_copy(checkout, at),
-        Command::Contents(_) | Command::TreeMerge(_) | Command::Copy(..) => Answer::local_failure(),
+        Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => Answer::local_failure(),
+        Command::Copy(CopyCommand::Clean) => clean_copy(checkout, at),
+        Command::Copy(
+            command @ (CopyCommand::HookDirectory { .. }
+            | CopyCommand::HookEntries { .. }
+            | CopyCommand::HookLink { .. }),
+        ) => hooks::read(command, checkout, at, transport),
+        Command::Copy(CopyCommand::Replay { from, onto }) => {
+            replay::start(checkout, at, transport, count(*from), count(*onto))
+        }
+        Command::Copy(CopyCommand::Quit) => replay::quit(checkout, at),
+        Command::Copy(CopyCommand::Abort { .. }) => replay::abort(checkout, at, transport),
+        Command::Copy(CopyCommand::Head) => replay::head(checkout, at),
         Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
         Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
         Command::Project(step) => project(checkout, at, transport, step, &checked.message),
@@ -223,7 +234,9 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         Command::Merge { theirs } => merge(checkout, at, transport, count(*theirs)),
         Command::Unmerged => {
             let mut bytes = Vec::new();
-            for file in checkout.tree(&meta(checkout, at, b"temper-conflicts")).into_values() {
+            let mut files: Vec<_> = checkout.tree(&meta(checkout, at, b"temper-conflicts")).into_values().collect();
+            files.sort_unstable();
+            for file in files {
                 bytes.extend(file);
                 bytes.push(0);
             }
@@ -726,28 +739,31 @@ fn push(
     if !git::object_present(checkout, at, commit) {
         return Answer::local_failure();
     }
-    let old = transport.branch(remote, branch);
-    match transport.push(remote, branch, commit, expected.map(count)) {
+    let expected = expected.map(count);
+    let old = expected.or_else(|| transport.branch(remote, branch));
+    let result = match expected {
+        Some(expected) => transport.push_with_lease(remote, branch, commit, expected),
+        None => transport.push(remote, branch, commit, None),
+    };
+    match result {
         Ok(Pushed::Pushed) if old == Some(commit) => pushed(remote, branch, commit, b'=', "[up to date]", 0),
         Ok(Pushed::Pushed) if old.is_none() => pushed(remote, branch, commit, b'*', "[new branch]", 0),
-        Ok(Pushed::Pushed) => pushed(
-            remote,
-            branch,
-            commit,
-            b' ',
-            &format!("{}..{}", abbreviated(old.expect("existing branch")), abbreviated(commit)),
-            0,
-        ),
+        Ok(Pushed::Pushed) => {
+            let old = old.expect("existing branch");
+            if expected.is_some() && !transport.is_ancestor(old, commit) {
+                let summary = format!("{:.7}...{:.7} (forced update)", text(&id(old)), text(&id(commit)));
+                pushed(remote, branch, commit, b'+', &summary, 0)
+            } else {
+                let summary = format!("{}..{}", abbreviated(old), abbreviated(commit));
+                pushed(remote, branch, commit, b' ', &summary, 0)
+            }
+        }
         Ok(Pushed::Rejected) => pushed(
             remote,
             branch,
             commit,
             b'!',
-            if expected.is_some() && expected.map(count) != old {
-                "[rejected] (stale info)"
-            } else {
-                "[rejected] (non-fast-forward)"
-            },
+            if expected.is_some() { "[rejected] (stale info)" } else { "[rejected] (non-fast-forward)" },
             1,
         ),
         Err(Fault::Refused) if transport.authenticated() => {

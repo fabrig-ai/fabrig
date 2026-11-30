@@ -684,6 +684,9 @@ fn root_at_with_classes_from(
                 | w::Read::ProgramEnvironment
                 | w::Read::View(_)
                 | w::Read::Ways(_)
+                | w::Read::TaskDetails(_)
+                | w::Read::DocumentsShow(_)
+                | w::Read::DocumentsVersions(_)
                 | w::Read::Copy(_) => {}
             }
         }
