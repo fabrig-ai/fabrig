@@ -14,7 +14,7 @@ In `jig/testing/jig-conformance/src/harness.rs`, replacing today's 26
 functions. Ordinary Rust, as every world is.
 
 ```rust
-pub trait Application: Sized {
+pub trait Application {
     /// Its root.
     type Domain;
     /// Its scenario's configuration, kept for cold starts and fresh fakes.
@@ -48,6 +48,10 @@ pub trait Application: Sized {
 }
 ```
 
+- The declaration's line is `pub trait Application {` exactly, which the
+  execution file's count 9 reads: the kit's generic items that name it
+  (`Played<A>`, `Systems<A>`, `Fixture<A>`) take `A: Application + ?Sized`
+  where they need it, so the trait carries no `Sized` bound.
 - `Clock`, `Input<E>` (`Event`, `Committed(n)`, `Failed(n)`) and
   `Output<W, D>` (`Commit { number, writes }`, `Deliver(D)`, `Stop`) are
   today's.
@@ -61,7 +65,7 @@ pub trait Application: Sized {
 ## 2. Where a released output goes: `Played`
 
 ```rust
-pub enum Played<A: Application> {
+pub enum Played<A: Application + ?Sized> {
     /// One of jig's peers, which the kit plays.
     Peer(core::Peer),
     /// The root's own continuation, stepped next as its journal released it.
@@ -108,7 +112,7 @@ pub trait Durable: Sized {
 ## 4. Its fakes and its protocol's stand: `Systems`
 
 ```rust
-pub trait Systems<A: Application>: Sized {
+pub trait Systems<A: Application + ?Sized>: Sized {
     /// Fresh fakes from the configuration and the seed: every run and every rehearsal.
     fn new(config: &A::Config, seed: u64) -> Self;
     /// One of the application's own outputs.
@@ -143,7 +147,7 @@ pub struct Opaque {
 ## 5. The scenario's data: `Fixture`
 
 ```rust
-pub struct Fixture<A: Application> {
+pub struct Fixture<A: Application + ?Sized> {
     /// Its store, holding the scenario's starting rows.
     pub store: A::Store,
     /// jig's evidence, configured from the core's configuration and the
