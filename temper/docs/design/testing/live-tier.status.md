@@ -7,8 +7,6 @@
   (`documents_refs_on_owned_forgejo`, `documents_refs_on_github_com`)
   are compiled and have not run live; their results come with the next
   after-landing run.
-- **Not yet:** 2 and 3: the documents' ref stories' tip read by the API
-  [in flight: change 25928].
 - **Not yet:**  the remaining GitHub real-loop stories remain `real-loop.status.md` (Not yet).
   the twins' playground documents remain `reference-case.status.md` (Not yet, the whole document).   the playground/reset and restarted-GitHub stories remain `../protocol/setup/testing.status.md`, 4.
    the Forgejo web-connect and host proofs remain `process-tier.status.md` (Not yet, the whole document).

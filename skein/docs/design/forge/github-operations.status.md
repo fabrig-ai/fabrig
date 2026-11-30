@@ -18,4 +18,3 @@
 
 - **Not yet:** 1.1: `Read::Pull`'s `size`, from `changed_files`, `additions` and `deletions` [in flight: change 532].
 
-- **Not yet:** 1.1: `Read::History`, and each commit's time for `Commits` [in flight: change 25876].
