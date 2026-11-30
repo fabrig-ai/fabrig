@@ -2,6 +2,7 @@
 
 use alloc::boxed::Box;
 pub use jig_domain_contract::effects::Lacks;
+use jig_domain_contract::ops::AuthorityExecutor;
 
 use skein_lib::{List, Queue};
 
@@ -305,6 +306,15 @@ pub(crate) fn fit_lacks(
     parts
 }
 
+pub(crate) fn first_missing_executor(asked: &Authority, holder: &Authority) -> Option<AuthorityExecutor> {
+    for kind in &asked.delegation.kinds {
+        if !holder.delegation.kinds.contains(kind) {
+            return Some(kind.contract());
+        }
+    }
+    None
+}
+
 pub(crate) fn differences(
     a: &Authority,
     b: &Authority,
@@ -323,7 +333,7 @@ pub(crate) fn differences(
     let mut lacks = Lacks {
         tools: a.tools.0 & !b.tools.0 != 0,
         grants: false,
-        executors: false,
+        executors: first_missing_executor(a, b).is_some(),
         tasks: a.delegation.tasks > tasks,
         depth: a.delegation.depth > depth,
         spend: a.budget.spend > spend,
@@ -331,11 +341,6 @@ pub(crate) fn differences(
         notes: a.notes.0 & !b.notes.0 != 0,
         models: !a.models.at_most(b.models),
     };
-    for kind in &a.delegation.kinds {
-        if !b.delegation.kinds.contains(kind) {
-            lacks.executors = true;
-        }
-    }
     for grant in &a.grants {
         let mut covered = false;
         for ceiling in &b.grants {

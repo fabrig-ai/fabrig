@@ -90,10 +90,13 @@ impl Core {
         }
         let mut asked = List::with_capacity(limits.batch);
         for (member, &effective) in batch.iter().zip(executors) {
-            if missing_closer(member.flags, &member.authority).is_some() {
+            if let Some(closer) = missing_closer(member.flags, &member.authority) {
                 return Err(Why::Denied {
                     answer: authority::Answer::Refuse,
-                    findings: Box::new([authority::Finding::Executor { source: authority::Source::Task }]),
+                    findings: Box::new([authority::Finding::Executor {
+                        source: authority::Source::Task,
+                        executor: Some(tasks::AuthorityExecutor::Procedure(closer.code)),
+                    }]),
                 });
             }
             if let tasks::Executor::Person(tasks::PersonAddress::Person(person)) = member.executor
@@ -267,10 +270,13 @@ impl Core {
         }
         let mut asked = List::with_capacity(limits.batch);
         for (member, &effective) in batch.iter().zip(executors) {
-            if missing_closer(member.flags, &member.authority).is_some() {
+            if let Some(closer) = missing_closer(member.flags, &member.authority) {
                 return Err(Box::new(CallPart::DelegationDenied {
                     answer: authority::Answer::Refuse,
-                    findings: Box::new([authority::Finding::Executor { source: authority::Source::Task }]),
+                    findings: Box::new([authority::Finding::Executor {
+                        source: authority::Source::Task,
+                        executor: Some(tasks::AuthorityExecutor::Procedure(closer.code)),
+                    }]),
                 }));
             }
             match member.executor {

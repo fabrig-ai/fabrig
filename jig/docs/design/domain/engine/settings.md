@@ -243,7 +243,8 @@ charter, template, policy or model numbered
   revision holds or the new one does, never a mix (../model.md, section 4).
 - **What follows it.** A narrowed rule reaches every later decision,
   tasks already made included, and a widened one widens no existing
-  task (../authority.md, section 6); a live project's policy is not checked
+  task (../authority.md, section 6), except for the delegation the
+  application brings at a start (`settings-store.md`, 1); a live project's policy is not checked
   against new rules, only the policies projects are made from are, and
   a project's policy the change itself sets. The
   next `MakeProject` copies the policy as changed; a project made before

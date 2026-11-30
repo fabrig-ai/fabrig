@@ -695,7 +695,7 @@ fn configured_chat(cap: u64, kinds: Box<[people::Executor]>, tasks: u32) -> (Wor
 fn change_without_procedure_permission_gets_delegates_executor_denial() {
     let (mut world, chat) = configured_chat(100, Box::new([people::Executor::Charter(1)]), 11);
     assert!(
-        matches!(change(&mut world, &chat, 93, None, b"Small fix"), engine::CallAnswer::DelegationDenied { findings, .. } if findings.contains(&authority::Finding::Executor { source: authority::Source::Task }))
+        matches!(change(&mut world, &chat, 93, None, b"Small fix"), engine::CallAnswer::DelegationDenied { findings, .. } if findings.contains(&authority::Finding::Executor { source: authority::Source::Task, executor: Some(tasks::AuthorityExecutor::Procedure(2)) }))
     );
     assert_eq!(world.assigned.len(), 1);
 }

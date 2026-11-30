@@ -272,17 +272,63 @@ pub fn answer_to_domain(record: crate::core_v6::Answer) -> jig_domain_authority:
 }
 
 #[must_use]
+pub fn authority_executor_to_record(value: &jig_domain_contract::ops::AuthorityExecutor) -> crate::core_v6::AuthorityExecutor {
+    match value {
+        jig_domain_contract::ops::AuthorityExecutor::Charter(held) => crate::core_v6::AuthorityExecutor::Charter(crate::core_v6::Charter { charter: *held }),
+        jig_domain_contract::ops::AuthorityExecutor::Procedure(held) => crate::core_v6::AuthorityExecutor::Procedure(crate::core_v6::Code { code: *held }),
+        jig_domain_contract::ops::AuthorityExecutor::Role(held) => crate::core_v6::AuthorityExecutor::Role(crate::core_v6::Role { role: *held }),
+        jig_domain_contract::ops::AuthorityExecutor::Job(held) => crate::core_v6::AuthorityExecutor::Job(crate::core_v6::AuthorityJob { kind: *held }),
+    }
+}
+
+#[must_use]
+pub fn authority_executor_to_domain(record: crate::core_v6::AuthorityExecutor) -> jig_domain_contract::ops::AuthorityExecutor {
+    match record {
+        crate::core_v6::AuthorityExecutor::Charter(held) => jig_domain_contract::ops::AuthorityExecutor::Charter({
+            let crate::core_v6::Charter { charter: held } = held;
+            held
+        }),
+        crate::core_v6::AuthorityExecutor::Procedure(held) => jig_domain_contract::ops::AuthorityExecutor::Procedure({
+            let crate::core_v6::Code { code: held } = held;
+            held
+        }),
+        crate::core_v6::AuthorityExecutor::Role(held) => jig_domain_contract::ops::AuthorityExecutor::Role({
+            let crate::core_v6::Role { role: held } = held;
+            held
+        }),
+        crate::core_v6::AuthorityExecutor::Job(held) => jig_domain_contract::ops::AuthorityExecutor::Job({
+            let crate::core_v6::AuthorityJob { kind: held } = held;
+            held
+        }),
+    }
+}
+
+#[must_use]
 pub fn finding_to_record(value: &jig_domain_authority::Finding) -> crate::core_v6::Finding {
     match value {
         jig_domain_authority::Finding::Oversized => crate::core_v6::Finding::Oversized,
         jig_domain_authority::Finding::UnknownProject => crate::core_v6::Finding::UnknownProject,
         jig_domain_authority::Finding::UnknownRole => crate::core_v6::Finding::UnknownRole,
-        jig_domain_authority::Finding::Authority { source: field_000000, lacks: field_000001 } => crate::core_v6::Finding::Authority(crate::core_v6::FindingAuthority {
+        jig_domain_authority::Finding::Authority { source: field_000000, lacks: field_000001, executor: field_000002 } => crate::core_v6::Finding::Authority(crate::core_v6::FindingAuthority {
             source: source_to_record(field_000000),
-            lacks: lacks_to_record(field_000001)
+            lacks: lacks_to_record(field_000001),
+            executor: match field_000002 {
+                Some(item) => {
+                    let converted = authority_executor_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
-        jig_domain_authority::Finding::Executor { source: field_000000 } => crate::core_v6::Finding::Executor(crate::core_v6::FindingExecutor {
-            source: source_to_record(field_000000)
+        jig_domain_authority::Finding::Executor { source: field_000000, executor: field_000001 } => crate::core_v6::Finding::Executor(crate::core_v6::FindingExecutor {
+            source: source_to_record(field_000000),
+            executor: match field_000001 {
+                Some(item) => {
+                    let converted = authority_executor_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         jig_domain_authority::Finding::Tasks { source: field_000000 } => crate::core_v6::Finding::Tasks(crate::core_v6::FindingTasks {
             source: source_to_record(field_000000)
@@ -331,16 +377,30 @@ pub fn finding_to_domain(record: crate::core_v6::Finding) -> jig_domain_authorit
         crate::core_v6::Finding::UnknownProject => jig_domain_authority::Finding::UnknownProject,
         crate::core_v6::Finding::UnknownRole => jig_domain_authority::Finding::UnknownRole,
         crate::core_v6::Finding::Authority(held) => {
-            let crate::core_v6::FindingAuthority { source: field_000000, lacks: field_000001 } = held;
+            let crate::core_v6::FindingAuthority { source: field_000000, lacks: field_000001, executor: field_000002 } = held;
             jig_domain_authority::Finding::Authority {
                 source: source_to_domain(field_000000),
-                lacks: lacks_to_domain(field_000001)
+                lacks: lacks_to_domain(field_000001),
+                executor: match field_000002 {
+                    Some(item) => {
+                        let converted = authority_executor_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::core_v6::Finding::Executor(held) => {
-            let crate::core_v6::FindingExecutor { source: field_000000 } = held;
+            let crate::core_v6::FindingExecutor { source: field_000000, executor: field_000001 } = held;
             jig_domain_authority::Finding::Executor {
-                source: source_to_domain(field_000000)
+                source: source_to_domain(field_000000),
+                executor: match field_000001 {
+                    Some(item) => {
+                        let converted = authority_executor_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::core_v6::Finding::Tasks(held) => {

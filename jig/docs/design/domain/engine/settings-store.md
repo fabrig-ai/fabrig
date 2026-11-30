@@ -105,25 +105,97 @@
     task or a claim naming a revision the store holds no record of is a
     link that cannot be made, and refuses the start (`restart.md`).
   - *the delegation a release brings:* a project made before keeps its
-    own copy of the policy it was made from (`settings.md`, 2), without
-    the executors a later release adds to that policy. So the
-    application may name, beside its defaults, executors that every
-    live project's policy is to hold, `Defaults`' `brought`. Each live
-    project's policy that lacks one of them gains it, in its ceiling and
-    in the delegation of each of its roles that delegates to any
-    executor; a role that delegates to none stays so. An executor the
-    rules' ceiling lacks is not brought. The policy so widened is
-    checked as one a change sets (`settings.md`, 2); one that would
-    fail keeps its own, and the start goes on. It is written in the
-    start's settings commit, a policy for each live project at most,
-    counted in the start's writes bound, and makes no revision: no party
-    decided it, and the next change of that project's policy records
-    it as what it replaced (`settings.md`, 10). Its spends are unchanged, so no pool
-    is resized. A project that holds them all is left as it is, so a
-    start after the commit brings nothing; while the application names
-    one, an owner's edit removing it lasts until the next start. Running
+    own copy of the policy it was made from (`settings.md`, 2); a
+    deployment that set its own rules, or its own policy projects are
+    made from, keeps that change over the release's default; and running
     work keeps the authority it was made with (`../authority.md`,
-    section 6).
+    section 6). None of them would hold the executors a later release
+    adds, so a goal started before the release would be refused the
+    jobs its landing delegates. So the application may name, beside its
+    defaults, executors to bring, `Defaults`' `brought`. The start
+    brings them in its settings commit, after the release's revision,
+    in three steps, each judged against what the step before it left:
+    1. *The deployment's own rules and policies:* a stored change over
+       the rules, or over a policy projects are made from, gains each
+       executor of `brought` that the setting's default the start is
+       given holds in its ceiling and its stored default, the release
+       before's, does not: in the change's ceiling and, for a policy,
+       in each of its roles that delegates to any executor. A policy
+       gains only what the rules hold as this step leaves them. Only an
+       executor new in this release is brought there. One the release
+       before already named, a deployment's change lacks because the
+       deployment removed it or wrote its own rules without it: it
+       stays out, at this start and every later one. The stored defaults
+       are the release's from that commit on, so a later start brings
+       nothing here, and an owner's edit removing one lasts. A policy at
+       the deployment's own numbers, with no default, gains nothing
+       here, and the projects made from it gain at step 2.
+    2. *Each live project's policy* gains each executor of `brought`
+       that the rules' ceiling holds and the policy lacks, in its
+       ceiling and in each of its roles that delegates to any executor.
+       This runs at every start while the application names the
+       executor, so an owner's edit removing one lasts until the next
+       start.
+    3. *Live work:* each live task in a project whose authority
+       delegates to any executor gains each executor of `brought` that
+       it lacks and that everything it fits under holds as step 2 leaves
+       it: the rules' ceiling, its project's policy's ceiling, and its
+       creator's delegation. The creator is a live task; for a root, it
+       is the role its requesting person holds in the project, or the
+       policy's ceiling where the deployment requested it. Tasks are
+       judged creators first, so no delegate holds what its creator
+       lacks (`../authority.md`, section 5). A delegate whose creator has
+       ended, and a task in no project, gain nothing. This runs at every
+       start while the application names the executor. Nothing else of
+       the task changes: its other authority, its spends and
+       reservations, its revisions and its holds. A live run hears
+       nothing, and its next delegate is checked against the widened
+       authority, so a held landing released after the start lands.
+
+    A list of executors that names none stays so: a ceiling, a role or a
+    task that delegates to nothing gains nothing. A list near its bound
+    (`authority.executors` for the rules' and a policy's lists,
+    `tasks.executor_kinds` for a task's) takes the executors it is to
+    gain in `brought`'s order while it has room, and lacks the rest.
+    Nothing is dropped to make room. The rest of its holder is still
+    widened, a role only with what its ceiling then holds, and a
+    delegate only with what its creator then holds. A list is named as
+    left only where its own bound stopped it, never where what it fits
+    under lacks the executor. The start goes on. A setting so widened is checked as one a change sets
+    (`settings.md`, 2); one that would fail keeps its own value whole,
+    and the start goes on. None of it makes a revision, since no party
+    decided it: a stored change keeps the revision that made it, and the
+    next change of that setting records the widened value as what it
+    replaced (`settings.md`, 10). Spends are unchanged, so no pool is
+    resized. A holder that already holds them all is left as it is, so a
+    start after the commit writes nothing.
+
+    It is written in the start's settings commit, before the core admits
+    anything, and counted in its writes bound (`writes_bound`): a row for
+    the rules, one for each policy projects are made from, one for each
+    live project's policy, and a task's live and cold rows for each live
+    task. The core names what the start did through
+    `Core::settings_brought`: the executors it brought, and the settings
+    and the number of live tasks that gained one. It also names each
+    list left lacking one, with the executors it lacks: the rules'
+    ceiling, a policy's ceiling or its role, or a live task's
+    delegation, each named with the bound that stopped it, or as a
+    setting kept whole because its widened value failed its check. The
+    application logs this in one line once the start has ended, as it
+    warns of kept items. For what was left, the line names the bound to
+    raise and says that a later start brings the executor to projects'
+    policies and live work, but not to the deployment's own rules and
+    policies. An owner adds it to those by a change of settings.
+  - *an executor narrowed away:* when the rules or a policy no longer
+    hold an executor, because an owner's change of settings narrowed
+    them or the executor's charter was removed, no start and no change
+    takes it out of live work: a task keeps it in its stored delegation.
+    What a live task hands down leaves it out. A goal's change, its
+    catch-up from main, its closer's steps and a goal made into a
+    milestone are composed from the task's delegation as the current
+    ceilings hold it (`../authority.md`, section 6, *Effective
+    authority*). They are not refused. A ceiling cannot name a charter
+    that no longer exists, so no setting would let such work go on.
 
   A saved project policy above the current policy byte budget refuses the
   start naming its project and policy; the named restore failure is retained

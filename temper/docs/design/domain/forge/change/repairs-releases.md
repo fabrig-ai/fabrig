@@ -36,6 +36,43 @@ This document holds a change's holds and releases, split from [`repairs.md`](rep
   the replacement lifetime allowance. Cancellation comes before these
   commands so a bounded task summary retains a way out. They advertise
   only commands the client takes.
+- **A delegate refused for a missing executor names it.** When a
+  change's or a landing's step has its delegate refused because the
+  executor is missing from somewhere, the hold's words name each
+  executor as jig's finding names it (jig's
+  `domain/authority-checks.md`, 1.1), with what lacks it and the way
+  out for that holder, before the release and cancel commands every
+  such hold ends with. An executor reads `charter N`, `procedure N`,
+  `role N` or `job N`. By the finding's source:
+  - the delegating task: `EXECUTOR is outside this task's own
+    delegation, kept from when it was made; a restart on a build that
+    brings it adds it once the project's policy holds it`, since a
+    start brings what the build names to live work (jig's
+    `domain/engine/settings-store.md`, 1);
+  - the role: `EXECUTOR is outside role N's delegation; the project's
+    owners add it to the role`;
+  - the project's policy: `EXECUTOR is outside the project's policy;
+    its owners add it to the ceiling and the role`;
+  - the deployment's rules: `EXECUTOR is outside the deployment's
+    rules; an owner of the deployment adds it to the rules`.
+
+  A delegate refused because its own delegation names an executor
+  beyond the project's policy's or the rules' ceiling is held with the
+  same words for that ceiling, naming the executor the finding names.
+  A run's tool refusal names it too:
+  `missing executor permission for charter 19 (rules.ceiling.delegation.kinds)`.
+  A delegate composed from a live task's own delegation never meets
+  this, since what the ceilings no longer hold leaves what it hands
+  down (`../../agent/tools-change.md`, 1).
+
+  A finding that names no executor, as one stored before they did,
+  keeps `executor outside its delegation authority`. So a landing's
+  prepare refused the finish job reads `Landing prepare delegate
+  refused; job 5 is outside this task's own delegation, …; resolve
+  this reason, then task release T --hold R; or task cancel T REASON`.
+  The findings are cut, at a character's end, before the way out,
+  within `HOLD_ACCOUNT_BYTES`, as every hold's words are. The way out
+  itself is never cut.
 - **Stalls:** every wait of a change on the forge is bounded, and past
   its bound the change is held. What a stall counts and what it does
   not, how checking counts CI by its execution, and what a stall's hold

@@ -1,6 +1,6 @@
 # authority-checks: status
 
-2026-11-29. Where the tree's code lags or departs from [authority-checks.md](authority-checks.md).
+2026-11-30. Where the tree's code lags or departs from [authority-checks.md](authority-checks.md).
 
 
 - **Not yet:** 1.3: a delegating task whose half is at or below the deployment's minimum for a run takes what it has left, capped, for its run's share; `run_spend` still gives it half [in flight: change 15]

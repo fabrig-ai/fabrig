@@ -8290,6 +8290,7 @@ dependencies = [
  "jig-conformance",
  "jig-core-kit",
  "jig-domain-accounts",
+ "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-people",
