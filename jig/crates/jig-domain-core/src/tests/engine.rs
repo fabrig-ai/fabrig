@@ -208,6 +208,33 @@ fn firing_a_due_timer_matches_one_core_decision() {
 }
 
 #[test]
+fn sealing_adds_only_the_last_write_of_a_writing_decision() {
+    use crate::{CoreRecord, Record, Write};
+    use engine::Peer;
+
+    let (mut core, mut engine) = twins(&config(SEED), &limits());
+    assert!(core.decision_header(false).is_some(), "number the bootstrap decision");
+    let mut out = Queue::uncapped();
+    engine::seal(&mut engine, false, &mut out);
+    assert!(out.pop().is_some());
+
+    out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
+    engine::seal(&mut engine, false, &mut out);
+    assert_eq!(out.len(), 1, "a clean, nonwriting decision adds no header");
+    engine::seal(&mut engine, true, &mut out);
+    let Some(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
+        panic!("the existing output stays first");
+    };
+    let Some(Out::Write(Write::Save(row @ Record::Core(CoreRecord::Deployment(_))))) = out.pop() else {
+        panic!("a writing decision ends with one deployment header");
+    };
+    assert_eq!(Some(row), core.decision_header(true));
+    assert!(out.is_empty());
+    engine::seal(&mut engine, false, &mut out);
+    assert!(out.is_empty(), "sealing numbered the decision once");
+}
+
+#[test]
 fn idle_counts_the_bootstrap_header_until_numbered() {
     let mut engine = fresh_engine(&limits());
     assert!(!engine::idle(&engine), "a dirty deployment header owes finishing");
@@ -253,7 +280,25 @@ fn idle_counts_a_queued_placement_until_stopping() {
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, In::Application(application::In::Stopping), &mut out);
     assert!(!engine::idle(&engine), "stopping still owes its first drain notification");
-    drop(crate::finish_decision(engine.core_mut(), &env));
+    let hash = BuildHasherDefault::<DefaultHasher>::default();
+    let outputs = hash.hash_one(&out);
+    let state = hash.hash_one(engine.core());
+    let later = Env { now: Time::from_nanos(1), ..env };
+    engine::advance(&mut engine, &later, &mut out);
+    assert_eq!(hash.hash_one(&out), outputs, "a stopping engine appends nothing");
+    assert_eq!(hash.hash_one(engine.core()), state, "a stopping engine does not advance");
+
+    let mut expected = Queue::uncapped();
+    let (mut direct, _) = engine_with_placement_ready();
+    engine::step(&mut direct, &env, In::Application(application::In::Stopping), &mut expected);
+    out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 })));
+    expected.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 })));
+    let requests = crate::finish_decision(direct.core_mut(), &env);
+    assert!(!requests.is_empty(), "the reference pass owes its drain terminal");
+    engine::append(&mut direct, &env, requests, &mut expected);
+    engine::finish(&mut engine, &env, &mut out);
+    assert_eq!(hash.hash_one(&out), hash.hash_one(&expected), "the finish pass appends the same marked outputs");
+    assert_eq!(hash.hash_one(engine.core()), hash.hash_one(direct.core()));
     assert!(engine.core().fleet.is_ready(), "stopping did not clear the queued placement");
     assert!(engine::idle(&engine), "stopping no longer resumes the fleet");
 }
@@ -395,7 +440,9 @@ fn a_store_terminal_without_a_live_load_changes_nothing() {
     let old = read_load(&mut out);
     store_answer(&mut engine, &env, old, Answer::Failed(Failure::Gone), &mut out);
     assert_eq!(read_answer(&mut out), crate::reads::Answer::None(crate::reads::Why::Gone));
-    engine.core_mut().reclaim();
+    assert_eq!(engine.core().inspection_read_loads(), 1, "the retired read still occupies its slot");
+    engine::reclaim(&mut engine);
+    assert_eq!(engine.core().inspection_read_loads(), 0, "reclaim frees the retired slot");
     engine::step(&mut engine, &env, read_input(), &mut out);
     let current = read_load(&mut out);
     assert_ne!(old, current, "a load token is never reused");

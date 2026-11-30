@@ -184,7 +184,7 @@ fn a_description_is_outstanding_until_its_owner_answers() {
 
     engine::step(&mut engine, &env, In::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner })), &mut out);
     assert!(engine.core().judgements.outstanding().is_none());
-    drop(crate::finish_decision(engine.core_mut(), &env));
+    engine::finish(&mut engine, &env, &mut out);
 }
 
 #[test]

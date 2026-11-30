@@ -203,6 +203,30 @@ fn assigned_with_guides(guide_limit: u32) -> (Engine, Env<Limits>, Token) {
 }
 
 #[test]
+fn advance_appends_the_waiting_placement_through_the_host_port() {
+    fn waiting() -> (Engine, Env<Limits>, Queue<Out>) {
+        let (mut engine, env, assembled) = committed_claim(0);
+        let out = step(&mut engine, &env, In::Hosting(Hosting::Assembled(assembled)));
+        assert!(engine.core().fleet.ready_to_resume(true), "the durable claim awaits placement");
+        (engine, env, out)
+    }
+
+    let (mut direct, env, mut expected) = waiting();
+    let following = place(&mut direct, &env);
+    let previous = expected.len();
+    for out in following.into_boxed() {
+        expected.push(out);
+    }
+    assert!(expected.len() > previous, "the placement appends a host assignment");
+
+    let (mut engine, env, mut out) = waiting();
+    engine::advance(&mut engine, &env, &mut out);
+    let hash = BuildHasherDefault::<DefaultHasher>::default();
+    assert_eq!(hash.hash_one(&out), hash.hash_one(&expected), "the same placement appends in order");
+    assert_eq!(hash.hash_one(engine.core()), hash.hash_one(direct.core()));
+}
+
+#[test]
 fn a_committed_claim_leaves_as_the_same_assignment() {
     assigned();
 }
@@ -1170,6 +1194,7 @@ fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
     ended.invalid = true;
     drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
     assert_eq!(recorded(&engine).end, tasks::End::Failed(tasks::Class::Invalid));
+    engine::reclaim(&mut engine);
     let mut failed = false;
     while let Some(fact) = engine.core_mut().fleet.pop_fact() {
         if let fleet::Fact::Answered { answer } = fact {

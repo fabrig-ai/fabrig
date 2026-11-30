@@ -49,7 +49,7 @@ pub(super) fn call(to: ReplyTo, work: &mut Queue<Work>) {
 
 impl Domain {
     #[must_use]
-    pub fn stopping(&self) -> bool {
-        self.engine.core().stopping()
+    pub const fn stopping(&self) -> bool {
+        self.stopping
     }
 }

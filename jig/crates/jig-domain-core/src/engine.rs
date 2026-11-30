@@ -148,6 +148,32 @@ pub fn fire(engine: &mut Engine, env: &Env<Limits>, timer: Timer, out: &mut Queu
     append(engine, env, requests, out);
 }
 
+/// Append the decision's finishing outputs after its synchronous hand-offs.
+pub fn finish(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Out>) {
+    let requests = crate::finish_decision(&mut engine.core, env);
+    append(engine, env, requests, out);
+}
+
+/// Append the deployment header as the last write of a writing decision.
+pub fn seal(engine: &mut Engine, wrote: bool, out: &mut Queue<Out>) {
+    if let Some(header) = engine.core.decision_header(wrote) {
+        out.push(Out::Write(store::Write::Save(header)));
+    }
+}
+
+/// Resume work ready to advance without an external input or timer.
+pub fn advance(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Out>) {
+    if !engine.core.stopping() {
+        let requests = crate::resume_fleet(&mut engine.core, env);
+        append(engine, env, requests, out);
+    }
+}
+
+/// Reclaim retired slots at the iteration boundary.
+pub fn reclaim(engine: &mut Engine) {
+    engine.core.reclaim();
+}
+
 /// The core's first due timer under the root's admission.
 #[must_use]
 pub fn due(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer> {

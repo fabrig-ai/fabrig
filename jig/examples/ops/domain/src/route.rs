@@ -27,7 +27,7 @@ pub(crate) fn work(
         #[cfg(test)]
         Work::CoreForTest(event) => {
             let mut out = Queue::uncapped();
-            crate::test_support::step_core_for_test(&mut domain.engine, &env.with(env.limits.core), event, &mut out);
+            crate::test_support::step_core_for_test(domain.engine_at(env), &env.with(env.limits.core), event, &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Work::Engine(input) => {
@@ -47,14 +47,13 @@ pub(crate) fn work(
                 input
             };
             let mut out = Queue::uncapped();
-            engine::step(&mut domain.engine, &env.with(env.limits.core), input, &mut out);
+            domain.step_engine(env, input, &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Work::Finish => {}
-        Work::ResumeFleet => {
-            let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
+        Work::Advance => {
             let mut out = Queue::uncapped();
-            engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+            engine::advance(domain.engine_at(env), &env.with(env.limits.core), &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Work::Infrastructure(event) => {
@@ -206,7 +205,7 @@ fn event_in(
         }
         Event::Timer(timer) => {
             let mut out = Queue::uncapped();
-            engine::fire(&mut domain.engine, &env.with(env.limits.core), timer, &mut out);
+            engine::fire(domain.engine_at(env), &env.with(env.limits.core), timer, &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Event::InfrastructureTimer => {
@@ -260,7 +259,7 @@ pub(crate) fn engine_out(
                     domain.journal.stop();
                 }
                 application::Out::RestoreRefused => {
-                    assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
+                    assert!(domain.start_failure.is_some(), "a refused row records its start failure");
                 }
                 application::Out::BriefFailed { .. }
                 | application::Out::Workers(_)
@@ -296,7 +295,7 @@ pub(crate) fn engine_out(
             Out::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
             Out::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline })) => {
                 let (tool, body) = domain.staged_calls.remove(&owner).expect("the engine takes up one staged call");
-                if domain.engine.core().stopping() || domain.engine.core().settling() {
+                if domain.stopping || domain.settling {
                     work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: None })));
                 } else {
                     match body {

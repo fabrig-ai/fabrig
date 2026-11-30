@@ -101,7 +101,7 @@ pub(super) enum Work {
     CoreForTest(crate::test_support::CoreEvent),
     Engine(In),
     EngineOutputs(Queue<core::engine::Out>),
-    ResumeFleet,
+    Advance,
     Finish,
     Connector {
         number: u16,

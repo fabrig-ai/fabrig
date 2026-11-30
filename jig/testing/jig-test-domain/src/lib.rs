@@ -20,7 +20,7 @@ use jig_domain_core::engine::host::{self, Assembled, Channel, Hosting};
 use jig_domain_core::engine::{self, Admit, Engine, In, application, party, store as engine_store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
-use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Time, Token, Wall};
 
 /// A store address owned by the core or one numbered connector.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -413,6 +413,10 @@ pub struct Domain {
     next_token: u64,
     topic_calls: Map<Token, (ReplyTo, core::CallKey, u16)>,
     engine: Engine,
+    engine_now: Time,
+    engine_wall: Wall,
+    stopping: bool,
+    settling: bool,
     first: connector::Domain,
     second: connector::Domain,
     journal: Journal<Write, Delivery>,
@@ -660,6 +664,10 @@ impl Domain {
             next_token: 1,
             topic_calls: Map::uncapped(),
             engine,
+            engine_now: Time::ZERO,
+            engine_wall: Wall::EPOCH,
+            stopping: false,
+            settling: false,
             first,
             second,
             journal: Journal::uncapped(limits.journal.release, 0),
@@ -695,7 +703,38 @@ impl Domain {
 
     /// Release retired child slots after every complete application iteration.
     pub fn reclaim(&mut self) {
-        self.engine.core_mut().reclaim();
+        engine::reclaim(&mut self.engine);
+    }
+
+    fn engine_at(&mut self, env: &Env<Limits>) -> &mut Engine {
+        self.engine_now = env.now;
+        self.engine_wall = env.wall;
+        &mut self.engine
+    }
+
+    fn step_engine(&mut self, env: &Env<Limits>, input: In, out: &mut Queue<engine::Out>) {
+        match &input {
+            In::Application(application::In::Stopping) => self.stopping = true,
+            In::Application(application::In::Settling) => self.settling = true,
+            In::Application(
+                application::In::Act { .. }
+                | application::In::Charters(_)
+                | application::In::MoveRecipes { .. }
+                | application::In::StartRecurring { .. }
+                | application::In::PersonTask { .. }
+                | application::In::Period { .. }
+                | application::In::Index { .. }
+                | application::In::Recall { .. },
+            )
+            | In::Account(_)
+            | In::Connector(..)
+            | In::Host(..)
+            | In::Hosting(_)
+            | In::Party(_)
+            | In::Resume(_)
+            | In::Store(_) => {}
+        }
+        engine::step(self.engine_at(env), &env.with(env.limits.core), input, out);
     }
 
     /// Engine timers use the same admission as new inputs.
@@ -711,12 +750,8 @@ impl Domain {
         self.journal.idle()
             && self.now.is_empty()
             && (!self.ready()
-                || (engine::due(
-                    &self.engine,
-                    self.engine.core().inspection_now(),
-                    self.engine.core().inspection_wall(),
-                    Admit::All,
-                ) != Some(core::Timer::Activate)
+                || (engine::due(&self.engine, self.engine_now, self.engine_wall, Admit::All)
+                    != Some(core::Timer::Activate)
                     && engine::idle(&self.engine)))
     }
 }
@@ -831,10 +866,9 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             if !domain.ready() {
                 break;
             }
-            let requests = core::finish_decision(domain.engine.core_mut(), &env.with(env.limits.core));
-            let done = requests.is_empty();
-            let mut out = Queue::with_capacity(requests.len());
-            engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+            let mut out = Queue::uncapped();
+            engine::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
+            let done = out.is_empty();
             route_engine(domain, &mut decision, out, &mut work);
             if done && work.is_empty() {
                 break;
@@ -913,7 +947,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::Timer(timer) => {
                 let mut out = Queue::uncapped();
-                engine::fire(&mut domain.engine, &env.with(env.limits.core), timer, &mut out);
+                engine::fire(domain.engine_at(env), &env.with(env.limits.core), timer, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(In::Party(party::In::PublicRead { reply, read })) => {
@@ -921,16 +955,15 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::CoreForTest(event) => {
                 let mut out = Queue::uncapped();
-                test_support::step_core_for_test(&mut domain.engine, &env.with(env.limits.core), event, &mut out);
+                test_support::step_core_for_test(domain.engine_at(env), &env.with(env.limits.core), event, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(input) => routes::step_engine(domain, env, &mut decision, input, &mut work),
             Work::EngineOutputs(out) => route_engine(domain, &mut decision, out, &mut work),
             Work::Finish => finish_only = true,
-            Work::ResumeFleet => {
-                let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
-                let mut out = Queue::with_capacity(requests.len());
-                engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+            Work::Advance => {
+                let mut out = Queue::uncapped();
+                engine::advance(domain.engine_at(env), &env.with(env.limits.core), &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Connector { number, event } => {
@@ -962,26 +995,18 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     part: None,
                 };
                 let mut out = Queue::uncapped();
-                engine::step(
-                    &mut domain.engine,
-                    &env.with(env.limits.core),
-                    In::Host(Channel(channel), host::In::Ended(Box::new(ended))),
-                    &mut out,
-                );
+                domain.step_engine(env, In::Host(Channel(channel), host::In::Ended(Box::new(ended))), &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
         }
     }
     assert!(work.is_empty(), "decision_work_finished: synchronous hand-offs finish before the next entrance");
+    let mut out = Queue::uncapped();
+    engine::seal(&mut domain.engine, domain.decision_wrote, &mut out);
     if finish_only {
-        assert!(
-            !domain.decision_wrote && !domain.engine.core().counters.dirty(),
-            "stopping continuation makes no commit"
-        );
+        assert!(!domain.decision_wrote && out.is_empty(), "stopping continuation makes no commit");
     }
-    if let Some(header) = domain.engine.core_mut().decision_header(domain.decision_wrote) {
-        write(domain, &mut decision, Write::Save(Record::Core(header)));
-    }
+    route_engine(domain, &mut decision, out, &mut work);
     if !domain.start_stopped() {
         domain.journal.accept(decision);
         if let Some(commits) = domain.decision_numbering.take() {
@@ -1097,7 +1122,7 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             return;
         }
         if !engine::idle(&domain.engine) || timers_due(domain, env, admit, timer) {
-            decide(domain, env, Work::ResumeFleet);
+            decide(domain, env, Work::Advance);
         }
     }
 }
@@ -1170,6 +1195,7 @@ mod stopping;
 mod tests;
 mod topics;
 use routes::{route_connector, route_engine};
+#[path = "tests/support.rs"]
 pub mod test_support;
 
 mod limits;

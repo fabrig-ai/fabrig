@@ -26,6 +26,7 @@ mod link;
 mod route;
 mod store;
 #[cfg(test)]
+#[path = "tests/support.rs"]
 mod test_support;
 mod translate;
 pub use admission::{Class, class, try_step};

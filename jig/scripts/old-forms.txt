@@ -5,6 +5,7 @@ JournalRoom 0
 takes 0
 worst_case 0
 inner_allow 0
+core_call 8
 child_state 17
 child_event 1
 comment:actual 109

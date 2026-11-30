@@ -5,7 +5,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, Peer, application, host::Assemble, party, store};
+use jig_domain_core::engine::{In, Out, Peer, application, host::Assemble, party, store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, List, Queue};
@@ -28,7 +28,7 @@ pub(super) fn step_engine(
         None
     };
     let mut out = Queue::uncapped();
-    engine::step(&mut domain.engine, &env.with(env.limits.core), input, &mut out);
+    domain.step_engine(env, input, &mut out);
     route_engine_outputs(domain, decision, out, work, document);
 }
 
