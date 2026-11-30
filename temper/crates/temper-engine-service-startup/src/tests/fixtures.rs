@@ -184,7 +184,7 @@ pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     }
 }
 
-pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::Ask {
+pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
     use jig_domain_people as people;
     let mut member = people_member(words, 0);
     member.budget = people::Budget::AsAllowed { cap: None };
@@ -198,7 +198,10 @@ pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::Ask {
         retention: people::Retention::Kept,
     };
     member.label = 1;
-    people::Ask::Create { project, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }
 
 #[expect(

@@ -21,11 +21,23 @@ fn compound(project: u32, stop_project: u32) -> w::Ask {
 #[test]
 fn a_compound_reaches_the_people_child_in_order() {
     let mut expected = List::with_capacity(2);
-    expected.push(p::Operation::Message { task: TASK, words: b"words".as_slice().into() }).unwrap();
-    expected.push(p::Operation::Stop { task: TASK, reason: Box::from(b"Parking the task".as_slice()) }).unwrap();
+    expected
+        .push(jig_domain_people::operations::Op::Message {
+            task: TASK,
+            words: b"words".as_slice().into(),
+            kind: jig_domain_people::operations::MessageKind::Words,
+        })
+        .unwrap();
+    expected
+        .push(jig_domain_people::operations::Op::Stop { task: TASK, reason: Box::from(b"Parking the task".as_slice()) })
+        .unwrap();
     assert_eq!(
         asks::ask(compound(PROJECT, PROJECT), &f::models(), &f::wire()),
-        Ok(p::Ask::Compound { project: PROJECT, operations: expected })
+        Ok(jig_domain_people::PartyIntent {
+            scope: jig_domain_people::ApplicationScope::Project(PROJECT),
+            ops: expected,
+            compound: true
+        })
     );
 }
 #[test]
@@ -43,7 +55,7 @@ fn a_compound_operation_naming_another_project_is_refused_at_its_place() {
 fn a_compound_refusal_names_its_first_failing_place() {
     let limits = f::wire();
     let w::Final::Refused(value) =
-        f::translated(&p::Reply::Outcome(p::Outcome::CompoundRefused { at: 1, why: p::Refusal::Unknown }), &limits)
+        f::translated(&p::Reply::Outcome(p::Outcome::refused_at(Some(1), p::Refusal::Unknown)), &limits)
     else {
         panic!("refusal")
     };

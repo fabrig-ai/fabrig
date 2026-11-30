@@ -1,8 +1,8 @@
 //! The engine's in-process hosts' port (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
 
-use crate::{Assignment, CallKey, Delegate, NamedAction, SettledAnswer, SettledCall};
+use crate::{Assignment, CallKey, Carrying, SettledAnswer, SettledCall};
 use alloc::boxed::Box;
-use jig_domain_contract::Connector;
+use jig_domain_contract::{Connector, ops::Op};
 use jig_domain_fleet as fleet;
 use jig_domain_link as link;
 use jig_domain_tasks as tasks;
@@ -58,17 +58,19 @@ pub struct Call {
 }
 
 #[derive(Hash, Debug)]
-#[expect(clippy::large_enum_variant, reason = "the complete call is boxed at the hosts port")]
+#[expect(clippy::large_enum_variant, reason = "the read moves whole from its already boxed call")]
 pub enum Decoded {
-    Action {
+    Act {
         completion: u32,
         position: u32,
-        action: NamedAction,
+        op: Box<Op>,
+        carrying: Option<Carrying>,
     },
-    Delegate {
+    Read {
         completion: u32,
         position: u32,
-        batch: Box<[Delegate]>,
+        standing: crate::reads::Standing,
+        read: crate::reads::Read,
     },
     /// The root keeps the typed request under `owner` until take-up or drop.
     Staged {

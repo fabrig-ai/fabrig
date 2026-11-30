@@ -22,7 +22,7 @@ with product or build inputs also run the regular Gate. A failed replay is red.
 1. **Format:** `cargo fmt --all --check`. Rule: the root `rustfmt.toml`.
 2. **Clippy, warnings denied:** `cargo clippy --workspace --all-targets -- -D warnings`.
    For a selection, replace `--workspace` with a `-p` for each package the change
-   reaches and each in `.config/gate/always.txt`. Rules: `skein/clippy.toml`,
+   reaches. Rules: `skein/clippy.toml`,
    `smith/clippy.toml`, `jig/clippy.toml`, `temper/clippy.toml`, `hearth/clippy.toml`,
    `tests/clippy.toml` and `AGENTS.md`, 2 (a lint exception is a scoped `#[expect]`).
 3. **The wasm32 clippy:** `cargo clippy --target wasm32-unknown-unknown -p PKG ... -- -D warnings`,
@@ -42,7 +42,9 @@ with product or build inputs also run the regular Gate. A failed replay is red.
    only the layers it ran, with or without `--gate` (`tools/tiers/layers.md`, 9.1;
    `tools/tiers/budgets.md`, 4.1). A rerun of named tests, `-E 'binary_id(=B) &
    test(=T)'`, selects within those layers too. For a selection, add a `-p` for each package, as
-   in item 2; with none, each runs the whole workspace. The walls file holds
+   in item 2, and `-p fabrig-boundary` whatever the change reaches, so that the
+   repository step runs on every gate (`tools/repository-step/design.md`, 5);
+   with none, each runs the whole workspace. The walls file holds
    the gate's wall limits, 270 s focused and 215 s fuzzy, in place of the
    profiles' own (`tools/tiers/design.md`, 11.7), until the user sets the
    figures of the runs without the real loop and end to end
@@ -132,17 +134,13 @@ with product or build inputs also run the regular Gate. A failed replay is red.
 
 Each list has one entry per line; `#` starts a comment line.
 
-- **`.config/gate/always.txt`:** package names whose tests read other packages'
-  files by path, so changes outside their dependencies can break them. A gate
-  selecting the packages a change reaches runs these too. The branch adding such
-  a test adds its package; adding a line runs that package's tests for every change.
-  A line `PACKAGE PATH-PREFIX` runs them only for a change to a path that starts with
-  the prefix, as written: for a test whose reads all lie under it. The full CI
-  check reads the list too (`tools/pre-pr/design.md`, 3): a line without a prefix
-  is a boundary package, whose focused and fuzzy tests run, with
-  `fabrig-boundary`'s, for every full check that selects packages, a docs-only one
-  included; a prefixed line adds its package where a changed code input starts
-  with the prefix.
+- **No list of packages read by path:** a package reads only its own files and
+  what the packages it depends on export
+  (`temper/docs/design/draft/own-files.md`, 2), so the packages a change reaches
+  are the ones it can break. The repository step, which reads the whole
+  repository, runs on every gate (item 4), and a read across packages that
+  remains is its guard's to count and bring down
+  (`tools/repository-step/design.md`, 4), never a list's to select.
 - **`.config/gate/read-by-tests.txt`:** checkout-root globs of the inputs, under
   `docs/` (any format) or elsewhere, that tests compile in or read (`AGENTS.md`, 2).
   A matching change changes test inputs and runs their tests as for code; Markdown,

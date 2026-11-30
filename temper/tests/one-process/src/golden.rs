@@ -442,8 +442,7 @@ pub(crate) fn configuration(
     endpoint["provider"] = "golden-provider".into();
     document["world_settings"]["llm"]["endpoints"].as_array_mut().expect("endpoints").push(endpoint);
     let catalogue: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../crates/temper-playground/stories/a/catalogue.json"))
-            .expect("story catalogue");
+        serde_json::from_slice(temper_playground::stories::A_CATALOGUE).expect("story catalogue");
     document["world_settings"]["llm"]["models"] = catalogue["models"].clone();
     let mut model = catalogue["models"][0].clone();
     model["name"] = "fake-key".into();

@@ -5,6 +5,7 @@
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::Op;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Grant, GrantTable, Scheme};
 use jig_domain_people as people;
@@ -388,7 +389,7 @@ impl Core {
             self.land_task(request).expect("person proposal flight")
         else {
             return (
-                people::Event::Decided { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) },
+                people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },
                 Box::new([]),
             );
         };
@@ -408,7 +409,7 @@ impl Core {
     ) -> people::Event {
         self.start_input();
         let Flight::Goal { request, route } = self.land_task(request).expect("goal decision flight") else {
-            return people::Event::Decided { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) };
+            return people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) };
         };
         let (named, proposal, by) = match route {
             GoalRoute::Withdrawing { proposer: named, proposal, moved } => {
@@ -416,7 +417,7 @@ impl Core {
                 return people::Event::Decided {
                     request,
                     outcome: match moved {
-                        Some(now) => people::Outcome::Refused(people::Refusal::Moved { now }),
+                        Some(now) => people::Outcome::refused(people::Refusal::Moved { now }),
                         None => people::Outcome::Withdrawn { proposal: number },
                     },
                 };
@@ -466,7 +467,7 @@ impl Core {
                     assert!(outcome == tasks::ProposalOutcome::Withdrawn, "stale proposal withdrawn");
                     return Some(people::Event::Decided {
                         request: named,
-                        outcome: people::Outcome::Refused(people::Refusal::Moved { now }),
+                        outcome: people::Outcome::refused(people::Refusal::Moved { now }),
                     });
                 }
                 if let Some(given) = given {
@@ -582,10 +583,15 @@ impl Core {
                 let outcome = match question {
                     None => people::Outcome::Said { task, message: word.number },
                     Some(question) => {
-                        let asked = match self.people.pending_ask(self.people_request(request).expect("party route")) {
-                            Some(people::Ask::AnswerQuestion { task, .. }) => *task,
-                            Some(_) | None => task,
-                        };
+                        let asked =
+                            match self.people.pending_operation(self.people_request(request).expect("party route")) {
+                                Some(Op::Message {
+                                    task,
+                                    kind: jig_domain_contract::ops::MessageKind::Answer { .. },
+                                    ..
+                                }) => *task,
+                                Some(_) | None => task,
+                            };
                         people::Outcome::QuestionAnswered { task: asked, question, message: word.number }
                     }
                 };

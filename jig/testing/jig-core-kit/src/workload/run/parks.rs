@@ -3,6 +3,7 @@ use super::{
     Bound, Driver, Kind, Struck, Sweep, Token, Workload, World, answer, core, ended, requests, root, row, stuck, tasks,
 };
 use crate::parks as faults;
+use jig_domain_contract::ops;
 use skein_lib::{ReplyTo, Rng};
 use skein_world::streams::{Stream, Streams};
 
@@ -117,10 +118,10 @@ impl Driver {
         kind: tasks::MessageKind,
         words: &[u8],
     ) -> core::CallKey {
-        self.park_action(world, source, core::NamedAction::Message { target, kind, words: words.into() })
+        self.park_action(world, source, ops::Op::Message { task: target, kind, words: words.into() })
     }
 
-    pub(super) fn park_action(&mut self, world: &mut World, source: u64, action: core::NamedAction) -> core::CallKey {
+    pub(super) fn park_action(&mut self, world: &mut World, source: u64, action: ops::Op) -> core::CallKey {
         self.completion += 1;
         let key = core::CallKey {
             task: source,
@@ -128,11 +129,7 @@ impl Driver {
             completion: self.completion,
             position: 0,
         };
-        world.enqueue(root::Event::Core(core::Event::NamedAction {
-            to: ReplyTo::new(Token::new(20_000 + u64::from(self.completion))),
-            key,
-            action,
-        }));
+        world.enqueue(world.run_act(key, ReplyTo::new(Token::new(20_000 + u64::from(self.completion))), action, None));
         key
     }
 
@@ -265,12 +262,14 @@ impl Driver {
                         self.ask(
                             world,
                             self.workload.tasks[park.target].party,
-                            requests::Ask::Cancel {
-                                project: 1,
-                                task: number,
-                                reason: b"end before answer".as_slice().into(),
-                                grace: None,
-                            },
+                            requests::PartyIntent::one(
+                                jig_domain_contract::requests::ApplicationScope::Project(1),
+                                jig_domain_contract::ops::Op::Cancel {
+                                    task: number,
+                                    reason: b"end before answer".as_slice().into(),
+                                    grace: None,
+                                },
+                            ),
                         )?;
                         self.parks[index].stage = Stage::Ending;
                     } else if park.kind == faults::COORDINATOR_ENDS_WHILE_A_CHILD_WAITS {

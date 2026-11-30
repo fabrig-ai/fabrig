@@ -3,6 +3,7 @@ use jig_core_world::fixtures::{PARTY, ask_as, delegate, live_row, member, second
 use jig_core_world::reads::{Parties, ask, latest};
 use jig_core_world::world::{Cut, Setup, World};
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, AtBound, Bound, Unbounded, WaitKind, WaitObject, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -58,15 +59,16 @@ fn agent(world: &World, title: &[u8]) -> core::Delegate {
 
 fn question(world: &mut World, asker: u64, requester: u64) -> u64 {
     let &(task, attempt) = world.assignments.iter().find(|run| run.0 == asker).expect("asker's run");
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(401)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: requester,
+    world.send(world.run_act(
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(401)),
+        ops::Op::Message {
+            task: requester,
             kind: tasks::MessageKind::Question,
             words: b"what next?".as_slice().into(),
         },
-    }));
+        None,
+    ));
     let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
         panic!("question was not admitted: {:?}", world.answers.last())
     };
@@ -121,13 +123,15 @@ fn project(seed: u64, rows: u32) -> Project {
         &mut world,
         owner,
         41,
-        people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Task(root.0),
-            proposal,
-            decision: people::ProposalDecision::Pass,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(root.0),
+                proposal,
+                decision: people::ProposalDecision::Pass,
+                running: None,
+            },
+        ),
     );
     let asker = agent(&world, b"ask the requester");
     let asker = delegate(&mut world, root, 2, asker);
@@ -382,7 +386,14 @@ fn a_waits_page_is_held_until_its_preceding_commit_is_durable() {
         &mut world,
         sign_in,
         1,
-        people::Ask::Say { project: PROJECT, task, words: b"not yet durable".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"not yet durable".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     assert_eq!(world.reached_cut, Some(Cut::Submitted(number)));
     ask(&mut world, 1, reads::Read::Waits { query: QUERY, after: None });

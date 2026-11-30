@@ -150,12 +150,23 @@ fn a_standing_run_files_reads_hands_on_and_triages_named_findings_once() {
         jig_domain_people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget: 1, deadline: None, priority: 1 },
     );
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(800)),
+                    sign_in: driver.session(),
+                    key: [80; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::default(),
-        reply_to: skein_lib::ReplyTo::new(Token::new(800)),
-        sign_in: driver.session(),
-        key: [80; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let goal = driver.root.tasks().view_tasks().iter().find(|task| task.number != run.task).expect("live goal").number;
@@ -324,14 +335,29 @@ fn coordinator_on(bounds: engine::Limits, worker: Option<u32>) -> (Driver, engin
     driver.sign_in();
     driver.settle();
     let mut ask = driver.chat_ask(1, b"G coordinates S and designers");
-    let jig_domain_people::Ask::Create { batch, .. } = &mut ask else { panic!("creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("creation")
+    };
     batch[0].authority.tools = 519;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [31; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let run = driver.last_assignment();
@@ -379,17 +405,23 @@ fn cancel_prerequisite(driver: &mut Driver, run: &engine::Assignment, prerequisi
         driver.answer(Token::new(7), assignment.task, assignment.attempt, 0, tasks::End::Parked, engine::Parts::none());
         driver.settle();
     }
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(Token::new(1002)),
+                sign_in: driver.session(),
+                key: [32; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: prerequisite,
+                reason: b"remake S".as_slice().into(),
+                grace: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(1002)),
-        sign_in: driver.session(),
-        key: [32; 16],
-        ask: jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: prerequisite,
-            reason: b"remake S".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let cancelled = super::added_deps::assignment(driver, prerequisite);
@@ -484,12 +516,23 @@ fn coordinator_refusals(driver: &mut Driver, run: &engine::Assignment, ended: u6
 
 fn unrelated_task_read(driver: &mut Driver, run: &engine::Assignment, ended: u64) {
     let ask = driver.chat_ask(1, b"unrelated task words");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(1003)),
+                    sign_in: driver.session(),
+                    key: [33; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(1003)),
-        sign_in: driver.session(),
-        key: [33; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let other = driver.last_assignment();
@@ -615,12 +658,23 @@ fn producer_refusal_world() -> (temper_engine_domain_world::forge_routes::World,
         Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
     world.send(hello);
     let ask = world.chat(1, b"coordinate designers and close out the plan");
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(1001)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(1001)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [31; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let chat = world.assigned.last().expect("chat authorized for plan fields").clone();
@@ -1121,8 +1175,7 @@ fn reference_person_settings() -> Vec<jig_domain_core::settings::Item> {
     use jig_client::contract as c;
     let limits = temper_client_tools::limits::tools();
     let mut file: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../../docs/examples/reference/settings.json"))
-            .expect("reference settings");
+        serde_json::from_slice(temper_docs::reference::SETTINGS.as_bytes()).expect("reference settings");
     let entries = file["items"].as_array_mut().expect("items");
     entries.retain(|item| item["setting"]["kind"] != "landing-rule" && item["setting"]["kind"] != "template-goal");
     for item in entries {
@@ -1211,7 +1264,7 @@ fn reference_person_defaults() -> jig_domain_core::settings::Defaults {
 
 fn reference_person_authority(authority: &mut jig_domain_authority::Authority) {
     use jig_domain_authority::Executor;
-    let recipe = include_str!("../../../../../docs/examples/reference/README.md")
+    let recipe = temper_docs::reference::README
         .split_once("cat > reference-authority.json <<'JSON'\n")
         .expect("recipe")
         .1
@@ -1312,7 +1365,10 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
     hello.bounds.endpoints =
         Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
     world.send(event);
-    let jig_domain_people::Ask::Create { project, mut batch } = world.chat(1, b"Coordinate a person-only choice")
+    let intent = world.chat(1, b"Coordinate a person-only choice");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("goal")
     };
@@ -1327,7 +1383,14 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
     member.tracked = Some(1);
     member.authority.deadline = Some(skein_lib::Wall::from_nanos(1_000_000_000_000_000));
     member.deadline = jig_domain_people::Deadline::Named;
-    person_ask(&mut world, 201, jig_domain_people::Ask::Create { project, batch });
+    person_ask(
+        &mut world,
+        201,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert!(
         world.web_replies.iter().any(|reply| matches!(
             reply,
@@ -1344,20 +1407,33 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
 
 fn reference_existing_policy(world: &mut PersonWorld, policy: jig_domain_core::ConfiguredPolicy) {
     use jig_domain_core::settings as s;
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: skein_lib::ReplyTo::new(Token::new(300)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [30; 16],
-        digest: [30; 32],
-        kinds: Box::new([]),
-        change: Box::new(s::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             running: s::Running::Stays,
             items: Box::new([s::Item {
                 setting: s::Setting::ProjectPolicy { project: 1 },
                 edit: s::Edit::Set(s::Value::Policy(Box::new(policy))),
             }]),
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(300)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     world.until(temper_engine_domain_world::forge_routes::Until::Ready);
     assert!(
@@ -1370,13 +1446,24 @@ fn reference_existing_policy(world: &mut PersonWorld, policy: jig_domain_core::C
     );
 }
 
-fn person_ask(world: &mut PersonWorld, number: u8, ask: jig_domain_people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn person_ask(world: &mut PersonWorld, number: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(u64::from(number))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [number; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(u64::from(number))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [number; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(temper_engine_domain_world::forge_routes::Until::Ready);
 }
@@ -1502,16 +1589,28 @@ fn person_question_round_trip(world: &mut PersonWorld, goal: &engine::Assignment
     };
     assert_eq!(choices.iter().map(|choice| choice.code).collect::<Vec<_>>(), [1, 2]);
     person_park(world, &answering);
-    person_ask(world, 202, jig_domain_people::Ask::TakePerson { project: 1, task: person });
+    person_ask(
+        world,
+        202,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::TakePerson { task: person },
+        ),
+    );
     person_ask(
         world,
         203,
-        jig_domain_people::Ask::AnswerPerson {
-            project: 1,
-            task: person,
-            revision: person_form.revision,
-            result: jig_domain_people::PersonResult::Verdict { code: 1, words: b"Keep the design.".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: person,
+                revision: person_form.revision,
+                result: jig_domain_people::PersonResult::Verdict {
+                    code: 1,
+                    words: b"Keep the design.".as_slice().into(),
+                },
+            },
+        ),
     );
     assert_eq!(person_needs(world), 0);
     reference_person_answer(world, &answering, &producer, change, question, person);

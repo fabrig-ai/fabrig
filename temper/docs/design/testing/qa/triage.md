@@ -98,7 +98,7 @@ this order:
   - **a generated directory** is a path's leading part up to and
     including its first segment named `generated` or `golden`
     (`crates/X/src/generated/`, `crates/X/golden/`), or
-    `temper/docs/help/reference/`, whose pages are rendered from the
+    `temper/crates/temper-docs/help/reference/`, whose pages are rendered from the
     tools' tables (`../../protocol/documentation.md`, 8);
   - **one line per changed path outside them,** in path order,
     `PATH | +A -D`, or `PATH | binary` where git counts no lines;
@@ -115,9 +115,9 @@ this order:
 - **The configured surfaces alone,** ctl's first, with each configured
   surface's entries and design below; an absent surface has neither:
   - `ctl`: each group of ctl's tools, from the pages of
-    `temper/docs/help/reference/` at MERGE whose names start `ctl-`,
+    `temper/crates/temper-docs/help/reference/` at MERGE whose names start `ctl-`,
     each group named by the rest of its page's stem
-    (`temper/docs/help/reference/ctl-task.md` is `task`), with that
+    (`temper/crates/temper-docs/help/reference/ctl-task.md` is `task`), with that
     page's path; and ctl's design,
     `temper/docs/design/client/ctl/README.md` and `tools.md`;
   - `web`: each page of `temper/docs/design/client/pages/` at MERGE, its

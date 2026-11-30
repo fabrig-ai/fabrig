@@ -1,6 +1,7 @@
 //! A run records its own directing words by a decided act (domain/tasks/messages.md, 2).
 use jig_core_world::{fixtures, stories::per_wake, world::World};
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
@@ -64,10 +65,10 @@ fn directing_words(world: &mut World, run: (u64, u64)) {
     assert_eq!(kept[0].from, tasks::Party::Person(42));
 }
 
-fn call(world: &mut World, run: (u64, u64), completion: u32, action: core::NamedAction) -> core::CallPart {
+fn call(world: &mut World, run: (u64, u64), completion: u32, action: ops::Op) -> core::CallPart {
     let key = core::CallKey { task: run.0, attempt: run.1, completion, position: 0 };
     let to = Token::new(4300 + u64::from(completion));
-    world.send(root::Event::Core(core::Event::NamedAction { to: ReplyTo::new(to), key, action }));
+    world.send(world.run_act(key, ReplyTo::new(to), action, None));
     let (found, named, part) = world.answers.last().expect("decided answer");
     assert_eq!((*found, *named), (to, key));
     let root::Record::Core(core::Record::Core(core::CoreRecord::Call(record))) =
@@ -79,7 +80,7 @@ fn call(world: &mut World, run: (u64, u64), completion: u32, action: core::Named
     part.clone()
 }
 
-fn note(name: u64, recalled: Option<u32>, records: Box<[u64]>, lines: bool) -> core::NamedAction {
+fn note(name: u64, recalled: Option<u32>, records: Box<[u64]>, lines: bool) -> ops::Op {
     let entry = notes::New {
         name,
         scope: notes::Scope::Project { project: 1 },
@@ -89,14 +90,14 @@ fn note(name: u64, recalled: Option<u32>, records: Box<[u64]>, lines: bool) -> c
         author: notes::Author::Task { task: 0, attempt: 0 },
     };
     if lines {
-        core::NamedAction::NoteLines {
+        ops::Op::NoteLines {
             entry,
             recalled: recalled.expect("line edit names a revision"),
             range: notes::LineRange { first: 1, remove: 1, join: false },
             records,
         }
     } else {
-        core::NamedAction::Note { entry, recalled, records }
+        ops::Op::Note { entry, recalled, records }
     }
 }
 
@@ -164,7 +165,7 @@ fn a_stale_note_records_nothing_in_whole_and_line_forms() {
 #[test]
 fn mark_read_requires_the_message_family_but_no_reference() {
     let (mut world, run) = goal(944, false);
-    let marked = call(&mut world, run, 1, core::NamedAction::MarkRead { messages: Box::new([77]) });
+    let marked = call(&mut world, run, 1, ops::Op::MarkRead { messages: Box::new([77]) });
     assert!(
         matches!(&marked, core::CallPart::ToolDenied { findings, .. }
         if findings.contains(&authority::Finding::Tool)),
@@ -178,11 +179,7 @@ fn mark_read_requires_the_message_family_but_no_reference() {
             &mut world,
             run,
             2,
-            core::NamedAction::Message {
-                target,
-                kind: tasks::MessageKind::Words,
-                words: b"question".as_slice().into()
-            }
+            ops::Op::Message { task: target, kind: tasks::MessageKind::Words, words: b"question".as_slice().into() }
         ),
         marked
     );
@@ -199,7 +196,7 @@ fn mark_read_records_only_its_runs_own_task() {
     directing_words(&mut world, other);
     assert!(!fixtures::live_row(&world, run.0).references.contains(&run.0));
     assert_eq!(
-        call(&mut world, run, 3, core::NamedAction::MarkRead { messages: Box::new([77]) }),
+        call(&mut world, run, 3, ops::Op::MarkRead { messages: Box::new([77]) }),
         core::CallPart::WordsRecorded { recorded: Box::new([77]), unknown: Box::new([]) }
     );
     assert!(fixtures::live_row(&world, run.0).unrecorded.is_empty());
@@ -212,7 +209,7 @@ fn mark_read_and_note_refuse_more_names_than_the_inbox_holds() {
     let (mut world, run) = goal(945, true);
     let limit = usize::try_from(world.env().limits.core.tasks.inbox_messages).unwrap();
     for (completion, messages) in [(1, vec![]), (2, vec![0]), (3, vec![77; limit + 1])] {
-        let answer = call(&mut world, run, completion, core::NamedAction::MarkRead { messages: messages.into() });
+        let answer = call(&mut world, run, completion, ops::Op::MarkRead { messages: messages.into() });
         assert!(matches!(answer, core::CallPart::MessageRefused(tasks::Problem { why: tasks::Refusal::Read, .. })));
         assert_eq!(fixtures::live_row(&world, run.0).unrecorded.len(), 1);
     }

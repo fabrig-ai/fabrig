@@ -3456,7 +3456,7 @@ fn settings_show_template_resources_are_readable_when_present() {
 
 #[test]
 fn reference_goal_template_resources_survive_apply_and_show() {
-    let file = include_bytes!("../../../../../docs/examples/reference/settings.json");
+    let file = temper_docs::reference::SETTINGS.as_bytes();
     let items = settings_file::decode(file, &crate::limits::tools()).expect("reference settings");
     let (root, call) = changed(file, false);
     let c::Ask::ChangeSettings(change) = fixtures::act_ask(&root, call) else { panic!("settings apply") };

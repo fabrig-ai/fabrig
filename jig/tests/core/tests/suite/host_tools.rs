@@ -218,13 +218,15 @@ fn accept(world: &mut World, proposer: jig_domain_people::Proposer, proposal: u6
         world,
         world.sign_in.expect("signed in"),
         ACCEPT_REQUEST,
-        jig_domain_people::Ask::DecideProposal {
-            project: 1,
-            proposer,
-            proposal,
-            decision: jig_domain_people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer,
+                proposal,
+                decision: jig_domain_people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
 }
 #[test]
@@ -301,11 +303,18 @@ fn a_partys_amendment_proposal_accepted_after_its_spec_moved_is_stale() {
         &mut world,
         sign_in,
         PARTY_PROPOSE_REQUEST,
-        people::Ask::Propose {
-            project: 1,
-            action: people::Action::Amend { task: CHILD, revision: 0, amendment: Box::new(amendment) },
-            reason: b"please".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"please".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend {
+                    task: CHILD,
+                    revision: 0,
+                    amendment: Box::new(amendment),
+                },
+            },
+        ),
     );
     let Some(people::Reply::Outcome(people::Outcome::Proposed { proposal, .. })) = world.people_answers.last().cloned()
     else {

@@ -91,10 +91,23 @@ pub(super) fn start_plan_world(mut world: World, turn: bool) -> (World, engine::
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { unreachable!() };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(BUDGET * 2) };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let parent = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let parent = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let mut authority = live_task(&world, parent.task).authority.clone();
     authority.budget.spend = BUDGET + 100;
     authority.delegation.depth = 2;
@@ -1390,12 +1403,30 @@ fn an_early_producers_answer_arrives_while_its_dependency_is_pending() {
         early_question();
     let activity = live_task(&world, producer.task).last_activity;
     let attempts = world.assigned.iter().filter(|run| run.task == producer.task).count();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: producer.task,
+                    words: b"Please continue".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(99)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [99; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(99)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [99; 16],
-        ask: people::Ask::Say { project: 1, task: producer.task, words: b"Please continue".as_slice().into() },
+        kinds: Box::new([]),
     }));
     world.advance_ticks(TICKS);
     assert!(live_task(&world, producer.task).last_activity > activity);

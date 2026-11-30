@@ -78,7 +78,7 @@ pub(crate) fn outcome(core: &crate::Core, answer: accounts::Answer) -> people::O
         }
         accounts::Refusal::Unknown | accounts::Refusal::Subject => people::Refusal::Unknown,
     };
-    people::Outcome::Refused(refusal)
+    people::Outcome::refused(refusal)
 }
 
 const fn limit(bound: accounts::Bound) -> people::LimitKind {

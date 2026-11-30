@@ -12,6 +12,7 @@ name = "real"
 path = "tests/real/main.rs"
 
 [dependencies]
+jig-domain-contract.workspace = true
 skein-oauth-issuer.workspace = true
 jig-client-protocol-wire.workspace = true
 jig-domain-accounts.workspace = true

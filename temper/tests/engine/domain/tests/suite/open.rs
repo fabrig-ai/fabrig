@@ -1,6 +1,5 @@
 //! Open problems (temper/docs/design/draft/failure-worlds.md, 6–7;
 //! temper/docs/design/testing/engine-checks.md, 5.1).
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_lib::{ReplyTo, Token};
@@ -23,12 +22,23 @@ mod p63;
 mod p85;
 mod s7;
 
-fn person(world: &mut World, key: u8, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn person(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }

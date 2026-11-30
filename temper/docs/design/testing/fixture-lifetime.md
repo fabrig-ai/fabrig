@@ -133,7 +133,7 @@ them only where a test meets them.
   checks don't know, and the box starts its own steps directly there
   (`../protocol/setup/box.md`, 7). Default: a start on skein-io is direct on
   macOS, and a test's or a session's ordinary end stops it; whoever designs
-  `box.md`, 7's lifetime guard takes these too.
+  `../client/tui/box.md`, 7's lifetime guard takes these too.
 - **A box killed outright** leaves each step one Terminate
   (`../protocol/setup/box.md`, 1) and no second signal, so a step ends by its
   first signal's stop alone, serve's drain with nothing to cut it short.

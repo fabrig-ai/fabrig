@@ -42,6 +42,8 @@ pub fn page(
         | reads::Read::Waits { .. }
         | reads::Read::Application { .. }
         | reads::Read::Frame
+        | reads::Read::RelatedTaskText { .. }
+        | reads::Read::Recall { .. }
         | reads::Read::TaskText { .. }
         | reads::Read::Task { .. }
         | reads::Read::Proposal { .. }
@@ -84,6 +86,8 @@ fn check_edges(read: &reads::Read, page: &reads::Page) -> Result<(), w::Problem>
                     reads::Read::Application { .. }
                     | reads::Read::Waits { .. }
                     | reads::Read::Frame
+                    | reads::Read::RelatedTaskText { .. }
+                    | reads::Read::Recall { .. }
                     | reads::Read::TaskText { .. }
                     | reads::Read::Task { .. }
                     | reads::Read::Proposal { .. }

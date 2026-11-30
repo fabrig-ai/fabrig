@@ -717,7 +717,8 @@ fn only_the_replacement_service_credential_signs_in_after_reissue() {
         value: None,
     };
     let socket = peer.post(b"/jig/v1/request", keyed.encode(&limits).expect("keyed ask"), Some(&owner_bearer));
-    let Some(CoreEvent::People(p::Event::Ask { reply_to, .. })) = peer.take_core() else { panic!("reissue ask") };
+    let Some(CoreEvent::Act { act, carrying: None, .. }) = peer.take_core() else { panic!("reissue ask") };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("reissue ask") };
     peer.answer_request(reply_to, p::Reply::Outcome(p::Outcome::ServiceReissued { party: SERVICE }));
     peer.answer_service_kept(SERVICE);
     let bytes = peer.answered(socket).expect("reissue answer");

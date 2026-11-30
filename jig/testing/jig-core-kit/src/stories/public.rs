@@ -41,16 +41,17 @@ pub fn bounded_world(seed: u64, conversation: bool, watermark: u32, reads: u32) 
     limits.public_reads = reads;
     limits.public_watermark = watermark;
     let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
-    let people::Ask::Create { project, mut batch } = jig_test_profile::fixtures::create_chat(
-        &creating,
-        1,
-        0,
-        if conversation {
-            b"hidden-conversation".as_slice().into()
-        } else {
-            b"Visible goal marker\nhidden-spec-marker".as_slice().into()
-        },
-    ) else {
+    let words: &[u8] = if conversation {
+        b"hidden-conversation"
+    } else {
+        b"Visible goal marker
+hidden-spec-marker"
+    };
+    let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, words.into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         unreachable!()
     };
     if !conversation {
@@ -62,14 +63,17 @@ pub fn bounded_world(seed: u64, conversation: bool, watermark: u32, reads: u32) 
         seed,
         configuration: Some(config),
         limits,
-        initial: Some(people::Ask::Create { project, batch }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
         ..Setup::default()
     });
     world.turn(1, 7, None, b"hidden-words-marker");
     world
 }
 
-pub fn ask(world: &mut World, key: u8, ask: people::Ask) -> people::Reply {
+pub fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
     fixtures::ask_as(world, world.session(), key, ask);
     if world.manual {
         let index = world
@@ -92,7 +96,14 @@ pub fn ask(world: &mut World, key: u8, ask: people::Ask) -> people::Reply {
 
 pub fn visibility(world: &mut World, key: u8, public: bool) {
     assert_eq!(
-        ask(world, key, people::Ask::SetVisibility { project: 1, public }),
+        ask(
+            world,
+            key,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetVisibility { public }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::VisibilitySet { project: 1, public })
     );
 }
@@ -146,25 +157,32 @@ pub fn document(answer: core::PublicAnswer) -> core::PublicDocument {
     document
 }
 
-fn move_ask(task: u64) -> people::Ask {
-    people::Ask::Move { project: 1, task, reason: b"hidden-move-reason".as_slice().into() }
+fn move_ask(task: u64) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Move { task, reason: b"hidden-move-reason".as_slice().into() },
+    )
 }
 
 pub fn move_out(world: &mut World, task: u64) {
     assert!(matches!(ask(world, 61, move_ask(task)), people::Reply::Outcome(people::Outcome::Moved { .. })));
 }
 
-fn untrack_ask(world: &World, task: u64) -> people::Ask {
-    people::Ask::Amend {
-        project: 1,
-        task,
-        revision: fixtures::live_row(world, task).revisions.spec,
-        release: None,
-        amendment: people::Amendment {
-            tracked: Some(people::Tracking::Untracked),
-            ..jig_test_profile::fixtures::person_unchanged(b"hidden-untrack-reason")
+fn untrack_ask(world: &World, task: u64) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Amend {
+            task,
+            revision: fixtures::live_row(world, task).revisions.spec,
+            change: jig_domain_contract::ops::Amending::People {
+                amendment: Box::new(people::Amendment {
+                    tracked: Some(people::Tracking::Untracked),
+                    ..jig_test_profile::fixtures::person_unchanged(b"hidden-untrack-reason")
+                }),
+                release: None,
+            },
         },
-    }
+    )
 }
 
 pub fn untrack(world: &mut World, task: u64) {
@@ -173,13 +191,13 @@ pub fn untrack(world: &mut World, task: u64) {
 }
 
 fn delete_event() -> core::Event {
-    core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(63)),
-        connector: 1,
-        key: [63; 16],
-        act: Box::new(people::Act::RemoveProject { project: 1, grace: None }),
-        carried: None,
-    }
+    crate::fixtures::deployment_event(
+        1,
+        [63; 16],
+        ReplyTo::new(Token::new(63)),
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    )
 }
 
 pub fn delete(world: &mut World) {

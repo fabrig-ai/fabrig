@@ -30,6 +30,7 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         }
         core::Held::CarriedUnused { number } => emit(decision, &env.limits, Delivery::CarriedUnused { number }),
         core::Held::CallAnswer { to, key, part } => {
+            let to = super::host_route::bind_jig(domain, to, key);
             let answer = forge_route::effect_answer(domain, key, &part);
             relay_call(domain, &env.limits, decision, to, answer);
         }

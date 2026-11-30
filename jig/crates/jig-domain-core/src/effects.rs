@@ -1207,7 +1207,7 @@ fn accept_refused(
             outcome: if why == authority::Answer::Wait {
                 jig_domain_people::Outcome::Again(jig_domain_people::Again::Busy)
             } else {
-                jig_domain_people::Outcome::Refused(refusal.unwrap_or(jig_domain_people::Refusal::Authority {
+                jig_domain_people::Outcome::refused(refusal.unwrap_or(jig_domain_people::Refusal::Authority {
                     proposable: None,
                     lacking: jig_domain_people::Lack::Shape,
                 }))

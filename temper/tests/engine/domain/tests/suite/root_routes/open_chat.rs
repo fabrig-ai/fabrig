@@ -117,13 +117,24 @@ fn past_idle_and_backoff(driver: &mut Driver) {
     driver.settle();
 }
 
-fn ask(driver: &mut Driver, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1400 + u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(1400 + u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.pump();
 }
@@ -169,7 +180,7 @@ pub(crate) fn client_me_with_models(
     jig_client_protocol_link::translate::documents::frame(frame, &limits).expect("client frame")
 }
 
-fn open_ask(driver: &mut Driver, words: &[u8]) -> people::Ask {
+fn open_ask(driver: &mut Driver, words: &[u8]) -> jig_domain_people::PartyIntent {
     let me = client_me(driver);
     let chat = shapes::chat(&me, 1, c::Text::new(words.into(), u32::MAX).expect("bounded words"))
         .expect("offered Open template");
@@ -206,14 +217,14 @@ fn client_models() -> Box<[clients::Model]> {
         .collect()
 }
 
-fn client_request(ask: &c::Ask) -> people::Ask {
+fn client_request(ask: &c::Ask) -> jig_domain_people::PartyIntent {
     client_request_with_models(ask, client_models()).0
 }
 
 pub(crate) fn client_request_with_models(
     ask: &c::Ask,
     models: Box<[clients::Model]>,
-) -> (people::Ask, Box<[Box<[u8]>]>) {
+) -> (jig_domain_people::PartyIntent, Box<[Box<[u8]>]>) {
     use jig_protocol_engine_clients::{
         Component, Event, FromTransport, Kept, Message, Request, SecretOwner, SecretsAnswer, SecretsRequest,
     };
@@ -271,7 +282,8 @@ pub(crate) fn client_request_with_models(
     );
     assert!(component.up(&env, &mut requests));
     let Some(Request::Core(event)) = requests.pop() else { panic!("component decoded ask") };
-    let jig_domain_core::Event::People(people::Event::Ask { ask, models, .. }) = *event else { panic!("people ask") };
+    let jig_domain_core::Event::Act { act, carrying: None, models, .. } = *event else { panic!("people ask") };
+    let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     (ask, models)
 }
 

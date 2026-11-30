@@ -250,6 +250,8 @@ pub(super) fn turn(task: u64, attempt: u64, turn: u32, answer: &Answer, lines: &
         | Answer::Revisions(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::RelatedTaskText(_)
+        | Answer::Recalled { .. }
         | Answer::Page(_) => None,
     };
     let Some((record, withheld)) = record else {

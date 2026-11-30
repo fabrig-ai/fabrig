@@ -168,13 +168,13 @@ fn seeded_retention_never_erases_early_or_leaves_rows_past_their_last_stage() {
             }
             if step == 18 {
                 w.send_all(vec![
-                    root::Event::Core(core::Event::Act {
-                        reply_to: ReplyTo::new(Token::new(74)),
-                        connector: 1,
-                        key: [74; 16],
-                        act: Box::new(people::Act::RemoveProject { project: 1, grace: None }),
-                        carried: None,
-                    }),
+                    root::Event::Core(jig_core_world::fixtures::deployment_event(
+                        1,
+                        [74; 16],
+                        ReplyTo::new(Token::new(74)),
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+                    )),
                     root::Event::Timer(core::Timer::Retention),
                 ]);
                 assert!(matches!(w.act_answers.last(), Some((_, people::Outcome::ProjectRemoved { project: 1 }))));

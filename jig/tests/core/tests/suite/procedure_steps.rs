@@ -2,6 +2,7 @@ use jig_core_world::fixtures::{CONNECTOR, PARTY, finish_chat, live_row, member};
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -53,11 +54,12 @@ fn program_world_with_batch(
     let mut procedure =
         member(&world, tasks::Executor::Procedure { connector: CONNECTOR, code: PROCEDURE_CODE }, b"procedure");
     procedure.authority.budget.deadline = deadline;
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(DELEGATE_CALL)),
-        key: core::CallKey { task: root_run.0, attempt: root_run.1, completion: COMPLETION, position: 0 },
-        batch: Box::new([procedure]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: root_run.0, attempt: root_run.1, completion: COMPLETION, position: 0 },
+        ReplyTo::new(Token::new(DELEGATE_CALL)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([procedure])) },
+        None,
+    ));
     let core::CallPart::Delegated(numbers) = &world.answers.last().expect("procedure made").2 else {
         panic!("procedure refused")
     };
@@ -125,16 +127,16 @@ fn a_step_naming_a_moved_revision_is_refused_and_told_what_it_is_now() {
         llm: None,
         reason: b"changed".as_slice().into(),
     };
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(AMEND_CALL)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: MOVED_COMPLETION, position: 0 },
-        action: core::NamedAction::Amend {
-            keep_parameters: false,
-            target: child,
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: MOVED_COMPLETION, position: 0 },
+        ReplyTo::new(Token::new(AMEND_CALL)),
+        ops::Op::Amend {
+            task: child,
             revision: 0,
-            amendment: amendment.clone(),
+            change: ops::Amending::Tasks { amendment: Box::new(amendment.clone()), keep_parameters: false },
         },
-    }));
+        None,
+    ));
     world.send(root::Event::connector_up(1, jig::Up::Procedures(jig::procedures::Up::Wake { task: procedure })));
     let before = live_row(&world, child).clone();
     decide(
@@ -227,11 +229,16 @@ fn a_procedure_steps_again_after_its_amendment_is_refused_as_moved() {
         llm: None,
         reason: Box::new([]),
     };
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(AMEND_CALL)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: MOVED_COMPLETION, position: 0 },
-        action: core::NamedAction::Amend { keep_parameters: false, target: child, revision: 0, amendment },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: MOVED_COMPLETION, position: 0 },
+        ReplyTo::new(Token::new(AMEND_CALL)),
+        ops::Op::Amend {
+            task: child,
+            revision: 0,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
+        },
+        None,
+    ));
     next_program_step(&mut world, procedure);
     let key = root::Key::Connector { number: CONNECTOR, key: connector::RecordKey::Procedure(procedure) };
     let Some(root::Record::Connector { record: connector::Record::Procedure(state), .. }) = world.store.rows.get(&key)
@@ -351,12 +358,14 @@ fn a_procedure_asked_to_finish_by_a_grace_steps_as_on_an_amendment() {
     crate::read_support::request(
         &mut world,
         75,
-        jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: procedure,
-            reason: b"finish procedure".as_slice().into(),
-            grace: Some(CANCEL_GRACE),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: procedure,
+                reason: b"finish procedure".as_slice().into(),
+                grace: Some(CANCEL_GRACE),
+            },
+        ),
     );
     assert_eq!(world.procedure_inputs.len(), before + 1);
     let (step, _, _, context) = world.procedure_inputs.last().expect("finish wake");
@@ -378,26 +387,29 @@ fn a_procedure_asked_to_finish_by_a_grace_steps_as_on_an_amendment() {
 
 fn move_delegate(world: &mut World, child: u64) {
     let run = world.assignments[0];
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(AMEND_CALL)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: MOVED_COMPLETION, position: 0 },
-        action: core::NamedAction::Amend {
-            keep_parameters: false,
-            target: child,
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: MOVED_COMPLETION, position: 0 },
+        ReplyTo::new(Token::new(AMEND_CALL)),
+        ops::Op::Amend {
+            task: child,
             revision: 0,
-            amendment: tasks::Amendment {
-                tracked: Some(tasks::Tracking::Tracked { priority: 1 }),
-                spec: Some(tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"new spec".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
+            change: ops::Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    tracked: Some(tasks::Tracking::Tracked { priority: 1 }),
+                    spec: Some(tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"new spec".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    }),
+                    ..unchanged(b"")
                 }),
-                ..unchanged(b"")
+                keep_parameters: false,
             },
         },
-    }));
+        None,
+    ));
 }
 
 #[test]
@@ -510,11 +522,16 @@ fn kept_procedure(seed: u64) -> (World, u64, u64) {
     let mut amendment = unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
     world.set_clock(skein_lib::Time::from_nanos(AMENDMENT_WALL.as_nanos()), AMENDMENT_WALL);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(AMEND_CALL)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 3, position: 0 },
-        action: core::NamedAction::Amend { keep_parameters: false, target: procedure, revision: 0, amendment },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 3, position: 0 },
+        ReplyTo::new(Token::new(AMEND_CALL)),
+        ops::Op::Amend {
+            task: procedure,
+            revision: 0,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
+        },
+        None,
+    ));
     (world, procedure, dependency)
 }
 
@@ -638,17 +655,21 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     crate::read_support::request(
         &mut world,
         91,
-        people::Ask::Amend {
-            project: 1,
-            task: procedure,
-            revision: before.revisions.spec,
-            amendment: party_amendment,
-            release: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: procedure,
+                revision: before.revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(party_amendment),
+                    release: None,
+                },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::Dependencies
         })))
     );
@@ -656,11 +677,16 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
 
     let parent = world.assignments[0];
     let revision = before.revisions.spec;
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9901)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 4, position: 0 },
-        action: core::NamedAction::Amend { keep_parameters: false, target: procedure, revision, amendment },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 4, position: 0 },
+        ReplyTo::new(Token::new(9901)),
+        ops::Op::Amend {
+            task: procedure,
+            revision,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
+        },
+        None,
+    ));
     assert!(matches!(&world.answers.last().expect("tool refusal").2,
         core::CallPart::ControlRefused(refused) if *refused == problem
     ));

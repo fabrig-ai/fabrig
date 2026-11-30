@@ -8,11 +8,8 @@ pub fn items() -> Box<[jig_domain_core::settings::Item]> {
 fn decode_items() -> Box<[jig_domain_core::settings::Item]> {
     use jig_client::contract as c;
     let limits = temper_client_tools::limits::tools();
-    let items = temper_client_tools::jig::settings_file::decode(
-        include_bytes!("../docs/examples/reference/settings.json"),
-        &limits,
-    )
-    .expect("reference settings");
+    let items = temper_client_tools::jig::settings_file::decode(temper_docs::reference::SETTINGS.as_bytes(), &limits)
+        .expect("reference settings");
     let mut charters = skein_lib::List::with_capacity(4);
     for item in items.into_boxed() {
         if let c::Setting::Charter(_) = item.setting {

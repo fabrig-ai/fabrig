@@ -97,13 +97,24 @@ impl Driver {
             request: engine::Application::Follow { project: 2, follow: 1, act },
         }));
     }
-    fn ask(&mut self, ask: people::Ask) {
-        self.world.send(engine::Event::Party(engine::PartyInput::Ask {
+    fn ask(&mut self, ask: jig_domain_people::PartyIntent) {
+        self.world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(self.key))),
+                        sign_in: self.world.signed_in.expect("owner session"),
+                        key: [self.key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(self.key))),
-            sign_in: self.world.signed_in.expect("owner session"),
-            key: [self.key; 16],
-            ask,
+            kinds: Box::new([]),
         }));
     }
     fn dispatch(&mut self, step: Step) {
@@ -190,12 +201,14 @@ impl Driver {
                     _ => None,
                 });
                 if let Some(task) = goal {
-                    self.ask(people::Ask::Cancel {
-                        project: 1,
-                        task,
-                        reason: b"cancel goal".as_slice().into(),
-                        grace: Some(Duration::ZERO),
-                    });
+                    self.ask(jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Cancel {
+                            task,
+                            reason: b"cancel goal".as_slice().into(),
+                            grace: Some(Duration::ZERO),
+                        },
+                    ));
                 }
             }
             Step::Restart => {}

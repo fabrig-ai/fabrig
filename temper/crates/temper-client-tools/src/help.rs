@@ -15,7 +15,7 @@ fn help_rows() -> [&'static [&'static jig::table::Tool]; 4] {
         .expect("release tool index");
     [through_release, measure, after_release, after_measure]
 }
-/// The reference page `ctl-GROUP`, whole, as docs/help/reference holds it.
+/// The reference page `ctl-GROUP`, whole, as `temper-docs`' `help/reference/` holds it.
 pub fn reference(group: &Group, out: &mut Writer) -> Result<(), Overflow> {
     out.put(b"# temper ctl ")?;
     out.put(group.name)?;

@@ -49,7 +49,10 @@ fn fixture(role: Option<people::Role>) -> (World, u64, u64, u64) {
         seed: SEED,
         configuration: Some(config),
         limits,
-        initial: Some(people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+        )),
         require_assignment: false,
         ..Setup::default()
     });
@@ -121,12 +124,16 @@ fn edit(world: &mut World, sign_in: u64, key: u8, name: u64, change: people::Not
         world,
         sign_in,
         key,
-        people::Ask::EditNote {
-            project: 0,
-            name,
-            scope: Box::new(people::NoteScope::Party { party: PERSON }),
-            change: Box::new(change),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(0),
+            jig_domain_contract::ops::Op::EditNote {
+                name,
+                change: Box::new(change),
+                place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Party {
+                    party: PERSON,
+                })),
+            },
+        ),
     );
 }
 
@@ -207,7 +214,7 @@ fn keep_own_preferences(world: &mut World, person: u64) {
     edit(world, person, 42, FIRST, correction(REVISION));
     assert_eq!(
         outcome(world),
-        &people::Outcome::Refused(people::Refusal::Moved { now: people::Moved::Note { revision: REVISION + 1 } })
+        &people::Outcome::refused(people::Refusal::Moved { now: people::Moved::Note { revision: REVISION + 1 } })
     );
     assert_eq!(preference_rows(world), before);
     edit(world, person, 43, SECOND, people::NoteChange::Delete { recalled: REVISION });
@@ -235,7 +242,7 @@ fn a_person_alone_reads_and_keeps_their_preferences() {
                     [(44, correction(REVISION + 1)), (45, people::NoteChange::Delete { recalled: REVISION + 1 })]
                 {
                     edit(&mut world, sign_in, key, FIRST, change);
-                    assert_eq!(outcome(&world), &people::Outcome::Refused(people::Refusal::Unknown), "{label}'s edit");
+                    assert_eq!(outcome(&world), &people::Outcome::refused(people::Refusal::Unknown), "{label}'s edit");
                     assert_eq!(preference_rows(&world), before, "{label} changes no preferences");
                 }
             }
@@ -247,13 +254,13 @@ fn a_person_alone_reads_and_keeps_their_preferences() {
         let [reads::PageRow::Note(note)] = page.rows.as_slice() else { panic!("only project knowledge") };
         assert_eq!(note.number, PROJECT_NOTE);
         assert_eq!(preference_rows(&world), before);
-        world.send(root::Event::Core(core::Event::Act {
-            reply_to: ReplyTo::new(Token::new(90)),
-            connector: 1,
-            key: [90; 16],
-            act: Box::new(people::Act::RemoveProject { project: 1, grace: None }),
-            carried: None,
-        }));
+        world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
+            1,
+            [90; 16],
+            ReplyTo::new(Token::new(90)),
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        )));
         super::deletion::finish(&mut world);
         assert_eq!(
             world.act_answers.last().expect("project removed").1,

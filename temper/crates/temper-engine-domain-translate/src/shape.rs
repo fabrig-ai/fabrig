@@ -1,5 +1,5 @@
 //! Tool shape admission (temper/docs/design/domain/routing.md, 2).
-use crate::{Call, EscalationChoice, MessageForm, ProposalChoice, ProposedAction, Tool};
+use crate::{Call, EscalationDecision, MessageForm, ProposalDecision, ProposedAction, Tool};
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 
@@ -118,16 +118,16 @@ fn call_shape(tool: &Tool, limits: &tasks::Limits) -> Option<tasks::Refusal> {
     match tool {
         Tool::Propose { action, reason, .. } => proposal_shape(action, reason, limits),
         Tool::Decide { decision, .. } => match decision {
-            ProposalChoice::Reject { reason } if reason.len() > skein_lib::usize_of(limits.message_bytes) => {
+            ProposalDecision::Reject { reason } if reason.len() > skein_lib::usize_of(limits.message_bytes) => {
                 Some(tasks::Refusal::Read)
             }
-            ProposalChoice::Accept | ProposalChoice::Reject { .. } | ProposalChoice::Pass => None,
+            ProposalDecision::Accept | ProposalDecision::Reject { .. } | ProposalDecision::Pass => None,
         },
         Tool::DecideEscalation { decision, .. } => match decision {
-            EscalationChoice::Reject { reason } if reason.len() > skein_lib::usize_of(limits.result_bytes) => {
+            EscalationDecision::Reject { reason } if reason.len() > skein_lib::usize_of(limits.result_bytes) => {
                 Some(tasks::Refusal::Read)
             }
-            EscalationChoice::Release | EscalationChoice::Reject { .. } | EscalationChoice::Pass => None,
+            EscalationDecision::Release | EscalationDecision::Reject { .. } | EscalationDecision::Pass => None,
         },
         Tool::Follow(_)
         | Tool::Finding(_)

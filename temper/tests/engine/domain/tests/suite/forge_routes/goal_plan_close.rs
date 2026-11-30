@@ -7,6 +7,7 @@ use super::goal_closes::{acknowledge_goal_close, awakened, finish_outdated, next
 use super::goal_landing::{ended, mine, row};
 use super::prepared_landing::{self as prepared, next_job};
 use super::*;
+use jig_domain_contract::ops::{Batch, Op};
 use skein_forge::api::Read;
 
 const STEPS: u32 = 1000;
@@ -77,11 +78,12 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
     };
     worker.jobs = jobs;
     world.send(hello);
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal request") };
+    let mut intent = goal_request(&world, true);
+    let Some(Op::Create { batch: Batch::People(batch) }) = intent.ops.get_mut(0) else { panic!("goal request") };
     batch[0].words = GOAL_WORDS.into();
     batch[0].contract = people::Contract::Report { words: 4096 };
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(&mut world, GOAL_REQUEST, intent);
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     (world, goal, branch)

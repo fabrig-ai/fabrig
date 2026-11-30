@@ -5,6 +5,7 @@ mod grants;
 use crate::Store;
 use jig_domain_accounts as accounts;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
 use jig_domain_core::engine::store as engine_store;
@@ -45,7 +46,7 @@ pub struct Setup {
     pub requirement: bool,
     pub configuration: Option<root::Config>,
     pub limits: root::Limits,
-    pub initial: Option<people::Ask>,
+    pub initial: Option<jig_domain_people::PartyIntent>,
     pub rows: Option<Box<[root::Record]>>,
     pub startup: Option<fn(&mut root::Domain)>,
     pub owner_sets: jig_protocol_store::OwnerSets,
@@ -158,7 +159,7 @@ pub struct World {
     /// (Task, attempt, message) for live relays, to distinguish a resumed recipient.
     pub inbound_runs: Vec<(u64, u64, u64)>,
     pub proposal_reads: Vec<(Token, core::CallKey, core::ProposalRead)>,
-    pub settings_answers: Vec<(Token, core::CallKey, core::SettingsAnswer)>,
+    pub settings_answers: Vec<(Token, core::CallKey, core::reads::Answer)>,
     pub person_answers: Vec<(Token, core::CallKey, core::reads::Answer)>,
     pub answers: Vec<(Token, core::CallKey, core::CallPart)>,
     pub assigned: Option<root::Assignment>,
@@ -196,7 +197,7 @@ pub struct World {
     pub projections: Vec<(usize, u16, core::ProjectionFeed)>,
     pub hold_projection_settlements: bool,
     pub sign_in: Option<u64>,
-    pub initial_ask: people::Ask,
+    pub initial_ask: jig_domain_people::PartyIntent,
     pub(crate) creating: jig_test_profile::fixtures::Creating,
     pub people_answers: Vec<people::Reply>,
     /// Correlated replies for independently interleaved workload requests.
@@ -430,6 +431,18 @@ impl World {
         self.drain();
     }
 
+    /// Build a translated run call using the live task's project.
+    #[must_use]
+    pub fn run_act(
+        &self,
+        key: core::CallKey,
+        to: ReplyTo,
+        op: jig_domain_contract::ops::Op,
+        carrying: Option<core::Carrying>,
+    ) -> root::Event {
+        root::Event::Core(self.domain.core().run_act(key, to, op, carrying).expect("fixture run task"))
+    }
+
     pub fn send(&mut self, event: root::Event) {
         self.events.push_back(event);
         self.drain();
@@ -646,36 +659,33 @@ impl World {
                             crate::protocol::TakeUp::Dropped => {}
                         }
                     }
-                    root::Request::Now(core::Now::ProposalRead { to, key, answer }) => {
+                    root::Request::Now(core::Now::Read { to, key, kind, answer }) => {
                         let token = to.into_token();
-                        if let Some(event) = self
-                            .peers
-                            .as_mut()
-                            .map_or(&mut self.protocol, |peers| &mut peers.protocol)
-                            .proposal_read(token, key, &answer)
-                        {
-                            self.events.push_back(event);
+                        let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peers| &mut peers.protocol);
+                        match kind {
+                            core::reads::RunReadKind::Proposal => {
+                                let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
+                                if let Some(event) = protocol.proposal_read(token, key, &answer) {
+                                    self.events.push_back(event);
+                                }
+                                self.proposal_reads.push((token, key, answer));
+                            }
+                            core::reads::RunReadKind::Requester => {
+                                if let Some(reads) = &mut self.reads {
+                                    reads.replied(ReplyTo::new(token), (*answer).clone(), &self.store);
+                                }
+                                self.person_answers.push((token, key, *answer));
+                            }
+                            core::reads::RunReadKind::Settings => {
+                                let rendered =
+                                    core::SettingsAnswer::from_read((*answer).clone()).expect("settings answer");
+                                if let Some(event) = protocol.settings_answer(token, key, &rendered) {
+                                    self.events.push_back(event);
+                                }
+                                self.settings_answers.push((token, key, *answer));
+                            }
+                            core::reads::RunReadKind::RelatedTaskText => {}
                         }
-                        self.proposal_reads.push((token, key, *answer));
-                    }
-                    root::Request::Now(core::Now::PersonAnswer { to, key, answer }) => {
-                        let token = to.into_token();
-                        if let Some(reads) = &mut self.reads {
-                            reads.replied(ReplyTo::new(token), (*answer).clone(), &self.store);
-                        }
-                        self.person_answers.push((token, key, *answer));
-                    }
-                    root::Request::Now(core::Now::SettingsAnswer { to, key, answer }) => {
-                        let token = to.into_token();
-                        if let Some(event) = self
-                            .peers
-                            .as_mut()
-                            .map_or(&mut self.protocol, |peers| &mut peers.protocol)
-                            .settings_answer(token, key, &answer)
-                        {
-                            self.events.push_back(event);
-                        }
-                        self.settings_answers.push((token, key, *answer));
                     }
                     root::Request::Now(core::Now::EffectAnswer { to, key, part }) => {
                         let token = to.into_token();
@@ -904,19 +914,24 @@ impl World {
         } else {
             people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
         };
-        self.send(root::Event::Core(core::Event::People(people::Event::Ask {
+        self.send(root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(request) + 230)),
+                    sign_in: self.sign_in.expect("signed-in person"),
+                    key: [request; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(self.call_key(1).task),
+                    proposal,
+                    decision,
+                    running: None,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(request) + 230)),
-            sign_in: self.sign_in.expect("signed-in person"),
-            key: [request; 16],
-            ask: people::Ask::DecideProposal {
-                project: 1,
-                proposer: people::Proposer::Task(self.call_key(1).task),
-                proposal,
-                decision,
-                running: None,
-            },
-        })));
+        }));
     }
 
     /// Cross the call's absolute deadline while its committed write is pending.
@@ -941,35 +956,38 @@ impl World {
         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
         authority.budget.spend = 20;
         authority.tools = tasks::Tools(0);
-        self.send(root::Event::Core(core::Event::Delegate {
-            to: ReplyTo::new(Token::new(201)),
-            key: self.call_key(1),
-            batch: Box::new([core::Delegate {
-                recipe: None,
-                recipes: None,
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                deadline: jig_domain_tasks::Deadline::Named,
-                label: 0,
-                flags: jig_domain_tasks::Flags::PLAIN,
-                tracked: None,
-                budget: jig_domain_people::Budget::Named,
-                executor: tasks::Executor::Procedure { connector: 1, code: 1 },
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"make a checked effect".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                authority,
-                llm: None,
-                symbolic_grants: Box::new([]),
-                dependencies: Box::new([]),
-                wake: Some(tasks::WakePolicy::DEFAULT),
-            }]),
-        }));
+        self.send(self.run_act(
+            self.call_key(1),
+            ReplyTo::new(Token::new(201)),
+            ops::Op::Create {
+                batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                    recipe: None,
+                    recipes: None,
+                    charter: None,
+                    charter_scope: tasks::CharterScope::Project,
+                    deadline: jig_domain_tasks::Deadline::Named,
+                    label: 0,
+                    flags: jig_domain_tasks::Flags::PLAIN,
+                    tracked: None,
+                    budget: jig_domain_people::Budget::Named,
+                    executor: tasks::Executor::Procedure { connector: 1, code: 1 },
+                    spec: tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"make a checked effect".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    },
+                    contract: tasks::Contract::Report { words: 128 },
+                    authority,
+                    llm: None,
+                    symbolic_grants: Box::new([]),
+                    dependencies: Box::new([]),
+                    wake: Some(tasks::WakePolicy::DEFAULT),
+                }])),
+            },
+            None,
+        ));
         assert!(self.procedure.is_some(), "delegated procedure admitted: {:?}", self.trace);
     }
 
@@ -993,13 +1011,23 @@ impl World {
         let mut text = [0; 4];
         let words = char::from(key).encode_utf8(&mut text);
         let task = self.assigned.as_ref().expect("assigned chat").task;
-        self.send(root::Event::Core(core::Event::People(people::Event::Ask {
+        self.send(root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(3000 + u64::from(key))),
+                    sign_in: self.sign_in.expect("signed in"),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: Box::from(words.as_bytes()),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(3000 + u64::from(key))),
-            sign_in: self.sign_in.expect("signed in"),
-            key: [key; 16],
-            ask: people::Ask::Say { project: 1, task, words: Box::from(words.as_bytes()) },
-        })));
+        }));
         self.people_answers
             .iter()
             .rev()

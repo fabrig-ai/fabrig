@@ -57,11 +57,13 @@ impl Driver {
                     }
                     let result = self.request(
                         action.party,
-                        people::Ask::Stop {
-                            project: 1,
-                            task: target,
-                            reason: Box::from(b"Parking the task".as_slice()),
-                        },
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            jig_domain_contract::ops::Op::Stop {
+                                task: target,
+                                reason: Box::from(b"Parking the task".as_slice()),
+                            },
+                        ),
                     );
                     check_request(&result, "hold member")?;
                 }
@@ -73,7 +75,10 @@ impl Driver {
                     let revision = row.revisions.hold;
                     let result = self.request(
                         action.party,
-                        people::Ask::Release { project: 1, task: target, revision, again: None },
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            jig_domain_contract::ops::Op::Release { task: target, revision, again: None },
+                        ),
                     );
                     check_request(&result, "release member")?;
                 }
@@ -88,23 +93,27 @@ impl Driver {
                     authority.deadline = None;
                     let result = self.request(
                         action.party,
-                        people::Ask::Amend {
-                            project: 1,
-                            task: target,
-                            revision,
-                            release: Some(release),
-                            amendment: people::Amendment {
-                                tracked: None,
-                                addressed: None,
-                                instructions: None,
-                                spec: None,
-                                wake: None,
-                                dependencies: None,
-                                authority: Some(authority),
-                                llm: None,
-                                reason: b"Continue after the passed deadline".as_slice().into(),
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            jig_domain_contract::ops::Op::Amend {
+                                task: target,
+                                revision,
+                                change: jig_domain_contract::ops::Amending::People {
+                                    amendment: Box::new(people::Amendment {
+                                        tracked: None,
+                                        addressed: None,
+                                        instructions: None,
+                                        spec: None,
+                                        wake: None,
+                                        dependencies: None,
+                                        authority: Some(authority),
+                                        llm: None,
+                                        reason: b"Continue after the passed deadline".as_slice().into(),
+                                    }),
+                                    release: Some(release),
+                                },
                             },
-                        },
+                        ),
                     );
                     check_request(&result, "amend passed deadline")?;
                 }
@@ -184,12 +193,14 @@ impl Driver {
     fn cancel(&mut self, party: Party, target: u64) {
         let result = self.request(
             party,
-            people::Ask::Cancel {
-                project: 1,
-                task: target,
-                reason: b"Workload person's cancellation".as_slice().into(),
-                grace: Some(Duration::ZERO),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: target,
+                    reason: b"Workload person's cancellation".as_slice().into(),
+                    grace: Some(Duration::ZERO),
+                },
+            ),
         );
         assert!(!matches!(result, people::Outcome::Refused(_)), "cancel {target}: {result:?}");
     }
@@ -202,8 +213,13 @@ impl Driver {
                 let revision = row.revisions.hold;
                 let logical = self.names.logical(target).expect("named change");
                 let party = self.workload.change(logical).expect("change").0.party;
-                let result =
-                    self.request(party, people::Ask::Release { project: 1, task: target, revision, again: None });
+                let result = self.request(
+                    party,
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Release { task: target, revision, again: None },
+                    ),
+                );
                 assert!(!matches!(result, people::Outcome::Refused(_)), "resume after ended asker: {result:?}");
                 self.resume_after_answer.remove(&target);
             }

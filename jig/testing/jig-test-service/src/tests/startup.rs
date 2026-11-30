@@ -84,16 +84,29 @@ fn a_charter_change_fits_before_it_can_apply() {
     let setting = settings::Setting::Charter(1);
     for (key, short) in [(1_u8, true), (2, false)] {
         let against = fixtures::engine(&mut driven.service).domain.settings().newest();
-        driven.party(core::Event::ChangeSettings {
-            sign_in: driven.sign_in.raw(),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::from(key))),
-            key: [key; 16],
-            digest: [key; 32],
-            change: Box::new(settings::Change {
+        driven.party({
+            let change = Box::new(settings::Change {
                 against,
                 running: settings::Running::Stays,
                 items: Box::new([settings::Item { setting, edit: settings::Edit::Set(charter_overlay(short)) }]),
-            }),
+            });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::from(key))),
+                        sign_in: driven.sign_in.raw(),
+                        key: [key; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [key; 32],
+                        projects: settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         });
         driven.commit_all();
         let current = fixtures::engine(&mut driven.service).domain.settings();

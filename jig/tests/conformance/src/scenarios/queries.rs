@@ -31,8 +31,10 @@ fn indexed(store: &Store) -> Vec<u64> {
 }
 fn read(world: &mut World, from: Option<reads::Cursor>) {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(READ)),
-        sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
+        reader: core::reads::Reader::Party {
+            reply: ReplyTo::new(Token::new(READ)),
+            sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
+        },
         read: reads::Read::Tasks { query: query(), live: None, ended: from },
     }));
 }

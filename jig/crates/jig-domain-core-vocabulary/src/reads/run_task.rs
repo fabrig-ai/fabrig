@@ -1,21 +1,11 @@
 //! Agent task read values (jig/docs/design/domain/engine/executors-tools.md, 1).
-use super::{TaskText, TaskTextField};
+use super::TaskText;
 use crate::Limits;
 use alloc::boxed::Box;
 use core::mem::{size_of, size_of_val};
 use jig_domain_tasks as tasks;
 use skein_lib::length::len_u64;
 
-/// The application-named task text and answer room (domain/engine/executors-tools.md, 1).
-#[derive(Clone, Copy, Hash, Debug)]
-pub struct Read {
-    pub task: u64,
-    pub field: TaskTextField,
-    pub from: u64,
-    pub room: u32,
-    /// The specification's one retry has requested requester-chain evidence.
-    pub joined: bool,
-}
 /// A task's lifecycle without result payloads or live-run secrets.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TaskState {

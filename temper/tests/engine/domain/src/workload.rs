@@ -307,17 +307,28 @@ impl Driver {
         Ok(driver)
     }
 
-    fn request(&mut self, party: Party, ask: people::Ask) -> people::Outcome {
+    fn request(&mut self, party: Party, ask: jig_domain_people::PartyIntent) -> people::Outcome {
         self.next_request += 1;
         let id = self.next_request;
         let mut key = [0; 16];
         key[..8].copy_from_slice(&id.to_be_bytes());
-        self.world.send(engine::Event::Party(engine::PartyInput::Ask {
+        self.world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(id)),
+                        sign_in: self.sessions[&party],
+                        key,
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(id)),
-            sign_in: self.sessions[&party],
-            key,
-            ask,
+            kinds: Box::new([]),
         }));
         for _ in 0..1000 {
             self.world.tick();
@@ -340,11 +351,15 @@ impl Driver {
         self.world.scripted_call(run, self.next_call, tool)
     }
 
+    #[expect(clippy::too_many_lines, reason = "the workload starts its chats, gathering and goals together")]
     fn start_goals(&mut self, sweep: &Sweep) -> Result<(), String> {
         let mut chats = BTreeMap::new();
         for party in [Party::First, Party::Second] {
             let mut ask = self.world.chat(1, b"Run the workload");
-            if let people::Ask::Create { batch, .. } = &mut ask {
+            if let Some(jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(batch),
+            }) = ask.ops.get_mut(0)
+            {
                 batch[0].budget = people::Budget::AsAllowed { cap: None };
             }
             let task = created(&self.request(party, ask)).map_err(|error| format!("{party:?} chat: {error}"))?;
@@ -353,14 +368,25 @@ impl Driver {
         }
         // The gathering owns the chain; the later goal carries the earlier task as its dependency.
         let milestone = if self.workload.goals.iter().any(|goal| goal.after.is_some()) {
-            let people::Ask::Create { project, mut batch } = self.world.chat(1, b"Workload milestone") else {
+            let intent = self.world.chat(1, b"Workload milestone");
+            let project = intent.project();
+            let Some(jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(mut batch),
+            }) = intent.ops.into_boxed().into_iter().next()
+            else {
                 unreachable!()
             };
             batch[0].executor = people::TaskExecutor::Procedure { connector: core::RECURRING, code: core::GATHERING };
             batch[0].flags = people::Flags { ended_by: people::EndedBy::Requester, ..people::Flags::PLAIN };
             batch[0].tracked = Some(1);
             batch[0].budget = people::Budget::AsAllowed { cap: None };
-            Some(created(&self.request(Party::First, people::Ask::Create { project, batch }))?)
+            Some(created(&self.request(
+                Party::First,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(project),
+                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                ),
+            ))?)
         } else {
             None
         };
@@ -390,7 +416,12 @@ impl Driver {
                 delegated(self.call(chat, tool))?
             } else {
                 let mut ask = self.world.chat(1, goal.name.as_bytes());
-                let people::Ask::Create { batch, .. } = &mut ask else { unreachable!() };
+                let Some(jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(batch),
+                }) = ask.ops.get_mut(0)
+                else {
+                    unreachable!()
+                };
                 batch[0].tracked = Some(0);
                 batch[0].flags = people::Flags {
                     listed: true,
@@ -409,7 +440,14 @@ impl Driver {
                     batch[0].dependencies =
                         Box::new([people::Dependency::Existing(self.names.task(after).expect("earlier goal"))]);
                 }
-                let people::Ask::Create { project, mut batch } = ask else { unreachable!() };
+                let intent = ask;
+                let project = intent.project();
+                let Some(jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(mut batch),
+                }) = intent.ops.into_boxed().into_iter().next()
+                else {
+                    unreachable!()
+                };
                 let parent = if in_chain { milestone.expect("chain") } else { chat.task };
                 let parent_authority = &task(&self.world, parent).expect("parent").authority;
                 batch[0].authority.delegation.depth = parent_authority.delegation.depth.saturating_sub(1);
@@ -424,8 +462,14 @@ impl Driver {
                     ));
                     batch[0].deadline = people::Deadline::Named;
                 }
-                created(&self.request(goal.party, people::Ask::Delegate { project, task: parent, batch }))
-                    .map_err(|error| format!("{} under {parent}: {error}", goal.name))?
+                created(&self.request(
+                    goal.party,
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::Delegate { task: parent, batch },
+                    ),
+                ))
+                .map_err(|error| format!("{} under {parent}: {error}", goal.name))?
             };
             self.names.name(&goal.name, task)?;
             if goal.train && !in_chain && shared_dependency(&goal).is_none() {
@@ -437,7 +481,13 @@ impl Driver {
             self.finish(chat, tasks::TaskResult::Report { words: b"Goals started".as_slice().into() });
         }
         if let Some(task) = milestone {
-            let outcome = self.request(Party::First, people::Ask::Conclude { project: 1, task });
+            let outcome = self.request(
+                Party::First,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Conclude { task },
+                ),
+            );
             assert!(!matches!(outcome, people::Outcome::Refused { .. }), "conclude milestone: {outcome:?}");
         }
         Ok(())
@@ -456,23 +506,27 @@ impl Driver {
         }
         let outcome = self.request(
             goal.party,
-            people::Ask::Amend {
-                project: 1,
-                task,
-                revision,
-                release: None,
-                amendment: people::Amendment {
-                    tracked: None,
-                    addressed: None,
-                    instructions: None,
-                    spec: None,
-                    wake: None,
-                    dependencies: None,
-                    authority: Some(authority),
-                    llm: None,
-                    reason: b"Allow the person's readiness latch".as_slice().into(),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(people::Amendment {
+                            tracked: None,
+                            addressed: None,
+                            instructions: None,
+                            spec: None,
+                            wake: None,
+                            dependencies: None,
+                            authority: Some(authority),
+                            llm: None,
+                            reason: b"Allow the person's readiness latch".as_slice().into(),
+                        }),
+                        release: None,
+                    },
                 },
-            },
+            ),
         );
         assert!(!matches!(outcome, people::Outcome::Refused(_)), "train latch authority: {outcome:?}");
     }
@@ -876,23 +930,27 @@ impl Driver {
         dependencies.extend(foreign);
         let outcome = self.request(
             goal.party,
-            people::Ask::Amend {
-                project: 1,
-                task: number,
-                revision,
-                release: None,
-                amendment: people::Amendment {
-                    tracked: None,
-                    addressed: None,
-                    instructions: None,
-                    spec: None,
-                    wake: None,
-                    dependencies: Some(dependencies.into()),
-                    authority: None,
-                    llm: None,
-                    reason: b"Keep the drawn change dependency".as_slice().into(),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task: number,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(people::Amendment {
+                            tracked: None,
+                            addressed: None,
+                            instructions: None,
+                            spec: None,
+                            wake: None,
+                            dependencies: Some(dependencies.into()),
+                            authority: None,
+                            llm: None,
+                            reason: b"Keep the drawn change dependency".as_slice().into(),
+                        }),
+                        release: None,
+                    },
                 },
-            },
+            ),
         );
         assert!(!matches!(outcome, people::Outcome::Refused(_)), "cross-goal dependency: {outcome:?}");
     }
@@ -951,23 +1009,27 @@ impl Driver {
                 let revision = row.revisions.spec;
                 let outcome = self.request(
                     goal.party,
-                    people::Ask::Amend {
-                        project: 1,
-                        task: number,
-                        revision,
-                        release: None,
-                        amendment: people::Amendment {
-                            tracked: None,
-                            addressed: None,
-                            instructions: None,
-                            spec: None,
-                            wake: None,
-                            dependencies: Some(dependencies.into()),
-                            authority: None,
-                            llm: None,
-                            reason: b"Gather the ready train".as_slice().into(),
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Amend {
+                            task: number,
+                            revision,
+                            change: jig_domain_contract::ops::Amending::People {
+                                amendment: Box::new(people::Amendment {
+                                    tracked: None,
+                                    addressed: None,
+                                    instructions: None,
+                                    spec: None,
+                                    wake: None,
+                                    dependencies: Some(dependencies.into()),
+                                    authority: None,
+                                    llm: None,
+                                    reason: b"Gather the ready train".as_slice().into(),
+                                }),
+                                release: None,
+                            },
                         },
-                    },
+                    ),
                 );
                 assert!(!matches!(outcome, people::Outcome::Refused(_)), "latch member: {outcome:?}");
             }
@@ -1008,12 +1070,14 @@ impl Driver {
                 let party = goal.party;
                 let outcome = self.request(
                     party,
-                    people::Ask::AnswerPerson {
-                        project: 1,
-                        task: latch,
-                        revision,
-                        result: people::PersonResult::Report { words: b"Ready together".as_slice().into() },
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::AnswerPerson {
+                            task: latch,
+                            revision,
+                            result: people::PersonResult::Report { words: b"Ready together".as_slice().into() },
+                        },
+                    ),
                 );
                 assert!(!matches!(outcome, people::Outcome::Refused(_)), "release train: {outcome:?}");
                 self.goals.get_mut(&name).expect("train").released = true;

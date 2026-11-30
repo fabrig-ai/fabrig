@@ -19,10 +19,12 @@ fn a_template_override_survives_a_restart_in_the_projects_policy() {
     request(
         &mut world,
         CHANGE,
-        people::Ask::ChangePolicy {
-            project: PROJECT,
-            change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
+            },
+        ),
     );
     world.restart(SEED, false);
     ask(&mut world, READ, reads::Read::Project { project: PROJECT });
@@ -37,10 +39,12 @@ fn a_stored_override_of_a_dropped_template_is_restored_at_start() {
     request(
         &mut world,
         CHANGE,
-        people::Ask::ChangePolicy {
-            project: PROJECT,
-            change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
+            },
+        ),
     );
     // This story restores a template override. Restoring older held revisions
     // is a later task, so finish the fixture's unrelated conversation first.
@@ -60,10 +64,12 @@ fn a_policy_change_naming_a_dropped_template_is_refused() {
     request(
         &mut world,
         CHANGE,
-        people::Ask::ChangePolicy {
-            project: PROJECT,
-            change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
+            },
+        ),
     );
     // This story restores a template override. Restoring older held revisions
     // is a later task, so finish the fixture's unrelated conversation first.
@@ -74,14 +80,16 @@ fn a_policy_change_naming_a_dropped_template_is_refused() {
     request(
         &mut world,
         CHANGE_AGAIN,
-        people::Ask::ChangePolicy {
-            project: PROJECT,
-            change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
     );
 }
 
@@ -95,10 +103,12 @@ fn me_serves_the_projects_templates_merged_with_its_overrides() {
     request(
         &mut world,
         CHANGE,
-        people::Ask::ChangePolicy {
-            project: PROJECT,
-            change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
+            },
+        ),
     );
     ask(&mut world, READ, reads::Read::Frame);
     let reads::Answer::Document(document) = latest(&world) else { panic!("me document") };
@@ -116,10 +126,12 @@ fn a_template_override_marks_the_owners_me() {
     request(
         &mut world,
         CHANGE,
-        people::Ask::ChangePolicy {
-            project: PROJECT,
-            change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Templates { overrides: Box::new([override_goal()]) },
+            },
+        ),
     );
     let watches = world.watches.as_ref().expect("watches");
     assert_eq!(watches.deliveries.iter().filter(|(watcher, _, _)| *watcher == ME).count(), before + 1);

@@ -3,13 +3,24 @@ use super::goal_landing::{ended, finish_goal, mine, row};
 use super::*;
 const STEPS: u32 = 1000;
 
-pub(super) fn ask(world: &mut World, key: u8, ask: people::Ask) -> people::Outcome {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+pub(super) fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     world
@@ -35,7 +46,13 @@ pub(crate) fn milestone(world: &mut World, words: &[u8]) -> u64 {
     milestone_with_budget(world, 180, words, 400)
 }
 pub(super) fn milestone_with_budget(world: &mut World, key: u8, words: &[u8], budget: u64) -> u64 {
-    let people::Ask::Create { project, mut batch } = world.chat(1, words) else { panic!("creation") };
+    let intent = world.chat(1, words);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("creation")
+    };
     let member = &mut batch[0];
     member.executor =
         people::TaskExecutor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
@@ -45,7 +62,14 @@ pub(super) fn milestone_with_budget(world: &mut World, key: u8, words: &[u8], bu
     member.label = 4;
     member.authority.delegation.depth = 3;
     member.budget = people::Budget::AsAllowed { cap: Some(budget) };
-    created(&ask(world, key, people::Ask::Create { project, batch }))
+    created(&ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    ))
 }
 pub(super) fn stored(world: &World, task: u64) -> &forge_top::MilestoneRow {
     let Some(Record::Forge { row }) = world.store.rows.get(&Key::Forge(forge_top::Key::Milestone(task))) else {
@@ -55,7 +79,14 @@ pub(super) fn stored(world: &World, task: u64) -> &forge_top::MilestoneRow {
     row
 }
 pub(crate) fn conclude_with_goal(world: &mut World, milestone: u64, goal: &engine::Assignment) {
-    ask(world, 182, people::Ask::Conclude { project: 1, task: milestone });
+    ask(
+        world,
+        182,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Conclude { task: milestone },
+        ),
+    );
     finish_goal(world, goal);
 }
 fn no_issue(world: &World, task: u64) {
@@ -76,7 +107,13 @@ pub(crate) fn goal_with_budget(
     words: &[u8],
     budget: u64,
 ) -> engine::Assignment {
-    let people::Ask::Create { project, mut batch } = goal_branch::goal_request(world, true) else { panic!("goal") };
+    let intent = goal_branch::goal_request(world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal")
+    };
     if !own_branch {
         batch[0].symbols = Box::new([]);
     }
@@ -84,7 +121,14 @@ pub(crate) fn goal_with_budget(
     batch[0].authority.delegation.depth = 2;
     batch[0].authority.delegation.tasks = 10;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(budget) };
-    let task = created(&ask(world, key, people::Ask::Delegate { project, task: milestone, batch }));
+    let task = created(&ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Delegate { task: milestone, batch },
+        ),
+    ));
     world.assigned.iter().find(|run| run.task == task).expect("goal assigned").clone()
 }
 pub(crate) fn world() -> World {
@@ -160,11 +204,22 @@ fn a_direct_goals_change_keeps_its_person_without_a_draft() {
 #[test]
 fn an_untracked_changes_row_keeps_no_goal_facts() {
     let mut world = world();
-    let people::Ask::Create { project, mut batch } = goal_branch::goal_request(&world, false) else {
+    let intent = goal_branch::goal_request(&world, false);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("untracked task")
     };
     batch[0].symbols = Box::new([]);
-    let goal = assigned_chat(&mut world, 181, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        181,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let row = registered(&mut world, &goal);
     assert_eq!((row.goal, row.milestone, row.person), (None, None, None));
     assert_eq!(row.goal_title, None);
@@ -217,17 +272,36 @@ fn a_milestones_dependent_goal_starts_when_the_first_ends_at_its_landing() {
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 4, Box::new([])));
     let milestone = milestone(&mut world, b"Two goals");
-    let people::Ask::Create { project, mut batch } = goal_branch::goal_request(&world, true) else { panic!("goal") };
+    let intent = goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal")
+    };
     batch[0].symbols = Box::new([]);
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
     batch[0].authority.delegation.depth = 2;
     batch[0].authority.delegation.tasks = 16;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(200) };
-    let first =
-        created(&ask(&mut world, 181, people::Ask::Delegate { project, task: milestone, batch: batch.clone() }));
+    let first = created(&ask(
+        &mut world,
+        181,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Delegate { task: milestone, batch: batch.clone() },
+        ),
+    ));
     batch[0].dependencies = Box::new([people::Dependency::Existing(first)]);
     batch[0].words = b"Wait for the first goal".as_slice().into();
-    let second = created(&ask(&mut world, 182, people::Ask::Delegate { project, task: milestone, batch }));
+    let second = created(&ask(
+        &mut world,
+        182,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Delegate { task: milestone, batch },
+        ),
+    ));
     assert_eq!(task(&world, first).requester, tasks::Party::Task(milestone));
     assert_eq!(task(&world, second).requester, tasks::Party::Task(milestone));
     assert_eq!(task(&world, second).dependencies.as_ref(), &[first]);
@@ -360,7 +434,14 @@ fn a_milestones_goal_lands_its_changes_on_its_tree_branch_then_lands_it_whole() 
         stored(&world, milestone).last_landing,
         Some(forge_top::MilestoneLanding { at: since, goal: goal.task, change: landing }),
     );
-    ask(&mut world, 182, people::Ask::Conclude { project: 1, task: milestone });
+    ask(
+        &mut world,
+        182,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Conclude { task: milestone },
+        ),
+    );
     finish_goal(&mut world, &goal);
     world.close();
 }
@@ -391,7 +472,14 @@ fn the_changes_subject_enriches_landed_rows_after_the_forge_makes_them() {
         );
         assert_eq!(row.chat, None);
     }
-    ask(&mut world, 182, people::Ask::Conclude { project: 1, task: milestone });
+    ask(
+        &mut world,
+        182,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Conclude { task: milestone },
+        ),
+    );
     finish_goal(&mut world, &goal);
     world.close();
 }
@@ -436,7 +524,14 @@ fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_re
     assert_eq!(stored(&world, milestone).last_landing, Some(later));
     world.signed_in = None;
     world.sign_in();
-    ask(&mut world, 182, people::Ask::Conclude { project: 1, task: milestone });
+    ask(
+        &mut world,
+        182,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Conclude { task: milestone },
+        ),
+    );
     finish_goal(&mut world, &goal);
     no_issue(&world, milestone);
     world.close();
@@ -466,7 +561,14 @@ fn a_milestones_end_keeps_its_counts_outcome_spend_and_wall_without_an_issue() {
         let milestone = milestone(&mut world, b"Store shape");
         let goal = goal(&mut world, milestone, false);
         assert!(matches!(
-            ask(&mut world, 182, people::Ask::Conclude { project: 1, task: milestone }),
+            ask(
+                &mut world,
+                182,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Conclude { task: milestone }
+                )
+            ),
             people::Outcome::Concluded { .. }
         ));
         assert!(stored(&world, milestone).ended.is_none(), "concluded waits for its last goal");
@@ -481,12 +583,14 @@ fn a_milestones_end_keeps_its_counts_outcome_spend_and_wall_without_an_issue() {
                 ask(
                     &mut world,
                     183,
-                    people::Ask::Cancel {
-                        project: 1,
-                        task: milestone,
-                        reason: b"close".as_slice().into(),
-                        grace: None,
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Cancel {
+                            task: milestone,
+                            reason: b"close".as_slice().into(),
+                            grace: None,
+                        },
+                    ),
                 );
                 goal_landing::finish_run(
                     &mut world,

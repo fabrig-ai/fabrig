@@ -295,7 +295,19 @@ impl Protocol {
     }
 
     #[must_use]
-    pub fn arrival(&mut self, event: engine::Event, domain: &engine::Domain, limits: &engine::Limits) -> engine::Event {
+    pub fn arrival(
+        &mut self,
+        mut event: engine::Event,
+        domain: &engine::Domain,
+        limits: &engine::Limits,
+    ) -> engine::Event {
+        if let engine::Event::Worker(engine::WorkerInput::Call { call, .. }) = &mut event
+            && let engine::CallInput::Tool(body) = &call.decoded
+        {
+            let reply = domain.attempt_reply_bound(call.run, call.attempt);
+            call.decoded = temper_engine_service_vocabulary::tools::typed(body.clone(), limits, reply);
+            return event;
+        }
         if let engine::Event::Worker(engine::WorkerInput::Link {
             channel,
             link: engine::Link::Up { up: host::LinkUp::Ask { run, attempt, number, bytes }, .. },
@@ -334,7 +346,7 @@ impl Protocol {
         };
         let engine::Event::Worker(engine::WorkerInput::Link {
             channel,
-            link: engine::Link::Up { up: up @ host::LinkUp::Call { .. }, parts: _ },
+            link: engine::Link::Up { up: up @ host::LinkUp::Call { run, attempt, .. }, parts: _ },
         }) = event
         else {
             return event;
@@ -345,8 +357,8 @@ impl Protocol {
             &self.models,
             &self.catalogue,
             &[],
-            limits.fleet.call_name_bytes,
-            limits.call_answer_bytes,
+            limits,
+            domain.attempt_reply_bound(run, attempt),
         );
         engine::Event::Worker(engine::WorkerInput::Call { channel, call: Box::new(call) })
     }

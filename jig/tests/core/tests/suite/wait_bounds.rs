@@ -3,6 +3,7 @@ use jig_core_world::{
     fixtures::{ask, delegate, live_row, member, run_with_deadline},
     world::{Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
@@ -84,11 +85,12 @@ fn held(world: &World, task: u64, cause: Hold) -> &str {
 fn release(world: &mut World, task: u64, completion: u32) {
     let (requester, attempt) = world.assignments[0];
     let revision = live_row(world, task).revisions.hold;
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9900 + u64::from(completion))),
-        key: core::CallKey { task: requester, attempt, completion, position: 0 },
-        action: core::NamedAction::Release { target: task, revision, again: None },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: requester, attempt, completion, position: 0 },
+        ReplyTo::new(Token::new(9900 + u64::from(completion))),
+        ops::Op::Release { task, revision, again: None },
+        None,
+    ));
 }
 
 fn read_timer(world: &mut World) {
@@ -129,13 +131,9 @@ fn a_periodic_timer_loop_is_held_once() {
     assert_eq!(live_row(&world, task).revisions.hold, revision);
 }
 
-fn named(world: &mut World, completion: u32, action: core::NamedAction) -> core::CallPart {
+fn named(world: &mut World, completion: u32, action: ops::Op) -> core::CallPart {
     let key = world.call_key(completion);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9800 + u64::from(completion))),
-        key,
-        action,
-    }));
+    world.send(world.run_act(key, ReplyTo::new(Token::new(9800 + u64::from(completion))), action, None));
     let (_, answered, part) = world.answers.last().expect("named call answered");
     assert_eq!(*answered, key);
     part.clone()
@@ -143,7 +141,7 @@ fn named(world: &mut World, completion: u32, action: core::NamedAction) -> core:
 
 fn arm_one_shot(world: &mut World, at: Wall) -> u64 {
     let kind = tasks::SubscriptionKind::Timer { at, period: None };
-    let core::CallPart::Subscribed { subscription } = named(world, 1, core::NamedAction::Subscribe { kind }) else {
+    let core::CallPart::Subscribed { subscription } = named(world, 1, ops::Op::Subscribe { kind }) else {
         panic!("timer subscription admitted")
     };
     subscription
@@ -158,7 +156,7 @@ fn rearming_one_shot_timers_is_quiet() {
     for n in 1..=4 {
         let wake = plus(T, n * 5 * HOUR);
         fire_at(&mut world, wake);
-        let refused = named(&mut world, 2, core::NamedAction::Unsubscribe { subscription });
+        let refused = named(&mut world, 2, ops::Op::Unsubscribe { subscription });
         assert!(matches!(refused, core::CallPart::SubscriptionRefused(_)), "the elapsed one-shot is gone");
         let _next = arm_one_shot(&mut world, plus(wake, 5 * HOUR));
         read_timer(&mut world);
@@ -404,7 +402,11 @@ fn the_news_of_standing_work_and_a_conversation_without_a_deadline_does_not_hold
     let chat = world.task();
     world.park_for_message(0);
     let mut request = jig_core_world::fixtures::chat(&world, 1, b"keep watching".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut request else { panic!("create standing work") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        request.ops.get_mut(0)
+    else {
+        panic!("create standing work")
+    };
     let member = &mut batch[0];
     member.flags.ended_by = people::EndedBy::Standing;
     member.flags.conversation = false;
@@ -530,7 +532,16 @@ fn a_due_wait_for_a_host_or_an_account_without_a_reset_holds_at_two_hours() {
         world.send(root::Event::Core(event));
         let task = 2;
         let member = jig_test_profile::fixtures::people_member(b"due without a run", 10);
-        ask(&mut world, 77, people::Ask::Create { project: 1, batch: Box::new([member]) });
+        ask(
+            &mut world,
+            77,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                },
+            ),
+        );
         let wait = world.domain.core().waits(task).first.expect("due wait");
         assert_eq!(wait.kind, kind);
         let at = plus(wait.since, RUN);
@@ -654,12 +665,16 @@ struct QuestionTree {
 fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
     let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
-    let people::Ask::Create { project, mut batch } = jig_test_profile::fixtures::create_chat(
+    let intent = jig_test_profile::fixtures::create_chat(
         &creating,
         QUESTION_PROJECT,
         LAST_ROLE,
         b"Decide for the plan".as_slice().into(),
-    ) else {
+    );
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         unreachable!()
     };
     batch[0].flags = people::Flags::PLAIN;
@@ -667,7 +682,10 @@ fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
         seed,
         configuration: Some(configuration),
         limits,
-        initial: Some(people::Ask::Create { project, batch }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
         ..Setup::default()
     });
     let covering = world.assignments[0];
@@ -704,11 +722,12 @@ fn question_call(
     words: &[u8],
     completion: u32,
 ) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(19_900 + u64::from(completion))),
-        key: core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
-        action: core::NamedAction::Message { target, kind, words: words.into() },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        ReplyTo::new(Token::new(19_900 + u64::from(completion))),
+        ops::Op::Message { task: target, kind, words: words.into() },
+        None,
+    ));
 }
 
 fn question_wait(tree: &QuestionTree) -> core::Wait {
@@ -791,18 +810,20 @@ fn a_role_holders_answer_settles_the_original_question() {
         b"person",
         b"Person",
     ));
-    let answer = people::Ask::AnswerQuestion {
-        project: QUESTION_PROJECT,
-        task: tree.asker,
-        question: tree.question,
-        words: ANSWER_TEXT.into(),
-    };
+    let answer = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(QUESTION_PROJECT),
+        jig_domain_contract::ops::Op::Message {
+            task: tree.asker,
+            words: ANSWER_TEXT.into(),
+            kind: jig_domain_contract::ops::MessageKind::Answer { question: tree.question },
+        },
+    );
     ask(&mut tree.world, 95, answer.clone());
     assert!(live_row(&tree.world, tree.asker).questions.is_empty(), "{:?}", tree.world.people_answers.last());
     ask(&mut tree.world, 96, answer);
     assert_eq!(
         tree.world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::QuestionAnswered {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::QuestionAnswered {
             question: tree.question,
             by: people::QuestionAnswerer::Person(QUESTION_PERSON),
         })))

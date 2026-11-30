@@ -102,7 +102,7 @@ fn a_value_the_core_leaves_unused_is_erased_once_its_number_is_named() {
     assert!(exchange.out.is_empty(), "another decode's number is not this component's to erase");
     down(&mut exchange, Event::Application(FromApplication::Unused { number: FIRST }));
     assert_eq!(erased(&mut exchange), SecretOwner::Carried(FIRST));
-    exchange.reply(to, p::Reply::Outcome(p::Outcome::Refused(p::Refusal::KeyConflict)));
+    exchange.reply(to, p::Reply::Outcome(p::Outcome::refused(p::Refusal::KeyConflict)));
     let w::Final::Refused(refused) = exchange.final_answer(owner) else { panic!("refused") };
     assert_eq!((&refused.refusal), &w::Refusal::KeyConflict);
     down(&mut exchange, Event::Application(FromApplication::Unused { number: FIRST }));

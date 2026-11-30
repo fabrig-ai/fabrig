@@ -38,13 +38,23 @@ fn client_world() -> (World, u64) {
 }
 
 fn chat(world: &mut World, sign_in: u64) {
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = jig_core_world::fixtures::chat(world, 1, Box::from(&b"hello from a client"[..]));
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(45_101)),
+                    sign_in,
+                    key: [45; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(45_101)),
-        sign_in,
-        key: [45; 16],
-        ask: jig_core_world::fixtures::chat(world, 1, Box::from(&b"hello from a client"[..])),
-    })));
+    }));
 }
 
 #[test]
@@ -56,8 +66,7 @@ fn a_client_answer_and_read_wait_for_the_engines_commit_completion() {
     assert!(world.store.applied > before, "the store made the transaction durable");
     assert!(world.client_peer.as_ref().expect("client peer").delivered.is_empty(), "no answer skips the journal");
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(45_102)),
-        sign_in,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(45_102)), sign_in },
         read: reads::Read::Frame,
     }));
     assert!(world.client_peer.as_ref().expect("client peer").delivered.is_empty(), "reads share the held barrier");
@@ -87,13 +96,19 @@ fn a_client_watch_coalesces_until_its_delivery_is_taken() {
     }));
     assert_eq!(world.client_peer.as_ref().expect("client peer").delivered.len(), 1);
     world.client_peer.as_mut().expect("client peer").delivered.clear();
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(45_104)), sign_in, key: [46; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: Box::from(&b"new words"[..]),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(45_104)),
-        sign_in,
-        key: [46; 16],
-        ask: people::Ask::Say { project: 1, task, words: Box::from(&b"new words"[..]) },
-    })));
+    }));
     assert!(!world.client_peer.as_ref().expect("client peer").delivered.iter().any(|(_, receipt)| matches!(receipt,
         root::Delivery::Core(core::Held::Delivery { watcher: delivered, .. }) if *delivered == watcher)));
     world.client_peer.as_mut().expect("client peer").delivered.clear();
@@ -158,13 +173,19 @@ fn a_watched_task_query_is_delivered_again_when_its_task_ends() {
     world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(QUERY_WATCHER) }));
     world.client_peer.as_mut().expect("configured fixture").delivered.clear();
     let before = world.store.applied;
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(CANCEL_REPLY)),
+                sign_in,
+                key: [47; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: Box::from(&b"finished"[..]), grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(CANCEL_REPLY)),
-        sign_in,
-        key: [47; 16],
-        ask: people::Ask::Cancel { project: 1, task, reason: Box::from(&b"finished"[..]), grace: None },
-    })));
+    }));
     world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(QUERY_WATCHER) }));
     let (durable, root::Delivery::Core(core::Held::Delivery { document, .. })) = world
         .client_peer

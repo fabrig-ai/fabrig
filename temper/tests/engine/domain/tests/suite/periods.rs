@@ -58,17 +58,28 @@ fn fund(driver: &mut Driver, budget: u64) {
 fn reserve_in_a_chat(d: &mut Driver) {
     d.sign_in();
     d.settle();
-    let people::Ask::Create { project, mut batch } = d.chat_ask(1, b"keep the old period's reservation") else {
+    let intent = d.chat_ask(1, b"keep the old period's reservation");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         unreachable!("chat fixture creates a task");
     };
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = 50;
-    d.send(engine::Event::Party(engine::PartyInput::Ask {
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(10400)),
+                sign_in: d.session(),
+                key: [103; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(10400)),
-        sign_in: d.session(),
-        key: [103; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     d.pump();
     assert!(ledger(d, 1, 1).numbers.reserved > 0);
@@ -189,12 +200,21 @@ fn a_raised_spend_is_the_next_periods_budget() {
     assert_eq!(ledger(&d, 1, 1).numbers.budget, 500);
     d.sign_in();
     d.settle();
-    d.send(engine::Event::Party(engine::PartyInput::Ask {
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(10406)),
+                sign_in: d.session(),
+                key: [104; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 800 },
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(10406)),
-        sign_in: d.session(),
-        key: [104; 16],
-        ask: people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 800 } },
+        kinds: Box::new([]),
     }));
     d.settle();
     let policy = d.store.rows.get(&Key::Core(core::Key::People(people::Key::Policy(1)))).expect("saved policy");

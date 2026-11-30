@@ -45,15 +45,33 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
             }
         }
-        core::Now::TaskRead { to, key: _, answer } => super::host_route::read(domain, to, CallAnswer::TaskRead(answer)),
-        core::Now::ProposalRead { to, key: _, answer } => super::see::proposal::answered(domain, to, answer),
-        core::Now::SettingsAnswer { to, key: _, answer } => super::host_route::settings(domain, to, answer),
-        core::Now::PersonAnswer { to, key: _, answer } => super::see::person::answered(domain, to, *answer),
-        core::Now::EffectAnswer { to, key: _, part } => {
+        core::Now::Read { to, key, kind, answer } => {
+            let to = super::host_route::bind_jig(domain, to, key);
+            match kind {
+                core::reads::RunReadKind::RelatedTaskText => {
+                    let core::reads::Answer::RelatedTaskText(answer) = *answer else {
+                        unreachable!("related task read")
+                    };
+                    super::host_route::read(domain, to, CallAnswer::TaskRead(answer));
+                }
+                core::reads::RunReadKind::Proposal => {
+                    let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
+                    super::see::proposal::answered(domain, to, Box::new(answer));
+                }
+                core::reads::RunReadKind::Settings => {
+                    let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
+                    super::host_route::settings(domain, to, Box::new(answer));
+                }
+                core::reads::RunReadKind::Requester => super::see::person::answered(domain, to, *answer),
+            }
+        }
+        core::Now::EffectAnswer { to, key, part } => {
+            let to = super::host_route::bind_jig(domain, to, key);
             let answer = CallAnswer::from_core(&part).expect("effect wait answer");
             relay_call(domain, &env.limits, decision, to, answer);
         }
-        core::Now::NoteBusy { to, key: _ } => {
+        core::Now::NoteBusy { to, key } => {
+            let to = super::host_route::bind_jig(domain, to, key);
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
         core::Now::RecipesMoved { root, result } => super::work::moved(domain, env, decision, root, result),

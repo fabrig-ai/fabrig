@@ -6,7 +6,7 @@ use crate::{
 use std::{collections::BTreeMap, fmt::Write};
 
 const GENERATED_SEGMENTS: &[&str] = &["generated", "golden"];
-const REFERENCE_DIRECTORY: &str = "temper/docs/help/reference/";
+const REFERENCE_DIRECTORY: &str = "temper/crates/temper-docs/help/reference/";
 const SETUPS_DIRECTORY: &str = "temper/docs/development/qa/setups";
 
 pub(crate) fn setup_names(

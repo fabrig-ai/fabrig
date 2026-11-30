@@ -301,7 +301,7 @@ The acts of both, each one act and one request (`root.md`, 1.6):
   change and the user's. Default: the stand-in.
 - **The rail's "N+"** (`pages/needs-you.md`, 1, *What the client keeps*): the standing document's
   `next` says more follows of needs or of updates alike, since a page holds
-  every need and then the updates (`../../help/inbox.md`), so that a long list
+  every need and then the updates (`../../../crates/temper-docs/help/inbox.md`), so that a long list
   of updates, which no page of the browser's reads, says "N+" of a whole list of
   needs. It never says less than there is. Default: "N+", as that request has it.
 - **The rename's opening and closing, as the mock draws them** (1; the request

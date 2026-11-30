@@ -1,5 +1,6 @@
 //! Reset crash cuts (temper/docs/design/protocol/setup/playground.md; temper/docs/design/domain/forge/README.md, 10).
 use jig_domain_accounts as accounts;
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core as core;
 use jig_domain_people as people;
 use skein_lib::{Duration, Map, ReplyTo, Token};
@@ -210,10 +211,11 @@ fn the_reset_deletes_the_project_with_the_chat_templates_grace() {
         if let Some((_, writes)) = d.store.pending.front() {
             let grace = writes.iter().find_map(|write| {
                 if let engine::Write::Save(engine::Record::Core(core::Record::People(people::Stored::Acted {
-                    act: people::Act::RemoveProject { project: removed, grace },
+                    act,
                     ..
                 }))) = write
-                    && *removed == project
+                    && act.scope == ApplicationScope::Project(project)
+                    && let Op::RemoveProject { grace } = &act.op
                 {
                     Some(*grace)
                 } else {

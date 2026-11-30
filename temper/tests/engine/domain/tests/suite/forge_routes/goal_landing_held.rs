@@ -237,9 +237,22 @@ fn saving_repair_rebriefs(reported: bool) {
         },
         None,
     );
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     let head = land_into_goal(&mut world, &goal, &branch, LANDING_CALL + 1, b"plan");
@@ -366,9 +379,22 @@ fn a_goal_landing_repair_whose_save_is_not_reported_rebriefs_at_the_reread_head(
 fn a_goals_landing_held_past_its_repairs_lands_after_a_change_into_its_branch() {
     // The reference's main asks CI and up to date, with no gates; g asks neither.
     let mut world = world();
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     assert_goal_holds(&world, goal.task, &branch);

@@ -32,8 +32,22 @@ fn the_deployments_sole_owner_is_its_one_owner_or_none() {
 #[test]
 fn project_asks_route_with_their_own_scopes_role() {
     for (ask, project, role) in [
-        (Ask::MakeProject { name: "Tally".into(), policy: 1 }, DEPLOYMENT, Some(Role::Owner)),
-        (Ask::Rename { project: PROJECT, name: "Tally".into() }, PROJECT, Some(Role::Maintainer)),
+        (
+            PartyIntent::one(
+                ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Tally".into(), policy: 1, maker: None },
+            ),
+            DEPLOYMENT,
+            Some(Role::Owner),
+        ),
+        (
+            PartyIntent::one(
+                ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Rename { name: "Tally".into() },
+            ),
+            PROJECT,
+            Some(Role::Maintainer),
+        ),
     ] {
         let mut test = Test::new(LIMITS);
         test.signin(PARTY, SIGN_IN, identity(0, PARTY));
@@ -42,8 +56,8 @@ fn project_asks_route_with_their_own_scopes_role() {
         }
         let rows = test.request(SIGN_IN, KEY, ask.clone());
         let routed = rows.iter().find_map(|row| {
-            if let Request::Route { person, project, role, ask, .. } = row {
-                Some((*person, *project, *role, ask.as_ref()))
+            if let Request::Route { person, project, role, intent, .. } = row {
+                Some((*person, *project, *role, intent.as_ref()))
             } else {
                 None
             }
@@ -55,7 +69,14 @@ fn project_asks_route_with_their_own_scopes_role() {
 fn an_unknown_project_is_refused_without_saving_or_routing() {
     let mut test = Test::new(LIMITS);
     test.signin(PARTY, SIGN_IN, identity(0, PARTY));
-    let rows = test.request(SIGN_IN, KEY, Ask::Rename { project: PROJECT, name: "12".into() });
+    let rows = test.request(
+        SIGN_IN,
+        KEY,
+        PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Rename { name: "12".into() },
+        ),
+    );
     assert_eq!(rows.len(), 1);
     assert_eq!(reply(&rows), Reply::Refused(Refusal::Unknown));
 }
@@ -64,13 +85,16 @@ fn an_unknown_project_is_refused_without_saving_or_routing() {
 fn settings_admission_is_the_deployment_owners_and_replays_by_digest() {
     let mut test = Test::new(LIMITS);
     test.signin(PARTY, SIGN_IN, identity(0, PARTY));
-    let ask = Ask::ChangeSettings { against: 1, digest: [17; 32], projects: Box::default() };
+    let ask = PartyIntent::one(
+        ApplicationScope::Deployment,
+        jig_domain_contract::ops::Op::ChangeSettings { against: 1, digest: [17; 32], projects: Box::default() },
+    );
     for held in [None, Some(Role::Member)] {
         if let Some(role) = held {
             test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role }]) });
         }
         let rows = test.request(SIGN_IN, 2 + u8::from(held.is_some()), ask.clone());
-        assert_eq!(reply(&rows), Reply::Outcome(Outcome::Refused(Refusal::Role { held })));
+        assert_eq!(reply(&rows), Reply::Outcome(Outcome::refused(Refusal::Role { held })));
         assert_eq!(
             rows.iter().filter_map(|row| if let Request::Route { .. } = row { Some(()) } else { None }).count(),
             0
@@ -95,12 +119,22 @@ fn settings_admission_is_the_deployment_owners_and_replays_by_digest() {
         reply(&test.request(
             SIGN_IN,
             KEY,
-            Ask::ChangeSettings { against: 1, digest: [18; 32], projects: Box::default() }
+            PartyIntent::one(
+                ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings { against: 1, digest: [18; 32], projects: Box::default() }
+            )
         )),
         Reply::Refused(Refusal::KeyConflict)
     );
     assert_eq!(
-        reply(&test.request(SIGN_IN, KEY, Ask::MakeProject { name: "Other".into(), policy: 1 })),
+        reply(&test.request(
+            SIGN_IN,
+            KEY,
+            PartyIntent::one(
+                ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Other".into(), policy: 1, maker: None }
+            )
+        )),
         Reply::Refused(Refusal::KeyConflict)
     );
 }
@@ -109,14 +143,15 @@ fn settings_admission_is_the_deployment_owners_and_replays_by_digest() {
 fn a_member_cannot_move_running_work_and_the_key_keeps_the_refusal() {
     let mut test = Test::new(LIMITS);
     test.signin(PARTY, SIGN_IN, identity(0, PARTY));
-    let ask = Ask::MoveToNewest { revision: 7 };
+    let ask =
+        PartyIntent::one(ApplicationScope::Deployment, jig_domain_contract::ops::Op::MoveToNewest { revision: 7 });
     for held in [None, Some(Role::Member)] {
         if let Some(role) = held {
             test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role }]) });
         }
         let key = 2 + u8::from(held.is_some());
         let rows = test.request(SIGN_IN, key, ask.clone());
-        assert_eq!(reply(&rows), Reply::Outcome(Outcome::Refused(Refusal::Role { held })));
+        assert_eq!(reply(&rows), Reply::Outcome(Outcome::refused(Refusal::Role { held })));
         assert_eq!(
             rows.iter().filter_map(|row| if let Request::Route { .. } = row { Some(()) } else { None }).count(),
             0
@@ -125,7 +160,7 @@ fn a_member_cannot_move_running_work_and_the_key_keeps_the_refusal() {
     test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
     assert_eq!(
         reply(&test.request(SIGN_IN, 3, ask)),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Member) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Member) }))
     );
 }
 #[test]
@@ -133,11 +168,12 @@ fn an_owners_move_to_newest_is_routed_and_its_answer_replayed() {
     let mut test = Test::new(LIMITS);
     test.signin(PARTY, SIGN_IN, identity(0, PARTY));
     test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
-    let ask = Ask::MoveToNewest { revision: 7 };
+    let ask =
+        PartyIntent::one(ApplicationScope::Deployment, jig_domain_contract::ops::Op::MoveToNewest { revision: 7 });
     let rows = test.request(SIGN_IN, KEY, ask.clone());
-    assert!(rows.iter().any(|row| if let Request::Route { person, project, role, ask: routed, models, .. } = row {
+    assert!(rows.iter().any(|row| if let Request::Route { person, project, role, intent: routed, models, .. } = row {
         (*person, *project, *role) == (PARTY, DEPLOYMENT, Some(Role::Owner))
-            && routed.as_ref() == &ask
+            && routed.as_ref() == &ask.clone()
             && models.is_empty()
     } else {
         false
@@ -154,7 +190,11 @@ fn an_owners_move_to_newest_is_routed_and_its_answer_replayed() {
         0
     );
     assert_eq!(
-        reply(&test.request(SIGN_IN, KEY, Ask::MoveToNewest { revision: 8 })),
+        reply(&test.request(
+            SIGN_IN,
+            KEY,
+            PartyIntent::one(ApplicationScope::Deployment, jig_domain_contract::ops::Op::MoveToNewest { revision: 8 })
+        )),
         Reply::Refused(Refusal::KeyConflict)
     );
 }
@@ -168,17 +208,20 @@ fn set_visibility_is_routed_to_the_core_for_its_project() {
             project: PROJECT,
             holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]),
         });
-        let ask = Ask::SetVisibility { project: PROJECT, public };
+        let ask = PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetVisibility { public },
+        );
         let rows = test.request(SIGN_IN, KEY, ask.clone());
-        assert!(rows.iter().any(
-            |row| if let Request::Route { person, project, role, ask: routed, models, .. } = row {
+        assert!(rows.iter().any(|row| {
+            if let Request::Route { person, project, role, intent: routed, models, .. } = row {
                 (*person, *project, *role) == (PARTY, PROJECT, Some(Role::Owner))
-                    && routed.as_ref() == &ask
+                    && routed.as_ref() == &ask.clone()
                     && models.is_empty()
             } else {
                 false
             }
-        ));
+        }));
         let outcome = Outcome::VisibilitySet { project: PROJECT, public };
         let decided = test.send(Event::Decided { request: route(&rows), outcome: outcome.clone() });
         assert_eq!(reply(&decided), Reply::Outcome(outcome.clone()));
@@ -196,7 +239,14 @@ fn set_visibility_is_routed_to_the_core_for_its_project() {
             0
         );
         assert_eq!(
-            reply(&test.request(SIGN_IN, KEY, Ask::SetVisibility { project: PROJECT, public: !public })),
+            reply(&test.request(
+                SIGN_IN,
+                KEY,
+                PartyIntent::one(
+                    ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::SetVisibility { public: !public }
+                )
+            )),
             Reply::Refused(Refusal::KeyConflict)
         );
     }
@@ -210,9 +260,12 @@ fn set_visibility_keeps_a_role_refusal_under_its_key() {
         if let Some(role) = held {
             test.send(Event::Roles { project, holdings: Box::new([Holding { person: PARTY, role }]) });
         }
-        let ask = Ask::SetVisibility { project, public: true };
+        let ask = PartyIntent::one(
+            ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::SetVisibility { public: true },
+        );
         let rows = test.request(SIGN_IN, KEY, ask.clone());
-        let outcome = Outcome::Refused(Refusal::Role { held });
+        let outcome = Outcome::refused(Refusal::Role { held });
         assert_eq!(reply(&rows), Reply::Outcome(outcome.clone()));
         assert!(rows.iter().any(|row| if let Request::Save { record: Stored::Answer { outcome: saved, .. } } = row {
             saved == &outcome

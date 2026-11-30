@@ -5,6 +5,7 @@ pub(crate) mod queries;
 use crate::{Config, Testing, actions::World};
 use jig_conformance::referee::{Promise, Violation};
 use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -30,7 +31,7 @@ fn authority(world: &World) -> tasks::Authority {
 
 const PARTY_REPLY_BASE: u64 = 6000;
 
-fn ask(world: &mut World, key: u8, ask: people::Ask) {
+fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     if world.domain.ready() {
         world.send(party_ask(&world.peers, key, ask));
     } else {
@@ -38,7 +39,7 @@ fn ask(world: &mut World, key: u8, ask: people::Ask) {
     }
 }
 
-pub(crate) fn party_ask(peers: &crate::Neighbours, key: u8, ask: people::Ask) -> root::Event {
+pub(crate) fn party_ask(peers: &crate::Neighbours, key: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
     jig_core_kit::fixtures::party_ask(
         PARTY_REPLY_BASE,
         peers.peers.parties[0].sign_in.expect("scripted sign-in"),
@@ -268,21 +269,25 @@ impl Continuation {
                     ask(
                         world,
                         90,
-                        people::Ask::Amend {
-                            project: 1,
-                            task,
-                            revision: 0,
-                            release: None,
-                            amendment: people::Amendment {
-                                spec: Some(people::Spec {
-                                    asks: false,
-                                    words: b"party choice".as_slice().into(),
-                                    parameters: Box::new([]),
-                                    inputs: Box::new([]),
-                                }),
-                                ..jig_test_profile::fixtures::person_unchanged(b"party evidence")
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            jig_domain_contract::ops::Op::Amend {
+                                task,
+                                revision: 0,
+                                change: jig_domain_contract::ops::Amending::People {
+                                    amendment: Box::new(people::Amendment {
+                                        spec: Some(people::Spec {
+                                            asks: false,
+                                            words: b"party choice".as_slice().into(),
+                                            parameters: Box::new([]),
+                                            inputs: Box::new([]),
+                                        }),
+                                        ..jig_test_profile::fixtures::person_unchanged(b"party evidence")
+                                    }),
+                                    release: None,
+                                },
                             },
-                        },
+                        ),
                     );
                     return Ok(false);
                 }
@@ -333,39 +338,43 @@ impl Continuation {
                         authority.budget.spend = 10;
                         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
                         let (task, attempt) = parent(world);
-                        world.send(root::Event::Core(core::Event::Delegate {
-                            to: ReplyTo::new(Token::new(8000 + u64::from(completion))),
-                            key: core::CallKey { task, attempt, completion, position: 0 },
-                            batch: Box::new([core::Delegate {
-                                recipe: None,
-                                recipes: None,
-                                charter: None,
-                                charter_scope: tasks::CharterScope::Project,
-                                deadline: jig_domain_tasks::Deadline::Named,
-                                label: 0,
-                                flags: jig_domain_tasks::Flags::PLAIN,
-                                tracked: None,
-                                budget: jig_domain_people::Budget::Named,
-                                executor: tasks::Executor::Agent { charter: 1 },
-                                spec: tasks::Spec {
-                                    job: None,
-                                    asks: false,
-                                    words: b"pool work".as_slice().into(),
-                                    parameters: Box::new([tasks::Parameter::Resource {
-                                        name: 1,
-                                        connector: 1,
-                                        resource: 2,
-                                    }]),
-                                    inputs: Box::new([]),
-                                },
-                                contract: tasks::Contract::Report { words: 128 },
-                                authority,
-                                llm: None,
-                                symbolic_grants: Box::new([]),
-                                dependencies: Box::new([]),
-                                wake: Some(tasks::WakePolicy::DEFAULT),
-                            }]),
-                        }));
+                        world.send(crate::actions::run_act(
+                            world,
+                            core::CallKey { task, attempt, completion, position: 0 },
+                            ReplyTo::new(Token::new(8000 + u64::from(completion))),
+                            ops::Op::Create {
+                                batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                                    recipe: None,
+                                    recipes: None,
+                                    charter: None,
+                                    charter_scope: tasks::CharterScope::Project,
+                                    deadline: jig_domain_tasks::Deadline::Named,
+                                    label: 0,
+                                    flags: jig_domain_tasks::Flags::PLAIN,
+                                    tracked: None,
+                                    budget: jig_domain_people::Budget::Named,
+                                    executor: tasks::Executor::Agent { charter: 1 },
+                                    spec: tasks::Spec {
+                                        job: None,
+                                        asks: false,
+                                        words: b"pool work".as_slice().into(),
+                                        parameters: Box::new([tasks::Parameter::Resource {
+                                            name: 1,
+                                            connector: 1,
+                                            resource: 2,
+                                        }]),
+                                        inputs: Box::new([]),
+                                    },
+                                    contract: tasks::Contract::Report { words: 128 },
+                                    authority,
+                                    llm: None,
+                                    symbolic_grants: Box::new([]),
+                                    dependencies: Box::new([]),
+                                    wake: Some(tasks::WakePolicy::DEFAULT),
+                                }])),
+                            },
+                            None,
+                        ));
 
                         self.tries += 1;
                         self.phase = 2;
@@ -651,32 +660,36 @@ fn atomic(world: &mut World, action: Action) -> Result<(), Violation> {
         Action::NarrowPolicy => ask(
             world,
             43,
-            people::Ask::ChangePolicy {
-                project: 1,
-                change: people::PolicyChange::Requirements {
-                    requirements: Box::new([people::Requirement {
-                        connector: 1,
-                        kind: 5,
-                        pattern: people::Pattern { segments: Box::new([]), last: people::Last::Open(Box::new([])) },
-                        judge: people::Judge { connector: 2, requirement: 9, parameters: 0 },
-                        guard: people::Guard::Guarded,
-                        must_be_guarded: true,
-                    }]),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::ChangePolicy {
+                    change: people::PolicyChange::Requirements {
+                        requirements: Box::new([people::Requirement {
+                            connector: 1,
+                            kind: 5,
+                            pattern: people::Pattern { segments: Box::new([]), last: people::Last::Open(Box::new([])) },
+                            judge: people::Judge { connector: 2, requirement: 9, parameters: 0 },
+                            guard: people::Guard::Guarded,
+                            must_be_guarded: true,
+                        }]),
+                    },
                 },
-            },
+            ),
         ),
         Action::AcceptProposal => {
             let proposal = world.peers.pending_proposal.expect("waiting proposal");
             ask(
                 world,
                 44,
-                people::Ask::DecideProposal {
-                    project: 1,
-                    proposer: people::Proposer::Task(parent(world).0),
-                    proposal,
-                    decision: people::ProposalDecision::Accept,
-                    running: None,
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::DecideProposal {
+                        proposer: people::Proposer::Task(parent(world).0),
+                        proposal,
+                        decision: people::ProposalDecision::Accept,
+                        running: None,
+                    },
+                ),
             );
         }
 

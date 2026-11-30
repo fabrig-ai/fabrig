@@ -49,7 +49,11 @@ fn restarted_transcripts() -> (Driver, Vec<engine::Event>) {
 }
 
 fn chat(driver: &mut Driver, key: u8, words: &[u8]) -> engine::Assignment {
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(PROJECT, words) else {
+    let intent = driver.chat_ask(PROJECT, words);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat template creates a task")
     };
     // A named share leaves the fixture's remaining period funds for the
@@ -57,12 +61,19 @@ fn chat(driver: &mut Driver, key: u8, words: &[u8]) -> engine::Assignment {
     batch[0].flags.ended_by = people::EndedBy::Requester;
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = CHAT_SPEND;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(REQUEST),
+                sign_in: driver.session(),
+                key: [key; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(REQUEST),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver.last_assignment()

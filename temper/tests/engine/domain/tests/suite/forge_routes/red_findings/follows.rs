@@ -37,17 +37,31 @@ fn follow(world: &World) -> &forge_top::FollowRow {
 fn save(world: &mut World, items: Box<[jig_domain_core::settings::Item]>, key: u8) {
     tiers::sign_in(world);
     let against = kinds::revision(&world.store.rows);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("project owner"),
-        key: [key; 16],
-        digest: [key; 32],
-        kinds: kinds::decoded(&items),
-        change: Box::new(jig_domain_core::settings::Change {
+    world.send(engine::Event::Party({
+        let kinds = kinds::decoded(&items);
+        let change = Box::new(jig_domain_core::settings::Change {
             against,
             items,
             running: jig_domain_core::settings::Running::Stays,
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("project owner"),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1, "routing settings kept");
@@ -151,19 +165,43 @@ fn world_with_wait(
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, b"Triage findings") else {
+    let intent = world.chat(PROJECT, b"Triage findings");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("triager ask")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    let triager = assigned_chat(&mut world, 120, people::Ask::Create { project, batch });
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, b"Own ports") else { panic!("role ask") };
+    let triager = assigned_chat(
+        &mut world,
+        120,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
+    let intent = world.chat(PROJECT, b"Own ports");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("role ask")
+    };
     batch[0].label = 3;
     batch[0].tracked = None;
     batch[0].flags.conversation = false;
     batch[0].flags.ended_by = people::EndedBy::Standing;
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = 100;
-    let role = assigned_chat(&mut world, 121, people::Ask::Create { project, batch });
+    let role = assigned_chat(
+        &mut world,
+        121,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let owner = if person { s::FollowOwner::Person(1) } else { s::FollowOwner::Task(role.task) };
     let area_owner = if person { s::AreaOwner::Party(1) } else { s::AreaOwner::Task(role.task) };
     let areas: Box<[_]> = if has_area {
@@ -404,17 +442,30 @@ fn a_follow_red_with_an_ended_area_owner_falls_back_to_the_triager() {
     let (mut world, role, triager) = world(false, true);
     let (_, commit) = land(&mut world);
     tiers::sign_in(&mut world);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: role.task,
+                    reason: b"role ended".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(130)),
+                    sign_in: world.signed_in.expect("project owner signed in"),
+                    key: [130; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(130)),
-        sign_in: world.signed_in.expect("project owner signed in"),
-        key: [130; 16],
-        ask: people::Ask::Cancel {
-            project: PROJECT,
-            task: role.task,
-            reason: b"role ended".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     goal_landing::finish_run(&mut world, &role, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
     until(&mut world, "owner ended", |world| matches!(task(world, role.task).phase, tasks::Phase::Ended(_)));

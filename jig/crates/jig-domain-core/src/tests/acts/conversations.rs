@@ -34,7 +34,18 @@ fn marking_a_conversation_seen_is_admitted() {
     let subject = Subject::Task { task: CONVERSATION };
     let seen = people::Seen::Conversation { task: CONVERSATION, through: 0 };
     assert_eq!(offers::admit(&core, &limits, PARTY, Act::Seen, &subject, Wall::EPOCH), Admission::Allowed);
-    assert_eq!(ask_now(&mut core, &limits, MARK, people::Ask::MarkSeen { seen }), people::Outcome::MarkedSeen { seen });
+    assert_eq!(
+        ask_now(
+            &mut core,
+            &limits,
+            MARK,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                ops::Op::Seen { seen }
+            )
+        ),
+        people::Outcome::MarkedSeen { seen }
+    );
 }
 
 #[test]
@@ -52,12 +63,14 @@ fn leave_held(core: &mut Core, limits: &Limits) -> people::Outcome {
         core,
         limits,
         LEAVE_HELD,
-        people::Ask::DecideEscalation {
-            project: PROJECT,
-            task: CONVERSATION,
-            revision,
-            decision: people::EscalationDecision::Reject { reason: b"leave held".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops::Op::DecideEscalation {
+                task: CONVERSATION,
+                revision,
+                decision: people::EscalationDecision::Reject { reason: b"leave held".as_slice().into() },
+            },
+        ),
     )
 }
 
@@ -123,12 +136,10 @@ fn cancelling_a_conversation_left_held_is_admitted() {
             &mut core,
             &limits,
             CANCEL,
-            people::Ask::Cancel {
-                project: PROJECT,
-                task: CONVERSATION,
-                reason: b"Finish this chat.".as_slice().into(),
-                grace: None
-            }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                ops::Op::Cancel { task: CONVERSATION, reason: b"Finish this chat.".as_slice().into(), grace: None }
+            )
         ),
         people::Outcome::Cancelled { task: CONVERSATION }
     );
@@ -192,13 +203,13 @@ fn words(
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
         &mut work,
         crate::routing::party::dispatch::Party { request: SAY, person, project: PROJECT, role },
-        List::from_boxed(Box::new([people::Operation::Message { task, words: WORDS.into() }])),
+        List::from_boxed(Box::new([ops::Op::Message { task, kind: ops::MessageKind::Words, words: WORDS.into() }])),
     );
     let event = work.pop().expect("compound returns a decision or a task operation");
     assert!(work.is_empty());
     if let Work::Event(Event::People(people::Event::Decided {
         request: SAY,
-        outcome: people::Outcome::CompoundRefused { at: 0, why },
+        outcome: people::Outcome::Refused(people::Refused { at: Some(0), why: people::Why::Refusal(why) }),
     })) = event
     {
         return Err(why);

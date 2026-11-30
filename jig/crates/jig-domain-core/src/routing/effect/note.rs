@@ -4,6 +4,7 @@
 use crate::{
     CallPart, Core, Event, Key, Limits, Now, Record, Request, RoutedCall, Write,
     engine::store,
+    reads::Answer,
     routing::{
         NoteBrief, NoteRoute, Work,
         flight::Flight,
@@ -239,7 +240,14 @@ pub(crate) fn tag_notes(
             },
             notes::Request::Recalled { owner, entries, more } => match core.take_note(owner) {
                 Some(NoteRoute::Call { to, key, .. }) => {
-                    let part = recalled_part(core, key.task, entries, more);
+                    let part = match recalled(core, key.task, entries, more) {
+                        Some(Answer::Recalled { entries, more }) => CallPart::NoteRecalled { entries, more },
+                        Some(answer) => unreachable!("recall produced a different read answer: {answer:?}"),
+                        None => CallPart::ToolDenied {
+                            answer: authority::Answer::Refuse,
+                            findings: Box::new([authority::Finding::Scope { source: authority::Source::Task }]),
+                        },
+                    };
                     call_decision(core, &mut out, to, key, part);
                 }
                 Some(NoteRoute::Now { task }) => {
@@ -406,16 +414,13 @@ pub(crate) fn wait_for_notes(core: &mut Core, work: &mut Queue<Work>, task: u64,
     false
 }
 
-pub(crate) fn recalled_part(core: &Core, task: u64, entries: List<notes::Entry>, more: bool) -> CallPart {
+fn recalled(core: &Core, task: u64, entries: List<notes::Entry>, more: bool) -> Option<Answer> {
     for entry in &entries {
         if !core.note_readable(task, &entry.scope) {
-            return CallPart::ToolDenied {
-                answer: authority::Answer::Refuse,
-                findings: Box::new([authority::Finding::Scope { source: authority::Source::Task }]),
-            };
+            return None;
         }
     }
-    CallPart::NoteRecalled { entries: entries.into_boxed(), more }
+    Some(Answer::Recalled { entries: entries.into_boxed(), more })
 }
 
 pub(crate) fn edit_note_request(
@@ -446,7 +451,7 @@ pub(crate) fn edit_note_request(
     if let Err(why) = admission {
         routed.work.push(Work::Event(Event::People(people::Event::Decided {
             request,
-            outcome: people::Outcome::Refused(why),
+            outcome: people::Outcome::refused(why),
         })));
     } else {
         let owner = core.begin_note_route(NoteRoute::Person { request });

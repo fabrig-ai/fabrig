@@ -15,9 +15,9 @@ use skein_lib::{Env, Queue, ReplyTo, Token};
 pub(crate) fn visibility_request(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, party: Party, public: bool) {
     let Party { request, project, role, .. } = party;
     let outcome = if !core.open_project(project) {
-        people::Outcome::Refused(people::Refusal::Unknown)
+        people::Outcome::refused(people::Refusal::Unknown)
     } else if role != Some(people::Role::Owner) {
-        people::Outcome::Refused(people::Refusal::Role { held: role })
+        people::Outcome::refused(people::Refusal::Role { held: role })
     } else {
         if public {
             core.visibility.public.insert(project, ()).expect("open project visibility fits the project bound");
@@ -54,7 +54,7 @@ pub(crate) fn rename_request(core: &mut Core, env: &Env<Limits>, routed: &mut Ro
             core.touch_project_parties(project);
             decided(&mut routed.work, request, people::Outcome::Renamed { project });
         }
-        Err(why) => decided(&mut routed.work, request, people::Outcome::Refused(why)),
+        Err(why) => decided(&mut routed.work, request, people::Outcome::refused(why)),
     }
 }
 
@@ -95,7 +95,7 @@ pub(crate) fn make_project_request(
             routed.out.push(Request::ProjectMade { project });
             decided(&mut routed.work, request, people::Outcome::ProjectMade { project });
         }
-        Err(why) => decided(&mut routed.work, request, people::Outcome::Refused(why)),
+        Err(why) => decided(&mut routed.work, request, people::Outcome::refused(why)),
     }
 }
 
@@ -110,7 +110,7 @@ pub(crate) fn make_project_act(
 ) {
     let Party { request, person: maker, .. } = party;
     if core.people.role(maker, people::DEPLOYMENT) != Some(people::Role::Owner) {
-        return decided(work, request, people::Outcome::Refused(people::Refusal::Unknown));
+        return decided(work, request, people::Outcome::refused(people::Refusal::Unknown));
     }
     let mut routed = Routed::new(work);
     make_project_request(core, env, &mut routed, party, name, policy);

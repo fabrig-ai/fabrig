@@ -214,8 +214,12 @@ pub(super) fn forge(world: &mut World) {
     world.forge.grant(REMOTE, 8, f::Permission::Read);
 }
 
-pub(super) fn milestone(world: &World) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat_request(1, b"The workload milestone") else {
+pub(super) fn milestone(world: &World) -> jig_domain_people::PartyIntent {
+    let intent = world.chat_request(1, b"The workload milestone");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         unreachable!()
     };
     let member = &mut batch[0];
@@ -227,12 +231,21 @@ pub(super) fn milestone(world: &World) -> people::Ask {
     member.label = 4;
     member.authority.spend = 500;
     member.budget = people::Budget::Named;
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
-pub(super) fn goal(world: &World, goal: &Goal, milestone: u64) -> people::Ask {
+pub(super) fn goal(world: &World, goal: &Goal, milestone: u64) -> jig_domain_people::PartyIntent {
     let words = format!("{} Implement this workload goal.", scripts::goal_cue(goal));
-    let people::Ask::Create { project, mut batch } = world.chat_request(1, words.as_bytes()) else { unreachable!() };
+    let intent = world.chat_request(1, words.as_bytes());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     let member = &mut batch[0];
     member.executor = people::TaskExecutor::Agent { charter: 1 };
     member.contract = people::Contract::Report { words: 1024 };
@@ -264,7 +277,10 @@ pub(super) fn goal(world: &World, goal: &Goal, milestone: u64) -> people::Ask {
         .iter()
         .map(|name| people::Dependency::Existing(world.workload_names().task(name).expect("earlier milestone goal")))
         .collect();
-    people::Ask::Delegate { project, task: milestone, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Delegate { task: milestone, batch },
+    )
 }
 
 pub(super) fn account(party: Party) -> u32 {

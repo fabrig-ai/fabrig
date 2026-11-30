@@ -196,12 +196,19 @@ fn person_amendment(words: Option<&[u8]>, authority: Option<people::Authority>, 
 }
 
 /// A person's amendment of `task` at its current specification revision.
-fn amend(driver: &Driver, task: u64, amendment: people::Amendment) -> people::Ask {
-    people::Ask::Amend { project: 1, task, revision: live(driver, task).revisions.spec, amendment, release: None }
+fn amend(driver: &Driver, task: u64, amendment: people::Amendment) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Amend {
+            task,
+            revision: live(driver, task).revisions.spec,
+            change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+        },
+    )
 }
 
 /// A tracked goal a person asks for under the deployment's charter.
-fn goal(spec: &[u8], budget: u64, priority: u32) -> people::Ask {
+fn goal(spec: &[u8], budget: u64, priority: u32) -> jig_domain_people::PartyIntent {
     temper_engine_domain_world::walking::goal(
         1,
         spec,
@@ -374,19 +381,25 @@ fn people_roles_driver() -> (Driver, u64, u64, u64, u64, u64) {
     let (owner, owner_session) = sign_in_person(&mut driver, 7, 2001);
     let (maintainer, maintainer_session) = sign_in_person(&mut driver, 8, 2002);
     let (member, member_session) = sign_in_person(&mut driver, 9, 2003);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(2004)),
+                sign_in: owner_session,
+                key: [200; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: owner, role: people::Role::Owner },
+                    people::Holding { person: maintainer, role: people::Role::Maintainer },
+                    people::Holding { person: member, role: people::Role::Member },
+                ]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2004)),
-        sign_in: owner_session,
-        key: [200; 16],
-        ask: people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: owner, role: people::Role::Owner },
-                people::Holding { person: maintainer, role: people::Role::Maintainer },
-                people::Holding { person: member, role: people::Role::Member },
-            ]),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     (driver, owner_session, maintainer, maintainer_session, member, member_session)
@@ -396,42 +409,70 @@ fn people_roles_driver() -> (Driver, u64, u64, u64, u64, u64) {
 fn a_member_starts_a_chat_and_an_observer_is_refused() {
     let (mut driver, owner_session, maintainer, _, member, member_session) = people_roles_driver();
     let (observer, observer_session) = sign_in_person(&mut driver, 11, 2030);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(2031)),
+                sign_in: owner_session,
+                key: [207; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Owner },
+                    people::Holding { person: maintainer, role: people::Role::Maintainer },
+                    people::Holding { person: member, role: people::Role::Member },
+                    people::Holding { person: observer, role: people::Role::Observer },
+                ]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2031)),
-        sign_in: owner_session,
-        key: [207; 16],
-        ask: people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: 1, role: people::Role::Owner },
-                people::Holding { person: maintainer, role: people::Role::Maintainer },
-                people::Holding { person: member, role: people::Role::Member },
-                people::Holding { person: observer, role: people::Role::Observer },
-            ]),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(1, b"hello");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2033)),
+                    sign_in: observer_session,
+                    key: [209; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2033)),
-        sign_in: observer_session,
-        key: [209; 16],
-        ask: driver.chat_ask(1, b"hello"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     // Role refusals carry the role held.
     let refused = people::Refusal::Role { held: Some(people::Role::Observer) };
     assert!(driver.delivered.iter().any(|delivery| matches!(
         delivery,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(found)), .. } if *found == refused
+        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(found) })), .. } if *found == refused
     )));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(1, b"hello");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2032)),
+                    sign_in: member_session,
+                    key: [208; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2032)),
-        sign_in: member_session,
-        key: [208; 16],
-        ask: driver.chat_ask(1, b"hello"),
+        kinds: Box::new([]),
     }));
     for _ in 0..20 {
         driver.advance(true);
@@ -476,6 +517,10 @@ fn ask_question(
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_person_answers_a_question_its_task_has_already_read() {
     use jig_domain_core::{documents, reads};
     // The fixture asks one question; reading it must not duplicate its inbox row.
@@ -521,17 +566,23 @@ fn a_person_answers_a_question_its_task_has_already_read() {
     )));
     // Retrying the person's command must not send a second answer to A.
     for _ in 0..REQUESTS {
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2036)),
+                    sign_in: driver.session(),
+                    key: [210; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: parent.task,
+                    words: b"yes".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(2036)),
-            sign_in: driver.session(),
-            key: [210; 16],
-            ask: people::Ask::AnswerQuestion {
-                project: 1,
-                task: parent.task,
-                question,
-                words: b"yes".as_slice().into(),
-            },
+            kinds: Box::new([]),
         }));
         driver.settle();
     }
@@ -601,12 +652,23 @@ fn a_restart_restores_an_unanswered_question_beside_results() {
         engine::Parts::none(),
     );
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = goal(b"separate result", RESULT_SPEND, 1);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2038)),
+                    sign_in: driver.session(),
+                    key: [211; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2038)),
-        sign_in: driver.session(),
-        key: [211; 16],
-        ask: goal(b"separate result", RESULT_SPEND, 1),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let result = driver.last_assignment();
@@ -648,12 +710,23 @@ fn a_restart_restores_an_unanswered_question_beside_results() {
 fn a_person_amends_their_live_task_and_the_change_reaches_its_run() {
     let (mut driver, assignment) = batch_fixture();
     let amendment = person_amendment(Some(b"revised goal"), None, b"new context");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = amend(&driver, assignment.task, amendment);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2044)),
+                    sign_in: driver.session(),
+                    key: [215; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2044)),
-        sign_in: driver.session(),
-        key: [215; 16],
-        ask: amend(&driver, assignment.task, amendment),
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(replied(&driver, &people::Outcome::Amended { task: assignment.task, released: false }));
@@ -688,21 +761,39 @@ fn a_requester_may_amend_and_cancel_without_role_control_bits() {
     driver.settle();
     let task = assigned(&driver).task;
     let amendment = person_amendment(Some(b"requester edit"), None, b"requester decides");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = amend(&driver, task, amendment);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2046)),
+                    sign_in: driver.session(),
+                    key: [47; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2046)),
-        sign_in: driver.session(),
-        key: [47; 16],
-        ask: amend(&driver, task, amendment),
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(replied(&driver, &people::Outcome::Amended { task, released: false }));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(2047)),
+                sign_in: driver.session(),
+                key: [48; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"requester closes".as_slice().into(), grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2047)),
-        sign_in: driver.session(),
-        key: [48; 16],
-        ask: people::Ask::Cancel { project: 1, task, reason: b"requester closes".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(replied(&driver, &people::Outcome::Cancelled { task }));
@@ -718,12 +809,23 @@ fn wider_amendment() -> (Driver, u64, u64, u64, u64, people::Authority) {
     let (mut driver, _, _, maintainer_session, member, member_session) = people_roles_driver();
     driver.send(hello_with(Token::new(WIDER_WORKER), 2, WIDER_STOP, Box::new([])));
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = goal(b"goal", 50, 1);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(WIDER_GOAL_REQUEST)),
+                    sign_in: member_session,
+                    key: [216; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(WIDER_GOAL_REQUEST)),
-        sign_in: member_session,
-        key: [216; 16],
-        ask: goal(b"goal", 50, 1),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let task = started_goal(&driver);
@@ -741,20 +843,27 @@ fn wider_amendment() -> (Driver, u64, u64, u64, u64, people::Authority) {
 }
 
 fn propose_wider_amendment(driver: &mut Driver, member_session: u64, task: u64, wider: people::Authority) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(PROPOSE_WIDER_REQUEST)),
-        sign_in: member_session,
-        key: [217; 16],
-        ask: people::Ask::Propose {
-            project: 1,
-            reason: b"more scope".as_slice().into(),
-            action: people::Action::Amend {
-                task,
-                revision: live(driver, task).revisions.spec,
-                amendment: Box::new(person_amendment(None, Some(wider), b"more scope")),
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(PROPOSE_WIDER_REQUEST)),
+                sign_in: member_session,
+                key: [217; 16],
             },
-        },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"more scope".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend {
+                    task,
+                    revision: live(driver, task).revisions.spec,
+                    amendment: Box::new(person_amendment(None, Some(wider), b"more scope")),
+                },
+            },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
 }
@@ -765,18 +874,24 @@ fn a_members_wider_amendment_waits_for_a_maintainer_to_accept() {
     propose_wider_amendment(&mut driver, member_session, task, wider);
     let proposal = proposed(&driver);
     assert_eq!(live(&driver, task).authority.budget.spend, 50);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(ACCEPT_WIDER_REQUEST)),
+                sign_in: maintainer_session,
+                key: [218; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(member),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(ACCEPT_WIDER_REQUEST)),
-        sign_in: maintainer_session,
-        key: [218; 16],
-        ask: people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Party(member),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
@@ -792,12 +907,23 @@ fn a_members_goal_past_their_allotment_becomes_a_proposal_a_maintainer_accepts()
     let (mut driver, _, maintainer, maintainer_session, member, member_session) = people_roles_driver();
     hello(&mut driver);
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_test_profile::fixtures::propose_goal(goal(b"ship a goal", 150, 7));
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2010)),
+                    sign_in: member_session,
+                    key: [201; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2010)),
-        sign_in: member_session,
-        key: [201; 16],
-        ask: jig_test_profile::fixtures::propose_goal(goal(b"ship a goal", 150, 7)),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let proposal = proposed(&driver);
@@ -808,18 +934,24 @@ fn a_members_goal_past_their_allotment_becomes_a_proposal_a_maintainer_accepts()
             .values()
             .any(|row| matches!(row, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(_)))))
     );
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(2011)),
+                sign_in: maintainer_session,
+                key: [202; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(member),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2011)),
-        sign_in: maintainer_session,
-        key: [202; 16],
-        ask: people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Party(member),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
@@ -846,28 +978,45 @@ fn two_maintainers_decide_one_proposal_and_the_second_is_told_by_whom_and_how() 
     hello(&mut driver);
     driver.settle();
     let (second, second_session) = sign_in_person(&mut driver, 10, 2020);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(2021)),
+                sign_in: owner_session,
+                key: [203; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Owner },
+                    people::Holding { person: first, role: people::Role::Maintainer },
+                    people::Holding { person: second, role: people::Role::Maintainer },
+                    people::Holding { person: member, role: people::Role::Member },
+                ]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2021)),
-        sign_in: owner_session,
-        key: [203; 16],
-        ask: people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: 1, role: people::Role::Owner },
-                people::Holding { person: first, role: people::Role::Maintainer },
-                people::Holding { person: second, role: people::Role::Maintainer },
-                people::Holding { person: member, role: people::Role::Member },
-            ]),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_test_profile::fixtures::propose_goal(goal(b"race for goal", 150, 3));
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2022)),
+                    sign_in: member_session,
+                    key: [204; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2022)),
-        sign_in: member_session,
-        key: [204; 16],
-        ask: jig_test_profile::fixtures::propose_goal(goal(b"race for goal", 150, 3)),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let proposal = proposed(&driver);
@@ -876,14 +1025,24 @@ fn two_maintainers_decide_one_proposal_and_the_second_is_told_by_whom_and_how() 
         (2023, first_session, 205, people::ProposalDecision::Accept),
         (2024, second_session, 206, people::ProposalDecision::Reject { reason: b"too late".as_slice().into() }),
     ] {
-        let ask = people::Ask::DecideProposal { project: 1, proposer, proposal, decision, running: None };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal { proposer, proposal, decision, running: None },
+        );
         let to = ReplyTo::new(Token::new(reply));
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party { reply: to, sign_in: session, key: [key; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: to,
-            sign_in: session,
-            key: [key; 16],
-            ask,
+            kinds: Box::new([]),
         }));
         driver.settle();
     }
@@ -903,12 +1062,23 @@ fn durable_start_turn_and_answer_callbacks_survive_full_journal_pressure() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(1, QUESTION);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(201)),
+                    sign_in: driver.session(),
+                    key: [8; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(201)),
-        sign_in: driver.session(),
-        key: [8; 16],
-        ask: driver.chat_ask(1, QUESTION),
+        kinds: Box::new([]),
     }));
     driver.pressure();
     assert!(!driver.delivered.iter().any(|delivery| matches!(delivery, Delivery::Assigned { .. })));
@@ -975,17 +1145,48 @@ fn a_person_task_addressed_to_a_role_taken_by_one_handed_back_answered_by_anothe
     delegate.contract = tasks::Contract::Verdict { choices: Box::new([choice(1), choice(2)]) };
     let task = call_batch(&mut driver, &root, 971, Box::new([delegate]))[0];
     for (reply, session, key, ask) in [
-        (974, first, 74, people::Ask::TakePerson { project: 1, task }),
-        (975, first, 75, people::Ask::HandBackPerson { project: 1, task }),
-        (976, second, 76, people::Ask::TakePerson { project: 1, task }),
+        (
+            974,
+            first,
+            74,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::TakePerson { task },
+            ),
+        ),
+        (
+            975,
+            first,
+            75,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::HandBackPerson { task },
+            ),
+        ),
+        (
+            976,
+            second,
+            76,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::TakePerson { task },
+            ),
+        ),
     ] {
         let to = ReplyTo::new(Token::new(reply));
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party { reply: to, sign_in: session, key: [key; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: to,
-            sign_in: session,
-            key: [key; 16],
-            ask,
+            kinds: Box::new([]),
         }));
         driver.settle();
         let taken = if reply == 975 { None } else { Some(if session == first { 1 } else { 2 }) };
@@ -994,12 +1195,19 @@ fn a_person_task_addressed_to_a_role_taken_by_one_handed_back_answered_by_anothe
     assert!(replied(&driver, &people::Outcome::PersonTaken { task }));
     let result = people::PersonResult::Verdict { code: 2, words: b"second".as_slice().into() };
     let revision = live(&driver, task).revisions.person;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(977)),
+                sign_in: second,
+                key: [77; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson { task, revision, result },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(977)),
-        sign_in: second,
-        key: [77; 16],
-        ask: people::Ask::AnswerPerson { project: 1, task, revision, result },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(replied(&driver, &people::Outcome::PersonAnswered { task }), "{:?}", driver.delivered);
@@ -1098,12 +1306,22 @@ fn zero_spend_placement_rechecks_do_not_fail_the_two_working_attempts() {
 fn a_person_stops_a_run_and_releases_it() {
     let (mut driver, assignment) = running_fixture();
     let session = driver.session();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(980)),
+                sign_in: session,
+                key: [80; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop {
+                task: assignment.task,
+                reason: Box::from(b"Parking the task".as_slice()),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(980)),
-        sign_in: session,
-        key: [80; 16],
-        ask: people::Ask::Stop { project: 1, task: assignment.task, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     for _ in 0..40 {
         driver.advance(true);
@@ -1119,12 +1337,19 @@ fn a_person_stops_a_run_and_releases_it() {
     driver.settle();
     let revision = live(&driver, assignment.task).revisions.hold;
     assert_eq!(revision, stopped_revision, "draining the run preserves the Stop's revision");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(981)),
+                sign_in: session,
+                key: [81; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: assignment.task, revision, again: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(981)),
-        sign_in: session,
-        key: [81; 16],
-        ask: people::Ask::Release { project: 1, task: assignment.task, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..40 {
         driver.advance(true);
@@ -1142,14 +1367,29 @@ fn chat(driver: &mut Driver, key: u8) {
 
 fn chat_ending(driver: &mut Driver, key: u8, ended_by: people::EndedBy) {
     let mut ask = driver.chat_ask(1, QUESTION);
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
     batch[0].flags.ended_by = ended_by;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(401)),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(401)),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }
 
@@ -1912,22 +2152,30 @@ fn a_document_call_writes_the_chats_document() {
             tool_call(&mut driver, &assignment, 3201, document_tool(first, b"# Title\n## One\nOld\n"));
         }
         if correction == Some(true) {
-            driver.send(engine::Event::Party(engine::PartyInput::Ask {
+            driver.send(engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(3202)),
+                        sign_in: driver.session(),
+                        key: [32; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::EditNote {
+                        name,
+                        change: Box::new(people::NoteChange::Correct {
+                            description: b"Corrected".as_slice().into(),
+                            body: b"# Corrected\n## One\nPerson\n".as_slice().into(),
+                            references: Box::new([]),
+                            recalled: 1,
+                        }),
+                        place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Goal {
+                            goal: assignment.task,
+                        })),
+                    },
+                )),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(3202)),
-                sign_in: driver.session(),
-                key: [32; 16],
-                ask: people::Ask::EditNote {
-                    project: 1,
-                    name,
-                    scope: Box::new(people::NoteScope::Goal { goal: assignment.task }),
-                    change: Box::new(people::NoteChange::Correct {
-                        description: b"Corrected".as_slice().into(),
-                        body: b"# Corrected\n## One\nPerson\n".as_slice().into(),
-                        references: Box::new([]),
-                        recalled: 1,
-                    }),
-                },
+                kinds: Box::new([]),
             }));
             driver.settle();
         }
@@ -2092,17 +2340,23 @@ fn a_note_written_corrected_by_a_person_and_recalled_is_durable() {
         references: Box::new([]),
         recalled: 1,
     };
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(3102)),
+                sign_in: driver.session(),
+                key: [31; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::EditNote {
+                name,
+                change: Box::new(change),
+                place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Project)),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(3102)),
-        sign_in: driver.session(),
-        key: [31; 16],
-        ask: people::Ask::EditNote {
-            project: 1,
-            name,
-            scope: Box::new(people::NoteScope::Project),
-            change: Box::new(change),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(replied(&driver, &people::Outcome::NoteEdited { name }));
@@ -2139,20 +2393,26 @@ fn a_person_deletes_a_note_only_in_its_authorized_scope_and_after_commit() {
     let name = written_note_name(&driver, 3110);
     let moved = people::Refusal::Moved { now: people::Moved::Note { revision: 1 } };
     for (request, scope, expected) in [
-        (3111, people::NoteScope::Deployment, people::Outcome::Refused(moved)),
+        (3111, people::NoteScope::Deployment, people::Outcome::refused(moved)),
         (3112, people::NoteScope::Project, people::Outcome::NoteEdited { name }),
     ] {
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(request)),
+                    sign_in: driver.session(),
+                    key: [u8::try_from(request - 3000).expect("small request"); 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::EditNote {
+                    name,
+                    change: Box::new(people::NoteChange::Delete { recalled: 1 }),
+                    place: Box::new(jig_domain_contract::ops::NotePlace::People(scope)),
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(request)),
-            sign_in: driver.session(),
-            key: [u8::try_from(request - 3000).expect("small request"); 16],
-            ask: people::Ask::EditNote {
-                project: 1,
-                name,
-                scope: Box::new(scope),
-                change: Box::new(people::NoteChange::Delete { recalled: 1 }),
-            },
+            kinds: Box::new([]),
         }));
         for _ in 0..10 {
             driver.advance(false);
@@ -2299,7 +2559,7 @@ fn a_proposal_reaches_its_covering_task_and_is_accepted() {
     let since = driver.env.wall;
     assert!(matches!(&live(&driver, child).proposal, Some(p)
         if p.state == tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(parent.task), since }));
-    let decide = engine::Tool::Decide { proposer: child, proposal, decision: engine::ProposalChoice::Accept };
+    let decide = engine::Tool::Decide { proposer: child, proposal, decision: engine::ProposalDecision::Accept };
     tool_call(&mut driver, &parent, 63, decide);
     let accepted = engine::CallAnswer::ProposalDecided { proposal, outcome: tasks::ProposalOutcome::Accepted };
     assert_eq!(driver.answered(63), Some(&accepted));
@@ -2347,7 +2607,7 @@ fn an_amend_proposal_without_authority_keeps_the_targets_whole_authority() {
         &mut driver,
         &root,
         908,
-        engine::Tool::Decide { proposer, proposal, decision: engine::ProposalChoice::Accept },
+        engine::Tool::Decide { proposer, proposal, decision: engine::ProposalDecision::Accept },
     );
     assert_eq!(
         driver.answered(908),
@@ -2370,18 +2630,24 @@ fn a_chats_goal_accepted_as_its_persons_outlives_the_chat() {
     let proposal = proposal_of(&driver, 65);
     let person = signed_in(&driver, 101).0;
     assert!(proposal_waits_at(&driver, child, tasks::ProposalHolder::Person(person)));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(406)),
+                sign_in: driver.session(),
+                key: [66; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(child),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(406)),
-        sign_in: driver.session(),
-        key: [66; 16],
-        ask: people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(child),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(
@@ -2455,18 +2721,24 @@ fn a_proposal_routed_past_a_procedure_to_a_person_is_accepted() {
     let proposal = proposal_of(&driver, 602);
     let person = signed_in(&driver, 101).0;
     assert!(proposal_waits_at(&driver, child, tasks::ProposalHolder::Person(person)));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(603)),
+                sign_in: driver.session(),
+                key: [67; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(child),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(603)),
-        sign_in: driver.session(),
-        key: [67; 16],
-        ask: people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(child),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(
@@ -2633,7 +2905,7 @@ fn a_proposal_rejected_tells_the_proposer_why() {
     tool_call(&mut driver, &child_run, 72, propose(b"more", 10, b"need more", false));
     let proposal = proposal_of(&driver, 72);
     let reason = b"different plan".as_slice().into();
-    let decision = engine::ProposalChoice::Reject { reason };
+    let decision = engine::ProposalDecision::Reject { reason };
     tool_call(&mut driver, &parent, 73, engine::Tool::Decide { proposer: child, proposal, decision });
     let row = live(&driver, child);
     assert!(row.proposal.is_none());
@@ -3677,17 +3949,23 @@ fn failed_named_escalation_history_read_closes_once_and_same_key_retries() {
     let session = driver.store.header().sign_ins;
     driver.delivered.clear();
     driver.fail_archive_once = true;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(900)),
+                sign_in: session,
+                key: [9; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(archive.project),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: archive.task,
+                revision: archive.revision,
+                decision: people::EscalationDecision::Release,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(900)),
-        sign_in: session,
-        key: [9; 16],
-        ask: people::Ask::DecideEscalation {
-            project: archive.project,
-            task: archive.task,
-            revision: archive.revision,
-            decision: people::EscalationDecision::Release,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(!driver.stopped);
@@ -3700,17 +3978,23 @@ fn failed_named_escalation_history_read_closes_once_and_same_key_retries() {
         Delivery::WebReply { reply: people::Reply::Again(people::Again::Busy), .. }
     ));
     driver.delivered.clear();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(901)),
+                sign_in: session,
+                key: [9; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(archive.project),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: archive.task,
+                revision: archive.revision,
+                decision: people::EscalationDecision::Release,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(901)),
-        sign_in: session,
-        key: [9; 16],
-        ask: people::Ask::DecideEscalation {
-            project: archive.project,
-            task: archive.task,
-            revision: archive.revision,
-            decision: people::EscalationDecision::Release,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert_eq!(driver.delivered.len(), 1);
@@ -3774,17 +4058,19 @@ fn release_rejudges_a_still_expired_deadline_and_escalates_the_new_hold() {
     driver.settle();
     driver.env.wall = Wall::from_nanos(1);
     driver.delivered.clear();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(990)), sign_in, key: [90; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: task_number,
+                revision: 1,
+                decision: people::EscalationDecision::Release,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(990)),
-        sign_in,
-        key: [90; 16],
-        ask: people::Ask::DecideEscalation {
-            project: 1,
-            task: task_number,
-            revision: 1,
-            decision: people::EscalationDecision::Release,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(
@@ -3888,6 +4174,10 @@ fn a_rejected_hold_stays_rejected_across_a_restart() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn coalesced_history_waiters_survive_simultaneous_io_completion_under_full_journal() {
     use temper_engine_domain_world::{escalation, escalation_referee::Story};
     let mut world = escalation::World::new(escalation::Settings::calm(9204, Story::Release));
@@ -3918,17 +4208,23 @@ fn coalesced_history_waiters_survive_simultaneous_io_completion_under_full_journ
     driver.settle();
     for key in 9_u8..11 {
         for waiter in 0_u64..8 {
-            driver.send(engine::Event::Party(engine::PartyInput::Ask {
+            driver.send(engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(950 + u64::from(key - 9) * 8 + waiter)),
+                        sign_in: session,
+                        key: [key; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Project(archive.project),
+                    jig_domain_contract::ops::Op::DecideEscalation {
+                        task: archive.task,
+                        revision: archive.revision,
+                        decision: people::EscalationDecision::Release,
+                    },
+                )),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(950 + u64::from(key - 9) * 8 + waiter)),
-                sign_in: session,
-                key: [key; 16],
-                ask: people::Ask::DecideEscalation {
-                    project: archive.project,
-                    task: archive.task,
-                    revision: archive.revision,
-                    decision: people::EscalationDecision::Release,
-                },
+                kinds: Box::new([]),
             }));
         }
     }
@@ -3989,6 +4285,10 @@ fn coalesced_history_waiters_survive_simultaneous_io_completion_under_full_journ
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn restored_unreported_claim_spends_no_try_without_committed_work() {
     for kept_turn in [false, true] {
         let mut original = Driver::new(Store::new());
@@ -3996,12 +4296,23 @@ fn restored_unreported_claim_spends_no_try_without_committed_work() {
         original.settle();
         original.sign_in();
         original.settle();
-        original.send(engine::Event::Party(engine::PartyInput::Ask {
+        original.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = original.chat_ask(1, QUESTION);
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(501)),
+                        sign_in: original.session(),
+                        key: [18; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(501)),
-            sign_in: original.session(),
-            key: [18; 16],
-            ask: original.chat_ask(1, QUESTION),
+            kinds: Box::new([]),
         }));
         original.settle();
         let assignment = original
@@ -4100,6 +4411,10 @@ fn administration_config(seed: u64) -> engine::Config {
 // A chat's authority is its role's at the time it starts: a later chat takes
 // the changed role's tools, an earlier one keeps its grant.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_policy_change_applies_to_later_decisions_only() {
     let mut driver =
         Driver::configured(Store::new(), [administration_config(9401), administration_config(9401)], &limits());
@@ -4108,16 +4423,36 @@ fn a_policy_change_applies_to_later_decisions_only() {
     driver.settle();
     let session = driver.session();
     let start = |driver: &Driver, key: u8, reply: u64, words: &[u8]| {
-        let people::Ask::Create { project, mut batch } = driver.chat_ask(1, words) else { unreachable!() };
+        let intent = driver.chat_ask(1, words);
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
+            unreachable!()
+        };
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = 25;
-        let ask = people::Ask::Create { project, batch };
-        engine::Event::Party(engine::PartyInput::Ask {
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        );
+        engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(reply)),
+                        sign_in: session,
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(reply)),
-            sign_in: session,
-            key: [key; 16],
-            ask,
+            kinds: Box::new([]),
         })
     };
     driver.send(start(&driver, 41, 9402, b"first"));
@@ -4141,12 +4476,19 @@ fn a_policy_change_applies_to_later_decisions_only() {
         requests: 1 | 4 | 256,
         decides: authority::Proposals::ALL.0,
     };
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(9403)),
+                sign_in: session,
+                key: [42; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy { change: people::PolicyChange::Role(role) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9403)),
-        sign_in: session,
-        key: [42; 16],
-        ask: people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::Role(role) },
+        kinds: Box::new([]),
     }));
     for _ in 0..30 {
         driver.advance(true);
@@ -4191,15 +4533,21 @@ fn a_policy_change_beyond_the_deployments_rules_is_refused() {
     driver.settle();
     let policy = Key::Core(jig_domain_core::Key::People(people::Key::Policy(1)));
     let before = driver.store.rows.get(&policy).cloned();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(9412)),
+                sign_in: driver.session(),
+                key: [44; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 1001 },
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9412)),
-        sign_in: driver.session(),
-        key: [44; 16],
-        ask: people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::ProjectSpend { period_spend: 1001 },
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     // The deployment's rules name the period-spend ceiling (jig's domain/authority.md, 6).
@@ -4212,7 +4560,7 @@ fn a_policy_change_beyond_the_deployments_rules_is_refused() {
         },
         proposable: None,
     };
-    assert!(replied(&driver, &people::Outcome::Refused(refused)));
+    assert!(replied(&driver, &people::Outcome::refused(refused)));
     assert!(before.is_some());
     assert_eq!(driver.store.rows.get(&policy), before.as_ref());
 }
@@ -4237,12 +4585,21 @@ fn a_project_spend_cut_survives_restart_and_funds_the_next_chat() {
     resized.numbers.budget = 800.max(used);
     assert_eq!(before.numbers.budget, 1000);
     let expected = Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(resized)));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(9414)),
+                sign_in: session,
+                key: [45; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 800 },
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9414)),
-        sign_in: session,
-        key: [45; 16],
-        ask: people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 800 } },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(matches!(driver.store.rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Policy(1)))),
@@ -4253,12 +4610,23 @@ fn a_project_spend_cut_survives_restart_and_funds_the_next_chat() {
         Driver::configured(driver.take_store(), [administration_config(9413), administration_config(9413)], &limits());
     restarted.settle();
     assert_eq!(restarted.store.rows.get(&period), Some(&expected), "restart keeps the resized ledger");
-    restarted.send(engine::Event::Party(engine::PartyInput::Ask {
+    restarted.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = restarted.chat_ask(1, b"later");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(9415)),
+                    sign_in: session,
+                    key: [46; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9415)),
-        sign_in: session,
-        key: [46; 16],
-        ask: restarted.chat_ask(1, b"later"),
+        kinds: Box::new([]),
     }));
     // The made chat waits for a worker, leaving the fleet's deadline armed.
     restarted.pump();
@@ -4278,34 +4646,66 @@ fn an_owner_changes_a_pool_once_with_a_key() {
     driver.settle();
     let session = driver.session();
     let person = signed_in(&driver, 101).0;
-    let ask = people::Ask::SetPool { project: 1, person, budget: 300 };
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetPool { person, budget: 300 },
+    );
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask.clone();
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(9412)),
+                    sign_in: session,
+                    key: [44; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9412)),
-        sign_in: session,
-        key: [44; 16],
-        ask: ask.clone(),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let pool = tasks::Funder::Pool { project: 1, person, period: 1 };
     assert!(matches!(driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ledger(pool)))),
         Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(row)))) if row.numbers.budget == 300));
     let before = driver.transactions.len();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(9413)),
+                    sign_in: session,
+                    key: [44; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9413)),
-        sign_in: session,
-        key: [44; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert_eq!(driver.transactions.len(), before, "saved answer does not carve again");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(9414)),
+                sign_in: session,
+                key: [45; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person, budget: 250 },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9414)),
-        sign_in: session,
-        key: [45; 16],
-        ask: people::Ask::SetPool { project: 1, person, budget: 250 },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let period = tasks::Funder::Period { project: 1, period: 1 };
@@ -4328,14 +4728,27 @@ fn held_cohort() -> (Driver, [u64; 2], [u64; 2], Vec<tasks::TaskRecord>) {
     driver.settle();
     // The held chat took its person's whole pool, so a second chat of theirs
     // is held at its start and waits at them too.
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(1, QUESTION) else { unreachable!() };
+    let intent = driver.chat_ask(1, QUESTION);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     batch[0].budget = people::Budget::Named;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(1200)),
+                sign_in: sessions[0],
+                key: [120; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(1200)),
-        sign_in: sessions[0],
-        key: [120; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let original: Vec<_> = driver
@@ -4369,24 +4782,35 @@ fn held_cohort() -> (Driver, [u64; 2], [u64; 2], Vec<tasks::TaskRecord>) {
 fn multiple_waiting_recipients_preflight_together_and_a_full_journal_hands_the_ask_back() {
     let (mut driver, sessions, persons, original) = held_cohort();
     let owner = [people::Holding { person: persons[1], role: people::Role::Owner }];
-    let ask = people::Ask::SetRoles { project: 1, holdings: Box::new(owner) };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetRoles { holdings: Box::new(owner) },
+    );
     driver.fill_to_watermark();
     let (returned, transactions) = (driver.returned, driver.transactions.len());
     let event_at = driver.events.len();
     let to = ReplyTo::new(Token::new(1201));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask.clone();
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: to, sign_in: sessions[1], key: [121; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: to,
-        sign_in: sessions[1],
-        key: [121; 16],
-        ask: ask.clone(),
+        kinds: Box::new([]),
     }));
     assert_eq!(driver.returned, returned + 1);
     assert!(
-        matches!(driver.events.get(event_at), Some(engine::Event::Party(engine::PartyInput::Ask {
-        models, reply_to, sign_in, key, ask: found,
-    })) if models.is_empty() && *reply_to == ReplyTo::new(Token::new(1201)) && *sign_in == sessions[1]
-        && *key == [121; 16] && *found == ask),
+        matches!(driver.events.get(event_at), Some(engine::Event::Party(engine::PartyInput::Act { act, carrying: None, models, kinds }))
+            if models.is_empty() && kinds.is_empty()
+                && matches!(&act.by, jig_domain_contract::ops::Actor::Party { reply, sign_in, key }
+                    if *reply == ReplyTo::new(Token::new(1201)) && *sign_in == sessions[1] && *key == [121; 16])
+                && act.scope == ask.scope && act.ops == ask.ops && act.compound == ask.compound),
         "the original roster ask is handed back"
     );
     let answer_key = people::Key::Answer(people::RequestKey { person: persons[1], key: [121; 16] });
@@ -4699,7 +5123,7 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
         &mut driver,
         &middle_run,
         603,
-        engine::Tool::DecideEscalation { task: leaf, revision, decision: engine::EscalationChoice::Pass },
+        engine::Tool::DecideEscalation { task: leaf, revision, decision: engine::EscalationDecision::Pass },
     );
     assert!(matches!(
         driver.answered(603),
@@ -4727,7 +5151,7 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
         engine::Tool::DecideEscalation {
             task: leaf,
             revision: second_revision,
-            decision: engine::EscalationChoice::Pass,
+            decision: engine::EscalationDecision::Pass,
         },
     );
     let held =
@@ -4739,17 +5163,23 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
         },
         other => panic!("held delegate row: {other:?}"),
     };
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(605)),
+                sign_in: driver.session(),
+                key: [65; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: leaf,
+                revision: person_revision,
+                decision: people::EscalationDecision::Release,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(605)),
-        sign_in: driver.session(),
-        key: [65; 16],
-        ask: people::Ask::DecideEscalation {
-            project: 1,
-            task: leaf,
-            revision: person_revision,
-            decision: people::EscalationDecision::Release,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(|item| matches!(item,
@@ -4791,12 +5221,19 @@ fn a_moved_task_is_funded_anew_by_its_new_requester() {
     driver.send(protocol::turn(Token::new(7), child, child_run.attempt, 1, 5, None, b"worked"));
     driver.settle();
     let person = signed_in(&driver, 101).0;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(622)),
+                sign_in: driver.session(),
+                key: [62; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Move { task: child, reason: b"keep the goal".as_slice().into() },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(622)),
-        sign_in: driver.session(),
-        key: [62; 16],
-        ask: people::Ask::Move { project: 1, task: child, reason: b"keep the goal".as_slice().into() },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(|item| matches!(item,
@@ -4850,12 +5287,19 @@ fn a_move_the_new_funder_cannot_cover_is_refused_whole() {
     let before_child = driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(child)))).cloned();
     let pool = tasks::Funder::Pool { project: 1, person: signed_in(&driver, 101).0, period: 1 };
     let before_pool = driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ledger(pool)))).cloned();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(631)),
+                sign_in: driver.session(),
+                key: [63; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Move { task: child, reason: b"out of room".as_slice().into() },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(631)),
-        sign_in: driver.session(),
-        key: [63; 16],
-        ask: people::Ask::Move { project: 1, task: child, reason: b"out of room".as_slice().into() },
+        kinds: Box::new([]),
     }));
     driver.settle();
     // Authority refusals carry what is lacking: the child's budget against
@@ -4864,7 +5308,7 @@ fn a_move_the_new_funder_cannot_cover_is_refused_whole() {
     assert!(
         replied(
             &driver,
-            &people::Outcome::Refused(people::Refusal::Authority {
+            &people::Outcome::refused(people::Refusal::Authority {
                 lacking,
                 proposable: Some(people::Accepter::Role(0))
             })
@@ -4893,12 +5337,19 @@ fn a_move_carves_the_new_persons_pool_in_the_same_commit() {
     let (person, session) = sign_in_person(&mut driver, 8, 641);
     let pool = tasks::Funder::Pool { project: 1, person, period: 1 };
     assert!(!driver.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ledger(pool)))));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(642)),
+                sign_in: session,
+                key: [64; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Move { task: child, reason: b"adopt goal".as_slice().into() },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(642)),
-        sign_in: session,
-        key: [64; 16],
-        ask: people::Ask::Move { project: 1, task: child, reason: b"adopt goal".as_slice().into() },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(|item| matches!(item,
@@ -4948,12 +5399,19 @@ fn moving_a_held_delegate_rechecks_its_escalation_recipient() {
         matches!(before, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) if matches!(row.escalation,
         tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(parent), .. } if parent == root.task))
     );
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(651)),
+                sign_in: driver.session(),
+                key: [65; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Move { task: child, reason: b"adopt held work".as_slice().into() },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(651)),
-        sign_in: driver.session(),
-        key: [65; 16],
-        ask: people::Ask::Move { project: 1, task: child, reason: b"adopt held work".as_slice().into() },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let person = signed_in(&driver, 101).0;
@@ -4990,12 +5448,19 @@ fn moving_a_proposer_rechecks_its_decision_holder() {
         Some(proposal) if matches!(proposal.state,
             tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(holder), .. } if holder == root.task)))
     );
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(662)),
+                sign_in: driver.session(),
+                key: [66; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Move { task: child, reason: b"adopt proposal".as_slice().into() },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(662)),
-        sign_in: driver.session(),
-        key: [66; 16],
-        ask: people::Ask::Move { project: 1, task: child, reason: b"adopt proposal".as_slice().into() },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let person = signed_in(&driver, 101).0;
@@ -5498,12 +5963,23 @@ fn a_chat_made_from_the_chat_template_is_a_conversation_task() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(1, b"hello");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(TEMPLATE_CHAT_REPLY),
+                    sign_in: driver.session(),
+                    key: TEMPLATE_CHAT_KEY,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(TEMPLATE_CHAT_REPLY),
-        sign_in: driver.session(),
-        key: TEMPLATE_CHAT_KEY,
-        ask: driver.chat_ask(1, b"hello"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let task = driver.task(1).expect("the chat's task");
@@ -5548,12 +6024,23 @@ fn link_notice_routes_its_source_and_generation_through_the_fleet() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(1, b"next chat");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [72; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [72; 16],
-        ask: driver.chat_ask(1, b"next chat"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let assignment = driver.last_assignment();

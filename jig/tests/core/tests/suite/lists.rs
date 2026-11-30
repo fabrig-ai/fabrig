@@ -73,15 +73,21 @@ fn host(world: &mut World) {
     })));
 }
 fn add_key(world: &mut World, signed: u64) {
-    world.send(root::Event::Core(core::Event::Key {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [20; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [7; 32] },
-        }),
-        carried: core::Carried { number: 1_u64 << 63, digest: [7; 32] },
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(SEED)),
+                sign_in: signed,
+                key: [20; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [7; 32] },
+            },
+        )),
+        carrying: Some(core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [7; 32] })),
+        models: Box::new([]),
     }));
 }
 fn again(world: &mut World) {
@@ -112,7 +118,15 @@ fn make(world: &mut World, signed: u64, key: u8, model: Option<u8>) -> u64 {
         main: people::ModelEffort { model, effort: None, speed: None },
         subagents: Box::new([]),
     });
-    let reply = ask(world, signed, key, people::Ask::Create { project: 1, batch: Box::new([member]) });
+    let reply = ask(
+        world,
+        signed,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::Created { first, .. }) = reply else { panic!("{reply:?}") };
     first
 }
@@ -412,10 +426,13 @@ fn an_answer_for_a_removed_account_changes_nothing() {
         &mut world,
         signed,
         71,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::Remove { account: ACCOUNT },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::Remove { account: ACCOUNT },
+            },
+        ),
     );
     let before = world.store.rows.clone();
     world.answer_list(listed(&[b"new-model"]));

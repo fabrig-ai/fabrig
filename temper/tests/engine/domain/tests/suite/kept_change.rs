@@ -97,12 +97,23 @@ fn story(dependency_count: usize) -> Story {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(1, b"coordinate live work");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [31; 16],
-        ask: driver.chat_ask(1, b"coordinate live work"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let parent = driver.last_assignment();

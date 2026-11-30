@@ -12,7 +12,7 @@ use crate::{
     StepRefusal, ToolKind,
     routing::{
         BatchKind, DelegateCreation, ProcedureCreation,
-        run::calls::{admit_named_call, call_decision, named_propose, proposal_refused},
+        run::calls::{call_decision, named_propose, proposal_refused},
     },
 };
 use alloc::boxed::Box;
@@ -38,7 +38,7 @@ pub(crate) fn delegate_refused(
 }
 
 /// The connector translates the batch; the engine loads ended task records for its inputs.
-pub(crate) fn delegate(
+pub(super) fn delegate(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
@@ -47,22 +47,6 @@ pub(crate) fn delegate(
     batch: Box<[Delegate]>,
 ) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    let to = if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
-        // A connector that loaded words for this batch passes the same place to the engine.
-        if !core.current_proof(key.task, key.attempt) {
-            core.release_pending_call(key);
-            return out;
-        }
-        core.handoff_call(key, CallHolder::Application, CallHolder::Routed);
-        to
-    } else {
-        let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
-        to
-    };
-    if let Some(part) = core.authorize_tool(key, ToolKind::Delegate) {
-        call_decision(core, &mut out, to, key, part);
-        return out;
-    }
     let checked = match core.delegate_preflight(&env.limits, key, &batch, env.wall) {
         Ok(checked) => checked,
         Err(part) => {

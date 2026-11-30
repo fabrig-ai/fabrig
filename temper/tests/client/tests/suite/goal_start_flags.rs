@@ -25,7 +25,11 @@ fn shown(front: &mut Joint, root: &mut Root, number: u32, goal: u64) -> String {
 }
 
 fn gathering(front: &mut Joint) -> u64 {
-    let people::Ask::Create { batch, .. } = front.engine.chat_ask(1, b"offered authority") else { panic!("create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        front.engine.chat_ask(1, b"offered authority").ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     let mut authority = batch[0].authority.clone();
     authority.spend = 100;
     authority.deadline = None;
@@ -60,7 +64,16 @@ fn gathering(front: &mut Joint) -> u64 {
         },
         llm: None,
     };
-    let outcome = accounts::party_ask(front, 91, people::Ask::Create { project: 1, batch: Box::new([gathering]) });
+    let outcome = accounts::party_ask(
+        front,
+        91,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([gathering])),
+            },
+        ),
+    );
     let people::Outcome::Created { first, .. } = outcome else { panic!("gathering refused: {outcome:?}") };
     first
 }

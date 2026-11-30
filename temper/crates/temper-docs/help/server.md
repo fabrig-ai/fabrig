@@ -31,7 +31,7 @@ tar -xzf examples.tar.gz --strip-components=3
 ```
 
 Binaries: suffixless gzip; keep checksum layout. For `owned.json`, strip
-`temper/docs/examples/`.
+`temper/crates/temper-service-core/`.
 
 ## 1. Write the engine's configuration
 

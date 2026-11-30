@@ -179,7 +179,7 @@ fn closed_triage_gap_retriages_with_the_kept_build_and_earlier_gap() {
     run.processes.finish(2, Agent::None);
     run.tick();
     run.git.commit(5, &[4], "kept later tip");
-    run.git.file_at(5, "temper/docs/help/reference/ctl-runner.md", b"# Runner");
+    run.git.file_at(5, "temper/crates/temper-docs/help/reference/ctl-runner.md", b"# Runner");
     world.build(5);
     run.tick();
     let ledger = world.ledger();

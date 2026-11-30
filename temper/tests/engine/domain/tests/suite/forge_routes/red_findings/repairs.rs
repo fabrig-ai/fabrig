@@ -130,7 +130,11 @@ fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, e
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Triage the project's findings") else {
+    let intent = world.chat(1, b"Triage the project's findings");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("triager")
     };
     if !closer_kind {
@@ -149,7 +153,14 @@ fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, e
     // Leave depth for the repair goal, its closer and the closer's landing change.
     batch[0].authority.delegation.depth = 4;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    let triager = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let triager = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     tiers::baseline(&mut world);
     save(&mut world, 15, &s::Value::ProjectTriager(s::ProjectTriager { owner: s::AreaOwner::Charter(1) }), 30);
     (world, triager)
@@ -157,17 +168,31 @@ fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, e
 fn save(world: &mut World, kind: u32, value: &s::Value, key: u8) {
     let items = Box::new([kinds::item(kind, 1, 1, value)]);
     let against = kinds::revision(&world.store.rows);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("repair story fixture"),
-        key: [key; 16],
-        digest: [key; 32],
-        kinds: kinds::decoded(items.as_ref()),
-        change: Box::new(jig_domain_core::settings::Change {
+    world.send(engine::Event::Party({
+        let kinds = kinds::decoded(items.as_ref());
+        let change = Box::new(jig_domain_core::settings::Change {
             against,
             items,
             running: jig_domain_core::settings::Running::Stays,
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("repair story fixture"),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1, "kind {kind}: {:?}", world.web_replies.last());

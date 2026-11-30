@@ -19,9 +19,13 @@ pub struct IncomingCall {
 }
 
 #[derive(Hash, Debug)]
-#[expect(clippy::large_enum_variant, reason = "the worker input boxes the entire call")]
 pub enum CallInput {
     Tool(Call),
+    /// An engine operation or read, with the settings renderer's offset beside it.
+    Jig {
+        decoded: jig_domain_core::engine::host::Decoded,
+        from: u32,
+    },
     Answered(SettledAnswer),
 }
 

@@ -34,18 +34,29 @@ impl Joint {
         self.answer_runs = false;
         self.engine.sign_in();
         self.engine.settle();
-        let people::Ask::Create { project, mut batch } = self.engine.chat_ask(1, b"Make a small fix") else {
+        let intent = self.engine.chat_ask(1, b"Make a small fix");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
             panic!("goal template")
         };
         batch[0].tracked = Some(0);
         batch[0].flags.conversation = false;
         batch[0].authority.tools = 1 | 2 | 4 | 512;
-        self.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+        self.engine.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2301)),
+                    sign_in: self.engine.session(),
+                    key: [83; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(2301)),
-            sign_in: self.engine.session(),
-            key: [83; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         self.drain();
         let task = self.assignments.last().expect("goal assigned").task;

@@ -135,16 +135,20 @@ pub(crate) fn request(world: &mut World, task: u64, authority: &c::Authority, ke
     ask(
         world,
         key,
-        people::Ask::Amend {
-            project: 1,
-            task,
-            revision,
-            release: None,
-            amendment: people::Amendment {
-                authority: Some(person(authority)),
-                ..jig_test_profile::fixtures::person_unchanged(b"funded amendment")
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        authority: Some(person(authority)),
+                        ..jig_test_profile::fixtures::person_unchanged(b"funded amendment")
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
 }
 
@@ -239,8 +243,9 @@ fn compare(world: &mut World, task: u64, doc: &c::Task, draft: &c::Authority, ke
     let Some(people::Reply::Outcome(outcome)) = world.people_answers.last() else { panic!("direct answer") };
     let actual = match outcome {
         people::Outcome::Amended { .. } => 0,
-        people::Outcome::Refused(people::Refusal::Authority {
-            proposable: Some(people::Accepter::Role(_)), ..
+        people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Authority { proposable: Some(people::Accepter::Role(_)), .. }),
         }) => 1,
         people::Outcome::Refused(_) => 2,
         other => panic!("amendment outcome: {other:?}"),
@@ -291,7 +296,10 @@ pub(crate) fn case(seed: u64) {
         ask(
             &mut world,
             102,
-            people::Ask::SetPool { project: 1, person: amender, budget: if own { 100 + left } else { left } },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetPool { person: amender, budget: if own { 100 + left } else { left } },
+            ),
         );
         assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::PoolSet { .. }))));
         for case in 0..10_u8 {

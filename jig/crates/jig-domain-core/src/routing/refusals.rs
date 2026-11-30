@@ -10,31 +10,46 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Queue, Token};
 
 pub(crate) fn person_problem_refusal(core: &Core, problem: tasks::Problem) -> people::Outcome {
-    task_answer(core, problem)
+    task_answer(core, problem, None)
+}
+
+pub(crate) fn compound_problem_refusal(core: &Core, problem: tasks::Problem, at: u32) -> people::Outcome {
+    task_answer(core, problem, Some(at))
 }
 
 pub(crate) fn person_task_refusal(core: &Core, task: Option<u64>, why: tasks::Refusal) -> people::Outcome {
-    task_answer(core, tasks::Problem::naming(task, why, &[]))
+    task_answer(core, tasks::Problem::naming(task, why, &[]), None)
 }
 
 pub(crate) fn person_move_refusal(core: &Core, problem: tasks::Problem) -> people::Outcome {
-    task_answer(core, problem)
+    task_answer(core, problem, None)
 }
 
 pub(crate) fn person_message_refusal(core: &Core, problem: tasks::Problem) -> people::Outcome {
-    task_answer(core, problem)
+    task_answer(core, problem, None)
+}
+
+pub(crate) fn permanent_task_refusal(core: &Core, task: Option<u64>, why: tasks::Refusal) -> people::Refusal {
+    task_refusal(core, tasks::Problem::naming(task, why, &[])).expect("this task refusal is permanent")
+}
+
+fn task_answer(core: &Core, problem: tasks::Problem, at: Option<u32>) -> people::Outcome {
+    match task_refusal(core, problem) {
+        Ok(why) => people::Outcome::refused_at(at, why),
+        Err(why) => people::Outcome::Again(why),
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "total task refusal translation preserves each party answer")]
-fn task_answer(core: &Core, problem: tasks::Problem) -> people::Outcome {
+fn task_refusal(core: &Core, problem: tasks::Problem) -> Result<people::Refusal, people::Again> {
     let tasks::Problem { task, why, blocked_by, capacity, recipe } = problem;
     if let Some(words) = recipe {
-        return people::Outcome::Refused(people::Refusal::Recipe { words });
+        return Ok(people::Refusal::Recipe { words });
     }
     if let Some(capacity) = capacity
         && let Some(which) = placed_limit(capacity.cause)
     {
-        return people::Outcome::Refused(people::Refusal::Limit { which });
+        return Ok(people::Refusal::Limit { which });
     }
     let names = match blocked_by {
         Some(names) => names,
@@ -62,8 +77,8 @@ fn task_answer(core: &Core, problem: tasks::Problem) -> people::Outcome {
         tasks::Refusal::PersonRevision { revision } => {
             people::Refusal::Moved { now: people::Moved::Person { revision } }
         }
-        tasks::Refusal::Busy => return people::Outcome::Again(people::Again::Busy),
-        tasks::Refusal::NotReady => return people::Outcome::Again(people::Again::NotReady),
+        tasks::Refusal::Busy => return Err(people::Again::Busy),
+        tasks::Refusal::NotReady => return Err(people::Again::NotReady),
         tasks::Refusal::ResourceUnavailable | tasks::Refusal::Unreported => {
             people::Refusal::Authority { proposable: None, lacking: people::Lack::ResourceUnavailable }
         }
@@ -111,7 +126,7 @@ fn task_answer(core: &Core, problem: tasks::Problem) -> people::Outcome {
         tasks::Refusal::DependencyEnded { how } => people::Refusal::Dependency {
             dependency: match names.first() {
                 Some(number) => *number,
-                None => return people::Outcome::Refused(people::Refusal::Unknown),
+                None => return Ok(people::Refusal::Unknown),
             },
             how: match how {
                 tasks::Status::Done => people::DependencyStatus::Done,
@@ -134,7 +149,7 @@ fn task_answer(core: &Core, problem: tasks::Problem) -> people::Outcome {
         tasks::Refusal::HoldTaken => people::Refusal::Limit { which: people::LimitKind::HoldTaken },
         tasks::Refusal::Holds => people::Refusal::Limit { which: people::LimitKind::Holds },
     };
-    people::Outcome::Refused(refusal)
+    Ok(refusal)
 }
 
 fn placed_limit(cause: tasks::CapacityCause) -> Option<people::LimitKind> {
@@ -197,7 +212,7 @@ fn party(by: tasks::Party) -> people::Party {
 }
 
 pub(crate) fn pool_refused(work: &mut Queue<Work>, request: Token, why: people::Refusal) {
-    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::Refused(why) })));
+    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
 }
 
 pub(crate) fn pool_again(work: &mut Queue<Work>, request: Token, why: people::Again) {
@@ -216,7 +231,7 @@ pub(crate) fn note_person_refusal(why: notes::Refusal) -> people::Outcome {
         notes::Refusal::Moved { revision } => people::Refusal::Moved { now: people::Moved::Note { revision } },
         notes::Refusal::Exists => people::Refusal::Limit { which: people::LimitKind::Duplicate },
     };
-    people::Outcome::Refused(refusal)
+    people::Outcome::refused(refusal)
 }
 
 pub(crate) fn answered(question: u64, by: tasks::QuestionAnswerer) -> people::Refusal {

@@ -264,14 +264,16 @@ impl World {
         }
         self.workload_enqueue(
             party,
-            crate::composed::people::Ask::AnswerPerson {
-                project: 1,
-                task,
-                revision,
-                result: crate::composed::people::PersonResult::Report {
-                    words: b"Finish the delivered change.".as_slice().into(),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::AnswerPerson {
+                    task,
+                    revision,
+                    result: crate::composed::people::PersonResult::Report {
+                        words: b"Finish the delivered change.".as_slice().into(),
+                    },
                 },
-            },
+            ),
         );
     }
 }

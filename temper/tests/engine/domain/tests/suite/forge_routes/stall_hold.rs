@@ -27,22 +27,44 @@ fn preparing_rows(goal: bool, rows: Option<u32>) -> (World, engine::Assignment, 
         let mut world = ci_world(rows);
         world.adopt();
         world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-        let people::Ask::Create { project, mut batch } = goal_branch::goal_request(&world, true) else {
+        let intent = goal_branch::goal_request(&world, true);
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
             panic!("goal template")
         };
         // This stall waits for main's CI rule on a task-by-task goal.
         batch[0].symbols = Box::new([]);
-        let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+        let goal = assigned_chat(
+            &mut world,
+            92,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            ),
+        );
         (world, goal)
     } else {
         let mut world = ci_world(rows);
         world.adopt();
         world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-        let people::Ask::Create { project, mut batch } = world.chat(1, b"Make the fix") else {
+        let intent = world.chat(1, b"Make the fix");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
             panic!("chat template")
         };
         batch[0].flags.ended_by = people::EndedBy::Requester;
-        let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+        let chat = assigned_chat(
+            &mut world,
+            92,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            ),
+        );
         (world, chat)
     };
     let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &owner, 93, None, b"Small fix")
@@ -482,12 +504,30 @@ fn an_undecided_stall_passes_up_to_a_person() {
 fn a_hold_decided_while_its_procedure_is_not_due_still_holds_its_task() {
     let (mut world, goal, task, producer) = preparing(true);
     waiting(&mut world, task, &producer, true);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: b"Read CI again.".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(170)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [170; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(170)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [170; 16],
-        ask: people::Ask::Say { project: 1, task, words: b"Read CI again.".as_slice().into() },
+        kinds: Box::new([]),
     }));
     let mut read = None;
     for _ in 0..STEPS {

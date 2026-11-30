@@ -76,7 +76,7 @@ fn change_executors() -> Box<[authority::Executor]> {
 }
 
 impl World {
-    fn chat(&self, project: u32, words: &[u8]) -> people::Ask {
+    fn chat(&self, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
         walking::configured_chat(&self.creating, &self.store.rows, self.env.limits.tasks.tree_tasks, project, words)
     }
     #[expect(

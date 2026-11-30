@@ -63,9 +63,22 @@ fn connect(world: &mut World) -> u32 {
 
 fn land(world: &mut World, source: u32) -> (u64, u64, u64) {
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Update the file") else { panic!("chat ask") };
+    let intent = world.chat(1, b"Update the file");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat ask")
+    };
     batch[0].flags.ended_by = people::EndedBy::Requester;
-    let chat = assigned_chat(world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert_plan_grant(&chat, source);
     let engine::CallAnswer::Delegated(delegates) = change_tool::change(world, &chat, 93, None, b"Update the file")
     else {
@@ -96,7 +109,18 @@ fn assert_plan_grant(run: &engine::Assignment, source: u32) {
 }
 
 fn continue_chat(world: &mut World, task: u64, index: usize, source: u32) -> engine::Assignment {
-    ask(world, 94, people::Ask::Say { project: 1, task, words: b"Did it stay landed?".as_slice().into() });
+    ask(
+        world,
+        94,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"Did it stay landed?".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let run = reviews::next_assignment(world, index);
     assert_eq!(run.task, task);
     assert_plan_grant(&run, source);
@@ -111,12 +135,14 @@ fn close_chat(world: &mut World, run: &engine::Assignment) {
     ask(
         world,
         95,
-        people::Ask::Cancel {
-            project: 1,
-            task: run.task,
-            reason: b"Close chat".as_slice().into(),
-            grace: Some(Duration::from_secs(5)),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: run.task,
+                reason: b"Close chat".as_slice().into(),
+                grace: Some(Duration::from_secs(5)),
+            },
+        ),
     );
     until(world, LANDING_TICKS, "close asks the run to finish", |world| {
         matches!(task(world, run.task).phase, tasks::Phase::Closing(_))
@@ -130,13 +156,24 @@ fn close_chat(world: &mut World, run: &engine::Assignment) {
     });
 }
 
-fn ask(world: &mut World, key: u8, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }
 

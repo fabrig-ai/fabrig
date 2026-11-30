@@ -31,16 +31,12 @@ pub fn completes(event: &Event) -> bool {
         Event::Party(
             PartyInput::PublicRead { .. }
             | PartyInput::Whose { .. }
-            | PartyInput::ProposeSettings { .. }
-            | PartyInput::ChangeModel { .. }
-            | PartyInput::ChangeSettings { .. }
+            | PartyInput::Act { .. }
             | PartyInput::SignOut { .. }
             | PartyInput::Application { .. }
             | PartyInput::StartRecurring { .. }
             | PartyInput::Period { .. }
             | PartyInput::SignedIn { .. }
-            | PartyInput::Ask { .. }
-            | PartyInput::Key { .. }
             | PartyInput::ForgeRead { .. }
             | PartyInput::Read { .. }
             | PartyInput::Watch { .. }

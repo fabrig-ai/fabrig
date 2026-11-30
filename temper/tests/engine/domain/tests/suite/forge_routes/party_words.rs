@@ -11,21 +11,43 @@ const WORDS: &[u8] = "Keep the café heading.\nLeave its examples unchanged.".as
 const FIRST_OPERATION: u32 = 0; // Compound positions are zero-based (jig's domain/people/acts.md, 1).
 const REPAIR_TICKS: u32 = 1000; // The CI failure must reach the change and start its repair.
 
-fn party(world: &mut World, key: u8, ask: people::Ask) -> people::Reply {
+fn party(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
     let reply = world.web_replies.len();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(skein_lib::len_u64(reply))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(skein_lib::len_u64(reply))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     world.web_replies.get(reply).expect("party answered").clone()
 }
 
 fn say(world: &mut World, task: u64) -> people::Reply {
-    party(world, MESSAGE_KEY, people::Ask::Say { project: PROJECT, task, words: WORDS.into() })
+    party(
+        world,
+        MESSAGE_KEY,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: WORDS.into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    )
 }
 
 fn copies(world: &World) -> Vec<(u64, &tasks::Word)> {
@@ -54,7 +76,7 @@ fn delivered(world: &World, producer: u64, reply: &people::Reply) {
 }
 
 pub(super) fn not_offered(world: &mut World, task: u64) {
-    assert_eq!(say(world, task), people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)));
+    assert_eq!(say(world, task), people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)));
     assert_eq!(copies(world).as_slice(), &[]);
 }
 
@@ -73,7 +95,10 @@ fn party_words_reach_a_producer_held_while_active() {
     let _stopped = party(
         &mut world,
         STOP_KEY,
-        people::Ask::Stop { project: PROJECT, task: producer.task, reason: b"Parking the task".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Stop { task: producer.task, reason: b"Parking the task".as_slice().into() },
+        ),
     );
     let tasks::Phase::Held { was: tasks::Was::Active(_), .. } = live_task(&world, producer.task).phase else {
         panic!("producer held while active: {:?}", live_task(&world, producer.task).phase)
@@ -148,14 +173,25 @@ fn a_repair_does_not_take_its_changes_party_words() {
 fn words_in_a_compound_request_are_not_rerouted() {
     let (mut world, _, change, _) = questions::up_world(None);
     let mut operations = skein_lib::List::uncapped();
-    operations.push(people::Operation::Message { task: change, words: WORDS.into() }).expect("one operation");
-    let reply = party(&mut world, MESSAGE_KEY, people::Ask::Compound { project: PROJECT, operations });
+    operations
+        .push(jig_domain_contract::ops::Op::Message {
+            task: change,
+            words: WORDS.into(),
+            kind: jig_domain_contract::ops::MessageKind::Words,
+        })
+        .expect("one operation");
+    let reply = party(
+        &mut world,
+        MESSAGE_KEY,
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops: operations,
+            compound: true,
+        },
+    );
     assert_eq!(
         reply,
-        people::Reply::Outcome(people::Outcome::CompoundRefused {
-            at: FIRST_OPERATION,
-            why: people::Refusal::NotOffered
-        })
+        people::Reply::Outcome(people::Outcome::refused_at(Some(FIRST_OPERATION), people::Refusal::NotOffered))
     );
     assert_eq!(copies(&world).as_slice(), &[]);
 }

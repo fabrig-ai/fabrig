@@ -375,12 +375,10 @@ check are `look-requests.md`, sections 1 to 7. The journeys' side:
   is landed by a goal of its own, oldest first, which reads it from its
   copy on the project's forge, `docs/look/NAME`, a branch that never
   moves, as its own commit's diff (`look-requests.md`, 7).
-- **Kept on `main`:** `scripts/look-refresh.sh`, run by the person in
-  their checkout with `look-requests` checked out and clean, through
-  the journeys tool's `look-refresh` command as `../journey-writer.md`,
-  4 runs the writer's, its words, lines and exits the command's under
-  the script's name (`look-refresh: WHY`), fetches
-  `main` alone, rebases the branch on `origin/main`, drops each request
+- **Kept on `main`:** `cargo run --locked --quiet -p temper-client-journeys
+  -- look-refresh`, run by the person in their clean checkout on
+  `look-requests`, fetches
+  `main` alone, rebases the branch on `origin/main`, and drops each request
   once main's `looks.html` holds an entry for its newest `Look-landed`,
   or, for one landed with no `Look-landed`, once the last `Printed:` on
   `main` covers the commit carrying its `Look-request`
@@ -392,9 +390,10 @@ check are `look-requests.md`, sections 1 to 7. The journeys' side:
   dropped and by which commit. Nothing is built on the branch, so
   moving it breaks no one, and its one name leaves no copies behind. A
   conflict is a line of a request's that main's writer printed since: the
-  script stops with the rebase in progress, naming the request; the
-  person settles it and finishes the rebase (`git rebase --continue`),
-  then invokes the script, which refuses while a rebase is in
+  command stops with the rebase in progress, naming the request in
+  its diagnostic (`look-refresh: WHY`); the person settles it and
+  finishes the rebase (`git rebase --continue`), then reruns the command,
+  which refuses while a rebase is in
   progress. It takes the TUI's branch, `tui-requests` (`../tui/journeys.md`,
   10), alike, with that branch's lease, requests and push; any other
   branch is refused.

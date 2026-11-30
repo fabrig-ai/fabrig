@@ -4,6 +4,7 @@ use crate::documents::task_from_row;
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 use tasks::{CharterRef, CharterScope, Executor, Reasons};
 
 pub(in crate::tests) const PROJECT: u32 = 3;
@@ -153,17 +154,27 @@ enum Path {
 
 const PATHS: [Path; 5] = [Path::Party, Path::Run, Path::Procedure, Path::Recurring, Path::Proposal];
 
-fn party(core: &mut Core, env: &Env<Limits>, key: u8, ask: people::Ask) -> Queue<Request> {
+fn party(core: &mut Core, env: &Env<Limits>, key: u8, ask: jig_domain_people::PartyIntent) -> Queue<Request> {
     step(
         core,
         env,
-        Event::People(people::Event::Ask {
+        Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: 10,
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: 10,
-            key: [key; 16],
-            ask,
-        }),
+        },
     )
 }
 
@@ -177,13 +188,33 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
         Path::Party => {
             let mut member = fixtures::member(b"child", 10);
             member.executor = people::TaskExecutor::Agent { charter: 2 };
-            party(core, env, 72, people::Ask::Create { project: PROJECT, batch: Box::new([member]) })
+            party(
+                core,
+                env,
+                72,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Create {
+                        batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                    },
+                ),
+            )
         }
         Path::Run => {
             parent(core, env, maker(core, Executor::Agent { charter: 1 }));
             core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
             let batch = Box::new([delegate(core)]);
-            step(core, env, Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch })
+            step(
+                core,
+                env,
+                Event::run_act(
+                    KEY,
+                    ReplyTo::new(Token::new(73)),
+                    PROJECT,
+                    ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+                    None,
+                ),
+            )
         }
         Path::Procedure => {
             parent(core, env, maker(core, Executor::Procedure { connector: 1, code: 1 }));
@@ -252,13 +283,15 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
                 core,
                 env,
                 76,
-                people::Ask::DecideProposal {
-                    project: PROJECT,
-                    proposer: Proposer::Task(PARENT),
-                    proposal,
-                    decision: people::ProposalDecision::Accept,
-                    running: None,
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::DecideProposal {
+                        proposer: Proposer::Task(PARENT),
+                        proposal,
+                        decision: people::ProposalDecision::Accept,
+                        running: None,
+                    },
+                ),
             )
         }
     }
@@ -318,7 +351,17 @@ fn explicit_references_bind_before_the_executor_number_or_authority() {
             let mut member = fixtures::member(b"child", if offered { 10 } else { u64::MAX });
             member.executor = people::TaskExecutor::Agent { charter: UNAVAILABLE };
             member.charter = Some(reference.clone());
-            let out = party(&mut core, &env, 72, people::Ask::Create { project: PROJECT, batch: Box::new([member]) });
+            let out = party(
+                &mut core,
+                &env,
+                72,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Create {
+                        batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                    },
+                ),
+            );
             if offered {
                 let Some(row) = core.tasks.task(CHILD) else { panic!("{reference:?}: {out:?}") };
                 assert_eq!((row.executor, row.charters, row.scope.as_ref()), (CAREFUL, REVISION, Some(&reference)));
@@ -405,21 +448,30 @@ pub(in crate::tests) fn change_charter(
     let against = core.current.newest();
     let next = against.checked_add(1).unwrap();
     let key = u8::try_from(next).unwrap();
-    let out = step(
-        core,
-        env,
-        Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(500_u64.checked_add(u64::from(key)).unwrap())),
-            sign_in: 10,
-            key: [key; 16],
-            digest: [key; 32],
-            change: Box::new(s::Change {
-                against,
-                items: Box::new([s::Item { setting: s::Setting::Charter(charter), edit: s::Edit::Set(value) }]),
-                running,
-            }),
-        },
-    );
+    let out = step(core, env, {
+        let change = Box::new(s::Change {
+            against,
+            items: Box::new([s::Item { setting: s::Setting::Charter(charter), edit: s::Edit::Set(value) }]),
+            running,
+        });
+        Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(500_u64.checked_add(u64::from(key)).unwrap())),
+                    sign_in: 10,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key; 32],
+                    projects: crate::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(Carrying::Settings(change)),
+            models: Box::new([]),
+        }
+    });
     assert_eq!(core.current.newest(), next, "{out:?}");
     next
 }
@@ -532,7 +584,11 @@ fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
     for request in requests {
         if let Request::Held(held) = request {
             if let Held::PeopleReply {
-                reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)),
+                reply:
+                    people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::NotOffered),
+                    })),
                 ..
             } = held.as_ref()
                 && (path == Path::Party || path == Path::Proposal)
@@ -703,15 +759,18 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Application {
-            reply_to: ReplyTo::new(Token::new(92)),
-            sign_in: 10,
-            key: [99; 16],
-            scope: people::ApplicationScope::Project(PROJECT),
-            connector: 1,
-            digest: [5; 32],
-            owner: Token::new(93),
-            carried: None,
+        Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: 10,
+                    key: [99; 16],
+                },
+                people::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Application { connector: 1, digest: [5; 32] },
+            )),
+            carrying: Some(Carrying::Application { owner: Token::new(93), carried: None }),
+            models: Box::new([]),
         },
     );
     let mut request = None;
@@ -735,7 +794,12 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
         &env,
         Event::ApplicationPart {
             request,
-            ask: Box::new(people::Ask::Create { project: PROJECT, batch: Box::new([member]) }),
+            ops: Box::new(jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                },
+            )),
         },
     );
     let Some(row) = core.tasks.task(CHILD) else { panic!("application did not create the work: {out:?}") };
@@ -765,7 +829,13 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     let out = step(
         &mut core,
         &env,
-        Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([delegate]) },
+        Event::run_act(
+            KEY,
+            ReplyTo::new(Token::new(73)),
+            PROJECT,
+            ops::Op::Create { batch: ops::Batch::Tasks(Box::new([delegate])) },
+            None,
+        ),
     );
     let Some(row) = core.tasks.task(CHILD) else { panic!("child refused: {out:?}") };
     assert_eq!((row.work, row.charters, row.executor), (PARENT, REVISION, CAREFUL));
@@ -829,7 +899,13 @@ fn project_and_composed_recipes_bind_from_the_works_held_set() {
         let out = step(
             &mut core,
             &env,
-            Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([child]) },
+            Event::run_act(
+                KEY,
+                ReplyTo::new(Token::new(73)),
+                PROJECT,
+                ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+                None,
+            ),
         );
         let Some(row) = core.tasks.task(CHILD) else { panic!("child from {scope:?} refused: {out:?}") };
         assert_eq!(
@@ -855,7 +931,13 @@ fn a_run_delegate_asks_the_connector_for_its_recipe_symbols() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([member]) },
+        Event::run_act(
+            KEY,
+            ReplyTo::new(Token::new(73)),
+            PROJECT,
+            ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+            None,
+        ),
     );
     let mut observed = false;
     while let Some(output) = out.pop() {

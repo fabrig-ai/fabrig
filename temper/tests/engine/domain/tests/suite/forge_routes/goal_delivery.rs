@@ -75,9 +75,22 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
     } else {
         protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([]))
     });
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        GOAL_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     (world, goal, branch)
@@ -581,7 +594,14 @@ fn wake(world: &mut World, run: &engine::Assignment) -> engine::Assignment {
     assigned_chat(
         world,
         GOAL_REQUEST + 1,
-        people::Ask::Say { project: 1, task: run.task, words: b"Continue".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.task,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     )
 }
 
@@ -820,18 +840,33 @@ fn amend_priority(world: &mut World, goal: u64, priority: u32) {
         llm: None,
         reason: b"Change queue priority".as_slice().into(),
     };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task: goal,
+                    revision: live_task(world, goal).revisions.spec,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(amendment),
+                        release: None,
+                    },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(96)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(96)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [96; 16],
-        ask: people::Ask::Amend {
-            project: 1,
-            task: goal,
-            revision: live_task(world, goal).revisions.spec,
-            amendment,
-            release: None,
-        },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert_eq!(live_task(world, goal).tracked, Some(priority), "the priority-only amendment was committed");

@@ -3,6 +3,10 @@ use jig_protocol_config::{self as config, read};
 
 pub mod url;
 
+/// The whole owned deployment example.
+#[expect(clippy::disallowed_macros, reason = "the example's file is exported as static text")]
+pub const OWNED: &str = include_str!("../owned.json");
+
 /// The services selected by the document's members (protocol/cluster.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Shape {

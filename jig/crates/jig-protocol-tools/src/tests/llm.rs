@@ -6,6 +6,7 @@
 )]
 use super::{Decoded, Problem, Why, core, fixtures};
 use ::core::str;
+use jig_domain_people::operations as ops;
 use jig_domain_tasks as tasks;
 
 fn delegate(choice: &str) -> Box<[u8]> {
@@ -34,7 +35,9 @@ const CHOICE: &str = r#"{"main":{"model":0,"effort":1},"subagents":[{"model":1}]
 
 #[test]
 fn a_delegate_parses_its_explicit_llm_choice() {
-    let Decoded::Delegate(batch) = crate::decode(b"delegate", &delegate(CHOICE), &fixtures::LIMITS) else {
+    let Decoded::Act(ops::Op::Create { batch: ops::Batch::Tasks(batch) }) =
+        crate::decode(b"delegate", &delegate(CHOICE), &fixtures::LIMITS)
+    else {
         panic!("delegate")
     };
     assert_eq!(batch[0].llm, Some(chosen()));
@@ -43,7 +46,7 @@ fn a_delegate_parses_its_explicit_llm_choice() {
 }
 #[test]
 fn an_amendment_parses_its_explicit_llm_choice() {
-    let Decoded::Action(core::NamedAction::Amend { amendment, .. }) =
+    let Decoded::Act(ops::Op::Amend { change: ops::Amending::Tasks { amendment, .. }, .. }) =
         crate::decode(b"amend", &amendment(CHOICE), &fixtures::LIMITS)
     else {
         panic!("amend")
@@ -75,7 +78,11 @@ fn subagent_choice_count_is_bounded_before_allocation() {
         let input = delegate(&format!(r#"{{"main":{{"model":0}},"subagents":[{models}]}}"#));
         let limits = fixtures::LIMITS;
         if count == tasks::MODELS {
-            let Decoded::Delegate(batch) = crate::decode(b"delegate", &input, &limits) else { panic!("at bound") };
+            let Decoded::Act(ops::Op::Create { batch: ops::Batch::Tasks(batch) }) =
+                crate::decode(b"delegate", &input, &limits)
+            else {
+                panic!("at bound")
+            };
             assert_eq!(batch[0].llm.as_ref().unwrap().subagents.len(), usize::try_from(count).unwrap());
         } else {
             let Decoded::Problem(problem) = crate::decode(b"delegate", &input, &limits) else { panic!("over bound") };

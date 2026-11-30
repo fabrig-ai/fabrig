@@ -53,13 +53,26 @@ fn charter(number: u32, value: u32) -> (s::Item, engine::KindValue) {
 
 fn apply(world: &mut World, items: Box<[s::Item]>, kinds: Box<[engine::KindValue]>) {
     let against = revision(world);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(300)),
-        sign_in: world.signed_in.expect("deployment owner"),
-        key: [30; 16],
-        digest: [30; 32],
-        change: Box::new(s::Change { against, items, running: s::Running::Stays }),
-        kinds,
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change { against, items, running: s::Running::Stays });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(300)),
+                    sign_in: world.signed_in.expect("deployment owner"),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(revision(world), against + 1, "the settings change commits: {:?}", world.web_replies);

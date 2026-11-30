@@ -13,7 +13,7 @@ const ACCOUNT_SERVICE_SIGN_IN: u64 = 12;
 const NEXT_SIGN_IN: u64 = 12;
 const FRESH_SECOND_SIGN_IN: u64 = 30;
 use jig_domain_people::{
-    AccountHolder, Again, Ask, Entry, EntryKind, Holding, IdentityKey, InitialOwner, Outcome, ProposalChoice,
+    AccountHolder, Again, Entry, EntryKind, Holding, IdentityKey, InitialOwner, Outcome, PartyIntent, ProposalChoice,
     ProposalDecision, Proposer, Refusal, Reply, Role, Seed, Whom,
 };
 use jig_people_world::{
@@ -94,7 +94,7 @@ fn an_observer_is_refused_a_request_and_told_why() {
     let call = world.request(SIGN_IN, [3; 16], jig_people_world::fixtures::create(b"goal", Some(1)));
     assert!(world.reply(call).is_none(), "refusal waits for its answer commit");
     world.commit_all();
-    assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))));
+    assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))));
     assert_eq!(world.stats().routes, before);
     world.assert_settled();
 }
@@ -111,7 +111,13 @@ fn a_service_creates_a_task_its_role_allows() {
     let made = world.request(
         SIGN_IN,
         [1; 16],
-        Ask::MakeService { project: PROJECT, name: b"build".to_vec().into_boxed_slice(), role: Role::Member },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::MakeService {
+                name: b"build".to_vec().into_boxed_slice(),
+                role: Role::Member,
+            },
+        ),
     );
     world.commit_all();
     let Some(Reply::Outcome(Outcome::ServiceMade { person })) = world.reply(made) else { panic!("service made") };
@@ -137,18 +143,35 @@ fn an_account_request_is_admitted_only_from_its_holder() {
     let service = world.request(
         SIGN_IN,
         [1; 16],
-        Ask::MakeService { project: PROJECT, name: b"build".to_vec().into_boxed_slice(), role: Role::Member },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::MakeService {
+                name: b"build".to_vec().into_boxed_slice(),
+                role: Role::Member,
+            },
+        ),
     );
     world.commit_all();
     let Some(Reply::Outcome(Outcome::ServiceMade { person })) = world.reply(service) else { panic!("service made") };
     world.signin_service(ACCOUNT_SERVICE_SIGN_IN, person);
     world.commit_all();
     let routes = world.stats().routes;
-    let sign_in = |holder| Ask::AccountSignIn { holder, provider: 3 };
+    let sign_in = |holder| {
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignIn { holder, provider: 3 },
+        )
+    };
     let own = world.request(SIGN_IN, [2; 16], sign_in(AccountHolder::Own));
     let deployment = world.request(SIGN_IN, [3; 16], sign_in(AccountHolder::Deployment));
-    let sign_out =
-        world.request(SECOND_SIGN_IN, [4; 16], Ask::AccountSignOut { holder: AccountHolder::Own, source: 1 });
+    let sign_out = world.request(
+        SECOND_SIGN_IN,
+        [4; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignOut { holder: AccountHolder::Own, source: 1 },
+        ),
+    );
     world.commit_all();
     let started = Some(Reply::Outcome(Outcome::AccountSignInStarted {
         source: 1,
@@ -161,7 +184,7 @@ fn an_account_request_is_admitted_only_from_its_holder() {
         Some(Reply::Outcome(Outcome::AccountSignedOut { confirmed: true, failed_hosts: Box::new([]) }))
     );
     assert_eq!(world.stats().routes, routes + 3);
-    let refused = Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: None })));
+    let refused = Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: None })));
     let other = world.request(SECOND_SIGN_IN, [5; 16], sign_in(AccountHolder::Deployment));
     let services = world.request(ACCOUNT_SERVICE_SIGN_IN, [6; 16], sign_in(AccountHolder::Own));
     world.commit_all();
@@ -195,13 +218,15 @@ fn two_maintainers_decide_one_proposal_and_the_second_is_told_who_how_and_when()
     let first = world.request(
         SIGN_IN,
         [1; 16],
-        Ask::DecideProposal {
-            project: PROJECT,
-            proposer: Proposer::Task(7),
-            proposal: 8,
-            decision: ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: Proposer::Task(7),
+                proposal: 8,
+                decision: ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     world.commit_all();
     let expected = Some(Reply::Outcome(Outcome::ProposalDecided {
@@ -217,13 +242,15 @@ fn two_maintainers_decide_one_proposal_and_the_second_is_told_who_how_and_when()
     let second = world.request(
         SECOND_SIGN_IN,
         [2; 16],
-        Ask::DecideProposal {
-            project: PROJECT,
-            proposer: Proposer::Task(7),
-            proposal: 8,
-            decision: ProposalDecision::Reject { reason: b"no".to_vec().into_boxed_slice() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: Proposer::Task(7),
+                proposal: 8,
+                decision: ProposalDecision::Reject { reason: b"no".to_vec().into_boxed_slice() },
+                running: None,
+            },
+        ),
     );
     world.commit_all();
     assert_eq!(world.reply(second), expected);
@@ -274,7 +301,14 @@ fn a_role_task_leaves_every_inbox_after_one_holder_takes_it() {
         }]),
     );
     world.check_role_waiting(task, [first_person, second_person], true);
-    let call = world.request(SIGN_IN, [3; 16], Ask::TakePerson { project: PROJECT, task });
+    let call = world.request(
+        SIGN_IN,
+        [3; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::TakePerson { task },
+        ),
+    );
     world.commit_all();
     assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::PersonTaken { task })));
     world.check_role_waiting(task, [first_person, second_person], false);
@@ -312,18 +346,27 @@ fn person_task_world(seed: u64) -> (World, u64, u64) {
 #[test]
 fn an_answer_to_a_person_task_another_holder_took_is_refused_and_told_who() {
     let (mut world, first, _) = person_task_world(62);
-    let take = world.request(SIGN_IN, [3; 16], Ask::TakePerson { project: PROJECT, task: 99 });
-    let answer = Ask::AnswerPerson {
-        project: PROJECT,
-        task: 99,
-        revision: 0,
-        result: jig_domain_people::PersonResult::Report { words: b"answer".as_slice().into() },
-    };
+    let take = world.request(
+        SIGN_IN,
+        [3; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::TakePerson { task: 99 },
+        ),
+    );
+    let answer = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::AnswerPerson {
+            task: 99,
+            revision: 0,
+            result: jig_domain_people::PersonResult::Report { words: b"answer".as_slice().into() },
+        },
+    );
     let other = world.request(SECOND_SIGN_IN, [4; 16], answer.clone());
     assert_eq!(world.reply(take), None);
     assert_eq!(world.reply(other), None);
     world.commit_all();
-    let taken = Reply::Outcome(Outcome::Refused(Refusal::Taken { by: first }));
+    let taken = Reply::Outcome(Outcome::refused(Refusal::Taken { by: first }));
     assert_eq!(world.reply(other), Some(taken.clone()));
     world.advance(Duration::from_secs(1));
     let at = skein_lib::Wall::from_nanos(1_000_000_000);
@@ -338,7 +381,7 @@ fn an_answer_to_a_person_task_another_holder_took_is_refused_and_told_who() {
     world.commit_all();
     assert_eq!(
         world.reply(late),
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Ended {
+        Some(Reply::Outcome(Outcome::refused(Refusal::Ended {
             how: jig_domain_people::Ending::Decided { by: first, at }
         })))
     );
@@ -348,17 +391,45 @@ fn an_answer_to_a_person_task_another_holder_took_is_refused_and_told_who() {
 #[test]
 fn a_person_task_handed_back_is_taken_by_another_holder() {
     let (mut world, first, second) = person_task_world(63);
-    world.request(SIGN_IN, [3; 16], Ask::TakePerson { project: PROJECT, task: 99 });
+    world.request(
+        SIGN_IN,
+        [3; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::TakePerson { task: 99 },
+        ),
+    );
     world.commit_all();
-    let other = world.request(SECOND_SIGN_IN, [4; 16], Ask::HandBackPerson { project: PROJECT, task: 99 });
+    let other = world.request(
+        SECOND_SIGN_IN,
+        [4; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::HandBackPerson { task: 99 },
+        ),
+    );
     world.commit_all();
-    assert_eq!(world.reply(other), Some(Reply::Outcome(Outcome::Refused(Refusal::Taken { by: first }))));
-    let handback = world.request(SIGN_IN, [5; 16], Ask::HandBackPerson { project: PROJECT, task: 99 });
+    assert_eq!(world.reply(other), Some(Reply::Outcome(Outcome::refused(Refusal::Taken { by: first }))));
+    let handback = world.request(
+        SIGN_IN,
+        [5; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::HandBackPerson { task: 99 },
+        ),
+    );
     world.commit_all();
     assert_eq!(world.reply(handback), Some(Reply::Outcome(Outcome::PersonHandedBack { task: 99 })));
     world.check_role_waiting(99, [first, second], true);
     world.restart();
-    let take = world.request(SECOND_SIGN_IN, [6; 16], Ask::TakePerson { project: PROJECT, task: 99 });
+    let take = world.request(
+        SECOND_SIGN_IN,
+        [6; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::TakePerson { task: 99 },
+        ),
+    );
     world.commit_all();
     assert_eq!(world.reply(take), Some(Reply::Outcome(Outcome::PersonTaken { task: 99 })));
     world.check_role_waiting(99, [first, second], false);
@@ -445,11 +516,14 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     let mut world = World::new(Settings::calm(90));
     member(&mut world);
     world.held_task(STOPPED_CHAT, 2, jig_domain_people::HoldReason::Budget);
-    let ask = Ask::Release { project: PROJECT, task: STOPPED_CHAT, revision: 1, again: None };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Release { task: STOPPED_CHAT, revision: 1, again: None },
+    );
     let call = world.request(SIGN_IN, [7; 16], ask.clone());
     assert!(world.reply(call).is_none());
     world.commit_all();
-    let expected = Some(Reply::Outcome(Outcome::Refused(Refusal::Moved {
+    let expected = Some(Reply::Outcome(Outcome::refused(Refusal::Moved {
         now: jig_domain_people::Moved::Hold { revision: 2, reason: jig_domain_people::HoldReason::Budget },
     })));
     assert_eq!(world.reply(call), expected);
@@ -467,25 +541,29 @@ fn an_amendment_on_a_spec_amended_meanwhile_is_refused_with_its_revision() {
     let mut world = World::new(Settings::calm(91));
     member(&mut world);
     world.amended_task(STOPPED_CHAT, 2);
-    let ask = Ask::Amend {
-        release: None,
-        project: PROJECT,
-        task: STOPPED_CHAT,
-        revision: 1,
-        amendment: jig_domain_people::Amendment {
-            spec: Some(jig_domain_people::Spec {
-                asks: false,
-                words: b"new words".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            }),
-            ..jig_people_world::fixtures::person_unchanged(b"new evidence")
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Amend {
+            task: STOPPED_CHAT,
+            revision: 1,
+            change: jig_domain_contract::ops::Amending::People {
+                amendment: Box::new(jig_domain_people::Amendment {
+                    spec: Some(jig_domain_people::Spec {
+                        asks: false,
+                        words: b"new words".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    }),
+                    ..jig_people_world::fixtures::person_unchanged(b"new evidence")
+                }),
+                release: None,
+            },
         },
-    };
+    );
     let call = world.request(SIGN_IN, [8; 16], ask.clone());
     world.commit_all();
     let expected =
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Moved { now: jig_domain_people::Moved::Spec { revision: 2 } })));
+        Some(Reply::Outcome(Outcome::refused(Refusal::Moved { now: jig_domain_people::Moved::Spec { revision: 2 } })));
     assert_eq!(world.reply(call), expected);
     world.amended_task(STOPPED_CHAT, 3);
     world.restart();
@@ -496,13 +574,12 @@ fn an_amendment_on_a_spec_amended_meanwhile_is_refused_with_its_revision() {
     world.assert_settled();
 }
 
-fn application(words: &[u8]) -> Ask {
+fn application(words: &[u8]) -> PartyIntent {
     use sha2::{Digest, Sha256};
-    Ask::Application {
-        scope: jig_domain_people::ApplicationScope::Project(PROJECT),
-        connector: 2,
-        digest: Sha256::digest(words).into(),
-    }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Application { connector: 2, digest: Sha256::digest(words).into() },
+    )
 }
 
 #[test]
@@ -543,7 +620,14 @@ fn words_to_a_stopped_chat_release_nothing() {
     let mut world = World::new(Settings::calm(93));
     let person = member(&mut world);
     world.held_task(STOPPED_CHAT, HOLD_REVISION, jig_domain_people::HoldReason::Placed { hold: person });
-    let ask = Ask::Say { project: PROJECT, task: STOPPED_CHAT, words: b"continue".as_slice().into() };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Message {
+            task: STOPPED_CHAT,
+            words: b"continue".as_slice().into(),
+            kind: jig_domain_contract::ops::MessageKind::Words,
+        },
+    );
     let call = world.request(SIGN_IN, [CONTINUE_KEY; 16], ask.clone());
     assert!(world.reply(call).is_none());
     assert!(world.sayings.is_empty(), "no parent decision visible ahead of commit");
@@ -566,12 +650,15 @@ fn an_uncertain_release_keeps_the_missing_choice_facts_on_replay() {
     let mut world = World::new(Settings::calm(94));
     member(&mut world);
     world.held_task(STOPPED_CHAT, 1, jig_domain_people::HoldReason::Uncertain { entry: 9 });
-    let ask = Ask::Release { project: PROJECT, task: STOPPED_CHAT, revision: 1, again: None };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Release { task: STOPPED_CHAT, revision: 1, again: None },
+    );
     let call = world.request(SIGN_IN, [3; 16], ask.clone());
     world.commit_all();
     assert_eq!(
         world.reply(call),
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Authority {
+        Some(Reply::Outcome(Outcome::refused(Refusal::Authority {
             proposable: None,
             lacking: jig_domain_people::Lack::Again { required: true }
         })))
@@ -587,7 +674,10 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     let mut world = World::new(Settings::calm(95));
     member(&mut world);
     world.held_task(STOPPED_CHAT, 1, jig_domain_people::HoldReason::Uncertain { entry: 9 });
-    let ask = Ask::Release { project: PROJECT, task: STOPPED_CHAT, revision: 1, again: Some(false) };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Release { task: STOPPED_CHAT, revision: 1, again: Some(false) },
+    );
     let call = world.request(SIGN_IN, [4; 16], ask.clone());
     assert!(world.reply(call).is_none());
     assert_eq!(world.executor_outcomes.len(), 0);
@@ -618,7 +708,14 @@ fn an_amendment_and_a_release_are_one_decision() {
     member(&mut world);
     world.amended_task(STOPPED_CHAT, 1);
     world.held_task(STOPPED_CHAT, 2, jig_domain_people::HoldReason::Stopped);
-    let ask = Ask::Amend { project: PROJECT, task: STOPPED_CHAT, revision: 1, amendment: edit(), release: Some(2) };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Amend {
+            task: STOPPED_CHAT,
+            revision: 1,
+            change: jig_domain_contract::ops::Amending::People { amendment: Box::new(edit()), release: Some(2) },
+        },
+    );
     let call = world.request(SIGN_IN, [1; 16], ask.clone());
     assert!(world.reply(call).is_none());
     assert_eq!(world.spec_revision(STOPPED_CHAT), Some(1));
@@ -657,15 +754,18 @@ fn a_widening_amendment_with_release_is_proposed_and_released_on_acceptance() {
     let call = world.request(
         SIGN_IN,
         [1; 16],
-        Ask::Propose {
-            project: PROJECT,
-            action: jig_domain_people::Action::Amend {
-                task: STOPPED_CHAT,
-                revision: 1,
-                amendment: Box::new(amendment),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"please widen".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend {
+                    task: STOPPED_CHAT,
+                    revision: 1,
+                    amendment: Box::new(amendment),
+                },
             },
-            reason: b"please widen".as_slice().into(),
-        },
+        ),
     );
     world.commit_all();
     let Some(Reply::Outcome(Outcome::Proposed { proposal, to: 0 })) = world.reply(call) else {
@@ -674,13 +774,15 @@ fn a_widening_amendment_with_release_is_proposed_and_released_on_acceptance() {
     assert_eq!(world.spec_revision(STOPPED_CHAT), Some(1));
     assert!(world.held(STOPPED_CHAT));
     world.restart();
-    let decision = Ask::DecideProposal {
-        project: PROJECT,
-        proposer: Proposer::Party(person),
-        proposal,
-        decision: ProposalDecision::Accept,
-        running: None,
-    };
+    let decision = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::DecideProposal {
+            proposer: Proposer::Party(person),
+            proposal,
+            decision: ProposalDecision::Accept,
+            running: None,
+        },
+    );
     let call = world.request(SIGN_IN, [2; 16], decision.clone());
     assert!(world.reply(call).is_none());
     assert_eq!(world.spec_revision(STOPPED_CHAT), Some(1));
@@ -691,7 +793,14 @@ fn a_widening_amendment_with_release_is_proposed_and_released_on_acceptance() {
         Some(Reply::Outcome(Outcome::ProposalDecided { choice: ProposalChoice::Accepted, .. }))
     ));
     assert_eq!(world.spec_revision(STOPPED_CHAT), Some(2));
-    world.request(SIGN_IN, [3; 16], Ask::Release { project: PROJECT, task: STOPPED_CHAT, revision: 2, again: None });
+    world.request(
+        SIGN_IN,
+        [3; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Release { task: STOPPED_CHAT, revision: 2, again: None },
+        ),
+    );
     world.commit_all();
     assert!(!world.held(STOPPED_CHAT));
     world.restart();
@@ -710,8 +819,22 @@ fn reading_the_inbox_moves_no_position_until_the_party_marks_it_seen() {
     assert!(world.inbox(person).is_empty());
     assert_eq!(world.results_seen(person), 0);
     let seen = jig_domain_people::Seen::Results { through: 40 };
-    let first = world.request(SIGN_IN, [1; 16], Ask::MarkSeen { seen });
-    let duplicate = world.request(SIGN_IN, [1; 16], Ask::MarkSeen { seen });
+    let first = world.request(
+        SIGN_IN,
+        [1; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
+    let duplicate = world.request(
+        SIGN_IN,
+        [1; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     assert!(world.reply(first).is_none() && world.reply(duplicate).is_none());
     assert_eq!(world.results_seen(person), 40, "live state runs ahead but replies await durability");
     world.commit_all();
@@ -720,7 +843,14 @@ fn reading_the_inbox_moves_no_position_until_the_party_marks_it_seen() {
     assert_eq!(world.counts(person).unread, 0);
     world.restart();
     assert_eq!(world.results_seen(person), 40);
-    let retry = world.request(SIGN_IN, [1; 16], Ask::MarkSeen { seen });
+    let retry = world.request(
+        SIGN_IN,
+        [1; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     world.commit_all();
     assert_eq!(world.reply(retry), Some(Reply::Outcome(Outcome::MarkedSeen { seen })));
     world.assert_settled();
@@ -749,7 +879,14 @@ fn marking_a_conversation_leaves_other_conversations_unread() {
     }
     assert_eq!(world.counts(person).unread, 2);
     let seen = jig_domain_people::Seen::Conversation { task: chats[0], through: 1 };
-    let call = world.request(SIGN_IN, [3; 16], Ask::MarkSeen { seen });
+    let call = world.request(
+        SIGN_IN,
+        [3; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     assert!(world.reply(call).is_none());
     world.commit_all();
     assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::MarkedSeen { seen })));
@@ -764,11 +901,18 @@ fn marking_a_conversation_leaves_other_conversations_unread() {
         Box::new([Holding { person, role: Role::Member }, Holding { person: other, role: Role::Member }]),
     );
     world.commit_all();
-    let refused = world.request(OTHER_SIGN_IN, [4; 16], Ask::MarkSeen { seen });
+    let refused = world.request(
+        OTHER_SIGN_IN,
+        [4; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     world.commit_all();
     assert_eq!(
         world.reply(refused),
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Member) })))
+        Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Member) })))
     );
     assert_eq!(world.conversation_seen(other, chats[0]), 0);
     world.restart();
@@ -790,7 +934,14 @@ fn unread_updates_past_the_limit_are_said_as_more() {
     }
     assert_eq!(world.counts(person), jig_domain_people::Counts { needs: 0, unread: limit, more_unread: true });
     let seen = jig_domain_people::Seen::Results { through: 2 };
-    world.request(SIGN_IN, [1; 16], Ask::MarkSeen { seen });
+    world.request(
+        SIGN_IN,
+        [1; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     world.commit_all();
     assert_eq!(world.counts(person), jig_domain_people::Counts { needs: 0, unread: limit, more_unread: false });
     world.assert_settled();
@@ -816,7 +967,10 @@ fn a_conversations_read_position_moves_to_the_ended_family_and_reads_back_after_
     let first = world.request(
         SIGN_IN,
         [FIRST_MARK; 16],
-        Ask::MarkSeen { seen: jig_domain_people::Seen::Conversation { task, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: jig_domain_people::Seen::Conversation { task, through: 1 } },
+        ),
     );
     world.commit_all();
     assert!(world.reply(first).is_some());
@@ -825,7 +979,14 @@ fn a_conversations_read_position_moves_to_the_ended_family_and_reads_back_after_
     world.restart();
     assert_eq!(world.conversation_seen(person, task), 0);
     let seen = jig_domain_people::Seen::Conversation { task, through: LAST_REPLY };
-    let second = world.request(SIGN_IN, [SECOND_MARK; 16], Ask::MarkSeen { seen });
+    let second = world.request(
+        SIGN_IN,
+        [SECOND_MARK; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     world.commit_all();
     assert_eq!(world.reply(second), Some(Reply::Outcome(Outcome::MarkedSeen { seen })));
     assert_eq!(
@@ -841,7 +1002,11 @@ fn a_retained_create_distinguishes_its_account_preference() {
     let mut world = World::new(Settings::calm(19));
     member(&mut world);
     let mut ask = jig_people_world::fixtures::create(b"chosen", None);
-    let Ask::Create { batch, .. } = &mut ask else { panic!("create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("create")
+    };
     batch[0].llm = Some(LlmChoice {
         later: None,
         account: Some(41),
@@ -855,7 +1020,11 @@ fn a_retained_create_distinguishes_its_account_preference() {
     let replay = world.request(SIGN_IN, [CREATE; 16], ask.clone());
     world.commit_all();
     assert_eq!(expected, world.reply(replay));
-    let Ask::Create { batch, .. } = &mut ask else { panic!("create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("create")
+    };
     batch[0].llm.as_mut().expect("explicit choice").account = Some(42);
     let conflict = world.request(SIGN_IN, [CREATE; 16], ask);
     assert_eq!(world.reply(conflict), Some(Reply::Refused(Refusal::KeyConflict)));
@@ -978,12 +1147,22 @@ fn a_lift_is_admitted_keyed_joined_saved_and_replayed() {
     let mut world = World::new(Settings::calm(930));
     member(&mut world);
     world.defer_routes(true);
-    let ask = Ask::Lift { hold: LIFTED_HOLD, revision: 2, with_tasks: true };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::Lift { hold: LIFTED_HOLD, revision: 2, with_tasks: true },
+    );
     let first = world.request(SIGN_IN, [41; 16], ask.clone());
     let duplicate = world.request(SIGN_IN, [41; 16], ask.clone());
     assert_eq!(world.stats().routes, 1);
     assert!(world.reply(first).is_none() && world.reply(duplicate).is_none());
-    let conflict = world.request(SIGN_IN, [41; 16], Ask::Lift { hold: LIFTED_HOLD, revision: 2, with_tasks: false });
+    let conflict = world.request(
+        SIGN_IN,
+        [41; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: LIFTED_HOLD, revision: 2, with_tasks: false },
+        ),
+    );
     world.commit_all();
     assert_eq!(world.reply(conflict), Some(Reply::Refused(Refusal::KeyConflict)));
     world.finish_lift_deferred(LIFTED_HOLD, RELEASED);
@@ -1004,10 +1183,13 @@ fn a_lift_is_admitted_keyed_joined_saved_and_replayed() {
 fn a_hold_owner_refusal_is_saved_and_replayed() {
     let mut world = World::new(Settings { authority_refuses: true, ..Settings::calm(931) });
     member(&mut world);
-    let ask = Ask::Lift { hold: LIFTED_HOLD, revision: 2, with_tasks: true };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::Lift { hold: LIFTED_HOLD, revision: 2, with_tasks: true },
+    );
     let first = world.request(SIGN_IN, [42; 16], ask.clone());
     world.commit_all();
-    let expected = Some(Reply::Outcome(Outcome::Refused(Refusal::Authority {
+    let expected = Some(Reply::Outcome(Outcome::refused(Refusal::Authority {
         proposable: None,
         lacking: jig_domain_people::Lack::HoldOwner {
             hold: LIFTED_HOLD,

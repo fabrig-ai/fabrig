@@ -2,6 +2,7 @@
 use crate::settings_support::{self as support, ask, run_configuration, settings_run_with_limits};
 use jig_core_world::{fixtures, world::World};
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -26,7 +27,9 @@ fn caller(mode: Caller) -> (World, notes::Scope) {
     let (mut world, signed, task) = settings_run_with_limits(true, None, run_configuration().1);
     let asking = core::ToolFamilies::JIG.ask.0;
     if !matches!(mode, Caller::WithoutAsking) {
-        let people::Ask::Create { batch, .. } = fixtures::chat(&world, 1, b"Keep preferences".as_slice().into()) else {
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            fixtures::chat(&world, 1, b"Keep preferences".as_slice().into()).ops.into_boxed().into_iter().next()
+        else {
             panic!("creation fixture")
         };
         let mut granted = batch[0].authority.clone();
@@ -39,8 +42,22 @@ fn caller(mode: Caller) -> (World, notes::Scope) {
             ..jig_test_profile::fixtures::person_unchanged(b"Keep preferences")
         };
         let revision = fixtures::live_row(&world, task).revisions.spec;
-        let reply =
-            ask(&mut world, signed, 102, people::Ask::Amend { project: 1, task, revision, amendment, release: None });
+        let reply = ask(
+            &mut world,
+            signed,
+            102,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(amendment),
+                        release: None,
+                    },
+                },
+            ),
+        );
         assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Amended { .. })), "{reply:?}");
     }
     if matches!(mode, Caller::Delegate) {
@@ -62,8 +79,8 @@ fn caller(mode: Caller) -> (World, notes::Scope) {
     (world, notes::Scope::Party { party: support::OWNER })
 }
 
-fn note(scope: &notes::Scope, name: u64, description: &[u8], body: &[u8], recalled: Option<u32>) -> core::NamedAction {
-    core::NamedAction::Note {
+fn note(scope: &notes::Scope, name: u64, description: &[u8], body: &[u8], recalled: Option<u32>) -> ops::Op {
+    ops::Op::Note {
         entry: notes::New {
             name,
             scope: scope.clone(),
@@ -78,10 +95,10 @@ fn note(scope: &notes::Scope, name: u64, description: &[u8], body: &[u8], recall
     }
 }
 
-fn call(world: &mut World, completion: u32, action: core::NamedAction) -> core::CallPart {
+fn call(world: &mut World, completion: u32, action: ops::Op) -> core::CallPart {
     let key = world.call_key(completion);
     let token = Token::new(u64::from(completion));
-    world.send(root::Event::Core(core::Event::NamedAction { to: ReplyTo::new(token), key, action }));
+    world.send(world.run_act(key, ReplyTo::new(token), action, None));
     let (to, found, answer) = world.answers.last().expect("named note answer");
     assert_eq!(*to, token);
     assert_eq!(*found, key);
@@ -106,7 +123,7 @@ fn stored_notes(world: &World) -> BTreeMap<root::Key, root::Record> {
 fn written(
     world: &mut World,
     completion: u32,
-    action: core::NamedAction,
+    action: ops::Op,
     scope: &notes::Scope,
     description: &[u8],
     revision: u32,
@@ -144,7 +161,7 @@ fn written(
     name
 }
 
-fn replay(world: &mut World, completion: u32, action: core::NamedAction, expected: &core::CallPart) {
+fn replay(world: &mut World, completion: u32, action: ops::Op, expected: &core::CallPart) {
     let rows = world.store.rows.clone();
     let applied = world.store.applied;
     assert_eq!(&call(world, completion, action), expected);
@@ -165,14 +182,33 @@ fn preferences(world: &mut World, scope: &notes::Scope) {
     let rows = stored_notes(world);
     for (completion, action) in [
         (3, note(scope, name, b"stale", b"", Some(1))),
-        (4, core::NamedAction::NoteDelete { scope: scope.clone(), name, recalled: 1 }),
+        (
+            4,
+            ops::Op::EditNote {
+                name,
+                place: Box::new(ops::NotePlace::Notes(scope.clone())),
+                change: Box::new(ops::party::NoteChange::Delete { recalled: 1 }),
+            },
+        ),
     ] {
         assert_eq!(call(world, completion, action), core::CallPart::NoteRefused(notes::Refusal::Moved { revision: 2 }));
         assert_eq!(stored_notes(world), rows);
     }
-    let drop = core::NamedAction::NoteDelete { scope: scope.clone(), name, recalled: 2 };
+    let drop = ops::Op::EditNote {
+        name,
+        place: Box::new(ops::NotePlace::Notes(scope.clone())),
+        change: Box::new(ops::party::NoteChange::Delete { recalled: 2 }),
+    };
     assert_eq!(
-        call(world, 5, core::NamedAction::NoteDelete { scope: scope.clone(), name, recalled: 2 }),
+        call(
+            world,
+            5,
+            ops::Op::EditNote {
+                name,
+                place: Box::new(ops::NotePlace::Notes(scope.clone())),
+                change: Box::new(ops::party::NoteChange::Delete { recalled: 2 })
+            }
+        ),
         core::CallPart::NoteDeleted { name }
     );
     assert!(stored_notes(world).is_empty(), "entry and index line erased together");
@@ -192,7 +228,7 @@ fn preferences(world: &mut World, scope: &notes::Scope) {
         (24, note(scope, 0, b"Body", b"x", None), notes::Refusal::PastBound { bytes: 1, bound: 0 }),
         (
             25,
-            core::NamedAction::NoteLines {
+            ops::Op::NoteLines {
                 entry: notes::New {
                     name: 1,
                     scope: scope.clone(),
@@ -233,7 +269,15 @@ fn a_run_keeps_its_persons_preferences_and_no_one_elses() {
     ] {
         let rows = stored_notes(&world);
         assert_eq!(
-            call(&mut world, completion, core::NamedAction::NoteDelete { scope, name: 1, recalled: 1 }),
+            call(
+                &mut world,
+                completion,
+                ops::Op::EditNote {
+                    name: 1,
+                    place: Box::new(ops::NotePlace::Notes(scope)),
+                    change: Box::new(ops::party::NoteChange::Delete { recalled: 1 })
+                }
+            ),
             core::CallPart::ToolDenied {
                 answer: authority::Answer::Refuse,
                 findings: Box::new([authority::Finding::Scope { source: authority::Source::Task }])
@@ -255,7 +299,14 @@ fn refused(world: &mut World, scope: &notes::Scope) {
     for (completion, action) in [
         (40, note(scope, 0, b"A preference", b"", None)),
         (41, note(scope, 1, b"Changed", b"", Some(1))),
-        (42, core::NamedAction::NoteDelete { scope: scope.clone(), name: 1, recalled: 1 }),
+        (
+            42,
+            ops::Op::EditNote {
+                name: 1,
+                place: Box::new(ops::NotePlace::Notes(scope.clone())),
+                change: Box::new(ops::party::NoteChange::Delete { recalled: 1 }),
+            },
+        ),
     ] {
         let rows = stored_notes(world);
         let denied = core::CallPart::ToolDenied {

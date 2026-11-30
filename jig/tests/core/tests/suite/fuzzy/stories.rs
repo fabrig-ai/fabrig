@@ -1,6 +1,7 @@
 use jig_core_world::faults::plan_fixture;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -58,35 +59,38 @@ fn random_pool_sizes_shrink_and_grow_while_finishes_wait_for_their_commits() {
             let mut authority = world.assigned.as_ref().expect("parent").run.authority.clone();
             authority.budget.spend = 10 + rng.below(8);
             authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-            world.send(root::Event::Core(core::Event::Delegate {
-                to: ReplyTo::new(Token::new(9000 + u64::from(completion))),
-                key: core::CallKey { task: parent.0, attempt: parent.1, completion, position: 0 },
-                batch: Box::new([core::Delegate {
-                    recipe: None,
-                    recipes: None,
-                    charter: None,
-                    charter_scope: tasks::CharterScope::Project,
-                    deadline: jig_domain_tasks::Deadline::Named,
-                    label: 0,
-                    flags: jig_domain_tasks::Flags::PLAIN,
-                    tracked: None,
-                    budget: jig_domain_people::Budget::Named,
-                    executor: tasks::Executor::Agent { charter: 1 },
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: b"pool work".as_slice().into(),
-                        parameters: Box::new([tasks::Parameter::Resource { name: 1, connector: 1, resource: 2 }]),
-                        inputs: Box::new([]),
-                    },
-                    contract: tasks::Contract::Report { words: 128 },
-                    authority,
-                    llm: None,
-                    symbolic_grants: Box::new([]),
-                    dependencies: Box::new([]),
-                    wake: Some(tasks::WakePolicy::DEFAULT),
-                }]),
-            }));
+            world.send(world.run_act(
+                core::CallKey { task: parent.0, attempt: parent.1, completion, position: 0 },
+                ReplyTo::new(Token::new(9000 + u64::from(completion))),
+                ops::Op::Create {
+                    batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                        recipe: None,
+                        recipes: None,
+                        charter: None,
+                        charter_scope: tasks::CharterScope::Project,
+                        deadline: jig_domain_tasks::Deadline::Named,
+                        label: 0,
+                        flags: jig_domain_tasks::Flags::PLAIN,
+                        tracked: None,
+                        budget: jig_domain_people::Budget::Named,
+                        executor: tasks::Executor::Agent { charter: 1 },
+                        spec: tasks::Spec {
+                            job: None,
+                            asks: false,
+                            words: b"pool work".as_slice().into(),
+                            parameters: Box::new([tasks::Parameter::Resource { name: 1, connector: 1, resource: 2 }]),
+                            inputs: Box::new([]),
+                        },
+                        contract: tasks::Contract::Report { words: 128 },
+                        authority,
+                        llm: None,
+                        symbolic_grants: Box::new([]),
+                        dependencies: Box::new([]),
+                        wake: Some(tasks::WakePolicy::DEFAULT),
+                    }])),
+                },
+                None,
+            ));
             let core::CallPart::Delegated(numbers) = &world.answers.last().expect("admitted delegate").2 else {
                 panic!("delegate not admitted");
             };
@@ -210,32 +214,37 @@ fn narrowed_policy_case(seed: u64) {
     world.hold_writes = true;
     world.call(1, 9201);
     let proposal = world.propose(2);
-    world.send(root::Event::Core(core::Event::People(jig_domain_people::Event::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9400)),
-        sign_in: world.sign_in.expect("person"),
-        key: [43; 16],
-        ask: jig_domain_people::Ask::ChangePolicy {
-            project: 1,
-            change: jig_domain_people::PolicyChange::Requirements {
-                requirements: Box::new([jig_domain_people::Requirement {
-                    connector: 1,
-                    kind: 5,
-                    pattern: jig_domain_people::Pattern {
-                        segments: Box::new([]),
-                        last: jig_domain_people::Last::Open(Box::new([])),
-                    },
-                    judge: jig_domain_people::Judge {
-                        connector: 2,
-                        requirement: 9 + u16::try_from(rng.below(4)).expect("requirement"),
-                        parameters: 0,
-                    },
-                    guard: jig_domain_people::Guard::Guarded,
-                    must_be_guarded: true,
-                }]),
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(9400)),
+                sign_in: world.sign_in.expect("person"),
+                key: [43; 16],
             },
-        },
-    })));
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: jig_domain_people::PolicyChange::Requirements {
+                    requirements: Box::new([jig_domain_people::Requirement {
+                        connector: 1,
+                        kind: 5,
+                        pattern: jig_domain_people::Pattern {
+                            segments: Box::new([]),
+                            last: jig_domain_people::Last::Open(Box::new([])),
+                        },
+                        judge: jig_domain_people::Judge {
+                            connector: 2,
+                            requirement: 9 + u16::try_from(rng.below(4)).expect("requirement"),
+                            parameters: 0,
+                        },
+                        guard: jig_domain_people::Guard::Guarded,
+                        must_be_guarded: true,
+                    }]),
+                },
+            },
+        )),
+        carrying: None,
+        models: Box::new([]),
+    }));
     world.release_writes();
     world.decide_proposal(proposal, true, 44);
     world.call(3, 9203);

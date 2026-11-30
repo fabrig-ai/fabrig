@@ -729,7 +729,7 @@ impl Protocol {
                 top::Request::Adopted { reply_to, result } => {
                     let outcome = match &result {
                         Ok(adopted) => jig_domain_people::Outcome::Adopted { project: adopted.repository.project },
-                        Err(_) => jig_domain_people::Outcome::Refused(jig_domain_people::Refusal::Unknown),
+                        Err(_) => jig_domain_people::Outcome::refused(jig_domain_people::Refusal::Unknown),
                     };
                     top::step(
                         &mut self.top,
