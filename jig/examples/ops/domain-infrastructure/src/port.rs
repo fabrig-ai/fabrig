@@ -295,6 +295,7 @@ fn resources(
         }
         resources::Ask::HoldTaken { .. }
         | resources::Ask::HoldReleased { .. }
+        | resources::Ask::TaskContexts { .. }
         | resources::Ask::TaskHold { .. }
         | resources::Ask::TaskHoldRefused { .. }
         | resources::Ask::WriterTaken { .. }

@@ -17,7 +17,11 @@ fn make_member(core: &mut Core, limits: &Limits, requester: tasks::Party, member
     assert!(core.tasks.task(number).is_some(), "made task {number}");
 }
 
-fn recipe(name: &[u8], executor: tasks::RecipeExecutor, delegates: Box<[tasks::recipes::Edge]>) -> tasks::Recipe {
+pub(super) fn recipe(
+    name: &[u8],
+    executor: tasks::RecipeExecutor,
+    delegates: Box<[tasks::recipes::Edge]>,
+) -> tasks::Recipe {
     tasks::Recipe {
         name: name.into(),
         template: tasks::RecipeTemplate {
@@ -102,6 +106,51 @@ fn lineage_names_requesters_and_their_work_nearest_first() {
         ]
     );
     assert!(core.tasks.run_context(ROOT).expect("root").lineage.is_empty());
+}
+
+#[test]
+fn context_carries_creation_facts_and_the_requester_words_position() {
+    const CREATED: Wall = Wall::from_nanos(12);
+    const MESSAGED: Wall = Wall::from_nanos(23);
+    const MESSAGE: u64 = 1;
+    let (mut core, limits) = tree_core();
+    let flags = tasks::Flags { listed: true, ..tasks::Flags::PLAIN };
+    let mut member = new_row(&core, ROOT, PERIOD, None);
+    member.flags = flags;
+    fixtures::make_batch_at(&mut core, &limits, PERSON, Box::new([member]), CREATED);
+    let word = tasks::Word {
+        number: MESSAGE,
+        from: PERSON,
+        kind: tasks::MessageKind::Words,
+        words: b"a word from the requester".as_slice().into(),
+        at: MESSAGED,
+        hits: 1,
+        eligible: true,
+    };
+    let env = Env { limits, now: Time::ZERO, wall: MESSAGED };
+    let mut out = step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Message {
+            reply_to: ReplyTo::new(TO),
+            project: 1,
+            operation: tasks::Message { task: ROOT, word },
+        }),
+    );
+    let mut position = None;
+    while let Some(request) = out.pop() {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Activity(row))))) = request
+            && row.task == ROOT
+            && let tasks::Line::Words { message: MESSAGE, .. } = row.line
+        {
+            position = Some(row.position);
+        }
+    }
+    let context = core.tasks.task_context(ROOT).expect("live task");
+    assert_eq!(
+        (context.activity, context.created_at, context.flags),
+        (position.expect("stored requester word"), CREATED, flags),
+    );
 }
 
 #[test]

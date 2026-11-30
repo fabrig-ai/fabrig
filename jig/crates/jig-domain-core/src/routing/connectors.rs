@@ -74,6 +74,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Resources(up) => match up {
+            resources::Up::TaskContexts { .. } => unreachable!("task contexts are answered by the engine port"),
             resources::Up::Holdings { request, holdings, refused } => {
                 core.judgements.answered(source, Subject::Holdings(request));
                 party::holdings::route_holdings(core, env, work, request, source, holdings, refused)

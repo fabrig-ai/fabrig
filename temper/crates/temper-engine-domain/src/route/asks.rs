@@ -254,7 +254,7 @@ pub(super) fn connector_ask(
                 forward(domain, Ask::Effects(effects::Ask::Close { task, root, ending }));
             }
         }
-        Ask::Effects(effects::Ask::Release { task, root, ending, entry }) => {
+        Ask::Effects(effects::Ask::Release { task, root, ending, entry, .. }) => {
             if connector == domain.config.forge_connector {
                 super::findings::goal_ended(domain, env, decision, task, forge_release_ending(ending.clone()));
                 let branches = forge_route::saved_branches(domain, env, task, root);
@@ -508,17 +508,21 @@ pub(super) fn connector_ask(
             | parts::Ask::Claimed { .. },
         )
         | Ask::Effects(effects::Ask::ProjectRoster { .. })
-        | Ask::Resources(resources::Ask::TaskHold { .. } | resources::Ask::TaskHoldRefused { .. }) => {}
+        | Ask::Resources(
+            resources::Ask::TaskContexts { .. }
+            | resources::Ask::TaskHold { .. }
+            | resources::Ask::TaskHoldRefused { .. },
+        ) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {
                 forward(domain, Ask::Lifecycle(lifecycle::Ask::CatchUp));
             }
         }
-        Ask::Resources(resources::Ask::Hold { task, resource, entry }) => {
+        Ask::Resources(resources::Ask::Hold { task, resource, entry, context }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.resource_taken(resource.clone(), task);
                 if !forge_route::hold_goal_at_base(domain, env, task, entry, &resource) {
-                    forward(domain, Ask::Resources(resources::Ask::Hold { task, resource, entry }));
+                    forward(domain, Ask::Resources(resources::Ask::Hold { task, resource, entry, context }));
                 }
             }
         }

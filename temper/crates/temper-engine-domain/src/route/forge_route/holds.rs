@@ -583,15 +583,24 @@ mod tests {
         let (mut domain, env, task) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
         let connector = domain.config.forge_connector;
         let resource = super::super::hub_name(connector, &goal_branch(), &env.limits.tasks).unwrap();
+        let context = jig_domain_core::test_access::core(&domain.engine).tasks.task_context(task).unwrap();
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         crate::route::asks::ask(
             &mut domain,
             &env,
             &mut decision,
             connector,
-            Ask::Resources(resources::Ask::Hold { task, resource: resource.clone(), entry: ENTRY }),
+            Ask::Resources(resources::Ask::Hold {
+                task,
+                resource: resource.clone(),
+                entry: ENTRY,
+                context: context.clone(),
+            }),
         );
         let Some(Work::Forge(event)) = domain.work.pop() else { panic!("the forge hears the taking") };
-        assert_eq!(event, forge::Event::Ask(Ask::Resources(resources::Ask::Hold { entry: ENTRY, task, resource })));
+        assert_eq!(
+            event,
+            forge::Event::Ask(Ask::Resources(resources::Ask::Hold { entry: ENTRY, task, resource, context }))
+        );
     }
 }

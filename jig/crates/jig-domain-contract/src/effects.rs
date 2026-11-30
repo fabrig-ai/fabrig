@@ -1,6 +1,7 @@
 //! Effect identities, descriptions and verdicts (jig/docs/design/domain/connectors.md, 2).
 
 use crate::ops::{CallKey, Ending, Party, Proposal};
+use crate::resources::SavedResource;
 use alloc::boxed::Box;
 use skein_lib::{ReplyTo, Token, Wall};
 
@@ -452,7 +453,7 @@ pub enum Ask {
     /// Operation that ends later: settle a closing task's effects, answered by `Up::Closed`.
     Close { task: u64, root: u64, ending: Ending },
     /// Operation that ends later: release a closing task's holds through the entry, answered by `Up::Released`.
-    Release { task: u64, root: u64, ending: Ending, entry: u64 },
+    Release { task: u64, root: u64, ending: Ending, entry: u64, saved: Box<[SavedResource]> },
 }
 
 /// An effect connector's answers, outbox outcomes and effect starts.

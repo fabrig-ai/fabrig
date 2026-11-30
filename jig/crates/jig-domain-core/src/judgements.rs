@@ -74,6 +74,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | resources::Ask::Hold { .. }
             | resources::Ask::HoldTaken { .. }
             | resources::Ask::HoldReleased { .. }
+            | resources::Ask::TaskContexts { .. }
             | resources::Ask::TaskHold { .. }
             | resources::Ask::TaskHoldRefused { .. }
             | resources::Ask::WriterTaken { .. }

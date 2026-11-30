@@ -201,6 +201,13 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
                 contract::Ask::Effects(contract::effects::Ask::ProjectRoster { request, facts }),
             ));
         }
+        Event::Connector(connector, Up::Resources(contract::resources::Up::TaskContexts { request, tasks })) => {
+            let tasks = crate::request_context::for_connector(&engine.core, &env.limits, connector, &tasks);
+            out.push(Request::Ask(
+                connector,
+                contract::Ask::Resources(contract::resources::Ask::TaskContexts { request, tasks }),
+            ));
+        }
         Event::Hosting(host::Hosting::RecallLoadedNote { to, task, attempt, name, revision, entry }) => {
             let recall =
                 hosts::calls::recall_loaded_note(&engine.core, &env.limits, (task, attempt), name, revision, entry);

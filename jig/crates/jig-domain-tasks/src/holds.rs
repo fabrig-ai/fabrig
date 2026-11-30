@@ -722,15 +722,27 @@ pub(crate) fn released(domain: &Domain, task: u64, holding: &Holding, out: &mut 
     }
 }
 
+fn held_here(domain: &Domain, connector: u16, holding: &Holding) -> bool {
+    name(holding).connector == connector && rule(domain, holding) != Some(HoldKind::Shared)
+}
+
+pub(crate) fn names_connector(domain: &Domain, row: &TaskRecord, connector: u16) -> bool {
+    for holding in &row.holdings {
+        if name(holding).connector == connector && (!row.holds_taken || held_here(domain, connector, holding)) {
+            return true;
+        }
+    }
+    false
+}
+
 pub(crate) fn standing(domain: &Domain, connector: u16) -> Box<[(u64, Name)]> {
     let mut holds = List::with_capacity(domain.waits.holders.capacity());
     for (number, _) in &domain.names {
         let row = record(domain, *number).expect("live task");
         if row.holds_taken {
             for holding in &row.holdings {
-                let name = name(holding);
-                if name.connector == connector && rule(domain, holding) != Some(HoldKind::Shared) {
-                    holds.push((*number, name.clone())).expect("subset of bounded live holds");
+                if held_here(domain, connector, holding) {
+                    holds.push((*number, name(holding).clone())).expect("subset of bounded live holds");
                 }
             }
         }

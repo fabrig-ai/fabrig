@@ -11,6 +11,24 @@ pub(crate) struct LiveWriter {
     effect_task: Option<u64>,
 }
 
+impl LiveWriter {
+    fn task(&self) -> Option<u64> {
+        match self.saved.writer {
+            Writer::Run { task, .. } => Some(task),
+            Writer::Effect { .. } => self.effect_task,
+        }
+    }
+}
+
+pub(crate) fn held_by_connector(domain: &Domain, task: u64, connector: u16) -> bool {
+    for (resource, slot) in &domain.writers {
+        if resource.connector == connector && slot.task() == Some(task) {
+            return true;
+        }
+    }
+    false
+}
+
 fn covers(domain: &Domain, task: u64, resource: &Name, limit: u32) -> bool {
     let Some(holder) = crate::holds::writer_holder(domain, resource) else { return false };
     below(domain, task, holder, limit)
@@ -81,10 +99,7 @@ fn free(
 ) {
     let live = held(domain, resource, writer);
     let number = live.saved.number;
-    let task = match writer {
-        Writer::Run { task, .. } => Some(task),
-        Writer::Effect { .. } => live.effect_task.or(effect_task),
-    };
+    let task = live.task().or(effect_task);
     domain.writers.remove(resource);
     out.push(Request::Erase { key: crate::Key::Writer(number) });
     out.push(Request::WriterFreed { task, resource: resource.clone(), writer });

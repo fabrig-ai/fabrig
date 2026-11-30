@@ -1,6 +1,7 @@
 //! Resource names, roles and holdings (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::{Executor, Hold, HoldSource, Refusal, Spec};
+use crate::ops::{Executor, Hold, HoldSource, Refusal, RunContext, Spec};
+use crate::requests::NamedTask;
 use alloc::boxed::Box;
 use skein_lib::{Duration, ReplyTo, Token};
 
@@ -154,11 +155,13 @@ pub enum Ask {
     /// Notification: a task was erased and its names need not be kept; no answer.
     Unname { task: u64 },
     /// Notification: a task took a write hold under this outbox entry; no answer.
-    Hold { task: u64, resource: Name, entry: u64 },
+    Hold { task: u64, resource: Name, entry: u64, context: Box<RunContext> },
     /// Notification: a task took a hold without an outbox entry; no answer.
     HoldTaken { task: u64, resource: Name },
     /// Notification: a task released a hold; no answer.
     HoldReleased { task: u64, resource: Name },
+    /// Same-step answer to `Up::TaskContexts`, in the batch's order. An oversized batch yields no rows.
+    TaskContexts { request: Token, tasks: Box<[NamedTask]> },
     /// Notification: a hold from this connector's account began or moved (`Some`),
     /// or ended at this revision (`None`). A restored hold is told as begun.
     TaskHold { task: u64, project: u32, revision: u64, held: Option<TaskHold> },
@@ -212,6 +215,9 @@ pub enum Up {
         holdings: Option<Box<[Box<[Holding]>]>>,
         refused: Option<HoldingsRefusal>,
     },
+    /// Consult live tasks with a standing or pending holding or a writer slot on this connector's
+    /// resources, or any live task during its restoration. Answered by `Ask::TaskContexts`.
+    TaskContexts { request: Token, tasks: Box<[u64]> },
     /// Unasked: a resource's role and hold kind.
     Resource { project: u32, name: Name, role: ResourceRole, hold: HoldKind },
     /// Set or clear the idle bound on this connector's standing write holding.
