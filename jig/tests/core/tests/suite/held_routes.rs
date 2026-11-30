@@ -319,7 +319,7 @@ fn question(world: &mut World, asker: u64, target: u64) -> u64 {
         asker,
         ops::Op::Message { task: target, kind: tasks::MessageKind::Question, words: QUESTION.into() },
     );
-    let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
         panic!("question: {:?}", world.answers.last());
     };
     *message
@@ -334,7 +334,10 @@ fn task_inbox(world: &World, task: u64) -> Box<[tasks::Word]> {
 }
 
 fn party_question(world: &mut World, asker: u64, question: u64, since: Wall, holder: Holder, sign_in: u64) {
-    assert_eq!(credit(world, asker, question).offer, Some(tasks::QuestionOffer { holder, since, relay: None }));
+    assert_eq!(
+        credit(world, asker, question).offer,
+        Some(tasks::QuestionOffer { holder, since, relay: None, holding: None, context: None })
+    );
     assert_eq!(inbox_objects(world, sign_in, Group::Questions), [InboxObject::Question { message: question }]);
 }
 

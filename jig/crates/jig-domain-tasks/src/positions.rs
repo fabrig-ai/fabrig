@@ -13,6 +13,27 @@ pub struct QuestionLine {
     pub line: u64,
     pub answer: Option<AnswerLine>,
     pub resolution: Option<QuestionResolution>,
+    pub holding: Option<QuestionHolding>,
+}
+
+/// A holder's progress on a question (jig/docs/design/domain/tasks/deferrals.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct QuestionHolding {
+    pub seen: bool,
+    pub reminder: Option<u64>,
+    pub reminded: bool,
+    pub deferral: Option<QuestionDeferral>,
+}
+
+/// The wait named by a holder, and its pending met entry (jig/docs/design/domain/tasks/deferrals.md, 3 and 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct QuestionDeferral {
+    pub until: crate::DeferUntil,
+    pub words: Box<[u8]>,
+    pub since: Wall,
+    pub attempt: u32,
+    pub condition: Option<u64>,
+    pub met: Option<u64>,
 }
 
 /// Kept with the first holder's position for late answers from either holder.
@@ -67,7 +88,8 @@ pub(crate) fn message(task: &mut TaskRecord, word: &Word, bound: u32) {
 /// Retain a question's existing history position, including when Move carries it.
 pub(crate) fn question(task: &mut TaskRecord, message: u64, position: u64, bound: u32) {
     let mut kept = List::with_capacity(bound);
-    kept.push(QuestionLine { message, line: position, answer: None, resolution: None }).expect("one question fits");
+    kept.push(QuestionLine { message, line: position, answer: None, resolution: None, holding: None })
+        .expect("one question fits");
     for answered in [false, true] {
         for line in &task.question_lines {
             if line.answer.is_some() != answered {

@@ -53,15 +53,14 @@ fn made(world: &World) -> u64 {
 }
 
 /// P43: a watched child awaiting this coordinator's answer cannot wake it by
-/// finishing. Each unanswered park must spend a run try and eventually hold
-/// with the question's words.
+/// finishing. The question wakes the coordinator, then earns one reminder
+/// without spending a run try. The coordinator reads it and stays idle
+/// until the child's question passes up at its bound.
 #[test]
 fn a_coordinator_watching_its_asker_is_woken() {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(SEED);
     configuration.core.defaults.charters[0].policy.resume = false;
     limits.core.tasks.inbox_bytes = 2048;
-    limits.core.tasks.retries.run.retries = 2;
-    let attempts = limits.core.tasks.retries.run.retries + 1;
     let mut world = World::new(Setup { seed: SEED, configuration: Some(configuration), limits, ..Setup::default() });
     finish_chat(&mut world, 0, b"done");
     let create = goal(
@@ -105,31 +104,38 @@ fn a_coordinator_watching_its_asker_is_woken() {
     assert_eq!(live_row(&world, child).phase, tasks::Phase::Active(tasks::Active::Idle));
     let woken = running(&world, coordinator);
     assert_ne!(woken, first, "the question wakes the coordinator once");
-    let mut tries = Vec::new();
-    for spent in 1..=attempts {
-        let run = running(&world, coordinator);
-        park(&mut world, run, (spent == 1).then_some(question));
-        let row = live_row(&world, coordinator);
-        tries.push(row.tries.run);
-        if spent < attempts {
-            assert!(
-                matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })),
-                "due again: {:?}, retry: {:?}",
-                row.phase,
-                row.retry_notice
-            );
-            assert_ne!(running(&world, coordinator), run, "another run is assigned at each park");
-        }
-    }
+    assert_eq!(live_row(&world, coordinator).due_reason, tasks::Why::Message { message: question });
+    park(&mut world, woken, Some(question));
+
+    let next = world.assignment();
+    let next_run = (next.task, next.attempt);
+    assert_eq!(next_run.0, coordinator);
+    assert!(next_run.1 > woken.1, "the reminder wakes a fresh run");
+    let [reminder] = next.messages.as_ref() else { panic!("one holding reminder") };
+    assert_eq!(reminder.kind, tasks::MessageKind::QuestionReminder { question });
+    assert!(reminder.number > question);
+    assert_eq!(live_row(&world, coordinator).tries, tasks::Tries::NONE);
+    let number = reminder.number;
+    park(&mut world, next_run, Some(number));
+    assert_eq!(live_row(&world, coordinator).phase, tasks::Phase::Active(tasks::Active::Idle));
+
+    let waits = world.domain.core().waits(child);
+    let wait = waits.own.iter().find(|wait| wait.kind == core::WaitKind::Question).expect("child waits for its answer");
+    let core::Bound::At { at: bound, then: core::AtBound::PassUp } = wait.bound else { panic!("question passes up") };
+    let before = Wall::from_nanos(bound.as_nanos() - 1);
+    let (now, wall) = world.clocks();
+    let before_now = now.saturating_add(Duration::from_nanos(before.as_nanos() - wall.as_nanos()));
+    world.fire_due(before_now, before);
     let row = live_row(&world, coordinator);
-    let tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Run), source: Some(source), .. } = &row.phase
-    else {
-        panic!("unanswered question must escalate past run tries: {:?}", row.phase)
-    };
-    assert_eq!(tries, (1..=attempts).collect::<Vec<_>>(), "each unanswered park spends a run try");
-    let words = format!("Task {child}'s question {question} is still open: May I proceed?");
-    assert_eq!(source.as_ref(), &tasks::HoldSource::Preparation { words: words.as_bytes().into() });
-    assert_eq!(live_row(&world, child).questions.first().expect("question remains open").number, question);
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(running(&world, coordinator), next_run, "no more reminder runs before the bound");
+    let credit = live_row(&world, child).questions.first().expect("question remains open");
+    assert_eq!(credit.number, question);
+    assert!(credit.offer.is_none());
+
+    world.fire_due(before_now.saturating_add(Duration::from_nanos(1)), bound);
+    assert!(live_row(&world, child).questions[0].offer.is_some(), "the bound passes the question up");
     world.close();
 }
 

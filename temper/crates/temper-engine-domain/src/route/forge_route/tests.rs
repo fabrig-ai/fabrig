@@ -4533,6 +4533,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
                         blocked_by: None,
                         recipe: None,
                         capacity: None,
+                        deferral: None,
                     }),
                 },
             }),

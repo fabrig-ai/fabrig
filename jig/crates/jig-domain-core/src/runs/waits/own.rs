@@ -188,24 +188,9 @@ impl Own {
 
     fn questions(&mut self, core: &Core, limits: &Limits, row: &TaskRecord) {
         for credit in &row.questions {
-            let Some((holder, at)) = question_place(core, row, credit) else { continue };
-            let Holder::Task(answerer) = holder else { continue };
-            if credit.offer.is_none() && credit.asked != row.requester {
-                continue;
+            if let Some(wait) = task_question(core, limits, row, credit) {
+                self.records.insert(wait);
             }
-            let since = core.wait_since(WaitKind::Question, at);
-            self.push(
-                row.number,
-                WaitKind::Question,
-                WaitObject::Question { number: credit.number, answerer },
-                since,
-                clock(
-                    since,
-                    limits.waits.question,
-                    tasks::deadline(row, core.run_wall),
-                    question_bound(core, limits, row, holder),
-                ),
-            );
         }
     }
 
@@ -379,6 +364,58 @@ pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
         kind: EntryKind::Proposal { proposer: Proposer::Task(row.number), number: proposal.number },
         at: since,
     })
+}
+
+/// The same clock used by the asker's wait records and alarms.
+pub(super) fn task_question(
+    core: &Core,
+    limits: &Limits,
+    row: &TaskRecord,
+    credit: &tasks::QuestionCredit,
+) -> Option<Wait> {
+    if credit.offer.is_none() && credit.asked != row.requester {
+        return None;
+    }
+    let (holder, at) = question_place(core, row, credit)?;
+    let Holder::Task(answerer) = holder else { return None };
+    let since = core.wait_since(WaitKind::Question, at);
+    let bound = clock(
+        since,
+        limits.waits.question,
+        tasks::deadline(row, core.run_wall),
+        question_bound(core, limits, row, holder),
+    );
+    Some(Wait {
+        task: row.number,
+        kind: WaitKind::Question,
+        object: WaitObject::Question { number: credit.number, answerer },
+        since,
+        bound: not_before(bound, since),
+        hears: None,
+    })
+}
+
+pub(super) fn deferral_bound(core: &Core, limits: &Limits, asker: u64, question: u64) -> Option<Wall> {
+    let row = core.tasks.task(asker)?;
+    if !crate::inbox::questions_live(&row.phase) {
+        return None;
+    }
+    for credit in &row.questions {
+        if credit.number != question {
+            continue;
+        }
+        let wait = if let Some(wait) = task_question(core, limits, row, credit) {
+            wait
+        } else {
+            let entry = party_question(core, row, credit)?;
+            party(core, limits, row, &entry, None)
+        };
+        return match wait.bound {
+            Bound::At { at, .. } => Some(at),
+            Bound::None(_) => None,
+        };
+    }
+    None
 }
 
 fn question_place(core: &Core, row: &TaskRecord, credit: &tasks::QuestionCredit) -> Option<(Holder, Wall)> {

@@ -1215,6 +1215,7 @@ fn accept_refused(
                         blocked_by: None,
                         recipe: None,
                         capacity: None,
+                        deferral: None,
                     }),
                 );
             }

@@ -41,6 +41,7 @@ pub fn offered(by: &Actor, op: &Op) -> bool {
             | Op::TakePerson { .. }
             | Op::HandBackPerson { .. }
             | Op::AnswerPerson { .. }
+            | Op::Defer { .. }
             | Op::Subscribe { .. }
             | Op::Unsubscribe { .. }
             | Op::Note { .. }
@@ -109,6 +110,7 @@ fn procedure(op: &Op) -> bool {
         | Op::TakePerson { .. }
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -194,6 +196,7 @@ fn party(op: &Op) -> bool {
         | Op::Application { .. } => true,
         Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -236,6 +239,7 @@ fn run(op: &Op) -> bool {
         | Op::Release { .. }
         | Op::Measure { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Withdraw { .. }

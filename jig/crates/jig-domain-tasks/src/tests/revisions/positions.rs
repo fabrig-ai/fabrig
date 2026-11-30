@@ -46,16 +46,15 @@ fn unanswered_questions_survive_reads_and_refuse_past_the_position_bound() {
     });
     h.send(Event::Started { task: 2, attempt: 1 });
     question_cycles(&mut h);
-    assert_eq!(
-        live(&h, 2).question_lines.as_ref(),
-        [
-            crate::QuestionLine { message: 3, line: 5, answer: None, resolution: None },
-            crate::QuestionLine { message: 1, line: 3, answer: None, resolution: None },
-        ]
-    );
+    let seen = Some(crate::QuestionHolding { seen: true, reminder: None, reminded: false, deferral: None });
+    let expected = [
+        crate::QuestionLine { message: 3, line: 5, answer: None, resolution: None, holding: seen.clone() },
+        crate::QuestionLine { message: 1, line: 3, answer: None, resolution: None, holding: seen },
+    ];
+    assert_eq!(live(&h, 2).question_lines.as_ref(), expected);
     h.env.limits = LIMITS;
     h.restart();
-    assert_eq!(live(&h, 2).question_lines.len(), 2);
+    assert_eq!(live(&h, 2).question_lines.as_ref(), expected);
 }
 
 fn question_cycles(h: &mut Harness) {

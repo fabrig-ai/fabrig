@@ -355,18 +355,25 @@ fn waiting(world: &World) -> Option<&[u8]> {
     })
 }
 
-fn read_question_in_run(seed: u64, wakes: bool, asker_parks: bool) -> (World, (u64, u64), tasks::Word, u64) {
-    let mut setup = story::setup(seed, true);
-    setup.limits.core.tasks.retries.run.retries = 2;
+fn start_question_holder(setup: jig_core_world::world::Setup, wake: tasks::WakePolicy) -> (World, (u64, u64)) {
     let mut world = World::new(setup);
     world.grant_account(2);
     let caller = fixtures::run(&world);
     let mut member = fixtures::member(&world, tasks::Executor::Agent { charter: 2 }, b"answer questions");
     member.authority.budget.spend = 60;
-    member.wake = Some(tasks::WakePolicy { questions: wakes, ..tasks::WakePolicy::DEFAULT });
+    member.wake = Some(wake);
     let task = fixtures::delegate(&mut world, caller, 1, member);
     let first = (task, live_row(&world, task).attempt);
     assert_eq!(waiting(&world), None);
+    (world, first)
+}
+
+fn read_question_in_run(seed: u64, wakes: bool, asker_parks: bool) -> (World, (u64, u64), tasks::Word, u64) {
+    let mut setup = story::setup(seed, true);
+    setup.limits.core.tasks.retries.run.retries = 2;
+    let wake = tasks::WakePolicy { questions: wakes, ..tasks::WakePolicy::DEFAULT };
+    let (mut world, first) = start_question_holder(setup, wake);
+    let task = first.0;
     let child = story::child(&mut world, first);
     let question = story::question_from(&mut world, child, first.0);
     world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
@@ -434,19 +441,131 @@ fn read_question(seed: u64, wakes: bool) -> (World, (u64, u64), tasks::Word) {
 }
 
 #[test]
-fn a_dead_watch_retries_with_the_question_part_and_spends_tries() {
+fn a_dead_watch_reminds_once_with_the_question_part_and_spends_no_tries() {
     let (mut world, run, question, read) = read_question_in_run(866, true, true);
-    let mut prior = run;
-    for (spent, read) in [(1, Some(read)), (2, None)] {
-        story::park_on_wakes(&mut world, prior, read);
-        let next = world.assigned.as_ref().expect("a stuck question starts another run");
-        assert_eq!(next.task, run.0);
-        assert!(next.attempt > prior.1, "park {spent}: {:?}", live_row(&world, run.0).phase);
-        assert_eq!(live_row(&world, run.0).tries.run, spent);
-        assert_eq!(live_row(&world, run.0).last_message, question.number);
-        assert_eq!(next.run.policy.instructions.as_ref(), b"S\n\nQ");
-        prior = (next.task, next.attempt);
-    }
+    story::park_on_wakes(&mut world, run, Some(read));
+    let next = world.assigned.as_ref().expect("one reminder run");
+    assert_eq!(next.task, run.0);
+    assert!(next.attempt > run.1);
+    assert_eq!(live_row(&world, run.0).tries, tasks::Tries::NONE);
+    assert_eq!(next.run.policy.instructions.as_ref(), b"S\n\nQ");
+    let [reminder] = next.messages.as_ref() else { panic!("just the holding reminder") };
+    assert_eq!(reminder.kind, tasks::MessageKind::QuestionReminder { question: question.number });
+    assert!(reminder.number > question.number);
+    assert!(
+        waiting(&world).unwrap().ends_with(b"Which next?\n"),
+        "the reminder does not take the question's place in the brief"
+    );
+    let next_run = (next.task, next.attempt);
+    let number = reminder.number;
+    story::turn(&mut world, next_run, Some(number));
+    story::park_on_wakes(&mut world, next_run, Some(number));
+    assert_eq!(live_row(&world, next_run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(live_row(&world, next_run.0).tries, tasks::Tries::NONE);
+    world.close();
+}
+
+fn person_words(world: &mut World, task: u64, call: u8) -> u64 {
+    fixtures::ask(
+        world,
+        call,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::Message { task, words: b"other words".as_slice().into(), kind: tasks::MessageKind::Words },
+        ),
+    );
+    live_row(world, task).inbox.last().expect("person's word").number
+}
+
+fn holder_has_seen(world: &World, holder: u64, question: u64) -> bool {
+    live_row(world, holder)
+        .question_lines
+        .iter()
+        .find(|line| line.message == question)
+        .expect("question position")
+        .holding
+        .as_ref()
+        .is_some_and(|holding| holding.seen)
+}
+
+fn next_attempt(world: &World, prior: (u64, u64)) -> (u64, u64) {
+    let next = world.assigned.as_ref().expect("unread word wakes the holder again");
+    assert_eq!(next.task, prior.0);
+    assert!(next.attempt > prior.1);
+    (next.task, next.attempt)
+}
+
+#[test]
+fn a_start_cut_and_a_committed_relay_leave_the_question_unseen_until_its_fence() {
+    let mut setup = story::setup(871, true);
+    setup.limits.core.tasks.run_inbox = 1;
+    let (mut world, first) = start_question_holder(setup, tasks::WakePolicy::DEFAULT);
+    let older = person_words(&mut world, first.0, 84);
+    let question = story::question(&mut world, first);
+    story::turn(&mut world, first, None);
+    story::park_on_wakes(&mut world, first, None);
+    let second = next_attempt(&world, first);
+    assert_eq!(world.assigned.as_ref().unwrap().messages.iter().map(|word| word.number).collect::<Vec<_>>(), [older]);
+    assert!(!holder_has_seen(&world, first.0, question.number), "the question was cut from the start");
+    story::turn(&mut world, second, Some(older));
+    assert!(world.inbound.contains(&question), "reading the older word frees room for the committed relay");
+    assert!(!holder_has_seen(&world, first.0, question.number), "a committed relay is not a read");
+    story::park_on_wakes(&mut world, second, Some(older));
+    let third = next_attempt(&world, second);
+    assert_eq!(live_row(&world, third.0).due_reason, tasks::Why::Message { message: question.number });
+    assert_eq!(world.assigned.as_ref().unwrap().messages.as_ref(), std::slice::from_ref(&question));
+    story::turn(&mut world, third, Some(question.number));
+    assert!(holder_has_seen(&world, first.0, question.number));
+    world.close();
+}
+
+#[test]
+fn a_refused_question_stays_unseen_until_the_next_runs_fence_takes_it() {
+    let setup = story::setup(872, true);
+    let (mut world, first) = start_question_holder(setup, tasks::WakePolicy::DEFAULT);
+    let question = story::question(&mut world, first);
+    story::turn(&mut world, first, None);
+    story::park_on_wakes(&mut world, first, None);
+    let second = next_attempt(&world, first);
+    assert_eq!(world.assigned.as_ref().unwrap().messages.as_ref(), std::slice::from_ref(&question));
+    let later = person_words(&mut world, first.0, 85);
+    world.turn_refusing(1, 0, Some(later), &[question.number], b"refuse the question, read the later word");
+    assert!(!holder_has_seen(&world, first.0, question.number));
+    story::park_on_wakes(&mut world, second, Some(later));
+    let third = next_attempt(&world, second);
+    assert_eq!(live_row(&world, third.0).due_reason, tasks::Why::Message { message: question.number });
+    assert_eq!(world.assigned.as_ref().unwrap().messages.as_ref(), std::slice::from_ref(&question));
+    story::turn(&mut world, third, Some(question.number));
+    assert!(holder_has_seen(&world, first.0, question.number));
+    world.close();
+}
+
+#[test]
+fn a_reminder_reserves_start_room_before_older_words_but_keeps_number_order() {
+    let mut setup = story::setup(873, false);
+    setup.limits.core.tasks.run_inbox = 2;
+    let quiet = tasks::WakePolicy { words: tasks::WakeRule::Never, ..tasks::WakePolicy::DEFAULT };
+    let (mut world, first) = start_question_holder(setup, quiet);
+    let child = story::child(&mut world, first);
+    let question = story::question_from(&mut world, child, first.0);
+    question_action(&mut world, child, 2, first.0, tasks::MessageKind::Words, b"older quiet word");
+    question_action(&mut world, child, 3, first.0, tasks::MessageKind::Words, b"newer quiet word");
+    let older = live_row(&world, first.0).inbox[1].number;
+    let newer = live_row(&world, first.0).inbox[2].number;
+    story::park_on_wakes(&mut world, child, None);
+    story::turn(&mut world, first, Some(question.number));
+    story::park_on_wakes(&mut world, first, Some(question.number));
+    let second = next_attempt(&world, first);
+    let [oldest, reminder] = world.assigned.as_ref().unwrap().messages.as_ref() else { panic!("two slots") };
+    assert_eq!(oldest.number, older);
+    assert!(older < newer && newer < reminder.number);
+    assert_eq!(reminder.kind, tasks::MessageKind::QuestionReminder { question: question.number });
+    let number = reminder.number;
+    story::turn(&mut world, second, Some(number));
+    story::park_on_wakes(&mut world, second, Some(number));
+    assert_eq!(live_row(&world, first.0).phase, tasks::Phase::Active(tasks::Active::Idle));
+    // A fence may admit the next deferred offer afterward, but may not take it retroactively.
+    assert_eq!(live_row(&world, first.0).inbox[0].number, newer);
     world.close();
 }
 

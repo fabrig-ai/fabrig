@@ -96,6 +96,24 @@ impl<'a> Node<'a> {
         Ok(Some(Self { at, field: field_name(name), elements: field_name(name), ..self }))
     }
 
+    /// The sole direct key of an object whose grammar has already been checked.
+    pub(crate) fn only_field(self) -> Result<&'a [u8], Problem> {
+        if !self.object() {
+            return Err(Problem { field: self.field, why: Why::Type });
+        }
+        let malformed = Problem { field: self.field, why: Why::Malformed };
+        let key = self.at.checked_add(1).ok_or(malformed)?;
+        let token = self.doc.token(key).ok_or(malformed)?;
+        if token.kind != Kind::Key {
+            return Err(malformed);
+        }
+        let after = self.doc.value_end(key.checked_add(1).ok_or(malformed)?).ok_or(malformed)?;
+        if self.doc.token(after).ok_or(malformed)?.kind != Kind::ObjectEnd {
+            return Err(malformed);
+        }
+        self.doc.text(token).ok_or(malformed)
+    }
+
     pub(crate) fn required(self, name: &'static [u8]) -> Result<Self, Problem> {
         self.field(name)?.ok_or(Problem { field: name, why: Why::Missing })
     }
@@ -200,6 +218,7 @@ fn field_name(key: &[u8]) -> &'static [u8] {
         b"action",
         b"age",
         b"amendment",
+        b"answer",
         b"answers",
         b"at",
         b"authority",
@@ -281,6 +300,7 @@ fn field_name(key: &[u8]) -> &'static [u8] {
         b"through",
         b"timers",
         b"tools",
+        b"until",
         b"value",
         b"wake",
         b"words",

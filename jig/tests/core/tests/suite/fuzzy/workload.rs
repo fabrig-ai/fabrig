@@ -53,6 +53,14 @@ fn runs_park_resume_and_move_at_any_step() -> Result<(), String> {
         parks::STUCK_IN_A_CIRCLE,
         parks::PARKS_ON_NOTHING,
         parks::WATCHES_A_TASK_THAT_CAN_ANSWER,
+        parks::REMINDER,
+        parks::MET_BY_ANSWER,
+        parks::MET_BY_TASK_END,
+        parks::MET_BY_TIME,
+        parks::DEAD_BY_QUESTION_END,
+        parks::DEAD_BY_UNREADABLE_WATCH,
+        parks::DEAD_BY_UNSUBSCRIBE,
+        parks::DEFERRED_PASS_UP,
     ];
     let mut sweep = Sweep::new("runs_park_resume_and_move_at_any_step");
     for kind in configured {

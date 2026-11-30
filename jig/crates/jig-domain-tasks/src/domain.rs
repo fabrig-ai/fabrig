@@ -79,6 +79,7 @@ pub struct Domain {
     pub(crate) names: Map<u64, Id<Task>>,
     pub(crate) question_changes: List<u64>,
     pub(crate) question_owners: Map<u64, u64>,
+    pub(crate) passed_questions: Map<(u64, u64), u64>, // (holder, question) -> asker
     pub(crate) stuck: crate::stuck::Index,
     pub(crate) question_ends: Map<u64, List<u64>>,
     pub(crate) live_agents: u32,
@@ -311,6 +312,7 @@ impl Domain {
             names: Map::with_capacity(limits.tasks),
             question_changes: List::uncapped(),
             question_owners: Map::uncapped(),
+            passed_questions: Map::uncapped(),
             stuck: crate::stuck::Index::new(limits),
             question_ends: Map::uncapped(),
             live_agents: 0,
@@ -967,6 +969,35 @@ pub fn step_with_charters(
             );
             domain.unpin_reports(owner);
         }
+        Event::Defer {
+            reply_to,
+            project,
+            task,
+            attempt,
+            asker,
+            question,
+            until,
+            words,
+            at,
+            bound,
+            subscription,
+            reads_project,
+        } => {
+            let act = crate::deferrals::Act {
+                project,
+                task,
+                attempt,
+                asker,
+                question,
+                until,
+                words,
+                at,
+                bound,
+                subscription,
+                reads_project,
+            };
+            crate::deferrals::defer(domain, env, reply_to, act, out);
+        }
         Event::Message { reply_to, project, operation } => {
             crate::inbox::message(domain, env, reply_to, project, operation, false, out);
         }
@@ -1158,8 +1189,8 @@ pub fn step_with_charters(
         Event::Settled { task } => crate::closing::settled(domain, env, task, out),
         Event::QuestionOwedNotice { task, message } => crate::questions::owed(domain, env, task, message, out),
         Event::RecheckStuck => crate::stuck::review(domain, env, out),
-        Event::QuestionParked { task, question, reason } => {
-            crate::stuck::reasoned(domain, env, task, question, reason, out);
+        Event::HoldingEntries { task, entries } => {
+            crate::questions::holdings::numbered(domain, env, task, &entries, out);
         }
         Event::NothingAwaitedNotice { task, message } => {
             crate::run::nothing_awaited_notice(domain, env, task, message, out);
@@ -1179,6 +1210,9 @@ pub fn step_with_charters(
         Event::Check => crate::stored::check(domain, env, out),
         Event::Restored => {
             let replay = domain.checked();
+            if replay {
+                crate::questions::holdings::restore_seen(domain, &env.limits);
+            }
             crate::stored::restored(domain, env, out);
             if replay && domain.ready() {
                 crate::proposals::rearm_all(domain, env);
@@ -1312,7 +1346,7 @@ pub(crate) fn fact(domain: &mut Domain, observation: Fact) {
 pub(crate) fn refused(to: ReplyTo, task: Option<u64>, why: Refusal, out: &mut Queue<Request>) {
     out.push(Request::Refused {
         reply_to: to,
-        problem: Problem { task, why, blocked_by: None, recipe: None, capacity: None },
+        problem: Problem { task, why, blocked_by: None, recipe: None, capacity: None, deferral: None },
     });
 }
 
@@ -1435,7 +1469,7 @@ impl Domain {
             session_kinds: crate::wake::session_kinds(domain, number, inbox.as_slice()),
             reasons: {
                 let mut reasons = crate::wake::reasons(domain, number, inbox.as_slice());
-                if !self.open_questions(number).is_empty() {
+                if crate::questions::holdings::gives_reason(domain, task) {
                     reasons = reasons.union(crate::Reasons::QUESTION);
                 }
                 if !task.unrecorded.is_empty() {

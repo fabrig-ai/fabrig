@@ -247,7 +247,9 @@ pub(crate) fn relay_payload(
                             }
                             tasks::MessageKind::Words
                         }
-                        MessageForm::Question => unreachable!("questions are decoded into operations"),
+                        MessageForm::Question | MessageForm::Defer { .. } => {
+                            unreachable!("questions and deferrals are decoded into operations")
+                        }
                         MessageForm::Answer { question } => {
                             if let Some(words) = forge_route::refused_answer(
                                 domain,

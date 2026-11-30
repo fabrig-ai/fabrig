@@ -37,6 +37,53 @@ fn a_live_task_round_trips_its_news_wait() {
 }
 
 #[test]
+fn question_positions_and_offers_round_trip_their_holdings_and_context() {
+    const QUESTION: u64 = 41;
+    const HOLDER: u64 = 19;
+    const COVER: u64 = 23;
+    const SINCE: Wall = Wall::from_nanos(20);
+    for (until, condition) in [
+        (domain::DeferUntil::Answer { question: 43 }, None),
+        (domain::DeferUntil::Task { task: 29 }, Some(2)),
+        (domain::DeferUntil::At { at: Wall::from_nanos(31) }, Some(3)),
+    ] {
+        let mut record = current_record();
+        let deferral = domain::QuestionDeferral {
+            until,
+            words: Box::new([b'w'; 200]),
+            since: SINCE,
+            attempt: 3,
+            condition,
+            met: Some(52),
+        };
+        let holding =
+            domain::QuestionHolding { seen: true, reminder: None, reminded: true, deferral: Some(deferral.clone()) };
+        record.question_lines = Box::new([domain::QuestionLine {
+            message: QUESTION,
+            line: 7,
+            answer: None,
+            resolution: None,
+            holding: Some(holding.clone()),
+        }]);
+        record.questions = Box::new([domain::QuestionCredit {
+            number: QUESTION,
+            answerer: domain::Party::Task(HOLDER),
+            asked: domain::Party::Task(HOLDER),
+            line: 11,
+            offer: Some(domain::QuestionOffer {
+                holder: domain::EscalationHolder::Task(COVER),
+                since: SINCE,
+                relay: Some(domain::QuestionRelay { entry: 51, words: b"Please answer".as_slice().into() }),
+                holding: Some(holding),
+                context: Some(domain::QuestionDeferral { condition: None, met: None, ..deferral }),
+            }),
+        }]);
+        let row = live_record(record);
+        assert_eq!(saved_tasks(&row), Ok(row));
+    }
+}
+
+#[test]
 fn a_live_task_round_trips_its_parked_result() {
     for parked in [
         domain::TaskResult::Report { words: b"delivered".as_slice().into() },
@@ -416,7 +463,8 @@ fn a_task_record_without_optional_values_reads_back() {
     record.hold_wait_since = None;
     record.last_answer = None;
     record.invalid_result = None;
-    record.question_lines = Box::new([domain::QuestionLine { message: 5, line: 7, answer: None, resolution: None }]);
+    record.question_lines =
+        Box::new([domain::QuestionLine { message: 5, line: 7, answer: None, resolution: None, holding: None }]);
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }

@@ -42,7 +42,7 @@ fn task_answer(core: &Core, problem: tasks::Problem, at: Option<u32>) -> people:
 
 #[expect(clippy::too_many_lines, reason = "total task refusal translation preserves each party answer")]
 fn task_refusal(core: &Core, problem: tasks::Problem) -> Result<people::Refusal, people::Again> {
-    let tasks::Problem { task, why, blocked_by, capacity, recipe } = problem;
+    let tasks::Problem { task, why, blocked_by, capacity, recipe, deferral: _ } = problem;
     if let Some(words) = recipe {
         return Ok(people::Refusal::Recipe { words });
     }

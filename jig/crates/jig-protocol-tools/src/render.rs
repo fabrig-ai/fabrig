@@ -79,7 +79,14 @@ pub fn render(part: &CallPart) -> Rendered {
             };
             text(&[b"Already decided: proposal ", Decimal::of(*proposal).as_bytes(), b" was ", outcome], false)
         }
-        CallPart::Sent { message } => text(&[b"Sent message ", Decimal::of(*message).as_bytes()], false),
+        CallPart::Sent { message, deferred } => {
+            let number = Decimal::of(*message);
+            if *deferred {
+                text(&[b"Question ", number.as_bytes(), b" deferred"], false)
+            } else {
+                text(&[b"Sent message ", number.as_bytes()], false)
+            }
+        }
         CallPart::Subscribed { subscription } => text(&[b"Subscribed ", Decimal::of(*subscription).as_bytes()], false),
         CallPart::Delegated(numbers) => delegated(numbers),
         CallPart::NoteDeleted { name } => text(&[b"Deleted note ", Decimal::of(*name).as_bytes()], false),
@@ -318,10 +325,68 @@ fn subscription_refused(problem: &jig_domain_tasks::Problem) -> Rendered {
             true,
         );
     }
-    task_problem(problem)
+    ordinary_task_problem(problem)
+}
+
+fn deferral_problem(problem: &jig_domain_tasks::Problem, why: jig_domain_tasks::DeferralRefusal) -> Rendered {
+    use jig_domain_tasks::DeferralRefusal;
+    match why {
+        DeferralRefusal::NotOpen { question } => deferral_question(question, b" is not open"),
+        DeferralRefusal::NotHeld { question } => {
+            deferral_question(question, b" is not held by this task; only its current holder defers it")
+        }
+        DeferralRefusal::NoBound { question } => {
+            deferral_question(question, b" has no bound to fall back on; answer it, or ask your requester")
+        }
+        DeferralRefusal::Words => text(&[b"Refused: a deferral's words are 1 to 200 bytes on one line"], true),
+        DeferralRefusal::Answer { question } => text(
+            &[
+                b"Refused: until answer ",
+                Decimal::of(question).as_bytes(),
+                b": ",
+                Decimal::of(question).as_bytes(),
+                b" is no open question of this task's",
+            ],
+            true,
+        ),
+        DeferralRefusal::Task { task } => {
+            let words = subscription_refused(problem);
+            let detail = words.text.strip_prefix(b"Refused: ").unwrap_or(&words.text);
+            text(&[b"Refused: until task ", Decimal::of(task).as_bytes(), b": ", detail], true)
+        }
+        DeferralRefusal::AtPast => text(&[b"Refused: until at: the time is not after now"], true),
+        DeferralRefusal::AtBound { question, bound } => text(
+            &[
+                b"Refused: until at: the time is not before question ",
+                Decimal::of(question).as_bytes(),
+                b"'s bound, ",
+                Decimal::of(bound.as_nanos()).as_bytes(),
+            ],
+            true,
+        ),
+        DeferralRefusal::Circle { question } => text(
+            &[
+                b"Refused: deferring question ",
+                Decimal::of(question).as_bytes(),
+                b" so would close a circle of deferrals",
+            ],
+            true,
+        ),
+    }
+}
+
+fn deferral_question(question: u64, why: &[u8]) -> Rendered {
+    text(&[b"Refused: question ", Decimal::of(question).as_bytes(), why], true)
 }
 
 fn task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
+    if let Some(why) = problem.deferral {
+        return deferral_problem(problem, why);
+    }
+    ordinary_task_problem(problem)
+}
+
+fn ordinary_task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
     use jig_domain_tasks::Refusal;
     if let Refusal::Busy = problem.why {
         return task_busy(problem);

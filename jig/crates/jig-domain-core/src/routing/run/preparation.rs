@@ -265,14 +265,24 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
 }
 
 pub(crate) fn start_messages(inbox: Box<[tasks::Word]>, most: u32, offered: tasks::Reasons) -> Box<[tasks::Word]> {
-    let mut messages = List::with_capacity(most);
-    for word in inbox {
-        if !tasks::offered(&word, offered) {
-            continue;
-        }
-        if messages.len() == most {
+    // Reserve room for holding entries, then walk the inbox in number order.
+    let mut holding_room = 0_u32;
+    for word in &inbox {
+        if holding_room == most {
             break;
         }
+        if tasks::holding_entry(&word.kind) {
+            holding_room = holding_room.checked_add(1).expect("bounded holding entries");
+        }
+    }
+    let mut ordinary_room = most.checked_sub(holding_room).expect("holding room is bounded");
+    let mut messages = List::with_capacity(most);
+    for word in inbox {
+        let room = if tasks::holding_entry(&word.kind) { &mut holding_room } else { &mut ordinary_room };
+        if *room == 0 || !tasks::offered(&word, offered) {
+            continue;
+        }
+        *room = room.checked_sub(1).expect("start inbox has room for word");
         messages.push(word).expect("start inbox bound");
     }
     messages.into_boxed()

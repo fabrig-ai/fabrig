@@ -27,6 +27,7 @@ mod sweep;
 mod walking;
 pub use walking::{Scenario, Walking};
 mod deliveries;
+mod holding_wakes;
 mod store;
 mod store_check;
 pub use constructors::fixture;
@@ -148,6 +149,7 @@ pub struct World {
     /// Workload faults, including table saturation at every checked quiet point
     /// (jig/docs/design/domain/testing-workloads.md, 5).
     pub fault_ledger: Option<skein_world::faults::FaultLedger>,
+    holding_wakes: Option<holding_wakes::Ledger>,
     pub(crate) restart_config: (Rc<root::Config>, root::Limits),
     startup: Option<fn(&mut root::Domain)>,
     fixture_rows: Box<[root::Record]>,
@@ -838,6 +840,12 @@ impl World {
                     skein_world::inspect::check_waits(&[&inspection], moment)?;
                     skein_world::inspect::check_tables(&[&inspection], moment)?;
                     jig_inspect::records(self.domain.core(), moment, self.record_wall)?;
+                    if let Some(wakes) = &mut self.holding_wakes {
+                        wakes.check(&self.store, self.domain.core(), self.seed)?;
+                        if let Some(faults) = &mut self.fault_ledger {
+                            wakes.report(faults, env.now)?;
+                        }
+                    }
                     if let Some(ledger) = &mut self.fault_ledger {
                         ledger.saturation(
                             &[

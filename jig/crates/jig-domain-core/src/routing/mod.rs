@@ -208,6 +208,10 @@ impl Core {
                 referenced: message_reference(task, target)
                     || self.tasks.question_answer_reference(target, key.task, question),
             },
+            ToolKind::DeferQuestion { target, question } => authority::Call::Message {
+                referenced: message_reference(task, target)
+                    || self.tasks.question_defer_reference(target, key.task, question),
+            },
             ToolKind::Note { scope } => {
                 let scope = match scope {
                     notes::Scope::Deployment => authority::NoteScope::Deployment,
@@ -293,9 +297,10 @@ impl Core {
     fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
         match kind {
             ToolKind::Delegate => self.settings.tools.delegate,
-            ToolKind::Message { .. } | ToolKind::AnswerQuestion { .. } | ToolKind::MarkRead => {
-                self.settings.tools.message
-            }
+            ToolKind::Message { .. }
+            | ToolKind::AnswerQuestion { .. }
+            | ToolKind::DeferQuestion { .. }
+            | ToolKind::MarkRead => self.settings.tools.message,
             ToolKind::Control => self.settings.tools.control,
             ToolKind::Decide => self.settings.tools.decide,
             ToolKind::Propose => self.settings.tools.propose,

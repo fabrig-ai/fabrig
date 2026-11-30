@@ -879,6 +879,8 @@ fn object(
                     | tasks::MessageKind::Proposal { .. }
                     | tasks::MessageKind::SettingsDecision { .. }
                     | tasks::MessageKind::ProposalDecision { .. }
+                    | tasks::MessageKind::DeferralMet { .. }
+                    | tasks::MessageKind::QuestionReminder { .. }
                     | tasks::MessageKind::PassedQuestion { .. }
                     | tasks::MessageKind::PassedAnswer { .. }
                     | tasks::MessageKind::Escalation { .. }

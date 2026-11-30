@@ -214,13 +214,14 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
 const WAITING_OPENING: &[u8] = b"Questions asked of you, still open, oldest first:\n";
 const WORDS_OPENING: &[u8] = b"Words sent to you, not yet recorded, oldest first:\n";
 
-fn question_heading(question: tasks::OpenQuestion) -> Box<[u8]> {
-    let asker = Decimal::of(question.asker);
-    let number = Decimal::of(question.number);
-    let parts = [
+fn question_heading(question: &tasks::WaitingQuestion) -> Box<[u8]> {
+    let asker = Decimal::of(question.open.asker);
+    let number = Decimal::of(question.open.number);
+    let label = if question.passed_up { b" asks (passed-up question ".as_slice() } else { b" asks (question " };
+    let heading = [
         b"Task ".as_slice(),
         asker.as_bytes(),
-        b" asks (question ",
+        label,
         number.as_bytes(),
         b"); answer with message target=",
         asker.as_bytes(),
@@ -228,15 +229,39 @@ fn question_heading(question: tasks::OpenQuestion) -> Box<[u8]> {
         number.as_bytes(),
         b":\n",
     ];
-    let mut length = 0_usize;
-    for part in parts {
-        length = length.checked_add(part.len()).expect("bounded heading");
+    let mut measure = Writer::measure(usize::MAX);
+    for part in heading {
+        measure.put(part).expect("bounded heading");
     }
-    let mut writer = Writer::new(length);
-    for part in parts {
+    question_deferrals(&mut measure, question);
+    let mut writer = Writer::new(measure.written());
+    for part in heading {
         writer.put(part).expect("measured heading");
     }
+    question_deferrals(&mut writer, question);
     writer.finish()
+}
+
+fn question_deferrals(writer: &mut Writer, question: &tasks::WaitingQuestion) {
+    if let Some(deferral) = &question.deferral {
+        deferral_line(writer, b"Deferred until ", deferral);
+    }
+    if let Some(context) = &question.context {
+        deferral_line(writer, b"Its last holder deferred it until ", context);
+    }
+}
+
+fn deferral_line(writer: &mut Writer, prefix: &[u8], deferral: &tasks::QuestionDeferral) {
+    let (label, number, suffix) = match deferral.until {
+        tasks::DeferUntil::Answer { question } => (b"the answer to question ".as_slice(), question, b"".as_slice()),
+        tasks::DeferUntil::Task { task } => (b"task ".as_slice(), task, b" ends".as_slice()),
+        tasks::DeferUntil::At { at } => (b"Unix-epoch ns ".as_slice(), at.as_nanos(), b"".as_slice()),
+    };
+    let number = Decimal::of(number);
+    let met = if deferral.met.is_some() { b" It is met.".as_slice() } else { b"".as_slice() };
+    for part in [prefix, label, number.as_bytes(), suffix, b", because ", &deferral.words, b".", met, b"\n"] {
+        writer.put(part).expect("measured deferral line");
+    }
 }
 
 fn words_heading(word: &tasks::Word) -> Box<[u8]> {
@@ -274,12 +299,13 @@ fn waiting_read(core: &Core, task: u64, carried: u32, bytes: u32) -> BriefRead {
     let Some(row) = core.tasks.task(task) else { return BriefRead::Failed };
     let offered = crate::routing::run::parts::preparation_offered(core, context);
     let messages = crate::routing::run::preparation::start_messages(context.inbox.clone(), carried, offered);
-    let open = core.tasks.open_questions(task);
+    let open = core.tasks.waiting_questions(task);
     let mut questions = List::with_capacity(open.len());
     for question in open.into_boxed() {
         let mut carried = false;
         for message in &messages {
-            carried |= message.kind == tasks::MessageKind::Question && message.number == question.number;
+            carried |= message.kind == tasks::MessageKind::Question && message.number == question.open.number
+                || message.kind == (tasks::MessageKind::PassedQuestion { question: question.open.number });
         }
         if !carried {
             questions.push(question).expect("open question subset");
@@ -290,7 +316,7 @@ fn waiting_read(core: &Core, task: u64, carried: u32, bytes: u32) -> BriefRead {
 
 fn waiting_text(
     core: &Core,
-    questions: &List<tasks::OpenQuestion>,
+    questions: &List<tasks::WaitingQuestion>,
     unrecorded: &[tasks::Word],
     bytes: u32,
 ) -> BriefRead {
@@ -302,9 +328,9 @@ fn waiting_text(
     let words_opening = if unrecorded.is_empty() { b"".as_slice() } else { WORDS_OPENING };
     let mut length = opening.len();
     for question in questions {
-        let Some(words) = core.open_question_words(*question) else { return BriefRead::Failed };
+        let Some(words) = core.open_question_words(question.open) else { return BriefRead::Failed };
         length = length
-            .checked_add(question_heading(*question).len())
+            .checked_add(question_heading(question).len())
             .expect("bounded headings")
             .checked_add(words.len())
             .expect("bounded question words")
@@ -329,8 +355,8 @@ fn waiting_text(
     let mut kept = skein_lib::bytes::utf8_prefix(opening, bound).len();
     let mut cut = kept < opening.len();
     for question in questions {
-        let words = core.open_question_words(*question).expect("measured question words");
-        let heading = question_heading(*question);
+        let words = core.open_question_words(question.open).expect("measured question words");
+        let heading = question_heading(question);
         let newline = if words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
         for part in [heading.as_ref(), words, newline] {
             if cut {
@@ -364,8 +390,8 @@ fn waiting_text(
     let mut exact = Writer::new(kept);
     exact.put(skein_lib::bytes::utf8_prefix(opening, exact.room())).expect("bounded opening");
     for question in questions {
-        let heading = question_heading(*question);
-        let words = core.open_question_words(*question).expect("measured words");
+        let heading = question_heading(question);
+        let words = core.open_question_words(question.open).expect("measured words");
         let newline = if words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
         for part in [heading.as_ref(), words, newline] {
             exact.put(skein_lib::bytes::utf8_prefix(part, exact.room())).expect("measured waiting text");
@@ -844,6 +870,11 @@ mod tests {
     }
 
     fn kept_words(question: bool) -> (Core, crate::Limits) {
+        kept_words_with_offer(question, None)
+    }
+
+    fn kept_words_with_offer(question: bool, mut offer: Option<tasks::QuestionOffer>) -> (Core, crate::Limits) {
+        let first_holder = if offer.is_some() { 3 } else { 2 };
         let (mut core, limits) = crate::tests::make_tree();
         core.current.test_charter_mut(1).policy.resume = false;
         let mut rows = List::with_capacity(4);
@@ -855,10 +886,10 @@ mod tests {
                 if question {
                     row.questions = Box::new([tasks::QuestionCredit {
                         number: 76,
-                        answerer: tasks::Party::Task(2),
-                        asked: tasks::Party::Task(2),
+                        answerer: tasks::Party::Task(first_holder),
+                        asked: tasks::Party::Task(first_holder),
                         line: row.activity,
-                        offer: None,
+                        offer: offer.take(),
                     }]);
                 }
             } else {
@@ -886,10 +917,15 @@ mod tests {
                         eligible: true,
                     },
                 ]);
-                if question {
-                    row.question_lines =
-                        Box::new([tasks::QuestionLine { message: 76, line: 0, answer: None, resolution: None }]);
-                }
+            }
+            if number == first_holder && question {
+                row.question_lines = Box::new([tasks::QuestionLine {
+                    message: 76,
+                    line: 0,
+                    answer: None,
+                    resolution: None,
+                    holding: None,
+                }]);
             }
             rows.push(row).expect("four fixture rows");
         }
@@ -939,6 +975,50 @@ mod tests {
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].bytes.as_ref(), expected.as_ref());
         assert_eq!(parts[0].left, 0);
+    }
+
+    #[test]
+    fn waiting_shows_a_seen_passed_up_question_even_when_its_met_entry_is_carried() {
+        let deferred = tasks::QuestionDeferral {
+            until: tasks::DeferUntil::Answer { question: 41 },
+            words: b"the user rules on the budget".as_slice().into(),
+            since: Wall::EPOCH,
+            attempt: 1,
+            condition: None,
+            met: Some(81),
+        };
+        let context = tasks::QuestionDeferral {
+            until: tasks::DeferUntil::Task { task: 57 },
+            words: b"the change must land first".as_slice().into(),
+            met: None,
+            ..deferred.clone()
+        };
+        let offer = tasks::QuestionOffer {
+            holder: tasks::EscalationHolder::Task(2),
+            since: Wall::EPOCH,
+            relay: Some(tasks::QuestionRelay { entry: 80, words: b"Which form?".as_slice().into() }),
+            holding: Some(tasks::QuestionHolding {
+                seen: true,
+                reminder: None,
+                reminded: false,
+                deferral: Some(deferred),
+            }),
+            context: Some(context),
+        };
+        let (core, _) = kept_words_with_offer(true, Some(offer));
+        let inbox = &core.contexts.get(&2).expect("waiting context").inbox;
+        let [entry] = inbox.as_ref() else { panic!("only the met entry, not the delivery") };
+        assert_eq!(entry.kind, tasks::MessageKind::DeferralMet { question: 76 });
+        assert_eq!(entry.number, 81);
+        assert_eq!(entry.from, tasks::Party::Task(9));
+        assert_eq!(entry.words.as_ref(), b"Your deferral of question 76 is met: the answer to question 41 has come. You deferred it because the user rules on the budget. Answer it, or defer it again.");
+        let BriefRead::Got(parts) = waiting_read(&core, 2, 1, 4096) else { panic!("waiting text") };
+        let question_text = b"Questions asked of you, still open, oldest first:\n\
+            Task 9 asks (passed-up question 76); answer with message target=9, form=answer, question=76:\n\
+            Deferred until the answer to question 41, because the user rules on the budget. It is met.\n\
+            Its last holder deferred it until task 57 ends, because the change must land first.\n\
+            Which form?\n\n";
+        assert_eq!(parts[0].bytes.strip_prefix(question_text.as_slice()), Some(WORDS_TEXT));
     }
 
     #[test]

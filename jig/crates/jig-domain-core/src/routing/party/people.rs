@@ -731,6 +731,7 @@ pub(crate) fn tag_people_part(
                     | Op::Message { .. }
                     | Op::Introduce { .. }
                     | Op::MarkRead { .. }
+                    | Op::Defer { .. }
                     | Op::Subscribe { .. }
                     | Op::Unsubscribe { .. }
                     | Op::Note { .. }
