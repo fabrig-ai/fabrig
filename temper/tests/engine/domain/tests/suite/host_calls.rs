@@ -1872,7 +1872,7 @@ fn a_goal_reads_a_whole_design_result_in_practical_pages() {
 fn assert_no_coordinator_close_out(run: &engine::Assignment) {
     let instructions = String::from_utf8_lossy(&run.run.policy.instructions);
     assert!(instructions.contains("No agent merges or lands."));
-    assert!(instructions.contains("A goal never finishes itself: its closer lands g and ends it."));
+    assert!(instructions.contains("Only the closer lands g and ends the goal."));
     for removed in ["read_job", "full or docs", "check each acceptance item"] {
         assert!(!instructions.contains(removed), "coordinator retains removed duty: {removed}");
     }

@@ -65,7 +65,10 @@ fn fabrig_design_rules_reach_their_wakes() {
         .union(Reasons::PERSON_STALLED)
         .union(Reasons::WORDS);
     let rules = [
-        ("ending `[in flight: change N]`", Reasons::ALL),
+        (
+            "deliver a **Not yet** entry ending `[in flight: change N]` once `change` returns task number N.",
+            Reasons::ALL,
+        ),
         ("its tests' place, a world or a file", Reasons::ALL),
         ("**Design departs** entry where `DESIGN.md`, section 2 asks for one", Reasons::ALL),
         ("as they will stand once the goal lands", Reasons::ALL),

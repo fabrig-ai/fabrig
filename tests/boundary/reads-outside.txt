@@ -65,7 +65,7 @@ temper-playground-page 1
 temper-playground-serve-tool 1
 temper-protocol-store 2
 temper-protocol-temper-dir 4
-temper-service 5
+temper-service 10
 temper-service-shell 1
 temper-system-world 8
 temper-twin 1

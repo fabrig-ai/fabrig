@@ -328,12 +328,13 @@ fn the_designer_allows_early_starts_but_orders_landings() {
     let words = crate::stock::charter_set().designer.unwrap();
     assert!(!words.contains("it starts the moment they have all landed"));
     assert!(!words.contains("c3 starts once both land"));
-    assert!(words.contains(
-        "With `after`, a change may\n  start from dependencies' checked work before they land, but lands after them"
-    ));
+    assert!(
+        words.contains("With `after`, a change may start from checked, unlanded dependencies but lands after them")
+    );
     assert!(words.contains("c3 may start from their checked work, but lands after both"));
-    assert!(words.contains("If it needs the earlier wave's landed result, not just checked work"));
-    assert!(words.contains("its spec says what to check first, and to ask if it doesn't hold"));
+    assert!(words.contains(
+        "If it needs landed results rather than checked work, specify what to check first and ask if it fails."
+    ));
 }
 
 #[test]
@@ -364,15 +365,15 @@ fn the_coordinators_charter_makes_no_landing_or_close_out() {
     let set = crate::stock::charter_set();
     assert!(set.common.unwrap().contains("No agent merges or lands."));
     let goal = set.goal.unwrap();
-    assert!(goal.contains("A goal never finishes itself: its closer lands g and ends it."));
-    assert!(set.design.unwrap().contains("[in flight: change N]"));
+    assert!(goal.contains("Only the closer lands g and ends the goal."));
+    assert!(set.design.unwrap().starts_with("# How this project keeps design\n"));
     assert!(goal.contains("never to main's"));
     assert!(goal.contains("Then `subscribe` to it"));
     assert!(set.designer.unwrap().contains("Your changes' questions and failures reach you as you work"));
     let coordinator = set.coordinator.unwrap();
     assert!(coordinator.contains("**A failure:** read its report."));
     assert!(coordinator.contains("**Your closer's escalation**"));
-    assert!(coordinator.contains("Never write g or land it yourself."));
+    assert!(coordinator.contains("Never write or land g yourself."));
     assert!(coordinator.contains("pass it up to your person with `decide_escalation`"));
 }
 

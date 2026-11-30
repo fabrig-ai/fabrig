@@ -184,7 +184,7 @@ fn assert_confirmed_design_recipe() {
     let stock = crate::stock::defaults(RESULT_BYTES);
     let charter = crate::reference_settings::charter(&stock, 5);
     let first = std::str::from_utf8(&charter.parts[0].instructions).expect("first instructions");
-    assert!(first.contains("deliver a design before you cut the changes that need it"));
+    assert!(first.contains("deliver design before cutting its changes"));
     let ask = include_str!("../../../../../../crates/temper-engine-service-stock/src/stock/ask.txt");
     assert!(ask.contains("confirm all required design landed into g before dispatching coding"));
     assert!(ask.contains("A push, delivery or designer report is insufficient"));
