@@ -5,7 +5,7 @@ use jig_test_domain as root;
 use jig_test_store::{StoreOut, Up, route};
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
 use std::collections::{BTreeMap, VecDeque};
-use std::{fmt, rc::Rc};
+use std::{cell::Cell, fmt, rc::Rc};
 
 mod faults;
 mod image;
@@ -62,6 +62,7 @@ pub struct Store {
     /// Whether this open serves a copy awaiting the core’s switch step.
     pub generation_pending: bool,
     pub switch_requests: u32,
+    switch_watch: Option<Rc<Cell<u32>>>,
     wires: &'static [protocol::Wire],
     pub rows: BTreeMap<root::Key, root::Record>,
     pub pending: VecDeque<Pending>,
@@ -227,6 +228,7 @@ impl Store {
             counts: BTreeMap::new(),
             generation_pending: false,
             switch_requests: 0,
+            switch_watch: None,
             wires: &[],
             rows: BTreeMap::new(),
             pending: VecDeque::new(),
@@ -507,6 +509,7 @@ impl Store {
         fresh.submissions.clone_from(&self.submissions);
         fresh.acknowledged = self.acknowledged;
         fresh.turn_text = self.turn_text;
+        fresh.switch_watch.clone_from(&self.switch_watch);
         fresh.open();
         fresh.page_delay = self.page_delay;
         Ok(fresh)
@@ -555,9 +558,18 @@ impl Store {
             }
         }
     }
+    /// Count every switch request, even on a fork or for an already-open generation.
+    pub fn watch_switch(&mut self, requests: Rc<Cell<u32>>) {
+        self.switch_watch = Some(requests);
+    }
     fn request(&mut self, out: StoreOut) {
-        if matches!(out, StoreOut::Engine(jig_domain_core::engine::store::Out::Switch)) && self.generation_pending {
-            self.switch_requests += 1;
+        if matches!(out, StoreOut::Engine(jig_domain_core::engine::store::Out::Switch)) {
+            if let Some(watch) = &self.switch_watch {
+                watch.set(watch.get().checked_add(1).expect("bounded switches"));
+            }
+            if self.generation_pending {
+                self.switch_requests += 1;
+            }
         }
         let mut immediate = Queue::uncapped();
         if let Some(request) = route::down(&mut self.routes, out, self.generation_pending, &mut immediate) {
@@ -589,6 +601,19 @@ impl Store {
         }
         replies
     }
+    // Give engine answers to the kit, retaining connector pages and application
+    // failures in their existing order for the application's systems stand.
+    pub(crate) fn engine_answers(&mut self) -> Vec<jig_domain_core::engine::store::In> {
+        let mut answers = Vec::new();
+        for reply in self.answers() {
+            match reply {
+                Up::Root(root::Event::Store(input)) => answers.push(input),
+                own => self.replies.push(own),
+            }
+        }
+        answers
+    }
+
     #[must_use]
     pub fn loading(&self) -> bool {
         !self.delayed.is_empty() || !self.routes.idle()

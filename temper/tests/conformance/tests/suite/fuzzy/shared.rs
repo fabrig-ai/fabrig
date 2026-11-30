@@ -1,6 +1,7 @@
 use jig_conformance::{
-    Application, Cut,
-    scenarios::{self, Scenario},
+    Cut,
+    legacy::Application,
+    legacy::scenarios::{self, Scenario},
 };
 use temper_conformance_world::{Config, Temper};
 

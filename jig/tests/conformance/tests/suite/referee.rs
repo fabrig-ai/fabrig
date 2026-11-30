@@ -1,6 +1,7 @@
-use jig_conformance::{Harness, referee::Promise};
+use jig_conformance::referee::Promise;
+use jig_conformance_world::SendStory;
 use jig_conformance_world::{
-    Config, Testing, actions,
+    Config, actions,
     negative::{Fault, world},
 };
 
@@ -12,7 +13,7 @@ fn a_named_person_executor_uses_its_stored_project_role() {
     use jig_test_domain as root;
     use std::collections::BTreeMap;
 
-    let mut world = Harness::<Testing>::new(Config::new(31, false, 2, None), 31);
+    let mut world = jig_conformance_world::world(Config::new(31, false, 2, None), 31);
     world.drain().expect("faithful startup");
     let mut records: BTreeMap<_, _> = world
         .store
@@ -77,7 +78,7 @@ fn an_observer_finding_reaches_the_harness_with_seed_and_trace() {
     use jig_domain_tasks as tasks;
     use jig_test_domain as root;
 
-    let mut world = Harness::<Testing>::with_trace(Config::new(31, false, 2, None), 31, true);
+    let mut world = jig_conformance_world::traced_world(Config::new(31, false, 2, None), 31, true);
     world.drain().expect("faithful startup");
     let line = world
         .store
@@ -128,16 +129,19 @@ fn every_broken_connector_is_caught_from_fake_systems_and_durable_attempts() {
             world.drain().expect("the recorded judge fact ages past its freshness");
         }
         if matches!(fault, Fault::ForgottenDeadline | Fault::DifferentDecision) {
-            world.peers.hold_writes = true;
+            world.systems.hold_writes = true;
         }
         actions::effect(&mut world, 1);
         let failure = if matches!(fault, Fault::ForgottenDeadline | Fault::DifferentDecision) {
             world.drain().expect("initial decision is faithful and uncertain");
-            let (number, pending) = world.peers.pending_writes[0].clone();
+            let (number, pending) = world.systems.pending_writes[0].clone();
             world.crash().expect("cold store retains the initial decision");
             world.drain().expect("reconstructed connector awaits the retained system response");
-            let event = world.systems[usize::from(number - 1)].answer(pending, jig_test_system::Fault::Late);
-            world.send(jig_test_domain::Event::Connector { number, event: jig_test_connector::Event::System(event) });
+            let event = world.systems.fakes[usize::from(number - 1)].answer(pending, jig_test_system::Fault::Late);
+            world.send_story(jig_test_domain::Event::Connector {
+                number,
+                event: jig_test_connector::Event::System(event),
+            });
             world.drain().expect_err("a second step must preserve decision and deadline")
         } else {
             world.drain().expect_err("the connector corruption must be visible")
@@ -151,13 +155,13 @@ fn every_broken_connector_is_caught_from_fake_systems_and_durable_attempts() {
 fn the_same_boundaries_accept_a_faithful_root_and_connector_across_restart() {
     let mut world = world(Fault::None);
     world.drain().expect("faithful startup");
-    world.peers.hold_writes = true;
+    world.systems.hold_writes = true;
     actions::effect(&mut world, 1);
     world.drain().expect("faithful initial decision");
     world.crash().expect("faithful cold store");
     world.drain().expect("deadline and decision survive");
-    world.peers.hold_writes = false;
+    world.systems.hold_writes = false;
     world.advance(2_000_000_000);
     world.drain().expect("faithful retry");
-    assert_eq!(world.systems[0].observed().iter().filter(|effect| effect.applied).count(), 1);
+    assert_eq!(world.systems.fakes[0].observed().iter().filter(|effect| effect.applied).count(), 1);
 }

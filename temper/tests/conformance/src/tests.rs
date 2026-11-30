@@ -18,7 +18,7 @@ fn a_commit_feed_matches_whole_projection_through_stories_and_cold_restarts() {
 
 #[test]
 fn shared_policy_refreshes_adapter_edits_and_replaces_referee_edits() {
-    let mut world = jig_conformance::Harness::<Temper>::new(Config::new(71, None), 71);
+    let mut world = jig_conformance::legacy::Harness::<Temper>::new(Config::new(71, None), 71);
     world.drain().expect("faithful startup");
     let before = world.referee.policy.clone();
     world.peers.policy.delivery_bound = 1234;

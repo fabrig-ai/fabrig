@@ -267,7 +267,7 @@ pub fn press(role: skein_ui::Role, words: &[u8]) -> skein_fake_person::Step<clie
 }
 
 #[must_use]
-pub fn incident_lead(engine: &jig_conformance::Harness<super::engine::OpsApplication>) -> u64 {
+pub fn incident_lead(engine: &jig_conformance::legacy::Harness<super::engine::OpsApplication>) -> u64 {
     let mut rows = engine.store.rows.values();
     rows.find_map(|row| match row {
         jig_ops_domain::Record::Observability(jig_ops_domain_observability::Record::Incident(incident))
@@ -281,7 +281,7 @@ pub fn incident_lead(engine: &jig_conformance::Harness<super::engine::OpsApplica
 }
 
 #[must_use]
-pub fn remediation(engine: &jig_conformance::Harness<super::engine::OpsApplication>, lead: u64) -> u64 {
+pub fn remediation(engine: &jig_conformance::legacy::Harness<super::engine::OpsApplication>, lead: u64) -> u64 {
     let mut rows = engine.store.rows.values();
     rows.find_map(|row| match row {
         jig_ops_domain::Record::Core(jig_domain_core::Record::Tasks(

@@ -2,7 +2,7 @@
 //! Fresh and resumed runs share both the story program and concrete actions.
 use crate::{Testing, actions::World, scenarios::Continuation};
 use jig_conformance::scenarios::{Scenario, ScenarioApplication, Step, program};
-use jig_conformance::{Cut, Harness, Outcome, referee::Violation, store_check::StoreChecks};
+use jig_conformance::{Cut, Outcome, referee::Violation, store_check::StoreChecks};
 use std::{cell::RefCell, rc::Rc};
 
 mod observations;
@@ -140,10 +140,8 @@ fn cuts_traced(
     mut visit: impl FnMut(u64, World) + 'static,
 ) -> Result<Outcome, Violation> {
     let config = Testing::configuration(scenario, seed).expect("testing binds every shared story");
-    let mut world = enabled.map_or_else(
-        || Harness::<Testing>::new(config, seed),
-        |enabled| Harness::<Testing>::with_trace(config, seed, enabled),
-    );
+    let mut world =
+        enabled.map_or_else(|| crate::world(config, seed), |enabled| crate::traced_world(config, seed, enabled));
     let position = Rc::new(RefCell::new(Position::default()));
     let hook_position = Rc::clone(&position);
     let passed = Rc::new(RefCell::new(Vec::new()));
@@ -199,7 +197,7 @@ fn cuts_traced(
 /// Returns a scenario/referee failure.
 pub fn fresh(scenario: Scenario, cut: Cut, seed: u64, enabled: bool) -> Result<World, Violation> {
     let config = Testing::configuration(scenario, seed).expect("testing binds every shared story");
-    let mut world = Harness::<Testing>::with_trace(config, seed, enabled);
+    let mut world = crate::traced_world(config, seed, enabled);
     world.cut(cut);
     finish_fresh(&mut world, scenario, seed)?;
     Ok(world)
@@ -218,10 +216,8 @@ pub fn fresh_cuts(
     mut visit: impl FnMut(u64, &World),
 ) -> Result<Outcome, Violation> {
     let config = Testing::configuration(scenario, seed).expect("testing binds every shared story");
-    let mut world = enabled.map_or_else(
-        || Harness::<Testing>::new(config, seed),
-        |enabled| Harness::<Testing>::with_trace(config, seed, enabled),
-    );
+    let mut world =
+        enabled.map_or_else(|| crate::world(config, seed), |enabled| crate::traced_world(config, seed, enabled));
     match cuts {
         Some(cuts) => world.fork_cuts(cuts),
         None => world.cut(Cut::EachCommitFrom(1)),
@@ -290,8 +286,8 @@ macro_rules! outside_state {
     };
 }
 outside_state!(world;
-    systems: [jig_test_system::System; 2] = &world.systems,
-    peers: crate::Neighbours = &world.peers,
+    systems: crate::Neighbours = &world.systems,
+    peers: jig_conformance::Peers = &world.peers,
     applied: u64 = &world.store.applied,
     rows: std::collections::BTreeMap<jig_test_domain::Key, jig_test_domain::Record> = &world.store.rows,
     pending: std::collections::VecDeque<jig_test_store_files::Pending> = &world.store.pending,

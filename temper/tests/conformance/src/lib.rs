@@ -14,7 +14,7 @@ pub mod systems;
 mod tests;
 
 use jig_conformance::referee as r;
-use jig_conformance::{Application, Clock, Input, Output};
+use jig_conformance::{Clock, Input, Output, legacy::Application};
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_host as host;
 use jig_domain_people as people;
@@ -99,7 +99,7 @@ impl std::fmt::Debug for Event {
     }
 }
 /// Send an external input through the conformance harness.
-pub fn send(world: &mut jig_conformance::Harness<Temper>, event: engine::Event) {
+pub fn send(world: &mut jig_conformance::legacy::Harness<Temper>, event: engine::Event) {
     world.send(Event::Root(event));
 }
 /// The application binding.

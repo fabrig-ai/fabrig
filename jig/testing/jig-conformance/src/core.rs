@@ -603,6 +603,15 @@ impl Observer {
 
     /// Compare the cold store with the receipts that outside observers saw.
     pub fn cold(&mut self, now: u64, store: &Store<'_>) -> Result<(), String> {
+        self.cold_receipts(now, store, false)
+    }
+
+    pub(crate) fn cold_ports(&mut self, now: u64, store: &Store<'_>) -> Result<(), String> {
+        self.cold_receipts(now, store, true)
+    }
+
+    // Legacy worlds still supply their own receipts beyond the core projection.
+    fn cold_receipts(&mut self, now: u64, store: &Store<'_>, all: bool) -> Result<(), String> {
         self.projection.invalidate();
         self.requests.retain(|_, (_, _, seen)| seen.is_none());
         // An uncommitted forget is lost with the old root. A start's mark may
@@ -611,7 +620,7 @@ impl Observer {
         self.retiring.retain(|commit, _| *commit <= store.applied);
         self.retiring_reads.retain(|commit, _| *commit <= store.applied);
         self.activity_erases.retain(|commit, _| *commit <= store.applied);
-        let receipts = store
+        let mut receipts: BTreeSet<_> = store
             .rows
             .values()
             .copied()
@@ -648,6 +657,29 @@ impl Observer {
                 | core::Record::Accounts(_) => None,
             }))
             .collect();
+        if all {
+            receipts.extend(store.effects.receipts.iter().cloned());
+            for row in store.rows.values().copied() {
+                match row {
+                    core::Record::People(people::Stored::SignIn { number, .. }) => {
+                        receipts.insert(r::Receipt::SignIn(*number));
+                    }
+                    core::Record::People(people::Stored::Answer { key, .. }) => {
+                        receipts.insert(r::Receipt::Party(key.person, key.key));
+                    }
+                    core::Record::Tasks(tasks::Stored::Live(task) | tasks::Stored::Ended(task)) => {
+                        receipts.extend(task.inbox.iter().map(|word| r::Receipt::Word(task.number, word.number)));
+                        if let tasks::Escalation::Waiting {
+                            holder: tasks::EscalationHolder::Task(holder), entry, ..
+                        } = task.escalation
+                        {
+                            receipts.insert(r::Receipt::Word(holder, entry));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
         self.observe(now, r::Observed::ColdStore { receipts })
     }
 

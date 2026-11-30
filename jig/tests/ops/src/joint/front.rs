@@ -2,7 +2,7 @@
 use super::engine::OpsApplication;
 use crate::conformance::{Config, Story};
 use jig_client_kit::harness::{ClientId, Front, FrontFault, Observed};
-use jig_conformance::Harness;
+use jig_conformance::legacy::Harness;
 use jig_ops_client_domain::{self as client, infrastructure as infra, observability as obs};
 use jig_ops_domain as root;
 use skein_lib::{Duration, Time, Wall};

@@ -1,8 +1,8 @@
 //! Shared adversarial actions bound to temper's forge and task vocabulary.
 use super::{Config, Temper, send};
-use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
+use jig_conformance::legacy::scenarios::{Action, Scenario, ScenarioApplication};
 use jig_conformance::{
-    Harness,
+    legacy::Harness,
     referee::{Promise, Violation},
 };
 use jig_domain_core as core;

@@ -22,7 +22,7 @@ fn p_accepts_the_restart_from_the_incidents_page() {
     p_story(511, Cut::None, false);
 }
 
-type OpsEngine = jig_conformance::Harness<jig_ops_world::joint::engine::OpsApplication>;
+type OpsEngine = jig_conformance::legacy::Harness<jig_ops_world::joint::engine::OpsApplication>;
 
 type StoryWorld = jig_client_kit::World<fixture::Client, jig_ops_world::joint::front::Joint>;
 
@@ -197,7 +197,7 @@ fn a_restart_waiting_for_p_is_withdrawn_when_the_service_was_restarted_by_hand()
     );
 }
 
-fn assert_durable_withdrawal(engine: &jig_conformance::Harness<jig_ops_world::joint::engine::OpsApplication>) {
+fn assert_durable_withdrawal(engine: &jig_conformance::legacy::Harness<jig_ops_world::joint::engine::OpsApplication>) {
     use jig_domain_tasks as tasks;
     let history: Vec<_> = engine
         .store

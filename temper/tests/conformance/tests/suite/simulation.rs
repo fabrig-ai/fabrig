@@ -1,4 +1,5 @@
-use jig_conformance::{Application, Harness};
+use jig_conformance::legacy::scenarios::run;
+use jig_conformance::{legacy::Application, legacy::Harness};
 use temper_conformance_world::{Config, Temper};
 #[test]
 fn temper_starts_adopts_and_assigns_through_the_shared_referee() {
@@ -16,43 +17,27 @@ fn temper_starts_adopts_and_assigns_through_the_shared_referee() {
 }
 #[test]
 fn an_idempotent_forge_set_tolerates_its_late_copy() {
-    jig_conformance::scenarios::run::<Temper>(
-        jig_conformance::scenarios::Scenario::LateCopy,
-        jig_conformance::Cut::None,
-        71,
-    )
-    .expect("late copy")
-    .expect("applicable");
+    run::<Temper>(jig_conformance::scenarios::Scenario::LateCopy, jig_conformance::Cut::None, 71)
+        .expect("late copy")
+        .expect("applicable");
 }
 #[test]
 fn an_uncertain_status_set_keeps_its_deadline_across_restarts() {
-    jig_conformance::scenarios::run::<Temper>(
-        jig_conformance::scenarios::Scenario::UncertainRestarts,
-        jig_conformance::Cut::None,
-        71,
-    )
-    .expect("uncertain restart")
-    .expect("applicable");
+    run::<Temper>(jig_conformance::scenarios::Scenario::UncertainRestarts, jig_conformance::Cut::None, 71)
+        .expect("uncertain restart")
+        .expect("applicable");
 }
 #[test]
 fn a_standing_task_runs_once_per_funding_period() {
-    jig_conformance::scenarios::run::<Temper>(
-        jig_conformance::scenarios::Scenario::StandingTask,
-        jig_conformance::Cut::None,
-        71,
-    )
-    .expect("standing task")
-    .expect("applicable");
+    run::<Temper>(jig_conformance::scenarios::Scenario::StandingTask, jig_conformance::Cut::None, 71)
+        .expect("standing task")
+        .expect("applicable");
 }
 #[test]
 fn many_completions_use_one_run_allowance() {
-    jig_conformance::scenarios::run::<Temper>(
-        jig_conformance::scenarios::Scenario::RunBudget,
-        jig_conformance::Cut::None,
-        71,
-    )
-    .expect("run budget")
-    .expect("applicable");
+    run::<Temper>(jig_conformance::scenarios::Scenario::RunBudget, jig_conformance::Cut::None, 71)
+        .expect("run budget")
+        .expect("applicable");
 }
 
 #[test]
@@ -66,7 +51,7 @@ fn remaining_shared_scenarios_use_real_forge_and_people_operations() {
         jig_conformance::scenarios::Scenario::NarrowingPolicy,
         jig_conformance::scenarios::Scenario::Grace,
     ] {
-        jig_conformance::scenarios::run::<Temper>(scenario, jig_conformance::Cut::None, 71)
+        run::<Temper>(scenario, jig_conformance::Cut::None, 71)
             .unwrap_or_else(|error| panic!("{scenario:?}: {error:?}"))
             .expect("applicable");
     }
@@ -81,7 +66,7 @@ fn crashed_at(scenario: jig_conformance::scenarios::Scenario, cuts: [u64; 3]) {
     let setup = <Temper as Application>::store(&Config::new(91, Some(scenario))).applied;
     for cut in cuts {
         let cut = cut + setup - 1;
-        let outcome = jig_conformance::scenarios::run::<Temper>(scenario, jig_conformance::Cut::AfterCommit(cut), 91)
+        let outcome = run::<Temper>(scenario, jig_conformance::Cut::AfterCommit(cut), 91)
             .unwrap_or_else(|error| panic!("{scenario:?} at {cut}: {error:?}"))
             .expect("applicable");
         assert!(outcome.crashes.contains(&cut), "{scenario:?} cut {cut} did not fire");
@@ -125,11 +110,7 @@ fn a_run_budget_keeps_its_promises_at_focused_crash_cuts() {
 
 #[test]
 fn a_run_amendment_sees_the_partys_committed_spec_revision() {
-    jig_conformance::scenarios::run::<Temper>(
-        jig_conformance::scenarios::Scenario::RacingDecisions,
-        jig_conformance::Cut::None,
-        71,
-    )
-    .expect("revision race")
-    .expect("applicable");
+    run::<Temper>(jig_conformance::scenarios::Scenario::RacingDecisions, jig_conformance::Cut::None, 71)
+        .expect("revision race")
+        .expect("applicable");
 }

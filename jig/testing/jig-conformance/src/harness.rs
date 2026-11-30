@@ -1,13 +1,15 @@
 //! One engine, one ordered store and independently scripted neighbours.
 //! Applications translate boundaries; this loop owns commit application and
 //! checks observations after every iteration (`domain/testing.md`, 5–6).
-use crate::referee::{Observed, Policy, PolicySnapshot, Referee, Violation};
+use crate::core::{self, Observer};
+use crate::peers::{Arrival, Party, Peers, Worker, finding};
+use crate::referee::{Observed, Promise, Referee, Violation};
 use crate::store_check::{self, StoreChecks};
 use crate::trace::Trace;
-
-use std::collections::VecDeque;
-use std::fmt::Debug;
-use std::rc::Rc;
+use engine::engine::{application, host, store};
+use jig_domain_core_vocabulary as engine;
+use skein_lib::{Duration, Token};
+use std::{collections::VecDeque, fmt::Debug, rc::Rc};
 
 /// A durable store driven by the application-independent loop.
 pub trait Durable: Sized {
@@ -28,6 +30,23 @@ pub trait Durable: Sized {
     fn idle(&self) -> bool;
     /// A durable answer remains held from the root.
     fn holding(&self) -> bool;
+
+    /// Whether a generation is pending as the store opens.
+    fn pending(&self) -> bool {
+        panic!("{} does not play the conformance store port", std::any::type_name::<Self>())
+    }
+    /// Carry a released engine load or switch to the store.
+    fn ask(&mut self, _: store::Out) {
+        panic!("{} does not play the conformance store port", std::any::type_name::<Self>())
+    }
+    /// The store's ready engine answers, in order.
+    fn answers(&mut self) -> Vec<store::In> {
+        panic!("{} does not play the conformance store port", std::any::type_name::<Self>())
+    }
+    /// The store's core rows, pending writes and connector evidence.
+    fn view(&self, _rows: bool) -> core::Store<'_> {
+        panic!("{} does not project conformance store evidence", std::any::type_name::<Self>())
+    }
 }
 
 impl<K: Ord + Clone + Debug, R: Clone + Debug> Durable for jig_fake_store::Store<K, R> {
@@ -87,123 +106,6 @@ pub enum Output<W, D> {
     Stop,
 }
 
-/// The concrete engine boundary and its outside translations. Implementations
-/// keep system observations in the fake; no method observes engine state.
-/// Configuration is reconstructed on cold start, never copied from live state.
-pub trait Application {
-    /// The concrete application engine root.
-    type Domain;
-    /// Concrete durable storage and the writes it accepts.
-    type Store: Durable;
-    /// Scenario configuration retained for cold starts.
-    type Config: Clone;
-    /// Independent system fakes.
-    type Systems;
-    /// Immutable evidence derived from the configuration for fresh peers.
-    type PeerSetup;
-    /// Scripted hosts, parties and outside correlation state.
-    type Peers;
-    /// Application boundary events.
-    type Event: Debug;
-    /// Application released outputs.
-    type Delivery: Debug;
-
-    /// Build the engine from its original scenario configuration.
-    fn build(config: &Self::Config) -> Self::Domain;
-    /// Stop the next cold start before its switch, without reaching outside peers.
-    fn rehearse(domain: &mut Self::Domain);
-    /// Report that the rehearsing start reached its switch.
-    fn rehearsed(domain: &Self::Domain) -> bool;
-    /// The start's refusal in its Debug form alone.
-    fn refused(domain: &Self::Domain) -> Option<String>;
-    /// The current start phase, also when a start stalls or refuses.
-    fn start_phase(domain: &Self::Domain) -> String;
-    /// Construct the fixture's store and configuration-derived peer evidence once per harness.
-    fn bootstrap(config: &Self::Config) -> (Self::Store, Self::PeerSetup);
-    /// The same fixture's store for callers that only need its initial rows.
-    fn store(config: &Self::Config) -> Self::Store {
-        Self::bootstrap(config).0
-    }
-    /// Construct independent system fakes from the scenario seed.
-    fn systems(config: &Self::Config, seed: u64) -> Self::Systems;
-    /// Construct scripted hosts, parties and observation translations.
-    fn peers(config: &Self::Config, seed: u64, setup: &Self::PeerSetup) -> Self::Peers;
-    /// Cold-open a rehearsal fork, unless `Durable::fork` already did.
-    fn open_rehearsal(store: &mut Self::Store, seed: u64) -> Result<(), String> {
-        store.crash(seed)
-    }
-    /// Borrow the complete scenario policy, including independently requested edits.
-    fn policy(peers: &Self::Peers) -> &Policy;
-    /// The same complete policy as `policy`, shared immutably until an edit.
-    /// Adapters without a snapshot retain the value comparison at each inspection.
-    #[must_use]
-    fn policy_snapshot(_: &Self::Peers) -> Option<&PolicySnapshot> {
-        None
-    }
-    /// Prepare the initial durable fixture and begin the cold-load script.
-    fn start(config: &Self::Config, store: &mut Self::Store) -> Vec<Self::Event>;
-    /// Reconnect peers and observe the last durable store on a crash or rehearsal.
-    /// Rehearsal peers are freshly built. This clears outside correlation only;
-    /// `start` chooses the application's
-    /// cold-load vocabulary after the harness rebuilds its domain.
-    fn cold(peers: &mut Self::Peers, store: &Self::Store, clock: Clock) -> Result<(), Violation>;
-    /// Translate the application’s fleet, task and connector timers.
-    fn timers(config: &Self::Config) -> Vec<Self::Event>;
-    /// Feed one event or store row to the concrete engine.
-    fn step(domain: &mut Self::Domain, config: &Self::Config, clock: Clock, input: Input<Self::Event>);
-    /// Drain the journal in release order without changing its payloads.
-    fn release(
-        domain: &mut Self::Domain,
-        config: &Self::Config,
-        clock: Clock,
-    ) -> Vec<Output<<Self::Store as Durable>::Write, Self::Delivery>>;
-    /// Record a peer’s request before the root receives it.
-    fn inbound(
-        peers: &mut Self::Peers,
-        store: &Self::Store,
-        clock: Clock,
-        input: &mut Self::Event,
-    ) -> Result<(), Violation>;
-    /// Translate a released output to the peer that owns it.
-    fn deliver(
-        peers: &mut Self::Peers,
-        systems: &mut Self::Systems,
-        store: &mut Self::Store,
-        clock: Clock,
-        delivery: Self::Delivery,
-    ) -> Result<Vec<Input<Self::Event>>, Violation>;
-    /// Advance fakes and return their independently produced events.
-    fn poll(
-        peers: &mut Self::Peers,
-        systems: &mut Self::Systems,
-        store: &mut Self::Store,
-        clock: Clock,
-        ready: bool,
-    ) -> Result<Vec<Input<Self::Event>>, Violation>;
-    /// Observe the concrete transaction the store has just received.
-    fn submitted(_peers: &mut Self::Peers, _store: &Self::Store, _clock: Clock) -> Result<(), Violation> {
-        Ok(())
-    }
-    /// Map new system, host and durable-store evidence in arrival order.
-    fn observed(
-        peers: &mut Self::Peers,
-        systems: &Self::Systems,
-        store: &Self::Store,
-        clock: Clock,
-    ) -> Result<Vec<Observed>, Violation>;
-    /// Report whether the root’s cold start has opened admission.
-    fn ready(domain: &Self::Domain) -> bool;
-    /// Report whether the root has immediate work remaining.
-    fn quiescent(domain: &Self::Domain) -> bool;
-    /// Run the root’s iteration reclamation point.
-    fn reclaim(domain: &mut Self::Domain);
-    /// The scenario's heap ceiling: the most the engine, with its peers'
-    /// allocations after construction, may hold at an iteration. A named
-    /// constant with headroom over the most a world's stories hold (skein's
-    /// testing-strategy.md, 6), not the root's formula.
-    fn maximum(config: &Self::Config) -> u64;
-}
-
 /// A finite run's evidence, retained independently of the engine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outcome {
@@ -235,6 +137,91 @@ pub fn cut_passed() {
     skein_fork::passed();
 }
 
+/// The application's root, translated at its released and incoming ports.
+pub trait Application {
+    type Domain;
+    type Config: Clone;
+    type Store: Durable;
+    type Systems: Systems<Self>;
+    type Event: Debug;
+    type Output: Debug;
+
+    fn build(config: &Self::Config) -> Self::Domain;
+    fn step(domain: &mut Self::Domain, config: &Self::Config, clock: Clock, input: Input<Self::Event>);
+    fn release(
+        domain: &mut Self::Domain,
+        config: &Self::Config,
+        clock: Clock,
+    ) -> Vec<Output<<Self::Store as Durable>::Write, Self::Output>>;
+    fn due(domain: &Self::Domain, config: &Self::Config, clock: Clock) -> Option<Self::Event>;
+    fn reclaim(domain: &mut Self::Domain);
+    fn peer(output: Self::Output) -> Played<Self>;
+    fn event(input: engine::engine::Event) -> Self::Event;
+}
+
+/// The destination of one output released by the root.
+#[expect(clippy::large_enum_variant, reason = "the boundary moves the released port value whole")]
+pub enum Played<A: Application + ?Sized> {
+    Peer(engine::engine::Peer),
+    Back(A::Event),
+    Own(A::Output),
+}
+
+/// A scripted worker's application-encoded call.
+pub struct Opaque {
+    pub channel: host::Channel,
+    pub run: Token,
+    pub attempt: Token,
+    pub name: Box<[u8]>,
+    pub tool: Box<[u8]>,
+    pub input: Box<[u8]>,
+    pub writes: bool,
+}
+
+/// The application's systems' fakes and its protocol stand.
+pub trait Systems<A: Application + ?Sized>: Sized {
+    fn new(config: &A::Config, seed: u64) -> Self;
+    fn deliver(&mut self, store: &mut A::Store, clock: Clock, output: A::Output) -> Result<Vec<A::Event>, Violation>;
+    fn hosting(&mut self, store: &A::Store, clock: Clock, assemble: host::Assemble)
+    -> Result<Vec<A::Event>, Violation>;
+    fn call(&mut self, store: &A::Store, clock: Clock, call: Opaque, number: u32) -> Result<Vec<A::Event>, Violation>;
+    fn poll(
+        &mut self,
+        store: &mut A::Store,
+        clock: Clock,
+        ready: bool,
+        ports: &mut Vec<engine::engine::Event>,
+    ) -> Result<Vec<A::Event>, Violation>;
+    fn observed(&mut self, store: &A::Store, clock: Clock, peers: &Peers) -> Result<Vec<Observed>, Violation>;
+    fn cold(&mut self, store: &A::Store, clock: Clock) -> Result<(), Violation>;
+}
+
+/// Independent scenario data, apart from the application's configuration.
+pub struct Fixture<A: Application + ?Sized> {
+    pub store: A::Store,
+    pub observer: Observer,
+    pub workers: Box<[Worker]>,
+    pub parties: Box<[Party]>,
+    pub opening: Box<[engine::engine::Event]>,
+    pub validity: Duration,
+    pub maximum: u64,
+}
+
+#[derive(Debug)]
+#[expect(clippy::large_enum_variant, reason = "a queued port input retains its owned value until the step")]
+enum Waiting<E> {
+    Root(Input<E>),
+    Port(engine::engine::Event),
+}
+
+struct Setup {
+    observer: Observer,
+    workers: Box<[Worker]>,
+    parties: Box<[Party]>,
+    opening: Box<[crate::peers::Opening]>,
+    validity: Duration,
+}
+
 type ColdCut<A> = Box<dyn FnMut(&Harness<A>) -> Result<bool, Violation>>;
 
 struct Kept<A: Application> {
@@ -243,22 +230,23 @@ struct Kept<A: Application> {
     clock: Clock,
 }
 
-/// The application engine, its independent peers, and durable store.
-/// The heap meter begins before engine construction; counting the test peers
-/// too is a conservative engine bound.
+/// The application and its independent neighbours, driven by one ordered loop.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "loop stop, run reporting and isolated rehearsal have separate lifetimes"
+)]
 pub struct Harness<A: Application> {
     pub domain: A::Domain,
     pub systems: A::Systems,
-    pub peers: A::Peers,
+    pub peers: Peers,
     pub store: A::Store,
     pub referee: Referee,
     pub trace: Trace,
     maximum: u64,
     config: A::Config,
-    peer_setup: Rc<A::PeerSetup>,
+    setup: Rc<Setup>,
     seed: u64,
-    events: VecDeque<Input<A::Event>>,
-    outputs: Vec<Output<<A::Store as Durable>::Write, A::Delivery>>,
+    events: VecDeque<Waiting<A::Event>>,
     meter: skein_world::domain::heap::Meter,
     clock: Clock,
     iterations: u64,
@@ -274,64 +262,390 @@ pub struct Harness<A: Application> {
     finished: bool,
     cut_start: Option<u64>,
     cut_inspection: Option<Violation>,
+    rehearsing: bool,
+    rehearsed: bool,
 }
 
 impl<A: Application> Harness<A> {
-    /// Construct the scenario's concrete engine and independent neighbours.
     #[must_use]
-    pub fn new(config: A::Config, seed: u64) -> Self {
-        Self::start(config, seed, Trace::default())
+    pub fn new(config: A::Config, fixture: Fixture<A>, seed: u64) -> Self {
+        Self::start(config, fixture, seed, Trace::default())
     }
 
-    /// Explicit diagnostics for focused replay without process-global mutation.
     #[must_use]
-    pub fn with_trace(config: A::Config, seed: u64, enabled: bool) -> Self {
-        Self::start(config, seed, Trace::with_enabled(enabled))
+    pub fn with_trace(config: A::Config, fixture: Fixture<A>, seed: u64, enabled: bool) -> Self {
+        Self::start(config, fixture, seed, Trace::with_enabled(enabled))
     }
 
-    fn start(config: A::Config, seed: u64, trace: Trace) -> Self {
+    fn start(config: A::Config, fixture: Fixture<A>, seed: u64, trace: Trace) -> Self {
         eprintln!("application seed {seed}");
-        let (mut store, peer_setup) = A::bootstrap(&config);
-        let peer_setup = Rc::new(peer_setup);
-        let peers = A::peers(&config, seed, &peer_setup);
-        let systems = A::systems(&config, seed);
-        let events = A::start(&config, &mut store).into_iter().map(Input::Event).collect();
-        let policy = match A::policy_snapshot(&peers) {
-            Some(policy) => policy.clone(),
-            None => A::policy(&peers).clone().into(),
-        };
-        let maximum = A::maximum(&config);
-        let meter = skein_world::domain::heap::Meter::new();
-        let domain = A::build(&config);
-        Self {
-            domain,
-            systems,
+        let Fixture { store, mut observer, workers, parties, opening, validity, maximum } = fixture;
+        observer.record();
+        let setup = Rc::new(Setup {
+            observer,
+            workers,
+            parties,
+            validity,
+            opening: opening.into_vec().into_iter().map(crate::peers::Opening::describe).collect(),
+        });
+        let peers = Peers::new(setup.observer.clone(), &setup.workers, &setup.parties);
+        let referee = setup.observer.referee.clone();
+        Self::open(ColdSnapshot {
+            systems: A::Systems::new(&config, seed),
+            config,
+            setup,
+            seed,
             peers,
             store,
-            referee: Referee::new(policy),
+            referee,
             trace,
             maximum,
-            config,
-            peer_setup,
-            seed,
-            events,
-            outputs: Vec::new(),
-            meter,
             clock: Clock { now: 0 },
             iterations: 0,
+            crashes: Vec::new(),
+        })
+    }
+
+    fn open(snapshot: ColdSnapshot<A>) -> Self {
+        let meter = skein_world::domain::heap::Meter::new();
+        let domain = A::build(&snapshot.config);
+        let events = VecDeque::from([Waiting::Port(engine::engine::Event::Store(store::In::Opened {
+            pending: snapshot.store.pending(),
+        }))]);
+        Self {
+            domain,
+            systems: snapshot.systems,
+            peers: snapshot.peers,
+            store: snapshot.store,
+            referee: snapshot.referee,
+            trace: snapshot.trace,
+            maximum: snapshot.maximum,
+            config: snapshot.config,
+            setup: snapshot.setup,
+            seed: snapshot.seed,
+            events,
+            meter,
+            clock: snapshot.clock,
+            iterations: snapshot.iterations,
             stopped: false,
             cut: Cut::None,
-            crashes: Vec::new(),
+            crashes: snapshot.crashes,
             forked: Vec::new(),
             forked_at: None,
             fork_only: None,
             cold_cut: None,
-            store_checks: StoreChecks::one(seed),
+            store_checks: StoreChecks::one(snapshot.seed),
             kept: None,
             finished: false,
             cut_start: None,
             cut_inspection: None,
+            rehearsing: false,
+            rehearsed: false,
         }
+    }
+
+    /// Advance simulated time only; the root says which of its timers is due.
+    pub fn advance(&mut self, nanos: u64) {
+        self.clock.now = self.clock.now.checked_add(nanos).expect("scenario time fits");
+    }
+
+    pub fn send(&mut self, event: A::Event) {
+        self.events.push_back(Waiting::Root(Input::Event(event)));
+    }
+
+    /// Queue an engine input, observed at the boundary before the root steps it.
+    pub fn give(&mut self, event: engine::engine::Event) {
+        self.events.push_back(Waiting::Port(event));
+    }
+
+    /// Feed a scripted worker's independently injected report through the kit's hosts' port.
+    pub fn worker_report(&mut self, report: jig_fake_workers::Up) -> Result<(), Violation> {
+        match self.peers.worker_event(&self.setup.workers, report, || self.store.view(true)) {
+            Arrival::Port(event) => self.give(event),
+            Arrival::Opaque(call, number) => {
+                let replies = self.systems.call(&self.store, self.clock, call, number)?;
+                self.events.extend(replies.into_iter().map(|event| Waiting::Root(Input::Event(event))));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn crash(&mut self) -> Result<(), Violation> {
+        self.crashes.push(self.store.applied());
+        self.referee.observe(self.clock.now, Observed::Restart)?;
+        self.store.crash(self.seed).map_err(once)?;
+        self.events.clear();
+        self.peers.cold(self.clock.now, &self.store.view(true), &self.setup.workers)?;
+        self.systems.cold(&self.store, self.clock)?;
+        if self.cut_start.is_none() {
+            self.inspect()?;
+        }
+        self.domain = A::build(&self.config);
+        self.give(engine::engine::Event::Store(store::In::Opened { pending: self.store.pending() }));
+        self.stopped = false;
+        Ok(())
+    }
+
+    pub fn release_commits(&mut self) {
+        while let Some(number) = self.store.release_held() {
+            self.events.push_back(Waiting::Root(Input::Committed(number)));
+        }
+    }
+
+    pub fn iterate(&mut self) -> Result<bool, Violation> {
+        if self.stopped {
+            return Ok(false);
+        }
+        self.iterations += 1;
+        self.advance(1_000_000);
+        if !self.rehearsing {
+            self.referee.observe(self.clock.now, Observed::Tick)?;
+        }
+        let pending = self.events.pop_front().or_else(|| self.due().map(|event| Waiting::Root(Input::Event(event))));
+        if let Some(pending) = pending {
+            let input = match pending {
+                Waiting::Root(input) => input,
+                Waiting::Port(mut event) => {
+                    if !self.rehearsing {
+                        self.peers.inbound(&mut event, self.clock.now, || self.store.view(true))?;
+                    }
+                    Input::Event(A::event(event))
+                }
+            };
+            self.inspect()?;
+            self.trace.log(format_args!("input {input:?}"));
+            A::step(&mut self.domain, &self.config, self.clock, input);
+        }
+        let outputs = A::release(&mut self.domain, &self.config, self.clock);
+        let empty = outputs.is_empty();
+        let mut back = VecDeque::new();
+        for output in outputs {
+            self.trace.log(format_args!("output {output:?}"));
+            match output {
+                Output::Commit { number, writes } => {
+                    self.store.submit(number, writes, 0);
+                    if !self.rehearsing {
+                        let mut view = self.store.view(false);
+                        let commit = view.pending.pop_back();
+                        self.peers.observer.submitted(commit, Vec::new(), || self.store.view(true)).map_err(finding)?;
+                    }
+                }
+                Output::Deliver(delivery) => {
+                    self.play(A::peer(delivery), &mut back)?;
+                    if self.rehearsed || (self.rehearsing && self.peers.refused.is_some()) {
+                        return Ok(false);
+                    }
+                    self.inspect()?;
+                }
+                Output::Stop => {
+                    self.stopped = true;
+                    if let Some(commit) = self.cut_start
+                        && let Some(finding) = self.start_finding(commit)
+                    {
+                        return Err(finding);
+                    }
+                    if let Some(finding) = self.cut_inspection.take() {
+                        return Err(finding);
+                    }
+                }
+            }
+        }
+        if !back.is_empty() {
+            back.append(&mut self.events);
+            self.events = back;
+        }
+        if !self.stopped {
+            let previous = self.store.applied();
+            let answer = match self.store.tick(false) {
+                Ok(Some(number)) => Some(Input::Committed(number)),
+                Ok(None) => None,
+                Err(number) => Some(Input::Failed(number)),
+            };
+            if let Some(answer) = answer {
+                self.events.push_front(Waiting::Root(answer));
+            }
+            let inspection = self.inspect();
+            if !self.rehearsing && self.store.applied() != previous && self.committed()? {
+                return Ok(true);
+            }
+            inspection?;
+            self.poll()?;
+            self.inspect()?;
+        }
+        if self.peers.ready {
+            self.cut_start = None;
+        }
+        A::reclaim(&mut self.domain);
+        if !self.rehearsing {
+            self.referee.observe(self.clock.now, Observed::Heap { held: self.meter.held(), maximum: self.maximum })?;
+        }
+        Ok(!(self.stopped || empty && self.events.is_empty() && self.store.idle() && self.due().is_none()))
+    }
+
+    fn due(&self) -> Option<A::Event> {
+        A::due(&self.domain, &self.config, self.clock)
+    }
+
+    fn poll(&mut self) -> Result<(), Violation> {
+        self.events
+            .extend(self.store.answers().into_iter().map(|event| Waiting::Port(engine::engine::Event::Store(event))));
+        let ready = self.peers.ready && !self.rehearsing;
+        let mut ports = Vec::new();
+        let own = self.systems.poll(&mut self.store, self.clock, ready, &mut ports)?;
+        self.events.extend(ports.into_iter().map(Waiting::Port));
+        self.events.extend(own.into_iter().map(|event| Waiting::Root(Input::Event(event))));
+        if ready {
+            let now = skein_lib::Time::from_nanos(self.clock.now);
+            for report in self.peers.poll_workers(now) {
+                self.worker_report(report)?;
+            }
+            self.events.extend(
+                self.peers
+                    .poll_parties(&self.setup.parties, self.store.applied(), now, || self.store.view(true))
+                    .into_iter()
+                    .map(Waiting::Port),
+            );
+        }
+        Ok(())
+    }
+
+    fn play(&mut self, played: Played<A>, back: &mut VecDeque<Waiting<A::Event>>) -> Result<(), Violation> {
+        let now = self.clock.now;
+        let replies = match played {
+            Played::Back(event) => {
+                back.push_back(Waiting::Root(Input::Event(event)));
+                return Ok(());
+            }
+            Played::Own(output) => self.systems.deliver(&mut self.store, self.clock, output)?,
+            Played::Peer(engine::engine::Peer::Store(store::Out::Switch)) if self.rehearsing => {
+                self.rehearsed = true;
+                return Ok(());
+            }
+            Played::Peer(engine::engine::Peer::Store(out)) => {
+                self.store.ask(out);
+                return Ok(());
+            }
+            Played::Peer(engine::engine::Peer::Host(channel, out)) => {
+                if let Some(reply) = self.peers.host(now, channel, out)? {
+                    self.give(reply);
+                }
+                return Ok(());
+            }
+            Played::Peer(engine::engine::Peer::Hosting(assemble)) => {
+                self.peers.hosting(now, &assemble)?;
+                self.systems.hosting(&self.store, self.clock, assemble)?
+            }
+            Played::Peer(engine::engine::Peer::Party(out)) => {
+                self.peers.party(now, out)?;
+                return Ok(());
+            }
+            Played::Peer(engine::engine::Peer::Account(out)) => {
+                if let Some(answer) = Peers::account(&out, self.setup.validity) {
+                    self.give(answer);
+                }
+                return Ok(());
+            }
+            Played::Peer(engine::engine::Peer::Application(out)) => {
+                self.peers.application(now, self.store.applied(), &out)?;
+                match out {
+                    application::Out::Start { phase: None } if self.rehearsing => self.rehearsed = true,
+                    application::Out::Start { phase: None } => {
+                        let store = self.store.view(true);
+                        self.events.extend(
+                            self.setup.opening.iter().filter_map(|input| input.input(&store)).map(Waiting::Port),
+                        );
+                    }
+                    _ => {}
+                }
+                return Ok(());
+            }
+            Played::Peer(engine::engine::Peer::Resume(resume)) => {
+                back.push_back(Waiting::Port(engine::engine::Event::Resume(resume)));
+                return Ok(());
+            }
+            Played::Peer(engine::engine::Peer::Connector(..)) => {
+                panic!("{} must return an engine connector release as Played::Back", std::any::type_name::<A>())
+            }
+        };
+        self.events.extend(replies.into_iter().map(|event| Waiting::Root(Input::Event(event))));
+        Ok(())
+    }
+
+    fn inspect(&mut self) -> Result<(), Violation> {
+        if self.rehearsing {
+            return Ok(());
+        }
+        let result = self.inspect_outside();
+        if self.cut_start.is_some() && !self.peers.ready {
+            if let Err(finding) = result {
+                self.cut_inspection.get_or_insert(finding);
+            }
+            return Ok(());
+        }
+        if let Some(finding) = self.cut_inspection.take() {
+            return Err(finding);
+        }
+        result
+    }
+
+    fn inspect_outside(&mut self) -> Result<(), Violation> {
+        let now = self.clock.now;
+        if self.store.applied() != self.peers.observer.applied() {
+            self.peers.observer.durable(now, &self.store.view(true)).map_err(finding)?;
+        }
+        let extra = self.systems.observed(&self.store, self.clock, &self.peers)?;
+        self.referee.policy.clone_from(&self.peers.observer.referee.policy);
+        for observed in self.peers.observer.take().into_iter().chain(extra) {
+            self.referee.observe(now, observed)?;
+        }
+        self.peers.spend(now)?;
+        for observed in self.peers.observer.take() {
+            self.referee.observe(now, observed)?;
+        }
+        Ok(())
+    }
+
+    fn rehearse_store(&self, commit: u64, kept: Kept<A>) -> Result<(), Violation> {
+        let Kept { config, store, clock } = kept;
+        let mut peers = Peers::new(self.setup.observer.clone(), &self.setup.workers, &self.setup.parties);
+        peers.cold(clock.now, &store.view(true), &self.setup.workers)?;
+        let mut systems = A::Systems::new(&config, self.seed);
+        systems.cold(&store, clock)?;
+        let mut trial = Self::open(ColdSnapshot {
+            config,
+            store,
+            clock,
+            systems,
+            peers,
+            setup: Rc::clone(&self.setup),
+            seed: self.seed,
+            maximum: self.maximum,
+            referee: self.setup.observer.referee.clone(),
+            trace: Trace::with_enabled(false),
+            iterations: 0,
+            crashes: Vec::new(),
+        });
+        trial.rehearsing = true;
+        trial.finished = true;
+        StoreChecks::rehearse(|| {
+            for _ in 0..self.referee.policy.story_steps {
+                if !trial.iterate()? {
+                    break;
+                }
+            }
+            if let Some(finding) = trial.start_finding(commit) {
+                return Err(finding);
+            }
+            if trial.rehearsed {
+                return Ok(());
+            }
+            Err(once(format!("store check: commit {commit}: start stalled at {:?}", trial.peers.phase)))
+        })
+    }
+
+    fn start_finding(&self, commit: u64) -> Option<Violation> {
+        let (phase, refusal) = self.peers.refused.as_ref()?;
+        Some(once(store_check::finding(commit, &format!("{phase:?}"), &format!("{refusal:?}"))))
     }
 
     /// Choose which durable commits receive an independent cold store check.
@@ -363,71 +677,6 @@ impl<A: Application> Harness<A> {
         })
     }
 
-    fn rehearse_store(&self, commit: u64, kept: Kept<A>) -> Result<(), Violation> {
-        let Kept { config, mut store, mut clock } = kept;
-        A::open_rehearsal(&mut store, self.seed)
-            .map_err(|why| Violation { promise: crate::referee::Promise::Once, why })?;
-        let mut peers = A::peers(&config, self.seed, &self.peer_setup);
-        A::cold(&mut peers, &store, clock)?;
-        let mut systems = A::systems(&config, self.seed);
-        let mut domain = A::build(&config);
-        StoreChecks::rehearse(|| {
-            A::rehearse(&mut domain);
-            let mut events: VecDeque<_> = A::start(&config, &mut store).into_iter().map(Input::Event).collect();
-            for _ in 0..self.referee.policy.story_steps {
-                clock.now = clock.now.checked_add(1_000_000).expect("scenario time fits");
-                if let Some(input) = events.pop_front() {
-                    A::step(&mut domain, &config, clock, input);
-                }
-                let mut stopped = false;
-                let outputs = A::release(&mut domain, &config, clock);
-                let empty = outputs.is_empty();
-                for output in outputs {
-                    match output {
-                        Output::Commit { number, writes } => store.submit(number, writes, 0),
-                        Output::Deliver(delivery) => {
-                            events.extend(A::deliver(&mut peers, &mut systems, &mut store, clock, delivery)?);
-                        }
-                        Output::Stop => stopped = true,
-                    }
-                }
-                if let Some(refusal) = A::refused(&domain) {
-                    return Err(Violation {
-                        promise: crate::referee::Promise::Once,
-                        why: store_check::finding(commit, &A::start_phase(&domain), &refusal),
-                    });
-                }
-                if A::rehearsed(&domain) {
-                    return Ok(());
-                }
-                if stopped {
-                    break;
-                }
-                match store.tick(false) {
-                    Ok(Some(number)) => events.push_front(Input::Committed(number)),
-                    Ok(None) => {}
-                    Err(number) => events.push_front(Input::Failed(number)),
-                }
-                events.extend(A::poll(&mut peers, &mut systems, &mut store, clock, false)?);
-                A::reclaim(&mut domain);
-                if empty && events.is_empty() && store.idle() && (A::quiescent(&domain) || store.holding()) {
-                    break;
-                }
-            }
-            Err(Violation {
-                promise: crate::referee::Promise::Once,
-                why: format!("store check: commit {commit}: start stalled at {}", A::start_phase(&domain)),
-            })
-        })
-    }
-
-    fn start_finding(&self, commit: u64, refusal: &str) -> Violation {
-        Violation {
-            promise: crate::referee::Promise::Once,
-            why: store_check::finding(commit, &A::start_phase(&self.domain), refusal),
-        }
-    }
-
     /// Visit durable applications before acknowledgement or polling and report
     /// which were checked by a cold cut. The sweep keeps no separate sample.
     pub fn on_cold_cut(&mut self, visit: impl FnMut(&Self) -> Result<bool, Violation> + 'static) {
@@ -456,133 +705,10 @@ impl<A: Application> Harness<A> {
         self.forked_at
     }
 
-    /// Advance simulated time and fire every application timer through its root.
-    pub fn advance(&mut self, nanos: u64) {
-        self.clock.now = self.clock.now.checked_add(nanos).expect("scenario time fits");
-        self.events.extend(A::timers(&self.config).into_iter().map(Input::Event));
-    }
-
     /// Current time for independently scripted peer faults.
     #[must_use]
     pub fn clock(&self) -> Clock {
         self.clock
-    }
-
-    /// Restart cold from durable rows, preserving peer and system evidence.
-    ///
-    /// # Errors
-    /// Returns a receipt missing after restart or another broken promise.
-    pub fn crash(&mut self) -> Result<(), Violation> {
-        self.crashes.push(self.store.applied());
-        self.referee.observe(self.clock.now, Observed::Restart)?;
-        self.store.crash(self.seed).map_err(|why| Violation { promise: crate::referee::Promise::Once, why })?;
-        self.events.clear();
-        self.outputs.clear();
-        A::cold(&mut self.peers, &self.store, self.clock)?;
-        if self.cut_start.is_none() {
-            self.inspect()?;
-        }
-        self.domain = A::build(&self.config);
-        self.events.extend(A::start(&self.config, &mut self.store).into_iter().map(Input::Event));
-        self.stopped = false;
-        Ok(())
-    }
-
-    /// Release held durable acknowledgements in the order the store applied them.
-    pub fn release_commits(&mut self) {
-        while let Some(number) = self.store.release_held() {
-            self.events.push_back(Input::Committed(number));
-        }
-    }
-
-    /// Queue one externally supplied scenario event.
-    pub fn send(&mut self, event: A::Event) {
-        self.events.push_back(Input::Event(event));
-    }
-
-    /// Advance one bounded iteration, retaining peer replies for later steps.
-    /// Returns whether another iteration can make progress.
-    ///
-    /// # Errors
-    /// Returns the first promise broken by outside observations.
-    pub fn iterate(&mut self) -> Result<bool, Violation> {
-        if self.stopped {
-            return Ok(false);
-        }
-        self.iterations += 1;
-        self.clock.now = self.clock.now.checked_add(1_000_000).expect("scenario time fits");
-        self.referee.observe(self.clock.now, Observed::Tick)?;
-        if let Some(mut input) = self.events.pop_front() {
-            if let Input::Event(event) = &mut input {
-                A::inbound(&mut self.peers, &self.store, self.clock, event)?;
-            }
-            self.inspect()?;
-            self.trace.log(format_args!("input {input:?}"));
-            A::step(&mut self.domain, &self.config, self.clock, input);
-        }
-        self.outputs = A::release(&mut self.domain, &self.config, self.clock);
-        let empty = self.outputs.is_empty();
-        for output in std::mem::take(&mut self.outputs) {
-            self.trace.log(format_args!("output {output:?}"));
-            match output {
-                Output::Commit { number, writes } => {
-                    self.store.submit(number, writes, 0);
-                    A::submitted(&mut self.peers, &self.store, self.clock)?;
-                }
-                Output::Deliver(delivery) => {
-                    self.events.extend(A::deliver(
-                        &mut self.peers,
-                        &mut self.systems,
-                        &mut self.store,
-                        self.clock,
-                        delivery,
-                    )?);
-                    self.inspect()?;
-                }
-                Output::Stop => {
-                    self.stopped = true;
-                    if let Some(commit) = self.cut_start
-                        && let Some(refusal) = A::refused(&self.domain)
-                    {
-                        return Err(self.start_finding(commit, &refusal));
-                    }
-                    if let Some(finding) = self.cut_inspection.take() {
-                        return Err(finding);
-                    }
-                }
-            }
-        }
-        if !self.stopped {
-            let previous = self.store.applied();
-            match self.store.tick(false) {
-                Ok(Some(number)) => self.events.push_front(Input::Committed(number)),
-                Ok(None) => {}
-                Err(number) => self.events.push_front(Input::Failed(number)),
-            }
-            let inspection = self.inspect();
-            if self.store.applied() != previous && self.committed()? {
-                return Ok(true);
-            }
-            inspection?;
-            self.events.extend(A::poll(
-                &mut self.peers,
-                &mut self.systems,
-                &mut self.store,
-                self.clock,
-                A::ready(&self.domain),
-            )?);
-            self.inspect()?;
-        }
-        if A::ready(&self.domain) {
-            self.cut_start = None;
-        }
-        A::reclaim(&mut self.domain);
-        self.referee.observe(self.clock.now, Observed::Heap { held: self.meter.held(), maximum: self.maximum })?;
-        Ok(!self.stopped
-            && !(empty
-                && self.events.is_empty()
-                && self.store.idle()
-                && (A::quiescent(&self.domain) || self.store.holding())))
     }
 
     fn committed(&mut self) -> Result<bool, Violation> {
@@ -644,43 +770,6 @@ impl<A: Application> Harness<A> {
                 why: format!("forked cut at commit {commit} failed: {exit:?}"),
             }),
         }
-    }
-
-    fn inspect(&mut self) -> Result<(), Violation> {
-        let result = Self::inspect_outside(&mut self.peers, &self.systems, &self.store, &mut self.referee, self.clock);
-        if self.cut_start.is_some() && !A::ready(&self.domain) {
-            if let Err(finding) = result {
-                self.cut_inspection.get_or_insert(finding);
-            }
-            return Ok(());
-        }
-        if let Some(finding) = self.cut_inspection.take() {
-            return Err(finding);
-        }
-        result
-    }
-
-    fn inspect_outside(
-        peers: &mut A::Peers,
-        systems: &A::Systems,
-        store: &A::Store,
-        referee: &mut Referee,
-        clock: Clock,
-    ) -> Result<(), Violation> {
-        let observations = A::observed(peers, systems, store, clock)?;
-        // Refresh the independent snapshot before this inspection's observations.
-        if let Some(policy) = A::policy_snapshot(peers) {
-            referee.policy.clone_from(policy);
-        } else {
-            let policy = A::policy(peers);
-            if *referee.policy != *policy {
-                referee.policy = policy.clone().into();
-            }
-        }
-        for observed in observations {
-            referee.observe(clock.now, observed)?;
-        }
-        Ok(())
     }
 
     /// Run until all immediate work settles, within the scenario's finite bound.
@@ -764,14 +853,13 @@ impl<A: Application> Drop for Harness<A> {
     }
 }
 
-/// Owned outside state at a durable commit, before its acknowledgement.
-/// No domain, boundary event, journal or reply capability belongs here.
+/// A durable cut and independent outside observations, never a root or its replies.
 pub struct ColdSnapshot<A: Application> {
     config: A::Config,
-    peer_setup: Rc<A::PeerSetup>,
+    setup: Rc<Setup>,
     seed: u64,
     systems: A::Systems,
-    peers: A::Peers,
+    peers: Peers,
     store: A::Store,
     referee: Referee,
     trace: Trace,
@@ -782,23 +870,19 @@ pub struct ColdSnapshot<A: Application> {
 }
 
 impl<A: Application> Harness<A> {
-    /// Capture the outside state only; resuming necessarily performs a cold start.
-    /// Held domain continuations are discarded along with the domain.
-    ///
-    /// # Errors
-    /// Returns a recovery readback finding from replaying the captured store.
+    /// The outside state only. The systems' clone, where supported, must carry
+    /// no outstanding reply capabilities.
     pub fn cold_snapshot(&self) -> Result<ColdSnapshot<A>, Violation>
     where
         A::Systems: Clone,
-        A::Peers: Clone,
     {
         Ok(ColdSnapshot {
             config: self.config.clone(),
-            peer_setup: Rc::clone(&self.peer_setup),
+            setup: Rc::clone(&self.setup),
             seed: self.seed,
             systems: self.systems.clone(),
             peers: self.peers.clone(),
-            store: self.store.fork().map_err(|why| Violation { promise: crate::referee::Promise::Once, why })?,
+            store: self.store.fork().map_err(once)?,
             referee: self.referee.clone(),
             trace: self.trace.clone(),
             maximum: self.maximum,
@@ -808,58 +892,19 @@ impl<A: Application> Harness<A> {
         })
     }
 
-    /// Fork a captured durable cut through the same crash/restart path as fresh replay.
-    /// The new harness starts its own store-check count.
-    ///
-    /// # Errors
-    /// Returns the same missing receipt or broken promise as `crash`.
+    /// Continue the story from the snapshot's cold store.
     pub fn from_snapshot(mut snapshot: ColdSnapshot<A>) -> Result<Self, Violation> {
-        // Exactly crash's outside sequence, before constructing its one new root.
         eprintln!("application seed {}", snapshot.seed);
         snapshot.crashes.push(snapshot.store.applied());
         snapshot.referee.observe(snapshot.clock.now, Observed::Restart)?;
-        snapshot.store.crash(snapshot.seed).map_err(|why| Violation { promise: crate::referee::Promise::Once, why })?;
-        A::cold(&mut snapshot.peers, &snapshot.store, snapshot.clock)?;
-        Self::inspect_outside(
-            &mut snapshot.peers,
-            &snapshot.systems,
-            &snapshot.store,
-            &mut snapshot.referee,
-            snapshot.clock,
-        )?;
-        // Cold observation discards copied derived caches. As at initial start,
-        // measure after outside setup and before constructing the engine.
-        let meter = skein_world::domain::heap::Meter::new();
-        let domain = A::build(&snapshot.config);
-        let events = A::start(&snapshot.config, &mut snapshot.store).into_iter().map(Input::Event).collect();
-        Ok(Self {
-            domain,
-            systems: snapshot.systems,
-            peers: snapshot.peers,
-            store: snapshot.store,
-            referee: snapshot.referee,
-            trace: snapshot.trace,
-            maximum: snapshot.maximum,
-            config: snapshot.config,
-            peer_setup: snapshot.peer_setup,
-            seed: snapshot.seed,
-            events,
-            outputs: Vec::new(),
-            meter,
-            clock: snapshot.clock,
-            iterations: snapshot.iterations,
-            stopped: false,
-            cut: Cut::None,
-            crashes: snapshot.crashes,
-            forked: Vec::new(),
-            forked_at: None,
-            fork_only: None,
-            cold_cut: None,
-            store_checks: StoreChecks::one(snapshot.seed),
-            kept: None,
-            finished: false,
-            cut_start: None,
-            cut_inspection: None,
-        })
+        snapshot.peers.cold(snapshot.clock.now, &snapshot.store.view(true), &snapshot.setup.workers)?;
+        snapshot.systems.cold(&snapshot.store, snapshot.clock)?;
+        let mut world = Self::open(snapshot);
+        world.inspect()?;
+        Ok(world)
     }
+}
+
+fn once(why: String) -> Violation {
+    Violation { promise: Promise::Once, why }
 }

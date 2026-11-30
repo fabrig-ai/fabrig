@@ -1,4 +1,4 @@
-use jig_conformance::Harness;
+use jig_conformance::legacy::Harness;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;

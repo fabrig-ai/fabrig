@@ -1,7 +1,7 @@
 //! Shared adversarial stories (`domain/testing.md`, 5). These name jig's work
 //! and faults; an application binds each action to its own kinds and resources.
 use crate::referee::Violation;
-use crate::{Application, Cut, Harness, Outcome};
+use crate::{Application, Cut, Fixture, Harness, Outcome};
 
 /// An adversarial story shared by every application with the required kinds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,6 +126,8 @@ pub enum Action {
 pub trait ScenarioApplication: Application + Sized {
     /// Bind the story to tiny limits, independent system state and scripts.
     fn configuration(scenario: Scenario, seed: u64) -> Option<Self::Config>;
+    /// Supply the independently scripted peers, store and referee policy.
+    fn fixture(config: &Self::Config) -> Fixture<Self>;
     /// Translate one action; implementations may read only store and peers.
     ///
     /// # Errors
@@ -248,7 +250,8 @@ pub fn program(scenario: Scenario) -> Vec<Step> {
 /// Returns the first broken promise or an application story whose ending failed.
 pub fn run<A: ScenarioApplication>(scenario: Scenario, cut: Cut, seed: u64) -> Result<Option<Outcome>, Violation> {
     let Some(config) = A::configuration(scenario, seed) else { return Ok(None) };
-    let mut world = Harness::<A>::new(config, seed);
+    let fixture = A::fixture(&config);
+    let mut world = Harness::<A>::new(config, fixture, seed);
     world.cut(cut);
     for step in program(scenario) {
         match step {

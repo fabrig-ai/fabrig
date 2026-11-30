@@ -1,9 +1,11 @@
 //! Shared scenarios at ops' root, host capability and production boundaries
 //! (`jig/docs/design/domain/testing.md`, 5).
 use super::{Config, Ops, Peers, Store, Story, core, infra, obs, production, root};
-use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
+use jig_conformance::legacy::scenarios::{Action, Scenario, ScenarioApplication};
 use jig_conformance::{
-    Application, Clock, Harness, Input,
+    Clock, Input,
+    legacy::Application,
+    legacy::Harness,
     referee::{Promise, Violation},
 };
 use jig_domain_contract::{ops, requests::ApplicationScope};

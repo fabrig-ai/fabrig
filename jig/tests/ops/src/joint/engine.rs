@@ -4,7 +4,7 @@ use crate::conformance::Store;
 use crate::conformance::{self, Config, Delivery, Ops, Systems};
 use jig_client_kit::harness::Observed;
 use jig_client_kit::joint::truth::Truth;
-use jig_conformance::{Application, Clock, Input, Output, referee};
+use jig_conformance::{Clock, Input, Output, legacy::Application, referee};
 use jig_domain_core as core;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_people as people;

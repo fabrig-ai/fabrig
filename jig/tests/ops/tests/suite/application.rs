@@ -1,4 +1,4 @@
-use jig_conformance::Harness;
+use jig_conformance::legacy::Harness;
 use jig_ops_domain as root;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_world::conformance::{Config, Ops, Story};

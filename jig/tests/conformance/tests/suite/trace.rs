@@ -1,10 +1,10 @@
 //! Trace settings change diagnostic retention only, never outside behavior.
 
-use jig_conformance_world::{Config, Testing};
+use jig_conformance_world::Config;
 #[test]
 fn tracing_off_keeps_no_copies_and_on_replays_the_whole_application_boundary() {
     let run = |enabled| {
-        let mut world = jig_conformance::Harness::<Testing>::with_trace(Config::new(23, false, 2, None), 23, enabled);
+        let mut world = jig_conformance_world::traced_world(Config::new(23, false, 2, None), 23, enabled);
         let outcome = world.drain().expect("seed 23 cold-world replay");
         (world, outcome)
     };

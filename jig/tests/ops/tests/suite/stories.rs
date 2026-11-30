@@ -58,7 +58,7 @@ fn the_alert_storm_reaches_triage_and_the_person_accepts_the_production_restart(
     assert_alert(&world);
 }
 
-pub(super) fn assert_alert(world: &jig_conformance::Harness<jig_ops_world::conformance::Ops>) {
+pub(super) fn assert_alert(world: &jig_conformance::legacy::Harness<jig_ops_world::conformance::Ops>) {
     assert!(!world.outcome().stopped, "crashes {:?}: {}", world.outcome().crashes, world.trace.join("\n"));
     assert!(world.peers.results.contains(&5), "on-call read the incident report");
     let ended = |number| {
@@ -111,13 +111,13 @@ pub(super) fn assert_alert(world: &jig_conformance::Harness<jig_ops_world::confo
     );
 }
 
-fn result_world() -> jig_conformance::Harness<jig_ops_world::conformance::Ops> {
+fn result_world() -> jig_conformance::legacy::Harness<jig_ops_world::conformance::Ops> {
     use jig_domain_core as core;
 
     use jig_ops_domain as root;
     use jig_ops_world::conformance::{Config, Ops, Story};
     use skein_lib::{ReplyTo, Token};
-    let mut world = jig_conformance::Harness::<Ops>::new(Config::new(176, Story::Alert), 176);
+    let mut world = jig_conformance::legacy::Harness::<Ops>::new(Config::new(176, Story::Alert), 176);
     world.drain().expect("cold root");
     world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new({

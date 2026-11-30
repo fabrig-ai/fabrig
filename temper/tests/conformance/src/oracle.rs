@@ -1,7 +1,7 @@
 //! Public readback through the conformance harness (temper testing/tiers.md, 1).
 use crate::{Event, Temper};
 use jig_conformance::{
-    Harness,
+    legacy::Harness,
     referee::{Promise, Violation},
 };
 use jig_domain_core::{documents, reads};

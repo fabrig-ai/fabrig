@@ -1,5 +1,5 @@
-use super::{Peers, Store, authority, core, delegate, end_value, root, tasks, workers};
-use jig_domain_contract::ops;
+use super::{Peers, Store, core, root, tasks, workers};
+use jig_conformance::peers::{scripted_end, scripted_operation};
 use jig_domain_link::{Hello, Hosting, Phase};
 use skein_lib::{Duration, ReplyTo, Token};
 impl Peers {
@@ -80,7 +80,7 @@ impl Peers {
                 task,
                 attempt,
                 cumulative: spent,
-                end: end_value(end),
+                end: scripted_end(end),
                 read,
                 refused,
             },
@@ -108,26 +108,6 @@ impl Peers {
             _ => 0, // A late call whose task has left the live store cannot pass its proof.
         };
         match call {
-            workers::Call::Question { target, words } => root::Event::Engine(crate::fixtures::run_act(
-                key,
-                to,
-                project,
-                ops::Op::Message { task: target, kind: tasks::MessageKind::Question, words },
-                None,
-            )),
-            workers::Call::Delegate { words, budget } => root::Event::Engine(crate::fixtures::run_act(
-                key,
-                to,
-                project,
-                ops::Op::Create {
-                    batch: ops::Batch::Tasks(Box::new([delegate(
-                        words,
-                        tasks::Executor::Agent { charter: 1 },
-                        budget,
-                    )])),
-                },
-                None,
-            )),
             workers::Call::Opaque { name, tool, input, writes } => {
                 self.opaque.insert((key.task, key.attempt, name.clone()), (channel, number));
                 self.call_hosts.remove(&key);
@@ -140,40 +120,11 @@ impl Peers {
                     Duration::from_secs(1),
                 )
             }
-            workers::Call::ProposeGoal { words, budget, priority } => root::Event::Engine(crate::fixtures::run_act(
-                key,
-                to,
-                project,
-                ops::Op::Propose {
-                    proposed: ops::Proposed::Goal {
-                        goal: Box::new(delegate(words, tasks::Executor::Agent { charter: 1 }, budget)),
-                        priority,
-                    },
-                    reason: b"this goal needs a holder".as_slice().into(),
-                    as_holder: true,
-                },
-                None,
-            )),
-            workers::Call::Choose { role, first, second } => {
-                let mut words = first.into_vec();
-                words.extend_from_slice(b" or ");
-                words.extend_from_slice(&second);
-                let mut member =
-                    delegate(words.into_boxed_slice(), tasks::Executor::Person(tasks::PersonAddress::Role(role)), 0);
-                member.authority = authority(0, false);
-                member.contract = tasks::Contract::Verdict {
-                    choices: Box::new([
-                        tasks::Verdict { fields: Box::new([]), code: 1, words: 64, followups: 0 },
-                        tasks::Verdict { fields: Box::new([]), code: 2, words: 64, followups: 0 },
-                    ]),
-                };
-                root::Event::Engine(crate::fixtures::run_act(
-                    key,
-                    to,
-                    project,
-                    ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
-                    None,
-                ))
+            call @ (workers::Call::Question { .. }
+            | workers::Call::Delegate { .. }
+            | workers::Call::ProposeGoal { .. }
+            | workers::Call::Choose { .. }) => {
+                root::Event::Engine(crate::fixtures::run_act(key, to, project, scripted_operation(call), None))
             }
         }
     }

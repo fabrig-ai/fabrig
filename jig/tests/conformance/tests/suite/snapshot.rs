@@ -32,20 +32,20 @@ fn serialized_outside_fields_preserve_values_but_not_list_capacity() {
             },
         )
     };
-    world.peers.pending_asks.push(ask(1));
+    world.systems.pending_asks.push(ask(1));
     let original = replay::outside(&world);
     let mut bytes = Vec::new();
     original.text().write(&mut bytes).expect("write every field");
     let decoded = replay::OutsideText::read(bytes.as_slice()).expect("decode every field");
     assert_eq!(decoded, original.text());
-    world.peers.pending_asks = vec![ask(9)];
+    world.systems.pending_asks = vec![ask(9)];
     let same = replay::outside(&world);
     assert_eq!(original.first_difference(&same), None, "structural equality ignores List's cap");
     assert_eq!(decoded.first_difference(&same.text()), None, "transport equality does too");
-    world.peers.pending_asks.clear();
+    world.systems.pending_asks.clear();
     let different = replay::outside(&world);
-    assert!(original.first_difference(&different).expect("structural difference").starts_with("peers:"));
-    assert!(decoded.first_difference(&different.text()).expect("transport difference").starts_with("peers:"));
+    assert!(original.first_difference(&different).expect("structural difference").starts_with("systems:"));
+    assert!(decoded.first_difference(&different.text()).expect("transport difference").starts_with("systems:"));
     let mut trailing = bytes.clone();
     trailing.push(0);
     assert!(replay::OutsideText::read(trailing.as_slice()).is_err(), "whole observation, no trailing data");

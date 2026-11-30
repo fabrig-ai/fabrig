@@ -17,7 +17,7 @@ mod systems;
 
 use crate::worker::Worker;
 use jig_conformance::referee as r;
-use jig_conformance::{Application, Clock, Input, Output, core::peers};
+use jig_conformance::{Clock, Input, Output, core::peers, legacy::Application};
 use jig_domain_accounts as accounts;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
@@ -1023,10 +1023,10 @@ pub(crate) fn client_document(peers: &mut Peers, store: &Store, document: &root:
 /// Play the night's recurring template without any agent assignment.
 /// Returns the actual harness so the test can inspect outside evidence.
 #[must_use]
-pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<Ops> {
+pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::legacy::Harness<Ops> {
     let configuration = Config::new(seed, Story::Night);
     let retry = configuration.limits.infrastructure.retry_after_seconds * 1_000_000_000;
-    let mut world = jig_conformance::Harness::<Ops>::new(configuration, seed);
+    let mut world = jig_conformance::legacy::Harness::<Ops>::new(configuration, seed);
     world.cut(cut);
     world.drain().expect("cold ops root");
     world.send(root::Event::Infrastructure(infra::Event::Names {
@@ -1108,22 +1108,22 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
 
 /// The alert storm and incident, including the person's authenticated decision.
 #[must_use]
-pub fn alert(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<Ops> {
+pub fn alert(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::legacy::Harness<Ops> {
     alert_documents(seed, cut, false)
 }
 
 /// Observe paced whole application documents during the real alert story.
 #[must_use]
-pub fn documents(seed: u64) -> jig_conformance::Harness<Ops> {
+pub fn documents(seed: u64) -> jig_conformance::legacy::Harness<Ops> {
     alert_documents(seed, jig_conformance::Cut::None, true)
 }
 
-fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig_conformance::Harness<Ops> {
+fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig_conformance::legacy::Harness<Ops> {
     let mut configuration = Config::new(seed, Story::Alert);
     configuration.documents = documents;
     let retry = configuration.limits.infrastructure.retry_after_seconds * 1_000_000_000;
     let ask = config::chat_from(&configuration.configuration, &configuration.limits, b"@watch_setup");
-    let mut world = jig_conformance::Harness::<Ops>::new(configuration, seed);
+    let mut world = jig_conformance::legacy::Harness::<Ops>::new(configuration, seed);
     world.cut(cut);
     world.drain().expect("cold ops root");
     world.send(root::Event::Infrastructure(infra::Event::Names {
@@ -1208,7 +1208,7 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
     world
 }
 
-fn refresh_alert_facts(world: &mut jig_conformance::Harness<Ops>) {
+fn refresh_alert_facts(world: &mut jig_conformance::legacy::Harness<Ops>) {
     let refreshed = world.systems.infrastructure(infra::SystemRequest::Service {
         service: infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
@@ -1224,7 +1224,7 @@ fn refresh_alert_facts(world: &mut jig_conformance::Harness<Ops>) {
     }
 }
 
-fn read_report(world: &mut jig_conformance::Harness<Ops>, cut: jig_conformance::Cut) {
+fn read_report(world: &mut jig_conformance::legacy::Harness<Ops>, cut: jig_conformance::Cut) {
     // The scripted client reads the committed archive under this fixture's
     // authenticated project-owner permission, without copying a live result.
     let sign_in = world.peers.sign_in.expect("on-call session");

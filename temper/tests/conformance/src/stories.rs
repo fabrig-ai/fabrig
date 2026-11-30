@@ -1,9 +1,11 @@
 //! Temper's task and forge stories, judged outside the engine after every cut.
 use crate::{Config, Temper, link, observations::Store, scenarios, send};
 use jig_conformance::{
-    Application, Cut, Harness, Outcome,
+    Cut, Outcome,
+    legacy::Application,
+    legacy::Harness,
+    legacy::scenarios::{Action, ScenarioApplication},
     referee::{Promise, Violation},
-    scenarios::{Action, ScenarioApplication},
 };
 use jig_domain_core as core;
 use jig_domain_people as people;
