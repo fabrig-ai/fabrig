@@ -1,7 +1,8 @@
 # executors-tools: status
 
-2026-11-27. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
+2026-11-30. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
 
+- **Not yet:** 1: `message`'s `defer` form, its answer and its refusals (`../tasks/deferrals.md`, 3) [in flight: change 26340].
 
 
 - **Not yet:** 1: the tools `move`, `succeed`,
