@@ -34,7 +34,7 @@ fn codec_module(kit: &Path, name: &str) -> bool {
         "crates/jig-protocol-store/schema",
         "crates/jig-client-view/schema",
         "crates/jig-client-protocol-wire/schema",
-        "crates/jig-protocol-engine-clients/schema",
+        "crates/jig-protocol-engine-clients-codec/schema",
     ]
     .iter()
     .any(|directory| kit.join(directory).join(format!("{family}-v{version}.schema")).is_file())

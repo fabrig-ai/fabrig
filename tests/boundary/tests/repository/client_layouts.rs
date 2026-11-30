@@ -9,7 +9,7 @@ use skein_scratch::paths;
 const FAMILIES: &[(&str, &str)] = &[
     ("jig-client-wire", "jig/crates/jig-client-protocol-wire"),
     ("jig-public-wire", "jig/crates/jig-client-protocol-wire"),
-    ("jig-engine-cursor", "jig/crates/jig-protocol-engine-clients"),
+    ("jig-engine-cursor", "jig/crates/jig-protocol-engine-clients-codec"),
     ("jig-client-view-records", "jig/crates/jig-client-view"),
     ("temper-client-wire", "temper/crates/temper-client-protocol-wire"),
     ("temper-public-wire", "temper/crates/temper-client-protocol-wire"),
@@ -51,10 +51,17 @@ fn client_versions_are_frozen() {
     let root = paths::workspace();
     let base = history_base(&root, false, "client version check");
     let mut failures = Vec::new();
-    for (family, owner) in FAMILIES {
+    for &(family, owner) in FAMILIES {
         let owner = root.join(owner);
         let current = family_text(&current_files(&owner), family).expect("current family header exists");
-        let before = family_text(&base_files(&owner, &base), family);
+        let before = family_text(&base_files(&owner, &base), family).or_else(|| {
+            // The base can hold the cursor schema in the translation crate.
+            if family == "jig-engine-cursor" {
+                family_text(&base_files(&root.join("jig/crates/jig-protocol-engine-clients"), &base), family)
+            } else {
+                None
+            }
+        });
         if let Some(finding) = versions(before.as_deref(), &current) {
             failures.push(finding.to_string());
         }

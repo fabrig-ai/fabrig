@@ -2166,6 +2166,7 @@ dependencies = [
  "skein-lib",
  "skein-oauth-issuer",
  "skein-rows",
+ "skein-scratch",
  "smith-transcript",
 ]
 
@@ -2174,7 +2175,9 @@ name = "jig-protocol-engine-clients-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]

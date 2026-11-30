@@ -227,7 +227,7 @@ recipient.
   served) (`../../client/domain/contract/reads.md`, section 1). A page's cursor
   is the engine's, opaque bytes the client gives back. Inside they are a
   record of the family `jig-engine-cursor`
-  (`jig/crates/jig-protocol-engine-clients/schema/cursor-v2.schema`),
+  (`jig/crates/jig-protocol-engine-clients-codec/schema/cursor-v2.schema`),
   whose fixed-rule values are built from its schema text in tests
   (skein's `data/codec/golden.md`, 1), with a key inside one in the store's
   codec. A cursor names, after its head, the family's layout it was

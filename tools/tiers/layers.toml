@@ -144,6 +144,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "jig-protocol-accounts-codec::drift" = "step" # Moved-account schema, generated records and bounds.
 "jig-protocol-accounts-world::suite" = "simulated" # step + simulated: account driver/store against a fake issuer over simulated io.
 "jig-protocol-config::base" = "step" # Engine and worker document readers over an application's base.
+"jig-protocol-engine-clients-codec::drift" = "step" # Cursor schema, generated records and bounds.
 "jig-protocol-worker-wire::layouts" = "step" # Worker record layout conversion.
 "jig-store-codecs-world::suite" = "step" # Codec bounds, round trips and fuzzy decodes.
 "jig-store-world::frame_limits" = "step" # Read-room/size arithmetic, refusal words and frame decoders over fixed replies; no store world.
