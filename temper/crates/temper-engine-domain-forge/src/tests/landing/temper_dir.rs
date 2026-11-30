@@ -507,7 +507,12 @@ contract = "verdict"
             instructions: review_words.into(),
             parts: Box::default(),
         }),
-        offered: Box::new([CharterRoom { name: REVIEW_CHARTER.into(), bytes: Some(512), parts: 0 }]),
+        offered: Box::new([CharterRoom {
+            name: REVIEW_CHARTER.into(),
+            bytes: Some(512),
+            parts: 0,
+            wakes: WakeRoom::UNBOUNDED,
+        }]),
         limit: 1,
     });
     turn

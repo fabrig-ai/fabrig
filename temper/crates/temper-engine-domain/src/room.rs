@@ -2,7 +2,7 @@
 //! (temper/docs/design/domain/agent/room.md, 4).
 
 use jig_domain_core::{Charter, Limits, settings};
-pub use temper_engine_domain_room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit};
+pub use temper_engine_domain_room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake};
 
 /// Resolve the charter the items would make, including any overlay and capability
 /// inheritance. The supplied limits are the ones the prospective charter will meet.

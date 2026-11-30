@@ -519,7 +519,12 @@ fn a_charter_settings_change_waits_for_the_next_home_read() {
     let mut w = World::new(17, vec![file(CHARTER, b"+++\nsettings = 'careful-impl'\n+++\nFollow the brief.\n")]);
     w.d.give_deployment_charters(DeploymentCharters {
         reviewer: None,
-        offered: Box::new([CharterRoom { name: b"careful-impl".as_slice().into(), bytes: Some(100), parts: 8 }]),
+        offered: Box::new([CharterRoom {
+            name: b"careful-impl".as_slice().into(),
+            bytes: Some(100),
+            parts: 8,
+            wakes: WakeRoom::UNBOUNDED,
+        }]),
         limit: 32,
     });
     w.restore_home();
@@ -531,7 +536,12 @@ fn a_charter_settings_change_waits_for_the_next_home_read() {
     let saves = w.saved.len();
     w.d.give_deployment_charters(DeploymentCharters {
         reviewer: None,
-        offered: Box::new([CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(100), parts: 8 }]),
+        offered: Box::new([CharterRoom {
+            name: b"implementer".as_slice().into(),
+            bytes: Some(100),
+            parts: 8,
+            wakes: WakeRoom::UNBOUNDED,
+        }]),
         limit: 32,
     });
     w.tick(w.env.limits.client.backoff);

@@ -1,7 +1,7 @@
 //! Charter values are checked before reaching the core
 //! (temper/docs/design/domain/agent/tools.md).
 use super::resume_fixture;
-use crate::room::{Measure, Refusal, Short, Unfit};
+use crate::room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request};
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
@@ -10,11 +10,12 @@ use jig_domain_core::{
     settings::{self as settings, Edit, Item, Setting, Value},
 };
 use jig_domain_people as people;
+use jig_domain_tasks::Reasons;
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
 
 // A synthetic host part isolates the admission boundary from smith's measured table.
-const ZERO: crate::room::Cost = crate::room::Cost { rendered: 0, owned: 0, encoded: 0 };
-const HOST: crate::room::HostPart = crate::room::HostPart {
+const ZERO: Cost = Cost { rendered: 0, owned: 0, encoded: 0 };
+const HOST: HostPart = HostPart {
     bound: Some(3_048),
     allowance: u64::MAX,
     fixed: ZERO,
@@ -28,15 +29,16 @@ const HOST: crate::room::HostPart = crate::room::HostPart {
     shell: 0,
     agents: 0,
     floor: ZERO,
-    ..crate::room::HostPart::EMPTY
+    ..HostPart::EMPTY
 };
 const CHARTER: u32 = 1;
 const REPLY: Token = Token::new(9);
 // 3,048 - (999 instruction bytes + two line-ending bytes) = 2,047.
 const SHORT_INSTRUCTIONS: u32 = 999;
-const WORDS: &[u8] = b"charter 1 leaves its brief 2,047 bytes of its host part's 3,048; it needs at least 2,048";
+const WORDS: &[u8] =
+    b"charter 1 on a first wake leaves its brief 2,047 bytes of its host part's 3,048; it needs at least 2,048";
 
-fn root(host: &crate::room::HostPart) -> (Domain, Env<Limits>) {
+fn root(host: &HostPart) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
     config.host_part = *host;
     resume_fixture::root_with_config(config)
@@ -47,7 +49,7 @@ fn short_charter() -> crate::Charter {
     charter
 }
 fn parts(bytes: u32) -> Box<[core::CharterPart]> {
-    Box::new([core::CharterPart { on: jig_domain_tasks::Reasons::FIRST, instructions: super::bytes(bytes) }])
+    Box::new([core::CharterPart { on: Reasons::FIRST, instructions: super::bytes(bytes) }])
 }
 
 fn overlay(instructions: u32, part: Option<u32>) -> settings::Overlay {
@@ -154,7 +156,7 @@ fn a_partys_change_counts_every_part() {
         Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Charter(Box::new(charter))) }])
     }
     // Instructions alone leave 4,000 bytes; the part and its blank line leave 998.
-    let host = crate::room::HostPart { bound: Some(5_001), ..HOST };
+    let host = HostPart { bound: Some(5_001), ..HOST };
     let mut charter = short_charter();
     charter.policy.resume = false;
     let mut limits = resume_fixture::limits();
@@ -167,7 +169,7 @@ fn a_partys_change_counts_every_part() {
         people::Reply::Refused(people::Refusal::Judged {
             at: 0,
             setting: Setting::Charter(CHARTER),
-            why: b"charter 1 leaves its brief 998 bytes of its host part's 5,001; it needs at least 2,048"
+            why: b"charter 1 on a first wake leaves its brief 998 bytes of its host part's 5,001; it needs at least 2,048"
                 .as_slice()
                 .into(),
         })
@@ -233,10 +235,7 @@ fn an_overlay_is_judged_over_the_default_not_the_current_change() {
     assert_eq!(crate::route::room_refusal(&root, &overlay_items(overlay(0, None)), &[]), None);
 }
 
-fn restored_overlay(
-    host: &crate::room::HostPart,
-    overlay: settings::Overlay,
-) -> (Domain, Env<Limits>, resume_fixture::StartStore) {
+fn restored_overlay(host: &HostPart, overlay: settings::Overlay) -> (Domain, Env<Limits>, resume_fixture::StartStore) {
     let (mut root, env) = super::resume::at_phase(false, core::start::Phase::LoadCore);
     root.host_part = *host;
     let mut old_default = resume_fixture::charter();
@@ -300,6 +299,7 @@ fn a_stored_overlay_is_judged_over_the_new_default_after_restore() {
                 root.start_stop(),
                 Some(crate::StartStop::Room(Refusal::Rendered(Short {
                     charter: CHARTER,
+                    wake: Wake::First,
                     room: 2_047,
                     bound: HOST.bound.unwrap()
                 })))
@@ -332,19 +332,10 @@ const NEW_MODEL: u32 = settings::NUMBERS;
 const EXTRA_NAME: &[u8] = b"scripted-next";
 // 39 instruction bytes and 8 model name bytes leave the 53-byte floor.
 // The 13-byte alternative name leaves only 40 bytes for the brief.
-const REST_UNFIT: Unfit = Unfit {
-    charter: CHARTER,
-    wake: jig_domain_tasks::Reasons::FIRST,
-    measure: Measure::Owned,
-    bytes: 60,
-    allowance: 100,
-    floor: 53,
-};
-const REST_HOST: crate::room::HostPart = crate::room::HostPart {
-    allowance: REST_UNFIT.allowance,
-    floor: crate::room::Cost { owned: REST_UNFIT.floor, ..ZERO },
-    ..HOST
-};
+const REST_UNFIT: Unfit =
+    Unfit { charter: CHARTER, wake: Wake::First, measure: Measure::Owned, bytes: 60, allowance: 100, floor: 53 };
+const REST_HOST: HostPart =
+    HostPart { allowance: REST_UNFIT.allowance, floor: Cost { owned: REST_UNFIT.floor, ..ZERO }, ..HOST };
 const REST_WORDS: &[u8] = b"charter 1 on a first wake is 60 bytes owned before its brief, leaving its brief 40 of the 53 its floor needs; trim its text, parts or tool families";
 
 fn rest_charter() -> crate::Charter {
@@ -474,7 +465,7 @@ fn a_reset_carries_its_previously_admitted_value() {
     let (mut root, env) = owner_root();
     let _changed = settled(&mut root, &env, change());
     // Even the default leaves zero bytes under this new host bound.
-    root.host_part = crate::room::HostPart { bound: Some(0), ..HOST };
+    root.host_part = HostPart { bound: Some(0), ..HOST };
     let reply = settled(&mut root, &env, {
         let change = Box::new(settings::Change {
             against: 2,
@@ -501,16 +492,16 @@ fn a_reset_carries_its_previously_admitted_value() {
 }
 
 const FIXED_WORDS: &[u8] = b"charter 1 on a first wake is 66,012 bytes owned before its brief, past its allowance of 65,536; trim its text, parts or tool families";
-fn fixed_host(charter: &crate::Charter) -> crate::room::HostPart {
-    let base = crate::room::HostPart { bound: None, allowance: 65_536, ..HOST };
-    let bytes = base.on_wake(charter, jig_domain_tasks::Reasons::FIRST).owned;
-    crate::room::HostPart { fixed: crate::room::Cost { owned: 66_012_u64.checked_sub(bytes).unwrap(), ..ZERO }, ..base }
+fn fixed_host(charter: &crate::Charter) -> HostPart {
+    let base = HostPart { bound: None, allowance: 65_536, ..HOST };
+    let bytes = base.on_wake(charter, Reasons::FIRST).owned;
+    HostPart { fixed: Cost { owned: 66_012_u64.checked_sub(bytes).unwrap(), ..ZERO }, ..base }
 }
 
 #[test]
 fn a_root_without_an_agent_checks_fixed_but_not_rendered_room() {
     let (mut root, env) = owner_root();
-    root.host_part = crate::room::HostPart { bound: None, allowance: 65_536, ..HOST };
+    root.host_part = HostPart { bound: None, allowance: 65_536, ..HOST };
     assert_eq!(
         settled(&mut root, &env, change()),
         people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })
@@ -619,10 +610,7 @@ fn a_settings_decision_updates_the_forges_floor_review_words() {
     let (mut root, env) = owner_root_with_config(config, &resume_fixture::limits());
     let mut charter = deployment_charter(NAME);
     charter.policy.instructions = INSTRUCTIONS.into();
-    let part = core::CharterPart {
-        on: jig_domain_tasks::Reasons::FIRST,
-        instructions: b"Review the design too.".as_slice().into(),
-    };
+    let part = core::CharterPart { on: Reasons::FIRST, instructions: b"Review the design too.".as_slice().into() };
     charter.parts = Box::new([part.clone()]);
     let items =
         Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Charter(Box::new(charter))) }]);
@@ -653,32 +641,147 @@ fn the_forge_has_restored_deployment_charters_before_its_first_read() {
     assert_eq!(held.offered[0].name.as_ref(), b"restored");
 }
 
-fn composed(
-    fields: &crate::Charter,
-    words: &settings::Overlay,
-    instructions: u32,
-    project_parts: u32,
-) -> crate::Charter {
-    let mut project = fields.clone();
-    project.policy.instructions = super::bytes(instructions);
-    let part = core::CharterPart { on: jig_domain_tasks::Reasons::FIRST, instructions: b"part".as_slice().into() };
-    let mut parts = skein_lib::List::with_capacity(project_parts);
-    for _ in 0..project_parts {
-        parts.push(part.clone()).unwrap();
+#[test]
+fn room_sums_parts_that_share_a_wake() {
+    let mut charter = resume_fixture::charter();
+    charter.policy.instructions = Box::new([]);
+    assert!(charter.policy.resume, "as a standing session reads it");
+    let host = HostPart { allowance: 250, floor: Cost { owned: 140, encoded: 140, ..ZERO }, ..HOST };
+    let base = host.on_wake(&charter, Wake::First.reasons());
+    let part = |on| core::CharterPart { on, instructions: super::bytes(100) };
+    let cost = |charter: &crate::Charter| {
+        WAKES.map(|wake| {
+            let cost = host.on_wake(charter, wake.reasons());
+            (cost.owned - base.owned, cost.encoded - base.encoded)
+        })
+    };
+
+    charter.parts = Box::new([part(Reasons::FIRST)]);
+    assert_eq!(cost(&charter), [(102, 102), (0, 0)]);
+    charter.parts = Box::new([part(Reasons::NOTHING_AWAITED)]);
+    assert_eq!(cost(&charter), [(0, 0), (102, 102)]);
+    charter.parts = Box::new([part(Reasons::FIRST), part(Reasons::NOTHING_AWAITED)]);
+    assert_eq!(cost(&charter), [(102, 102); 2]);
+    assert_eq!(host.check(&charter), Ok(()));
+
+    charter.parts[1].on = Reasons::NEWS.union(Reasons::TIMER);
+    assert_eq!(cost(&charter), [(204, 204), (102, 102)]);
+    assert_eq!(host.check(&charter).unwrap_err().words().as_ref(), b"charter 1 on a first wake is 212 bytes owned before its brief, leaving its brief 38 of the 140 its floor needs; trim its text, parts or tool families");
+
+    charter.parts[0].on = Reasons::FIRST.union(Reasons::WORDS);
+    charter.parts[1].on = Reasons::WORDS;
+    assert_eq!(cost(&charter), [(204, 204); 2]);
+    assert_eq!(host.check_fixed(&charter).unwrap_err().wake, Wake::First);
+    charter.parts[0].on = Reasons::NOTHING_AWAITED;
+    assert_eq!(host.check_fixed(&charter).unwrap_err().wake, Wake::Later);
+}
+
+#[test]
+fn fixed_room_on_the_first_wake_fits_at_the_floor_and_allowance() {
+    let mut charter = resume_fixture::charter();
+    charter.policy.instructions = Box::new([]);
+    for (allowance, floor, words) in [
+        (150, 40, b"charter 1 on a first wake is 111 bytes owned before its brief, leaving its brief 39 of the 40 its floor needs; trim its text, parts or tool families".as_slice()),
+        (110, 0, b"charter 1 on a first wake is 111 bytes owned before its brief, past its allowance of 110; trim its text, parts or tool families".as_slice()),
+    ] {
+        let host = HostPart { allowance, floor: Cost { owned: floor, ..ZERO }, ..HOST };
+        charter.parts = parts(100);
+        assert_eq!(host.check(&charter), Ok(()));
+        charter.parts = parts(101);
+        assert_eq!(host.check(&charter).unwrap_err().words().as_ref(), words);
     }
-    project.parts = parts.into_boxed();
-    settings::overlaid(&project, words)
+}
+
+#[test]
+fn each_rendered_wake_requires_2048_bytes_and_the_first_refusal_wins() {
+    let mut charter = resume_fixture::charter();
+    charter.policy.instructions = Box::new([]);
+    for (wake, words) in [
+        (Wake::First, WORDS),
+        (
+            Wake::Later,
+            b"charter 1 on a later wake leaves its brief 2,047 bytes of its host part's 3,048; it needs at least 2,048"
+                .as_slice(),
+        ),
+    ] {
+        charter.parts = parts(996); // 996 + two joining and two closing bytes.
+        charter.parts[0].on = match wake {
+            Wake::First => Reasons::FIRST,
+            Wake::Later => Reasons::NOTHING_AWAITED,
+        };
+        assert_eq!(HOST.check(&charter), Ok(()));
+        charter.parts[0].instructions = super::bytes(997);
+        assert_eq!(HOST.check(&charter).unwrap_err().words().as_ref(), words);
+    }
+    charter.parts = Box::new([
+        core::CharterPart { on: Reasons::FIRST, instructions: super::bytes(996) },
+        core::CharterPart { on: Reasons::NOTHING_AWAITED, instructions: super::bytes(996) },
+    ]);
+    assert_eq!(HOST.check(&charter), Ok(()), "disjoint parts each leave 2,048 bytes");
+    // First is refused even if later leaves still less room.
+    charter.parts[0].instructions = super::bytes(997);
+    charter.parts[1].instructions = super::bytes(998);
+    assert_eq!(HOST.check(&charter).unwrap_err().words().as_ref(), WORDS);
+}
+
+fn project_file(instructions: u32, parts: u32, reason: &[u8], part_bytes: u32) -> Box<[u8]> {
+    let header = skein_lib::bytes::concat(&[b"\n## part, on: ", reason, b"\n"]);
+    let instructions = super::bytes(instructions);
+    let part = super::bytes(part_bytes);
+    let sections = header.len().checked_add(part.len()).unwrap().checked_mul(usize::try_from(parts).unwrap()).unwrap();
+    let mut file = skein_lib::Writer::new(instructions.len().checked_add(sections).unwrap());
+    file.put(&instructions).unwrap();
+    for _ in 0..parts {
+        file.put(&header).unwrap();
+        file.put(&part).unwrap();
+    }
+    file.finish()
+}
+
+#[expect(clippy::disallowed_methods, reason = "the project file fixture writes ASCII Markdown")]
+fn composed(fields: &crate::Charter, overlay: &settings::Overlay, file: &[u8]) -> crate::Charter {
+    let file = temper_protocol_temper_dir::read_project_charter(b"implementer", ::core::str::from_utf8(file).unwrap())
+        .unwrap();
+    let mut project = fields.clone();
+    project.policy.instructions = file.instructions;
+    project.parts = file.parts;
+    settings::overlaid(&project, overlay)
+}
+
+fn judge_project(
+    file: &[u8],
+    deployment: &temper_engine_domain_forge::DeploymentCharters,
+) -> temper_protocol_temper_dir::Verdict {
+    use skein_forge::api::{Answer, Entry, EntryKind};
+    use temper_protocol_temper_dir::{Home, Reading};
+    let head = [0; 32];
+    let mut read = Reading::new(head, 65_536);
+    for (path, name, kind) in [
+        (b".temper".as_slice(), b"charters".as_slice(), EntryKind::Directory),
+        (b".temper/charters".as_slice(), b"implementer.md".as_slice(), EntryKind::File),
+    ] {
+        read.take(&Ok(Answer::Directory {
+            head,
+            path: path.into(),
+            truncated: false,
+            entries: Box::new([Entry { name: name.into(), kind }]),
+        }))
+        .unwrap();
+    }
+    read.take(&Ok(Answer::File {
+        head,
+        path: b".temper/charters/implementer.md".as_slice().into(),
+        bytes: file.into(),
+        truncated: false,
+    }))
+    .unwrap();
+    assert!(read.next().is_none());
+    read.judge(Home::Here, deployment)
 }
 
 #[test]
 fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
-    use crate::room::{BRIEF_ROOM, Cost};
-    use jig_domain_core_vocabulary::limits::{parts_owned_bytes, policy_owned_bytes};
-    use jig_domain_tasks::Reasons;
-    const BYTES: u32 = 256;
-    const PARTS: u32 = 3;
-    const FLOOR: Cost = Cost { owned: 13, encoded: 19, rendered: 0 };
-    const UNBOUNDED: crate::room::HostPart = crate::room::HostPart { bound: None, floor: FLOOR, ..HOST };
+    const UNBOUNDED: HostPart = HostPart { bound: None, ..HOST };
     for overlaid in [false, true] {
         let mut config = resume_fixture::config(7);
         let mut stock = deployment_charter(b"implementer");
@@ -688,9 +791,12 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
         let (mut root, env) = owner_root_with_config(config, &resume_fixture::limits());
         let words = if overlaid {
             let mut overlay = overlay(37, Some(41));
+            // On the later wake no overlay part supplies the tail. A selected
+            // project part may turn the overlay's one-byte closing line into two.
+            overlay.instructions = skein_lib::bytes::concat(&[&overlay.instructions, b"\n"]);
             overlay.parts = Box::new([
                 overlay.parts[0].clone(),
-                core::CharterPart { on: Reasons::TIMER, instructions: super::bytes(17) },
+                core::CharterPart { on: Reasons::FIRST, instructions: super::bytes(17) },
             ]);
             assert_eq!(
                 settled(&mut root, &env, with_items(change(), overlay_items(overlay.clone()))),
@@ -718,54 +824,131 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
         };
         let core = root.engine.core();
         let fields = core.charter(CHARTER).unwrap();
-        let at = composed(fields, &words, BYTES, 0);
-        let past = composed(fields, &words, BYTES + 1, 0);
-        let jig_at =
-            u32::try_from(policy_owned_bytes(&at.policy).unwrap() + parts_owned_bytes(&at.parts).unwrap()).unwrap();
-        let rendered_at = UNBOUNDED.non_brief(&at) + BRIEF_ROOM;
-        let first = UNBOUNDED.on_wake(&at, Reasons::FIRST);
+        let mut limits = env.limits;
+        limits.tasks.charter_parts = 3;
+        exact_whole_room(core, fields, &words, limits);
+        exact_wake_rooms(core, fields, &words, &limits);
+    }
+}
+
+fn exact_whole_room(core: &core::Core, fields: &crate::Charter, words: &settings::Overlay, mut limits: Limits) {
+    use jig_domain_core_vocabulary::limits::{parts_owned_bytes, policy_owned_bytes};
+    const BYTES: u32 = 256;
+    const UNBOUNDED: HostPart = HostPart { bound: None, ..HOST };
+    let at_bytes = project_file(BYTES, 0, b"first", 0);
+    let past_bytes = project_file(BYTES + 1, 0, b"first", 0);
+    let at = composed(fields, words, &at_bytes);
+    let jig_cost = |charter: &crate::Charter| {
+        policy_owned_bytes(&charter.policy).unwrap().checked_add(parts_owned_bytes(&charter.parts).unwrap()).unwrap()
+    };
+    limits.journal.run_bytes = u32::try_from(jig_cost(&at)).unwrap();
+    let parts = limits.tasks.charter_parts;
+    let jig = crate::limits::core_limits(&limits);
+    let check = |charter: &crate::Charter| {
+        settings::check::shape(Setting::Charter(CHARTER), &Value::Charter(Box::new(charter.clone())), &jig)
+    };
+    let deployment = crate::deployment_charters::snapshot(core, CHARTER, &limits, &UNBOUNDED);
+    let offered = &deployment.offered[0];
+    let project_parts = parts.checked_sub(u32::try_from(words.parts.len()).unwrap()).unwrap();
+    assert_eq!((offered.bytes, offered.parts), (Some(u64::from(BYTES)), project_parts));
+    assert_eq!(check(&at), Ok(()));
+    let past = composed(fields, words, &past_bytes);
+    assert!(check(&past).is_err());
+    assert_eq!(jig_cost(&past), u64::from(limits.journal.run_bytes) + 1);
+    assert!(judge_project(&at_bytes, &deployment).faults.is_empty());
+    assert!(judge_project(&past_bytes, &deployment).faults[0].why.starts_with(b"its words take "));
+    for extra in [0, 1] {
+        let file = project_file(0, project_parts.checked_add(extra).unwrap(), b"first", 4);
+        let charter = composed(fields, words, &file);
+        assert_eq!(charter.parts.len(), usize::try_from(parts.checked_add(extra).unwrap()).unwrap());
+        assert_eq!(check(&charter).is_err(), extra != 0);
+        assert_eq!(judge_project(&file, &deployment).faults.is_empty(), extra == 0);
+    }
+}
+
+fn exact_wake_rooms(core: &core::Core, fields: &crate::Charter, words: &settings::Overlay, limits: &Limits) {
+    const BYTES: u32 = 256;
+    const FLOOR: Cost = Cost { owned: 13, encoded: 19, rendered: 0 };
+    const UNBOUNDED: HostPart = HostPart { bound: None, floor: FLOOR, ..HOST };
+    // Positive project instructions pay an overlay join; one part selects just one wake.
+    for (index, wake) in WAKES.into_iter().enumerate() {
+        let reason: &[u8] = match wake {
+            Wake::First => b"first",
+            Wake::Later => b"nothing_awaited",
+        };
+        let file = project_file(1, 1, reason, BYTES - 3);
+        let over = project_file(1, 1, reason, BYTES - 2);
+        let at = composed(fields, words, &file);
+        let past = composed(fields, words, &over);
+        let cost = UNBOUNDED.on_wake(&at, wake.reasons());
         let extra = 123;
-        let owned = crate::room::HostPart {
-            allowance: first.owned + FLOOR.owned + extra,
-            fixed: Cost { owned: extra, ..ZERO },
-            ..UNBOUNDED
-        };
-        let encoded = crate::room::HostPart {
-            allowance: first.encoded + FLOOR.encoded + extra,
-            fixed: Cost { encoded: extra, ..ZERO },
-            ..UNBOUNDED
-        };
-        let rendered = crate::room::HostPart { bound: Some(rendered_at), ..UNBOUNDED };
-        let project_parts = PARTS - u32::try_from(words.parts.len()).unwrap();
-        for (constraint, host, run_bytes) in [
-            ("jig", UNBOUNDED, jig_at),
-            ("rendered", rendered, env.limits.journal.run_bytes),
-            ("owned", owned, env.limits.journal.run_bytes),
-            ("encoded", encoded, env.limits.journal.run_bytes),
+        for (measure, host) in [
+            (
+                Measure::Owned,
+                HostPart {
+                    allowance: cost.owned.checked_add(FLOOR.owned).unwrap().checked_add(extra).unwrap(),
+                    fixed: Cost { owned: extra, ..ZERO },
+                    ..UNBOUNDED
+                },
+            ),
+            (
+                Measure::Encoded,
+                HostPart {
+                    allowance: cost.encoded.checked_add(FLOOR.encoded).unwrap().checked_add(extra).unwrap(),
+                    fixed: Cost { encoded: extra, ..ZERO },
+                    ..UNBOUNDED
+                },
+            ),
+            (Measure::Rendered, HostPart { bound: Some(cost.rendered.checked_add(BRIEF_ROOM).unwrap()), ..UNBOUNDED }),
         ] {
-            let mut limits = env.limits;
-            limits.journal.run_bytes = run_bytes;
-            limits.tasks.charter_parts = PARTS;
-            let deployment = crate::deployment_charters::snapshot(core, CHARTER, &limits, &host);
-            let offered = &deployment.offered[0];
-            assert_eq!(
-                (offered.bytes, offered.parts),
-                (Some(u64::from(BYTES)), project_parts),
-                "{constraint}, overlay {overlaid}"
-            );
-            let jig = crate::limits::core_limits(&limits);
-            let check = |charter: &crate::Charter| {
-                settings::check::shape(Setting::Charter(CHARTER), &Value::Charter(Box::new(charter.clone())), &jig)
-            };
-            assert_eq!(check(&at), Ok(()));
+            let deployment = crate::deployment_charters::snapshot(core, CHARTER, limits, &host);
+            let room = deployment.offered[0].wakes[index];
+            assert_eq!((room.wake, room.measure, room.bytes), (wake, measure, Some(u64::from(BYTES))));
             assert_eq!(host.check(&at), Ok(()));
-            assert!(check(&past).is_err() || host.check(&past).is_err(), "{constraint}, overlay {overlaid}");
-            let at_parts = composed(fields, &words, 0, project_parts);
-            assert_eq!(check(&at_parts), Ok(()));
-            assert_eq!(host.check(&at_parts), Ok(()));
-            let past_parts = composed(fields, &words, 0, project_parts + 1);
-            assert!(check(&past_parts).is_err() && host.check(&past_parts).is_ok());
+            let measured = host.on_wake(&at, wake.reasons());
+            match measure {
+                Measure::Owned => assert_eq!(measured.owned.checked_add(host.floor.owned).unwrap(), host.allowance),
+                Measure::Encoded => {
+                    assert_eq!(measured.encoded.checked_add(host.floor.encoded).unwrap(), host.allowance);
+                }
+                Measure::Rendered => {
+                    assert_eq!(measured.rendered.checked_add(BRIEF_ROOM).unwrap(), host.bound.unwrap());
+                }
+            }
+            let refusal = host.check(&past).unwrap_err();
+            match refusal {
+                Refusal::Fixed(unfit) => assert_eq!((unfit.wake, unfit.measure), (wake, measure)),
+                Refusal::Rendered(short) => assert_eq!((short.wake, Measure::Rendered), (wake, measure)),
+            }
+            assert!(judge_project(&file, &deployment).faults.is_empty());
+            let verdict = judge_project(&over, &deployment);
+            let [fault] = verdict.faults.as_ref() else { panic!("one room fault: {verdict:?}") };
+            assert!(fault.why.starts_with(&skein_lib::bytes::concat(&[b"on a ", wake.name(), b" wake"])));
         }
+    }
+}
+
+#[test]
+fn a_rest_charter_leaves_project_words_only_its_resolved_room() {
+    let mut config = resume_fixture::config(7);
+    let mut named = deployment_charter(b"implementer");
+    named.rest = true;
+    let extra = core::Model { name: b"catalogue-alternative".as_slice().into(), ..named.policy.model.clone() };
+    config.core.settings.models = Box::new([named.policy.model.clone(), extra.clone()]);
+    config.core.defaults.charters = Box::new([named.clone()]);
+    let host = HostPart { allowance: 1_024, bound: None, ..HOST };
+    config.host_part = host;
+    let (root, env) = owner_root_with_config(config, &resume_fixture::limits());
+    let core = root.engine.core();
+    let mut resolved = core.charter(CHARTER).unwrap().clone();
+    assert_eq!(resolved.policy.alternatives.as_ref(), [extra]);
+    resolved.policy.instructions = Box::new([]);
+    named.policy.instructions = Box::new([]);
+    let offered = crate::deployment_charters::snapshot(core, CHARTER, &env.limits, &host).offered;
+    assert_eq!(offered[0].wakes, host.word_rooms(&resolved));
+    for (room, named_only) in offered[0].wakes.iter().zip(host.word_rooms(&named)) {
+        assert_eq!(room.bytes, Some(1_024 - 8 - 21));
+        assert_eq!(named_only.bytes, Some(1_024 - 8));
     }
 }
 
@@ -791,7 +974,12 @@ fn a_stored_short_charter_refuses_before_the_next_start_phase() {
     crate::release(&mut root, &env, &mut out);
     assert_eq!(
         root.start_stop(),
-        Some(crate::StartStop::Room(Refusal::Rendered(Short { charter: CHARTER, room: 2_047, bound: 3_048 })))
+        Some(crate::StartStop::Room(Refusal::Rendered(Short {
+            charter: CHARTER,
+            wake: Wake::First,
+            room: 2_047,
+            bound: 3_048
+        })))
     );
     assert_eq!(root.start_phase(), Some(core::start::Phase::LoadCore));
     assert!(!root.ready());
@@ -806,7 +994,7 @@ fn a_stored_unfit_charter_refuses_before_rendered_room() {
     for bound in [HOST.bound, None] {
         let (mut root, env) = super::resume::at_phase(false, core::start::Phase::LoadCore);
         let charter = short_charter();
-        root.host_part = crate::room::HostPart { bound, ..fixed_host(&charter) };
+        root.host_part = HostPart { bound, ..fixed_host(&charter) };
         let mut store = resume_fixture::StartStore::new();
         store.keep(changed_row(charter));
         finish_load_core(&mut root, &env, store);
@@ -814,7 +1002,7 @@ fn a_stored_unfit_charter_refuses_before_rendered_room() {
             &root,
             Unfit {
                 charter: CHARTER,
-                wake: jig_domain_tasks::Reasons::FIRST,
+                wake: Wake::First,
                 measure: Measure::Owned,
                 bytes: 66_012,
                 allowance: 65_536,
@@ -831,15 +1019,14 @@ fn a_stored_overlay_short_of_the_brief_floor_refuses_start() {
     const FIXED: u64 = 129;
     const ALLOWANCE: u64 = 1_024;
     const FLOOR: u64 = ALLOWANCE - FIXED + 1;
-    let host =
-        crate::room::HostPart { allowance: ALLOWANCE, floor: crate::room::Cost { encoded: FLOOR, ..ZERO }, ..HOST };
+    let host = HostPart { allowance: ALLOWANCE, floor: Cost { encoded: FLOOR, ..ZERO }, ..HOST };
     let (mut root, env, store) = restored_overlay(&host, overlay(0, Some(PART)));
     finish_load_core(&mut root, &env, store);
     assert_start_unfit(
         &root,
         Unfit {
             charter: CHARTER,
-            wake: jig_domain_tasks::Reasons::FIRST,
+            wake: Wake::First,
             measure: Measure::Encoded,
             bytes: FIXED,
             allowance: ALLOWANCE,
@@ -865,7 +1052,7 @@ fn a_stored_charter_that_fits_both_checks_opens() {
     let row = changed_row(charter);
     store.rows.insert(row.key(), row);
     let mut config = resume_fixture::config(7);
-    config.host_part = crate::room::HostPart { allowance: u64::from(INSTRUCTIONS) + MODEL_NAME, ..HOST };
+    config.host_part = HostPart { allowance: u64::from(INSTRUCTIONS) + MODEL_NAME, ..HOST };
     let mut root = Domain::new(config, &env.limits).unwrap();
     crate::step(&mut root, &env, Event::Restart { pending: false });
     store.run(&mut root, &env, false);
@@ -1031,7 +1218,7 @@ fn a_run_continues_after_a_rest_limits_item_is_refused() {
     run_refusal_with(fixture, limits_items(), REST_WORDS);
 }
 
-fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
+fn run_refusal(host: &HostPart, words: &[u8]) {
     let (mut root, env, task) = run_root();
     root.host_part = *host;
     run_refusal_with((root, env, task), items(), words);
@@ -1162,16 +1349,16 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
 #[test]
 fn applying_a_charter_reserves_its_brief_floor_with_or_without_an_agent() {
     let charter = short_charter();
-    let base = crate::room::HostPart { allowance: 65_536, bound: None, ..HOST };
-    let bytes = base.on_wake(&charter, jig_domain_tasks::Reasons::FIRST).owned;
+    let base = HostPart { allowance: 65_536, bound: None, ..HOST };
+    let bytes = base.on_wake(&charter, Reasons::FIRST).owned;
     for bound in [Some(100_000), None] {
         for propose in [false, true] {
             for (fixed, fits) in [(54_320, false), (51_656, true)] {
                 let (mut root, env) = owner_root();
-                root.host_part = crate::room::HostPart {
+                root.host_part = HostPart {
                     bound,
-                    fixed: crate::room::Cost { owned: fixed - bytes, ..ZERO },
-                    floor: crate::room::Cost { owned: 13_880, encoded: 13_500, ..ZERO },
+                    fixed: Cost { owned: fixed - bytes, ..ZERO },
+                    floor: Cost { owned: 13_880, encoded: 13_500, ..ZERO },
                     ..base
                 };
                 let input = if propose { proposal() } else { change() };

@@ -100,7 +100,12 @@ fn format_one_ways_can_add_the_stock_land() {
 fn stock_deployment() -> DeploymentCharters {
     let mut deployment = deployment();
     let mut offered = deployment.offered.into_vec();
-    offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
+    offered.push(CharterRoom {
+        name: b"goal".as_slice().into(),
+        bytes: Some(1024),
+        parts: 1,
+        wakes: WakeRoom::UNBOUNDED,
+    });
     deployment.offered = offered.into();
     deployment
 }

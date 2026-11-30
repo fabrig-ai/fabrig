@@ -14,6 +14,7 @@ use skein_forge::api::{EntryKind, Error};
 use skein_lib::Writer;
 use std::path::Path;
 use support::*;
+use temper_engine_domain_room::{Measure, WAKES, Wake, WakeRoom};
 use temper_protocol_temper_dir::{
     CharterRoom, DeploymentCharters, Fault, Home, Reading, Touch, Unread, Verdict, touched,
 };
@@ -35,8 +36,18 @@ fn deployment() -> DeploymentCharters {
     DeploymentCharters {
         reviewer: None,
         offered: Box::new([
-            CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
-            CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(1024), parts: 1 },
+            CharterRoom {
+                name: b"implementer".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
+            CharterRoom {
+                name: b"reviewer".as_slice().into(),
+                bytes: Some(1024),
+                parts: 1,
+                wakes: WakeRoom::UNBOUNDED,
+            },
         ]),
         limit: 32,
     }
@@ -326,15 +337,80 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
         [
             format!("{CAREFUL}:2: `settings` names `careful-impl`, which this deployment's settings don't offer"),
             format!(
-                "{IMPLEMENTER}: its words take 52,001 bytes and 0 parts; charter `implementer` leaves them 52,000 bytes and 8 parts"
+                "{IMPLEMENTER}: its words take 52,001 bytes and 0 parts on every wake, as jig counts a run's; charter `implementer` leaves them 52,000 bytes and 8 parts"
             ),
             format!(
-                "{REVIEWER}: its words take {part_words} bytes and 2 parts; charter `reviewer` leaves them 1,024 bytes and 1 parts"
+                "{REVIEWER}: its words take {part_words} bytes and 2 parts on every wake, as jig counts a run's; charter `reviewer` leaves them 1,024 bytes and 1 parts"
             ),
             ".temper/charters/: 3 charters; this deployment's tasks hold at most 2".to_owned(),
             ".temper/charters: a project's ways live in its home repository, and it has none".to_owned(),
         ]
     );
+}
+
+fn charter_room(whole: u64, first: u64, later: u64) -> CharterRoom {
+    CharterRoom {
+        name: b"goal".as_slice().into(),
+        bytes: Some(whole),
+        parts: 8,
+        wakes: [
+            WakeRoom { wake: Wake::First, bytes: Some(first), measure: Measure::Owned },
+            WakeRoom { wake: Wake::Later, bytes: Some(later), measure: Measure::Encoded },
+        ],
+    }
+}
+
+const GOAL: &str = ".temper/charters/goal.md";
+
+#[test]
+fn charter_words_are_judged_whole_then_on_each_wake() {
+    const WHOLE: usize = 60_112;
+    let mut room = charter_room(65_536, 25_081, 25_081);
+    let disjoint =
+        format!("## part, on: first\n{}\n## part, on: nothing_awaited\n{}", "a".repeat(14_000), "b".repeat(14_000));
+    let overlap = format!("{disjoint}\n## part, on: words, first\n{}", "c".repeat(13_574));
+    let judge = |file: &str, room| {
+        let tree = tree(&[At::Listing(CHARTERS), At::File(GOAL, file.as_bytes())]);
+        let read = tree.read(FILE_BYTES).0;
+        let verdict =
+            read.judge(Home::Here, &DeploymentCharters { reviewer: None, offered: Box::new([room]), limit: 1 });
+        assert_eq!(verdict.more, 0);
+        verdict.faults.iter().map(shown).collect::<Vec<_>>()
+    };
+    assert_eq!(judge(&disjoint, charter_room(65_536, 25_081, 25_081)), Vec::<String>::new());
+    assert_eq!(
+        judge(&overlap, charter_room(65_536, 25_081, 25_081)),
+        [
+            ".temper/charters/goal.md: on a first wake its words take 27,578 bytes owned; charter `goal` leaves them 25,081",
+        ]
+    );
+    assert_eq!(
+        judge(&overlap, charter_room(65_536, 27_578, 25_081)),
+        [
+            ".temper/charters/goal.md: on a later wake its words take 27,578 bytes encoded; charter `goal` leaves them 25,081",
+        ]
+    );
+    room.wakes[0].bytes = None;
+    assert_eq!(
+        judge("", room),
+        [".temper/charters/goal.md: on a first wake its words take 0 bytes owned; charter `goal` leaves them 0"]
+    );
+
+    // Stay within the file's read bound; jig also charges each part's allocation.
+    let overhead = 3 * (size_of::<jig_domain_core_vocabulary::CharterPart>() + 2);
+    let whole = format!("{}\n{overlap}", "x".repeat(WHOLE - overhead - 14_000 - 14_000 - 13_574));
+    let mut room = charter_room(IMPLEMENTER_WORDS, 25_081, 25_081);
+    room.name = b"implementer".as_slice().into();
+    let path = ".temper/charters/implementer.md";
+    let (read, _) = tree(&[At::Listing(CHARTERS), At::File(path, whole.as_bytes())]).read(FILE_BYTES);
+    let verdict = read.judge(Home::Here, &DeploymentCharters { reviewer: None, offered: Box::new([room]), limit: 1 });
+    assert_eq!(
+        verdict.faults.iter().map(shown).collect::<Vec<_>>(),
+        [
+            ".temper/charters/implementer.md: its words take 60,112 bytes and 3 parts on every wake, as jig counts a run's; charter `implementer` leaves them 52,000 bytes and 8 parts",
+        ]
+    );
+    assert_eq!(verdict.more, 0);
 }
 
 #[test]
@@ -494,6 +570,7 @@ fn total_bytes_hold_at_the_bound_but_not_past() {
                 name: name.into_bytes().into(),
                 bytes: Some(skein_lib::len_u64(FULL_FILE)),
                 parts: 0,
+                wakes: WakeRoom::UNBOUNDED,
             })
             .collect();
         let deployment = DeploymentCharters {
@@ -591,9 +668,24 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     let deployment = DeploymentCharters {
         reviewer: None,
         offered: Box::new([
-            CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
-            CharterRoom { name: b"chat".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
-            CharterRoom { name: b"pair".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
+            CharterRoom {
+                name: b"implementer".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
+            CharterRoom {
+                name: b"chat".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
+            CharterRoom {
+                name: b"pair".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
         ]),
         limit: 32,
     };
@@ -711,6 +803,11 @@ mod fuzzy {
                     name: name.as_bytes().into(),
                     bytes,
                     parts: u32::try_from(rng.below(5)).unwrap(),
+                    wakes: WAKES.map(|wake| WakeRoom {
+                        wake,
+                        bytes: rng.chance(900).then(|| rng.below(200)),
+                        measure: pick(&mut rng, &[Measure::Owned, Measure::Encoded, Measure::Rendered]),
+                    }),
                 });
             }
         }
@@ -736,6 +833,52 @@ mod fuzzy {
             let files = reading.method_files();
             let retained: usize = files.iter().map(|file| file.bytes.len()).sum();
             assert!(retained <= MAX_TOTAL, "seed {seed}: retained too many bytes");
+        }
+    }
+
+    #[test]
+    fn charter_room_admits_each_exact_bound_and_refuses_a_byte_past_it() {
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let words = |n: u64| "x".repeat(usize::try_from(n).unwrap());
+            // Positive instructions let each failing case be exactly one byte over.
+            let instructions = 1 + rng.below(150);
+            let mut file = words(instructions);
+            let mut wake_bytes = [instructions; 2];
+            let mut whole = instructions;
+            for (heading, first, later) in
+                [("first", true, false), ("nothing_awaited", false, true), ("words, news", true, true)]
+            {
+                // Draw both the selected kinds and the lengths, including an empty part.
+                if !rng.chance(750) {
+                    continue;
+                }
+                let bytes = rng.below(BODY_BYTES);
+                write!(file, "\n## part, on: {heading}\n{}", words(bytes)).unwrap();
+                let joined = bytes + 2;
+                whole += joined + u64::try_from(size_of::<jig_domain_core_vocabulary::CharterPart>()).unwrap();
+                wake_bytes[0] += u64::from(first) * joined;
+                wake_bytes[1] += u64::from(later) * joined;
+            }
+            let [first, later] = wake_bytes;
+            let (read, _) = tree(&[At::Listing(CHARTERS), At::File(GOAL, file.as_bytes())]).read(FILE_BYTES);
+            for (whole, first, later, fault_start) in [
+                (whole, first, later, None),
+                (whole - 1, first, later, Some(b"its words take ".as_slice())),
+                (whole, first - 1, later, Some(b"on a first wake ".as_slice())),
+                (whole, first, later - 1, Some(b"on a later wake ".as_slice())),
+            ] {
+                let room = charter_room(whole, first, later);
+                let deployment = DeploymentCharters { reviewer: None, offered: Box::new([room]), limit: 1 };
+                let verdict = read.judge(Home::Here, &deployment);
+                assert_eq!(verdict.more, 0, "seed {seed}");
+                if let Some(prefix) = fault_start {
+                    let [fault] = verdict.faults.as_ref() else { panic!("seed {seed}: {verdict:?}") };
+                    assert!(fault.why.starts_with(prefix), "seed {seed}: {verdict:?}");
+                } else {
+                    assert!(verdict.faults.is_empty(), "seed {seed}: {verdict:?}");
+                }
+            }
         }
     }
 

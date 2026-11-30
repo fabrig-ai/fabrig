@@ -96,10 +96,30 @@ mod tests {
         let deployment = DeploymentCharters {
             reviewer: None,
             offered: Box::new([
-                CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"goal".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"chat".as_slice().into(), bytes: Some(512), parts: 2 },
+                CharterRoom {
+                    name: b"implementer".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"reviewer".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"goal".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"chat".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
             ]),
             limit: 32,
         };

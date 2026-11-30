@@ -113,14 +113,14 @@ fn defaults_leaving_2047_bytes_refuse_the_start() {
     let Err(found) = start(SHORT, None) else { panic!("a short charter refuses the start") };
     assert_eq!(
         startup::lines(&found).as_ref(),
-        b"charter 11: charter 11 leaves its brief 2,047 bytes of its host part's 64,000; it needs at least 2,048\n",
+        b"charter 11: charter 11 on a first wake leaves its brief 2,047 bytes of its host part's 64,000; it needs at least 2,048\n",
     );
 }
 
 const FLOOR_WORDS: &[u8] = b"charter 4: charter 4 on a first wake is 51,977 bytes owned before its brief, leaving its brief 13,559 of the 13,560 its floor needs; trim its text, parts or tool families\n";
 
 fn start_with_rest(rest: bool) -> Result<startup::CheckedStart, startup::Problems> {
-    use jig_domain_tasks::Reasons;
+    use temper_engine_domain::room::Wake;
 
     let mut document = super::stock::limited(&fixtures::engine_alone_document(), b"core.run_bytes", 65_536);
     document.own.root.journal.run_bytes = 65_536;
@@ -139,7 +139,7 @@ fn start_with_rest(rest: bool) -> Result<startup::CheckedStart, startup::Problem
             charter.policy.model = main.model.clone();
             charter.policy.alternatives = Box::new([]);
             charter.rest = rest;
-            let named = host.on_wake(charter, Reasons::FIRST).owned;
+            let named = host.on_wake(charter, Wake::First.reasons()).owned;
             // Exactly one byte past the floor after the unnamed model is added.
             let fixed = host.allowance.checked_sub(host.floor.owned).unwrap().checked_add(1).unwrap();
             let text_bytes = fixed.checked_sub(named).unwrap().checked_sub(alternative_owned).unwrap();
@@ -171,7 +171,7 @@ fn default_parts_are_counted_before_start() {
     let Err(found) = start(4_000, Some(3_000)) else { panic!("the default's part takes its brief room") };
     assert_eq!(
         startup::lines(&found).as_ref(),
-        b"charter 11: charter 11 leaves its brief 998 bytes of its host part's 64,000; it needs at least 2,048\n"
+        b"charter 11: charter 11 on a first wake leaves its brief 998 bytes of its host part's 64,000; it needs at least 2,048\n"
     );
     start(4_000, None).expect("without the part the default fits");
 }
@@ -216,60 +216,51 @@ fn stock_charters_leave_at_least_2048_bytes() {
 #[expect(
     clippy::print_stderr,
     clippy::disallowed_macros,
-    clippy::disallowed_methods,
-    reason = "report the known wake names and each stock charter's margins"
+    clippy::use_debug,
+    reason = "report each resolved stock charter's figures for the implementation report"
 )]
 fn stock_charters_pass_the_fixed_check_on_every_wake() {
-    use jig_domain_tasks::{REASON_NAMES, Reasons};
-    let generated = super::stock::generated();
+    use temper_engine_domain::room::WAKES;
+    let document = super::stock::generated();
+    let engine = super::stock::initial_engine();
     let agent = agent();
-    {
-        let document = generated;
-        let engine = super::stock::engine(&document);
-        let host = temper_engine_smith::room::host_part(
-            Some(&agent.run_limits),
-            65_536,
-            &crate::settings::charter_endpoints(&engine),
-            &engine.limits.core.brief_core_budgets,
-        );
-        std::eprintln!("stock: floor owned {}, encoded {}", host.floor.owned, host.floor.encoded);
-        assert!(host.floor.owned > 13_312);
-        assert!(host.floor.encoded > 13_312);
-        let limits = jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
-        for charter in &engine.charters {
-            let charter = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits).unwrap();
-            let mut owned = (REASON_NAMES[0], 0);
-            let mut encoded = owned;
-            for name in REASON_NAMES {
-                let cost = host.on_wake(&charter, Reasons::named(name).unwrap());
-                if cost.owned > owned.1 {
-                    owned = (name, cost.owned);
-                }
-                if cost.encoded > encoded.1 {
-                    encoded = (name, cost.encoded);
-                }
-            }
+    let host = temper_engine_smith::room::host_part(
+        Some(&agent.run_limits),
+        65_536,
+        &crate::settings::charter_endpoints(engine),
+        &engine.limits.core.brief_core_budgets,
+    );
+    std::eprintln!(
+        "allowance {}; floors owned {}, encoded {}; host bound {}",
+        host.allowance,
+        host.floor.owned,
+        host.floor.encoded,
+        host.bound.unwrap()
+    );
+    assert!(host.floor.owned > 13_312);
+    assert!(host.floor.encoded > 13_312);
+    let mut fits = true;
+    let limits = jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
+    for charter in &engine.charters {
+        let resolved = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits).unwrap();
+        for wake in WAKES {
+            let cost = host.on_wake(&resolved, wake.reasons());
             std::eprintln!(
-                "stock charter {}: largest owned {}={} margin {}; encoded {}={} margin {}",
+                "charter {} {wake:?}: owned {}, encoded {}, rendered {}",
                 charter.number,
-                core::str::from_utf8(owned.0).unwrap(),
-                owned.1,
-                host.allowance.saturating_sub(host.floor.owned).saturating_sub(owned.1),
-                core::str::from_utf8(encoded.0).unwrap(),
-                encoded.1,
-                host.allowance.saturating_sub(host.floor.encoded).saturating_sub(encoded.1),
+                cost.owned,
+                cost.encoded,
+                cost.rendered
             );
-            assert_eq!(
-                host.check_fixed(&charter),
-                Ok(()),
-                "charter {} largest owned {owned:?}, encoded {encoded:?}",
-                charter.number
-            );
-            let first = host.on_wake(&charter, Reasons::FIRST);
-            assert!(first.owned <= host.allowance - host.floor.owned);
-            assert!(first.encoded <= host.allowance - host.floor.encoded);
+            fits &= cost.owned <= host.allowance - host.floor.owned
+                && cost.encoded <= host.allowance - host.floor.encoded
+                && cost.rendered <= host.bound.unwrap() - ENOUGH;
         }
+        let result = host.check(&resolved);
+        std::eprintln!("charter {}: {result:?}", charter.number);
+        fits &= result.is_ok();
     }
+    assert!(fits, "every resolved stock charter must fit on both wakes");
 }
 
 fn alone_start(

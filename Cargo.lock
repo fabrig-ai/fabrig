@@ -7253,7 +7253,7 @@ dependencies = [
 name = "temper-engine-domain-room"
 version = "0.0.0"
 dependencies = [
- "jig-domain-core",
+ "jig-domain-core-vocabulary",
  "jig-domain-tasks",
  "skein-lib",
 ]
@@ -8607,6 +8607,7 @@ dependencies = [
  "skein-scratch",
  "skein-toml",
  "temper-charter-set",
+ "temper-engine-domain-room",
  "temper-protocol-hooks",
  "temper-protocol-reaches",
  "temper-protocol-ways",
