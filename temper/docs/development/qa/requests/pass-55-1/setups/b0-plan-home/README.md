@@ -1,0 +1,1 @@
+From b0-plan: the person has skipped To begin on widget's Home (B0's chat was not an Ask temper chat, so step 2 was left), and widget's everyday Home is drawn while the work's plan question waits: the headline 'One thing needs you.', Needs you · 1 with the plan question whole, and Where things stand · 1 in flight with the CSV goal's line.
