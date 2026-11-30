@@ -1,4 +1,3 @@
-//! Store records and bounds drift (jig/docs/design/contracts.md, 2).
 #![cfg(test)]
 extern crate alloc;
 

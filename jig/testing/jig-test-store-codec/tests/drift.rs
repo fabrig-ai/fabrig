@@ -1,4 +1,3 @@
-//! Test connector record and bounds drift (jig/docs/design/contracts.md, 2).
 #![cfg(test)]
 
 use jig_test_store_codec::{SCHEMA, v2};

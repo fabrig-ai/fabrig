@@ -1,5 +1,3 @@
-//! The HTTP mapping owns its translation's drift check (jig/docs/design/contracts.md, 2).
-
 use alloc::collections::BTreeSet;
 use jig_client_protocol_wire::CLIENT_SCHEMA;
 use skein_codegen::drift::{check_text, entries};

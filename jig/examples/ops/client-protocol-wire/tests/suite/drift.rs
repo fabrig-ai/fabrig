@@ -1,5 +1,3 @@
-//! Ops client record and bounds drift (jig/docs/design/contracts.md, 2).
-
 use jig_ops_client_protocol_wire::{SCHEMA, v1};
 use skein_codegen::{bounds_text, drift, generate, values};
 use skein_scratch::paths;

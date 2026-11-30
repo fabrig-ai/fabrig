@@ -1,4 +1,3 @@
-//! Test client record and bounds drift (jig/docs/design/contracts.md, 2).
 #![cfg(test)]
 
 use jig_client_test_protocol_wire_codec::{SCHEMA, v2};

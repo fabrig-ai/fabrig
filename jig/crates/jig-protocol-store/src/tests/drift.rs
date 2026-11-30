@@ -1,4 +1,3 @@
-//! Store translation drift (jig/docs/design/contracts.md, 2).
 use alloc::collections::BTreeSet;
 use jig_protocol_store_families::OPENINGS_SCHEMA;
 use skein_codegen::{
