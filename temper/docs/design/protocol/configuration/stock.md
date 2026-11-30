@@ -51,15 +51,36 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 - **What the stock brings to every project:** charter 17, the chat's;
   job 5, the finish job (`../../domain/copies/offers.md`, 4); and job 6,
   the head job (`../../domain/worker/jobs.md`, 2), as jig's `Defaults`'
-  `brought` (jig's `domain/engine/settings-store.md`, 1). A project made
-  by an earlier build holds its copy of policy 1 without them (jig's
-  `domain/engine/settings.md`, 2), so its people could start no chat
-  with a copy and its changes could delegate no finish or head job. At
-  each start of the engine, each live project's policy gains those it
-  lacks, in its ceiling and in each role that delegates, as a project
-  made at this build holds them, with no step by hand
-  (`../../domain/copies/README.md`, 7). The list goes once dev.fabrig.ai
-  has run a build that brought them, as code for an older store does.
+  `brought` (jig's `domain/engine/settings-store.md`, 1). Three kinds of
+  holder made by an earlier build lack them:
+  - a project's copy of policy 1 (jig's `domain/engine/settings.md`, 2),
+    so its people could start no chat with a copy and its changes could
+    delegate no finish or head job;
+  - a deployment's own rules or own policy 1, kept over the stock's;
+  - a goal's live work, which keeps the authority it was made with, so
+    its landing would be refused the jobs it delegates and held.
+
+  Each start of the engine brings them to all three, as jig's start
+  does, with no step by hand (`../../domain/copies/README.md`, 7). The
+  deployment's own rules and policy 1 gain those the build before
+  didn't name. Each live project's policy gains them in its ceiling and
+  in each role that delegates. Each live task that delegates gains them
+  where everything it fits under holds them. The engine logs what the start
+  brought in one line once the start has ended, beside the kept
+  settings' warning (`brought charter 17, job 5 and job 6 to the
+  deployment's rules, policy 1, 3 projects' policies and 12 live
+  tasks`). A list at its bound takes what fits, in the stock's order,
+  and drops nothing. A delegation's kinds hold at most 24 on
+  dev.fabrig.ai: the stock's lists are at 24, and dev's own, which
+  delegate two charters of its own, are at 23. For each list it left
+  lacking one, the same line names the list and the executors it lacks,
+  with the bound that stopped it (`the deployment's rules lack job 7
+  at authority.executors`, `task 26449 lacks job 6 at
+  tasks.executor_kinds`). It then says that once that bound is raised,
+  a restart brings them to the projects' policies and live tasks named,
+  while the deployment's own rules and policy 1 take them by a change of
+  settings. The list goes once dev.fabrig.ai has run a build that
+  brought them to its live work, as code for an older store does.
 
 ## 3. Charter tools and wake policies
 

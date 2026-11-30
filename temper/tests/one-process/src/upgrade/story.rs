@@ -10,7 +10,7 @@ use crate::{
     ctl, fixtures, golden, referee, stories,
     world::{self, HarnessProcess, Person, ServiceObserver, Story},
 };
-use history::history;
+use history::{RestartDelegation, history};
 use jig_domain_core::{CoreRecord, Record};
 pub use runner::{drawn_power_loss, power_loss, settled, settled_image, unsettled};
 use scenario::{continued, forge_peer, mutations, provider};
@@ -51,6 +51,7 @@ impl Harness for Upgrade {
         // The history world holds the playground reset while its work is inspected.
         engine.acts = Box::new([]);
         engine.limits.core.people.act_grants = 0;
+        STATE.with(|s| s.borrow_mut().delegation = Some(RestartDelegation::from_engine(engine)));
     }
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
         let temper_service::stock::Given::Own { mut jig, forge, ways } = temper_playground::documents::given(document)
@@ -90,6 +91,7 @@ struct State {
     kept_answer: Vec<u8>,
     stopped_wall: Option<Wall>,
     upgrade_started: Option<Wall>,
+    delegation: Option<RestartDelegation>,
     points: cuts::Points,
     epoch: u32,
     transport: Option<temper_fake_git_hosted::Typed>,
@@ -202,7 +204,7 @@ impl Observe for Observer {
                         started >= state.stopped_wall.expect("wall at stop"),
                         "the upgrade does not turn back time"
                     );
-                    history(before, &after, started);
+                    history(before, &after, started, state.delegation.as_ref().expect("upgrade engine settings"));
                     state.points.wires.get_or_insert(self.inner.submitted);
                     state.checked = true;
                 }

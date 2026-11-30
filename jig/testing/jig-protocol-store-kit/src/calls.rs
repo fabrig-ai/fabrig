@@ -34,6 +34,7 @@ pub fn call_parts() -> Box<[core::CallPart]> {
     use jig_domain_authority::{Answer, Finding, Lacks, Source};
     let findings = Box::new([Finding::Authority {
         source: Source::Task,
+        executor: None,
         lacks: Lacks {
             tools: true,
             grants: false,

@@ -55,6 +55,7 @@ pub struct Engine {
     begin: bool,
     core_wait: crate::core_wait::Watch,
     settings_warned: bool,
+    settings_brought_noted: bool,
     pub(crate) credentials: List<u32>,
     pub(crate) ready: bool,
     settled_revision: Option<u64>,
@@ -199,6 +200,7 @@ impl Engine {
             begin: true,
             core_wait: crate::core_wait::Watch::new(),
             settings_warned: false,
+            settings_brought_noted: false,
             ready: true,
             settled_revision: None,
             aborted: None,
@@ -396,13 +398,22 @@ impl Engine {
         }
     }
     fn drain_settings_warning(&mut self) {
-        if !self.settings_warned && self.domain.ready() && self.notes.room() != 0 {
+        if !self.domain.ready() {
+            return;
+        }
+        if !self.settings_warned && self.notes.room() != 0 {
             let kept = self.domain.settings_kept();
             self.settings_warned = true;
             let unnamed = self.domain.settings_unnamed();
             if !kept.is_empty() || !unnamed.is_empty() {
                 self.notes
                     .push(crate::Note::StartupWarning { line: crate::core_wait::settings_warning(&kept, unnamed) });
+            }
+        }
+        if !self.settings_brought_noted && self.notes.room() != 0 {
+            self.settings_brought_noted = true;
+            if let Some(line) = crate::core_wait::settings_brought(self.domain.settings_brought()) {
+                self.notes.push(crate::Note::StartupWarning { line });
             }
         }
     }

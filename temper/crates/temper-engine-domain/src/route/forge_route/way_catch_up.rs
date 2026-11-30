@@ -173,7 +173,7 @@ fn prepare(domain: &Domain, target: &Target) -> Result<procedures::DelegationCon
     if domain.config.merge_kind.is_none() {
         return Err(b"the engine declares no merge job kind");
     }
-    let context = domain.tasks().delegation(target.holder).ok_or(b"holder unavailable".as_slice())?;
+    let context = domain.engine.handed_down(target.holder).ok_or(b"holder unavailable".as_slice())?;
     if !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND)) {
         return Err(b"its authority does not delegate to the merge job");
     }

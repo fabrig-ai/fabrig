@@ -157,7 +157,7 @@ fn task_commands(world: &mut ClientWorld, agent: ClientId, task: u64, expected: 
 #[test]
 fn refused_batch_and_vetoed_effect_cards_and_ctl_name_the_reason_and_offer_working_commands() {
     for (open, expected) in
-        [(false, b"executor outside its delegation authority".as_slice()), (true, b"open pull request")]
+        [(false, b"charter 4 is outside this task's own delegation".as_slice()), (true, b"open pull request")]
     {
         let (mut world, task) = refused_change(open);
         let agent = fixtures::agent(&mut world);
