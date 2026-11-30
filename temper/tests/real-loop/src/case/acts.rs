@@ -2,7 +2,7 @@
 use super::{DIRECTOR, PERSON, PROJECT};
 use crate::{
     argv,
-    calls::{self, D1, join, number, sign_in, start},
+    calls::{self, D1, join, number, parked_chat, sign_in, start},
 };
 
 fn until(at: calls::Dir, argv: calls::Argv, holds: &'static [u8], early: &'static [u8]) -> calls::Step {
@@ -50,10 +50,7 @@ pub enum Read {
     QaCoderEnded,
     QaReviewerEnded,
 }
-// Provisioning's key call does not count as a story act. The director's
-// ended wait starts first, before its delegation replies, then is joined.
-const DIRECTOR_ENDED: usize = 3;
-// Sign-in, adoption, chat, the live ended watch and the placement barrier.
+// Sign-in, adoption, chat, the placement barrier and the director's park.
 const OPENER_CALLS: usize = 5;
 
 #[must_use]
@@ -84,18 +81,13 @@ pub fn step_4_1() -> Vec<calls::Step> {
             D1,
             argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "schedule", PERSON],
         ),
-        // Keep these watches live: a fresh wait on an ended delegate exits
-        // unknown. jig's crates/jig-domain-core/src/routing/views.rs:304 maps
-        // documents/small.rs:23-28's missing/ended live row to that refusal.
-        start(D1, argv!["task", "show", number(DIRECTOR), "--until", "ended", "--json"]),
         call(D1, argv!["task", "show", number(DIRECTOR), "--until", "replied"]),
-        join(DIRECTOR_ENDED),
+        parked_chat(D1, number(DIRECTOR), super::DIRECTOR_REPORT),
     ]
 }
 
 // Call positions within the signed-in check suffix; non-call steps consume none.
-const CHECK_DIRECTOR_ENDED: usize = 1;
-const CHECK_BENCHMARK_WAITING: usize = 4;
+const CHECK_BENCHMARK_WAITING: usize = 3;
 const CHECK_BENCHMARK_ENDED: usize = 5;
 const CHECK_DIRECTOR_ACTIVITY: usize = 6;
 const CHECK_DIRECTOR_TIMER: usize = 7;
@@ -115,15 +107,13 @@ pub fn step_4_3(base: usize) -> Vec<calls::Step> {
             D1,
             argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "check", CHECK_PERSON],
         ),
-        start(D1, argv!["task", "show", number(CHECK), "--until", "ended", "--json"]),
-        calls::watching(base + CHECK_DIRECTOR_ENDED),
         // Each replied wait follows a completed delegation, admitting the
         // next task's watch without racing a not-yet-created task number.
         call(D1, argv!["task", "show", number(CHECK), "--until", "replied"]),
         call(D1, argv!["task", "show", number(B), "--until", "replied"]),
         call(D1, argv!["task", "show", number(BENCHMARK), "--until", "phase:due", "--json"]),
         calls::add_worker("s2"),
-        join(base + CHECK_DIRECTOR_ENDED),
+        parked_chat(D1, number(CHECK), super::CHECK_REPORT),
         call(D1, argv!["task", "show", number(BENCHMARK), "--activity", "32", "--json"]),
         call(D1, argv!["task", "show", number(CHECK), "--activity", "32", "--json"]),
         // The latest page starts after the timer: follow its supplied cursor.
@@ -168,13 +158,12 @@ pub fn reads_4_1_4_3() -> Vec<(Read, usize)> {
     READS_4_3.iter().map(|&(read, call)| (read, base + call)).collect()
 }
 
-const HANG_ENDED: usize = 2;
 /// The restart seam is observed through worker lives and model input, not documents.
 pub const READS_4_6: &[(Read, usize)] = &[];
 
-/// Sign in and run the restart story; `base` names its first recorded call.
+/// Sign in and run the restart story.
 #[must_use]
-pub fn step_4_6(base: usize) -> Vec<calls::Step> {
+pub fn step_4_6(_base: usize) -> Vec<calls::Step> {
     use super::{HANG, HANG_PERSON, HANG_READ};
     vec![
         sign_in(D1),
@@ -182,8 +171,6 @@ pub fn step_4_6(base: usize) -> Vec<calls::Step> {
             D1,
             argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "hang", HANG_PERSON],
         ),
-        start(D1, argv!["task", "show", number(HANG), "--until", "ended", "--json"]),
-        calls::watching(base + HANG_ENDED),
         // ctl's predicates distinguish phase/replied, but cannot select a
         // committed turn or its text. Activity contains only committed turns;
         // chat/run can also contain the live writing, so cannot be this barrier.
@@ -205,14 +192,13 @@ pub fn step_4_6(base: usize) -> Vec<calls::Step> {
                 "phase-answer"
             ],
         ),
-        join(base + HANG_ENDED),
-        // The ended chat is the cheapest event proving its retry cannot use ws.
+        // Join the reply to the answer before ws can take the retry.
+        parked_chat(D1, number(HANG), super::HANG_REPORT),
         calls::start_worker("ws"),
     ]
 }
 
 // Act 2, step 5.1 (testing/reference-case.md)
-const RULES_ENDED: usize = 3;
 #[must_use]
 pub fn step_5_1() -> Vec<calls::Step> {
     use super::{NEW_RULES, RULES, RULES_FILE, RULES_HOLD_REVISION, RULES_PERSON, SCOPE};
@@ -242,7 +228,6 @@ pub fn step_5_1() -> Vec<calls::Step> {
             D1,
             argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "rules", RULES_PERSON],
         ),
-        start(D1, argv!["task", "show", number(RULES), "--until", "ended", "--json"]),
         // The committed delegation creates A before its opening turn is watched.
         call(D1, argv!["task", "show", number(RULES), "--until", "replied"]),
         // A's completed opening run witnesses the old checkout before Stop.
@@ -253,7 +238,8 @@ pub fn step_5_1() -> Vec<calls::Step> {
             D1,
             argv!["task", "release", number(RULES), "--hold", number(RULES_HOLD_REVISION), "--key", "rules-release"],
         ),
-        join(RULES_ENDED),
+        // Release wakes the held chat; join the run that reads the pushed guide.
+        call(D1, argv!["task", "show", number(RULES), "--until", "phase:idle"]).succeeds(),
     ]
 }
 
@@ -347,7 +333,7 @@ pub fn step_5_2() -> Vec<calls::Step> {
         calls::release_hold(REVIEW_HOLD),
         until(D1, argv!["task", "show", number(H1), "--json"], b"\"phase\":\"ended\"", b"\"task\""),
         call(D1, argv!["task", "show", number(BOWNER), "--until", "ended"]),
-        call(D1, argv!["task", "show", number(PAUSE), "--until", "ended"]),
+        parked_chat(D1, number(PAUSE), super::PAUSE_REPORT),
     ]
 }
 
@@ -435,7 +421,7 @@ pub fn step_5_4() -> Vec<calls::Step> {
         calls::release_hold(PLANNED_CODING_HOLD),
         call(D1, argv!["task", "show", number(OVERLAP_OWNER), "--until", "ended"]),
         call(D1, argv!["task", "show", number(OVERLAP_OWNER), "--activity", "32", "--json"]),
-        call(D1, argv!["task", "show", number(DIRECTION), "--until", "ended"]),
+        parked_chat(D1, number(DIRECTION), super::DIRECTION_REPORT),
     ]
 }
 
@@ -550,13 +536,13 @@ pub fn step_6_6() -> Vec<calls::Step> {
         call(D1, argv!["task", "show", number(E1), "--until", "ended"]),
         calls::release_hold(REPIN_HOLD),
         call(D1, argv!["task", "show", number(REPIN), "--until", "ended"]),
-        call(D1, argv!["task", "show", number(STARTER), "--until", "ended"]),
+        parked_chat(D1, number(STARTER), super::waiting::REPORT),
     ]);
     steps
 }
 
 // 6.8: only the tester-to-change landing evidence is read.
-const QA_FINAL: usize = 4; // sign-in, adoption, chat start, director-ended wait.
+const QA_FINAL: usize = 4; // sign-in, adoption, chat start, director's park.
 pub const READS_6_8: &[(Read, usize)] = &[
     (Read::QaSubownerEnded, QA_FINAL),
     (Read::QaTesterEnded, QA_FINAL + 1),
@@ -589,7 +575,7 @@ pub fn step_6_8() -> Vec<calls::Step> {
             ],
         ),
         call(D1, argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "qa", PERSON]),
-        call(D1, argv!["task", "show", number(DIRECTOR), "--until", "ended"]),
+        parked_chat(D1, number(DIRECTOR), super::qa::DIRECTOR_REPORT),
     ];
     for task in [A1, T, C, CODER, REVIEWER] {
         steps.push(call(D1, argv!["task", "show", number(task), "--activity", "32", "--json"]));

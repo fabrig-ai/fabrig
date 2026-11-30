@@ -50,12 +50,19 @@ impl Script {
         });
         Self { steps: steps.into_boxed_slice() }
     }
-    /// Open the durable conversation and read its answer after a restart.
+    /// Open the durable conversation and read its answer on the preceding activity page.
     #[must_use]
     pub fn found_chat(answer: &[u8]) -> Self {
         Self {
             steps: Box::new([
                 Step::Go { address: client::Address::Jig(Address::Task { task: 1, section: TaskSection::Activity }) },
+                // The restart fixture serves one line per page. The parked run's
+                // ending is newest; its committed reply is on the preceding page.
+                Step::See {
+                    find: Find::named(skein_ui::Role::Button, b"Read earlier"),
+                    within: Duration::from_secs(5),
+                },
+                Step::Press { find: Find::named(skein_ui::Role::Button, b"Read earlier") },
                 Step::See { find: Find::text(answer), within: Duration::from_secs(5) },
             ]),
         }
