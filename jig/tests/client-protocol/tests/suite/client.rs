@@ -390,11 +390,12 @@ fn a_family_request_in_the_deployment_scope_reaches_the_people_child_with_it() {
         },
     );
     assert!(story.run_until(|s| !s.answered(FAMILY_REQUEST).is_empty(), PROOF_WAIT));
-    let asks = story.application_asks();
-    let [jig_domain_people::Ask::Application { scope, connector, .. }] = asks.as_slice() else {
-        panic!("one admitted application ask: {asks:?}")
+    let intents = story.application_intents();
+    let [intent] = intents.as_slice() else { panic!("one admitted application act: {intents:?}") };
+    let Some(jig_domain_contract::ops::Op::Application { connector, .. }) = intent.single() else {
+        panic!("one application operation: {intent:?}");
     };
-    assert_eq!((*scope, *connector), (jig_domain_people::ApplicationScope::Deployment, 1));
+    assert_eq!((intent.scope, *connector), (jig_domain_people::ApplicationScope::Deployment, 1));
 }
 
 const CANCEL: Key = Key { asker: Asker::JIG, number: 81 };

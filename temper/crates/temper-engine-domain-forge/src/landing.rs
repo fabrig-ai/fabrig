@@ -26,6 +26,7 @@ mod saved_follow;
 pub(crate) use saved_follow::rebuild;
 pub(crate) mod members;
 mod temper_dir;
+pub(crate) mod timeout;
 
 #[derive(Clone, Copy, Hash, Debug)]
 pub(crate) enum GateProblem {
@@ -91,6 +92,7 @@ enum Ready {
 enum ReadStep {
     Failed(read_wait::Failure),
     Stalled,
+    ConfirmationExpired { run: u64, failure: read_wait::Failure },
     Fresh,
     RoomExpired(Box<[u8]>),
     Held { released: bool },
@@ -126,6 +128,7 @@ pub(crate) struct Pending {
     temper_dir: Option<Box<temper_dir::Check>>,
     reads: Map<(api::Repository, GatherRead), Result<api::Answer, api::Error>>,
     stall: Option<crate::stall::Report>,
+    timeout: Option<Box<timeout::Check>>,
 }
 #[cfg(test)]
 impl Pending {
@@ -742,7 +745,11 @@ impl Domain {
             }
             let row = self.changes.get(task).ok_or(LandingRefusal::Repository)?;
             let repo = self.repositories.get(&row.repository).ok_or(LandingRefusal::Repository)?;
-            if repo.project != project || self.landing_of(row.task).is_some() || !row.asks.is_empty() {
+            if repo.project != project
+                || self.landing_of(row.task).is_some()
+                || !row.asks.is_empty()
+                || !crate::domain::temper_dir::member_checked(self, row)
+            {
                 return Err(LandingRefusal::Repository);
             }
             if let Some((repository, branch)) = &train {
@@ -912,6 +919,25 @@ impl Domain {
         };
         self.landing.due.insert(task, until).expect("one deadline per admitted landing");
     }
+    pub(crate) fn landing_wake_at(&self, task: u64, poll: Wall) -> Wall {
+        match read_wait::gate_wake(self, task) {
+            Some(bound) => poll.min(bound),
+            None => poll,
+        }
+    }
+
+    pub(crate) fn next_landing_wake(&self) -> Option<Wall> {
+        let mut next = timeout::next_deadline(self);
+        for (task, poll) in &self.landing.due {
+            let at = self.landing_wake_at(*task, *poll);
+            next = Some(match next {
+                Some(prior) => prior.min(at),
+                None => at,
+            });
+        }
+        next
+    }
+
     pub fn offered_landing(&mut self, task: u64) {
         self.landing.due.remove(&task);
     }
@@ -963,6 +989,7 @@ pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
         && if let change::State::Ready { .. } = row.change.state { true } else { false }
         && row.asks.is_empty()
+        && crate::domain::temper_dir::member_checked(d, row)
         && d.landing_of(row.task).is_none()
         && !d.turn_approval_wait(row)
 }
@@ -997,7 +1024,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
     if repository.project != project {
         return false;
     }
-    if d.landing_of(task).is_some() || !row.asks.is_empty() {
+    if d.landing_of(task).is_some() || !row.asks.is_empty() || !crate::domain::temper_dir::member_checked(d, row) {
         return false;
     }
     match row.change.state {
@@ -1581,44 +1608,45 @@ pub(crate) fn step(
     let read = api::Read::Branch { branch: change.branch.clone() };
     d.sequence = d.sequence.checked_add(1).expect("read sequence");
     let owner = Token::new(d.sequence | (1_u64 << 62));
-    d.landing
-        .pending
-        .insert(
-            owner,
-            Pending {
-                task,
-                repository: repo,
-                resource: gather_resource(&read),
-                read: read.clone(),
-                retry: Retry::None,
-                cached: false,
-                entry,
-                heard,
-                facts: facts.into_boxed(),
-                head_trailers: List::with_capacity(env.limits.landing_members),
-                stage: Stage::Branch(0),
-                polled: List::with_capacity(slots(&env.limits).expect("bounded gates")),
-                flight_entry: None,
-                trees: List::with_capacity(env.limits.trees_in_flight),
-                base_trees: List::with_capacity(env.limits.trees_in_flight),
-                entries: List::with_capacity(env.limits.key_entries),
-                woken: false,
-                evidence: evidence.into_boxed(),
-                paths: paths.into_boxed(),
-                temper_dir: None,
-                opened: None,
-                closed: policy::Status::Unknown,
-                round_pull: policy::RoundPull::Unread,
-                turn_tip: Seen::Current,
-                cleaned: false,
-                upstream: None,
-                stall: None,
-                reads: Map::with_capacity(env.limits.landing_members.checked_mul(5).expect("u16 members fit")),
-            },
-        )
-        .expect("one chain per landing");
-    read_wait::issued(d, env, owner);
-    child(d, env, skein_forge_client::Event::Read { owner, repository: repo, read }, out);
+    let p = Pending {
+        task,
+        repository: repo,
+        resource: None,
+        read: read.clone(),
+        retry: Retry::None,
+        cached: false,
+        entry,
+        heard,
+        facts: facts.into_boxed(),
+        head_trailers: List::with_capacity(env.limits.landing_members),
+        stage: Stage::Branch(0),
+        polled: List::with_capacity(slots(&env.limits).expect("bounded gates")),
+        flight_entry: None,
+        trees: List::with_capacity(env.limits.trees_in_flight),
+        base_trees: List::with_capacity(env.limits.trees_in_flight),
+        entries: List::with_capacity(env.limits.key_entries),
+        woken: false,
+        evidence: evidence.into_boxed(),
+        paths: paths.into_boxed(),
+        temper_dir: None,
+        opened: None,
+        closed: policy::Status::Unknown,
+        round_pull: policy::RoundPull::Unread,
+        turn_tip: Seen::Current,
+        cleaned: false,
+        upstream: None,
+        stall: None,
+        timeout: None,
+        reads: Map::with_capacity(env.limits.landing_members.checked_mul(5).expect("u16 members fit")),
+    };
+    if p.entry != 0
+        && !p.heard.cancelled
+        && let Some(target) = timeout::target(d, task, env.wall)
+    {
+        timeout::start(d, env, owner, p, target, out);
+    } else {
+        ask(d, env, owner, p, repo, read, out);
+    }
 }
 fn ask(
     d: &mut Domain,
@@ -1638,6 +1666,9 @@ fn ask(
         None => false,
     };
     let cached = pending.cached;
+    if pending.timeout.is_some() {
+        crate::waits::changed(d, pending.task);
+    }
     d.landing.pending.insert(owner, pending).expect("replaces pending chain");
     if !cached {
         read_wait::issued(d, env, owner);
@@ -1645,10 +1676,7 @@ fn ask(
     }
 }
 pub(crate) fn gather_read(d: &Domain, owner: Token) -> bool {
-    match d.landing.pending.get(&owner) {
-        Some(pending) => !matches_stall(&pending.stage),
-        None => false,
-    }
+    d.landing.pending.contains_key(&owner)
 }
 
 pub(crate) fn wait_in_line(d: &mut Domain, owner: Token, now: skein_lib::Time, out: &mut Queue<Request>) {
@@ -1829,6 +1857,11 @@ fn read_decision(d: &mut Domain, env: &Env<Limits>, task: u64, step: ReadStep, o
         leave_room(d, &mut row);
     }
     let decision = match step {
+        ReadStep::ConfirmationExpired { run, failure } => {
+            read_wait::confirmation_held(d, env, &mut row, run, failure, out);
+            row.landing.phase = policy::Phase::Held { was: Box::new(row.landing.phase), why: policy::Hold::Read };
+            policy::Decision::Hold(policy::Hold::Read)
+        }
         ReadStep::Fresh => {
             read_wait::fresh_parked(d, task);
             if let Some(wait) = read_wait::fresh_wait(d, task)
@@ -1925,6 +1958,7 @@ pub(crate) fn read_deadline(d: &Domain) -> Option<skein_lib::Time> {
 }
 
 pub(crate) fn fire_reads(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    timeout::fire(d, env, out);
     read_wait::fire(d, env, out);
 }
 
@@ -1943,6 +1977,9 @@ pub(crate) fn answered(
 fn cached_answer(d: &Domain) -> Option<(Token, Result<api::Answer, api::Error>)> {
     for (owner, pending) in &d.landing.pending {
         if pending.cached {
+            if let Some(answer) = timeout::confirmed_run(pending) {
+                return Some((*owner, Ok(api::Answer::Run(answer))));
+            }
             let resource = pending.resource.clone().expect("only a resource read is cached");
             let answer = pending.reads.get(&(pending.repository, resource)).expect("cached read remains");
             return Some((*owner, answer.clone()));
@@ -1967,24 +2004,25 @@ fn advance(
     }
     let cached = p.cached;
     p.cached = false;
+    if cached {
+        timeout::consume_run(&mut p);
+    }
     if d.stopping {
         return;
     }
-    if !matches_stall(&p.stage) {
-        match answer {
-            Err(api::Error::Busy) => {
-                // Admission made no call. Keep the coherent prefix and wait for this read.
-                d.landing.pending.insert(owner, p).expect("keeps the gather's slot");
-                wait_in_line(d, owner, env.now, out);
-                return;
-            }
-            Err(api::Error::NotConnected) => {
-                p.retry = Retry::Disconnected;
-                d.landing.pending.insert(owner, p).expect("keeps the gather's slot");
-                return;
-            }
-            Ok(_) | Err(_) => {}
+    match answer {
+        Err(api::Error::Busy) => {
+            // Admission made no call. Keep the coherent prefix and wait for this read.
+            d.landing.pending.insert(owner, p).expect("keeps the gather's slot");
+            wait_in_line(d, owner, env.now, out);
+            return;
         }
+        Err(api::Error::NotConnected) => {
+            p.retry = Retry::Disconnected;
+            d.landing.pending.insert(owner, p).expect("keeps the gather's slot");
+            return;
+        }
+        Ok(_) | Err(_) => {}
     }
     let error = answer.as_ref().err().copied();
     if !cached {
@@ -2023,23 +2061,7 @@ fn advance(
         p.reads.insert((p.repository, resource), answer.clone()).expect("five resources per member");
     }
     match p.stage.clone() {
-        Stage::StallRun | Stage::StallJobs => {
-            if let Stage::StallRun = p.stage {
-                p.stall = Some(match answer {
-                    Ok(api::Answer::Run(run)) => crate::stall::Report::run(&run),
-                    Ok(_) | Err(_) => crate::stall::Report::checks(&[]),
-                });
-            } else {
-                p.stall.as_mut().expect("report").answered(answer);
-            }
-            if let Some(read) = p.stall.as_mut().expect("report").next() {
-                p.stage = Stage::StallJobs;
-                let repository = p.repository;
-                ask(d, env, owner, p, repository, read, out);
-            } else {
-                decide(d, owner, p, out);
-            }
-        }
+        Stage::StallRun | Stage::StallJobs => timeout::answered(d, env, owner, p, answer, out),
         Stage::Branch(index)
         | Stage::Main(index)
         | Stage::Ancestry(index)
@@ -2455,7 +2477,9 @@ fn advance(
                 ask(d, env, owner, p, key.repository, read, out);
                 return;
             }
-            p.polled.push(key).expect("one poll per flight");
+            if !p.polled.as_slice().contains(&key) {
+                p.polled.push(key).expect("one poll per flight");
+            }
             p.stage = Stage::Collect;
             collect(d, env, owner, p, out);
         }
@@ -3379,7 +3403,8 @@ fn collect(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out:
         }
     }
     for (key, flight) in &d.landing.flights {
-        if (flight.task != p.task && !reads_key(d, row, key)) || p.polled.as_slice().contains(key) {
+        let confirmed = timeout::has_run(&p, key, flight.entry);
+        if (flight.task != p.task && !reads_key(d, row, key)) || (!confirmed && p.polled.as_slice().contains(key)) {
             continue;
         }
         let pending_status = if flight.task == p.task
@@ -3398,6 +3423,10 @@ fn collect(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out:
         };
         if pending_status {
             continue;
+        }
+        if confirmed {
+            timeout::read_confirmed(d, owner, p, key.clone());
+            return;
         }
         if let Some(read) = flight.read() {
             let key = key.clone();
@@ -3452,6 +3481,10 @@ fn ready(d: &mut Domain, task: u64, ready: Ready, out: &mut Queue<Request>) {
 }
 
 impl Domain {
+    pub(crate) fn landing_decision_pending(&self, task: u64) -> bool {
+        self.landing.decisions.contains_key(&task)
+    }
+
     /// Admit gathered facts before any decision state or write is kept
     /// (domain/landing-waits.md, 3). A refused handoff gathers again in its next due step.
     pub fn decide_landing(&mut self, env: &Env<Limits>, task: u64, due: bool, out: &mut Queue<Request>) {
@@ -3468,6 +3501,7 @@ impl Domain {
         } else {
             emit(out, Request::WakeProcedure { task });
         }
+        crate::waits::changed(self, task);
         crate::room::finish_step(self, env, out);
     }
 }
@@ -3833,23 +3867,24 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     if writing.is_none() {
         leave_room(d, &mut row);
     }
-    if p.stall.is_none()
-        && let policy::Decision::Hold(policy::Hold::Timeout { member, gate, .. }) = stepped.decision
-    {
+    if let policy::Decision::Hold(policy::Hold::Timeout { member, gate, .. }) = stepped.decision {
         let m = stepped.landing.members.get(usize::from(member)).expect("gate member");
         let repository = repository(m);
         let proof = proof_key(m.gates.get(usize::from(gate)).expect("gate proof").proof).expect("expired gate key");
         let name = &d.train_gates(&row, repository).get(usize::from(gate)).expect("gate").name;
         let key = gate_key(&row, member, gate, name, proof);
         let flight = d.landing.flights.get(&key).expect("expired gate flight");
-        let run = flight.run.as_ref().expect("expired gate run").id;
-        p.stage = Stage::StallRun;
-        d.stall_words.remove(&p.task);
-        ask(d, env, owner, p, repository, api::Read::Run { run }, out);
-        return;
-    }
-    if let Some(report) = p.stall.take() {
-        d.stall_words.insert(p.task, report).expect("bounded tasks");
+        if !timeout::confirmed(&p, &key, flight.entry) {
+            // The poll first learned that the gate needs a timeout check.
+            let target = timeout::for_flight(key, flight, env.wall).expect("expired gate run");
+            p.stage = Stage::Collect;
+            d.stall_words.remove(&p.task);
+            timeout::start(d, env, owner, p, target, out);
+            return;
+        }
+        if let Some(report) = p.stall.take() {
+            d.stall_words.insert(p.task, report).expect("bounded tasks");
+        }
     }
     crate::job_history::prepared(d, env.wall, &mut row, &p.facts, out);
     let prior = row.clone();
@@ -6632,8 +6667,11 @@ pub(crate) fn hand_landed(
     out: &mut Queue<Request>,
 ) {
     let change = row.landing.members.get(usize::from(member)).expect("member").change;
-    let signed = match d.changes.get(&change) {
-        Some(row) => row.signed.clone(),
+    let signed = match d.changes.get(&change).cloned() {
+        Some(row) => {
+            crate::goal_plan::landed(d, &row);
+            row.signed
+        }
         None => Box::new([]),
     };
     crate::landing_log::landed(d, wall, prefix, change, signed, out);
@@ -6684,6 +6722,7 @@ pub(crate) fn end_row(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
             if crate::domain::landed_commit(&prior.state).is_none()
                 && crate::domain::landed_commit(&changed.change.state).is_some()
             {
+                crate::goal_plan::landed(d, &changed);
                 crate::domain::reds::landed(d, &env.limits, &changed, out);
             }
             crate::change_history::advanced(d, env.wall, &mut changed, &prior, out);
@@ -7315,13 +7354,6 @@ fn failed_candidate(d: &Domain, row: &LandingRow, member: u16, gate: u16) -> api
         }
     }
     m.candidate.expect("candidate")
-}
-
-fn matches_stall(stage: &Stage) -> bool {
-    if let Stage::StallRun | Stage::StallJobs = stage {
-        return true;
-    }
-    false
 }
 
 pub(crate) fn release_repository(

@@ -125,13 +125,23 @@ impl Driver {
 
     /// Start a chat with the configured project and account.
     pub fn chat(&mut self) {
-        self.send(root::Event::Core(core::Event::People(people::Event::Ask {
+        self.send(root::Event::Core(core::Event::Act {
+            act: Box::new({
+                let intent = crate::conformance::config::chat(b"order story");
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(102)),
+                        sign_in: self.sign_in,
+                        key: [2; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(102)),
-            sign_in: self.sign_in,
-            key: [2; 16],
-            ask: crate::conformance::config::chat(b"order story"),
-        })));
+        }));
         self.settle();
         self.owner = self
             .agent_requests

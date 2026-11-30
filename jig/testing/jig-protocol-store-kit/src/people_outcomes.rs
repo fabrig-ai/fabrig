@@ -1,4 +1,5 @@
 //! Named people refusal and outcome fixtures (protocol/store/records.md, 1).
+use jig_domain_contract::ops::Op;
 use jig_domain_people as domain;
 use skein_lib::{Token, Wall};
 #[must_use]
@@ -194,7 +195,7 @@ pub fn escalation_choice_values() -> Box<[domain::EscalationChoice]> {
 pub fn outcome_values() -> Box<[domain::Outcome]> {
     Box::new([
         domain::Outcome::Compound { project: 1, operations: 6, first_message: 17 },
-        domain::Outcome::CompoundRefused { at: 2, why: domain::Refusal::Unknown },
+        domain::Outcome::refused_at(Some(2), domain::Refusal::Unknown),
         domain::Outcome::Created { first: 2, last: 3, given: None },
         domain::Outcome::Created { first: 2, last: 3, given: Some(domain::Given { task: 3, amount: 70 }) },
         domain::Outcome::MarkedSeen { seen: domain::Seen::Conversation { task: 3, through: 7 } },
@@ -237,7 +238,7 @@ pub fn outcome_values() -> Box<[domain::Outcome]> {
             at: Wall::from_nanos(19),
             choice: domain::EscalationChoice::Rejected,
         },
-        domain::Outcome::Refused(domain::Refusal::Authority {
+        domain::Outcome::refused(domain::Refusal::Authority {
             lacking: domain::Lack::Budget { needs: 17, left: 11 },
             proposable: Some(domain::Accepter::Role(0)),
         }),
@@ -248,13 +249,15 @@ pub fn answered(outcome: domain::Outcome) -> domain::Stored {
     domain::Stored::Answer {
         models: Box::new([]),
         key: domain::RequestKey { person: 2, key: [7; 16] },
-        ask: Box::new(domain::Ask::DecideProposal {
-            project: 1,
-            proposer: domain::Proposer::Party(2),
-            proposal: 3,
-            decision: domain::ProposalDecision::Reject { reason: Box::from(b"reject".as_slice()) },
-            running: None,
-        }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::DecideProposal {
+                proposer: domain::Proposer::Party(2),
+                proposal: 3,
+                decision: domain::ProposalDecision::Reject { reason: Box::from(b"reject".as_slice()) },
+                running: None,
+            },
+        )),
         outcome,
         at: Wall::from_nanos(19),
     }

@@ -28,8 +28,12 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
   `temper/docs/charters/stock/`, holds all six, and an overlay's
   (`../../draft/stock-charters.md`, 4) any of them, so that an overlay
   without `design` makes the charter it made before the set had one.
-  `design` says how a goal keeps the project's design: charter 5 reads
-  it on every wake, after `goal`, and charter 2 never. The assembly
+  `design` says how a goal keeps the project's design: the project's
+  convention first, and otherwise the goal's own plan, named by the path
+  the goal's brief gives (`../forge/goal-plan.md`, 2) and never by
+  `.goal/` itself, so that the stock's words name no form and no path
+  of a project's. Charter 5 reads it on every wake, after `goal`, and
+  charter 2 never. The assembly
   makes two charters' texts from it:
 
   | Charter | Its instructions | Its parts, in order |
@@ -56,6 +60,9 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
     among them, are no part of the set. The stock's set is assembled at
     each start and held by the stock's focused tests, which assemble it
     and list its directory, so a stock the assembly refuses never lands;
+    they refuse, in the stock's text, a model's name, a repository path,
+    a Markdown file but `AGENTS.md` and the plan's contracts file, and
+    `.goal/` itself (`design` above);
     an overlay's is refused at apply (that draft's section 4).
   - **The code:** the step crate `temper-charter-set`, which names
     neither the service nor jig's types, so that the stock module and
@@ -88,10 +95,16 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
   files of `../../draft/stock-charters.md`, 10, and beside them
   `settings.json`, the overlays of charters 5 and 2 naming that
   directory with that draft's section 5's fields, and template 4 whole
-  with that section's models. It is documentation, not code: no test
-  reads it, it lands by hand, and `settings apply`'s check is its gate;
-  the deployment's own lines for its machines are a set kept with the
-  deployment, applied with fabrig's in one call.
+  with that section's models. Its words carry fabrig's method, the
+  rules of `DESIGN.md`'s model the stock leaves to it among them
+  (`../../draft/any-project.md`, 4.3). It is documentation, not code:
+  it lands by hand, and `settings apply`'s check is its gate. A focused
+  test assembles it over the stock, as `settings apply` does, and holds,
+  on every wake of charters 5 and 2, the fixed part within the
+  allowance and the brief's floor (`room.md`, 4.3) and each rule the
+  stock left to it on the wakes the stock gave it. The deployment's own
+  lines for its machines are a set kept with the deployment, applied
+  with fabrig's in one call.
 - **The brief:** the sections jig's core gathers (jig's
   `domain/engine/briefs.md`, section 1) and the forge's (../forge/README.md, section 2),
   each rendered as one of smith's titled sections, titled by its kind:

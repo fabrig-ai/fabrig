@@ -3,6 +3,7 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{Amending, Batch, MessageKind, Op, Proposed};
 use jig_domain_core_vocabulary as core;
 use jig_domain_people as people;
 
@@ -570,26 +571,36 @@ pub fn people_member() -> people::Member {
         flags: people::Flags::PLAIN,
     }
 }
-fn people_propose() -> people::Ask {
-    people::Ask::Propose {
-        project: 1,
-        action: people::Action::Batch(Box::new([people_member()])),
-        reason: Box::from(b"please fund it".as_slice()),
-    }
+fn people_propose() -> people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(1),
+        Op::Propose {
+            reason: Box::from(b"please fund it".as_slice()),
+            proposed: Proposed::Batch(Batch::People(Box::new([people_member()]))),
+            as_holder: false,
+        },
+    )
 }
 
-fn people_amend_proposal() -> people::Ask {
-    people::Ask::Propose {
-        project: 1,
-        action: people::Action::Amend { task: 2, revision: 3, amendment: Box::new(people_amendment()) },
-        reason: b"please amend".as_slice().into(),
-    }
+fn people_amend_proposal() -> people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(1),
+        Op::Propose {
+            reason: b"please amend".as_slice().into(),
+            proposed: Proposed::Amend { task: 2, revision: 3, amendment: Box::new(people_amendment()) },
+            as_holder: false,
+        },
+    )
 }
 
-#[expect(clippy::assigning_clones, reason = "the fixture's staged body stays unchanged across the crate move")]
+#[expect(
+    clippy::assigning_clones,
+    clippy::too_many_lines,
+    reason = "one fixture covers the retained operation layouts"
+)]
 #[must_use]
-pub fn people_asks() -> Box<[people::Ask]> {
-    use people::{Ask, Proposer};
+pub fn people_intents() -> Box<[people::PartyIntent]> {
+    use people::Proposer;
     let [cancel_move, amend_release, message_stop] = people_compounds();
     let mut procedure = people_member();
     procedure.executor = people::TaskExecutor::Procedure { connector: 1, code: 1 };
@@ -601,64 +612,132 @@ pub fn people_asks() -> Box<[people::Ask]> {
     let mut person = people_member();
     person.executor = people::TaskExecutor::Person(people::PersonAddress::Role(2));
     Box::new([
-        Ask::Create { project: 1, batch: Box::new([people_member(), procedure]) },
-        Ask::Create { project: 1, batch: Box::new([person]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Create { batch: Batch::People(Box::new([people_member(), procedure])) },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Create { batch: Batch::People(Box::new([person])) },
+        ),
         cancel_move,
         amend_release,
         message_stop,
         people_propose(),
         people_amend_proposal(),
-        Ask::Withdraw { project: 1, proposal: 43 },
-        Ask::MarkSeen { seen: people::Seen::Conversation { task: 2, through: 3 } },
-        Ask::Application { scope: jig_domain_people::ApplicationScope::Project(1), connector: 2, digest: [3; 32] },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Withdraw { proposal: 43 },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Own,
+            Op::Seen { seen: people::Seen::Conversation { task: 2, through: 3 } },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Application { connector: 2, digest: [3; 32] },
+        ),
         holds::edit_note(),
-        Ask::MakeService { project: 1, name: Box::new([2]), role: people::Role::Maintainer },
-        Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: 2 },
-        Ask::AccountSignOut { holder: people::AccountHolder::Deployment, source: 3 },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::MakeService { name: Box::new([2]), role: people::Role::Maintainer },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Own,
+            Op::AccountSignIn { holder: people::AccountHolder::Own, provider: 2 },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Own,
+            Op::AccountSignOut { holder: people::AccountHolder::Deployment, source: 3 },
+        ),
         holds::adopt(),
-        Ask::Stop { project: 1, task: 2, reason: b"Parking the task".as_slice().into() },
-        Ask::Cancel { project: 1, task: 2, reason: Box::new([3]), grace: Some(skein_lib::Duration::from_secs(5)) },
-        Ask::Release { project: 1, task: 2, revision: 3, again: Some(true) },
-        Ask::TakePerson { project: 1, task: 2 },
-        Ask::HandBackPerson { project: 1, task: 2 },
-        Ask::AnswerPerson {
-            project: 1,
-            task: 2,
-            revision: 3,
-            result: people::PersonResult::Approved { state: Box::new([2]), words: Some(Box::new([3])) },
-        },
-        Ask::Move { project: 1, task: 2, reason: Box::new([3]) },
-        Ask::DecideProposal {
-            project: 1,
-            proposer: Proposer::Party(2),
-            proposal: 3,
-            decision: people::ProposalDecision::Reject { reason: Box::new([4]) },
-            running: None,
-        },
-        Ask::Say { project: 1, task: 2, words: Box::new([3]) },
-        Ask::AnswerQuestion { project: 1, task: 2, question: 3, words: Box::new([4]) },
-        Ask::Amend { project: 1, task: 2, revision: 3, amendment: people_amendment(), release: Some(4) },
-        Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([people::Holding { person: 2, role: people::Role::Policy { role: 4 } }]),
-        },
-        Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::Role(people::PolicyRole {
-                number: 4,
-                authority: people_authority(),
-                period_spend: 5,
-                requests: 2,
-                decides: 3,
-            }),
-        },
-        Ask::SetPool { project: 1, person: 2, budget: 3 },
-        Ask::DecideEscalation {
-            project: 1,
-            task: 2,
-            revision: 3,
-            decision: people::EscalationDecision::Reject { reason: Box::new([4]) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Stop { task: 2, reason: b"Parking the task".as_slice().into() },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Cancel { task: 2, reason: Box::new([3]), grace: Some(skein_lib::Duration::from_secs(5)) },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Release { task: 2, revision: 3, again: Some(true) },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::TakePerson { task: 2 },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::HandBackPerson { task: 2 },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::AnswerPerson {
+                task: 2,
+                revision: 3,
+                result: people::PersonResult::Approved { state: Box::new([2]), words: Some(Box::new([3])) },
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Move { task: 2, reason: Box::new([3]) },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::DecideProposal {
+                proposer: Proposer::Party(2),
+                proposal: 3,
+                decision: people::ProposalDecision::Reject { reason: Box::new([4]) },
+                running: None,
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Message { task: 2, words: Box::new([3]), kind: MessageKind::Words },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Message { task: 2, words: Box::new([4]), kind: MessageKind::Answer { question: 3 } },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Amend {
+                task: 2,
+                revision: 3,
+                change: Amending::People { amendment: Box::new(people_amendment()), release: Some(4) },
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::SetRoles {
+                holdings: Box::new([people::Holding { person: 2, role: people::Role::Policy { role: 4 } }]),
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::ChangePolicy {
+                change: people::PolicyChange::Role(people::PolicyRole {
+                    number: 4,
+                    authority: people_authority(),
+                    period_spend: 5,
+                    requests: 2,
+                    decides: 3,
+                }),
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::SetPool { person: 2, budget: 3 },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::DecideEscalation {
+                task: 2,
+                revision: 3,
+                decision: people::EscalationDecision::Reject { reason: Box::new([4]) },
+            },
+        ),
     ])
 }
 
@@ -838,36 +917,35 @@ pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     }
 }
 
-fn people_compound(values: [people::Operation; 2]) -> people::Ask {
+fn people_compound(values: [Op; 2]) -> people::PartyIntent {
     let mut operations = skein_lib::List::with_capacity(2);
     for operation in values {
         operations.push(operation).expect("two operation fixtures");
     }
-    people::Ask::Compound { project: 1, operations }
+    jig_domain_people::PartyIntent {
+        scope: jig_domain_people::ApplicationScope::Project(1),
+        ops: operations,
+        compound: true,
+    }
 }
 
-fn people_compounds() -> [people::Ask; 3] {
+fn people_compounds() -> [people::PartyIntent; 3] {
     [
         people_compound([
-            people::Operation::Cancel {
-                task: 2,
-                reason: Box::new([3]),
-                grace: Some(skein_lib::Duration::from_secs(5)),
-            },
-            people::Operation::Move { task: 2, reason: Box::new([3]) },
+            Op::Cancel { task: 2, reason: Box::new([3]), grace: Some(skein_lib::Duration::from_secs(5)) },
+            Op::Move { task: 2, reason: Box::new([3]) },
         ]),
         people_compound([
-            people::Operation::Amend {
+            Op::Amend {
                 task: 2,
                 revision: 3,
-                amendment: Box::new(people_amendment()),
-                release: Some(4),
+                change: Amending::People { amendment: Box::new(people_amendment()), release: Some(4) },
             },
-            people::Operation::Release { task: 2, revision: 3, again: Some(false) },
+            Op::Release { task: 2, revision: 3, again: Some(false) },
         ]),
         people_compound([
-            people::Operation::Message { task: 2, words: Box::new([3]) },
-            people::Operation::Stop { task: 2, reason: b"Parking the task".as_slice().into() },
+            Op::Message { task: 2, words: Box::new([3]), kind: MessageKind::Words },
+            Op::Stop { task: 2, reason: b"Parking the task".as_slice().into() },
         ]),
     ]
 }

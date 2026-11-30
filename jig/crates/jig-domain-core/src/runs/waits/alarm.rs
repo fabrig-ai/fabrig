@@ -7,22 +7,16 @@ use crate::{AtBound, Bound, Core, Figures, Limits, Request, Wait, WaitKind, Wait
 use alloc::boxed::Box;
 use jig_domain_people::EntryKind;
 use jig_domain_tasks::{self as tasks, Active, EscalationHolder as Holder, Hold, HoldSource, Phase, TaskRecord};
-use skein_lib::{Deadlines, Duration, Env, Map, Queue, Set, Time, Wall};
+use skein_lib::{Duration, Env, Map, Queue, Set, Time, Wall};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Alarms {
-    timers: Deadlines<u64>,
-    armed: Map<u64, Armed>,
+    by_wall: Set<(Wall, u64)>,
+    armed: Map<u64, Wall>,
     dirty: Set<u64>,
     changing_runs: Set<u64>,
     run_waits_changed: bool,
     parking: Map<u64, Park>,
-}
-
-#[derive(Hash, Debug)]
-struct Armed {
-    wall: Wall,
-    due: Time,
 }
 
 #[derive(Hash, Debug)]
@@ -35,7 +29,7 @@ struct Park {
 impl Alarms {
     pub(crate) fn new(tasks: u32) -> Self {
         Self {
-            timers: Deadlines::with_capacity(tasks),
+            by_wall: Set::with_capacity(tasks),
             armed: Map::with_capacity(tasks),
             dirty: Set::with_capacity(tasks),
             changing_runs: Set::with_capacity(tasks),
@@ -44,12 +38,28 @@ impl Alarms {
         }
     }
 
-    pub(crate) fn next(&self) -> Option<Time> {
-        self.timers.next()
+    /// Project the earliest wall bound at the supplied clocks: a wall correction
+    /// changes when the elapsed alarm should fire, not the bound itself.
+    pub(crate) fn next(&self, now: Time, wall: Wall) -> Option<Time> {
+        let &(at, _) = self.by_wall.first()?;
+        Some(elapsed_at(at, now, wall))
     }
 
-    pub(crate) fn at(&self, task: u64) -> Option<Time> {
-        Some(self.armed.get(&task)?.due)
+    pub(crate) fn at(&self, task: u64, now: Time, wall: Wall) -> Option<Time> {
+        Some(elapsed_at(*self.armed.get(&task)?, now, wall))
+    }
+
+    fn expire(&mut self, wall: Wall) -> Option<u64> {
+        let &(at, task) = self.by_wall.first()?;
+        if at > wall {
+            return None;
+        }
+        self.cancel(task);
+        Some(task)
+    }
+
+    pub(crate) fn hold_pending(&self, task: u64) -> bool {
+        self.parking.contains_key(&task)
     }
 
     pub(crate) fn changed(&mut self, task: u64) {
@@ -108,33 +118,36 @@ impl Alarms {
     }
 
     fn cancel(&mut self, task: u64) {
-        if self.armed.remove(&task).is_some() {
-            self.timers.cancel(task);
+        if let Some(at) = self.armed.remove(&task) {
+            assert!(self.by_wall.remove(&(at, task)), "both indexes hold every bound");
         }
     }
 
-    fn arm(&mut self, task: u64, at: Option<Wall>, env: &Env<Limits>) {
+    fn arm(&mut self, task: u64, at: Option<Wall>) {
         let Some(at) = at else { return self.cancel(task) };
-        if let Some(armed) = self.armed.get(&task)
-            && armed.wall == at
-        {
+        if self.armed.get(&task) == Some(&at) {
             return;
         }
-        let due = env.now.saturating_add(Duration::from_nanos(at.as_nanos().saturating_sub(env.wall.as_nanos())));
-        let _old = self.armed.insert(task, Armed { wall: at, due }).expect("one wall bound per live task");
-        self.timers.arm(task, due).expect("one bound alarm per live task");
+        self.cancel(task);
+        let _old = self.armed.insert(task, at).expect("one wall bound per live task");
+        let new = self.by_wall.insert((at, task)).expect("one bound alarm per live task");
+        assert!(new, "both indexes hold every bound");
     }
 }
 
-pub(crate) fn restore(core: &mut Core, env: &Env<Limits>) {
+fn elapsed_at(at: Wall, now: Time, wall: Wall) -> Time {
+    now.saturating_add(Duration::from_nanos(at.as_nanos().saturating_sub(wall.as_nanos())))
+}
+
+pub(crate) fn restore(core: &mut Core) {
     for task in core.tasks.view_tasks() {
         core.wait_alarms.changed(task.number);
     }
-    refresh(core, env);
+    refresh(core);
 }
 
 /// Recompute after the decision's sibling routes have updated their facts.
-pub(crate) fn refresh(core: &mut Core, env: &Env<Limits>) {
+pub(crate) fn refresh(core: &mut Core) {
     if (!core.wait_alarms.run_waits_changed && core.wait_alarms.dirty.is_empty()) || !core.start_opened() {
         return;
     }
@@ -178,7 +191,7 @@ pub(crate) fn refresh(core: &mut Core, env: &Env<Limits>) {
             Some(agenda) => Some(agenda.first.at),
             None => None,
         };
-        core.wait_alarms.arm(task, at, env);
+        core.wait_alarms.arm(task, at);
     }
 }
 
@@ -202,13 +215,12 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     if !core.start_opened() {
         return out;
     }
-    let Some(task) = core.wait_alarms.timers.expire(env.now) else { return out };
-    let _previous = core.wait_alarms.armed.remove(&task);
+    let Some(task) = core.wait_alarms.expire(env.wall) else { return out };
     let Some(row) = core.tasks.task(task) else { return out };
     let Some(agenda) = agenda(core, row, activity(core, row)) else { return out };
     if agenda.first.at > env.wall {
-        // A correction of the wall, or a wait which no longer has this bound.
-        core.wait_alarms.arm(task, Some(agenda.first.at), env);
+        // The wait no longer has this bound.
+        core.wait_alarms.arm(task, Some(agenda.first.at));
         return out;
     }
     let why = match agenda.first.action {
@@ -259,7 +271,7 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
         return None;
     }
     let deadline = tasks::deadline(row, core.run_wall);
-    let mut may_hold = !observed.0 && !core.wait_alarms.parking.contains_key(&row.number);
+    let mut may_hold = !observed.0 && !core.wait_alarms.hold_pending(row.number);
     match row.phase {
         Phase::Held { .. } => may_hold = false,
         Phase::Waiting | Phase::Active(Active::Preparing) if deadline.is_none() => may_hold = false,

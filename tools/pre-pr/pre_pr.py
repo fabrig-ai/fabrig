@@ -447,19 +447,6 @@ def root_manifest_moves_more(repository, env, base, root):
         return True
 
 
-def always_packages(root, inputs, packages):
-    """The gate's always-run packages for these code inputs (.config/gate/README.md, The gate's lists):
-    a boundary package where the inputs reach a package, a prefixed one where an input has its prefix."""
-    directories = package_directories(packages)
-    reached = any(owner(root / path, directories) is not None for path in inputs)
-    selected = []
-    for line in lines(root, '.config/gate/always.txt'):
-        name, *prefix = line.split()
-        if name in packages and (any(path.startswith(prefix[0]) for path in inputs) if prefix else reached):
-            selected.append(name)
-    return selected
-
-
 def code_inputs(paths, data, root, *, local_manifests=False):
     """Use package ownership and the gate's declared readers (section 3)."""
     directories = package_directories(members(data))
@@ -471,8 +458,6 @@ def code_inputs(paths, data, root, *, local_manifests=False):
             if manifest.is_file() and (parent != Path('.') or 'package' in tomllib.loads(manifest.read_text())):
                 directories[(root / parent).parts] = True
     globs = test_input_globs(root)
-    prefixes = [fields[1] for line in lines(root, '.config/gate/always.txt')
-                if len(fields := line.split()) == 2]
     selected = []
     for path in paths:
         name = Path(path).name
@@ -487,7 +472,6 @@ def code_inputs(paths, data, root, *, local_manifests=False):
                 or path in ('.temper/hooks/deliver', '.temper/hooks/finish', HOOK_CONFIG,
                             '.temper/pre-pr')
                 or (path.startswith('skein/scripts/') and path.endswith('.sh'))
-                or any(path.startswith(prefix) for prefix in prefixes)
                 or owner(root / path, directories) is not None
                 or any(path in (f'{tree}/scripts/old_forms.py', f'{tree}/scripts/old-forms.txt')
                        for tree in ('skein', 'smith', 'jig', 'temper', 'hearth')))):
@@ -1335,7 +1319,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     if completed_goal and packages:
         with (root / 'tools/tiers/layers.toml').open('rb') as file:
             layers = tomllib.load(file)
-        inputs, also = code_inputs(package_paths, data, root), ()
+        inputs = code_inputs(package_paths, data, root)
         if inputs:
             wide = [p for p in inputs if workspace_wide(p)]
             if base_id and counts_source:
@@ -1345,8 +1329,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
             if wide:
                 print(f"pre-pr: every package: {', '.join(wide)} changed", flush=True)
                 inputs = [str(Path(package['manifest_path']).relative_to(root)) for package in packages.values()]
-            also = always_packages(root, inputs, packages)
-        groups = plan['package_plan'](root, inputs, packages, layers, also=also)
+        groups = plan['package_plan'](root, inputs, packages, layers)
         suites = sorted(name for targets, names in groups.items() if targets for name in names)
         prerequisites = test_binaries(data, root)
     print(f'pre-pr: selection: {len(paths)} paths, {len(suites)} test packages, '

@@ -31,7 +31,14 @@ fn all_four_whole_values_translate_and_the_component_passes_the_exact_asks_diges
     let wire = ask();
     let encoded = f::encode_ask(&wire);
     let expected_digest = crate::sign_in::digest(&encoded).expose().try_into().expect("settings fixture");
-    let expected = p::Ask::ChangeSettings { against: 5, digest: expected_digest, projects: Box::default() };
+    let expected = jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Deployment,
+        jig_domain_people::operations::Op::ChangeSettings {
+            against: 5,
+            digest: expected_digest,
+            projects: Box::default(),
+        },
+    );
     assert_eq!(translate::asks::ask(wire, &exchange.component.settings.models, &f::wire()), Ok(expected));
     let keyed = w::Keyed {
         key: [5; 16],
@@ -47,7 +54,14 @@ fn all_four_whole_values_translate_and_the_component_passes_the_exact_asks_diges
     exchange.send(crate::Message::Request(writer.finish()));
     exchange.authenticate();
     let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core entrance") };
-    let core::Event::ChangeSettings { sign_in, key, digest, change, .. } = *event else { panic!("settings entrance") };
+    let core::Event::Act { act, carrying: Some(core::Carrying::Settings(change)), .. } = *event else {
+        panic!("settings entrance")
+    };
+    let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else { panic!("settings entrance") };
+    let [jig_domain_people::operations::Op::ChangeSettings { digest, .. }] = act.ops.as_slice() else {
+        panic!("settings entrance")
+    };
+    let digest = *digest;
     assert_eq!((sign_in, key, digest), (41, [5; 16], expected_digest));
     assert_eq!(change.against, 5);
     assert_eq!(change.running, s::Running::Moves);
@@ -330,12 +344,13 @@ fn send_template(ask: &w::Ask) -> (Exchange, skein_lib::Token) {
     exchange.authenticate();
     (exchange, owner)
 }
+#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture accepts only a carried settings set")]
 fn admitted_items(event: core::Event) -> Box<[s::Item]> {
-    let core::Event::ChangeSettings { change, .. } = event else {
-        let core::Event::ProposeSettings { change, .. } = event else { panic!("settings entrance: {event:?}") };
-        return change.items;
-    };
-    change.items
+    match event {
+        core::Event::Act { carrying: Some(core::Carrying::Settings(change)), .. } => change.items,
+        core::Event::Act { carrying: Some(core::Carrying::Proposed(change)), .. } => change.items,
+        other => panic!("settings entrance: {other:?}"),
+    }
 }
 #[test]
 fn unsupported_template_efforts_receive_a_final_refusal() {
@@ -439,19 +454,35 @@ fn settings_proposals_reach_the_core_with_the_whole_set_and_exact_digest() {
     let digest: [u8; 32] = crate::sign_in::digest(&bytes).expose().try_into().expect("digest");
     assert_eq!(
         translate::asks::ask(ask, &exchange.component.settings.models, &f::wire()),
-        Ok(p::Ask::Propose {
-            project: 0,
-            action: p::Action::Settings { against: 5, digest },
-            reason: b"review this set".as_slice().into()
-        })
+        Ok(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Deployment,
+            jig_domain_people::operations::Op::Propose {
+                reason: b"review this set".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_people::operations::Proposed::Settings { against: 5, digest }
+            }
+        ))
     );
     exchange.send(crate::Message::Request(proposal_envelope(bytes)));
     exchange.authenticate();
     let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core proposal") };
-    let core::Event::ProposeSettings { sign_in, digest: held, change, .. } = *event else {
+    let core::Event::Act { act, carrying: Some(core::Carrying::Proposed(change)), .. } = *event else {
         panic!("settings proposal entrance")
     };
-    assert_eq!((sign_in, held, change.against, change.items.len()), (41, digest, 5, 4));
+    let jig_domain_people::operations::Actor::Party { sign_in, .. } = act.by else {
+        panic!("settings proposal entrance")
+    };
+    let [
+        jig_domain_people::operations::Op::Propose {
+            proposed: jig_domain_people::operations::Proposed::Settings { digest, .. },
+            ..
+        },
+    ] = act.ops.as_slice()
+    else {
+        panic!("settings proposal entrance")
+    };
+    let held = *digest;
+    assert_eq!((sign_in, held, change.against, change.items.len()), (41, *digest, 5, 4));
     assert_eq!(change.reason.as_ref(), b"review this set");
 }
 #[test]
@@ -468,13 +499,15 @@ fn accepting_settings_translates_both_running_choices() {
         });
         assert_eq!(
             translate::asks::ask(value, &f::models(), &limits),
-            Ok(p::Ask::DecideProposal {
-                project: 0,
-                proposer: p::Proposer::Party(9),
-                proposal: 7,
-                decision: p::ProposalDecision::Accept,
-                running: Some(expected)
-            })
+            Ok(jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(0),
+                jig_domain_people::operations::Op::DecideProposal {
+                    proposer: p::Proposer::Party(9),
+                    proposal: 7,
+                    decision: p::ProposalDecision::Accept,
+                    running: Some(expected)
+                }
+            ))
         );
     }
 }
@@ -513,7 +546,13 @@ fn proposal_envelope(request: Box<[u8]>) -> Box<[u8]> {
 fn move_to_newest_translates_the_revision_and_both_counts() {
     let limits = f::wire();
     let ask = w::Ask::MoveToNewest(w::MoveToNewest { revision: 7 });
-    assert_eq!(translate::asks::ask(ask, &[], &limits), Ok(p::Ask::MoveToNewest { revision: 7 }));
+    assert_eq!(
+        translate::asks::ask(ask, &[], &limits),
+        Ok(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Deployment,
+            jig_domain_people::operations::Op::MoveToNewest { revision: 7 }
+        ))
+    );
     let answer = translate::answers::answer(
         &p::Reply::Outcome(p::Outcome::MovedToNewest { newest: 9, moved: 3, stayed: 1 }),
         &[],
@@ -610,7 +649,7 @@ fn application_edits_round_trip_from_client_bytes_into_changes_and_proposals() {
 fn a_judged_refusal_reaches_the_client_with_its_item_and_connector_words() {
     use jig_client_domain::contract as c;
     let limits = f::wire();
-    let reply = p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Judged {
+    let reply = p::Reply::Outcome(p::Outcome::refused(p::Refusal::Judged {
         at: 2,
         setting: p::Setting::Application { kind: 7, scope: 4, number: 9 },
         why: Box::from("requires approval λ".as_bytes()),

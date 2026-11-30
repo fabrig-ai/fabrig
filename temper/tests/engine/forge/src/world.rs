@@ -144,6 +144,8 @@ mod history_reads;
 pub mod restarts;
 mod store_check;
 mod tasks;
+pub use waits::check_wait_report;
+mod waits;
 
 type BranchReply = Result<skein_forge::api::Commit, skein_forge::api::Error>;
 
@@ -185,6 +187,8 @@ pub struct World {
     observe_entry_saves: bool,
     write_records: Option<Vec<top::Request>>,
     observe_waits: bool,
+    wait_reports: BTreeMap<u64, waits::KeptReport>,
+    wait_outcomes_withheld: bool,
     serial: u64,
     generation: u64,
     seed: u64,
@@ -714,6 +718,11 @@ impl World {
         self.restart();
     }
 
+    pub fn limit_landing_members(&mut self, members: u32) {
+        self.env.limits.landing_members = members;
+        self.restart();
+    }
+
     /// Include entry saves in `seen` to check their order against restart stages.
     pub fn observe_entry_saves(&mut self) {
         self.observe_entry_saves = true;
@@ -931,6 +940,8 @@ impl World {
             observe_entry_saves: false,
             write_records: None,
             observe_waits: false,
+            wait_reports: BTreeMap::new(),
+            wait_outcomes_withheld: false,
             serial: 0,
             generation: 1,
             seed,
@@ -1275,6 +1286,7 @@ impl World {
     pub fn event(&mut self, event: top::Event) {
         self.handed_tasks(&event);
         match &event {
+            top::Event::Settle => self.wait_outcomes_withheld = true,
             top::Event::StepChange { task, .. } | top::Event::StepLanding { task, .. } => {
                 self.owed.remove(task);
                 self.landing_steps.remove(task);
@@ -1569,6 +1581,8 @@ impl World {
 
     pub fn restart(&mut self) {
         self.generation += 1;
+        self.wait_reports.clear();
+        self.wait_outcomes_withheld = false;
         self.owed.extend(self.stored.iter().filter_map(|(_, record)| Self::restored_task(record)));
         self.landing_cancels.clear();
         self.landing_steps = self
@@ -1650,6 +1664,48 @@ impl World {
             )
             .expect("scripted write admitted");
         self.take_top();
+    }
+
+    #[must_use]
+    pub fn commit_file(&self, commit: u64, path: &[u8]) -> Option<&[u8]> {
+        for (name, contents) in &self.forge.object(commit).expect("known commit").tree {
+            if name.as_ref() == path {
+                return Some(contents);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn parents(&self, commit: u64) -> (Option<u64>, Option<u64>) {
+        let object = self.forge.object(commit).expect("known commit");
+        (object.parent, object.merge_parent)
+    }
+
+    /// Deliver a scripted job's prepared tree on the pinned branch.
+    pub fn push_prepared_head(&mut self, branch: &[u8], job: u64, source: u64, base: u64) -> u64 {
+        let before = self.branch(branch);
+        let mut files = Vec::new();
+        for (commit, plan) in [(source, false), (base, true)] {
+            for (path, content) in &self.forge.object(commit).expect("pinned tree").tree {
+                if (path.as_ref() == b".goal" || path.starts_with(b".goal/")) == plan {
+                    files.push(raw::File { path: path.clone(), content: content.clone() });
+                }
+            }
+        }
+        let merge = (before != source).then_some(source);
+        let head = forge::commit_tree(
+            &mut self.forge,
+            &self.forge_env.limits,
+            before,
+            merge,
+            files.into_boxed_slice(),
+            b"prepared",
+        )
+        .expect("scripted head fits");
+        self.admit_attempt(&crate::changes::branch_name(branch), (job, 1), Some(before), head);
+        self.send_attempt_push(raw::Git::Push { branch: branch.into(), commit: head, expected: Some(before) });
+        head
     }
 
     /// Admit the sealed copy/offer facts through the same decision as a worker push.
@@ -1995,7 +2051,16 @@ impl World {
     }
 
     pub fn run_for(&mut self, seconds: u64) {
-        let end = self.env.now.saturating_add(Duration::from_secs(seconds));
+        self.run_until(self.env.now.saturating_add(Duration::from_secs(seconds)));
+    }
+
+    /// Visit a wall deadline exactly, delivering due timers before returning.
+    pub fn run_until_wall(&mut self, wall: Wall) {
+        let remaining = wall.as_nanos().checked_sub(self.wall().as_nanos()).expect("future wall deadline");
+        self.run_until(self.env.now.saturating_add(Duration::from_nanos(remaining)));
+    }
+
+    fn run_until(&mut self, end: Time) {
         for _ in 0..20_000 {
             if !self.iterate(end) {
                 return;
@@ -2127,7 +2192,8 @@ impl World {
         self.check_landing_members(&inspection, moment)?;
         let waits = skein_world::inspect::check_waits(&[&inspection], moment);
         let tables = skein_world::inspect::check_tables(&[&inspection], moment);
-        waits.and(tables)
+        waits.and(tables)?;
+        self.check_wait_reports(moment)
     }
 
     fn iterate(&mut self, end: Time) -> bool {
@@ -2192,38 +2258,42 @@ impl World {
             forge::fire(&mut self.forge, &self.forge_env, &mut self.forge_out);
             self.copy_fell();
             self.take_forge();
-        } else if self.top.next_deadline().is_some_and(|time| time <= self.env.now)
-            || self.top.next_wall_deadline().is_some_and(|wall| wall <= self.env.wall)
-        {
-            top::fire(&mut self.top, &self.env, &mut self.top_out);
-            self.take_top();
-            self.top.reclaim();
         } else {
-            if let Err(finding) = self.check() {
-                self.finding = Some(finding);
+            let due = self.top.next_deadline();
+            let wall_due = self.top.next_wall_deadline();
+            if due.is_some_and(|time| time <= self.env.now) || wall_due.is_some_and(|wall| wall <= self.env.wall) {
+                top::fire(&mut self.top, &self.env, &mut self.top_out);
+                self.take_top();
+                self.top.reclaim();
+            } else if !self.advance_quiet(end, due, wall_due) {
                 return false;
             }
-            if self.env.now >= end {
-                return false;
-            }
-            let wall_due = self.top.next_wall_deadline().map(|wall| {
-                self.env
-                    .now
-                    .saturating_add(Duration::from_nanos(wall.as_nanos().saturating_sub(self.env.wall.as_nanos())))
-            });
-            let next = self
-                .top
-                .next_deadline()
-                .unwrap_or(end)
-                .min(wall_due.unwrap_or(end))
-                .min(self.forge.next_deadline().unwrap_or(end))
-                .min(self.sweep_deadline().unwrap_or(end))
-                .min(end);
-            self.env.now = next;
-            self.env.wall = Wall::from_nanos(next.as_nanos());
-            self.forge_env.now = next;
         }
         self.forge.reclaim();
+        true
+    }
+
+    fn advance_quiet(&mut self, end: Time, due: Option<Time>, wall_due: Option<Wall>) -> bool {
+        if let Err(finding) = self.check() {
+            self.finding = Some(finding);
+            return false;
+        }
+        if self.env.now >= end {
+            return false;
+        }
+        // The checks only read the snapshot, so its deadlines are still current.
+        let wall_due = wall_due.map(|wall| {
+            self.env.now.saturating_add(Duration::from_nanos(wall.as_nanos().saturating_sub(self.env.wall.as_nanos())))
+        });
+        let next = due
+            .unwrap_or(end)
+            .min(wall_due.unwrap_or(end))
+            .min(self.forge.next_deadline().unwrap_or(end))
+            .min(self.sweep_deadline().unwrap_or(end))
+            .min(end);
+        self.env.now = next;
+        self.env.wall = Wall::from_nanos(next.as_nanos());
+        self.forge_env.now = next;
         true
     }
 
@@ -2282,16 +2352,19 @@ impl World {
                 | top::Request::MarkedForges
                 | top::Request::MilestoneMarked { .. }
                 | top::Request::Marked { .. } => {}
-                wait @ top::Request::Waits { .. } => {
+                top::Request::Waits { task, waits } => {
                     if self.observe_waits {
-                        self.seen.push(wait).expect("world output capacity");
+                        self.seen
+                            .push(top::Request::Waits { task, waits: waits.clone() })
+                            .expect("world output capacity");
                     }
+                    self.keep_wait_report(task, waits);
                 }
                 top::Request::ApplicationAgain { .. } => panic!("application capacity available"),
                 top::Request::Adopted { reply_to, result } => {
                     let outcome = match &result {
                         Ok(adopted) => jig_domain_people::Outcome::Adopted { project: adopted.repository.project },
-                        Err(_) => jig_domain_people::Outcome::Refused(jig_domain_people::Refusal::Unknown),
+                        Err(_) => jig_domain_people::Outcome::refused(jig_domain_people::Refusal::Unknown),
                     };
                     top::step(
                         &mut self.top,
@@ -2376,6 +2449,10 @@ impl World {
                         self.settled_generation = Some((self.generation, self.env.now));
                     }
                     self.seen.push(done).expect("world output capacity");
+                }
+                released @ top::Request::Up(contract::Up::Effects(contract::effects::Up::Released { task })) => {
+                    self.wait_reports.remove(&task);
+                    self.seen.push(released).expect("world output capacity");
                 }
                 other @ top::Request::LandingDecision { task, decision, entry, .. } => {
                     use temper_engine_domain_forge_landing::Decision;
@@ -2779,6 +2856,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PersonBrief(row) => top::Key::PersonBrief { party: row.party, project: row.project },
         top::Stored::ProjectFacts(row) => top::Key::ProjectFacts { project: row.project },
         top::Stored::DotTemperRevision(row) => top::Key::DotTemperRevision { project: row.project },
+        top::Stored::GoalPlan(row) => top::Key::GoalPlan { goal: row.goal },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },

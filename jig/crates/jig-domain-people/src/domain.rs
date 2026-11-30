@@ -17,20 +17,19 @@ mod parties;
 mod requests;
 use applications::admission;
 pub use applications::{application_part, application_part_done, holds as account_holder_reads};
-pub(crate) use asks::{invalid_ask, valid_ask};
-use asks::{note_pattern_bytes, project, valid_adoption};
+use asks::{note_pattern_bytes, valid_adoption};
 use parties::{
     SignIn, apply_roles, deadline, end_signin, has_person, make_service, reissue_service, replace_roles, role, seed,
     signin, valid_roles,
 };
 pub(crate) use requests::{Answered, Pending};
-use requests::{admit_ask, again, answer_decided, answer_expiry, answer_reservations, decided, refused, signed_out};
+use requests::{admit_party, again, answer_decided, answer_expiry, answer_reservations, decided, refused, signed_out};
 mod start;
 use inbox::{ChatTotal, Recent, conversation_seen_decision, mark_seen, prune_unheld_roles, replace_waiting};
 
 use crate::{
-    Again, Ask, Entry, Event, Fact, Holding, Identity, IdentityKey, InitialOwner, Key, Kind, Limits, NeedSource,
-    Outcome, ProjectRole, Reply, Request, RequestKey, ResultRef, Role, Seed, Whom,
+    Again, Entry, Event, Fact, Holding, Identity, IdentityKey, InitialOwner, Key, Kind, Limits, NeedSource, Outcome,
+    PartyIntent, ProjectRole, Reply, Request, RequestKey, ResultRef, Role, Seed, Whom,
 };
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Env, Id, List, Map, Queue, Set, Slab, Time, Token, Wall};
@@ -114,9 +113,15 @@ impl Domain {
 
     /// The admitted ask retained for one root route, including an asynchronous lookup.
     #[must_use]
-    pub fn pending_ask(&self, request: Token) -> Option<&Ask> {
+    pub fn pending_intent(&self, request: Token) -> Option<&PartyIntent> {
         let flight = self.party_pending(Id::from_token(request))?;
-        Some(&flight.ask)
+        Some(&flight.intent)
+    }
+
+    /// The admitted operation of a single-operation party route.
+    #[must_use]
+    pub fn pending_operation(&self, request: Token) -> Option<&jig_domain_contract::ops::Op> {
+        self.pending_intent(request)?.single()
     }
 
     /// Create restoring state with capacities from validated `limits` and at most
@@ -295,10 +300,10 @@ impl Domain {
         let mut ordinal = 0_u32;
         for (key, answer) in &self.answers {
             if let Some(cause) = crate::capacity::permanent(&answer.outcome) {
-                let action = crate::capacity::action(&answer.ask, key.person);
+                let action = crate::capacity::action(&answer.intent, key.person);
                 let value = crate::CapacityRefusal {
                     key: *key,
-                    project: crate::capacity::project(&answer.ask),
+                    project: crate::capacity::project(&answer.intent),
                     action,
                     at: answer.at,
                     cause,
@@ -533,6 +538,24 @@ pub fn outputs_bound(limits: &Limits) -> u32 {
         .max(limits.requests)
 }
 
+fn admit_act(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    act: jig_domain_contract::ops::Act,
+    models: Box<[Box<[u8]>]>,
+    out: &mut Queue<Request>,
+) {
+    use jig_domain_contract::ops::{Act, Actor};
+    match act.by {
+        Actor::Party { sign_in, key, reply } => {
+            let Act { scope, ops, compound, by: _ } = act;
+            admit_party(domain, env, reply, (sign_in, key), PartyIntent { scope, ops, compound }, models, out);
+        }
+        Actor::Deployment { .. } => acts::admit(domain, env, act, out),
+        Actor::Run { .. } => unreachable!("run acts stay in the core"),
+    }
+}
+
 /// Apply one root-issued `event` with iteration clocks and immutable configured bounds in `env`
 /// to an uncapped `out` queue. Emits
 /// routing/persistence/replies, never IO; root completes each `Route` once and withholds replies
@@ -546,10 +569,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Deleting { project, step, grace } => deletion::keep(domain, project, step, grace, out),
         Event::CloseProject { project } => deletion::close(domain, project, out),
         Event::ForgetProject { project } => deletion::forget(domain, project, out),
-        Event::Act { reply_to, connector, key, act } => {
-            acts::admit(domain, env, acts::ActReply::Root(reply_to), crate::ActKey { connector, key }, *act, out);
-        }
-        Event::ConnectorAct { key, act } => acts::admit(domain, env, acts::ActReply::Connector(key), key, *act, out),
+        Event::Act { act, models } => admit_act(domain, env, *act, models, out),
         Event::MoveChat { task, project, from, to } => {
             inbox::move_chat(domain, &env.limits, task, project, from, to, out);
         }
@@ -618,9 +638,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 Ok(()) => replace_roles(domain, project, holdings, out),
                 Err(outcome) => out.push(Request::RolesRefused { project, outcome }),
             }
-        }
-        Event::Ask { reply_to, sign_in, key, ask, models } => {
-            admit_ask(domain, env, reply_to, (sign_in, key), ask, models, out);
         }
         Event::Decided { request, outcome } => decided(domain, env, Id::<Pending>::from_token(request), outcome, out),
     }

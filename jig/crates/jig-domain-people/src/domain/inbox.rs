@@ -6,10 +6,11 @@ pub(super) use moving::move_chat;
 
 use super::{Domain, Pending, Start, decided, role};
 use crate::{
-    Again, Ask, Counts, Entry, EntryKind, Key, Limits, NeedSource, Needs, Outcome, Proposer, ReplyRef, Request,
-    ResultRef, Role, Seen, Stored, Update, Whom,
+    Again, Counts, Entry, EntryKind, Key, Limits, NeedSource, Needs, Outcome, Proposer, ReplyRef, Request, ResultRef,
+    Role, Seen, Stored, Update, Whom,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Op;
 use skein_lib::{Env, Id, List, Map, Queue, Token, Wall};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -278,7 +279,7 @@ impl Domain {
     #[must_use]
     pub fn seen_context(&self, request: Token) -> Option<(u64, Seen)> {
         let flight = self.pending.get(Id::<Pending>::from_token(request))?.party()?;
-        if let Ask::MarkSeen { seen } = flight.ask { Some((flight.key.person, seen)) } else { None }
+        if let Some(Op::Seen { seen }) = flight.intent.single() { Some((flight.key.person, *seen)) } else { None }
     }
 
     /// Exact needs and updates counted up to `inbox_entries`, independently of visible cache room.

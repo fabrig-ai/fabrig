@@ -133,20 +133,33 @@ fn setup(policy: Policy, batch: u16) -> (World, engine::Assignment) {
     let mut kinds = copy.policy.ceiling.delegation.kinds.into_vec();
     kinds.push(authority::Executor::Job(1));
     copy.policy.ceiling.delegation.kinds = kinds.into_boxed_slice();
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        kinds: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [95; 16],
-        digest: [95; 32],
-        change: Box::new(s::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change {
             against: before,
             running: s::Running::Stays,
             items: Box::new([s::Item {
                 setting: s::Setting::ProjectPolicy { project: 1 },
                 edit: s::Edit::Set(s::Value::Policy(Box::new(copy.clone()))),
             }]),
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [95; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [95; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(

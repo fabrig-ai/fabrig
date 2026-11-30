@@ -5,6 +5,7 @@ use jig_core_world::client_peer::ClientPeer;
 use jig_core_world::fixtures;
 use jig_core_world::peers;
 use jig_core_world::world::{Setup, StoreChecks, World};
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, documents, reads, settings};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -27,7 +28,15 @@ fn the_document_bridge_starts_once_and_preserves_templates_policies_rules_and_mo
         configuration().0.core.defaults.templates.as_ref()
     );
     let policy = configuration().0.core.defaults.policies.get(&1).expect("settings story fixture").policy.clone();
-    let reply = ask(&mut world, signed, 1, people::Ask::MakeProject { name: Box::from("Made"), policy: 1 });
+    let reply = ask(
+        &mut world,
+        signed,
+        1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: Box::from("Made"), policy: 1, maker: None },
+        ),
+    );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::ProjectMade { .. })), "{reply:?}");
     let root::Record::Core(core::Record::People(people::Stored::Policy { value, .. })) =
         &world.store.rows[&root::Key::Core(core::Key::People(people::Key::Policy(2)))]
@@ -178,7 +187,11 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
 
     world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
     let mut chat = fixtures::chat(&world, 1, Box::from(b"keep my model".as_slice()));
-    let people::Ask::Create { batch, .. } = &mut chat else { panic!("agent batch") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        chat.ops.get_mut(0)
+    else {
+        panic!("agent batch")
+    };
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = 20;
     batch[0].authority.models = Some(people::Models::Named(1));
@@ -188,13 +201,23 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         main: people::ModelEffort { model: INDEX, effort: Some(1), speed: None },
         subagents: Box::new([]),
     });
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = chat;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(SEED)),
+                    sign_in: signed,
+                    key: [2; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([own.model.name.clone()]),
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [2; 16],
-        ask: chat,
-    })));
+    }));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("task creation reply")
     else {
@@ -383,7 +406,7 @@ fn an_owners_stock_hole_refusal_keeps_range_in_its_keyed_answer_across_restart()
         setting: settings::Setting::Template(9),
         edit: settings::Edit::Set(settings::Value::Template(Box::new(value))),
     };
-    let expected = people::Outcome::Refused(people::Refusal::NotWellFormed {
+    let expected = people::Outcome::refused(people::Refusal::NotWellFormed {
         at: 0,
         why: people::Malformed::Settings {
             setting: settings::Setting::Template(9),
@@ -464,7 +487,15 @@ fn a_changed_future_policy_is_copied_only_by_projects_made_after_it() {
         2,
     );
     assert!(matches!(
-        ask(&mut world, signed, 42, people::Ask::MakeProject { name: "After".into(), policy: 1 }),
+        ask(
+            &mut world,
+            signed,
+            42,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "After".into(), policy: 1, maker: None }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::ProjectMade { project: 2 })
     ));
     for (project, expected) in [(1, old.policy.period_spend), (2, next.policy.period_spend)] {
@@ -513,12 +544,22 @@ fn a_narrowed_run_rule_refuses_the_next_oversized_creation_and_keeps_the_old_pro
     );
     world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
     let mut request = fixtures::chat(&world, 1, Box::from(b"over the rule".as_slice()));
-    let people::Ask::Create { batch, .. } = &mut request else { panic!("chat create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        request.ops.get_mut(0)
+    else {
+        panic!("chat create")
+    };
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = 20;
     let answer = ask(&mut world, signed, 42, request);
     assert!(
-        matches!(answer, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority { .. }))),
+        matches!(
+            answer,
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Authority { .. })
+            }))
+        ),
         "{answer:?}"
     );
     assert_eq!(world.store.rows[&root::Key::Core(core::Key::People(people::Key::Policy(1)))], policy);
@@ -652,7 +693,7 @@ fn refused_changes_preserve_all_settings_rows_and_the_newest() {
         let before = settings_rows(&world);
         assert_eq!(
             change(&mut world, signed, u8::try_from(at + 41).expect("settings fixture"), against, items),
-            people::Reply::Outcome(people::Outcome::Refused(refusal))
+            people::Reply::Outcome(people::Outcome::refused(refusal))
         );
         assert_eq!(world.domain.settings().newest(), 1);
         let after = settings_rows(&world);
@@ -686,7 +727,15 @@ fn a_live_task_keeps_its_revision_when_the_newest_removes_its_charter() {
     assert!(world.domain.settings().charter(1).is_none());
     assert_eq!(fixtures::live_row(&world, first).settings.task, 1);
     assert_eq!(
-        ask(&mut world, signed, 42, people::Ask::MoveToNewest { revision: 1 }),
+        ask(
+            &mut world,
+            signed,
+            42,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 0, stayed: 1 })
     );
 }
@@ -726,8 +775,9 @@ fn a_member_cannot_change_settings_and_the_key_keeps_that_refusal() {
     assert!(matches!(
         answer,
         people::Reply::Refused(people::Refusal::Role { held: Some(people::Role::Member) })
-            | people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role {
-                held: Some(people::Role::Member)
+            | people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Member) })
             }))
     ));
     assert_eq!(world.domain.settings().newest(), 1);
@@ -751,12 +801,26 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     world.send(root::Event::Core(core::Event::Delivered { watcher }));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let item = template_edit(&world, 7);
-    world.send(root::Event::Core(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [41; 16],
-        digest: [41; 32],
-        change: Box::new(settings::Change { against: 1, items: Box::new([item]), running: settings::Running::Moves }),
+    world.send(root::Event::Core({
+        let change =
+            Box::new(settings::Change { against: 1, items: Box::new([item]), running: settings::Running::Moves });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(SEED)),
+                    sign_in: signed,
+                    key: [41; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [41; 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     }));
     assert!(world.client_peer.as_ref().expect("client").delivered.is_empty());
     world.release_commits();
@@ -804,7 +868,11 @@ fn live_tasks_with_llm_choices_the_newest_disallows_stay_and_are_all_counted() {
     let mut made = Vec::new();
     for key in [39, 40] {
         let mut chat = fixtures::chat(&world, 1, Box::from(b"model held".as_slice()));
-        let people::Ask::Create { batch, .. } = &mut chat else { panic!("agent batch") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            chat.ops.get_mut(0)
+        else {
+            panic!("agent batch")
+        };
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = 20;
         batch[0].llm = Some(people::LlmChoice {
@@ -828,7 +896,15 @@ fn live_tasks_with_llm_choices_the_newest_disallows_stay_and_are_all_counted() {
     };
     changed(&change(&mut world, signed, 41, 1, Box::new([item])), 2);
     assert_eq!(
-        ask(&mut world, signed, 42, people::Ask::MoveToNewest { revision: 1 }),
+        ask(
+            &mut world,
+            signed,
+            42,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 0, stayed: 2 })
     );
     for task in made {
@@ -872,7 +948,11 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
         },
     })));
     let mut chat = fixtures::chat(&world, 1, Box::from(b"forty across runs".as_slice()));
-    let people::Ask::Create { batch, .. } = &mut chat else { panic!("chat") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        chat.ops.get_mut(0)
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = 40;
     assert!(matches!(ask(&mut world, signed, 42, chat), people::Reply::Outcome(people::Outcome::Created { .. })));
@@ -882,7 +962,10 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
 }
 
 fn client_read(world: &mut World, signed: u64, read: reads::Read) -> reads::Answer {
-    world.send(root::Event::Core(core::Event::Read { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed, read }));
+    world.send(root::Event::Core(core::Event::Read {
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
+        read,
+    }));
     let (_, root::Delivery::Core(core::Held::Read { answer, .. })) =
         world.client_peer.as_mut().expect("settings story fixture").delivered.pop().expect("read terminal")
     else {
@@ -1073,23 +1156,39 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
     world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
     ready_host(&mut world);
     let chat = fixtures::chat(&world, 1, Box::from(b"hello".as_slice()));
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = chat;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(SEED)),
+                    sign_in: signed,
+                    key: [61; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [61; 16],
-        ask: chat,
-    })));
+    }));
     assert_eq!(watched_holders(&world), [0, 1]);
     world.send(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
     let task = world.assigned.as_ref().expect("live agent task").task;
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(SEED)),
+                sign_in: signed,
+                key: [62; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: Box::from(b"finished".as_slice()), grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [62; 16],
-        ask: people::Ask::Cancel { project: 1, task, reason: Box::from(b"finished".as_slice()), grace: None },
-    })));
+    }));
     world.park_for_message(0);
     assert_eq!(watched_holders(&world), [0, 1, 0]);
 }
@@ -1212,7 +1311,11 @@ fn a_revision_item_past_the_single_read_budget_answers_its_encoded_size() {
 
 fn held_goal(world: &mut World, signed: u64, request: u8) -> u64 {
     let mut goal = fixtures::chat(world, 1, b"Keep working on this goal".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut goal else { panic!("goal creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        goal.ops.get_mut(0)
+    else {
+        panic!("goal creation")
+    };
     batch[0].flags.conversation = false;
     batch[0].flags.listed = true;
     batch[0].budget = people::Budget::Named;
@@ -1296,8 +1399,19 @@ fn a_charter_changed_while_its_goal_runs_keeps_the_run_and_the_goal_on_their_ver
     assert_eq!(world.assigned.as_ref().expect("unchanged assignment").run.policy, old_policy);
     assert_eq!(world.cancellations.len(), 0);
     world.park_for_message(0);
-    let reply =
-        ask(&mut world, signed, 103, people::Ask::Say { project: 1, task: goal, words: b"Continue".as_slice().into() });
+    let reply = ask(
+        &mut world,
+        signed,
+        103,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
     let next = world.assigned.as_ref().expect("goal's next run");
     assert_eq!(next.task, goal);
@@ -1445,7 +1559,7 @@ fn held_revisions_past_their_limit_refuse_the_change_naming_the_oldest_and_its_t
     let item = instructions_edit(&world, b"One revision too many.");
     assert_eq!(
         change(&mut world, signed, 104, 2, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([first]),
             more: 0
@@ -1505,7 +1619,7 @@ fn held_versions_past_their_limit_refuse_the_change_without_writing_settings() {
     let item = instructions_edit(&world, b"One version too many.");
     assert_eq!(
         change(&mut world, signed, 104, 2, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([first]),
             more: 0
@@ -1522,31 +1636,82 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
     let signed = sign_in(&mut world);
     let before = settings_rows(&world);
     let moved = people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 1, moved: 0, stayed: 0 });
-    assert_eq!(ask(&mut world, signed, 51, people::Ask::MoveToNewest { revision: 1 }), moved);
-    assert_eq!(ask(&mut world, signed, 51, people::Ask::MoveToNewest { revision: 1 }), moved);
     assert_eq!(
-        ask(&mut world, signed, 52, people::Ask::MoveToNewest { revision: 7 }),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
+        ask(
+            &mut world,
+            signed,
+            51,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
+            )
+        ),
+        moved
+    );
+    assert_eq!(
+        ask(
+            &mut world,
+            signed,
+            51,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
+            )
+        ),
+        moved
+    );
+    assert_eq!(
+        ask(
+            &mut world,
+            signed,
+            52,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 7 }
+            )
+        ),
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
     world.send(root::Event::Core(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));
     assert_eq!(
-        ask(&mut world, signed, 53, people::Ask::MoveToNewest { revision: 1 }),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: Some(people::Role::Member) }))
+        ask(
+            &mut world,
+            signed,
+            53,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
+            )
+        ),
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: Some(people::Role::Member) }))
     );
     assert_eq!(settings_rows(&world), before);
     assert_eq!(world.domain.settings().newest(), 1);
 }
 
 fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
-    world.send(root::Event::Core(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [request; 16],
-        digest: [request; 32],
-        change: Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves }),
+    world.send(root::Event::Core({
+        let change = Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(SEED)),
+                    sign_in: signed,
+                    key: [request; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [request; 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     }));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")
@@ -1592,7 +1757,14 @@ fn a_change_moving_running_work_moves_the_waiting_goal_and_keeps_the_live_run() 
         &mut world,
         signed,
         105,
-        people::Ask::Say { project: 1, task: parked, words: b"Continue".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: parked,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
     let next = world.assigned.as_ref().expect("parked goal's next run");
@@ -1610,7 +1782,15 @@ fn move_to_newest_moves_a_held_revisions_tasks_and_releases_it() {
     change_instructions(&mut world, signed);
     let before = world.commits.len();
     assert_eq!(
-        ask(&mut world, signed, 103, people::Ask::MoveToNewest { revision: 1 }),
+        ask(
+            &mut world,
+            signed,
+            103,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 1, stayed: 0 })
     );
     assert_eq!(fixtures::live_row(&world, goal).settings, jig_domain_tasks::SettingsRevision { task: 2, run: None });
@@ -1626,8 +1806,19 @@ fn move_to_newest_moves_a_held_revisions_tasks_and_releases_it() {
     assert!(decision.iter().any(|write| matches!(write, root::Write::Save(root::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(row)))) if row.number == goal && row.settings.task == 2)));
     assert!(!world.store.rows.contains_key(&key(settings::Key::Held(1))));
     assert_eq!(revision(&world, 1, true).head.number, 1);
-    let reply =
-        ask(&mut world, signed, 104, people::Ask::Say { project: 1, task: goal, words: b"Continue".as_slice().into() });
+    let reply = ask(
+        &mut world,
+        signed,
+        104,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
     let next = world.assigned.as_ref().expect("goal's next run");
     assert_eq!(next.task, goal);
@@ -1687,8 +1878,19 @@ fn runs_after_held_restart(world: &mut World, goal: u64, newest_instructions: &[
     assert_eq!(document.held.iter().map(|row| (row.head.number, row.holders)).collect::<Vec<_>>(), [(1, 1), (2, 0)]);
     world.assigned = None;
     resume_host_after_restart(world);
-    let reply =
-        ask(world, signed, 103, people::Ask::Say { project: 1, task: goal, words: b"Continue".as_slice().into() });
+    let reply = ask(
+        world,
+        signed,
+        103,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
     let next = world.assigned.as_ref().expect("restored goal's next run");
     assert_eq!(next.task, goal);
@@ -1934,8 +2136,19 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
         2,
     );
     world.park_for_message(0);
-    let reply =
-        ask(&mut world, signed, 103, people::Ask::Say { project: 1, task: goal, words: b"Continue".as_slice().into() });
+    let reply = ask(
+        &mut world,
+        signed,
+        103,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
     let next = world.assigned.as_ref().expect("old goal's next run");
     assert_eq!(next.task, goal);
@@ -1998,7 +2211,7 @@ fn the_bound_reached_its_named_tasks_moved_and_the_change_then_made() {
     let before = settings_rows(&world);
     assert_eq!(
         change(&mut world, signed, 104, 2, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([oldest]),
             more: 0,
@@ -2006,7 +2219,15 @@ fn the_bound_reached_its_named_tasks_moved_and_the_change_then_made() {
     );
     assert_eq!(settings_rows(&world), before);
     assert_eq!(
-        ask(&mut world, signed, 105, people::Ask::MoveToNewest { revision: 1 }),
+        ask(
+            &mut world,
+            signed,
+            105,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 1, stayed: 0 })
     );
     assert_eq!(fixtures::live_row(&world, oldest).settings.task, 2);
@@ -2109,18 +2330,23 @@ fn a_delegation_to_a_removed_charter_is_refused_while_its_version_serves_its_tas
     let items = remove_second_charter(&world, item);
     changed(&change(&mut world, signed, 102, 1, items), 2);
     let mut create = fixtures::chat(&world, 1, b"Removed charter".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut create else { panic!("create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        create.ops.get_mut(0)
+    else {
+        panic!("create")
+    };
     batch[0].executor = people::TaskExecutor::Agent { charter: 2 };
     assert_eq!(
         ask(&mut world, signed, 103, create),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered))
     );
     let member = fixtures::member(&world, jig_domain_tasks::Executor::Agent { charter: 2 }, b"Removed charter");
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9001)),
-        key: core::CallKey { task: goal, attempt, completion: 1, position: 0 },
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: goal, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9001)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     assert!(world.domain.settings().charter(2).is_none());
     assert!(fixtures::live_row(&world, goal).delegates.is_empty());
     assert_eq!(fixtures::live_row(&world, goal).settings.run, Some(1));
@@ -2178,7 +2404,11 @@ fn a_conversation_moves_at_its_next_turn_and_one_whose_charter_is_removed_stays(
     let mut conversations = Vec::new();
     for charter in 1..=2 {
         let mut chat = fixtures::chat(&world, 1, b"First turn".as_slice().into());
-        let people::Ask::Create { batch, .. } = &mut chat else { panic!("chat") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            chat.ops.get_mut(0)
+        else {
+            panic!("chat")
+        };
         batch[0].executor = people::TaskExecutor::Agent { charter };
         batch[0].flags.ended_by = people::EndedBy::Requester;
         batch[0].budget = people::Budget::Named;
@@ -2208,7 +2438,14 @@ fn a_conversation_moves_at_its_next_turn_and_one_whose_charter_is_removed_stays(
             &mut world,
             signed,
             104 + u8::try_from(index).expect("index"),
-            people::Ask::Say { project: 1, task, words: b"Next turn".as_slice().into() },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: b"Next turn".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
         );
         assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
         let assignment = world.assigned.as_ref().expect("next turn");
@@ -2287,7 +2524,14 @@ fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
         &mut world,
         signed,
         104,
-        people::Ask::Say { project: 1, task: goal, words: b"Continue when a host is ready".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"Continue when a host is ready".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
     let document = settings_task_document(&mut world, signed, goal);
@@ -2308,12 +2552,14 @@ fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
         &mut world,
         signed,
         105,
-        people::Ask::Cancel {
-            project: 1,
-            task: goal,
-            reason: b"The goal is no longer needed".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: goal,
+                reason: b"The goal is no longer needed".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     assert_eq!(reply, people::Reply::Outcome(people::Outcome::Cancelled { task: goal }));
     assert!(!world.store.rows.contains_key(&key(settings::Key::Held(1))));
@@ -2342,11 +2588,18 @@ fn goal_description_review(world: &mut World, signed: u64, goal: u64) -> documen
         world,
         signed,
         103,
-        people::Ask::Propose {
-            project: 1,
-            action: people::Action::Amend { task: goal, revision, amendment: Box::new(amendment) },
-            reason: b"Review without replacing instructions".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"Review without replacing instructions".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend {
+                    task: goal,
+                    revision,
+                    amendment: Box::new(amendment),
+                },
+            },
+        ),
     );
     let proposal = proposed(&reply);
     proposal_document(world, signed, OWNER, proposal)
@@ -2394,7 +2647,15 @@ fn full_answers_keep_replay_and_seen_until_the_oldest_expires() {
     assert_saved_answer(&world, 1, &people::Outcome::SettingsChanged { revision: 2 });
     let seen = people::Seen::Results { through: 0 };
     assert_eq!(
-        ask_key(&mut world, signed, request_key(4), people::Ask::MarkSeen { seen }),
+        ask_key(
+            &mut world,
+            signed,
+            request_key(4),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::MarkedSeen { seen })
     );
     assert_eq!(world.domain.settings().newest(), 3);
@@ -2443,7 +2704,15 @@ fn a_checks_refusal_keeps_the_held_reserve_until_revision_advancement() {
     let Some(settings::Value::Charter(charter)) = held.value else { panic!("held charter value") };
     assert_eq!(charter.policy.reserve_time, Duration::from_secs(10));
     assert_eq!(
-        ask(&mut world, signed, 105, people::Ask::MoveToNewest { revision: 2 }),
+        ask(
+            &mut world,
+            signed,
+            105,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: 2 }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 3, moved: 1, stayed: 0 })
     );
     assert!(!world.store.rows.contains_key(&key(settings::Key::Charter { charter: 1, revision: 2 })));
@@ -2592,6 +2861,10 @@ fn a_model_setting_survives_a_restart_and_reads_back_whole() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn an_overlay_survives_starts_and_new_defaults_preserve_running_versions() {
     let (mut config, mut limits) = configuration();
     config.core.defaults.rules.maximum_run_spend = 20;
@@ -2670,7 +2943,19 @@ fn an_overlay_survives_starts_and_new_defaults_preserve_running_versions() {
     );
     world.assigned = None;
     resume_host_after_restart(&mut world);
-    ask(&mut world, signed, 103, people::Ask::Say { project: 1, task: goal, words: b"Continue".as_slice().into() });
+    ask(
+        &mut world,
+        signed,
+        103,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert_eq!(world.assigned.as_ref().unwrap().run.policy.instructions.as_ref(), words);
     assert_eq!(fixtures::live_row(&world, goal).settings.run, Some(2));
     fixtures::finish_chat(&mut world, 0, b"Done");
@@ -2730,7 +3015,7 @@ fn worker_defaults_revisions_withdrawal_return_and_release_route_as_settings() {
     );
     assert_eq!(
         refused,
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 1,
             why: people::Malformed::Settings { setting, fault: settings::Fault::Shape, detail: None }
         }))
@@ -2822,7 +3107,7 @@ fn worker_start_checks_a_digestless_default_and_refuses_its_removal() {
                     2,
                     Box::new([settings::Item { setting: settings::Setting::Worker(1), edit: settings::Edit::Removed }])
                 ),
-                people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+                people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
                     at: 0,
                     why: people::Malformed::Settings {
                         setting: settings::Setting::Worker(1),

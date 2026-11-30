@@ -218,7 +218,10 @@ fn retained_fixture() -> (Engine, Env<Limits>) {
 }
 
 fn read_input() -> In {
-    In::Core(Event::Read { reply: READ_REPLY, sign_in: 10, read: crate::reads::Read::Task { task: RETAINED } })
+    In::Core(Event::Read {
+        reader: crate::reads::Reader::Party { reply: READ_REPLY, sign_in: 10 },
+        read: crate::reads::Read::Task { task: RETAINED },
+    })
 }
 
 fn read_load(out: &mut Queue<Out>) -> Token {

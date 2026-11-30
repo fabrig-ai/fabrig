@@ -6,11 +6,12 @@ pub use jig_domain_contract::procedures::StepRefusal;
 pub use jig_domain_contract::resources::{HoldingsNeed, HoldingsRefusal};
 
 use crate::waits::Figures;
-use crate::{CallKey, CallPart, Delegate, ProcedureStep, RunCharter};
+use crate::{CallKey, CallPart, ProcedureStep, RunCharter};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_brief as brief;
+use jig_domain_contract::ops;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{SignOutResult, SourceName};
 use jig_domain_notes as notes;
@@ -374,30 +375,12 @@ pub enum Now {
         request: Token,
         problem: tasks::Problem,
     },
-    /// A bounded task read has no durable call record (domain/engine/executors-tools.md, 1).
-    TaskRead {
+    /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
+    Read {
         to: ReplyTo,
         key: CallKey,
-        answer: Box<Result<crate::reads::run_task::TaskRead, tasks::Refusal>>,
-    },
-    /// A settings document leaves without a durable call record (domain/engine/executors-tools.md, 1).
-    SettingsAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        answer: Box<crate::reads::SettingsAnswer>,
-    },
-    /// A run's read as its person answered: the party read's own answer, `None(Why::Unknown)`
-    /// for what is not admitted, `None(Why::Busy)` where the loads are full (domain/engine/executors-tools.md, 1).
-    PersonAnswer {
-        to: ReplyTo,
-        key: CallKey,
+        kind: crate::reads::RunReadKind,
         answer: Box<crate::reads::Answer>,
-    },
-    /// A run's proposal read answered (domain/engine/executors-tools.md, 1).
-    ProposalRead {
-        to: ReplyTo,
-        key: CallKey,
-        answer: Box<crate::reads::ProposalRead>,
     },
     /// An effect wait or capacity refusal changed no durable state.
     EffectAnswer {
@@ -563,6 +546,16 @@ pub struct CoreBriefBudgets {
     pub now: u32,
 }
 
+/// A value an act names by its digest, kept only while the core decides.
+#[derive(Hash, Debug)]
+pub enum Carrying {
+    Key(Carried),
+    Settings(Box<crate::settings::Change>),
+    Proposed(Box<crate::settings::Proposed>),
+    Model(crate::settings::catalogue::ModelAct),
+    Application { owner: Token, carried: Option<Carried> },
+}
+
 /// One event routed to a child of the core.
 #[derive(Hash, Debug)]
 pub enum Event {
@@ -579,41 +572,15 @@ pub enum Event {
         task: u64,
         waits: List<crate::Reported>,
     },
-    /// One model act at the newest revision (domain/engine/settings-catalogue.md, 1).
-    ChangeModel {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        act: crate::settings::catalogue::ModelAct,
-    },
-    /// Owner settings value held only while people admits its keyed digest.
-    ChangeSettings {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        change: Box<crate::settings::Change>,
-    },
-    /// A whole proposed set, held only while people admits its keyed digest.
-    ProposeSettings {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        change: Box<crate::settings::Proposed>,
-    },
     /// Commit a restored release before opening; `room` is the settings restore's write budget.
     SettingsCommit {
         room: u32,
     },
-    /// A connector's deployment act, without a party or sign-in (domain/people/acts.md, 3).
+    /// An act made outside a port (domain/operations.md, 1 and 6).
     Act {
-        reply_to: ReplyTo,
-        connector: u16,
-        key: [u8; 16],
-        act: Box<people::Act>,
-        carried: Option<Carried>,
+        act: Box<ops::Act>,
+        carrying: Option<Carrying>,
+        models: Box<[Box<[u8]>]>,
     },
     /// Refuse new decisions while the service drains (domain/engine/restart.md, 5).
     Stopping,
@@ -626,35 +593,13 @@ pub enum Event {
     },
     /// An unkeyed one-shot read on the supplied live sign-in.
     Read {
-        reply: ReplyTo,
-        sign_in: u64,
+        reader: crate::reads::Reader,
         read: crate::reads::Read,
-    },
-    /// Admit an application request by metadata; its owner retains the value.
-    /// A value the request carried is named by its number and digest only.
-    Application {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        scope: jig_domain_people::ApplicationScope,
-        connector: u16,
-        digest: [u8; 32],
-        owner: Token,
-        carried: Option<Carried>,
-    },
-    /// An LLM key ask whose value is already in the secrets' store. People keeps
-    /// only the ask's digest; the accounts child receives the carried number.
-    Key {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        ask: Box<people::Ask>,
-        carried: Carried,
     },
     /// A connector asks the core within the admitted party decision.
     ApplicationPart {
         request: Token,
-        ask: Box<people::Ask>,
+        ops: Box<people::PartyIntent>,
     },
     /// A connector's final projection write has settled, or its project has no home there.
     ProjectionSettled {
@@ -786,18 +731,6 @@ pub enum Event {
         key: CallKey,
         part: CallPart,
     },
-    /// One generic named-call action translated from the root's host vocabulary.
-    NamedAction {
-        to: ReplyTo,
-        key: CallKey,
-        action: NamedAction,
-    },
-    /// A run's delegated batch after the connector has translated its tools.
-    Delegate {
-        to: ReplyTo,
-        key: CallKey,
-        batch: Box<[Delegate]>,
-    },
     /// A numbered connector's procedure choice in the core's vocabulary.
     ProcedureStep {
         task: u64,
@@ -822,128 +755,6 @@ pub enum Event {
         read: Token,
     },
 }
-/// Connector-free work a named host call asks the core to route.
-#[derive(Hash, Debug)]
-pub enum NamedAction {
-    /// Read related task specifications or proven descendant reports without deciding a call.
-    ReadTask {
-        field: crate::reads::TaskTextField,
-        task: u64,
-        from: u64,
-        /// The most words this answer holds, named by its application (domain/engine/executors-tools.md, 1).
-        room: u32,
-    },
-    /// A settings read decides nothing and keeps no call record (domain/engine/executors-tools.md, 1).
-    Settings(crate::reads::SettingsRead),
-    /// A run reads as its task's requester, a person, of its task's project alone
-    /// (domain/engine/executors-tools.md, 1, *A run's read as its person*). Decides nothing, keeps no call record.
-    PersonRead(Box<crate::reads::Read>),
-    /// A run's read of one proposal of settings, by the `settings` family (domain/engine/executors-tools.md, 1).
-    ReadProposal {
-        proposer: jig_domain_people::Proposer,
-        number: u64,
-    },
-    /// A run proposes settings against the revision it read (domain/engine/settings-proposals.md, 1).
-    ProposeSettings {
-        against: u32,
-        items: Box<[crate::settings::Item]>,
-        reason: Box<[u8]>,
-    },
-    Message {
-        target: u64,
-        kind: tasks::MessageKind,
-        words: Box<[u8]>,
-    },
-    /// Record directing words of this run's own task (domain/tasks/messages.md, 2).
-    MarkRead {
-        messages: Box<[u64]>,
-    },
-    Introduce {
-        left: u64,
-        right: u64,
-    },
-    Subscribe {
-        kind: tasks::SubscriptionKind,
-    },
-    Unsubscribe {
-        subscription: u64,
-    },
-    Control {
-        cancel: tasks::Cancel,
-    },
-    /// Release a delegate naming the hold the caller saw.
-    Release {
-        target: u64,
-        revision: u64,
-        again: Option<bool>,
-    },
-    /// Release a held procedure below the run for fresh measurement.
-    Measure {
-        target: u64,
-        revision: u64,
-    },
-    Amend {
-        target: u64,
-        revision: u64,
-        amendment: tasks::Amendment,
-        /// Resolve omitted host specification parameters from the current task before admission.
-        keep_parameters: bool,
-    },
-    DecideEscalation {
-        task: u64,
-        revision: u64,
-        choice: EscalationChoice,
-    },
-    WithdrawProposal {
-        proposal: u64,
-    },
-    DecideProposal {
-        proposer: u64,
-        proposal: u64,
-        choice: ProposalChoice,
-    },
-    Propose {
-        action: tasks::ProposalAction,
-        reason: Box<[u8]>,
-        as_holder: bool,
-    },
-    ProposeBatch {
-        batch: Box<[Delegate]>,
-        reason: Box<[u8]>,
-        as_holder: bool,
-    },
-    /// Propose one tracked goal, requested and funded by its accepting holder.
-    ProposeGoal {
-        goal: Box<Delegate>,
-        priority: u32,
-        reason: Box<[u8]>,
-    },
-    /// Save one scoped note under a revision seen by the run.
-    Note {
-        entry: notes::New,
-        recalled: Option<u32>,
-        records: Box<[u64]>,
-    },
-    /// Replace a range of a note's body lines under a revision seen by the run.
-    NoteLines {
-        entry: notes::New,
-        recalled: u32,
-        range: notes::LineRange,
-        records: Box<[u64]>,
-    },
-    /// Drop one scoped note at a revision seen by the run (domain/engine/briefs.md, 2.1).
-    NoteDelete {
-        scope: notes::Scope,
-        name: u64,
-        recalled: u32,
-    },
-    /// Recall one page of notes by name or description search.
-    Recall {
-        by: notes::Recall,
-        page: u32,
-    },
-}
-
 /// One engine-tool family and any condition the authority check needs.
 #[derive(Debug)]
 pub enum ToolKind {
@@ -974,22 +785,6 @@ pub enum ToolKind {
     },
     Read,
 }
-/// A task holder's choice on one pending proposal.
-#[derive(Hash, Debug)]
-pub enum ProposalChoice {
-    Accept,
-    Reject { reason: Box<[u8]> },
-    Pass,
-}
-
-/// A task holder's choice on one waiting escalation.
-#[derive(Hash, Debug)]
-pub enum EscalationChoice {
-    Release,
-    Reject { reason: Box<[u8]> },
-    Pass,
-}
-
 /// One due child timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {
@@ -1014,6 +809,17 @@ pub enum Timer {
 }
 
 impl Event {
+    /// Make one run operation in the project of its task.
+    #[must_use]
+    pub fn run_act(call: CallKey, reply: ReplyTo, project: u32, op: ops::Op, carrying: Option<Carrying>) -> Self {
+        let act = ops::Act::one(
+            ops::Actor::Run { call, reply },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            op,
+        );
+        Self::Act { act: Box::new(act), carrying, models: Box::new([]) }
+    }
+
     /// Whether this event brings new work, which waits at a root's
     /// watermark (programming-model.md, 7.1). Other events finish or
     /// advance admitted work and are taken at any backlog.
@@ -1026,22 +832,24 @@ impl Event {
             Self::Account(event) => account_new_work(event),
             Self::View(event) => view_new_work(event),
             Self::Notes(event) => notes_new_work(event),
-            Self::ChangeModel { .. }
-            | Self::ChangeSettings { .. }
-            | Self::ProposeSettings { .. }
-            | Self::Act { .. }
-            | Self::Read { .. }
+            Self::Read { .. }
             | Self::PublicRead { .. }
-            | Self::Application { .. }
-            | Self::Key { .. }
             | Self::EffectStart { .. }
             | Self::SubscribeTopic { .. }
             | Self::SignIn { .. }
             | Self::Watch { .. }
             | Self::WatchRun { .. }
             | Self::StartRecurring { .. }
-            | Self::Period { .. }
-            | Self::NamedAction { .. } => true,
+            | Self::Period { .. } => true,
+            Self::Act { act, .. } => {
+                // Delegation can continue a batch whose input words were loaded by a connector.
+                if let ops::Actor::Run { .. } = act.by
+                    && let [ops::Op::Create { batch: ops::Batch::Tasks(_) }] = act.ops.as_slice()
+                {
+                    return false;
+                }
+                true
+            }
             Self::MoveRecipes { .. }
             | Self::ProjectCharters(_)
             | Self::SettingsCommit { .. }
@@ -1063,7 +871,6 @@ impl Event {
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
             | Self::NamedAnswer { .. }
-            | Self::Delegate { .. }
             | Self::ProcedureStep { .. } => false,
         }
     }
@@ -1222,13 +1029,11 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
 fn people_new_work(event: &people::Event) -> bool {
     match event {
         people::Event::Act { .. }
-        | people::Event::ConnectorAct { .. }
         | people::Event::Seed { .. }
         | people::Event::SignedIn { .. }
         | people::Event::Whose { .. }
         | people::Event::SignOut { .. }
-        | people::Event::Roles { .. }
-        | people::Event::Ask { .. } => true,
+        | people::Event::Roles { .. } => true,
         people::Event::Deleting { .. }
         | people::Event::CloseProject { .. }
         | people::Event::ForgetProject { .. }
@@ -1418,13 +1223,15 @@ mod admission_tests {
             (Event::Unwatch { watcher: Token::new(1) }, false),
             (Event::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
             (
-                Event::People(people::Event::Ask {
-                    reply_to,
-                    sign_in: 1,
-                    key: [1; 16],
+                Event::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [1; 16] },
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+                    )),
+                    carrying: None,
                     models: Box::new([]),
-                    ask: people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } },
-                }),
+                },
                 true,
             ),
             (Event::Period { project: 1, period: 1, budget: 0, next: None }, true),

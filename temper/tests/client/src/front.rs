@@ -591,8 +591,8 @@ impl Joint {
             .values()
             .filter(|record| {
                 matches!(record,
-                    engine::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Answer { ask, .. }))
-                    if matches!(ask.as_ref(), jig_domain_people::Ask::Application { .. })
+                    engine::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Answer { intent, .. }))
+                    if matches!(intent.single(), Some(jig_domain_contract::ops::Op::Application { .. }))
                 )
             })
             .count()

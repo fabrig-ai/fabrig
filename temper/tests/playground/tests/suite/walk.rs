@@ -5,7 +5,11 @@ use skein_fake_person::Person;
 use skein_lib::{Duration, Wall};
 use skein_ui_web::log;
 use temper_client_walk_world::web::{Page, Walked};
-use temper_playground::{documents, programs, stories::A, story};
+use temper_playground::{
+    documents, programs,
+    stories::{A, A_RECORDING},
+    story,
+};
 use temper_playground_world::stories;
 
 const SEED: u64 = 7;
@@ -13,7 +17,7 @@ const BOUND: Duration = Duration::from_secs(120);
 const REPOSITORY: &[u8] = b"playground/widget";
 
 fn kept_log() -> std::path::PathBuf {
-    skein_scratch::paths::package().join("tests/fixtures/story-a.log")
+    skein_scratch::paths::tree().join("crates/temper-playground/stories/a/story-a.log")
 }
 
 fn doubled_byte_bounds(mut deployment: documents::Configuration) -> documents::Configuration {
@@ -91,7 +95,6 @@ fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
     assert_eq!(read.build, None, "the native build is -");
     assert!(matches!(read.end, log::End::At { .. }), "the whole walk fits the log bound");
     if temper_test_env::rewrite() {
-        std::fs::create_dir_all(kept_log().parent().expect("fixtures directory")).expect("create fixtures directory");
         std::fs::write(kept_log(), &bytes).expect("write story A's kept log");
     }
 }
@@ -99,8 +102,7 @@ fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
 #[test]
 #[ignore = "story A's kept log is recorded by hand, not per landing (2026-11-12): record it, then run this"]
 fn story_a_kept_log_replays_natively() {
-    let bytes = std::fs::read(kept_log()).expect("story A's kept log");
-    let read = log::read(&bytes).expect("the kept session log");
+    let read = log::read(A_RECORDING).expect("the kept session log");
     for (row, deployment) in [("kept", A.configuration()), ("doubled", doubled_byte_bounds(A.configuration()))] {
         let mut start = A.start(read.seed, read.start);
         start.deployment = deployment;

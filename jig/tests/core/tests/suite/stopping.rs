@@ -125,7 +125,18 @@ fn drained_is_released_once_after_the_last_commit_is_durable() {
     let task = world.task();
     let commits = world.store.applied;
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    request(&mut world, 57, people::Ask::Say { project: 1, task, words: b"before the stop".as_slice().into() });
+    request(
+        &mut world,
+        57,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"before the stop".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     world.stop();
     assert!(!world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Core(core::Held::Drained))));
     let number = world.store.release_held().expect("the pending commit");
@@ -226,7 +237,14 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     member.llm = None;
     member.authority.delegation =
         people::Delegation { kinds: Box::new([people::Executor::Job(7)]), tasks: 1, depth: 1 };
-    request(&mut world, 60, people::Ask::Create { project: 1, batch: Box::new([member]) });
+    request(
+        &mut world,
+        60,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     let procedure = world.procedure_inputs.last().expect("independent procedure").3.task;
     assert_ne!(procedure, previous);
     let first = (world.task(), world.attempt());

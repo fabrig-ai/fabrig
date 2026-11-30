@@ -239,7 +239,7 @@ impl Remade {
     reason = "one story follows a remade landing through predecessor news, stop, release, restart and push"
 )]
 fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
-    let (mut world, goal, branch) = running_goal();
+    let (mut world, goal, branch) = super::goal_landing::running_project_goal();
     let head = land_into_goal(&mut world, &goal, &branch, 94, b"plan");
     status(&mut world, head, raw::Check::Pending);
     quiet(&mut world);
@@ -299,12 +299,26 @@ fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
     read_pull(&mut world, p, 0);
     remade.unheld(&world);
 
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Stop { task: second, reason: Box::from(b"Parking the task".as_slice()) },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(970)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [97; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(970)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [97; 16],
-        ask: people::Ask::Stop { project: 1, task: second, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     quiet(&mut world);
     assert!(matches!(live_task(&world, second).phase, tasks::Phase::Held { .. }));
@@ -318,12 +332,26 @@ fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
     let answer = world.scripted_call(&goal, 98, engine::Tool::Release { target: second, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::HoldOwner { task, .. } if task == second), "{answer:?}");
     remade.facts(&world);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: second, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(990)),
+                    sign_in: world.signed_in.expect("stopping party signed in"),
+                    key: [99; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(990)),
-        sign_in: world.signed_in.expect("stopping party signed in"),
-        key: [99; 16],
-        ask: people::Ask::Release { project: 1, task: second, revision, again: None },
+        kinds: Box::new([]),
     }));
     quiet(&mut world);
     assert!(ended(&world, second).is_none(), "B remains live after release");

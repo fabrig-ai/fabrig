@@ -3,6 +3,7 @@ use crate::{
     fixtures,
     world::{Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -73,15 +74,16 @@ pub fn child(world: &mut World, requester: (u64, u64)) -> (u64, u64) {
 
 #[must_use]
 pub fn question_from(world: &mut World, child: (u64, u64), requester: u64) -> tasks::Word {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9200)),
-        key: core::CallKey { task: child.0, attempt: child.1, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: requester,
+    world.send(world.run_act(
+        core::CallKey { task: child.0, attempt: child.1, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9200)),
+        ops::Op::Message {
+            task: requester,
             kind: tasks::MessageKind::Question,
             words: b"Which next?".as_slice().into(),
         },
-    }));
+        None,
+    ));
     fixtures::live_row(world, requester)
         .inbox
         .iter()
@@ -137,7 +139,14 @@ pub fn escalation(world: &mut World, requester: (u64, u64)) -> u64 {
 /// Release the same held child and let its next attempt exceed its bound again.
 pub fn rehold(world: &mut World, child: u64) {
     let revision = fixtures::live_row(world, child).revisions.hold;
-    fixtures::ask(world, 86, jig_domain_people::Ask::Release { project: 1, task: child, revision, again: None });
+    fixtures::ask(
+        world,
+        86,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: child, revision, again: None },
+        ),
+    );
     let attempt = fixtures::live_row(world, child).attempt;
     world.send(root::Event::Answer {
         channel: Token::new(7),

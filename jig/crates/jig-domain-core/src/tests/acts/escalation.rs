@@ -25,12 +25,14 @@ fn a_rejected_escalation_still_held_offers_not_waiting() {
         &limits,
         tasks::Event::RoutedEscalation { task: 1, revision, holder: tasks::EscalationHolder::Person(1), entry: 1 },
     );
-    let decision = people::Ask::DecideEscalation {
-        project: 1,
-        task: 1,
-        revision,
-        decision: people::EscalationDecision::Reject { reason: b"leave held".as_slice().into() },
-    };
+    let decision = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::DecideEscalation {
+            task: 1,
+            revision,
+            decision: people::EscalationDecision::Reject { reason: b"leave held".as_slice().into() },
+        },
+    );
     let people::Outcome::EscalationDecided { .. } = ask_now(&mut core, &limits, 2, decision) else {
         unreachable!("the setup decides the escalation");
     };

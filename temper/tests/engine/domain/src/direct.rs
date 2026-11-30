@@ -66,6 +66,7 @@ pub struct Driver {
     /// Outputs collected, including deliveries that need no reply or commit.
     pub(crate) collected: u64,
     checks: crate::checks::Checks,
+    inspection: skein_world::inspect::Inspection,
     iteration: u64,
 }
 
@@ -201,6 +202,7 @@ impl Driver {
             period_sent: false,
             collected: 0,
             checks: crate::checks::Checks::new(config_seed),
+            inspection: skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS),
             iteration: 0,
         }
     }
@@ -542,7 +544,9 @@ impl Driver {
 
     pub(crate) fn check_quiet(&mut self) {
         self.checks.observe_wall(self.store.record_wall);
-        self.checks.quiet(&self.root, self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
+        self.checks
+            .quiet_reusing(&self.root, self.env.now, self.iteration, &mut self.inspection, &[])
+            .unwrap_or_else(|finding| panic!("{finding}"));
     }
 
     /// The restart oracle's immediate-work fence. Quiescent also waits for
@@ -747,14 +751,29 @@ impl Driver {
         driver.sign_in();
         driver.settle();
         let mut ask = driver.chat_ask(1, crate::walking_referee::QUESTION);
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("chat creation")
+        };
         batch[0].flags.ended_by = ended_by;
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(1001)),
+                        sign_in: driver.session(),
+                        key: [31; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1001)),
-            sign_in: driver.session(),
-            key: [31; 16],
-            ask,
+            kinds: Box::new([]),
         }));
         driver.settle();
         let assignment = driver.last_assignment();
@@ -762,7 +781,7 @@ impl Driver {
     }
 
     #[must_use]
-    pub fn chat_ask(&self, project: u32, words: &[u8]) -> people::Ask {
+    pub fn chat_ask(&self, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
         crate::walking::configured_chat(
             &self.creating,
             &self.store.rows,
@@ -862,12 +881,23 @@ impl Driver {
 /// The owner's words `[key]` to `task`.
 #[must_use]
 pub fn say_ask(sign_in: u64, task: u64, key: u8) -> engine::Event {
-    engine::Event::Party(engine::PartyInput::Ask {
+    engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(2000 + u64::from(key))),
+                sign_in,
+                key: [key; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: Box::from([key]),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2000 + u64::from(key))),
-        sign_in,
-        key: [key; 16],
-        ask: people::Ask::Say { project: 1, task, words: Box::from([key]) },
+        kinds: Box::new([]),
     })
 }
 

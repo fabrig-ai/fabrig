@@ -1,6 +1,7 @@
 //! Funding acceptance for the open provider failures (domain/testing-fakes.md, 1.3).
 use jig_core_world::fixtures::{PARTY, PROJECT, ask, ask_as, live_row, second_party};
 use jig_core_world::world::{Setup, World};
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -45,20 +46,48 @@ fn a_start_without_a_budget_leaves_room() {
     let mut world = World::new(Setup {
         seed: SEED,
         configuration: Some(config),
-        initial: Some(people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+        )),
         require_assignment: false,
         ..Setup::default()
     });
-    ask(&mut world, 40, people::Ask::SetPool { project: PROJECT, person: PARTY, budget: ROOM });
+    ask(
+        &mut world,
+        40,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetPool { person: PARTY, budget: ROOM },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::PoolSet { project: PROJECT, person: PARTY }))
     );
     let pool = tasks::Funder::Pool { project: PROJECT, person: PARTY, period: PERIOD };
     assert_eq!(ledger(&world, pool).numbers.budget - ledger(&world, pool).numbers.reserved, ROOM);
-    ask(&mut world, 41, people::Ask::Create { project: PROJECT, batch: Box::new([as_allowed()]) });
+    ask(
+        &mut world,
+        41,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([as_allowed()])),
+            },
+        ),
+    );
     let first = created(&world);
-    ask(&mut world, 42, people::Ask::Create { project: PROJECT, batch: Box::new([as_allowed()]) });
+    ask(
+        &mut world,
+        42,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([as_allowed()])),
+            },
+        ),
+    );
     assert!(
         live_row(&world, first).numbers.budget < ROOM,
         "P93: the first start must take less than {ROOM}; got {}, second answer: {:?}",
@@ -116,7 +145,14 @@ fn a_full_period_is_named_as_funding() {
         Some(people::Reply::SignedIn { person, .. }) => *person,
         answer => panic!("second party: {answer:?}"),
     };
-    ask(&mut world, 40, people::Ask::SetPool { project: PROJECT, person: second, budget: 500 });
+    ask(
+        &mut world,
+        40,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetPool { person: second, budget: 500 },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::PoolSet { project: PROJECT, person: second }))
@@ -132,9 +168,18 @@ fn a_full_period_is_named_as_funding() {
         &mut world,
         newcomer,
         41,
-        people::Ask::Create { project: PROJECT, batch: Box::new([people_member(b"fund me", 10)]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([people_member(b"fund me", 10)])),
+            },
+        ),
     );
-    let Some(people::Reply::Outcome(people::Outcome::Refused(refusal))) = world.people_answers.last() else {
+    let Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+        at: None,
+        why: people::Why::Refusal(refusal),
+    }))) = world.people_answers.last()
+    else {
         panic!("full period refuses new funding: {:?}", world.people_answers.last());
     };
     assert_eq!(told_its_funding(refusal), Ok(()));
@@ -155,7 +200,10 @@ fn a_small_delegating_task_funds_its_delegates() {
     let mut world = World::new(Setup {
         seed: SEED,
         configuration: Some(config),
-        initial: Some(people::Ask::Create { project: PROJECT, batch: Box::new([parent]) }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([parent])) },
+        )),
         ..Setup::default()
     });
     let assignment = world.assigned.as_ref().expect("the small parent run starts");
@@ -166,11 +214,12 @@ fn a_small_delegating_task_funds_its_delegates() {
     child.authority.tools = tasks::Tools(0);
     child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     child.budget = people::Budget::AsAllowed { cap: None };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9001)),
+    world.send(world.run_act(
         key,
-        batch: Box::new([child]),
-    }));
+        ReplyTo::new(Token::new(9001)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     assert!(
         matches!(world.answers.last(), Some((_, _, core::CallPart::Delegated(_)))),
         "P82's residual: a 2M task must fund its delegate while its run lives; got {:?}",

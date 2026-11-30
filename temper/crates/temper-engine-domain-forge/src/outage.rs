@@ -149,14 +149,18 @@ pub(super) fn gap(since: Wall, start: Wall, end: Wall) -> Duration {
 /// A procedure's wait behind the forge's current outage (temper/docs/design/domain/forge/waits.md, 2).
 pub(crate) fn behind(d: &Domain, forge: u16, step: u32, own: Wall) -> Option<Reported> {
     let (_, start) = since(d, forge)?;
+    Some(behind_since(forge, step, start.max(own)))
+}
+
+pub(crate) fn behind_since(forge: u16, step: u32, since: Wall) -> Reported {
     let mut things = List::with_capacity(1);
     things.push(Thing { what: THING_FORGE, number: u64::from(forge), owner: None }).expect("one forge");
-    Some(Reported {
+    Reported {
         kind: WaitKind::Step,
         object: WaitObject::Procedure { step, things },
-        since: start.max(own),
+        since,
         bound: ReportedBound::None(Unbounded::Outage),
-    })
+    }
 }
 
 fn start(d: &mut Domain, env: &Env<Limits>, forge: u16, cause: Cause) {
@@ -634,7 +638,9 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
                     read_line::join(d, waiter, env.now, out);
                 }
                 Waiter::Landing(owner) => crate::landing::wait_in_line(d, owner, env.now, out),
-                Waiter::Making(_) | Waiter::Brief(_) | Waiter::Document(_) => unreachable!("outage-owned readers"),
+                Waiter::Making(_) | Waiter::Brief(_) | Waiter::Document(_) | Waiter::Closer(_) => {
+                    unreachable!("outage-owned readers");
+                }
             }
             d.read_line.wake();
         } else {

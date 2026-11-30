@@ -81,7 +81,8 @@ impl Domain {
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_landing_due(&self, task: u64) -> Option<Wall> {
-        self.landing.due.get(&task).copied()
+        let poll = *self.landing.due.get(&task)?;
+        Some(self.landing_wake_at(task, poll))
     }
 
     /// Whether the landing has a step gathering facts or waiting to resume after catch-up

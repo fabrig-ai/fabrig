@@ -28,15 +28,21 @@ fn world() -> World {
         require_assignment: false,
         ..Setup::default()
     });
-    world.send(root::Event::Core(core::Event::Key {
-        reply_to: ReplyTo::new(Token::new(901)),
-        sign_in: world.sign_in.expect("signed in person"),
-        key: [91; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider: 1, join: None, digest: [7; 32] },
-        }),
-        carried: core::Carried { number: 1_u64 << 63, digest: [7; 32] },
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(901)),
+                sign_in: world.sign_in.expect("signed in person"),
+                key: [91; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider: 1, join: None, digest: [7; 32] },
+            },
+        )),
+        carrying: Some(core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [7; 32] })),
+        models: Box::new([]),
     }));
     world
 }

@@ -54,7 +54,7 @@ fn written_workers_outlast_an_engine_restart_below_the_fleet_grace() {
 #[test]
 fn the_box_has_room_for_reference_creating_executors() {
     let written = parse(&temper_config_shell::init_document(false));
-    let reference = parse(include_bytes!("../../../../docs/examples/reference/settings.json"));
+    let reference = parse(temper_docs::reference::SETTINGS.as_bytes());
     let mut charters = vec![1, 2, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16];
     for item in reference["items"].as_array().unwrap() {
         if item["setting"]["kind"] == "charter" {

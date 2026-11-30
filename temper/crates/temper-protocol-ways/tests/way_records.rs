@@ -8,8 +8,9 @@
 
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
 use temper_protocol_ways::{
-    Approval, CharterScope, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, WayChange, WayGate,
-    WayLlm, WayModel, WayRule, read_change, read_classes, read_llm, write_change, write_classes, write_llm,
+    Approval, CharterScope, Combine, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, Share,
+    WayChange, WayGate, WayLlm, WayModel, WayRule, read_change, read_classes, read_llm, write_change, write_classes,
+    write_llm,
 };
 
 // A work text from before the gate and rule members, including a path-only gate and an escaped pattern.
@@ -53,6 +54,8 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         handed: false,
         producer: Some(GateCharter { name: b"fast-build".as_slice().into(), scope: CharterScope::Composed }),
         producer_llm: None,
+        priority: None,
+        share: None,
         questions: Questions::None,
         landing: ResolvedLanding {
             ci: true,
@@ -118,12 +121,51 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         producer: None,
         handed: false,
         producer_llm: None,
+        priority: None,
+        share: None,
         questions: Questions::Up,
         gates: Box::new([]),
         rules: Box::new([]),
         landing: ResolvedLanding { ci: false, up_to_date: false, approvals: Box::new([]) },
     };
     assert_eq!(read_change(&write_change(&branch)).unwrap(), branch);
+}
+
+#[test]
+fn change_record_retains_priority_and_share_members_only_where_set() {
+    let mut value = read_change(EXAMPLE).unwrap();
+    assert_eq!((&value.priority, &value.share), (&None, &None));
+    let omitted = write_change(&value);
+    let omitted = core::str::from_utf8(&omitted).unwrap();
+    assert!(!omitted.contains("priority ="));
+    assert!(!omitted.contains("[share]"));
+
+    value.priority = Some(0);
+    value.share = Some(Share {
+        alone: false,
+        with: Some(Box::new([b"second".as_slice().into(), b"first".as_slice().into()])),
+        at_most: Some(u16::MAX),
+        combine: Some(Combine::Squash),
+    });
+    let written = write_change(&value);
+    let text = core::str::from_utf8(&written).unwrap();
+    assert!(text.starts_with("into = \"parent\"\nquestions = \"none\"\npriority = 0\n"));
+    assert!(text.ends_with("\n[share]\nwith = [\"second\", \"first\"]\nat_most = 65535\ncombine = \"squash\"\n"));
+    assert_eq!(read_change(&written).unwrap(), value);
+
+    value.priority = None;
+    value.producer = None;
+    value.share = Some(Share { alone: true, with: None, at_most: None, combine: Some(Combine::Merge) });
+    let written = write_change(&value);
+    let text = core::str::from_utf8(&written).unwrap();
+    assert!(!text.contains("priority ="));
+    assert!(text.ends_with("\n[share]\nalone = true\ncombine = \"merge\"\n"));
+    assert_eq!(read_change(&written).unwrap(), value);
+
+    value.share = Some(Share { alone: false, with: None, at_most: None, combine: None });
+    let written = write_change(&value);
+    assert!(written.ends_with(b"\n[share]\n"));
+    assert_eq!(read_change(&written).unwrap(), value);
 }
 
 fn gate_and_rule_members(text: &[u8]) -> Vec<&str> {
@@ -432,7 +474,19 @@ mod fuzzy {
                     .collect(),
             })
             .collect();
-        WayChange { into, producer, producer_llm, handed, questions, landing, gates, rules }
+        let priority = (producer.is_some() && rng.chance(500)).then(|| u32::try_from(rng.below(1_u64 << 32)).unwrap());
+        let share = rng.chance(500).then(|| share(rng));
+        WayChange { into, producer, producer_llm, handed, questions, landing, gates, rules, priority, share }
+    }
+
+    fn share(rng: &mut Rng) -> Share {
+        let alone = rng.chance(500);
+        let with = (!alone && rng.chance(500))
+            .then(|| (0..=rng.below(16)).map(|i| format!("way-{i:028}").into_bytes().into()).collect());
+        let at_most = (!alone && rng.chance(500))
+            .then(|| u16::try_from(rng.below(u64::from(u16::MAX)).saturating_add(1)).unwrap());
+        let combine = pick(rng, &[None, Some(Combine::Merge), Some(Combine::Squash)]);
+        Share { alone, with, at_most, combine }
     }
 
     #[test]
@@ -496,6 +550,13 @@ mod fuzzy {
             8
         ]
         .into_boxed_slice();
+        value.priority = Some(u32::MAX);
+        value.share = Some(Share {
+            alone: false,
+            with: Some((0..16_u32).map(|i| format!("way-{i:028}").into_bytes().into()).collect()),
+            at_most: Some(u16::MAX),
+            combine: Some(Combine::Squash),
+        });
         let text = write_change(&value);
         assert!(text.len() > 160_000, "escaped patterns and role choices can exceed the old record bound");
         assert_eq!(read_change(&text).expect("largest resolved text fits the read bounds"), value);

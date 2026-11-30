@@ -8,6 +8,18 @@ use super::*;
 const STEPS: u32 = 1000; // The forge world's bound for a full landing and hold release.
 const LANDING_CALL: u64 = 95;
 
+/// A goal made from a base with a project-owned plan uses the held-branch landing.
+pub(super) fn project_plan(world: &mut World) {
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b".goal/project.md", b"shared plan", 1)
+        .expect("main holds a project plan before the goal branches");
+}
+
+pub(super) fn running_project_goal() -> (World, engine::Assignment, Box<[u8]>) {
+    let mut world = super::goal_branch::adopted_world();
+    project_plan(&mut world);
+    super::goal_branch::running_goal_in(world)
+}
+
 pub(super) fn mine(world: &mut World, run: &engine::Assignment, call: u64, input: &[u8]) -> Option<engine::CallAnswer> {
     world.until(Until::Ready);
     let before = world.answers.len();
@@ -131,7 +143,7 @@ fn await_landed(world: &mut World, change: u64) {
 
 #[test]
 fn a_whole_goals_words_only_child_lands_into_its_goal_branch() {
-    let (mut world, goal, branch) = goal_branch::running_stock_goal();
+    let (mut world, goal, branch) = goal_branch::running_stock_goal_after(project_plan);
     let main = branch_tip(&mut world, b"main");
     enable_scope_questions(&mut world);
     // Reconstructed brief: the retained walk has no verbatim tool transcript.
@@ -180,7 +192,7 @@ fn a_whole_goals_words_only_child_lands_into_its_goal_branch() {
 
 #[test]
 fn a_goals_landing_lands_its_branch_into_main_whole_leaving_it_held_by_the_goal() {
-    let (mut world, goal, branch) = running_goal();
+    let (mut world, goal, branch) = running_project_goal();
     let engine::CallAnswer::Delegated(made) = change(&mut world, &goal, engine::ChangeLanding::Goal) else {
         panic!("goal's first change admitted")
     };
@@ -275,6 +287,7 @@ fn a_goals_landing_lands_its_branch_into_main_whole_leaving_it_held_by_the_goal(
         },
     })));
     await_new_forge_news(&mut world, goal.task, before);
+    assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::GoalPlan { .. }))));
     world.close();
 }
 
@@ -443,9 +456,22 @@ fn branch_mine_with_landing_goal_is_refused() {
 #[test]
 fn branch_mine_without_a_goal_branch_is_refused() {
     let mut world = goal_branch::adopted_world();
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let chat = assigned_chat(&mut world, 93, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        93,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     refused(
         &mut world,
         &chat,
@@ -467,7 +493,7 @@ fn a_second_landing_of_the_same_goal_branch_is_refused_naming_the_first() {
 
 #[test]
 fn two_landings_of_the_same_goal_branch_in_one_call_are_refused() {
-    let (mut world, goal, _) = running_goal();
+    let (mut world, goal, _) = running_project_goal();
     refused(
         &mut world,
         &goal,
@@ -560,7 +586,7 @@ fn push_goal_child(world: &mut World, producer: &engine::Assignment, branch: &[u
     status(world, head, raw::Check::Passed);
 }
 
-fn finish_goal_change(world: &mut World, change: u64, producer: &engine::Assignment) {
+pub(super) fn finish_goal_change(world: &mut World, change: u64, producer: &engine::Assignment) {
     let tasks::Contract::Change { connector, .. } = live_task(world, producer.task).contract else {
         panic!("producer's change contract")
     };
@@ -598,7 +624,7 @@ pub(super) fn land_into_goal(
 }
 
 fn checking_landing() -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
-    let (mut world, goal, branch) = running_goal();
+    let (mut world, goal, branch) = running_project_goal();
     let head = land_into_goal(&mut world, &goal, &branch, LANDING_CALL + 1, b"plan");
     status(&mut world, head, raw::Check::Pending);
     let answer = mine(&mut world, &goal, LANDING_CALL, br#"{"words":"Land the goal","branch":"mine"}"#);
@@ -797,6 +823,9 @@ fn a_change_into_the_goal_branch_while_its_landing_is_checked_is_its_new_head() 
     assert_eq!(world.merges, GOAL_MERGES);
     assert_goal_holds(&world, goal.task, &branch);
     finish_goal(&mut world, &goal);
+    // The slow CI observations can outlive the small profile's sign-in.
+    world.signed_in = None;
+    world.sign_in();
     world.close();
 }
 

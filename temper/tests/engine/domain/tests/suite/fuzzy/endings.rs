@@ -1,7 +1,6 @@
 //! Bounded root sweep across durable task endings and the held route.
 
 use jig_domain_authority as authority;
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Rng, Token};
 use std::collections::BTreeSet;
@@ -57,12 +56,23 @@ fn chat(seed: u64, child: bool) -> (Driver, engine::Assignment) {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(1, b"root sweep");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(401)),
+                    sign_in: driver.session(),
+                    key: [5; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(401)),
-        sign_in: driver.session(),
-        key: [5; 16],
-        ask: driver.chat_ask(1, b"root sweep"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let assignment = driver
@@ -185,16 +195,22 @@ fn drawn_root_stories_reach_every_durable_ending_and_held_route() {
                 seen.insert("cancelled");
             }
             3 => {
-                driver.send(engine::Event::Party(engine::PartyInput::Ask {
+                driver.send(engine::Event::Party(engine::PartyInput::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(Token::new(501)),
+                            sign_in: driver.session(),
+                            key: [6; 16],
+                        },
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Stop {
+                            task: assignment.task,
+                            reason: Box::from(b"Parking the task".as_slice()),
+                        },
+                    )),
+                    carrying: None,
                     models: Box::new([]),
-                    reply_to: ReplyTo::new(Token::new(501)),
-                    sign_in: driver.session(),
-                    key: [6; 16],
-                    ask: people::Ask::Stop {
-                        project: 1,
-                        task: assignment.task,
-                        reason: Box::from(b"Parking the task".as_slice()),
-                    },
+                    kinds: Box::new([]),
                 }));
                 driver.settle();
                 assert!(

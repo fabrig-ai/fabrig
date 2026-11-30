@@ -2,18 +2,8 @@
 
 use crate::Refusal;
 use alloc::boxed::Box;
+pub use jig_domain_contract::ops::notes::LineRange;
 use skein_lib::Writer;
-
-/// The lines a range write replaces (jig/docs/design/domain/engine/briefs.md, 2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct LineRange {
-    /// The 1-based first line replaced; with `remove` 0, any line past the last appends.
-    pub first: u32,
-    /// Lines replaced from `first`; 0 to insert.
-    pub remove: u32,
-    /// Continue the preceding line without a newline before the replacement.
-    pub join: bool,
-}
 
 /// Replace the range's lines, checking the resulting length before allocating.
 pub fn splice(old: &[u8], range: LineRange, text: &[u8], bound: u32) -> Result<Box<[u8]>, Refusal> {

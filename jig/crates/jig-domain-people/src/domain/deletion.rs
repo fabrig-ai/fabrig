@@ -1,6 +1,7 @@
 //! Project closure and retained deletion progress (jig/docs/design/domain/people/acts.md, 2).
 use super::Domain;
-use crate::{Act, Ask, DeletionStep, KeptDeletion, Key, Outcome, OutcomeFamily, Request, Stored};
+use crate::{DeletionStep, DeploymentIntent, KeptDeletion, Key, Outcome, OutcomeFamily, Request, Stored};
+use jig_domain_contract::ops::Op;
 use skein_lib::{Duration, List, Queue};
 
 pub(super) fn keep(
@@ -50,16 +51,16 @@ pub(super) fn forget(domain: &mut Domain, project: u32, out: &mut Queue<Request>
     forget_census(domain, project);
     let mut answers = List::with_capacity(domain.answers.len());
     for (key, answer) in &domain.answers {
-        if let (Ask::RemoveProject { project, .. }, Outcome::ProjectRemoved { project: removed }) =
-            (&answer.ask, &answer.outcome)
-            && project == removed
+        if let (Some(Op::RemoveProject { .. }), Outcome::ProjectRemoved { project: removed }) =
+            (answer.intent.single(), &answer.outcome)
+            && answer.intent.named_project() == Some(*removed)
         {
             continue;
         }
         if kept_answer(domain, &answer.outcome) {
             continue;
         }
-        if ask_project(&answer.ask) == Some(project) || made_project(&answer.outcome) == Some(project) {
+        if answer.intent.named_project() == Some(project) || made_project(&answer.outcome) == Some(project) {
             answers.push(*key).expect("bounded retained answers");
         }
     }
@@ -132,7 +133,6 @@ pub(super) fn made_project(outcome: &Outcome) -> Option<u32> {
         | OutcomeFamily::SignedOut
         | OutcomeFamily::Compound
         | OutcomeFamily::Refused
-        | OutcomeFamily::CompoundRefused
         | OutcomeFamily::ServiceMade(_)
         | OutcomeFamily::ServiceReissued
         | OutcomeFamily::RolesSet(_)
@@ -140,13 +140,10 @@ pub(super) fn made_project(outcome: &Outcome) -> Option<u32> {
     }
 }
 
-pub(super) fn act_project(act: &Act) -> Option<u32> {
-    match act {
-        Act::Close { project, .. } | Act::Adopt { project, .. } | Act::RemoveProject { project, .. } => Some(*project),
-        Act::MakeProject { .. } | Act::AddKey { .. } | Act::RemoveAccount { .. } => None,
+pub(super) fn act_project(act: &DeploymentIntent) -> Option<u32> {
+    use jig_domain_contract::requests::ApplicationScope;
+    match act.scope {
+        ApplicationScope::Project(project) => Some(project),
+        ApplicationScope::Deployment | ApplicationScope::Own => None,
     }
-}
-
-pub(super) fn ask_project(ask: &Ask) -> Option<u32> {
-    ask.family().named_project()
 }

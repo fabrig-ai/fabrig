@@ -2,9 +2,22 @@
 use super::*;
 
 fn created(world: &mut World, key: u8, budget: u64) -> u64 {
-    let people::Ask::Create { project, mut batch } = goal_request(world, true) else { panic!("goal batch") };
+    let intent = goal_request(world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal batch")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(budget) };
-    let people::Outcome::Created { first, .. } = ask(world, key, people::Ask::Create { project, batch }) else {
+    let people::Outcome::Created { first, .. } = ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    ) else {
         panic!("goal created")
     };
     first
@@ -27,6 +40,7 @@ pub(crate) fn passed_making() -> (World, u64, Box<[u8]>) {
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world.hold_write_answers = Some(HoldWrite::All);
     let first = created(&mut world, 90, 100);
+    // The making reads the tip and the pinned .goal entry before it writes.
     for _ in 0..STEPS {
         if !world.held_write_answers.is_empty() {
             break;
@@ -36,14 +50,23 @@ pub(crate) fn passed_making() -> (World, u64, Box<[u8]>) {
     assert!(!world.held_write_answers.is_empty(), "another write occupies the only outbox place");
     let goal = created(&mut world, GOAL_REQUEST, GOAL_BUDGET);
     let branch = format!("temper/{goal}/g{goal}").into_bytes().into_boxed_slice();
-    world.advance_ticks(20);
+    for _ in 0..STEPS {
+        if world.root.forge().making_waits(goal) {
+            break;
+        }
+        world.tick();
+    }
+    assert!(world.root.forge().making_waits(goal), "the second making waits for the outbox place");
     assert!(forge_hold(&world, &branch).is_some(), "the waiting goal took its branch");
     assert_eq!(creations(&world, &branch), 0);
     assert_eq!(
         ask(
             &mut world,
             95,
-            people::Ask::Stop { project: 1, task: goal, reason: Box::from(b"Parking the task".as_slice()) }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Stop { task: goal, reason: Box::from(b"Parking the task".as_slice()) }
+            )
         ),
         people::Outcome::Stopped { task: goal }
     );
@@ -114,7 +137,14 @@ fn a_goal_cancelled_while_its_branch_is_being_made_ends_cancelled() {
     ask(
         &mut world,
         CHAT_REQUEST,
-        people::Ask::Cancel { project: 1, task: goal, grace: None, reason: b"Cancel while making".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: goal,
+                grace: None,
+                reason: b"Cancel while making".as_slice().into(),
+            },
+        ),
     );
     world.release_write_answers();
     world.advance_ticks(STEPS);
@@ -131,7 +161,14 @@ fn a_goal_cancelled_while_its_branch_is_being_made_ends_cancelled() {
 fn releasing_a_persons_hold_asks_a_passed_over_goal_making_again() {
     let (mut world, goal, branch) = passed_making();
     let revision = live_task(&world, goal).revisions.hold;
-    ask(&mut world, CHAT_REQUEST, people::Ask::Release { project: 1, task: goal, revision, again: None });
+    ask(
+        &mut world,
+        CHAT_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: goal, revision, again: None },
+        ),
+    );
     made_once(world, goal, &branch);
 }
 
@@ -150,6 +187,13 @@ fn lifting_a_placed_hold_asks_a_passed_over_goal_making_again() {
             _ => None,
         })
         .expect("durable placed hold");
-    ask(&mut world, CHAT_REQUEST, people::Ask::Lift { hold, revision, with_tasks: true });
+    ask(
+        &mut world,
+        CHAT_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold, revision, with_tasks: true },
+        ),
+    );
     made_once(world, goal, &branch);
 }

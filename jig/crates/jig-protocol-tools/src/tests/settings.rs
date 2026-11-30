@@ -1,6 +1,6 @@
 //! The protocol stand carries settings reads, leaving complete rendering to the application.
 use crate::{Decoded, Problem, Why};
-use jig_domain_core_vocabulary::{NamedAction, SettingsRead, settings::Setting};
+use jig_domain_core_vocabulary::{SettingsRead, reads::Read, settings::Setting};
 
 #[test]
 fn settings_reads_decode_through_the_reading_tool_declaration() {
@@ -26,11 +26,10 @@ fn settings_reads_decode_through_the_reading_tool_declaration() {
         (br#"{"kind":"revisions"}"#, SettingsRead::Revisions { before: None }),
         (br#"{"kind":"revisions","before":4}"#, SettingsRead::Revisions { before: Some(4) }),
     ] {
-        let Decoded::Action(NamedAction::Settings(read)) = crate::decode(b"settings", input, &super::fixtures::LIMITS)
-        else {
+        let Decoded::Read(read) = crate::decode(b"settings", input, &super::fixtures::LIMITS) else {
             panic!("settings read: {input:?}")
         };
-        assert_eq!(read, expected);
+        assert_eq!(*read, expected.into_read());
     }
     super::schema(b"settings");
     for declaration in crate::declarations() {
@@ -64,12 +63,10 @@ fn proposal_reads_decode_through_the_settings_tool() {
         (br#"{"kind":"proposal","task":3,"number":7}"#.as_slice(), Proposer::Task(3)),
         (br#"{"kind":"proposal","party":3,"number":7}"#.as_slice(), Proposer::Party(3)),
     ] {
-        let Decoded::Action(NamedAction::ReadProposal { proposer: decoded, number }) =
-            crate::decode(b"settings", input, &super::fixtures::LIMITS)
-        else {
+        let Decoded::Read(read) = crate::decode(b"settings", input, &super::fixtures::LIMITS) else {
             panic!("proposal read: {input:?}")
         };
-        assert_eq!((decoded, number), (proposer, 7));
+        assert_eq!(*read, Read::Proposal { proposer, proposal: 7 });
     }
     let Decoded::Problem(problem) =
         crate::decode(b"settings", br#"{"kind":"proposal","task":3,"party":3,"number":7}"#, &super::fixtures::LIMITS)

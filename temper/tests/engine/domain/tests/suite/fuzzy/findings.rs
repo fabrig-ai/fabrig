@@ -8,17 +8,28 @@ use temper_engine_domain::{self as engine, Application, Delivery, Key, Record};
 use temper_engine_domain_forge::{self as forge, settings as s};
 use temper_engine_domain_world::direct::Driver;
 
-fn ask(driver: &mut Driver, value: people::Ask) {
+fn ask(driver: &mut Driver, value: jig_domain_people::PartyIntent) {
     driver.serial += 1;
     let serial = driver.serial;
     let mut key = [0; 16];
     key[..8].copy_from_slice(&serial.to_be_bytes());
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = value;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(serial)),
+                    sign_in: driver.session(),
+                    key,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::default(),
-        reply_to: ReplyTo::new(Token::new(serial)),
-        sign_in: driver.session(),
-        key,
-        ask: value,
+        kinds: Box::new([]),
     }));
     driver.settle();
 }
@@ -27,7 +38,13 @@ fn roles(driver: &mut Driver, party: u64, present: bool) {
     if present {
         holdings.push(people::Holding { person: party, role: people::Role::Owner });
     }
-    ask(driver, people::Ask::SetRoles { project: 1, holdings: holdings.into_boxed_slice() });
+    ask(
+        driver,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings: holdings.into_boxed_slice() },
+        ),
+    );
 }
 fn is_live(driver: &Driver, task: u64) -> bool {
     let Some(row) = driver.root.tasks().task(task) else { return false };
@@ -235,12 +252,14 @@ fn run(seed: u64) -> Replay {
             3 if !ended => {
                 ask(
                     &mut driver,
-                    people::Ask::Cancel {
-                        project: 1,
-                        task: run.task,
-                        reason: b"role ended".as_slice().into(),
-                        grace: None,
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Cancel {
+                            task: run.task,
+                            reason: b"role ended".as_slice().into(),
+                            grace: None,
+                        },
+                    ),
                 );
                 ended = true;
             }

@@ -2,6 +2,7 @@ use crate::read_support::request;
 use crate::read_support::world;
 use jig_core_world::reads::ask;
 use jig_core_world::reads::latest;
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, documents, reads, runs::waits::WaitsOn};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -12,7 +13,14 @@ use skein_lib::{ReplyTo, Token};
 fn a_placed_stop_reads_as_held_without_a_generic_escalation() {
     let mut world = world(1201);
     let task = world.assigned.as_ref().expect("chat").task;
-    request(&mut world, 1, people::Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) });
+    request(
+        &mut world,
+        1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
+    );
     ask(&mut world, 2, reads::Read::Task { task });
     let reads::Answer::Document(document) = latest(&world) else { panic!("a live task") };
     let documents::Document::Task(value) = document.as_ref() else { panic!("the task's document") };
@@ -24,35 +32,38 @@ fn delegate_question(world: &mut jig_core_world::world::World, parent: u64) {
     let mut authority = world.assigned.as_ref().expect("parent run").run.authority.clone();
     authority.budget.spend = 20;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(4001)),
-        key: world.call_key(1),
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: jig_domain_tasks::Deadline::Named,
-            label: 0,
-            flags: jig_domain_tasks::Flags::PLAIN,
-            tracked: None,
-            budget: jig_domain_people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"ask the requester".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 64 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(4001)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: jig_domain_tasks::Deadline::Named,
+                label: 0,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                tracked: None,
+                budget: jig_domain_people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: b"ask the requester".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 64 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     let core::CallPart::Delegated(numbers) = &world.answers.last().expect("delegation answered").2 else {
         panic!("admitted delegate")
     };
@@ -60,15 +71,12 @@ fn delegate_question(world: &mut jig_core_world::world::World, parent: u64) {
     // The live delegate gives the requester something to await.
     world.end(tasks::End::Parked, 0);
     assert_eq!(world.assigned.as_ref().expect("delegate assigned").task, child);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(4002)),
-        key: world.call_key(1),
-        action: core::NamedAction::Message {
-            target: parent,
-            kind: tasks::MessageKind::Question,
-            words: b"what next?".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(4002)),
+        ops::Op::Message { task: parent, kind: tasks::MessageKind::Question, words: b"what next?".as_slice().into() },
+        None,
+    ));
     assert!(matches!(world.answers.last(), Some((_, _, core::CallPart::Sent { .. }))), "{:?}", world.answers.last());
 }
 
@@ -80,7 +88,10 @@ fn what_each_live_task_waits_on_matches_the_reference_from_the_store() {
     request(
         &mut world,
         1,
-        people::Ask::Stop { project: 1, task: parent, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: parent, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     let live: Vec<_> = world
         .store
@@ -166,7 +177,10 @@ fn a_task_querys_lines_match_the_reference_over_the_stores_tasks() {
     request(
         &mut world,
         1,
-        people::Ask::Stop { project: 1, task: parent, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: parent, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     world.watches = Some(jig_core_world::watches::Parties::new(
         1204,
@@ -252,7 +266,14 @@ fn a_task_query_reads_a_partys_live_tasks_in_last_activity_order() {
     request(
         &mut world,
         QUERY_MORE_REQUEST,
-        people::Ask::Say { project: 1, task: older, words: b"new activity".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: older,
+                words: b"new activity".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let query =
         documents::TaskQuery { order: documents::QueryOrder::Activity, ..jig_test_profile::fixtures::own_tasks() };
@@ -295,7 +316,14 @@ fn a_task_query_read_waits_for_the_commit_in_flight_and_survives_the_crash() {
     request(
         &mut world,
         QUERY_REQUEST,
-        people::Ask::Say { project: 1, task, words: b"durable activity".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"durable activity".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     assert_eq!(world.reached_cut, Some(jig_core_world::world::Cut::Submitted(number)));
     assert!(world.store.applied < number);
@@ -331,7 +359,12 @@ fn seen_over_a_conversations_turns_clears_its_lines_unread_count() {
     request(
         &mut world,
         QUERY_REQUEST,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: SEEN_CONVERSATION } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen {
+                seen: people::Seen::Conversation { task, through: SEEN_CONVERSATION },
+            },
+        ),
     );
     ask(&mut world, QUERY_NEXT_READ, reads::Read::Tasks { query, live: None, ended: None });
     let reads::Answer::Tasks(page) = latest(&world) else { panic!("task query") };

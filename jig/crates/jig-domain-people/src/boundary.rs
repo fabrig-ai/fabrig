@@ -5,14 +5,16 @@
 
 pub use jig_domain_contract::lifecycle::{Adoption, ResourceName, ResourceRole};
 pub use jig_domain_contract::ops::party::{
-    AccountHostFailure, AccountHostWhy, Act, ActStatus, EntryKind, EscalationChoice, Outcome, OutcomeFamily,
-    ProposalChoice, Proposer, Whom,
+    AccountChange, AccountHolder, AccountHostFailure, AccountHostWhy, ActStatus, EntryKind, EscalationChoice,
+    EscalationDecision, Holding, LoginExit, NoteChange, NoteScope, Outcome, OutcomeFamily, PersonResult,
+    ProposalChoice, ProposalDecision, Proposer, Use, Whom,
 };
 
-use crate::{Refusal, ReplyRef, Seen};
+use crate::{PartyIntent, Refusal, ReplyRef};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::Role;
-use skein_lib::{Duration, List, ReplyTo, Token, Wall};
+use jig_domain_contract::ops::{Act, Op};
+use skein_lib::{Duration, ReplyTo, Token, Wall};
 
 /// Maximum address bytes retained in an account sign-in answer.
 pub const ADDRESS: u32 = 2_048;
@@ -67,15 +69,6 @@ pub enum Kind {
     Service,
 }
 
-/// Whose LLM account a party's account request is for (domain/accounts.md, 3.2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum AccountHolder {
-    /// The asking person's own; a service holds no account.
-    Own,
-    /// The deployment's, decided by its first owners (domain/people/README.md, section 3).
-    Deployment,
-}
-
 /// Root-configured first-owner grant used only when this identity's party record is first made;
 /// bootstrap matches are bounded. (domain/people/README.md, section 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -86,14 +79,6 @@ pub struct InitialOwner {
     pub identity: IdentityKey,
 }
 
-/// One person's authoritative project role; a roles record permits at most one holding per person.
-/// (domain/people/README.md, section 4).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Holding {
-    /// Deployment person number, checked for restored references when restoration finishes.
-    pub person: u64,
-    pub role: Role,
-}
 /// One connector-known party mapped to a project role at adoption.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Seed {
@@ -117,449 +102,6 @@ pub struct Counts {
     pub needs: u32,
     pub unread: u32,
     pub more_unread: bool,
-}
-
-/// Note scope named by a party; the parent translates it to the notes child.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum NoteScope {
-    /// Shared deployment guidance.
-    Deployment,
-    /// Guidance for one project.
-    Project,
-    /// Guidance for one goal in the request's project.
-    Goal { goal: u64 },
-    /// Guidance for one connector resource pattern in the request's project.
-    Resources { connector: u16, pattern: crate::Pattern },
-    /// A person's own preferences, in no project (domain/engine/briefs.md, 2.1).
-    Party { party: u64 },
-}
-
-/// A person's correction or deletion of a recalled note revision.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum NoteChange {
-    /// Replace an entry's bounded description, body and task references.
-    Correct { description: Box<[u8]>, body: Box<[u8]>, references: Box<[u64]>, recalled: u32 },
-    /// Delete the entry at the revision the person saw.
-    Delete { recalled: u32 },
-}
-
-/// Authenticated keyed requests admitted by the people child and routed by
-/// the root after role checks (domain/people/acts.md, section 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "an amendment stays inline, as `Event` carries a keyed request whole, and is priced by size_of"
-)]
-pub enum Ask {
-    /// Pause, drain or resume a linked worker (domain/engine/workers.md, 5).
-    PauseWorker {
-        worker: u32,
-        mode: jig_domain_link::PauseMode,
-    },
-    /// Conclude a gathering (jig/docs/design/domain/tasks/gatherings.md, 3).
-    Conclude {
-        project: u32,
-        task: u64,
-    },
-    /// Propose the settings as a revision left them (jig/docs/design/domain/engine/settings.md, 10; jig/docs/design/domain/people/acts.md, 1).
-    Restore {
-        revision: u32,
-        reason: Box<[u8]>,
-    },
-    /// Delete an owned project (jig/docs/design/domain/people/acts.md, 2).
-    RemoveProject {
-        project: u32,
-        grace: Option<Duration>,
-    },
-    /// Deployment owner changes settings, whose value the core holds during admission.
-    ChangeSettings {
-        against: u32,
-        digest: [u8; 32],
-        projects: Box<[u32]>,
-    },
-    /// Deployment owner moves live agent tasks to the newest (domain/engine/settings.md, 4; domain/people/acts.md, 1).
-    MoveToNewest {
-        revision: u32,
-    },
-    /// Several task operations committed together under one key.
-    Compound {
-        project: u32,
-        operations: List<crate::Operation>,
-    },
-    /// Make these roots together (domain/people/acts.md, 1).
-    Create {
-        project: u32,
-        batch: Box<[crate::Member]>,
-    },
-    /// Make delegates beneath a task (jig/docs/design/domain/tasks/README.md, 4).
-    Delegate {
-        project: u32,
-        task: u64,
-        batch: Box<[crate::Member]>,
-    },
-    /// Mark results or one conversation's replies seen under this party's key.
-    MarkSeen {
-        seen: Seen,
-    },
-    /// Application-owned request metadata; the root carries the value, and the protocol supplies its digest.
-    Application {
-        scope: crate::ApplicationScope,
-        connector: u16,
-        digest: [u8; 32],
-    },
-    /// Correct or delete a note whose scope the party's project role permits.
-    EditNote {
-        project: u32,
-        name: u64,
-        scope: Box<NoteScope>,
-        change: Box<NoteChange>,
-    },
-    /// Make a deployment service in a project with a role and display name.
-    MakeService {
-        project: u32,
-        name: Box<[u8]>,
-        role: Role,
-    },
-    /// Adopt a connector resource as a durable keyed owner request.
-    Adopt {
-        project: u32,
-        adoption: Adoption,
-    },
-    /// Propose a batch to the role named by the project's policy.
-    Propose {
-        project: u32,
-        action: crate::Action,
-        reason: Box<[u8]>,
-    },
-    /// Withdraw this party's own pending proposal.
-    Withdraw {
-        project: u32,
-        proposal: u64,
-    },
-    /// Hold a live run for this person's decision, cancelling its current claim.
-    Stop {
-        project: u32,
-        task: u64,
-        reason: Box<[u8]>,
-    },
-    /// Cancel a task and its descendants with a bounded reason, at once or after a grace.
-    Cancel {
-        project: u32,
-        task: u64,
-        reason: Box<[u8]>,
-        grace: Option<Duration>,
-    },
-    /// Lift a held task's cause and rejudge it.
-    Release {
-        project: u32,
-        task: u64,
-        revision: u64,
-        again: Option<bool>,
-    },
-    /// Lift a procedure's own hold and ask it to measure afresh.
-    Measure {
-        project: u32,
-        task: u64,
-        revision: u64,
-    },
-    /// End a placed hold, optionally releasing its tasks (domain/tasks/lifecycle-holds.md, 2).
-    Lift {
-        hold: u64,
-        revision: u64,
-        with_tasks: bool,
-    },
-    /// Claim one role-addressed person task for this authenticated person.
-    TakePerson {
-        project: u32,
-        task: u64,
-    },
-    /// Give this person's current role task claim back to its role.
-    HandBackPerson {
-        project: u32,
-        task: u64,
-    },
-    /// Supply the bounded result required by an addressed person task.
-    AnswerPerson {
-        project: u32,
-        task: u64,
-        revision: u64,
-        result: PersonResult,
-    },
-    /// Adopt a live task as this authenticated person's own goal, retaining its old requester's reference.
-    Move {
-        project: u32,
-        task: u64,
-        reason: Box<[u8]>,
-    },
-    /// Authenticated keyed decision for a proposal waiting at this person or a policy role.
-    DecideProposal {
-        project: u32,
-        proposer: Proposer,
-        proposal: u64,
-        decision: ProposalDecision,
-        running: Option<crate::Running>,
-    },
-    /// Authenticated requester's whole words to an existing chat.
-    Say {
-        project: u32,
-        task: u64,
-        words: Box<[u8]>,
-    },
-    Talk {
-        project: u32,
-        task: u64,
-        words: Box<[u8]>,
-    },
-    Leave {
-        project: u32,
-        task: u64,
-    },
-    /// Answer a numbered question waiting in a task requested by this person.
-    AnswerQuestion {
-        project: u32,
-        task: u64,
-        question: u64,
-        words: Box<[u8]>,
-    },
-    /// Amend a live task this person may steer, after root policy and funding checks.
-    /// A priority-only edit of a tracked task names spec revision zero.
-    Amend {
-        project: u32,
-        task: u64,
-        revision: u64,
-        amendment: crate::Amendment,
-        release: Option<u64>,
-    },
-    /// Authenticated Owner's complete project roster replacement; root checks Policy permission and
-    /// held-recipient preflight before applying it.
-    SetRoles {
-        /// Existing configured project; unknown projects refuse without mutation.
-        project: u32,
-        /// At most `Limits::holdings` unique positive existing people; validated by this child
-        /// before replacement.
-        holdings: Box<[Holding]>,
-    },
-    /// Owner changes one mutable part of the project policy for future decisions.
-    ChangePolicy {
-        project: u32,
-        change: crate::PolicyChange,
-    },
-    /// Owner replaces this project's name (domain/people/acts.md, 1).
-    Rename {
-        project: u32,
-        name: Box<str>,
-    },
-    /// Deployment owner makes a project from a configured policy (domain/people/acts.md, 2).
-    MakeProject {
-        name: Box<str>,
-        policy: u32,
-    },
-    /// Owner changes one person's current-period pool, preserving already spent and reserved funds.
-    SetPool {
-        project: u32,
-        person: u64,
-        budget: u64,
-    },
-    /// Decide one held chat's exact semantic revision. Root verifies current waiting recipient and
-    /// authority; admission authenticates the session and reserves keyed-answer room.
-    DecideEscalation {
-        /// Policy project, checked against the held task by root.
-        project: u32,
-        /// Positive held chat identity.
-        task: u64,
-        /// Positive task-local hold revision, unchanged by passing or rerouting.
-        revision: u64,
-        /// One bounded semantic choice; root authorizes before mutation.
-        decision: EscalationDecision,
-    },
-    /// Sign an LLM provider's account in for this holder; admitted from the holder alone, never by
-    /// a role (domain/authority-checks.md, 1.4), and decided by the accounts child (domain/accounts.md, 3.3).
-    AccountSignIn {
-        holder: AccountHolder,
-        provider: u32,
-    },
-    /// Sign this holder's account's source out; admitted like a sign-in.
-    AccountSignOut {
-        holder: AccountHolder,
-        source: u32,
-    },
-    /// Change this holder's LLM accounts; carried keys and moved records retain only their digest.
-    AccountChange {
-        holder: AccountHolder,
-        change: AccountChange,
-    },
-    /// Set an owned project's visibility (jig/docs/design/domain/people/public-reading.md, 2).
-    SetVisibility {
-        project: u32,
-        public: bool,
-    },
-    /// End all sign-ins of a service without changing its party.
-    ReissueService {
-        party: u64,
-    },
-}
-
-/// The scope and admission family of a keyed request (domain/people/acts.md, 1).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum AskFamily {
-    Project(u32),
-    Application(crate::ApplicationScope),
-    Restore,
-    Deployment,
-    Account,
-    Lift,
-    Seen,
-    ReissueService,
-}
-
-impl AskFamily {
-    /// The project named by this request, excluding deployment and party-only scopes.
-    pub(crate) const fn named_project(self) -> Option<u32> {
-        match self {
-            Self::Project(project) | Self::Application(crate::ApplicationScope::Project(project)) => Some(project),
-            Self::Application(crate::ApplicationScope::Own | crate::ApplicationScope::Deployment)
-            | Self::Restore
-            | Self::Deployment
-            | Self::Account
-            | Self::Lift
-            | Self::Seen
-            | Self::ReissueService => None,
-        }
-    }
-}
-
-impl Ask {
-    /// Keep the request's project distinct from deployment and party-only admission.
-    #[must_use]
-    pub const fn family(&self) -> AskFamily {
-        match self {
-            Self::Compound { project, .. }
-            | Self::EditNote { project, .. }
-            | Self::MakeService { project, .. }
-            | Self::Adopt { project, .. }
-            | Self::SetRoles { project, .. }
-            | Self::RemoveProject { project, .. }
-            | Self::SetVisibility { project, .. }
-            | Self::Rename { project, .. }
-            | Self::ChangePolicy { project, .. }
-            | Self::SetPool { project, .. }
-            | Self::DecideEscalation { project, .. }
-            | Self::DecideProposal { project, .. }
-            | Self::Talk { project, .. }
-            | Self::Leave { project, .. }
-            | Self::Say { project, .. }
-            | Self::AnswerQuestion { project, .. }
-            | Self::Amend { project, .. }
-            | Self::Move { project, .. }
-            | Self::TakePerson { project, .. }
-            | Self::HandBackPerson { project, .. }
-            | Self::AnswerPerson { project, .. }
-            | Self::Stop { project, .. }
-            | Self::Conclude { project, .. }
-            | Self::Cancel { project, .. }
-            | Self::Measure { project, .. }
-            | Self::Release { project, .. }
-            | Self::Create { project, .. }
-            | Self::Delegate { project, .. }
-            | Self::Propose { project, .. }
-            | Self::Withdraw { project, .. } => AskFamily::Project(*project),
-            Self::Application { scope, .. } => AskFamily::Application(*scope),
-            Self::Restore { .. } => AskFamily::Restore,
-            Self::PauseWorker { .. }
-            | Self::MakeProject { .. }
-            | Self::ChangeSettings { .. }
-            | Self::MoveToNewest { .. } => AskFamily::Deployment,
-            Self::AccountSignIn { .. } | Self::AccountSignOut { .. } | Self::AccountChange { .. } => AskFamily::Account,
-            Self::Lift { .. } => AskFamily::Lift,
-            Self::MarkSeen { .. } => AskFamily::Seen,
-            Self::ReissueService { .. } => AskFamily::ReissueService,
-        }
-    }
-
-    /// A roster replacement borrows the members checked and linked by people.
-    #[must_use]
-    pub fn roster(&self) -> Option<(u32, &[Holding])> {
-        match self {
-            Self::SetRoles { project, holdings } => Some((*project, holdings)),
-            Self::Restore { .. }
-            | Self::Compound { .. }
-            | Self::MarkSeen { .. }
-            | Self::Application { .. }
-            | Self::MakeService { .. }
-            | Self::ReissueService { .. }
-            | Self::EditNote { .. }
-            | Self::Adopt { .. }
-            | Self::ChangePolicy { .. }
-            | Self::RemoveProject { .. }
-            | Self::SetVisibility { .. }
-            | Self::Rename { .. }
-            | Self::MakeProject { .. }
-            | Self::ChangeSettings { .. }
-            | Self::MoveToNewest { .. }
-            | Self::PauseWorker { .. }
-            | Self::SetPool { .. }
-            | Self::DecideEscalation { .. }
-            | Self::DecideProposal { .. }
-            | Self::Talk { .. }
-            | Self::Leave { .. }
-            | Self::Say { .. }
-            | Self::AnswerQuestion { .. }
-            | Self::Amend { .. }
-            | Self::Move { .. }
-            | Self::TakePerson { .. }
-            | Self::HandBackPerson { .. }
-            | Self::AnswerPerson { .. }
-            | Self::Stop { .. }
-            | Self::Conclude { .. }
-            | Self::Cancel { .. }
-            | Self::Lift { .. }
-            | Self::Measure { .. }
-            | Self::Release { .. }
-            | Self::Create { .. }
-            | Self::Delegate { .. }
-            | Self::Propose { .. }
-            | Self::Withdraw { .. }
-            | Self::AccountSignIn { .. }
-            | Self::AccountSignOut { .. }
-            | Self::AccountChange { .. } => None,
-        }
-    }
-}
-
-/// A person's answer to a report, choice or failure contract; root translates it for tasks.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum PersonResult {
-    /// Approve the exact opaque state shown by this person task contract.
-    Approved { state: Box<[u8]>, words: Option<Box<[u8]>> },
-    /// Freeform words for a report contract.
-    Report { words: Box<[u8]> },
-    /// One named choice with optional explanation.
-    Verdict { code: u32, words: Box<[u8]> },
-    /// The person could not complete the task.
-    Failure { reason: Box<[u8]> },
-}
-
-/// Keyed person's choice for a pending proposal.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum ProposalDecision {
-    Accept,
-    Reject { reason: Box<[u8]> },
-    Pass,
-}
-
-/// Authenticated person's held-chat choice. Rejection words are bounded by
-/// people words; root also checks child/journal bounds (domain/people/acts.md, section 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum EscalationDecision {
-    /// Lift the held chat's cause and rejudge it under current conditions.
-    Release,
-    /// Decide once while preserving the hold.
-    Reject {
-        /// Bounded reason saved with the ask and held task.
-        reason: Box<[u8]>,
-    },
-    /// Move from requester to final policy role; no further pass from that role.
-    Pass,
 }
 
 /// Child-to-client answer routed by the parent; state-changing answers are withheld externally
@@ -635,6 +177,13 @@ pub struct ActGrant {
     pub may: Box<[ActKind]>,
 }
 
+/// The scope and operation retained under a deployment key, never its reply address.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DeploymentIntent {
+    pub scope: crate::ApplicationScope,
+    pub op: Op,
+}
+
 /// Logical store key for a people record; the protocol handles bytes and secrets outside this
 /// domain. (domain/people/README.md, sections 3–4 and domain/people/acts.md).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -693,7 +242,7 @@ pub enum Stored {
     /// Kept deletion (jig/docs/design/domain/people/acts.md, 2).
     Deletion { project: u32, step: DeletionStep, grace: Option<Duration> },
     /// Connector-scoped act and its permanent answer (domain/people/acts.md, 3).
-    Acted { key: ActKey, act: Act, outcome: Outcome, at: Wall },
+    Acted { key: ActKey, act: Box<DeploymentIntent>, outcome: Outcome, at: Wall },
     /// Persistent party identity; provider/subject and party numbers must be unique on restore.
     Person {
         /** Stable person number, unique among restored people. */
@@ -731,7 +280,7 @@ pub enum Stored {
         /** Person-scoped completed key; restoration validates its person reference. */
         key: RequestKey,
         /** Original request with words bounded by `Limits::words`, compared on every retry. */
-        ask: Box<Ask>,
+        intent: Box<PartyIntent>,
         /// Canonical original names referenced by the ask's tagged selectors (protocol/store/records.md, 1).
         models: Box<[Box<[u8]>]>,
         /** Retained permanent outcome returned without remaking the decision. */
@@ -789,10 +338,6 @@ pub struct KeptDeletion {
 /// Root-to-child inputs; authenticated identity, authoritative roles and restored records
 /// cross this boundary without protocol secrets. (domain/people/README.md, sections 3–4 and domain/people/acts.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "the people boundary carries the complete request including its later choice"
-)]
 pub enum Event {
     /// Keep or erase a deletion row (jig/docs/design/domain/people/acts.md, 2).
     Deleting { project: u32, step: Option<DeletionStep>, grace: Option<Duration> },
@@ -800,10 +345,8 @@ pub enum Event {
     CloseProject { project: u32 },
     /// Erase retained project answers and acts (jig/docs/design/domain/people/acts.md, 2).
     ForgetProject { project: u32 },
-    /// Admit a connector's deployment act without a sign-in.
-    Act { reply_to: ReplyTo, connector: u16, key: [u8; 16], act: Box<Act> },
-    /// Admit a deployment act whose answer goes back under the connector’s key.
-    ConnectorAct { key: ActKey, act: Box<Act> },
+    /// Admit an act in the deployment's name without a sign-in.
+    Act { act: Box<Act>, models: Box<[Box<[u8]>]> },
     /// Move a live conversation and start its new requester with nothing read.
     MoveChat { task: u64, project: u32, from: u64, to: u64 },
     /// Authentic committed chat header; live headers replace their previous contribution.
@@ -876,21 +419,6 @@ pub enum Event {
         /// change.
         holdings: Box<[Holding]>,
     },
-    /// Admit one keyed call after restoration; saved retries reply, pending duplicates join bounded
-    /// waiters, and a new eligible flight routes once.
-    Ask {
-        /// Destination admitted into at most `Limits::waiters` replies per flight.
-        reply_to: ReplyTo,
-        /// Root-issued active authenticated sign-in number; wall or monotonic expiry refuses
-        /// entrance.
-        sign_in: u64,
-        /// Opaque web key, scoped to the sign-in's stable person.
-        key: [u8; 16],
-        /// Request with payload bounds checked before lookup, route or mutation.
-        ask: Ask,
-        /// Canonical original names referenced by the ask's tagged selectors (protocol/store/records.md, 1).
-        models: Box<[Box<[u8]>]>,
-    },
     /// Complete a live `Route` exactly once, retire its flight and answer each waiter; permanent
     /// answer writes join the root's action commit.
     Decided {
@@ -914,7 +442,7 @@ pub enum Event {
 #[derive(PartialEq, Eq, Debug)]
 pub enum Request {
     /// A deployment flight; the root owes one Decided.
-    Act { request: Token, connector: u16, act: Box<Act> },
+    Act { request: Token, connector: u16, act: Box<DeploymentIntent> },
     /// Terminal answer held by the parent until durable.
     Acted { to: ReplyTo, outcome: Outcome },
     /// Terminal connector answer held by the parent until durable.
@@ -946,7 +474,7 @@ pub enum Request {
         /** Current membership at admission: Some is required for chat; an escalation decision may carry None so root can check named-person standing. Root still checks authority. */
         role: Option<Role>,
         /** Original bounded request, owned by the root for routing and atomic decision. */
-        ask: Box<Ask>,
+        intent: Box<PartyIntent>,
         /// Canonical original names referenced by the ask's tagged selectors (protocol/store/records.md, 1).
         models: Box<[Box<[u8]>]>,
     },
@@ -998,96 +526,9 @@ pub struct ProjectRole {
 /// Maximum explicit account uses (domain/accounts-uses.md, 1.2).
 pub const USES: u32 = 16;
 
-/// A payer an LLM account may serve (domain/accounts-uses.md, 1.2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Use {
-    Party(u64),
-    Project(u32),
-}
-
-/// Holder changes to LLM accounts (domain/accounts.md, section 5).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum AccountChange {
-    LoginProgram {
-        provider: u32,
-        name: Box<[u8]>,
-    },
-    CancelLogin {
-        number: u32,
-    },
-    LoginEnded {
-        number: u32,
-        exit: LoginExit,
-    },
-    ReadLists {
-        provider: u32,
-    },
-    DeclareProgram {
-        provider: u32,
-        join: Option<u32>,
-        name: Box<[u8]>,
-    },
-    CheckProgram {
-        source: u32,
-    },
-    AddKey {
-        provider: u32,
-        join: Option<u32>,
-        digest: [u8; 32],
-    },
-    ReplaceKey {
-        source: u32,
-        digest: [u8; 32],
-    },
-    RemoveKey {
-        source: u32,
-    },
-    Resume {
-        source: u32,
-    },
-    Remove {
-        account: u32,
-    },
-    MoveAccount {
-        account: u32,
-        place: u32,
-    },
-    MoveSource {
-        account: u32,
-        source: u32,
-        place: u32,
-    },
-    SetUses {
-        account: u32,
-        uses: Option<Box<[Use]>>,
-    },
-    MoveOut {
-        account: u32,
-    },
-    Written {
-        number: u32,
-    },
-    MoveIn {
-        digest: [u8; 32],
-    },
-    /// Finish the party's sign-in under `source`, carrying its browser's address as a key is (domain/accounts.md, section 5).
-    FinishSignIn {
-        source: u32,
-        digest: [u8; 32],
-    },
-}
-
 /// The live sign-in's party (domain/people/README.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Signer {
     pub identity: Identity,
     pub kind: Kind,
-}
-
-/// A program's terminal status (domain/terminal-login.md, 4).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum LoginExit {
-    Exited { code: u8 },
-    Killed { signal: u8 },
-    NotStarted,
 }

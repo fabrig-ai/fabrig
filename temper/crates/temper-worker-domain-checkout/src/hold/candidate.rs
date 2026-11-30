@@ -30,6 +30,7 @@ pub(super) fn new(repositories: &[Repository]) -> Option<Box<Stack>> {
         })),
         Start::Base { .. }
         | Start::Branch { .. }
+        | Start::Head { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -193,8 +194,7 @@ fn existing_op(holding: &Holding, repository: u32) -> Op {
 )]
 pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Done) -> Next {
     let request = request(holding, repository);
-    let (base, from, upstream, squash, count) =
-        (request.base, request.from, request.upstream, request.squash, request.members.len());
+    let (base, from, upstream, count) = (request.base, request.from, request.upstream, request.members.len());
     if step == Step::Existing {
         return match done {
             Done::Fetched { commit } => {
@@ -225,7 +225,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         };
     }
     if step == Step::SameTree
-        && let Done::Paths { files } = &done
+        && let Done::Paths { files, .. } = &done
     {
         return if files.is_empty() {
             next(repository, Step::Parent)
@@ -311,6 +311,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         },
         Done::Merged => match step {
             Step::Merge => {
+                let squash = member(holding, repository).squash;
                 if squash && upstream.is_some() {
                     next(repository, Step::Brings)
                 } else {

@@ -35,7 +35,7 @@ fn pump(world: &mut f::Exchange) {
 }
 fn take_read(world: &mut f::Exchange) -> ReplyTo {
     let Some(Request::Core(event)) = world.out.pop() else { panic!("read request") };
-    let core::Event::Read { reply, .. } = *event else { panic!("read") };
+    let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = *event else { panic!("read") };
     reply
 }
 fn part(world: &mut f::Exchange, owner: Token, member: u16) -> Option<Box<[u8]>> {

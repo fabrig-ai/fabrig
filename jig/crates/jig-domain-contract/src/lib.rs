@@ -82,7 +82,6 @@ pub enum Up {
     Requests(requests::Up),
     /// An act in the deployment's name, answered durably by `Released::Answered` under the same key.
     Act {
-        key: [u8; 16],
         act: Box<ops::Act>,
         carried: Option<ops::Carried>,
     },

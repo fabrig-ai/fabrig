@@ -27,10 +27,18 @@ fn settings_requests_reach_the_core_and_keep_its_stale_fact() {
         value: None,
     };
     let socket = peer.post(b"/jig/v1/request", encoded!(&keyed), Some(&bearer));
-    let Some(jig_domain_core::Event::ChangeSettings { reply_to, sign_in, key, digest, change }) = peer.take_core()
+    let Some(jig_domain_core::Event::Act { act, carrying: Some(jig_domain_core::Carrying::Settings(change)), .. }) =
+        peer.take_core()
     else {
         panic!("settings ingress")
     };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
+        panic!("settings ingress")
+    };
+    let [jig_domain_contract::ops::Op::ChangeSettings { digest, .. }] = act.ops.as_slice() else {
+        panic!("settings ingress")
+    };
+    let digest = *digest;
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
     assert_eq!(key, [7; 16]);
     assert_eq!(digest, skein_lib::sha256::digest(&encoded!(&ask)));
@@ -39,7 +47,7 @@ fn settings_requests_reach_the_core_and_keep_its_stale_fact() {
     assert_eq!(peer.answered(socket), None);
     peer.answer_request(
         reply_to,
-        jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Refused(jig_domain_people::Refusal::Stale {
+        jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::refused(jig_domain_people::Refusal::Stale {
             newest: 5,
         })),
     );
@@ -120,7 +128,9 @@ fn settings_reads_and_watch_reach_the_core() {
         let owned =
             w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: encoded!(&read) };
         let socket = peer.post(b"/jig/v1/read", encoded!(&owned), Some(&bearer));
-        let Some(jig_domain_core::Event::Read { reply, .. }) = peer.take_core() else {
+        let Some(jig_domain_core::Event::Read { reader: jig_domain_core::reads::Reader::Party { reply, .. }, .. }) =
+            peer.take_core()
+        else {
             panic!("settings read reaches core")
         };
         assert!(peer.answered(socket).is_none());

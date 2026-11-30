@@ -421,6 +421,7 @@ fn add_holds(name: &top::Name, rows: &mut List<(&'static str, top::Stored)>) {
             label,
             top::Stored::Hold(top::Hold {
                 beside: None,
+                dot_goal: top::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name.clone(),
                 task: 1,
@@ -884,7 +885,7 @@ pub fn change_hot(row: top::ChangeRow) -> top::Stored {
     top::Stored::ChangeHot(Box::new(row.split().1))
 }
 pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
-    use top::change_way::{ChangeWay, WayCharter, WayGate, WayPathRule, WayRequirements};
+    use top::change_way::{ChangeShare, ChangeWay, LandingCombine, WayCharter, WayGate, WayPathRule, WayRequirements};
     let landing = WayRequirements {
         ci: true,
         up_to_date: false,
@@ -895,6 +896,14 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
         }]),
     };
     ChangeWay {
+        way: Some(b"night-batch".as_slice().into()),
+        priority: Some(3),
+        share: Some(ChangeShare {
+            alone: false,
+            with: Some(Box::new([b"night-batch".as_slice().into()])),
+            at_most: Some(4),
+            combine: Some(LandingCombine::Squash),
+        }),
         producer: Some(WayCharter::Project(b"implementer".as_slice().into())),
         landing: landing.clone(),
         gates: Box::new([WayGate {
@@ -928,7 +937,7 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
 pub fn change_cold(row: top::ChangeRow) -> top::Stored {
     top::Stored::ChangeCold(Box::new(row.split().0))
 }
-#[expect(clippy::too_many_lines, reason = "complete change record fixture for the store tests")]
+#[expect(clippy::too_many_lines, reason = "the fixture names every field in the stored change")]
 pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::ChangeRow {
     use temper_engine_domain_forge_change::{
         Cause, Change, Delegate, EffectResult, Freshness, Gate, GateKind, GateReport, Status,
@@ -937,7 +946,11 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         settling: false,
         behind_wait: None,
         room: None,
+        opened_source: None,
         source: None,
+        source_head: None,
+        prepared_base: None,
+        goal_base_released: false,
         kept: None,
         copy_update: None,
         regate: None,

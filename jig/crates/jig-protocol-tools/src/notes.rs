@@ -3,11 +3,12 @@
 
 use alloc::boxed::Box;
 use jig_domain_notes as notes;
+use jig_domain_people::operations::Op;
 use skein_lib::List;
 
 use crate::{Problem, json::Node};
 
-pub(crate) fn new(value: Node<'_>) -> Result<jig_domain_core_vocabulary::NamedAction, Problem> {
+pub(crate) fn new(value: Node<'_>) -> Result<Op, Problem> {
     let first = value.field(b"first")?;
     let remove = value.field(b"remove")?;
     if first.is_some() != remove.is_some() {
@@ -63,13 +64,8 @@ pub(crate) fn new(value: Node<'_>) -> Result<jig_domain_core_vocabulary::NamedAc
         author: notes::Author::Task { task: 0, attempt: 0 },
     };
     Ok(match range {
-        Some(range) => jig_domain_core_vocabulary::NamedAction::NoteLines {
-            entry,
-            recalled: recalled.expect("range names its revision"),
-            range,
-            records,
-        },
-        None => jig_domain_core_vocabulary::NamedAction::Note { entry, recalled, records },
+        Some(range) => Op::NoteLines { entry, recalled: recalled.expect("range names its revision"), range, records },
+        None => Op::Note { entry, recalled, records },
     })
 }
 

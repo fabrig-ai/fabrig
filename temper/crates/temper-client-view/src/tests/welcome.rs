@@ -583,7 +583,7 @@ fn the_box_paragraph_follows_the_cards_note_only_on_the_welcome_step() {
             );
             let server = &tree.nodes()[start + 2];
             assert_eq!(server.name.as_deref(), Some("Run temper on a server ↗".as_bytes()));
-            assert!(server.external.as_deref().is_some_and(|a| a.ends_with(b"/docs/help/server.md")));
+            assert!(server.external.as_deref().is_some_and(|a| a.ends_with(b"/temper-docs/help/server.md")));
             let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();
             skein_ui_text::render(tree, b"temper", None, &mut print);
             let printed = String::from_utf8_lossy(print.text.as_slice());

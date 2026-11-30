@@ -1,6 +1,7 @@
 //! Report retention and whole-batch admission (domain/tasks/holds.md, 2).
 use super::{fill::signed_in, *};
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 
 fn delegate_core() -> (Core, Env<Limits>) {
     with_live_names(0)
@@ -110,11 +111,13 @@ fn begin_at(core: &mut Core, env: &Env<Limits>, count: usize, position: u32) -> 
     let mut out = step(
         core,
         env,
-        Event::Delegate {
-            to: ReplyTo::new(Token::new(7300_u64.checked_add(u64::from(position)).unwrap())),
+        Event::run_act(
             key,
-            batch,
-        },
+            ReplyTo::new(Token::new(7300_u64.checked_add(u64::from(position)).unwrap())),
+            1,
+            ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+            None,
+        ),
     );
     let mut request = None;
     while let Some(next) = out.pop() {
@@ -244,7 +247,17 @@ fn a_batch_that_cannot_fit_beside_live_names_is_decided_whole() {
     assert!(!core.pending_calls.contains_key(&key));
     assert!(core.call_parts.contains_key(&key));
     let batch = Box::new([delegate(&core)]);
-    let retry = step(&mut core, &env, Event::Delegate { to: ReplyTo::new(Token::new(7301)), key, batch });
+    let retry = step(
+        &mut core,
+        &env,
+        Event::run_act(
+            key,
+            ReplyTo::new(Token::new(7301)),
+            1,
+            ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+            None,
+        ),
+    );
     assert_eq!(call_answer(retry), core.call_parts.get(&key).cloned());
 }
 

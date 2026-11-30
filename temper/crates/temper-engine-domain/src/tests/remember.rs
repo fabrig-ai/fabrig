@@ -1,7 +1,8 @@
 //! Root memory calls write by place (temper/docs/design/domain/agent/ask-temper.md, 4).
 use crate::route::{host_route, remember};
 use crate::{CallAnswer as C, RememberAction as A, RememberDid as D, RememberRefusal as R, Remembered as Answer};
-use jig_domain_core::{self as core, NamedAction};
+use jig_domain_contract::ops;
+use jig_domain_core as core;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
@@ -42,8 +43,8 @@ fn texts(items: &[&[u8]]) -> List<Box<[u8]>> {
     lines
 }
 
-fn note(name: u64, text: &[u8], references: List<u64>, recalled: Option<u32>) -> NamedAction {
-    NamedAction::Note {
+fn note(name: u64, text: &[u8], references: List<u64>, recalled: Option<u32>) -> ops::Op {
+    ops::Op::Note {
         entry: notes::New {
             name,
             scope: scope(),
@@ -282,7 +283,11 @@ fn a_remember_call_keeps_changes_and_drops_by_place() {
             "drop first",
             3,
             A::Drop { line: 1 },
-            NamedAction::NoteDelete { scope: scope(), name: 2, recalled: REVISION },
+            ops::Op::EditNote {
+                name: 2,
+                place: Box::new(ops::NotePlace::Notes(scope())),
+                change: Box::new(ops::party::NoteChange::Delete { recalled: REVISION }),
+            },
             C::NoteDeleted { name: 2 },
             done(D::Dropped, 1, &[b"two", b"three"]),
         ),
@@ -290,7 +295,11 @@ fn a_remember_call_keeps_changes_and_drops_by_place() {
             "drop last",
             3,
             A::Drop { line: 3 },
-            NamedAction::NoteDelete { scope: scope(), name: 9, recalled: REVISION },
+            ops::Op::EditNote {
+                name: 9,
+                place: Box::new(ops::NotePlace::Notes(scope())),
+                change: Box::new(ops::party::NoteChange::Delete { recalled: REVISION }),
+            },
             C::NoteDeleted { name: 9 },
             done(D::Dropped, 3, &[b"one", b"two"]),
         ),
@@ -322,7 +331,11 @@ fn a_remember_call_keeps_changes_and_drops_by_place() {
             "deleted drop",
             3,
             A::Drop { line: 3 },
-            NamedAction::NoteDelete { scope: scope(), name: 9, recalled: REVISION },
+            ops::Op::EditNote {
+                name: 9,
+                place: Box::new(ops::NotePlace::Notes(scope())),
+                change: Box::new(ops::party::NoteChange::Delete { recalled: REVISION }),
+            },
             C::NoteRefused(notes::Refusal::Missing),
             Answer::Refused(R::Moved { action: D::Dropped, line: 3 }),
         ),
@@ -347,24 +360,23 @@ fn a_remember_call_keeps_changes_and_drops_by_place() {
         let (mut domain, env, key) = root(tasks::Party::Person(PERSON));
         call(&mut domain, &env, key, action);
         load(&mut domain, count, true);
-        let Some(crate::Work::Core(core::Event::NamedAction { to, key: found, action })) = domain.work.pop() else {
+        let Some(crate::Work::Core(core::Event::Act { act, carrying: None, .. })) = domain.work.pop() else {
             panic!("{rule}: named write")
         };
+        let ops::Actor::Run { call: found, reply: to } = act.by else { panic!("run actor") };
+        let [action] = act.ops.as_slice() else { panic!("one operation") };
         assert_eq!(to.into_token(), RIGHT, "{rule}");
         assert_eq!(found, key, "{rule}");
-        match (action, expected_action) {
-            (
-                NamedAction::Note { entry, recalled, .. },
-                NamedAction::Note { entry: expected, recalled: revision, .. },
-            ) => {
+        match (action, &expected_action) {
+            (ops::Op::Note { entry, recalled, .. }, ops::Op::Note { entry: expected, recalled: revision, .. }) => {
                 assert_eq!(entry, expected, "{rule}");
                 assert_eq!(recalled, revision, "{rule}");
             }
             (
-                NamedAction::NoteDelete { scope, name, recalled },
-                NamedAction::NoteDelete { scope: expected, name: wanted, recalled: revision },
+                ops::Op::EditNote { place, name, change },
+                ops::Op::EditNote { place: expected, name: wanted, change: revision },
             ) => {
-                assert_eq!((scope, name, recalled), (expected, wanted, revision), "{rule}");
+                assert_eq!((place, name, change), (expected, wanted, revision), "{rule}");
             }
             (found, expected) => panic!("{rule}: {found:?} instead of {expected:?}"),
         }

@@ -65,10 +65,17 @@ pub(super) fn branch(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, o
     }
     let row = d.changes.get(&pending.task).expect("live step");
     let Some(name) = writes::branch(&env.limits, row.repository, &row.branch) else { return Judgement::Read };
-    let pin = row.change.state.pinned_head().or(row.change.last_head).or(row.kept);
+    let pin = match row.delegate {
+        Some((_, change::Delegate::Head { before })) => Some(before),
+        Some(_) | None => row.change.state.pinned_head().or(row.change.last_head).or(row.kept),
+    };
     let expected = writes::record_head(d, &name).or(pin);
     let actor = actor(d, row, pending.branch, BehindRead::Branch);
-    let accept = if let Some(head) = pending.branch { super::takes_released_head(&row.change, head) } else { false };
+    let accept = if let Some(head) = pending.branch {
+        row.source.is_none() && super::takes_released_head(&row.change, head)
+    } else {
+        false
+    };
     let recovery = recovery(&row.change.state);
     let creating = recovery == Recovery::Taking || recovery == Recovery::Recreating;
     let legacy = if let Some(head) = d.heads.get(&name)

@@ -46,7 +46,7 @@ fn empty() -> people::Refusal {
 fn refuse(routed: &mut Routed, request: Token, why: people::Refusal) {
     routed
         .work
-        .push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::Refused(why) })));
+        .push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
 }
 fn failed(core: &Core, routed: &mut Routed, why: people::Refusal) {
     refuse(routed, core.restoring.pending.as_ref().expect("active restore").party.request, why);

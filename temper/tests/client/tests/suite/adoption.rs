@@ -186,10 +186,10 @@ fn the_same_repository_adopted_again_from_its_page_replaces_its_record() {
         .filter_map(|row| {
             if let engine::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Answer {
                 key,
-                ask,
+                intent,
                 ..
             })) = row
-                && matches!(ask.as_ref(), jig_domain_people::Ask::Application { .. })
+                && matches!(intent.single(), Some(jig_domain_contract::ops::Op::Application { .. }))
             {
                 Some(*key)
             } else {

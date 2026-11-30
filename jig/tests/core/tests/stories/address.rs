@@ -33,7 +33,17 @@ fn a_person_task_inbox_card_follows_its_specification_and_continues_its_words() 
     ask(
         &mut world,
         191,
-        people::Ask::Amend { project: 1, task, revision: 0, release: None, amendment: amendment(NEW_WORDS) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment(NEW_WORDS)),
+                    release: None,
+                },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -67,7 +77,14 @@ fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_a
     let task = delegate(&mut w, parent, 1, child);
     let first_sign_in = w.sign_in.expect("person signed in");
     let tasks::Party::Person(first) = live_row(&w, parent.0).requester else { panic!("requester") };
-    ask(&mut w, 186, people::Ask::TakePerson { project: 1, task });
+    ask(
+        &mut w,
+        186,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::TakePerson { task },
+        ),
+    );
     let before = task_document(&mut w, task, 80_001);
     assert_eq!(before.person_revision, Some(0));
     assert_eq!(before.taken_by, Some(first));
@@ -80,7 +97,14 @@ fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_a
     let mut edit = amendment(b"check the report");
     edit.spec = None;
     edit.addressed = Some(people::AddressChange { revision: 0, address: people::PersonAddress::Person(second) });
-    let request = people::Ask::Amend { project: 1, task, revision: 0, release: None, amendment: edit };
+    let request = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Amend {
+            task,
+            revision: 0,
+            change: jig_domain_contract::ops::Amending::People { amendment: Box::new(edit), release: None },
+        },
+    );
     let answers = w.people_answers.len();
     w.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     ask(&mut w, 187, request.clone());
@@ -95,21 +119,23 @@ fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_a
     assert_eq!(after.person_revision, Some(1));
     assert_eq!(after.spec_revision, before.spec_revision);
     assert_eq!(after.taken_by, None);
-    let answer = people::Ask::AnswerPerson {
-        project: 1,
-        task,
-        revision: 0,
-        result: people::PersonResult::Report { words: b"answer".as_slice().into() },
-    };
+    let answer = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::AnswerPerson {
+            task,
+            revision: 0,
+            result: people::PersonResult::Report { words: b"answer".as_slice().into() },
+        },
+    );
     ask(&mut w, 188, answer.clone());
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
     );
     ask_as(&mut w, second_sign_in, 189, answer);
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Person { revision: 1 },
         })))
     );
@@ -126,12 +152,14 @@ fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_a
         &mut w,
         second_sign_in,
         190,
-        people::Ask::AnswerPerson {
-            project: 1,
-            task,
-            revision: 1,
-            result: people::PersonResult::Report { words: b"answer".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task,
+                revision: 1,
+                result: people::PersonResult::Report { words: b"answer".as_slice().into() },
+            },
+        ),
     );
     assert_eq!(w.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::PersonAnswered { task })));
     w.close();
@@ -145,12 +173,30 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     let mut child = member(&w, tasks::Executor::Person(tasks::PersonAddress::Role(0)), b"first question");
     child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let task = delegate(&mut w, parent, 1, child);
-    ask(&mut w, 191, people::Ask::TakePerson { project: 1, task });
+    ask(
+        &mut w,
+        191,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::TakePerson { task },
+        ),
+    );
     w.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     let hold = live_row(&w, task).revisions.hold;
     let mut edit = amendment(b"second question");
     edit.addressed = Some(people::AddressChange { revision: 0, address: people::PersonAddress::Role(1) });
-    ask(&mut w, 192, people::Ask::Amend { project: 1, task, revision: 0, release: Some(hold), amendment: edit });
+    ask(
+        &mut w,
+        192,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(edit), release: Some(hold) },
+            },
+        ),
+    );
     assert_eq!(
         w.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: true }))
@@ -164,10 +210,21 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     let before = row.clone();
     let mut edit = amendment(b"must not land");
     edit.addressed = Some(people::AddressChange { revision: 0, address: people::PersonAddress::Role(0) });
-    ask(&mut w, 193, people::Ask::Amend { project: 1, task, revision: 1, release: None, amendment: edit });
+    ask(
+        &mut w,
+        193,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 1,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(edit), release: None },
+            },
+        ),
+    );
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Person { revision: 1 },
         })))
     );
@@ -176,10 +233,21 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     let now = live_row(&w, task).revisions.hold;
     let mut edit = amendment(b"must not release");
     edit.addressed = Some(people::AddressChange { revision: 1, address: people::PersonAddress::Role(0) });
-    ask(&mut w, 194, people::Ask::Amend { project: 1, task, revision: 1, release: Some(hold), amendment: edit });
+    ask(
+        &mut w,
+        194,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 1,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(edit), release: Some(hold) },
+            },
+        ),
+    );
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Hold { revision: now, reason: people::HoldReason::Budget },
         })))
     );

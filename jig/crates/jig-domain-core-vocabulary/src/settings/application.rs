@@ -2,6 +2,33 @@
 use super::Setting;
 use crate::Limits;
 use alloc::boxed::Box;
+use skein_lib::{List, Map};
+
+/// The ordered, unique scopes named by a settings change.
+#[must_use]
+pub fn projects(items: &[super::Item]) -> Box<[u32]> {
+    let mut names = Map::with_capacity(u32::try_from(items.len()).expect("bounded settings items"));
+    for item in items {
+        let scope = match item.setting {
+            Setting::ProjectPolicy { project } => project,
+            Setting::Application { scope, .. } => scope,
+            Setting::Charter(_)
+            | Setting::Template(_)
+            | Setting::Policy(_)
+            | Setting::Provider(_)
+            | Setting::Worker(_)
+            | Setting::Model(_)
+            | Setting::Rules
+            | Setting::Limits => jig_domain_people::DEPLOYMENT,
+        };
+        names.insert(scope, ()).expect("one scope per item");
+    }
+    let mut result = List::with_capacity(names.len());
+    for (&scope, ()) in &names {
+        result.push(scope).expect("unique scopes");
+    }
+    result.into_boxed()
+}
 pub use jig_domain_contract::settings::{Edit, Item, Restored, RestoredEdit};
 
 /// Where a kind's values are kept (jig/docs/design/domain/engine/settings-application.md, 1).

@@ -15,12 +15,26 @@ fn change_task(world: &World, delegate: u64) -> u64 {
 }
 
 fn cancel(world: &mut World, run: &engine::Assignment, change: u64, reason: &[u8]) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel { task: run.task, reason: reason.into(), grace: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [95; 16],
-        ask: people::Ask::Cancel { project: 1, task: run.task, reason: reason.into(), grace: None },
+        kinds: Box::new([]),
     }));
     // The scripted host acknowledges the cancelled run, releasing its writer.
     let event =
@@ -86,12 +100,26 @@ fn a_cancelled_repair_holds_saying_it_was_cancelled() {
 fn a_released_cancelled_repair_asks_again_at_a_head_still_failing() {
     let (mut world, change, repair) = cancelled_repair(REASON);
     let revision = live_task(&world, change).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: change, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(960)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(960)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [96; 16],
-        ask: people::Ask::Release { project: 1, task: change, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();
@@ -124,12 +152,26 @@ fn a_released_failed_repair_receives_the_job_log_again_and_merges_nothing() {
     }
     assert!(matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }), "failed repair holds its change");
     let revision = live_task(&world, change).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: change, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(960)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(960)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [96; 16],
-        ask: people::Ask::Release { project: 1, task: change, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();

@@ -12,6 +12,7 @@ test = true
 doctest = false
 
 [dependencies]
+jig-domain-contract.workspace = true
 jig-protocol-config-fixtures.workspace = true
 jig-test-service.workspace = true
 skein-world.workspace = true

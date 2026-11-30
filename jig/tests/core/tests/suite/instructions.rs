@@ -18,13 +18,17 @@ fn an_instruction_amendment_reaches_the_live_run_after_its_commit_and_future_run
     request(
         &mut w,
         180,
-        people::Ask::Amend {
-            project: 1,
-            task,
-            revision: 0,
-            release: None,
-            amendment: story::change(b"Use the new evidence"),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(story::change(b"Use the new evidence")),
+                    release: None,
+                },
+            },
+        ),
     );
     assert_eq!(w.people_answers.len(), answers);
     assert_eq!(w.inbound.len(), messages, "the live run hears only committed instructions");
@@ -66,13 +70,30 @@ fn an_instruction_amendment_reaches_the_live_run_after_its_commit_and_future_run
 fn an_instruction_amendment_releases_only_the_displayed_hold_and_keeps_the_new_instructions() {
     let mut w = story::world(181);
     let task = w.assigned.as_ref().expect("the agent run is assigned").task;
-    request(&mut w, 182, people::Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) });
+    request(
+        &mut w,
+        182,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
+    );
     w.end(tasks::End::Parked, 0);
     let hold = story::row(&w, task).revisions.hold;
     request(
         &mut w,
         183,
-        people::Ask::Amend { project: 1, task, revision: 0, release: Some(hold), amendment: story::change(b"") },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(story::change(b"")),
+                    release: Some(hold),
+                },
+            },
+        ),
     );
     assert_eq!(
         w.people_answers.last(),
@@ -84,18 +105,23 @@ fn an_instruction_amendment_releases_only_the_displayed_hold_and_keeps_the_new_i
     request(
         &mut w,
         184,
-        people::Ask::Amend {
-            project: 1,
-            task,
-            revision: 0,
-            release: Some(hold),
-            amendment: story::change(b"obsolete"),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(story::change(b"obsolete")),
+                    release: Some(hold),
+                },
+            },
+        ),
     );
     assert!(matches!(
         w.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
-            now: people::Moved::Spec { revision: 1 }
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Moved { now: people::Moved::Spec { revision: 1 } })
         })))
     ));
     assert_eq!(story::row(&w, task).instructions.as_deref(), Some(b"".as_slice()));

@@ -6,6 +6,7 @@ use jig_core_world::{
 };
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::{
     self as core, documents,
     engine::{self, In, Out},
@@ -108,16 +109,22 @@ fn without_job_delegation(world: &mut World, procedure: u64) {
     let mut authority = live_row(world, procedure).authority.clone();
     authority.delegation.kinds = Box::new([]);
     let run = world.assignments[0];
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9002)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
-        action: core::NamedAction::Amend {
-            keep_parameters: false,
-            target: procedure,
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9002)),
+        ops::Op::Amend {
+            task: procedure,
             revision: 0,
-            amendment: tasks::Amendment { authority: Some(authority), ..jig_test_profile::fixtures::unchanged(b"") },
+            change: ops::Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    authority: Some(authority),
+                    ..jig_test_profile::fixtures::unchanged(b"")
+                }),
+                keep_parameters: false,
+            },
         },
-    }));
+        None,
+    ));
     assert!(live_row(world, procedure).authority.delegation.kinds.is_empty());
 }
 
@@ -153,11 +160,12 @@ fn an_agents_delegate_naming_a_job_is_refused() {
     let before = live_row(&world, world.assignments[0].0).delegates.clone();
     let run = world.assignments[0];
     let child = job(&world, 7, 64, 60);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9002)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
-        batch: Box::new([child]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9002)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     assert_eq!(
         world.answers.last().expect("delegation refusal").2,
         core::CallPart::DelegationRefused(tasks::Problem {
@@ -209,7 +217,10 @@ fn a_connector_procedure_programmed_with_an_undeclared_job_hears_its_step_refuse
     crate::read_support::request(
         &mut world,
         91,
-        jig_domain_people::Ask::Cancel { project: 1, task, reason: b"story complete".as_slice().into(), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"story complete".as_slice().into(), grace: None },
+        ),
     );
 }
 
@@ -408,12 +419,14 @@ fn cancelling_the_requesters_subtree_ends_a_running_job_at_once() {
     crate::read_support::request(
         &mut world,
         92,
-        jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: ancestor,
-            reason: b"cancel subtree".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: ancestor,
+                reason: b"cancel subtree".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     assert!(world.cancellations.contains(&(task, attempt)));
     assert!(live_row(&world, task).inbox.is_empty());

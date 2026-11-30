@@ -22,10 +22,7 @@ fn current_stream(out: &[Request]) -> &Request {
                 Now::RunText { .. } => return request,
                 Now::Host(_)
                 | Now::EffectAnswer { .. }
-                | Now::TaskRead { .. }
-                | Now::ProposalRead { .. }
-                | Now::SettingsAnswer { .. }
-                | Now::PersonAnswer { .. }
+                | Now::Read { .. }
                 | Now::SettledCallRefused { .. }
                 | Now::SignInRefused { .. }
                 | Now::WatchRefused { .. }

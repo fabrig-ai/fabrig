@@ -127,13 +127,23 @@ fn a_first_start_opens_each_seeded_projects_period() {
             Some(tasks::PeriodTimes { began: skein_lib::Wall::from_nanos(1), next: None }),
             "{label}"
         );
-        f::engine(&mut service).parties_in().push(core::Event::People(people::Event::Ask {
+        f::engine(&mut service).parties_in().push(core::Event::Act {
+            act: Box::new({
+                let intent = f::chat(project, b"first chat");
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(project) + 20)),
+                        sign_in,
+                        key: u128::from(project).to_be_bytes(),
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(project) + 20)),
-            sign_in,
-            key: u128::from(project).to_be_bytes(),
-            ask: f::chat(project, b"first chat"),
-        }));
+        });
         assert_eq!(
             reply(&mut service),
             people::Reply::Outcome(people::Outcome::Created {

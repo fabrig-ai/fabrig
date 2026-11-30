@@ -439,11 +439,11 @@ pub(crate) fn make_service_request(
                     }
                     None
                 }
-                None => Some(people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic })),
+                None => Some(people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic })),
             }
         }
-        Ok(()) => Some(people::Outcome::Refused(people::Refusal::Unknown)),
-        Err(refusal) => Some(people::Outcome::Refused(refusal)),
+        Ok(()) => Some(people::Outcome::refused(people::Refusal::Unknown)),
+        Err(refusal) => Some(people::Outcome::refused(refusal)),
     };
     if let Some(outcome) = outcome {
         pending.push(people::Request::ServiceMade { request, outcome });
@@ -469,7 +469,7 @@ pub(crate) fn adopt_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }

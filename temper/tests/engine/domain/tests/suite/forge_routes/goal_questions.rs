@@ -81,6 +81,10 @@ fn landing_rules() -> Box<[engine::LandingRule]> {
     ])
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn start_with(bound: Option<u32>, independent: bool) -> Story {
     use temper_engine_domain_world::forge_routes::GoalQuestionRoom;
     let mut world = World::configured_limits(
@@ -106,17 +110,48 @@ fn start_with(bound: Option<u32>, independent: bool) -> Story {
     );
     adopt_fresh(&mut world);
     world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     // Keep the goal's inbox credit distinct from its producer's question credit.
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: goal.task,
+                    words: b"Follow the plan.".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(96)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(96)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [96; 16],
-        ask: people::Ask::Say { project: 1, task: goal.task, words: b"Follow the plan.".as_slice().into() },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     world.scripted_read_inbox(&goal);
@@ -657,12 +692,30 @@ fn fresh_goal(story: &mut Story) {
     story.world.scripted_read_inbox(&story.goal);
     park(&mut story.world, &story.goal);
     story.world.until(Until::Ready);
-    story.world.send(engine::Event::Party(engine::PartyInput::Ask {
+    story.world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: story.goal.task,
+                    words: ANSWER.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(96)),
+                    sign_in: story.world.signed_in.expect("owner session"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(96)),
-        sign_in: story.world.signed_in.expect("owner session"),
-        key: [96; 16],
-        ask: people::Ask::Say { project: 1, task: story.goal.task, words: ANSWER.into() },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         story.world.tick();
@@ -816,20 +869,33 @@ fn adopt_fresh(world: &mut World) {
     world.adopt();
     let mut charter = walking::charter();
     charter.policy.resume = false;
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(300)),
-        sign_in: world.signed_in.expect("deployment owner"),
-        key: [30; 16],
-        digest: [30; 32],
-        kinds: Box::new([]),
-        change: Box::new(s::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
             }]),
             running: s::Running::Stays,
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(300)),
+                    sign_in: world.signed_in.expect("deployment owner"),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     world.until(Until::Ready);
 }

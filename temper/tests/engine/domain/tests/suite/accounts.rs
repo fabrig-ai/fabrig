@@ -41,15 +41,18 @@ fn a_refused_key_envelope_returns_its_value_before_its_answer() {
     let carried = core::Carried { number: 1_u64 << 63, digest: [7; 32] };
     let sign_in = driver.session();
     driver.delivered.clear();
-    driver.send(engine::Event::Party(PartyInput::Key {
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in,
-        key: [95; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider: 3, join: None, digest: [8; 32] },
-        }),
-        carried,
+    driver.send(engine::Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(95)), sign_in, key: [95; 16] },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider: 3, join: None, digest: [8; 32] },
+            },
+        )),
+        carrying: Some(jig_domain_core::Carrying::Key(carried)),
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(matches!(&driver.delivered[..], [Delivery::CarriedUnused { number }, Delivery::WebReply { reply:
@@ -58,12 +61,19 @@ fn a_refused_key_envelope_returns_its_value_before_its_answer() {
 #[test]
 fn signing_and_the_accounts_watch_cross_the_root_without_losing_their_facts() {
     let mut driver = driver();
-    driver.send(engine::Event::Party(PartyInput::Ask {
+    driver.send(engine::Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(95)),
+                sign_in: driver.session(),
+                key: [95; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: 3 },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: driver.session(),
-        key: [95; 16],
-        ask: people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: 3 },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let source = driver

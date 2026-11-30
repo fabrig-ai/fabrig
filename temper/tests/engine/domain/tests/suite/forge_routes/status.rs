@@ -175,13 +175,24 @@ fn opened_chat_in(mut world: World) -> (World, engine::Assignment) {
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(hello_event);
     looked(&mut world, 170);
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, b"Make the widget fix") else {
+    let intent = world.chat(PROJECT, b"Make the widget fix");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat request")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
     batch[0].tracked = Some(3);
     batch[0].label = 2;
-    let requester = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let requester = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, requester)
 }
 fn land_and_look(world: &mut World, requester: &engine::Assignment) {
@@ -419,7 +430,11 @@ fn standing_role(world: &mut World, key: u8) -> u64 {
 }
 
 fn start_standing_role(world: &mut World, key: u8) -> engine::Assignment {
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, b"Watch the tests") else {
+    let intent = world.chat(PROJECT, b"Watch the tests");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("role defaults")
     };
     let role = &mut batch[0];
@@ -429,7 +444,14 @@ fn start_standing_role(world: &mut World, key: u8) -> engine::Assignment {
     role.flags.ended_by = people::EndedBy::Standing;
     // Sixteen funds the same eight-unit run after keeping half for delegates.
     role.budget = people::Budget::AsAllowed { cap: Some(16) };
-    assigned_chat(world, key, people::Ask::Create { project, batch })
+    assigned_chat(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    )
 }
 
 fn person_question(world: &mut World, requester: &engine::Assignment, call: u64) -> u64 {
@@ -447,17 +469,30 @@ fn person_question(world: &mut World, requester: &engine::Assignment, call: u64)
 
 fn answer_person_question(world: &mut World, task: u64, key: u8) {
     let revision = live_task(world, task).revisions.person;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::AnswerPerson {
+                    task,
+                    revision,
+                    result: people::PersonResult::Report { words: b"Go ahead.".as_slice().into() },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask: people::Ask::AnswerPerson {
-            project: PROJECT,
-            task,
-            revision,
-            result: people::PersonResult::Report { words: b"Go ahead.".as_slice().into() },
-        },
+        kinds: Box::new([]),
     }));
     settle(world);
     assert!(goal_landing::ended(world, task).is_some(), "person question answered");
@@ -494,11 +529,22 @@ fn status_words(world: &World) -> &str {
 fn a_goals_status_line_counts_its_open_person_questions() {
     let (mut world, requester) = opened_chat(true, true);
     person_question(&mut world, &requester, 100);
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, b"Land the other fix") else {
+    let intent = world.chat(PROJECT, b"Land the other fix");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("landing chat")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    let landing = assigned_chat(&mut world, 110, people::Ask::Create { project, batch });
+    let landing = assigned_chat(
+        &mut world,
+        110,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     land_and_look(&mut world, &landing);
     let words = status_words(&world);
     assert!(words.contains("Make the widget fix: 0 of 1 parts done, 1 question open to a person\n"), "{words}");
@@ -571,17 +617,30 @@ fn status_nows_stop_at_a_character_edge_and_at_the_eight_lowest_roles() {
     for key in 110..120 {
         standing_role(&mut world, key);
     }
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: 43,
+                    reason: b"No longer needed".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(240)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [240; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(240)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [240; 16],
-        ask: people::Ask::Cancel {
-            project: PROJECT,
-            task: 43,
-            reason: b"No longer needed".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     settle(&mut world);
     assert!(goal_landing::ended(&world, 43).is_some(), "role cancelled before the look");
@@ -1171,6 +1230,10 @@ fn a_live_task_limit_refusal_lets_the_next_sitting_try() {
     admission_refusal_retries(false);
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn admission_refusal_retries(project_limit: bool) {
     const TASKS: u32 = 6;
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
@@ -1201,7 +1264,10 @@ fn admission_refusal_retries(project_limit: bool) {
         if live == usize::try_from(TASKS).expect("fixture task bound fits usize") {
             break;
         }
-        let people::Ask::Create { project, mut batch } = world.chat(PROJECT, b"Keep a place until the next sitting")
+        let intent = world.chat(PROJECT, b"Keep a place until the next sitting");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
         else {
             panic!("filler task template")
         };
@@ -1211,12 +1277,26 @@ fn admission_refusal_retries(project_limit: bool) {
         filler.budget = people::Budget::Named;
         filler.authority.spend = 32;
         filler.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-        world.send(engine::Event::Party(engine::PartyInput::Ask {
+        world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(project),
+                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: world.signed_in.expect("owner session"),
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: world.signed_in.expect("owner session"),
-            key: [key; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         settle(&mut world);
         let task = world.store.header().tasks;
@@ -1245,17 +1325,30 @@ fn admission_refusal_retries(project_limit: bool) {
     // Return two places without changing either admission bound.
     for (at, task) in fillers.into_iter().take(2).enumerate() {
         let key = 190_u8 + u8::try_from(at).expect("two filler cancellations");
-        world.send(engine::Event::Party(engine::PartyInput::Ask {
+        world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Cancel {
+                        task,
+                        reason: b"Make room for status".as_slice().into(),
+                        grace: None,
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: world.signed_in.expect("owner session"),
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: world.signed_in.expect("owner session"),
-            key: [key; 16],
-            ask: people::Ask::Cancel {
-                project: PROJECT,
-                task,
-                reason: b"Make room for status".as_slice().into(),
-                grace: None,
-            },
+            kinds: Box::new([]),
         }));
         settle(&mut world);
     }

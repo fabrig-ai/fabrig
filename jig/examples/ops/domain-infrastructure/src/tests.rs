@@ -1111,18 +1111,18 @@ fn the_port_settles_only_the_close_named_by_the_durable_answer() {
         port_event(&mut domain, Event::Restore { record: Record::Closing { key, project: 8, chat: 14 } }).is_empty()
     );
     let mut sent = port_event(&mut domain, Event::SendCloses);
-    let Some(Out::Up(jig::Up::Act { key: sent_key, act, carried: None })) = sent.pop() else {
-        panic!("expected a keyed act")
-    };
-    assert_eq!(sent_key, key);
+    let Some(Out::Up(jig::Up::Act { act, carried: None })) = sent.pop() else { panic!("expected a keyed act") };
     assert_eq!(
         *act,
-        ops::Act::Close {
-            project: 8,
-            task: 14,
-            grace: Some(skein_lib::Duration::from_secs(2)),
-            reason: Box::from(*b"environment torn down")
-        }
+        ops::Act::one(
+            ops::Actor::Deployment { connector: jig::Connector(2), key, reply: None },
+            jig::requests::ApplicationScope::Project(8),
+            ops::Op::Close {
+                task: 14,
+                grace: Some(skein_lib::Duration::from_secs(2)),
+                reason: Box::from(*b"environment torn down"),
+            },
+        )
     );
     assert!(sent.is_empty());
     let outcome = ops::Outcome::Compound { project: 8, operations: 3, first_message: 41 };

@@ -360,3 +360,12 @@ fn no_report_passes_its_bound() {
         assert!(actual.starts_with(b"Goal T"), "seed {SEED:#x}, case {case}, bound {bound}");
     }
 }
+
+#[test]
+fn the_report_names_a_branch_that_held_only_its_plan() {
+    let report = Report { landing: Landing::OnlyPlan, ..empty_report() };
+    assert_eq!(
+        words(&report, 8192).as_ref(),
+        b"Goal T7: TITLE\nThe landing: none, the goal's branch held only its plan.\n"
+    );
+}

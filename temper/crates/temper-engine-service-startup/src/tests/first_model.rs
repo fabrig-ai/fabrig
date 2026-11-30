@@ -120,8 +120,20 @@ fn stock_box_with_sol(account: OneAccount, with_sol: bool) -> StockBox {
         login,
     };
     world.sign_in();
-    world.ask(1, people::Ask::MakeProject { name: "Work".into(), policy: 1 });
-    world.ask(3, people::Ask::MakeProject { name: "Other work".into(), policy: 1 });
+    world.ask(
+        1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Work".into(), policy: 1, maker: None },
+        ),
+    );
+    world.ask(
+        3,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Other work".into(), policy: 1, maker: None },
+        ),
+    );
     match account {
         OneAccount::Claude | OneAccount::Declared => world.declare_claude(),
         OneAccount::ChatGpt => world.add_openai(),
@@ -135,10 +147,13 @@ impl StockBox {
         let provider = self.provider(CLAUDE);
         self.ask(
             2,
-            people::Ask::AccountChange {
-                holder: people::AccountHolder::Own,
-                change: people::AccountChange::DeclareProgram { provider, join: None, name: LOGIN.into() },
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Own,
+                    change: people::AccountChange::DeclareProgram { provider, join: None, name: LOGIN.into() },
+                },
+            ),
         );
         let declared = self
             .driver
@@ -207,13 +222,24 @@ impl StockBox {
         self.providers.get(model.provider).expect("configured init provider").number
     }
 
-    fn ask(&mut self, key: u8, ask: people::Ask) {
-        self.driver.send(Event::Party(PartyInput::Ask {
+    fn ask(&mut self, key: u8, ask: jig_domain_people::PartyIntent) {
+        self.driver.send(Event::Party(PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: self.driver.session(),
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: self.driver.session(),
-            key: [key; 16],
-            ask,
+            kinds: Box::new([]),
         }));
         self.pump();
         let reply = self
@@ -233,12 +259,22 @@ impl StockBox {
     }
 
     fn add_openai(&mut self) {
-        self.driver.send(Event::Party(PartyInput::Ask {
+        self.driver.send(Event::Party(PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(10)),
+                    sign_in: self.driver.session(),
+                    key: [10; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountSignIn {
+                    holder: people::AccountHolder::Own,
+                    provider: self.provider(OPENAI),
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(10)),
-            sign_in: self.driver.session(),
-            key: [10; 16],
-            ask: people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: self.provider(OPENAI) },
+            kinds: Box::new([]),
         }));
         self.pump();
         let source = self
@@ -391,7 +427,11 @@ impl StockBox {
     fn create(&mut self, template: u32, named: Option<&[u8]>) -> u64 {
         let template = self.templates.iter().find(|value| value.number == template).expect("stock template");
         let mut ask = fixtures::chat(1, b"Do the work");
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("create") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("create")
+        };
         let member = batch.first_mut().expect("one member");
         member.executor = people::TaskExecutor::Agent {
             charter: match template.executor {

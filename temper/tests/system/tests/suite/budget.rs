@@ -1,5 +1,4 @@
 //! Budget routing and advisory work in the queries supplied to Smith.
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use serde_json::json;
 use skein_fake_llm_domain::api::{Part, Query, Script, Turn};
@@ -101,7 +100,14 @@ fn budget_questions_and_answers_reach_each_owners_queries_once() {
     b::ask_person(
         &mut root,
         32,
-        people::Ask::AnswerQuestion { project: 1, task: director.task, question: up, words: b::ANSWER.into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director.task,
+                words: b::ANSWER.into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: up },
+            },
+        ),
     );
     let a = b::latest(&root, a.task);
     let agent = run(

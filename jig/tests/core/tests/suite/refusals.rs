@@ -39,15 +39,29 @@ fn deciding_an_escalation_after_its_release_is_refused_as_not_waiting() {
     world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let revision = hold_revision(&world, task);
-    ask(&mut world, 61, people::Ask::Release { project: 1, task, revision, again: None });
+    ask(
+        &mut world,
+        61,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
     ask(
         &mut world,
         62,
-        people::Ask::DecideEscalation { project: 1, task, revision, decision: people::EscalationDecision::Pass },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision,
+                decision: people::EscalationDecision::Pass,
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWaiting)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWaiting)))
     );
 }
 
@@ -64,18 +78,27 @@ fn deciding_an_escalation_another_party_decided_says_by_whom() {
         &mut world,
         first,
         61,
-        people::Ask::DecideEscalation {
-            project: 1,
-            task,
-            revision,
-            decision: people::EscalationDecision::Reject { reason: b"leave held".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision,
+                decision: people::EscalationDecision::Reject { reason: b"leave held".as_slice().into() },
+            },
+        ),
     );
     ask_as(
         &mut world,
         second,
         62,
-        people::Ask::DecideEscalation { project: 1, task, revision, decision: people::EscalationDecision::Pass },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision,
+                decision: people::EscalationDecision::Pass,
+            },
+        ),
     );
     assert!(matches!(
         world.people_answers.last(),
@@ -101,11 +124,18 @@ fn deciding_an_escalation_of_an_unseen_project_is_unknown() {
         &mut world,
         other,
         62,
-        people::Ask::DecideEscalation { project: 1, task, revision, decision: people::EscalationDecision::Pass },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision,
+                decision: people::EscalationDecision::Pass,
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
     );
 }
 
@@ -183,7 +213,14 @@ fn a_proposal_pending_when_the_policy_narrows_still_waits() {
             note_resources: Box::new([]),
         },
     };
-    ask(&mut world, 64, people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::Role(role) });
+    ask(
+        &mut world,
+        64,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy { change: people::PolicyChange::Role(role) },
+        ),
+    );
     let key = root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)));
     let Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) = world.store.rows.get(&key) else {
         panic!("pending proposal remains stored");

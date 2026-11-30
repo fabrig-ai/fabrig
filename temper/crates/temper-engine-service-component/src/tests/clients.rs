@@ -283,16 +283,24 @@ fn a_link_printed_on_the_first_clock_tick_is_live() {
 }
 #[test]
 fn a_chat_ask_reaches_the_root_as_a_party_ask() {
-    let ask = core::Event::People(people::Event::Ask {
+    let ask = core::Event::Act {
+        act: Box::new({
+            let intent = super::fixtures::chat(1, b"question");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: REPLY, sign_in: 3, key: [5; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: REPLY,
-        sign_in: 3,
-        key: [5; 16],
-        ask: super::fixtures::chat(1, b"question"),
-    });
-    let Ok(root::PartyInput::Ask { models: _, reply_to, sign_in, key, ask }) = translation::to_root(ask) else {
+    };
+    let Ok(root::PartyInput::Act { act, carrying: None, .. }) = translation::to_root(ask) else { panic!("party ask") };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
         panic!("party ask")
     };
+    let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     assert_eq!(reply_to, REPLY);
     assert_eq!(sign_in, 3);
     assert_eq!(key, [5; 16]);
@@ -329,12 +337,19 @@ fn not_ready_uses_the_clients_reply_vocabulary() {
         ),
         (
             "ask",
-            root::PartyInput::Ask {
+            root::PartyInput::Act {
+                act: Box::new({
+                    let intent = super::fixtures::chat(1, b"question");
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party { reply: REPLY, sign_in: 3, key: [5; 16] },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: REPLY,
-                sign_in: 3,
-                key: [5; 16],
-                ask: super::fixtures::chat(1, b"question"),
+                kinds: Box::new([]),
             },
             people::Reply::Again(people::Again::NotReady),
         ),
@@ -966,16 +981,28 @@ fn failed_clients_bind(opened: bool, closed: bool) {
 #[test]
 fn original_model_names_reach_the_root() {
     let mut ask = super::fixtures::chat(1, b"question");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("fixture creates a chat") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("fixture creates a chat")
+    };
     batch[0].authority.models = Some(people::Models::Named(1));
-    let event = core::Event::People(people::Event::Ask {
-        reply_to: REPLY,
-        sign_in: 3,
-        key: [5; 16],
-        ask,
+    let event = core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: REPLY, sign_in: 3, key: [5; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([Box::from(b"small".as_slice())]),
-    });
-    let Ok(root::PartyInput::Ask { models, .. }) = translation::to_root(event) else { panic!("party ask") };
+    };
+    let Ok(root::PartyInput::Act { act: _, carrying: None, models, .. }) = translation::to_root(event) else {
+        panic!("party ask")
+    };
     assert_eq!(models.as_ref(), &[Box::<[u8]>::from(b"small".as_slice())]);
 }
 
@@ -1198,27 +1225,48 @@ fn settings_application_items(bytes: &[u8]) -> Box<[core::settings::Item]> {
 fn settings_entrances(bytes: &[u8]) -> [core::Event; 2] {
     use core::settings as s;
     [
-        core::Event::ChangeSettings {
-            reply_to: REPLY,
-            sign_in: 3,
-            key: [5; 16],
-            digest: [6; 32],
-            change: Box::new(s::Change {
+        {
+            let change = Box::new(s::Change {
                 against: 1,
                 items: settings_application_items(bytes),
                 running: s::Running::Stays,
-            }),
+            });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party { reply: REPLY, sign_in: 3, key: [5; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [6; 32],
+                        projects: core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         },
-        core::Event::ProposeSettings {
-            reply_to: REPLY,
-            sign_in: 3,
-            key: [5; 16],
-            digest: [6; 32],
-            change: Box::new(s::Proposed {
+        {
+            let change = Box::new(s::Proposed {
                 against: 1,
                 items: settings_application_items(bytes),
                 reason: b"landing".as_slice().into(),
-            }),
+            });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party { reply: REPLY, sign_in: 3, key: [5; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::Propose {
+                        proposed: jig_domain_contract::ops::Proposed::Settings {
+                            against: change.against,
+                            digest: [6; 32],
+                        },
+                        reason: change.reason.clone(),
+                        as_holder: false,
+                    },
+                )),
+                carrying: Some(core::Carrying::Proposed(change)),
+                models: Box::new([]),
+            }
         },
     ]
 }
@@ -1235,7 +1283,11 @@ fn settings_entrances_carry_typed_landing_values() {
     }];
     for event in settings_entrances(&bytes) {
         let input = translation::to_root(event).expect("valid settings");
-        let (root::PartyInput::ChangeSettings { kinds, .. } | root::PartyInput::ProposeSettings { kinds, .. }) = input
+        let root::PartyInput::Act {
+            carrying: Some(jig_domain_core::Carrying::Settings(_) | jig_domain_core::Carrying::Proposed(_)),
+            kinds,
+            ..
+        } = input
         else {
             panic!("settings input")
         };

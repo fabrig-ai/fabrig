@@ -128,16 +128,21 @@ fn the_bare_form_explains_why_each_address_is_refused() {
 
 #[test]
 fn the_arguments_document_is_the_clients_table() {
-    let rendered = CLIENT.arguments_document();
-    let path = skein_scratch::paths::tree().join("docs/design/cli/temper-args.md");
-    if temper_test_env::rewrite() {
-        std::fs::write(path, rendered).expect("write arguments document");
-    } else {
-        assert_eq!(
-            std::fs::read_to_string(path).expect("arguments document"),
-            rendered,
-            "regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
-        );
+    let write = temper_test_env::rewrite();
+    let directory = skein_scratch::paths::package().join("reference");
+    for (name, rendered) in
+        [("temper-args.md", CLIENT.arguments_document()), ("temper-env.md", CLIENT.environment_document(&[&CLIENT]))]
+    {
+        let path = directory.join(name);
+        if write {
+            std::fs::write(path, rendered).expect("write table document");
+        } else {
+            assert_eq!(
+                std::fs::read_to_string(path).expect("table document"),
+                rendered,
+                "{name}: regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
+            );
+        }
     }
 }
 

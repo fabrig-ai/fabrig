@@ -18,7 +18,11 @@ fn goal(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
         people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None },
     );
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("goal creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("goal creation")
+    };
     batch[0].symbols = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
     assigned_chat(world, key, ask)
 }

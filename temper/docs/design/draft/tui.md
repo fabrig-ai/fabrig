@@ -132,7 +132,7 @@ their words and look are refined on the recording (section 5).
   `http://HOST:PORT`, on loopback, as `temper open` takes it
   (`../client/line.md`, 1). With none, the address the TUI last
   signed in to; with none kept, `http://127.0.0.1:8367`, the clients'
-  port `temper init` prefers (`../../help/reference/commands.md`). A box
+  port `temper init` prefers (`../../../crates/temper-docs/help/reference/commands.md`). A box
   whose port fell back to another is named by its address.
 - **The printed link, pasted:** the sign-in screen also takes the link
   the box printed, pasted into its field, and signs in by it as `temper

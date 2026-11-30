@@ -65,13 +65,15 @@ fn fund(core: &mut Core, limits: &Limits, key: u8, change: people::PolicyChange)
     let out = watch_outputs(
         core,
         limits,
-        Event::People(people::Event::Ask {
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: 10,
-            key: [key; 16],
-            ask: people::Ask::ChangePolicy { project: 1, change },
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: 10, key: [key; 16] },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::ChangePolicy { change },
+            )),
+            carrying: None,
             models: Box::new([]),
-        }),
+        },
     );
     let mut outcome = None;
     for request in &out {
@@ -94,17 +96,22 @@ fn first_start_project_needs_funding_after_settings_are_raised() {
     assert_eq!(core.tasks.funding(period).unwrap().numbers.budget, 1000);
     assert_eq!(core.tasks.funding(pool).unwrap().numbers.budget, 500);
     let change = raised_settings(&core);
-    watch_outputs(
-        &mut core,
-        &limits,
-        Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(1)),
-            sign_in: 10,
-            key: [1; 16],
-            digest: [1; 32],
-            change: Box::new(change),
-        },
-    );
+    watch_outputs(&mut core, &limits, {
+        let change = Box::new(change);
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 10, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [1; 32],
+                    projects: crate::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(Carrying::Settings(change)),
+            models: Box::new([]),
+        }
+    });
     assert_eq!(core.current.newest(), 2);
     core.reclaim();
     assert_eq!(core.current.policy(1).unwrap().policy.period_spend, 449_696);

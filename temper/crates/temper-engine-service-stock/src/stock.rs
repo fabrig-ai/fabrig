@@ -861,8 +861,11 @@ fn pair(models: &[CatalogueModel]) -> Charter {
     value
 }
 
+/// Instructions for the stock reviewer (charter 4).
+pub const REVIEW_INSTRUCTIONS: &str = include_str!("stock/review.txt");
+
 fn reviewer(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(4, WORK_TURNS, WORK_TIME, include_bytes!("stock/review.txt"), models, FIRST_CHOICES);
+    let mut value = charter(4, WORK_TURNS, WORK_TIME, REVIEW_INSTRUCTIONS.as_bytes(), models, FIRST_CHOICES);
     value.policy.modify = false;
     value.policy.agents = false;
     value
@@ -1002,6 +1005,7 @@ pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Job(3),
     authority::Executor::Job(4),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+    authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Role(0),
     authority::Executor::Role(1),
     authority::Executor::Role(2),

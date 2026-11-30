@@ -233,7 +233,18 @@ fn lost_merge(world: &mut World) -> Result<(), Violation> {
 }
 fn person_words(world: &mut World) -> Result<(), Violation> {
     let task = world.peers.assignments[0].task;
-    scenarios::ask(world, 81, people::Ask::Say { project: 1, task, words: b"Check the edge case".as_slice().into() });
+    scenarios::ask(
+        world,
+        81,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"Check the edge case".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     world.drain()?;
     if !world
         .peers
@@ -249,7 +260,14 @@ fn person_words(world: &mut World) -> Result<(), Violation> {
         scenarios::ask(
             world,
             83,
-            people::Ask::Say { project: 1, task, words: b"Continue with the edge case".as_slice().into() },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: b"Continue with the edge case".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
         );
     }
 
@@ -314,7 +332,14 @@ fn lost_open_settles(world: &mut World, goal: u64) -> Result<(), Violation> {
 )]
 fn goal_issue(world: &mut World) -> Result<(), Violation> {
     let chat = world.peers.assignments[0].clone();
-    scenarios::ask(world, 81, people::Ask::Cancel { project: 1, task: chat.task, reason: Box::new([]), grace: None });
+    scenarios::ask(
+        world,
+        81,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: chat.task, reason: Box::new([]), grace: None },
+        ),
+    );
     world.drain()?;
     scenarios::ask(
         world,

@@ -1,6 +1,5 @@
 use hearth_builder_world::{fixtures, protocol};
 use hearth_test_render::golden;
-use skein_scratch::paths;
 use std::fs;
 
 #[test]
@@ -107,7 +106,7 @@ const SYNTAX: &[(&str, &str)] = &[
 ];
 #[test]
 fn templates_cover_every_statement_and_filter_format_md_names() {
-    let root = paths::tree().join("tests/render/templates/tasks/syntax/tree/etc/syntax");
+    let root = golden::directory("templates").join("tasks/syntax/tree/etc/syntax");
     let mut templates: Vec<_> = fs::read_dir(root)
         .expect("syntax templates")
         .map(|entry| entry.expect("syntax template").path())
@@ -156,13 +155,13 @@ const X1_RENDER_LINES: &str = concat!(
 );
 #[test]
 fn x1_prod_prints_render_md_9_2s_lines() {
-    let text = include_bytes!("../../../render/fleet/expected/x1-prod");
-    assert_eq!(golden::mask12(&fixtures::lines_starting(text, X1_FIELDS)), X1_RENDER_LINES);
+    let text = fs::read(golden::directory("fleet").join("expected/x1-prod")).expect("x1-prod expectation");
+    assert_eq!(golden::mask12(&fixtures::lines_starting(&text, X1_FIELDS)), X1_RENDER_LINES);
 }
 
 #[test]
 fn the_exports_golden_holds_hearth_20s_vpn_files() {
-    let root = paths::tree().join("tests/render/exports");
+    let root = golden::directory("exports");
     for file in fixtures::VPN {
         let bytes = fs::read(root.join(file.path)).expect(file.path);
         assert_eq!(bytes, file.body, "{}", file.path);
@@ -178,9 +177,9 @@ fn the_tool_and_resolution_errors_print_through_the_protocol_world() {
 
 #[test]
 fn errors_are_sorted_by_path_line_column_and_target() {
-    let text = include_bytes!("../../../render/errors/sorted/expected/output");
+    let text = fs::read(golden::directory("errors/sorted").join("expected/output")).expect("sorted error output");
     assert_eq!(
-        fixtures::lines_starting(text, &["tasks/"]),
+        fixtures::lines_starting(&text, &["tasks/"]),
         concat!(
             "tasks/another/task.json:2:15: bad-prod: another: requires a: first file\n",
             "tasks/broken/task.json:3:3: bad-prod: broken: requires a: first guard\n",
@@ -193,7 +192,7 @@ fn errors_are_sorted_by_path_line_column_and_target() {
 
 #[test]
 fn every_kind_of_7_2_but_checks_and_store_has_a_case() {
-    let root = skein_scratch::paths::tree().join("tests/render/errors");
+    let root = golden::directory("errors");
     let mut names: Vec<_> = std::fs::read_dir(root)
         .expect("error golden directory")
         .map(|entry| entry.expect("error golden").file_name().into_string().expect("kind name"))
@@ -205,7 +204,8 @@ fn every_kind_of_7_2_but_checks_and_store_has_a_case() {
 
 #[test]
 fn the_keys_line_is_the_one_hearth_24_pins() {
-    let text = include_str!("../../../render/resolution/expected-known/test-min");
+    let text = fs::read_to_string(golden::directory("resolution").join("expected-known/test-min"))
+        .expect("test-min known resolution");
     let line = text.lines().find(|line| line.starts_with("keys ")).expect("known keys");
     assert_eq!(line, fixtures::TEST_MIN_KEYS_LINE);
 }

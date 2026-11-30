@@ -636,7 +636,7 @@ pub(super) fn tier_configuration_with_runner(directory: &Path, runner: bool) -> 
 }
 
 /// The complete owned deployment and its non-secret files, as the walk server's step 1 writes them (temper help server).
-pub const EXAMPLE: &[u8] = include_bytes!("../../../docs/examples/owned.json");
+pub const EXAMPLE: &[u8] = temper_service_core::startup::OWNED.as_bytes();
 /// The example's three listeners, provider, binaries and optional agent review.
 pub struct Owned {
     pub forgejo: SocketAddr,
@@ -912,7 +912,7 @@ pub fn bounded_template(directory: &Path) -> Bounded {
 /// The reference overlays init's document (temper/docs/design/protocol/configuration/reference.md).
 #[must_use]
 pub fn bounded_reference(directory: &Path) -> Bounded {
-    bounded_template_profile(directory, Some(include_bytes!("../../../docs/examples/reference/room.json")))
+    bounded_template_profile(directory, Some(temper_docs::reference::ROOM.as_bytes()))
 }
 
 fn merge_profile(value: &mut serde_json::Value, overlay: serde_json::Value) {

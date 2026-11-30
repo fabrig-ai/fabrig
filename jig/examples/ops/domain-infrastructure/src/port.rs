@@ -484,13 +484,11 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
             Request::Closed { task } => say_effect(out, effects::Up::Closed { task }),
             Request::Released { task } => say_effect(out, effects::Up::Released { task }),
             Request::Close { key, project, chat } => out.push(Out::Up(jig::Up::Act {
-                key,
-                act: Box::new(ops::Act::Close {
-                    project,
-                    task: chat,
-                    grace: Some(domain.port.grace),
-                    reason: domain.port.reason.clone(),
-                }),
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Deployment { connector: jig::Connector(number), key, reply: None },
+                    ApplicationScope::Project(project),
+                    ops::Op::Close { task: chat, grace: Some(domain.port.grace), reason: domain.port.reason.clone() },
+                )),
                 carried: None,
             })),
             Request::Make { key } => out.push(Out::AfterCommit(Box::new(Event::Make { key }))),

@@ -8,6 +8,7 @@ mod fence;
 mod flake;
 mod gather_retry;
 mod no_test;
+mod prepared;
 mod released_resolution;
 pub(super) mod waits;
 
@@ -492,7 +493,7 @@ fn taking_keeps_its_stall_through_an_away_forge() {
     let mut d = fixtures::adopted_domain();
     let mut row = fixtures::opening_row();
     let branch = b"pushed".as_slice();
-    row.source = Some(ChangeSource { branch: branch.into(), at: None, finish: None });
+    row.opened_source = Some(ChangeSource { branch: branch.into(), at: None, finish: None });
     row.change.state = State::Taking { requested: false };
     row.change.since = clock.wall;
     row.pending = None;
@@ -3592,6 +3593,7 @@ fn an_ended_writers_slot_stops_waiting_after_its_branch_is_read() {
                 task: fixtures::CHANGE,
                 writer: Some(Writer::Run { task: 52, attempt: 1 }),
                 beside: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
             }),

@@ -98,6 +98,7 @@ fn observe_pull(d: &mut Domain) {
         merge_job: false,
         pending: Box::new([]),
         branch: Some(HEAD),
+        source_tip: None,
         branch_fresh: false,
         drift: None,
         behind: None,

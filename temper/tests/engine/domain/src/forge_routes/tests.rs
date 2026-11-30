@@ -110,12 +110,23 @@ fn an_idle_horizon_keeps_its_end_and_both_sides_of_a_timer() {
 
 fn ask(world: &mut World, key: u8) {
     let ask = world.chat(1, b"Wait for my next input");
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }
 
@@ -140,12 +151,30 @@ fn a_hosted_attempt_can_wait_but_new_owner_work_cannot_be_skipped() {
     let message = fixed.root.deployment().messages + 1;
     for world in [&mut fixed, &mut jumped] {
         let first = &world.assigned[0];
-        world.send(engine::Event::Party(engine::PartyInput::Ask {
+        world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Message {
+                        task: first.task,
+                        words: b"Still working".as_slice().into(),
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(93)),
+                        sign_in: world.signed_in.expect("owner"),
+                        key: [93; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(93)),
-            sign_in: world.signed_in.expect("owner"),
-            key: [93; 16],
-            ask: people::Ask::Say { project: 1, task: first.task, words: b"Still working".as_slice().into() },
+            kinds: Box::new([]),
         }));
     }
     for _ in 0..200 {

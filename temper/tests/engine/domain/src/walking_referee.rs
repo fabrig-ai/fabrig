@@ -164,12 +164,12 @@ impl WalkingReferee {
     pub fn started(&mut self, rows: &BTreeMap<Key, Record>, task: u64) -> Result<(), &'static str> {
         let person = self.person.ok_or("chat before sign-in")?;
         let key = people::RequestKey { person, key: [5; 16] };
-        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { ask, outcome, .. }))) =
+        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome, .. }))) =
             rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Answer(key))))
         else {
             return Err("chat reply before keyed answer commit");
         };
-        if ask.as_ref() != &(crate::walking::chat(1, QUESTION))
+        if intent.as_ref() != &crate::walking::chat(1, QUESTION)
             || *outcome
                 != (people::Outcome::Created {
                     first: task,

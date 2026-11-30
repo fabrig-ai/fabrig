@@ -144,7 +144,7 @@ fn sign_in(driver: &mut Driver, user: u64, reply: u64) -> (u64, u64) {
 }
 
 /// A goal the person asks for under the deployment's charter.
-fn goal(driver: &Driver, spec: &[u8], budget: u64, priority: u32) -> people::Ask {
+fn goal(driver: &Driver, spec: &[u8], budget: u64, priority: u32) -> jig_domain_people::PartyIntent {
     temper_engine_domain_world::walking::goal_from(
         driver.chat_ask(1, spec),
         people::TaskExecutor::Agent { charter: 1 },
@@ -152,14 +152,20 @@ fn goal(driver: &Driver, spec: &[u8], budget: u64, priority: u32) -> people::Ask
     )
 }
 
-fn proposed_goal(spec: &[u8], budget: u64, priority: u32) -> people::Ask {
+fn proposed_goal(spec: &[u8], budget: u64, priority: u32) -> jig_domain_people::PartyIntent {
     let mut ask = jig_test_profile::fixtures::propose_goal(temper_engine_domain_world::walking::goal(
         1,
         spec,
         people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget, priority, deadline: None },
     ));
-    let people::Ask::Propose { action: people::Action::Batch(batch), .. } = &mut ask else { panic!("goal proposal") };
+    let Some(jig_domain_contract::ops::Op::Propose {
+        proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+        ..
+    }) = ask.ops.get_mut(0)
+    else {
+        panic!("goal proposal")
+    };
     batch[0].authority.tools = 3;
     batch[0].authority.delegation =
         people::Delegation { kinds: Box::new([people::Executor::Charter(1)]), tasks: 3, depth: 1 };
@@ -177,27 +183,44 @@ fn a_smith_goal_is_proposed_accepted_planned_and_done() {
     let (owner, owner_session) = sign_in(&mut driver, 7, 301);
     let (maintainer, maintainer_session) = sign_in(&mut driver, 8, 302);
     let (member, member_session) = sign_in(&mut driver, 9, 303);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(304)),
+                sign_in: owner_session,
+                key: [34; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: owner, role: people::Role::Owner },
+                    people::Holding { person: maintainer, role: people::Role::Maintainer },
+                    people::Holding { person: member, role: people::Role::Member },
+                ]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(304)),
-        sign_in: owner_session,
-        key: [34; 16],
-        ask: people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: owner, role: people::Role::Owner },
-                people::Holding { person: maintainer, role: people::Role::Maintainer },
-                people::Holding { person: member, role: people::Role::Member },
-            ]),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = proposed_goal(b"@goalplan Ship the goal", 150, 7);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(305)),
+                    sign_in: member_session,
+                    key: [35; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(305)),
-        sign_in: member_session,
-        key: [35; 16],
-        ask: proposed_goal(b"@goalplan Ship the goal", 150, 7),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let proposal = driver
@@ -217,18 +240,24 @@ fn a_smith_goal_is_proposed_accepted_planned_and_done() {
             .values()
             .any(|row| matches!(row, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(_)))))
     );
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(306)),
+                sign_in: maintainer_session,
+                key: [36; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(member),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(306)),
-        sign_in: maintainer_session,
-        key: [36; 16],
-        ask: people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Party(member),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     // A decided proposal moves to its history family.
@@ -379,12 +408,23 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
     driver.send(world::hello(5));
     driver.settle();
     let (_, owner_session) = sign_in(&mut driver, 7, 401);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = goal(&driver, b"@burstplan Coordinate updates", 50, 1);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(402)),
+                    sign_in: owner_session,
+                    key: [42; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(402)),
-        sign_in: owner_session,
-        key: [42; 16],
-        ask: goal(&driver, b"@burstplan Coordinate updates", 50, 1),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let coordinator = driver
@@ -412,36 +452,44 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
     let mut planner = world::scripted_waiting_agent_for(&first, None, burst_parent_script());
     world::run_assignment(&mut driver, &first, &mut planner);
     assert!(matches!(planner.answer(), run::Answer::Parked { .. }));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(403)),
-        sign_in: owner_session,
-        key: [43; 16],
-        ask: people::Ask::Amend {
-            project: 1,
-            task: coordinator,
-            revision: driver.task(coordinator).expect("live coordinator").revisions.spec,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: None,
-                wake: Some(people::WakePolicy {
-                    words: people::WakeRule::Batch { count: 3, age: Duration::from_secs(100) },
-                    notices: people::WakeRule::Immediate,
-                    news: people::WakeRule::Immediate,
-                    results: people::ResultsWake::LastOrFailure,
-                    questions: true,
-                    answers: true,
-                    timers: true,
-                }),
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason: b"Gather three updates".as_slice().into(),
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(403)),
+                sign_in: owner_session,
+                key: [43; 16],
             },
-        },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: coordinator,
+                revision: driver.task(coordinator).expect("live coordinator").revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: None,
+                        wake: Some(people::WakePolicy {
+                            words: people::WakeRule::Batch { count: 3, age: Duration::from_secs(100) },
+                            notices: people::WakeRule::Immediate,
+                            news: people::WakeRule::Immediate,
+                            results: people::ResultsWake::LastOrFailure,
+                            questions: true,
+                            answers: true,
+                            timers: true,
+                        }),
+                        dependencies: None,
+                        authority: None,
+                        llm: None,
+                        reason: b"Gather three updates".as_slice().into(),
+                    }),
+                    release: None,
+                },
+            },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(

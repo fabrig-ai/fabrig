@@ -10,7 +10,6 @@ use super::{
 use crate::{Core, Limits, Request, judgements::Subject};
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle, parts, procedures, projections, requests, resources, settings, topics};
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, Queue};
@@ -171,17 +170,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
             requests::Up::Marked { subjects } => view::routes::marked(core, source, subjects),
         },
-        Up::Act { key, act, carried } => {
-            let key = people::ActKey { connector: source, key };
-            if core.stopping {
-                return party::deployment_acts::answer(
-                    None,
-                    key,
-                    carried,
-                    people::Outcome::Again(people::Again::NotReady),
-                );
-            }
-            party::deployment_acts::start(core, env, work, None, key, act, carried)
+        Up::Act { act, carried } => {
+            let carrying = match carried {
+                Some(carried) => Some(crate::Carrying::Key(carried)),
+                None => None,
+            };
+            party::deployment_acts::start(core, env, work, Some(source), act, carrying, Box::new([]))
         }
     }
 }

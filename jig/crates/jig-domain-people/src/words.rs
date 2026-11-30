@@ -1,27 +1,30 @@
 //! Party words are UTF-8 at request admission (client/domain/contract/documents.md, 3).
-use crate::{Ask, EscalationDecision, NoteChange, PersonResult, ProposalDecision};
+use crate::{EscalationDecision, NoteChange, PersonResult, ProposalDecision};
+use jig_domain_contract::ops::{Amending, Batch, Op, Proposed};
 use skein_lib::bytes::is_utf8;
 
-pub(crate) fn valid(ask: &Ask) -> bool {
-    match ask {
-        Ask::Talk { words, .. } | Ask::Say { words, .. } | Ask::AnswerQuestion { words, .. } => is_utf8(words),
-        Ask::Propose { action: crate::Action::Batch(batch), reason, .. } => is_utf8(reason) && batch_words(batch),
-        Ask::Create { batch, .. } | Ask::Delegate { batch, .. } => batch_words(batch),
-        Ask::MakeService { name, .. } => is_utf8(name),
-        Ask::Restore { reason, .. }
-        | Ask::Propose { action: crate::Action::Settings { .. }, reason, .. }
-        | Ask::Move { reason, .. }
-        | Ask::Cancel { reason, .. }
-        | Ask::Stop { reason, .. } => is_utf8(reason),
-        Ask::DecideEscalation { decision, .. } => match decision {
+pub(crate) fn valid(op: &Op) -> bool {
+    match op {
+        Op::Talk { words, .. } | Op::Message { words, .. } => is_utf8(words),
+        Op::Propose { proposed: Proposed::Batch(Batch::People(batch)), reason, .. } => {
+            is_utf8(reason) && batch_words(batch)
+        }
+        Op::Create { batch: Batch::People(batch) } | Op::Delegate { batch, .. } => batch_words(batch),
+        Op::MakeService { name, .. } => is_utf8(name),
+        Op::Restore { reason, .. }
+        | Op::Propose { proposed: Proposed::Settings { .. }, reason, .. }
+        | Op::Move { reason, .. }
+        | Op::Cancel { reason, .. }
+        | Op::Stop { reason, .. } => is_utf8(reason),
+        Op::DecideEscalation { decision, .. } => match decision {
             EscalationDecision::Reject { reason } => is_utf8(reason),
             EscalationDecision::Release | EscalationDecision::Pass => true,
         },
-        Ask::DecideProposal { decision, .. } => match decision {
+        Op::DecideProposal { decision, .. } => match decision {
             ProposalDecision::Reject { reason } => is_utf8(reason),
             ProposalDecision::Accept | ProposalDecision::Pass => true,
         },
-        Ask::AnswerPerson { result, .. } => match result {
+        Op::AnswerPerson { result, .. } => match result {
             PersonResult::Report { words } | PersonResult::Verdict { words, .. } => is_utf8(words),
             PersonResult::Failure { reason } => is_utf8(reason),
             PersonResult::Approved { words, .. } => match words {
@@ -29,40 +32,53 @@ pub(crate) fn valid(ask: &Ask) -> bool {
                 None => true,
             },
         },
-        Ask::EditNote { change, .. } => match change.as_ref() {
+        Op::EditNote { change, .. } => match change.as_ref() {
             NoteChange::Correct { description, body, .. } => is_utf8(description) && is_utf8(body),
             NoteChange::Delete { .. } => true,
         },
-        Ask::Propose { action: crate::Action::Amend { amendment, .. }, reason, .. } => {
+        Op::Propose { proposed: Proposed::Amend { amendment, .. }, reason, .. } => {
             is_utf8(reason) && amendment_words(amendment)
         }
-        Ask::Amend { amendment, .. } => amendment_words(amendment),
-        Ask::ReissueService { .. }
-        | Ask::Compound { .. }
-        | Ask::MarkSeen { .. }
-        | Ask::Application { .. }
-        | Ask::Adopt { .. }
-        | Ask::TakePerson { .. }
-        | Ask::HandBackPerson { .. }
-        | Ask::Conclude { .. }
-        | Ask::Lift { .. }
-        | Ask::Leave { .. }
-        | Ask::Measure { .. }
-        | Ask::Release { .. }
-        | Ask::SetRoles { .. }
-        | Ask::ChangePolicy { .. }
-        | Ask::RemoveProject { .. }
-        | Ask::SetVisibility { .. }
-        | Ask::Rename { .. }
-        | Ask::MakeProject { .. }
-        | Ask::ChangeSettings { .. }
-        | Ask::PauseWorker { .. }
-        | Ask::MoveToNewest { .. }
-        | Ask::SetPool { .. }
-        | Ask::Withdraw { .. }
-        | Ask::AccountSignIn { .. }
-        | Ask::AccountSignOut { .. }
-        | Ask::AccountChange { .. } => true,
+        Op::Amend { change: Amending::People { amendment, .. }, .. } => amendment_words(amendment),
+        Op::ReissueService { .. }
+        | Op::Seen { .. }
+        | Op::Application { .. }
+        | Op::Adopt { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::Conclude { .. }
+        | Op::Lift { .. }
+        | Op::Leave { .. }
+        | Op::Measure { .. }
+        | Op::Release { .. }
+        | Op::SetRoles { .. }
+        | Op::ChangePolicy { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::Rename { .. }
+        | Op::MakeProject { .. }
+        | Op::ChangeSettings { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::SetPool { .. }
+        | Op::Withdraw { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. } => true,
+        Op::Create { batch: Batch::Tasks(_) }
+        | Op::Amend { change: Amending::Tasks { .. }, .. }
+        | Op::Propose {
+            proposed: Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_), ..
+        }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. } => false,
     }
 }
 

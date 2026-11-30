@@ -39,6 +39,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::DiffPaths { .. }
         | Op::Contents { .. }
         | Op::Merge { .. }
+        | Op::ProjectHead { .. }
         | Op::Replay { .. }
         | Op::FinishHook { .. }
         | Op::Commit { .. }

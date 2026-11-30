@@ -3065,7 +3065,11 @@ fn poll_clocked_gate_with_report(
     clock: &Env<Limits>,
     run: &skein_forge::api::Run,
 ) -> (policy::Decision, Option<Box<[jig_domain_core_vocabulary::waits::Reported]>>) {
-    use skein_forge::api::{Answer, Op, Read};
+    offer_clocked_gate(d, clock);
+    finish_clocked_gate(d, clock, run)
+}
+
+fn offer_clocked_gate(d: &mut Domain, clock: &Env<Limits>) -> Queue<Request> {
     let mut out = Queue::uncapped();
     step(
         d,
@@ -3088,6 +3092,15 @@ fn poll_clocked_gate_with_report(
         },
         &mut out,
     );
+    out
+}
+
+fn finish_clocked_gate(
+    d: &mut Domain,
+    clock: &Env<Limits>,
+    run: &skein_forge::api::Run,
+) -> (policy::Decision, Option<Box<[jig_domain_core_vocabulary::waits::Reported]>>) {
+    use skein_forge::api::{Answer, Op, Read};
     for _ in 0..20_u32 {
         let (call, op) = fixtures::next_at(d, clock);
         let answer = match op {

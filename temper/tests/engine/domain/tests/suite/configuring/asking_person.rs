@@ -129,7 +129,11 @@ pub(crate) fn world() -> PersonWorld {
         people::TaskExecutor::Agent { charter: CHAT },
         jig_test_profile::fixtures::Goal { budget: 512, priority: 1, deadline: None },
     );
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("goal") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("goal")
+    };
     // Its conversation carries the child's question to the goal's person.
     batch[0].flags.conversation = true;
     world.ask(world.owner, 30, ask);
@@ -272,7 +276,11 @@ pub(crate) fn world() -> PersonWorld {
     world.driver.send(Event::Party(PartyInput::Period { project: 2, period: 1, budget: period_budget, next: None }));
     world.driver.settle();
     let mut ask = world.driver.chat_ask(2, b"ELSEWHERE private work");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("other task") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("other task")
+    };
     batch[0].executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
     batch[0].flags.conversation = false;
     batch[0].flags.listed = true;

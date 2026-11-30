@@ -51,18 +51,31 @@ fn propose(world: &mut World, role: &engine::Assignment, words: &[u8]) -> (u64, 
 }
 
 fn decide(world: &mut World, role: u64, proposal: u64, decision: people::ProposalDecision) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(role),
+                    proposal,
+                    decision,
+                    running: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(152)),
+                    sign_in: world.signed_in.expect("role's person signed in"),
+                    key: [152; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(152)),
-        sign_in: world.signed_in.expect("role's person signed in"),
-        key: [152; 16],
-        ask: people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Task(role),
-            proposal,
-            decision,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
 }

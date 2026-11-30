@@ -1,6 +1,11 @@
 //! The person's playground acts and the deployment's reset (temper/docs/design/protocol/setup/playground.md).
 use super::{Decision, Delivery, Domain, Env, Limits, Work, applications, core, emit, forge, people};
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    Connector,
+    ops::{Act, Actor, Op},
+    requests::ApplicationScope,
+};
 use skein_lib::{ReplyTo, Token};
 
 /// Temper's chat template (temper/docs/design/protocol/configuration/README.md, 2).
@@ -64,8 +69,6 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
     let Some(context) = domain.playground_contexts.get_mut(&request) else { return };
     let carried = context.carried.take();
-    let sign_in = context.sign_in;
-    let original = context.key;
     let account = held_account(domain);
     domain.playground_start = Some(Start { request, forge, account, project: None });
     if account.is_some() {
@@ -74,21 +77,21 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
         }
         project(domain, env, decision);
     } else if let Some(carried) = carried {
-        let reply_to = reply_to(domain, Reply::Account);
-        domain.work.push(Work::Core(core::Event::Key {
-            reply_to,
-            sign_in,
-            key: key(original, b"account"),
-            ask: Box::new(people::Ask::AccountChange {
+        act(
+            domain,
+            Reply::Account,
+            b"account",
+            ApplicationScope::Own,
+            Op::AccountChange {
                 holder: people::AccountHolder::Deployment,
                 change: people::AccountChange::AddKey {
                     provider: domain.playground_provider.expect("configured playground"),
                     join: None,
                     digest: carried.digest,
                 },
-            }),
-            carried,
-        }));
+            },
+            Some(core::Carrying::Key(carried)),
+        );
     } else {
         fail(domain, forge::StartFailure::Account);
     }
@@ -99,13 +102,24 @@ fn progress(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
         super::save(decision, &env.limits, crate::Write::Save(crate::Record::Forge { row: Box::new(row) }));
     }
 }
-fn ask(domain: &mut Domain, phase: Reply, purpose: &[u8], ask: people::Ask) {
+fn act(
+    domain: &mut Domain,
+    phase: Reply,
+    purpose: &[u8],
+    scope: ApplicationScope,
+    op: Op,
+    carrying: Option<core::Carrying>,
+) {
     let start = domain.playground_start.as_ref().expect("active start");
     let context = domain.playground_contexts.get(&start.request).expect("start envelope");
     let sign_in = context.sign_in;
     let key = key(context.key, purpose);
     let reply_to = reply_to(domain, phase);
-    domain.work.push(Work::People(people::Event::Ask { reply_to, sign_in, key, ask, models: Box::new([]) }));
+    domain.work.push(Work::Core(core::Event::Act {
+        act: Box::new(Act::one(Actor::Party { reply: reply_to, sign_in, key }, scope, op)),
+        carrying,
+        models: Box::new([]),
+    }));
 }
 fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     progress(domain, env, decision);
@@ -113,7 +127,14 @@ fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
         fail(domain, forge::StartFailure::Adoption);
         return;
     };
-    ask(domain, Reply::Project, b"project", people::Ask::MakeProject { name: "Demo".into(), policy });
+    act(
+        domain,
+        Reply::Project,
+        b"project",
+        ApplicationScope::Deployment,
+        Op::MakeProject { name: "Demo".into(), policy, maker: None },
+        None,
+    );
 }
 fn fail(domain: &mut Domain, why: forge::StartFailure) {
     domain.playground_start = None;
@@ -131,19 +152,18 @@ pub(crate) fn reply(
     if request != Some(start.request) {
         return;
     }
+    let outcome = match reply {
+        people::Reply::Outcome(outcome) => Some(outcome),
+        people::Reply::SignedIn { .. }
+        | people::Reply::SignedOut
+        | people::Reply::Again(_)
+        | people::Reply::Full { .. }
+        | people::Reply::Refused(_)
+        | people::Reply::Signer(_) => None,
+    };
     match phase {
         Reply::Account => {
-            let kept = match reply {
-                people::Reply::Outcome(people::Outcome::AccountKeyKept { .. }) => true,
-                people::Reply::Outcome(_)
-                | people::Reply::SignedIn { .. }
-                | people::Reply::SignedOut
-                | people::Reply::Again(_)
-                | people::Reply::Full { .. }
-                | people::Reply::Refused(_)
-                | people::Reply::Signer(_) => false,
-            };
-            if kept {
+            if let Some(people::Outcome::AccountKeyKept { .. }) = outcome {
                 let account = held_account(domain);
                 domain.playground_start.as_mut().expect("start").account = account;
                 project(domain, env, decision);
@@ -152,49 +172,31 @@ pub(crate) fn reply(
             }
         }
         Reply::Project => {
-            let project = match reply {
-                people::Reply::Outcome(people::Outcome::ProjectMade { project }) => Some(project),
-                people::Reply::Outcome(_)
-                | people::Reply::SignedIn { .. }
-                | people::Reply::SignedOut
-                | people::Reply::Again(_)
-                | people::Reply::Full { .. }
-                | people::Reply::Refused(_)
-                | people::Reply::Signer(_) => None,
-            };
-            if let Some(project) = project {
+            if let Some(people::Outcome::ProjectMade { project }) = outcome {
                 let start = domain.playground_start.as_mut().expect("start");
                 start.project = Some(project);
                 let account = start.account.expect("scripted account");
                 progress(domain, env, decision);
-                ask(
+                act(
                     domain,
                     Reply::Uses,
                     b"uses",
-                    people::Ask::AccountChange {
+                    ApplicationScope::Own,
+                    Op::AccountChange {
                         holder: people::AccountHolder::Deployment,
                         change: people::AccountChange::SetUses {
                             account,
                             uses: Some(Box::new([people::Use::Project(project)])),
                         },
                     },
+                    None,
                 );
             } else {
                 fail(domain, forge::StartFailure::Adoption);
             }
         }
         Reply::Uses => {
-            let changed = match reply {
-                people::Reply::Outcome(people::Outcome::AccountChanged) => true,
-                people::Reply::Outcome(_)
-                | people::Reply::SignedIn { .. }
-                | people::Reply::SignedOut
-                | people::Reply::Again(_)
-                | people::Reply::Full { .. }
-                | people::Reply::Refused(_)
-                | people::Reply::Signer(_) => false,
-            };
-            if changed {
+            if let Some(people::Outcome::AccountChanged) = outcome {
                 adopt(domain);
             } else {
                 fail(domain, forge::StartFailure::Account);
@@ -219,7 +221,7 @@ fn adopt(domain: &mut Domain) {
             sign_in,
             key,
             digest: skein_lib::sha256::digest(b"temper playground adoption"),
-            scope: people::ApplicationScope::Project(project),
+            scope: ApplicationScope::Project(project),
             carried: None,
         },
         crate::Application::Forge(forge::Ask::Adopt(forge::Adoption {
@@ -312,22 +314,26 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 }
 pub(crate) fn reset(domain: &mut Domain, key: [u8; 16], act: forge::ResetAct) {
     let reply_to = reply_to(domain, Reply::Reset { key, act });
-    let act = match act {
-        forge::ResetAct::RemoveProject { project } => people::Act::RemoveProject {
-            project,
-            grace: match domain.engine.core().current.template(CHAT_TEMPLATE) {
-                Some(template) => template.grace,
-                None => None,
+    let (scope, op) = match act {
+        forge::ResetAct::RemoveProject { project } => (
+            ApplicationScope::Project(project),
+            Op::RemoveProject {
+                grace: match domain.engine.core().current.template(CHAT_TEMPLATE) {
+                    Some(template) => template.grace,
+                    None => None,
+                },
             },
-        },
-        forge::ResetAct::RemoveAccount { account } => people::Act::RemoveAccount { account },
+        ),
+        forge::ResetAct::RemoveAccount { account } => (ApplicationScope::Deployment, Op::RemoveAccount { account }),
     };
     domain.work.push(Work::Core(core::Event::Act {
-        reply_to,
-        connector: domain.config.forge_connector,
-        key,
-        act: Box::new(act),
-        carried: None,
+        act: Box::new(Act::one(
+            Actor::Deployment { connector: Connector(domain.config.forge_connector), key, reply: Some(reply_to) },
+            scope,
+            op,
+        )),
+        carrying: None,
+        models: Box::new([]),
     }));
 }
 pub(crate) fn acted(
@@ -344,7 +350,10 @@ pub(crate) fn acted(
     };
     let (keep, why) = match outcome {
         people::Outcome::Again(_) => (true, None),
-        people::Outcome::Refused(people::Refusal::NotOffered) => (
+        people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::NotOffered),
+        }) => (
             true,
             Some(match act {
                 forge::ResetAct::RemoveProject { .. } => {
@@ -355,12 +364,12 @@ pub(crate) fn acted(
                 }
             }),
         ),
-        people::Outcome::Refused(people::Refusal::Role { held: None }) => {
-            (true, Some(b"no first owner configured".as_slice()))
-        }
+        people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Role { held: None }),
+        }) => (true, Some(b"no first owner configured".as_slice())),
         people::Outcome::Restored { .. }
         | people::Outcome::Refused(_)
-        | people::Outcome::CompoundRefused { .. }
         | people::Outcome::Compound { .. }
         | people::Outcome::AccountRemoved { .. }
         | people::Outcome::SettingsChanged { .. }

@@ -7,6 +7,7 @@ pub use answer::{Answer, answer};
 pub mod id;
 mod program;
 mod transport;
+pub mod tree;
 pub use check::{Checked, Refusal, check};
 pub use program::{Git, Start};
 pub use transport::{Transport, Typed};

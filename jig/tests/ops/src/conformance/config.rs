@@ -350,13 +350,13 @@ pub fn task_authority(spend: u64) -> tasks::Authority {
 }
 
 #[must_use]
-pub fn chat(words: &[u8]) -> jig_domain_people::Ask {
+pub fn chat(words: &[u8]) -> jig_domain_people::PartyIntent {
     const CONFIG_SEED: u64 = 0;
     let (config, limits) = root(CONFIG_SEED);
     chat_from(&config, &limits, words)
 }
 
-pub(super) fn chat_from(config: &Config, limits: &Limits, words: &[u8]) -> jig_domain_people::Ask {
+pub(super) fn chat_from(config: &Config, limits: &Limits, words: &[u8]) -> jig_domain_people::PartyIntent {
     let members = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
     jig_test_profile::fixtures::create_chat(&members, 1, 0, words.into())
 }

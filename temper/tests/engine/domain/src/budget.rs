@@ -81,20 +81,35 @@ pub fn configured(mut configs: [engine::Config; 2]) -> (Driver, engine::Assignme
     driver.sign_in();
     driver.settle();
     let mut ask = driver.chat_ask(1, b"Direct the budget investigation.");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat")
+    };
     batch[0].flags.ended_by = people::EndedBy::Result;
     ask_person(&mut driver, 31, ask);
     let director = driver.last_assignment();
     (driver, director)
 }
 
-pub fn ask_person(driver: &mut Driver, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+pub fn ask_person(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
 }

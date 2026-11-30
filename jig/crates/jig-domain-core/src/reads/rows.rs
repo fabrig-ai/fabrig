@@ -140,6 +140,8 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
                 ..
             }
             | Read::Frame
+            | Read::RelatedTaskText { .. }
+            | Read::Recall { .. }
             | Read::TaskText { .. }
             | Read::Task { .. }
             | Read::Proposal { .. }
@@ -194,6 +196,8 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
             let (group, filter) = match read {
                 Read::Inbox { group, filter, .. } => (group, filter),
                 Read::Frame
+                | Read::RelatedTaskText { .. }
+                | Read::Recall { .. }
                 | Read::TaskText { .. }
                 | Read::Task { .. }
                 | Read::Proposal { .. }

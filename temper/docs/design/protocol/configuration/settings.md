@@ -141,7 +141,7 @@ The pages a person meets it on are `../../client/pages/settings.md`, 2.
 - **Their writers name none of them:** `temper-box init`'s document and
   files (`../setup/init.md`, 5 and 6); the box, which has no document of
   its own but `temper-box init`'s (`../setup/box.md`);
-  `docs/examples/owned.json` and its instructions; the cluster
+  `temper/crates/temper-service-core/owned.json` and its instructions; the cluster
   fixture's engine documents, whose stories apply their own values as a
   settings file through ctl after sign-in; the fake backends' document
   rewriter (`temper-fake`'s backends); the tests' documents and

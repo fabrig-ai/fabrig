@@ -175,7 +175,7 @@ fn an_observer_is_refused_a_request_and_told_why() {
             .values()
             .filter(|row| matches!(row,
         jig_test_domain::Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome, .. }))
-        if matches!(outcome, people::Outcome::Refused(people::Refusal::Role { held: Some(people::Role::Observer) }))))
+        if matches!(outcome, people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Observer) }) }))))
             .count(),
         0
     );

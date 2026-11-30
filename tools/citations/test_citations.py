@@ -151,6 +151,32 @@ class Citations(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"{DESIGN}/c.md:5: path gone.md", result.stdout)
 
+    def test_temper_docs_is_read_but_other_crate_markdown_is_not(self):
+        page = "temper/crates/temper-docs/help/a.md"
+        text = "# a\n\nSee `gone.md`.\n"
+        self.write(page, text)
+        self.write("temper/crates/temper-x/README.md", text)
+        self.commit("add crate Markdown")
+
+        for args in (("--all",), ("--base", "HEAD~1")):
+            with self.subTest(args=args):
+                result = self.run_check(*args)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [
+                    f"{page}:3: path gone.md (rel-dead): See `gone.md`."
+                ])
+
+    def test_temper_docs_resolves_by_root_and_tree_relative_paths(self):
+        path = "crates/temper-docs/help/a.md"
+        self.write(f"temper/{path}", DOC)
+        # A suffix lookup would prefer this page, which lacks the cited section.
+        self.write(f"hearth/docs/{path}", "# Different page\n")
+        self.write(f"{TEMPER}/c.md", f"# c\n\nSee `temper/{path}`, 2.1.\n\nSee `{path}`, 2.1.\n")
+        self.commit("cite temper-docs")
+
+        result = self.run_check("--all")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_a_path_two_directories_up_is_read(self):
         self.write(f"{DESIGN}/x/y/c.md",
                    "# c\n\n## 1. One\n\nSee `../../a.md`, 2.1, and `../../a.md`, 7.\n")

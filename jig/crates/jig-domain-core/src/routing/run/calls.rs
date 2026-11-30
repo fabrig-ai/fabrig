@@ -5,14 +5,19 @@
 use super::{Call, Proposing};
 use crate::host_work::HostWork;
 use crate::{
-    CallHolder, CallKey, CallPart, CallRecord, Core, CoreRecord, EscalationChoice, Event, Held, Limits, NamedAction,
-    Now, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
+    CallHolder, CallKey, CallPart, CallRecord, Carrying, Core, CoreRecord, Event, Held, Limits, Now, Record, Request,
+    RoutedCall, ToolKind, Write,
     routing::{NoteRoute, Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
+use jig_domain_contract::{
+    ops::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed, party},
+    requests::ApplicationScope,
+};
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
+use party::{EscalationDecision, ProposalDecision, Proposer};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
 fn connector_topic(kind: tasks::SubscriptionKind) -> Option<(u16, u64)> {
@@ -277,7 +282,7 @@ pub(crate) fn named_proposal_decide(
     call: Call,
     proposer: u64,
     proposal: u64,
-    choice: ProposalChoice,
+    choice: ProposalDecision,
 ) -> Queue<Request> {
     let Call { to, key } = call;
     let Some(pending) = core.tasks.proposal(proposer, proposal) else {
@@ -295,9 +300,9 @@ pub(crate) fn named_proposal_decide(
         return proposal_refused(core, to, key, tasks::Refusal::Reference);
     }
     let next = match choice {
-        ProposalChoice::Accept => return named_proposal_accept(core, env, work, to, key, pending),
-        ProposalChoice::Reject { reason } => tasks::ProposalDecision::Reject { reason },
-        ProposalChoice::Pass => {
+        ProposalDecision::Accept => return named_proposal_accept(core, env, work, to, key, pending),
+        ProposalDecision::Reject { reason } => tasks::ProposalDecision::Reject { reason },
+        ProposalDecision::Pass => {
             let Some(holder) = core.proposal_holder(
                 &env.limits,
                 proposer,
@@ -411,7 +416,7 @@ pub(crate) fn named_escalation(
     call: Call,
     task: u64,
     revision: u64,
-    choice: EscalationChoice,
+    choice: EscalationDecision,
 ) -> Queue<Request> {
     let Call { to, key } = call;
     let Some(context) = core.tasks.escalation(task) else {
@@ -434,7 +439,7 @@ pub(crate) fn named_escalation(
     let role = core.people.role(context.requester, context.project);
     let mut passed_up = false;
     let semantic = match choice {
-        EscalationChoice::Release => {
+        EscalationDecision::Release => {
             if core.escalation_recipient(&env.limits, &context, role) == Some(holder) {
                 tasks::EscalationDecision::Release
             } else {
@@ -445,8 +450,8 @@ pub(crate) fn named_escalation(
                 tasks::EscalationDecision::Pass { holder: next }
             }
         }
-        EscalationChoice::Reject { reason } => tasks::EscalationDecision::Reject { reason },
-        EscalationChoice::Pass => {
+        EscalationDecision::Reject { reason } => tasks::EscalationDecision::Reject { reason },
+        EscalationDecision::Pass => {
             let Some(next) = core.escalation_recipient_after(&env.limits, &context, role, Some(holder)) else {
                 return escalation_refused(core, to, key, task, tasks::Refusal::Reference);
             };
@@ -473,65 +478,108 @@ pub(crate) fn named_escalation(
     Queue::uncapped()
 }
 
-#[expect(clippy::too_many_lines, reason = "one generic named-call vocabulary routes its finite task continuations")]
-pub(crate) fn named_action(
+/// A run has one operation. Reject unoffered forms before touching call state.
+pub(crate) fn act(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    to: ReplyTo,
-    key: CallKey,
-    action: NamedAction,
+    act: Act,
+    carrying: Option<Carrying>,
+    models: &[Box<[u8]>],
 ) -> Queue<Request> {
-    if !core.current_proof(key.task, key.attempt) {
-        return Queue::uncapped();
+    let mut offered = true;
+    for op in &act.ops {
+        if !authority::offered(&act.by, op) {
+            offered = false;
+            break;
+        }
     }
-    let action = match action {
-        NamedAction::ReadTask { task, field, from, room } => {
-            return crate::reads::run_task::run(
-                core,
-                env,
-                to,
-                key,
-                crate::reads::run_task::Read { task, field, from, room, joined: false },
-            );
+    let Act { by, scope, mut ops, compound } = act;
+    let Actor::Run { call: key, reply: to } = by else { unreachable!("run act") };
+    if !offered || compound || ops.len() != 1 {
+        return unavailable(to, key);
+    }
+    let op = ops.swap_remove(0).expect("one run operation");
+    if core.stopping {
+        if let Op::Create { .. } = op {
+            return crate::routing::stopping::continued_call(core, to, key);
         }
-        NamedAction::PersonRead(read) => return crate::reads::person::run(core, env, to, key, *read),
-        NamedAction::Settings(read) => return crate::reads::settings::run(core, env, to, key, read),
-        NamedAction::ReadProposal { proposer, number } => {
-            return crate::reads::settings::run_proposal(core, env, to, key, proposer, number);
-        }
-        action @ (NamedAction::ProposeSettings { .. }
-        | NamedAction::Message { .. }
-        | NamedAction::MarkRead { .. }
-        | NamedAction::Introduce { .. }
-        | NamedAction::Subscribe { .. }
-        | NamedAction::Unsubscribe { .. }
-        | NamedAction::Control { .. }
-        | NamedAction::Release { .. }
-        | NamedAction::Measure { .. }
-        | NamedAction::Amend { .. }
-        | NamedAction::DecideEscalation { .. }
-        | NamedAction::WithdrawProposal { .. }
-        | NamedAction::DecideProposal { .. }
-        | NamedAction::Propose { .. }
-        | NamedAction::ProposeBatch { .. }
-        | NamedAction::ProposeGoal { .. }
-        | NamedAction::Note { .. }
-        | NamedAction::NoteLines { .. }
-        | NamedAction::NoteDelete { .. }
-        | NamedAction::Recall { .. }) => action,
-    };
+        return crate::routing::stopping::call(to);
+    }
     let mut out = Queue::uncapped();
-    let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
-    if let NamedAction::NoteDelete { scope, name, recalled } = action {
+    let to = if core.pending_calls.get(&key) == Some(&CallHolder::Application)
+        && let Op::Create { .. } = op
+    {
+        // A connector that loaded words for this batch hands on its reserved place.
+        if !core.current_proof(key.task, key.attempt) {
+            core.release_pending_call(key);
+            return out;
+        }
+        core.handoff_call(key, CallHolder::Application, CallHolder::Routed);
+        to
+    } else {
+        let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
+        to
+    };
+    if !models.is_empty() || !in_project(core, key.task, scope) {
+        core.release_pending_call(key);
+        return unavailable(to, key);
+    }
+    decide_act(core, env, work, Call { to, key }, op, carrying)
+}
+
+fn unavailable(to: ReplyTo, key: CallKey) -> Queue<Request> {
+    let mut out = Queue::uncapped();
+    // Like an unavailable read or effect, this answer has no call row to render durably.
+    out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part: CallPart::Unavailable })));
+    out
+}
+
+fn in_project(core: &Core, task: u64, scope: ApplicationScope) -> bool {
+    if let Some(row) = core.tasks.task(task) { scope == ApplicationScope::Project(row.project) } else { false }
+}
+
+#[expect(clippy::too_many_lines, reason = "the operation vocabulary routes its finite task continuations")]
+fn decide_act(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    call: Call,
+    op: Op,
+    carrying: Option<Carrying>,
+) -> Queue<Request> {
+    let Call { to, key } = call;
+    let mut out = Queue::uncapped();
+    if let Op::EditNote { place, name, change } = op {
+        let NotePlace::Notes(scope) = *place else { unreachable!("run note place") };
+        let party::NoteChange::Delete { recalled } = *change else { unreachable!("run note edit") };
+        if carrying.is_some() {
+            core.release_pending_call(key);
+            return unavailable(to, key);
+        }
         return crate::routing::party::delete(core, work, Call { to, key }, scope, name, recalled);
     }
-    if let Some(part) = core.authorize_tool(key, named_tool_kind(&action)) {
+    if let Some(part) = core.authorize_tool(key, op_tool_kind(&op)) {
         call_decision(core, &mut out, to, key, part);
         return out;
     }
+    if let Op::Propose { proposed: Proposed::Settings { against, digest }, reason, .. } = &op {
+        if let Some(Carrying::Proposed(set)) = carrying
+            && set.against == *against
+            && set.reason == *reason
+            && set.digest() == *digest
+        {
+            return crate::routing::settings::dispatch::propose_run(core, env, work, to, key, *set);
+        }
+        core.release_pending_call(key);
+        return unavailable(to, key);
+    }
+    if carrying.is_some() {
+        core.release_pending_call(key);
+        return unavailable(to, key);
+    }
     let token = to.into_token();
-    if malformed_recording(&action, env.limits.tasks.inbox_messages) {
+    if malformed_recording(&op, env.limits.tasks.inbox_messages) {
         call_decision(
             core,
             &mut out,
@@ -541,23 +589,12 @@ pub(crate) fn named_action(
         );
         return out;
     }
-    match action {
-        NamedAction::ReadTask { .. } => unreachable!("task reads use the unrecorded path"),
-        NamedAction::PersonRead(_) => unreachable!("person reads use the unrecorded path"),
-        NamedAction::ReadProposal { .. } | NamedAction::Settings(_) => {
-            unreachable!("settings reads use the unrecorded path")
+    match op {
+        Op::Create { batch } => {
+            let Batch::Tasks(batch) = batch else { unreachable!("run batch") };
+            return super::delegation::delegate(core, env, work, ReplyTo::new(token), key, batch);
         }
-        NamedAction::ProposeSettings { against, items, reason } => {
-            return crate::routing::settings::dispatch::propose_run(
-                core,
-                env,
-                work,
-                ReplyTo::new(token),
-                key,
-                crate::settings::Proposed { against, items, reason },
-            );
-        }
-        NamedAction::MarkRead { messages } => {
+        Op::MarkRead { messages } => {
             let token = core.fly_call(token, RoutedCall::MarkRead(key));
             work.push(Work::Event(Event::Tasks(tasks::Event::RecordWords {
                 reply_to: ReplyTo::new(token),
@@ -565,7 +602,7 @@ pub(crate) fn named_action(
                 messages,
             })));
         }
-        NamedAction::Message { target, kind, words } => {
+        Op::Message { task: target, kind, words } => {
             if core.person_answers
                 && let tasks::MessageKind::Answer { question } = kind
                 && core.people.question_person(key.task, question).is_some()
@@ -633,7 +670,7 @@ pub(crate) fn named_action(
                 },
             })));
         }
-        NamedAction::Introduce { left, right } => {
+        Op::Introduce { left, right } => {
             let token = core.fly_call(token, RoutedCall::Introduce(key));
             work.push(Work::Event(Event::Tasks(tasks::Event::Introduce {
                 reply_to: ReplyTo::new(token),
@@ -642,7 +679,7 @@ pub(crate) fn named_action(
                 right,
             })));
         }
-        NamedAction::Subscribe { kind } => {
+        Op::Subscribe { kind } => {
             let Some(subscription) = crate::fresh(&mut core.counters, crate::Family::Message) else {
                 call_decision(
                     core,
@@ -668,7 +705,7 @@ pub(crate) fn named_action(
                 subscription: tasks::Subscription { number: subscription, kind },
             })));
         }
-        NamedAction::Unsubscribe { subscription } => {
+        Op::Unsubscribe { subscription } => {
             let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None, timer: false };
             if let Some(task) = core.tasks.task(key.task) {
                 for interest in &task.subscriptions {
@@ -693,7 +730,7 @@ pub(crate) fn named_action(
                 subscription,
             })));
         }
-        NamedAction::Release { target, revision, again } => {
+        Op::Release { task: target, revision, again } => {
             let message = match core.release_admit(target, revision, again) {
                 Ok(message) => message,
                 Err(why) => {
@@ -763,7 +800,7 @@ pub(crate) fn named_action(
                 operation: tasks::Release { task: target, again, message },
             })));
         }
-        NamedAction::Measure { target, revision } => {
+        Op::Measure { task: target, revision } => {
             if let Some(part) = measure_refusal(core, &env.limits.tasks, key.task, target, revision) {
                 call_decision(core, &mut out, ReplyTo::new(token), key, part);
                 return out;
@@ -775,10 +812,12 @@ pub(crate) fn named_action(
                 task: target,
             })));
         }
-        NamedAction::Control { cancel } => {
+        Op::Cancel { task, reason, grace } => {
+            let cancel = tasks::Cancel { task, reason, grace, message: None };
             return super::controls::control(core, work, ReplyTo::new(token), key, cancel);
         }
-        NamedAction::Amend { keep_parameters, target, revision, amendment } => {
+        Op::Amend { task: target, revision, change } => {
+            let Amending::Tasks { amendment, keep_parameters } = change else { unreachable!("run amendment") };
             return named_amend(
                 core,
                 env,
@@ -788,15 +827,15 @@ pub(crate) fn named_action(
                     key,
                     target,
                     revision,
-                    amendment: keep_spec_parameters(core, target, amendment, keep_parameters),
+                    amendment: keep_spec_parameters(core, target, *amendment, keep_parameters),
                 },
                 crate::routing::party::amendment_reads::Evidence::new(&env.limits.tasks),
             );
         }
-        NamedAction::DecideEscalation { task, revision, choice } => {
+        Op::DecideEscalation { task, revision, decision: choice } => {
             return named_escalation(core, env, work, Call { to: ReplyTo::new(token), key }, task, revision, choice);
         }
-        NamedAction::WithdrawProposal { proposal } => {
+        Op::Withdraw { proposal } => {
             if core.tasks.proposal(key.task, proposal).is_none() {
                 core.handoff_call(key, CallHolder::Routed, CallHolder::DecidedProposal(proposal));
                 let point = crate::loads::point::Point::Proposal { to: ReplyTo::new(token), key, proposal };
@@ -819,23 +858,25 @@ pub(crate) fn named_action(
                 proposal,
             })));
         }
-        NamedAction::DecideProposal { proposer, proposal, choice } => {
+        Op::DecideProposal { proposer, proposal, decision: choice, .. } => {
+            let Proposer::Task(proposer) = proposer else { unreachable!("run decides a run proposal") };
             let call = Call { to: ReplyTo::new(token), key };
             return named_proposal_decide(core, env, work, call, proposer, proposal, choice);
         }
-        NamedAction::Propose { action, reason, as_holder } => {
-            let proposing = Proposing { to: ReplyTo::new(token), key, reason, as_holder };
-            return named_propose(core, env, work, proposing, action, &mut None);
+        Op::Propose { proposed, reason, as_holder } => {
+            let mut proposing = Proposing { to: ReplyTo::new(token), key, reason, as_holder };
+            return match proposed {
+                Proposed::Task(action) => named_propose(core, env, work, proposing, action, &mut None),
+                Proposed::Batch(Batch::Tasks(batch)) => propose_batch(core, env, work, proposing, batch, None),
+                Proposed::Goal { goal, priority } => {
+                    proposing.as_holder = true;
+                    propose_batch(core, env, work, proposing, Box::new([*goal]), Some(priority))
+                }
+                Proposed::Settings { .. } => unreachable!("settings use the carried set"),
+                Proposed::Batch(Batch::People(_)) | Proposed::Amend { .. } => unreachable!("party proposal form"),
+            };
         }
-        NamedAction::ProposeBatch { batch, reason, as_holder } => {
-            let proposing = Proposing { to: ReplyTo::new(token), key, reason, as_holder };
-            return propose_batch(core, env, work, proposing, batch, None);
-        }
-        NamedAction::ProposeGoal { goal, priority, reason } => {
-            let proposing = Proposing { to: ReplyTo::new(token), key, reason, as_holder: true };
-            return propose_batch(core, env, work, proposing, Box::new([*goal]), Some(priority));
-        }
-        NamedAction::Note { mut entry, recalled, records } => {
+        Op::Note { mut entry, recalled, records } => {
             if recalled.is_none() && entry.name != 0 {
                 call_decision(core, &mut out, ReplyTo::new(token), key, CallPart::NoteRefused(notes::Refusal::Exists));
                 return out;
@@ -861,7 +902,7 @@ pub(crate) fn named_action(
             let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
             work.push(Work::Event(Event::Notes(notes::Event::Write { owner, entry, recalled })));
         }
-        NamedAction::NoteLines { mut entry, recalled, range, records } => {
+        Op::NoteLines { mut entry, recalled, range, records } => {
             if entry.name == 0 {
                 call_decision(core, &mut out, ReplyTo::new(token), key, CallPart::NoteRefused(notes::Refusal::Missing));
                 return out;
@@ -870,12 +911,39 @@ pub(crate) fn named_action(
             let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
             work.push(Work::Event(Event::Notes(notes::Event::WriteLines { owner, entry, recalled, range })));
         }
-        NamedAction::NoteDelete { .. } => unreachable!("party deletion routed after replay"),
-        NamedAction::Recall { by, page } => {
-            let records = Box::new([]);
-            let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
-            work.push(Work::Event(Event::Notes(notes::Event::Recall { owner, by, page })));
-        }
+        Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
+        Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::MakeProject { .. }
+        | Op::Rename { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Adopt { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Application { .. } => unreachable!("authority checked the run operation"),
     }
     out
 }
@@ -905,74 +973,73 @@ fn measure_refusal(core: &Core, limits: &tasks::Limits, by: u64, task: u64, revi
     }))
 }
 
-fn malformed_recording(action: &NamedAction, limit: u32) -> bool {
-    let messages = match action {
-        NamedAction::MarkRead { messages } => {
-            if messages.is_empty() {
-                return true;
-            }
-            messages
+fn malformed_recording(op: &Op, limit: u32) -> bool {
+    let messages = if let Op::MarkRead { messages } = op {
+        if messages.is_empty() {
+            return true;
         }
-        NamedAction::Note { records, .. } | NamedAction::NoteLines { records, .. } => records,
-        NamedAction::ReadTask { .. }
-        | NamedAction::PersonRead(_)
-        | NamedAction::Settings(_)
-        | NamedAction::ReadProposal { .. }
-        | NamedAction::ProposeSettings { .. }
-        | NamedAction::Message { .. }
-        | NamedAction::Introduce { .. }
-        | NamedAction::Subscribe { .. }
-        | NamedAction::Unsubscribe { .. }
-        | NamedAction::Control { .. }
-        | NamedAction::Release { .. }
-        | NamedAction::Measure { .. }
-        | NamedAction::Amend { .. }
-        | NamedAction::DecideEscalation { .. }
-        | NamedAction::WithdrawProposal { .. }
-        | NamedAction::DecideProposal { .. }
-        | NamedAction::Propose { .. }
-        | NamedAction::ProposeBatch { .. }
-        | NamedAction::ProposeGoal { .. }
-        | NamedAction::NoteDelete { .. }
-        | NamedAction::Recall { .. } => return false,
+        messages
+    } else if let Op::Note { records, .. } | Op::NoteLines { records, .. } = op {
+        records
+    } else {
+        return false;
     };
     messages.len() > skein_lib::usize_of(limit) || messages.contains(&0)
 }
 
-pub(crate) fn named_tool_kind(action: &NamedAction) -> ToolKind {
-    match action {
-        NamedAction::ReadTask { .. } => ToolKind::Read,
-        NamedAction::PersonRead(_) => ToolKind::Ask,
-        NamedAction::Settings(_) | NamedAction::ReadProposal { .. } | NamedAction::ProposeSettings { .. } => {
-            ToolKind::Settings
-        }
-        NamedAction::MarkRead { .. } => ToolKind::MarkRead,
-        NamedAction::Message { target, kind: tasks::MessageKind::Answer { question }, .. } => {
+fn op_tool_kind(op: &Op) -> ToolKind {
+    match op {
+        Op::Create { .. } => ToolKind::Delegate,
+        Op::MarkRead { .. } => ToolKind::MarkRead,
+        Op::Message { task: target, kind: tasks::MessageKind::Answer { question }, .. } => {
             ToolKind::AnswerQuestion { target: *target, question: *question }
         }
-        NamedAction::Message { target, .. } => ToolKind::Message { target: *target },
-        NamedAction::Introduce { left, .. } => ToolKind::Message { target: *left },
-        NamedAction::Subscribe { .. } | NamedAction::Unsubscribe { .. } => ToolKind::Subscribe,
-        NamedAction::Control { .. }
-        | NamedAction::Amend { .. }
-        | NamedAction::Release { .. }
-        | NamedAction::Measure { .. } => ToolKind::Control,
-        NamedAction::DecideEscalation { .. }
-        | NamedAction::WithdrawProposal { .. }
-        | NamedAction::DecideProposal { .. } => ToolKind::Decide,
-        NamedAction::ProposeBatch { batch, as_holder, .. }
+        Op::Message { task, .. } => ToolKind::Message { target: *task },
+        Op::Introduce { left, .. } => ToolKind::Message { target: *left },
+        Op::Subscribe { .. } | Op::Unsubscribe { .. } => ToolKind::Subscribe,
+        Op::Cancel { .. } | Op::Amend { .. } | Op::Release { .. } | Op::Measure { .. } => ToolKind::Control,
+        Op::DecideEscalation { .. } | Op::Withdraw { .. } | Op::DecideProposal { .. } => ToolKind::Decide,
+        Op::Propose { proposed: Proposed::Settings { .. }, .. } => ToolKind::Settings,
+        Op::Propose { proposed: Proposed::Batch(Batch::Tasks(batch)), as_holder, .. }
             if crate::admission::proposal_budget::proposed_gathering(batch, *as_holder).is_some() =>
         {
             ToolKind::Delegate
         }
-        NamedAction::Propose { .. } | NamedAction::ProposeBatch { .. } | NamedAction::ProposeGoal { .. } => {
-            ToolKind::Propose
-        }
-        NamedAction::Note { entry, .. } | NamedAction::NoteLines { entry, .. } => {
-            ToolKind::Note { scope: entry.scope.clone() }
-        }
-        NamedAction::NoteDelete { scope, .. } => ToolKind::Note { scope: scope.clone() },
-        NamedAction::Recall { by, .. } => ToolKind::Recall { by: by.clone() },
+        Op::Propose { .. } => ToolKind::Propose,
+        Op::Note { entry, .. } | Op::NoteLines { entry, .. } => ToolKind::Note { scope: entry.scope.clone() },
+        Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
+        Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::MakeProject { .. }
+        | Op::Rename { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Adopt { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Application { .. } => unreachable!("authority checked the run operation"),
     }
 }
 

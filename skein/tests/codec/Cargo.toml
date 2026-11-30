@@ -15,6 +15,7 @@ skein-codec = { path = "../../crates/skein-codec" }
 skein-lib.workspace = true
 
 [dev-dependencies]
+skein-codec-memory.workspace = true
 skein-ui-example-view-codec.workspace = true
 skein-scratch.workspace = true
 skein-codegen = { path = "../../testing/skein-codegen" }

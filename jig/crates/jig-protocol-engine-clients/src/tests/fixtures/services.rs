@@ -26,9 +26,15 @@ impl Exchange {
         self.ask_service(&ask, expected)
     }
     pub fn reissue_service(&mut self, party: u64) -> (Token, ReplyTo) {
-        self.ask_service(&w::Ask::ReissueService(w::ReissueService { party }), people::Ask::ReissueService { party })
+        self.ask_service(
+            &w::Ask::ReissueService(w::ReissueService { party }),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Deployment,
+                jig_domain_people::operations::Op::ReissueService { party },
+            ),
+        )
     }
-    fn ask_service(&mut self, ask: &w::Ask, expected: people::Ask) -> (Token, ReplyTo) {
+    fn ask_service(&mut self, ask: &w::Ask, expected: people::PartyIntent) -> (Token, ReplyTo) {
         self.token = sign_in_token(NUMBER);
         let owner = self.send(crate::Message::Request(keyed(
             w::Owner::Jig,
@@ -37,7 +43,9 @@ impl Exchange {
         )));
         self.authenticate();
         let Some(Request::Core(event)) = self.out.pop() else { panic!("core ask") };
-        let core::Event::People(people::Event::Ask { reply_to, ask, .. }) = *event else { panic!("people ask") };
+        let core::Event::Act { act, carrying: None, .. } = *event else { panic!("people ask") };
+        let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
+        let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
         assert_eq!(ask, expected);
         (owner, reply_to)
     }

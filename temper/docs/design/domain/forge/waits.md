@@ -135,7 +135,7 @@ given keeps its meaning; a new one is added, never renumbered.
 | Step | Code | Named |
 |---|---|---|
 | a change's state | 101 taking, 102 producing, 103 opening, 104 recreating, 105 reopening, 106 checking, 107 gating, 108 ready, 109 preparing, 110 cancelling gates, 111 queued, 112 first, 113 updating, 114 waiting for its producer, 115 resolving, 116 repairing, 117 landing, 118 landed, 119 red, 120 cleared, 121 uncleared, 122 judging | as its stall's words name the step (`change/stalls.md`, 3) |
-| a landing's wait | 201 prefixes, 202 open, 203 close, 204 delete, 205 post, 206 run, 207 receipt, 208 merge, 209 record, 210 ancestry, 211 read, 212 ready, 213 judgement, 214 room | as `../landing-waits.md`, 2, names the wait |
+| a landing's wait | 201 prefixes, 202 open, 203 close, 204 delete, 205 post, 206 run, 207 receipt, 208 merge, 209 record, 210 ancestry, 211 read, 212 ready, 213 judgement, 214 room, 215 read run, 216 read job state | as `../landing-waits.md`, 2, names the wait |
 | a closer's step | 301 closing, 302 landing, 303 reporting, 304 making | `closing`, `landing`, `reporting`, `its goal branch's making` |
 
 | Thing | Code | Number | Named |

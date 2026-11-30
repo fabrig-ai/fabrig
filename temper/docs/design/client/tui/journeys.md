@@ -654,7 +654,8 @@ As the browser's (`../web/journeys.md`, section 7), on the TUI's print:
   for in parallel: one commit each, its author naming no person, with a
   `Look-request: NAME` trailer
   whose NAME starts `tui-`, kept based on `main` by the same
-  `scripts/look-refresh.sh`, run with `tui-requests` checked out, and
+  `cargo run --locked --quiet -p temper-client-journeys -- look-refresh`,
+  run with `tui-requests` checked out, and
   never landed itself: a goal of its own lands each, oldest first, read
   from its copy `docs/look/NAME` on the project's forge
   (`../web/journeys.md`, section 7; `../web/look-requests.md`, 2 and 7).

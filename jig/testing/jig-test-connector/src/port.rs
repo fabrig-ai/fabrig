@@ -1325,14 +1325,14 @@ fn request_role(role: Option<ops::Role>) -> Option<u32> {
 fn application_answer(outcome: ops::party::Outcome) -> crate::ApplicationCoreAnswer {
     match outcome {
         ops::party::Outcome::Released { .. } => crate::ApplicationCoreAnswer::Released,
-        ops::party::Outcome::Refused(why) => {
+        ops::party::Outcome::Refused(ops::Refused { at: None, why: ops::Why::Refusal(why) }) => {
             crate::ApplicationCoreAnswer::Refused(crate::application_facts::refusal(why))
         }
         ops::party::Outcome::Again(why) => crate::ApplicationCoreAnswer::Again(crate::application_facts::again(why)),
         ops::party::Outcome::WorkerPauseAsked { .. }
         | ops::party::Outcome::Restored { .. }
         | ops::party::Outcome::Compound { .. }
-        | ops::party::Outcome::CompoundRefused { .. }
+        | ops::party::Outcome::Refused(_)
         | ops::party::Outcome::Applied { .. }
         | ops::party::Outcome::SignedOut
         | ops::party::Outcome::NoteEdited { .. }

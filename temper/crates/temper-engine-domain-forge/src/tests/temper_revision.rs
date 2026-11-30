@@ -25,11 +25,16 @@ pub(crate) struct World {
     calls: Vec<(Token, api::Repository, Read)>,
     seen: Vec<Read>,
     pub(crate) saved: Vec<DotTemperRevision>,
-    erased: Vec<Key>,
+    pub(super) erased: Vec<Key>,
+    pub(super) plans: Vec<GoalPlan>,
 }
 
 impl World {
     pub(crate) fn new(seed: u64, files: Vec<raw::File>) -> Self {
+        Self::with_env(seed, files, env())
+    }
+
+    pub(super) fn with_env(seed: u64, files: Vec<raw::File>, mut env: Env<Limits>) -> Self {
         let mut config = fake::Config::test();
         config.latency_min = Duration::ZERO;
         config.latency_max = Duration::ZERO;
@@ -38,7 +43,7 @@ impl World {
         config.limits.commits = 128;
         config.limits.content_bytes = 65_536;
         config.limits.name_bytes = 4_096;
-        let forge_env = env().with(config);
+        let forge_env = env.with(config);
         let mut forge = fake::Domain::new(&forge_env.limits, seed);
         fake::repository(
             &mut forge,
@@ -56,27 +61,38 @@ impl World {
             },
         );
         fake::grant(&mut forge, REPOSITORY, 7, raw::Permission::Admin);
-        let mut env = env();
         env.limits.client.answer_bytes = 131_072;
         let mut d = active_domain_with_limits(&env.limits);
         d.restore_begin(env.wall);
-        Self { d, env, forge, forge_env, calls: Vec::new(), seen: Vec::new(), saved: Vec::new(), erased: Vec::new() }
+        Self {
+            d,
+            env,
+            forge,
+            forge_env,
+            calls: Vec::new(),
+            seen: Vec::new(),
+            saved: Vec::new(),
+            erased: Vec::new(),
+            plans: Vec::new(),
+        }
     }
 
-    fn take(&mut self, mut out: Queue<Request>) {
+    pub(super) fn take(&mut self, mut out: Queue<Request>) {
         while let Some(request) = out.pop() {
             if let Request::Call { call, repository, op: Op::Read(read) } = request {
                 self.seen.push(read.clone());
                 self.calls.push((call, repository, read));
             } else if let Request::SaveTemperRevision { row, .. } = request {
                 self.saved.push(row);
+            } else if let Request::Save { record: Stored::GoalPlan(row), .. } = request {
+                self.plans.push(row);
             } else if let Request::Erase { key } = request {
                 self.erased.push(key);
             }
         }
     }
 
-    fn event(&mut self, event: Event) {
+    pub(super) fn event(&mut self, event: Event) {
         let mut out = Queue::uncapped();
         step(&mut self.d, &self.env, event, &mut out);
         self.take(out);
@@ -84,12 +100,16 @@ impl World {
     }
 
     pub(crate) fn restart(&mut self, previous: Option<DotTemperRevision>) {
+        self.restart_with(previous.map(Stored::DotTemperRevision));
+    }
+
+    pub(super) fn restart_with(&mut self, previous: Option<Stored>) {
         self.calls.clear();
         self.d = domain_with_limits(&self.env.limits);
         self.d.restore_begin(self.env.wall);
         self.restore_home();
         if let Some(row) = previous {
-            self.event(Event::Restore { record: Stored::DotTemperRevision(row) });
+            self.event(Event::Restore { record: row });
         }
         self.event(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         self.event(Event::CatchUp);
@@ -99,7 +119,7 @@ impl World {
         self.event(Event::Restore { record: Stored::Repository(home()) });
     }
 
-    fn tick(&mut self, by: Duration) {
+    pub(super) fn tick(&mut self, by: Duration) {
         self.env.now = self.env.now.saturating_add(by);
         self.forge_env.now = self.env.now;
         let mut out = Queue::uncapped();
@@ -126,7 +146,7 @@ impl World {
         self.event(Event::Client(skein_forge_client::Event::Answered { call, cost: 1, free: 0, rate: None, result }));
     }
 
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         for _ in 0..240_u32 {
             let Some((call, repository, read)) = self.next() else { return };
             let answer = self.answer_for(repository, &read);

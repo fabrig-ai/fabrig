@@ -12,7 +12,10 @@ pub(super) fn concerns(d: &Domain, row: &ChangeRow, hint: &Hint) -> bool {
     let has_head = has_head(d, row);
     let own = match &hint.change {
         Change::Branch(branch) | Change::BranchMoved { branch, .. } => {
-            branch.is_empty() || *branch == row.branch || (has_head && *branch == row.base)
+            branch.is_empty()
+                || *branch == row.branch
+                || (has_head && *branch == row.base)
+                || row.source.as_deref() == Some(branch.as_ref())
         }
         Change::Commit(head) => has_head && commit(d, row, *head),
         Change::Item(number) => has_head && item(d, row, *number),

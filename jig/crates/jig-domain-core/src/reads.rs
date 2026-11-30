@@ -42,8 +42,12 @@ pub(crate) use watches::start_watch;
 use watches::watch_loaded;
 
 use crate::{
-    Core, Held, Limits, Request,
+    CallKey, Core, Event, Held, Limits, Now, Request, ToolKind,
     documents::{self, DocumentClock, Missing, Subject, Window},
+    routing::{
+        NoteRoute, Work,
+        run::calls::{admit_named_call, call_decision},
+    },
 };
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
@@ -61,15 +65,15 @@ pub(crate) struct Pending {
 #[derive(Hash, Debug)]
 enum Destination {
     Read(ReplyTo),
-    Person { to: ReplyTo, key: crate::CallKey, project: u32, owner_read: Option<Box<Read>> },
+    Person { to: ReplyTo, key: CallKey, project: u32, owner_read: Option<Box<Read>> },
     RevisionMetadata { reply: ReplyTo, project: u32 },
     ProjectProposal { reply: ReplyTo, project: u32 },
     Watch(Token),
     Erase,
     Restore,
-    Settings { to: ReplyTo, key: crate::CallKey },
-    Proposal { to: ReplyTo, key: crate::CallKey },
-    RunTask { to: ReplyTo, key: crate::CallKey, read: run_task::Read },
+    Settings { to: ReplyTo, key: CallKey },
+    Proposal { to: ReplyTo, key: CallKey },
+    RunTask { to: ReplyTo, key: CallKey, read: run_task::Read },
     Done,
 }
 
@@ -124,7 +128,9 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
             Some(Scope::ScopedNotes { scope: scope.clone(), description: description.clone() })
         }
         Read::Spend { project, .. } => Some(Scope::Spend { project: *project }),
-        Read::Frame
+        Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
+        | Read::Frame
         | Read::Waits { .. }
         | Read::Project { .. }
         | Read::Settings
@@ -149,6 +155,8 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         Read::ActivityBeside { .. }
         | Read::Waits { .. }
         | Read::Frame
+        | Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -182,7 +190,9 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         Read::Deployment => Some(Subject::Deployment),
         Read::Inbox { .. } => Some(Subject::Inbox { party, project: None, parts: List::with_capacity(0) }),
         Read::Tasks { query, .. } => Some(Subject::Query { query: query.clone() }),
-        Read::TaskText { .. }
+        Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
+        | Read::TaskText { .. }
         | Read::Waits { .. }
         | Read::Setting { .. }
         | Read::Revision { .. }
@@ -247,6 +257,8 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
             out
         }
         Read::Frame
+        | Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -334,7 +346,98 @@ fn answer(destination: Destination, value: Answer) -> Queue<Request> {
     }
 }
 
-pub(crate) fn start(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64, read: Read) -> Queue<Request> {
+pub(crate) fn start(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    reader: Reader,
+    read: Read,
+) -> Queue<Request> {
+    match reader {
+        Reader::Party { reply, sign_in } => start_party(core, env, reply, sign_in, read),
+        Reader::Run { to, key, standing } => {
+            if !core.current_proof(key.task, key.attempt) {
+                return Queue::uncapped();
+            }
+            start_run(core, env, work, to, key, standing, read)
+        }
+    }
+}
+
+fn start_run(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    to: ReplyTo,
+    key: CallKey,
+    standing: Standing,
+    read: Read,
+) -> Queue<Request> {
+    match standing {
+        Standing::Requester => person::run(core, env, to, key, read),
+        Standing::Itself => match read {
+            Read::RelatedTaskText { task, field, from, room } => {
+                run_task::run(core, env, to, key, run_task::Read { task, field, from, room, joined: false })
+            }
+            Read::Proposal { proposer, proposal } => settings::run_proposal(core, env, to, key, proposer, proposal),
+            read @ (Read::Settings
+            | Read::Setting { proposal: None, project: None, .. }
+            | Read::Revision { .. }
+            | Read::Revisions { .. }) => settings::run(core, env, to, key, read),
+            Read::Recall { by, page } => recall(core, work, to, key, by, page),
+            Read::Setting { .. } => run_answer(to, key, RunReadKind::Settings, Answer::None(Why::Unknown)),
+            Read::Tasks { .. }
+            | Read::Waits { .. }
+            | Read::Application { .. }
+            | Read::Frame
+            | Read::TaskText { .. }
+            | Read::Task { .. }
+            | Read::Escalation { .. }
+            | Read::Question { .. }
+            | Read::PersonTask { .. }
+            | Read::Result { .. }
+            | Read::Reply { .. }
+            | Read::Turn { .. }
+            | Read::EndedDelegates { .. }
+            | Read::History { .. }
+            | Read::Activity { .. }
+            | Read::ActivityBeside { .. }
+            | Read::Inbox { .. }
+            | Read::Project { .. }
+            | Read::Notes { .. }
+            | Read::ScopedNotes { .. }
+            | Read::Spend { .. }
+            | Read::Deployment => run_answer(to, key, RunReadKind::Requester, Answer::None(Why::Unknown)),
+        },
+    }
+}
+
+fn recall(
+    core: &mut Core,
+    work: &mut Queue<Work>,
+    to: ReplyTo,
+    key: CallKey,
+    by: jig_domain_notes::Recall,
+    page: u32,
+) -> Queue<Request> {
+    let mut out = Queue::uncapped();
+    let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
+    if let Some(part) = core.authorize_tool(key, ToolKind::Recall { by: by.clone() }) {
+        call_decision(core, &mut out, to, key, part);
+        return out;
+    }
+    let owner = core.begin_note_route(NoteRoute::Call { to, key, records: Box::new([]) });
+    work.push(Work::Event(Event::Notes(jig_domain_notes::Event::Recall { owner, by, page })));
+    out
+}
+
+fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Queue<Request> {
+    let mut out = Queue::uncapped();
+    out.push(Request::Now(Box::new(Now::Read { to, key, kind, answer: Box::new(answer) })));
+    out
+}
+
+fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64, read: Read) -> Queue<Request> {
     let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
         let why = if core.people.ready() { Why::SignedOut } else { Why::Unknown };
         return refused_application(Destination::Read(reply), &read, why);
@@ -343,6 +446,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in:
         return application(core, Destination::Read(reply), party, &read);
     }
     match read {
+        Read::RelatedTaskText { .. } | Read::Recall { .. } => terminal(reply, Answer::None(Why::Unknown)),
         Read::Setting { setting, revision, proposal, project } => {
             if let Some(project) = project {
                 if revision != 0 || proposal.is_some() {
@@ -395,6 +499,8 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
                 }
         }
         Read::Frame
+        | Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -446,6 +552,8 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
             })))
         }
         Read::Frame
+        | Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -609,6 +717,8 @@ fn start_jig(
         backwards: match &read {
             Read::ActivityBeside { side, .. } => *side == Side::Earlier,
             Read::Frame
+            | Read::RelatedTaskText { .. }
+            | Read::Recall { .. }
             | Read::TaskText { .. }
             | Read::Task { .. }
             | Read::Proposal { .. }
@@ -656,7 +766,7 @@ fn start_jig(
 pub(crate) fn loaded(
     core: &mut Core,
     env: &Env<Limits>,
-    work: &mut Queue<crate::routing::Work>,
+    work: &mut Queue<Work>,
     name: Token,
     result: crate::engine::store::Answer,
 ) -> Queue<Request> {

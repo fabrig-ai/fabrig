@@ -21,6 +21,7 @@ crates/skein-fake-forge-github  the fake forge's GitHub API/browser and signed-l
 crates/skein-fake-machine       the minimal fake machine: files beneath a root, its programs, and its face behind the simulator (section 4)
 crates/skein-sim-world          the simulated world: processes hosted over the simulator and stepped, which the harness and a playground run (world.md)
 testing/skein-conformance       the conformance suite: the backend interface, the scenarios, the driver, the checks
+testing/skein-process-fixture   the child program of the process scenarios, a library whose `main` each package that runs it calls from a one-line binary in its own directory (service-tiers.md, 1)
 testing/skein-heap              the counting allocator, the meter that checks a step under its scenario's ceiling, and the span a world meters its processes with
 testing/skein-scratch           a scratch directory beneath the system's temporary one, removed when dropped, for tests of files on the real kernel; and the paths a test finds when it runs
 testing/skein-fork              a run forked at a chosen moment of a test and waited for, so that a sweep of cuts holds its prefix once
@@ -39,6 +40,7 @@ testing/skein-fake-peers-kit    shared peer configurations and simulated socket 
 testing/skein-forge-kit         the forge machine world's machine, peers, pipes and joint world, and its GitHub face
 testing/skein-forge-connection-fixtures the forge connection's fixtures for the machine world's hand, a copy of the crate's step tests' own (../forge/connection.md, 10; ../../foundation/cli.md, 3)
 testing/skein-codegen           the codec generator, run by a consumer's tests (codec.md)
+testing/skein-codec-memory      the codec owners' largest-root memory checks, which each owner's suite calls with its counting allocator installed (../data/codec/golden.md, 1)
 testing/skein-browser           the browser kit, a step machine: headless Chromium over the DevTools protocol on a pipe (browser.md)
 testing/skein-fake-person       the person: targets by role, name and text, steps, the tree face, the random person (../ui/testing.md, 1.1)
 testing/skein-fake-person-browser the person's face over the browser kit, and the harness: an application's server binary, Chromium and the peers a test lends in one loop; skein's stories for a browser shell (../ui/web/testing.md, 2)

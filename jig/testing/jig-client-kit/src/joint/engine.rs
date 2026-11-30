@@ -236,10 +236,7 @@ pub fn now_event(now: core::Now) -> Option<Event> {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
         core::Now::EffectAnswer { .. }
-        | core::Now::TaskRead { .. }
-        | core::Now::ProposalRead { .. }
-        | core::Now::SettingsAnswer { .. }
-        | core::Now::PersonAnswer { .. }
+        | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
         | core::Now::Account(_)
         | core::Now::NotesIndexed { .. }
@@ -469,13 +466,15 @@ mod tests {
         driver.send(
             now,
             wall,
-            root::Event::Core(core::Event::People(people::Event::Ask {
+            root::Event::Core(core::Event::Act {
+                act: Box::new(jig_domain_people::operations::Act::one(
+                    jig_domain_people::operations::Actor::Party { reply: token, sign_in: session, key: [92; 16] },
+                    jig_domain_people::ApplicationScope::Own,
+                    jig_domain_people::operations::Op::Seen { seen: people::Seen::Results { through: 0 } },
+                )),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: token,
-                sign_in: session,
-                key: [92; 16],
-                ask: people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } },
-            })),
+            }),
         );
         let packets = driver.poll(now, wall);
         assert_eq!(packets.len(), 1, "a newly issued route is registered before the real root step");

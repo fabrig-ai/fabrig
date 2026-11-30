@@ -109,7 +109,7 @@ fn escalation_outcome(
                 env,
                 people::Event::Decided {
                     request: flight.request,
-                    outcome: people::Outcome::Refused(people::Refusal::NoFurther),
+                    outcome: people::Outcome::refused(people::Refusal::NoFurther),
                 },
                 out,
             );
@@ -121,7 +121,7 @@ fn escalation_outcome(
                 env,
                 people::Event::Decided {
                     request: flight.request,
-                    outcome: people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Words }),
+                    outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Words }),
                 },
                 out,
             );

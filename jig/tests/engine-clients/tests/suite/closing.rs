@@ -111,7 +111,10 @@ fn after_stop_a_read_is_served() {
     record.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("owner bytes");
     let socket = peer.accepted_post(b"/jig/v1/read", bytes.finish());
     peer.event(Event::Stop);
-    let Some(core::Event::Read { reply, sign_in, read }) = peer.take_core() else { panic!("read served") };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) = peer.take_core()
+    else {
+        panic!("read served")
+    };
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
     assert_eq!(read, core::reads::Read::Frame);
     peer.answer_read(reply, core::reads::Answer::None(core::reads::Why::Unknown));
@@ -178,7 +181,8 @@ fn abort_drops_a_stream_without_waiting_for_its_last_bytes() {
 fn close_keeps_an_exchange_until_its_released_answer_is_written() {
     let mut peer = signed();
     let socket = peer.authenticated_post(b"/jig/v1/request", keyed());
-    let Some(core::Event::People(people::Event::Ask { reply_to, .. })) = peer.take_core() else { panic!("ask") };
+    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else { panic!("ask") };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("ask") };
     peer.event(Event::Close);
     assert_eq!(peer.closed(), 0, "waiting for the released answer");
     assert_eq!(peer.answered(socket), None);

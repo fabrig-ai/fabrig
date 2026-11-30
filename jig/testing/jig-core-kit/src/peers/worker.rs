@@ -1,8 +1,9 @@
-use super::{Peers, authority, core, delegate, end_value, fleet, root, tasks, workers};
+use super::{Peers, Store, authority, core, delegate, end_value, fleet, root, tasks, workers};
+use jig_domain_contract::ops;
 use jig_domain_link::{Hello, Hosting, Phase};
 use skein_lib::{Duration, ReplyTo, Token};
 impl Peers {
-    pub fn worker_event(&mut self, up: workers::Up) -> root::Event {
+    pub fn worker_event(&mut self, store: &Store, up: workers::Up) -> root::Event {
         self.upstream.push(up.clone());
         match up {
             workers::Up::Hello { channel, slots, stop_bound, hosting } => root::Event::Link {
@@ -72,6 +73,7 @@ impl Peers {
                 refused,
             },
             workers::Up::Call { channel, task, attempt, number, call } => self.worker_call(
+                store,
                 core::CallKey { task, attempt, completion: number, position: 0 },
                 channel,
                 number,
@@ -79,20 +81,41 @@ impl Peers {
             ),
         }
     }
-    fn worker_call(&mut self, key: core::CallKey, channel: u64, number: u32, call: workers::Call) -> root::Event {
+    fn worker_call(
+        &mut self,
+        store: &Store,
+        key: core::CallKey,
+        channel: u64,
+        number: u32,
+        call: workers::Call,
+    ) -> root::Event {
         self.call_hosts.insert(key, (channel, number));
         let to = ReplyTo::new(Token::new(channel * 100_000 + key.task * 100 + u64::from(number)));
+        let project = match store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(key.task)))) {
+            Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))) => task.project,
+            _ => 0, // A late call whose task has left the live store cannot pass its proof.
+        };
         match call {
-            workers::Call::Question { target, words } => root::Event::Core(core::Event::NamedAction {
-                to,
+            workers::Call::Question { target, words } => root::Event::Core(core::Event::run_act(
                 key,
-                action: core::NamedAction::Message { target, kind: tasks::MessageKind::Question, words },
-            }),
-            workers::Call::Delegate { words, budget } => root::Event::Core(core::Event::Delegate {
                 to,
+                project,
+                ops::Op::Message { task: target, kind: tasks::MessageKind::Question, words },
+                None,
+            )),
+            workers::Call::Delegate { words, budget } => root::Event::Core(core::Event::run_act(
                 key,
-                batch: Box::new([delegate(words, tasks::Executor::Agent { charter: 1 }, budget)]),
-            }),
+                to,
+                project,
+                ops::Op::Create {
+                    batch: ops::Batch::Tasks(Box::new([delegate(
+                        words,
+                        tasks::Executor::Agent { charter: 1 },
+                        budget,
+                    )])),
+                },
+                None,
+            )),
             workers::Call::Opaque { name, tool, input, writes } => {
                 self.opaque.insert((key.task, key.attempt, name.clone()), (channel, number));
                 self.call_hosts.remove(&key);
@@ -105,15 +128,20 @@ impl Peers {
                     Duration::from_secs(1),
                 )
             }
-            workers::Call::ProposeGoal { words, budget, priority } => root::Event::Core(core::Event::NamedAction {
-                to,
+            workers::Call::ProposeGoal { words, budget, priority } => root::Event::Core(core::Event::run_act(
                 key,
-                action: core::NamedAction::ProposeGoal {
-                    goal: Box::new(delegate(words, tasks::Executor::Agent { charter: 1 }, budget)),
-                    priority,
+                to,
+                project,
+                ops::Op::Propose {
+                    proposed: ops::Proposed::Goal {
+                        goal: Box::new(delegate(words, tasks::Executor::Agent { charter: 1 }, budget)),
+                        priority,
+                    },
                     reason: b"this goal needs a holder".as_slice().into(),
+                    as_holder: true,
                 },
-            }),
+                None,
+            )),
             workers::Call::Choose { role, first, second } => {
                 let mut words = first.into_vec();
                 words.extend_from_slice(b" or ");
@@ -127,7 +155,13 @@ impl Peers {
                         tasks::Verdict { fields: Box::new([]), code: 2, words: 64, followups: 0 },
                     ]),
                 };
-                root::Event::Core(core::Event::Delegate { to, key, batch: Box::new([member]) })
+                root::Event::Core(core::Event::run_act(
+                    key,
+                    to,
+                    project,
+                    ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+                    None,
+                ))
             }
         }
     }

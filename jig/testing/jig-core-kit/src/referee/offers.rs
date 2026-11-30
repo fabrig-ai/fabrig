@@ -2,6 +2,7 @@
 //! This observer receives only boundary events, durable commit numbers and
 //! documents/replies. It never reads a domain or calls an admission judge.
 mod facts;
+use jig_domain_contract::ops::{MessageKind, Op, Proposed};
 use jig_domain_core::{
     self as core,
     acts::{Act, Admission, Offered},
@@ -50,7 +51,7 @@ impl Referee {
         {
             self.watches.insert(watcher.raw(), (*party, crate::watches::named_subject(subject, *party)));
         }
-        if let root::Event::Core(core::Event::Read { sign_in, read, .. }) = event
+        if let root::Event::Core(core::Event::Read { reader: core::reads::Reader::Party { sign_in, .. }, read }) = event
             && let Some(party) = self.people.get(sign_in)
         {
             self.reading.push_back((
@@ -62,26 +63,30 @@ impl Referee {
                 },
             ));
         }
-        if let root::Event::Core(core::Event::People(people::Event::Ask { reply_to, sign_in, ask, .. })) = event {
-            let Some(party) = self.people.get(sign_in) else {
-                return;
+        if let root::Event::Core(core::Event::Act { act, carrying: None, .. }) = event
+            && !act.compound
+            && let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, .. } = &mut act.by
+            && let [op] = act.ops.as_slice()
+        {
+            let Some(party) = self.people.get(sign_in) else { return };
+            let project = match act.scope {
+                people::ApplicationScope::Project(project) => project,
+                people::ApplicationScope::Own | people::ApplicationScope::Deployment => people::DEPLOYMENT,
             };
-            if let people::Ask::Create { project, .. }
-            | people::Ask::Propose { project, action: people::Action::Batch(_), .. } = &*ask
-            {
+            if let Op::Create { .. } | Op::Propose { proposed: Proposed::Batch(_), .. } = op {
                 for received in self.documents.values() {
                     if received.at != self.made || received.party != *party {
                         continue;
                     }
                     let Some(frame) = &received.frame else { continue };
                     for role in &frame.projects {
-                        if role.project != *project {
+                        if role.project != project {
                             continue;
                         }
                         if let Some(creating) = &role.creating {
                             let offer =
                                 Admission::Bounded { within: creating.within.clone(), beyond: creating.beyond.clone() };
-                            if let Some(expected) = facts::predict(&offer, ask, None) {
+                            if let Some(expected) = facts::predict(&offer, op, None) {
                                 self.pending.insert(jig_conformance::core::destination(reply_to), expected);
                             }
                         }
@@ -89,7 +94,7 @@ impl Referee {
                 }
                 return;
             }
-            let Some((act, subject)) = request(ask) else {
+            let Some((act, subject)) = request(project, op) else {
                 return;
             };
             for received in self.documents.values() {
@@ -97,7 +102,7 @@ impl Referee {
                     continue;
                 }
                 if let Some(offer) = received.offers.iter().find(|value| value.act == act)
-                    && let Some(expected) = facts::predict(&offer.admission, ask, received.task.as_ref())
+                    && let Some(expected) = facts::predict(&offer.admission, op, received.task.as_ref())
                 {
                     self.pending.insert(jig_conformance::core::destination(reply_to), expected);
                 }
@@ -197,7 +202,7 @@ pub fn check(expected: &Admission, actual: &people::Reply) -> Result<(), &'stati
         }
     };
     let matches = match expected {
-        Admission::Refused(why) => *answer == people::Outcome::Refused(why.clone()),
+        Admission::Refused(why) => *answer == people::Outcome::refused(why.clone()),
         Admission::Proposed { .. } => {
             matches!(answer, people::Outcome::Proposed { .. })
         }
@@ -239,18 +244,18 @@ fn offers(value: &Document) -> Option<&List<Offered>> {
 fn fits(received: &Subject, request: &Subject) -> bool {
     received == request
 }
-fn request(ask: &people::Ask) -> Option<(Act, Subject)> {
-    Some(match ask {
-        people::Ask::Talk { task, .. } => (Act::Talk, Subject::Task { task: *task }),
-        people::Ask::Leave { task, .. } => (Act::Leave, Subject::Task { task: *task }),
-        people::Ask::Say { task, .. } => (Act::Message, Subject::Task { task: *task }),
-        people::Ask::AnswerQuestion { task, question, .. } => {
+fn request(project: u32, op: &Op) -> Option<(Act, Subject)> {
+    Some(match op {
+        Op::Talk { task, .. } => (Act::Talk, Subject::Task { task: *task }),
+        Op::Leave { task, .. } => (Act::Leave, Subject::Task { task: *task }),
+        Op::Message { task, kind: MessageKind::Words, .. } => (Act::Message, Subject::Task { task: *task }),
+        Op::Message { task, kind: MessageKind::Answer { question }, .. } => {
             (Act::Answer, Subject::Question { task: *task, message: *question })
         }
-        people::Ask::TakePerson { task, .. } => (Act::Take, Subject::PersonTask { task: *task }),
-        people::Ask::HandBackPerson { task, .. } => (Act::HandBack, Subject::PersonTask { task: *task }),
-        people::Ask::AnswerPerson { task, .. } => (Act::Answer, Subject::PersonTask { task: *task }),
-        people::Ask::DecideProposal { proposer, proposal, decision, .. } => (
+        Op::TakePerson { task, .. } => (Act::Take, Subject::PersonTask { task: *task }),
+        Op::HandBackPerson { task, .. } => (Act::HandBack, Subject::PersonTask { task: *task }),
+        Op::AnswerPerson { task, .. } => (Act::Answer, Subject::PersonTask { task: *task }),
+        Op::DecideProposal { proposer, proposal, decision, .. } => (
             match decision {
                 people::ProposalDecision::Accept => Act::Accept,
                 people::ProposalDecision::Reject { .. } => Act::Reject,
@@ -258,7 +263,7 @@ fn request(ask: &people::Ask) -> Option<(Act, Subject)> {
             },
             Subject::Proposal { proposer: *proposer, number: *proposal },
         ),
-        people::Ask::DecideEscalation { task, decision, .. } => (
+        Op::DecideEscalation { task, decision, .. } => (
             match decision {
                 people::EscalationDecision::Release => Act::Release,
                 people::EscalationDecision::Reject { .. } => Act::LeaveHeld,
@@ -266,49 +271,26 @@ fn request(ask: &people::Ask) -> Option<(Act, Subject)> {
             },
             Subject::Escalation { task: *task },
         ),
-        people::Ask::Release { task, .. } => (Act::Release, Subject::Task { task: *task }),
-        people::Ask::Amend { task, .. } => (Act::Amend, Subject::Task { task: *task }),
-        people::Ask::Stop { task, .. } => (Act::Stop, Subject::Task { task: *task }),
-        people::Ask::Conclude { task, .. } | people::Ask::Cancel { task, .. } => {
-            (Act::Cancel, Subject::Task { task: *task })
-        }
-        people::Ask::Move { task, .. } => (Act::Move, Subject::Task { task: *task }),
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, .. } } => {
-            (Act::Seen, Subject::Task { task: *task })
-        }
-        people::Ask::EditNote { name, change, .. } => (
+        Op::Release { task, .. } => (Act::Release, Subject::Task { task: *task }),
+        Op::Amend { task, .. } => (Act::Amend, Subject::Task { task: *task }),
+        Op::Stop { task, .. } => (Act::Stop, Subject::Task { task: *task }),
+        Op::Conclude { task, .. } | Op::Cancel { task, .. } => (Act::Cancel, Subject::Task { task: *task }),
+        Op::Move { task, .. } => (Act::Move, Subject::Task { task: *task }),
+        Op::Seen { seen: people::Seen::Conversation { task, .. } } => (Act::Seen, Subject::Task { task: *task }),
+        Op::EditNote { name, change, .. } => (
             match &**change {
                 people::NoteChange::Correct { .. } => Act::EditNote,
                 people::NoteChange::Delete { .. } => Act::DeleteNote,
             },
             Subject::Note { note: *name },
         ),
-        people::Ask::Adopt { project, .. } => (Act::Adopt, Subject::Project { project: *project }),
-        people::Ask::Rename { project, .. } => (Act::Rename, Subject::Project { project: *project }),
-        people::Ask::ChangePolicy { project, .. } => (Act::ChangePolicy, Subject::Project { project: *project }),
-        people::Ask::SetRoles { project, .. } => (Act::SetRoles, Subject::Project { project: *project }),
-        people::Ask::MakeService { project, .. } => (Act::MakeService, Subject::Project { project: *project }),
-        people::Ask::SetPool { project, .. } => (Act::SetPool, Subject::Project { project: *project }),
-        people::Ask::Restore { .. }
-        | people::Ask::Measure { .. }
-        | people::Ask::Lift { .. }
-        | people::Ask::ChangeSettings { .. }
-        | people::Ask::PauseWorker { .. }
-        | people::Ask::MoveToNewest { .. }
-        | people::Ask::MakeProject { .. }
-        | people::Ask::ReissueService { .. }
-        | people::Ask::Compound { .. }
-        | people::Ask::Propose { .. }
-        | people::Ask::Create { .. }
-        | people::Ask::Delegate { .. }
-        | people::Ask::Withdraw { .. }
-        | people::Ask::Application { .. }
-        | people::Ask::AccountSignIn { .. }
-        | people::Ask::AccountSignOut { .. }
-        | people::Ask::AccountChange { .. }
-        | people::Ask::RemoveProject { .. }
-        | people::Ask::SetVisibility { .. }
-        | people::Ask::MarkSeen { seen: people::Seen::Results { .. } } => return None,
+        Op::Adopt { .. } => (Act::Adopt, Subject::Project { project }),
+        Op::Rename { .. } => (Act::Rename, Subject::Project { project }),
+        Op::ChangePolicy { .. } => (Act::ChangePolicy, Subject::Project { project }),
+        Op::SetRoles { .. } => (Act::SetRoles, Subject::Project { project }),
+        Op::MakeService { .. } => (Act::MakeService, Subject::Project { project }),
+        Op::SetPool { .. } => (Act::SetPool, Subject::Project { project }),
+        _ => return None,
     })
 }
 
@@ -323,7 +305,9 @@ fn read_subject(read: &core::reads::Read) -> Option<Subject> {
         core::reads::Read::Question { task, message } => Some(Subject::Question { task: *task, message: *message }),
         core::reads::Read::PersonTask { task } => Some(Subject::PersonTask { task: *task }),
         core::reads::Read::Result { task } => Some(Subject::Result { task: *task }),
-        core::reads::Read::TaskText { .. }
+        core::reads::Read::RelatedTaskText { .. }
+        | core::reads::Read::Recall { .. }
+        | core::reads::Read::TaskText { .. }
         | core::reads::Read::Frame
         | core::reads::Read::Deployment
         | core::reads::Read::Application { .. }

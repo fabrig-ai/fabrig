@@ -11,14 +11,27 @@ fn cleared_change() -> (World, u64) {
     let mut world = task_show::world();
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Small fix") else { panic!("chat") };
+    let intent = world.chat(1, b"Small fix");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(92)),
+                sign_in: world.signed_in.expect("owner"),
+                key: [92; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [92; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     tiers::until(&mut world, tiers::LANDING_TICKS, "chat assigned", |world| !world.assigned.is_empty());
     let chat = world.assigned[0].clone();

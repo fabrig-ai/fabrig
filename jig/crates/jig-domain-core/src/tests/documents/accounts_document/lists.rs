@@ -126,22 +126,35 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
         grant(&mut core, &env, FIRST_SOURCE);
         // Finish the automatic first read before the party presses read again.
         finish_read(&mut core, &env, 0, 1);
-        let ask = people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::ReadLists { provider },
-        };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::ReadLists { provider },
+            },
+        );
         let expected = people::Outcome::AccountReading { count: u32::from(provider == PROVIDER) };
         for attempt in 0_u32..2 {
             let mut out = step(
                 &mut core,
                 &env,
-                Event::People(people::Event::Ask {
+                Event::Act {
+                    act: Box::new({
+                        let intent = ask.clone();
+                        ops::Act {
+                            by: ops::Actor::Party {
+                                reply: ReplyTo::new(Token::new(77)),
+                                sign_in: ALICE_SIGN_IN,
+                                key: [7; 16],
+                            },
+                            scope: intent.scope,
+                            ops: intent.ops,
+                            compound: intent.compound,
+                        }
+                    }),
+                    carrying: None,
                     models: Box::new([]),
-                    reply_to: ReplyTo::new(Token::new(77)),
-                    sign_in: ALICE_SIGN_IN,
-                    key: [7; 16],
-                    ask: ask.clone(),
-                }),
+                },
             );
             let mut answered = 0_u32;
             let mut saved = 0_u32;
@@ -154,9 +167,11 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                         }
                     }
                     Request::Write(Write::Save(Record::People(people::Stored::Answer {
-                        ask: kept, outcome, ..
+                        intent: kept,
+                        outcome,
+                        ..
                     }))) => {
-                        assert_eq!(*kept, ask);
+                        assert_eq!(*kept, ask.clone());
                         assert_eq!(outcome, expected);
                         saved += 1;
                     }
