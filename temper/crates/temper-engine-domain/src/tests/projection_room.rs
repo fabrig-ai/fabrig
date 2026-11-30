@@ -1,6 +1,8 @@
 //! A full forge outbox defers projections and ends the root's step
 //! (`temper/docs/design/domain/forge/effects.md`, 1 and `temper/docs/design/domain/forge/issues.md`).
+
 use jig_domain_contract::{Up, effects};
+use jig_domain_core::test_access;
 use skein_lib::{Env, Queue, Wall};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_issues as issues;
@@ -47,7 +49,8 @@ fn full_outbox() -> (crate::Domain, Env<crate::Limits>, u64, u64) {
     }
     let mut first = None;
     for _ in 0..env.limits.forge.entries {
-        let number = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::ConnectorRow).unwrap();
+        let number =
+            crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::ConnectorRow).unwrap();
         if first.is_none() {
             first = Some(number);
         }
@@ -84,7 +87,8 @@ fn full_outbox() -> (crate::Domain, Env<crate::Limits>, u64, u64) {
     assert!(!domain.forge.effect_room(&env.limits.forge));
     assert!(!domain.forge.full_outbox_met(), "restoration leaves the step unmarked");
     assert!(domain.work.is_empty(), "fixture has no unrelated root work");
-    let entry = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::ConnectorRow).unwrap();
+    let entry =
+        crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::ConnectorRow).unwrap();
     domain.work.push(crate::Work::Forge(forge::Event::ProjectDesired { entry, goal }));
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_into(&mut domain, &env, &mut decision);
@@ -104,7 +108,8 @@ fn a_projection_ending_without_an_entry_returns_its_reserved_room() {
         let mut out = Queue::uncapped();
         forge::step(&mut domain.forge, &env.with(env.limits.forge), forge::Event::Withdraw { entry: first }, &mut out);
         out.clear();
-        let entry = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::ConnectorRow).unwrap();
+        let entry =
+            crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::ConnectorRow).unwrap();
         forge::step(
             &mut domain.forge,
             &env.with(env.limits.forge),

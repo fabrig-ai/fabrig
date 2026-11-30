@@ -1,28 +1,31 @@
 //! Project creation and its initial engine state (domain/routing.md, 1).
+
 use super::step_start_fixture::{settle, signed_in_rows};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request, StoreInput, StoreRequest};
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
 const SIGN_IN: u64 = 10;
 
 fn signed_in_root((mut domain, env): (Domain, Env<Limits>), role: Option<people::Role>) -> (Domain, Env<Limits>) {
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
+    test_access::core_mut(&mut domain.engine).people =
+        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     let mut out = Queue::uncapped();
     for record in signed_in_rows(role, SIGN_IN) {
         people::step(
-            &mut domain.engine.core_mut().people,
+            &mut test_access::core_mut(&mut domain.engine).people,
             &env.with(env.limits.people),
             people::Event::Restore { record },
             &mut out,
         );
     }
     let people_env = env.with(env.limits.people);
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&people_env));
+    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+    test_access::core_mut(&mut domain.engine).people.start_sweep();
+    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
     (domain, env)
 }
 

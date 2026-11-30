@@ -1,17 +1,17 @@
 //! Goal reds at a run's check start and host calls (domain/forge/reds.md, 3 and 5.1).
+
 #![expect(clippy::match_like_matches_macro, reason = "the subset uses explicit test patterns rather than matches")]
 #![expect(clippy::disallowed_methods, reason = "test assertions inspect emitted writes and host answers")]
 use super::{adopted, change_row, change_start_fixture, restore_forge, task_change_row, task_event};
 use crate::{Domain, Limits, RunRed, reds_for_run};
 use jig_domain_contract as contract;
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, Token};
 use temper_engine_domain_forge as forge;
 
 fn proof(domain: &mut Domain, task: u64) {
-    domain
-        .engine
-        .core_mut()
+    test_access::core_mut(&mut domain.engine)
         .proofs
         .insert(
             task,
@@ -65,7 +65,7 @@ fn fixture(base: &[u8]) -> (Domain, Env<Limits>) {
     env.limits.tasks.tree_tasks = 8;
     env.limits.tasks.delegates = 8;
     env.limits.tasks.depth = 3;
-    domain.engine.core_mut().proofs = skein_lib::Map::with_capacity(8);
+    test_access::core_mut(&mut domain.engine).proofs = skein_lib::Map::with_capacity(8);
     let template = domain.engine.core().tasks.task(context.task).unwrap().clone();
     let ledger = *domain.engine.core().tasks.funding(template.funder).unwrap();
     super::reset_tasks_for_restore(&mut domain, &env, 7);

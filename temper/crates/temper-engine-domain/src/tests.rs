@@ -6,6 +6,7 @@ use crate::{Deployment, Domain, Family, Key, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use skein_lib::{Env, List, Queue, Token, Wall};
 use step_journal_fixture::{Journal, accept, decision, fresh};
 use temper_engine_step_kit::assignment::held_assignment;
@@ -68,7 +69,8 @@ pub(crate) fn accept_test_decision(
 fn a_refused_commit_stops_the_root_once() {
     for (durable, sent, number) in [(0, 0, 0), (0, 0, 1), (0, 0, u64::MAX), (8, 9, 7), (8, 9, 10)] {
         let (mut domain, env) = resume_fixture::root();
-        domain.engine.core_mut().counters = Counters::new(Deployment { commits: durable, ..domain.deployment() });
+        test_access::core_mut(&mut domain.engine).counters =
+            Counters::new(Deployment { commits: durable, ..domain.deployment() });
         domain.journal = SkeinJournal::uncapped(1, durable);
         domain.sent_commit = durable;
         domain.durable_commit = durable;
@@ -159,7 +161,7 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
     let (mut domain, env) = budget::turn_root(&limits);
     // Header-only commits give an exact backlog without held-output entries.
     for _ in 0..u64::from(env.limits.watermark) - 1 {
-        crate::fresh(&mut domain.engine.core_mut().counters, Family::Message).unwrap();
+        crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, Family::Message).unwrap();
         crate::try_step(&mut domain, &env, Event::Resume).unwrap();
     }
     assert_eq!(crate::limits::backlog(&domain), u64::from(env.limits.watermark) - 1);
@@ -211,7 +213,8 @@ fn counter_and_commit_overflow_cannot_reuse_names() {
     assert_eq!(j.deployment().tasks, u64::MAX);
 
     let (mut domain, env) = resume_fixture::root();
-    domain.engine.core_mut().counters = Counters::new(Deployment { commits: u64::MAX, ..domain.deployment() });
+    test_access::core_mut(&mut domain.engine).counters =
+        Counters::new(Deployment { commits: u64::MAX, ..domain.deployment() });
     domain.journal = SkeinJournal::uncapped(1, u64::MAX);
     domain.sent_commit = u64::MAX;
     domain.durable_commit = u64::MAX;
@@ -526,7 +529,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
         answer: core::SettledAnswer::Host { error: true, body: b"kept host answer".as_slice().into() },
     };
     let pending = core::CallPart::Sent { message: 7 };
-    let core = domain.engine.core_mut();
+    let core = test_access::core_mut(&mut domain.engine);
     core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
     core.call_parts.insert(unrendered, pending.clone()).unwrap();
     core.call_settled.insert(rendered, call.clone()).unwrap();
@@ -681,26 +684,21 @@ fn prepared_assignment(domain: &mut Domain, limits: &crate::JournalLimits) -> Bo
 
 mod internal_drive {
     use jig_domain_core::{
-        self as core, Event, Limits,
-        engine::{self, Engine, Out},
+        Event, Limits,
+        engine::{Engine, Out},
+        test_access,
     };
     use skein_lib::{Env, Queue};
 
-    // One test seam for drives with no equivalent port input.
-    fn step_core_for_test(engine: &mut Engine, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
-        let requests = core::step(engine.core_mut(), env, event);
-        engine::append(engine, env, requests, out);
-    }
-
     pub(super) fn task(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_tasks::Event) -> Queue<Out> {
         let mut out = Queue::uncapped();
-        step_core_for_test(engine, env, Event::Tasks(event), &mut out);
+        test_access::step_core(engine, env, Event::Tasks(event), &mut out);
         out
     }
 
     pub(super) fn fleet(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_fleet::Event) -> Queue<Out> {
         let mut out = Queue::uncapped();
-        step_core_for_test(engine, env, Event::Fleet(event), &mut out);
+        test_access::step_core(engine, env, Event::Fleet(event), &mut out);
         out
     }
 }

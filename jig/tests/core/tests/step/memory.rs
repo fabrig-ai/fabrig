@@ -1,4 +1,5 @@
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use skein_lib::{Env, Time, Wall};
 use skein_world::domain::heap::Meter;
 
@@ -15,7 +16,7 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     let meter = Meter::new();
     meter.start();
     let mut domain = jig_test_profile::new_engine(jig_test_profile::config(192).core, &limits).expect("fixture core");
-    domain.core_mut().counters = core::Counters::new(domain.core().counters.deployment());
+    test_access::core_mut(&mut domain).counters = core::Counters::new(domain.core().counters.deployment());
     let setup = meter.end();
     // The current catalogue adds a boxed default and the resolved charter map;
     // two run-byte bounds cover their owned model and policy bytes in this fixture.
@@ -45,7 +46,7 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     meter.start();
     let mut quiet = skein_lib::Queue::with_capacity(0);
     jig_domain_views::step(
-        &mut domain.core_mut().views,
+        &mut test_access::core_mut(&mut domain).views,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.views },
         jig_domain_views::Event::Text {
             run: skein_lib::Token::new(41),

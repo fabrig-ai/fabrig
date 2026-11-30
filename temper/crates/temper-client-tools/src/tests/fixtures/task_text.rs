@@ -1,5 +1,7 @@
 //! Core-produced text windows for ctl source reads.
+
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, Time, Wall};
@@ -32,7 +34,7 @@ pub(crate) fn source_task(words: &[u8]) -> (core::engine::Engine, core::Limits, 
     let mut engine = core::engine::Engine::new(config, &declarations, &limits).unwrap();
     let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
     temper_engine_step_kit::start::start_engine(&mut engine, &env, rows, true);
-    let core = engine.core_mut();
+    let core = test_access::core_mut(&mut engine);
     let task_env = env.with(limits.tasks);
     tasks::step(
         &mut core.tasks,

@@ -1,16 +1,18 @@
 //! Task holders and charter standing at the synchronous root seam.
+
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
     reason = "test assertions format handles and inspect queued news"
 )]
 use super::*;
+use jig_domain_core::test_access;
 use skein_lib::{ReplyTo, Token};
 fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label: u32, source: &tasks::TaskRecord) {
     let source = source.clone();
     let mut out = Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Make {
             reads_project: false,
@@ -79,7 +81,12 @@ fn set_triager(domain: &mut Domain, env: &Env<Limits>, owner: AreaOwner) {
     setting(domain, env, 15, forge::settings::Value::ProjectTriager(forge::settings::ProjectTriager { owner }));
 }
 fn task_event(domain: &mut Domain, env: &Env<Limits>, event: tasks::Event) {
-    tasks::step(&mut domain.engine.core_mut().tasks, &env.with(env.limits.tasks), event, &mut Queue::uncapped());
+    tasks::step(
+        &mut test_access::core_mut(&mut domain.engine).tasks,
+        &env.with(env.limits.tasks),
+        event,
+        &mut Queue::uncapped(),
+    );
 }
 #[test]
 #[expect(clippy::too_many_lines, reason = "one scenario checks ownership, unchanged facts and no news in every state")]
@@ -93,8 +100,9 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
         forge::FindingState::Dropped,
     ] {
         let (mut domain, env, task) = triager();
-        domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-        domain.engine.core_mut().people.start_restore(env.wall);
+        test_access::core_mut(&mut domain.engine).people =
+            people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+        test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
         for record in [
             people::Stored::Person {
                 number: 1,
@@ -106,15 +114,15 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             },
         ] {
             people::step(
-                &mut domain.engine.core_mut().people,
+                &mut test_access::core_mut(&mut domain.engine).people,
                 &env.with(env.limits.people),
                 people::Event::Restore { record },
                 &mut Queue::uncapped(),
             );
         }
-        assert!(domain.engine.core_mut().people.start_link());
-        domain.engine.core_mut().people.start_sweep();
-        assert!(domain.engine.core_mut().people.start_complete(&env.with(env.limits.people)));
+        assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+        test_access::core_mut(&mut domain.engine).people.start_sweep();
+        assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&env.with(env.limits.people)));
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let filing = forge::VerdictFiling {
             project: 1,
@@ -629,7 +637,7 @@ fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes
     assert!(written > 0);
     let mut refused = Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Fail { reply_to: ReplyTo::new(Token::new(902)), by, operation: tasks::Fail { task, reason } },
         &mut refused,

@@ -1,5 +1,6 @@
 //! The scripted root's restart order, jig/docs/design/domain/connectors.md, section 14.
 
+use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet};
 
 use jig_test_connector::{Effect, Event, Hold, HoldMode, Outcome, Request, ResourceRole, ResourceSpec};
@@ -106,7 +107,7 @@ fn assert_results(world: &World) {
 #[test]
 fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
     let mut engine = jig_core_kit::fixtures::opened_before_catch_up(714);
-    let core = engine.core_mut();
+    let core = test_access::core_mut(&mut engine);
     let mut world = loaded_world();
     assert!(core.ready() && !core.caught_up(1));
     let calls = world.begin_catch_up();

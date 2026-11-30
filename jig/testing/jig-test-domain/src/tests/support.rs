@@ -2,8 +2,17 @@
 
 use alloc::boxed::Box;
 pub use jig_domain_core::Event as CoreEvent;
-use jig_domain_core::engine::{self, Engine, Out};
+use jig_domain_core::{
+    Core,
+    engine::{Engine, Out},
+    test_access,
+};
 use skein_lib::{Env, Queue};
+
+/// Borrow the composed core exclusively to set up test state.
+pub fn core_mut(domain: &mut crate::Domain) -> &mut Core {
+    test_access::core_mut(&mut domain.engine)
+}
 
 /// Step a core-owned event and append its port outputs to the test decision.
 pub fn step_core_for_test(
@@ -12,8 +21,7 @@ pub fn step_core_for_test(
     event: CoreEvent,
     out: &mut Queue<Out>,
 ) {
-    let requests = jig_domain_core::step(engine.core_mut(), env, event);
-    engine::append(engine, env, requests, out);
+    test_access::step_core(engine, env, event, out);
 }
 
 pub(crate) fn is_notes_answer(event: &CoreEvent) -> bool {

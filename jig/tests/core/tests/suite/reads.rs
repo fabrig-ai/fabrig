@@ -14,6 +14,7 @@ use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::length::len_u64;
 use smith_channel::Record;
 
@@ -1022,7 +1023,7 @@ fn an_inbox_reads_and_watches_the_questions_current_party_wait() {
 fn project_inbox(world: &mut jig_core_world::world::World) -> documents::Inbox {
     let env = world.env();
     let documents::Document::Inbox(inbox) = documents::make(
-        world.domain.core_mut(),
+        domain_test::core_mut(&mut world.domain),
         &env.limits.core,
         1,
         &documents::Subject::Inbox { party: 1, project: Some(1), parts: skein_lib::List::with_capacity(0) },

@@ -1,8 +1,10 @@
 //! Explicit connector terminals belong to core bookkeeping even for live tasks
 //! (`temper/docs/design/domain/forge/issues.md`; `jig/docs/design/domain/connectors.md`, 8).
+
 use jig_domain_contract as contract;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, In, Out};
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
@@ -36,7 +38,8 @@ pub(super) fn make_task_with_budget(
     authority: tasks::Authority,
     budget: u64,
 ) -> u64 {
-    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).expect("fixture task number");
+    let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task)
+        .expect("fixture task number");
     let mut new = funded_task(goal, 1, executor, authority);
     new.tracked = tracked;
     new.numbers.budget = budget;
@@ -110,7 +113,7 @@ pub(super) fn start_task(
     .into_iter()
     .flatten()
     {
-        tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
+        tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
 }

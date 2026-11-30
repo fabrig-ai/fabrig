@@ -4,6 +4,7 @@ use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 use jig_domain_core::engine::application;
 use jig_domain_people as people;
+use jig_test_domain::test_support as domain_test;
 
 const REQUESTED: tasks::Executor = tasks::Executor::Agent { charter: 1 };
 const NAME: &[u8] = b"implementer";
@@ -120,7 +121,8 @@ fn create(world: &mut World, making: Making) -> u64 {
         }
         Making::Procedure => {
             world.hold_procedures = true;
-            let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task number");
+            let number = core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task)
+                .expect("task number");
             world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
                 jig_domain_contract::Connector(1),
                 jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {

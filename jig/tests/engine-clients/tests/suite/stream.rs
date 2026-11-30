@@ -2,6 +2,7 @@ use core::engine::{self, Engine, In, Out, Peer as EnginePeer, party};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_engine_clients_world::fixtures::{self, Peer};
 use skein_lib::{Duration, Env, List, Queue, Reader, Writer};
 
@@ -355,7 +356,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
     use jig_domain_people as people;
     use skein_lib::{ReplyTo, Token};
     let (mut engine, env, sign_in) = fixtures::signed_small_engine();
-    let core = engine.core_mut();
+    let core = test_access::core_mut(&mut engine);
     let party = core.people.person(sign_in, env.now, env.wall).expect("signed party");
     core.accounts = accounts::Domain::new(
         &env.limits.accounts,

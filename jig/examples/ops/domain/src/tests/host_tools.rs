@@ -1,4 +1,5 @@
 //! A typed host-tool reply shares its mutation's commit barrier.
+
 use super::{CHANNEL, call_name, started_chat, take};
 use crate::{Event, Output, Store, step};
 use alloc::boxed::Box;
@@ -6,6 +7,7 @@ use core::engine::host as port;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::test_access;
 use jig_domain_link as host;
 use skein_lib::{Duration, Queue, Token, Wall};
 
@@ -261,7 +263,7 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
     let calls = env.limits.core.fleet.calls;
     for completion in 2..=calls {
         let _to = jig_domain_fleet::admit_call(
-            &mut domain.engine.core_mut().fleet,
+            &mut test_access::core_mut(&mut domain.engine).fleet,
             &env.limits.core.fleet,
             CHANNEL.0,
             (run.run, run.attempt),

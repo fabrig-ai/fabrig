@@ -1,6 +1,8 @@
 //! Due ready changes join in queue order and never hold forming (domain/landing-turn.md, 2).
+
 use super::super::{Domain, Limits, Work, forge, forge_change as change, tasks};
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
 use skein_lib::{Env, List, Queue};
 
 pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Limits>) {
@@ -64,7 +66,7 @@ pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Li
     }
     let mut made = Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Make {
             reads_project: false,
@@ -418,7 +420,7 @@ fn wake_at_read_boundary(domain: &mut Domain, env: &Env<Limits>, mut out: Queue<
 fn end_at_read_boundary(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     for member in members(domain, task).iter().copied() {
         tasks::step(
-            &mut domain.engine.core_mut().tasks,
+            &mut test_access::core_mut(&mut domain.engine).tasks,
             &env.with(env.limits.tasks),
             stop_member(member),
             &mut Queue::uncapped(),

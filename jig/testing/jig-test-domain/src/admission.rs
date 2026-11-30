@@ -1,4 +1,5 @@
 //! Root admission by variant and backlog (programming-model.md, 7.1–7.2).
+
 use crate::{Domain, Event, Limits, step};
 use alloc::boxed::Box;
 use jig_domain_core::engine::{self, In, party};
@@ -148,6 +149,7 @@ mod tests {
     use super::try_step;
     use crate::{Event, tests::fixtures};
     use jig_domain_core::engine::{In, party};
+    use jig_domain_core::test_access;
     use jig_domain_host::LinkUp as Up;
 
     use skein_lib::{ReplyTo, Token};
@@ -159,7 +161,7 @@ mod tests {
         let commits = fixtures::fill_to_watermark(&mut domain, &env);
         // These synthetic commits stand in for decisions that saved their headers.
         for _ in 0..commits {
-            domain.engine.core_mut().counters.next_commit();
+            test_access::core_mut(&mut domain.engine).counters.next_commit();
         }
         let event = Event::Engine(In::Party(party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
@@ -204,6 +206,7 @@ mod tests {
 #[cfg(test)]
 mod expiry_tests {
     use crate::{Event, tests::fixtures};
+    use jig_domain_core::test_access;
     use jig_domain_people as people;
     use skein_lib::{Queue, Time, Wall};
 
@@ -211,7 +214,7 @@ mod expiry_tests {
     fn wall_expiry_is_taken_at_the_watermark() {
         let mut env = fixtures::env();
         let mut domain = fixtures::domain();
-        domain.engine.core_mut().people.start_restore(env.wall);
+        test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
         let expiry = Wall::from_nanos(10);
         let mut ignored = Queue::uncapped();
         for record in [
@@ -226,20 +229,20 @@ mod expiry_tests {
             people::Stored::SignIn { number: 1, person: 1, expires: expiry },
         ] {
             people::step(
-                &mut domain.engine.core_mut().people,
+                &mut test_access::core_mut(&mut domain.engine).people,
                 &env.with(env.limits.core.people),
                 people::Event::Restore { record },
                 &mut ignored,
             );
         }
         let people_env = env.with(env.limits.core.people);
-        assert!(domain.engine.core_mut().people.start_link());
-        domain.engine.core_mut().people.start_sweep();
-        assert!(domain.engine.core_mut().people.start_complete(&people_env));
+        assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+        test_access::core_mut(&mut domain.engine).people.start_sweep();
+        assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
         assert!(domain.engine.core().people.ready());
         let commits = fixtures::fill_to_watermark(&mut domain, &env);
         for _ in 0..commits {
-            domain.engine.core_mut().counters.next_commit();
+            test_access::core_mut(&mut domain.engine).counters.next_commit();
         }
         env.now = Time::from_nanos(2);
         env.wall = expiry;

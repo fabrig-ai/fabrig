@@ -1,9 +1,11 @@
 //! Ownership identities beside the byte pacing world stories.
+
 use super::{agent_assignment, agent_claim, claim_requests, held_assignment, keep_run_workspace, resume_fixture, turn};
 use crate::{Decision, Delivery, Domain, Event, Limits, Request, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
@@ -337,13 +339,11 @@ pub(super) fn turn_root(limits: &Limits) -> (Domain, Env<Limits>) {
             sources: None,
         },
     ] {
-        tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
+        tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
     assert!(domain.engine.core().tasks.task(1).is_some());
-    domain
-        .engine
-        .core_mut()
+    test_access::core_mut(&mut domain.engine)
         .proofs
         .insert(
             1,

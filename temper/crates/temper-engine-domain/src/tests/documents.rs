@@ -1,5 +1,6 @@
 //! Charter documents bind before gathering and retain their titles through completion
 //! (temper/docs/design/protocol/configuration/settings.md, 6).
+
 use super::resume_fixture;
 use crate::assemble::DOCUMENT_KINDS;
 use crate::boundary::Work;
@@ -10,6 +11,7 @@ use jig_domain_contract::{Ask, Connector, Up, parts, procedures};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{In, Out, Peer, store};
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_forge as forge;
@@ -281,7 +283,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
         source: Some(Box::new(tasks::HoldSource::Preparation { words: FAILURE.into() })),
     };
     let (mut domain, env) = root(8, Box::new([]));
-    domain.engine.core_mut().tasks = tasks::Domain::new(
+    test_access::core_mut(&mut domain.engine).tasks = tasks::Domain::new(
         &env.limits.tasks,
         tasks::Kept { revisions: env.limits.settings.revisions, versions: env.limits.settings.versions },
         7,
@@ -292,7 +294,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     let mut restored = Queue::uncapped();
     for row in [parent, child] {
         tasks::step(
-            &mut domain.engine.core_mut().tasks,
+            &mut test_access::core_mut(&mut domain.engine).tasks,
             &env.with(env.limits.tasks),
             tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) },
             &mut restored,
@@ -388,7 +390,7 @@ fn make_agent(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party) -
         99,
     );
     jig_domain_fleet::step(
-        &mut domain.engine.core_mut().fleet,
+        &mut test_access::core_mut(&mut domain.engine).fleet,
         &env.with(env.limits.fleet),
         jig_domain_fleet::Event::Hello {
             worker: 0,
@@ -407,7 +409,7 @@ fn make_agent(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party) -
         &mut Queue::uncapped(),
     );
     jig_domain_fleet::step(
-        &mut domain.engine.core_mut().fleet,
+        &mut test_access::core_mut(&mut domain.engine).fleet,
         &env.with(env.limits.fleet),
         jig_domain_fleet::Event::Logins { channel: Token::new(7), logins: Box::new([]) },
         &mut Queue::uncapped(),
@@ -428,7 +430,7 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
     // The task fixture inserts directly in the child. Let its preparation
     // wait through the engine so the engine receives the activation request.
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Prepare { task, reply_to: skein_lib::ReplyTo::new(Token::new(task)) },
         &mut Queue::uncapped(),

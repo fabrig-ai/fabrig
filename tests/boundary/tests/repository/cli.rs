@@ -2,9 +2,9 @@
 //! (skein/docs/foundation/cli.md, 2, 3 and 9, checks 1 to 3).
 //! Every binary is its own package at <tree>/bin/<name>/main.rs, with no
 //! library or other binary; its source is at most 30 lines. No member has
-//! a [features] table or dependency feature switches; only external crates
-//! in the root's [workspace.dependencies] may choose features. Members inherit
-//! every external crate.
+//! a [features] table or dependency feature switches except jig's test access
+//! (`jig/docs/design/domain/testing.md`, 4). External crates choose features
+//! in the root's [workspace.dependencies]; members inherit every external crate.
 //! Findings are excepted by name until their tree's round or temper's
 //! milestone. Exceptions only shrink: an unmatched exception fails too.
 //! Metadata, sources and manifest lines the check cannot read fail it.

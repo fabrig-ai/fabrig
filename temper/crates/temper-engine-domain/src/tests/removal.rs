@@ -1,6 +1,8 @@
 //! Removal cancels procedure tasks through their existing control path
 //! (temper/docs/design/domain/forge/adoption-connection.md, 1).
+
 use jig_domain_contract::{Connector, Up, procedures};
+use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
     engine::{In, Out},
@@ -11,7 +13,7 @@ use temper_engine_domain_forge as forge;
 
 fn procedure() -> (crate::Domain, Env<crate::Limits>, u64) {
     let (mut domain, env) = super::resume_fixture::root();
-    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).unwrap();
+    let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
     let task_env = env.with(env.limits.tasks);
     let mut out = Queue::uncapped();
     for event in [
@@ -55,7 +57,7 @@ fn procedure() -> (crate::Domain, Env<crate::Limits>, u64) {
             }]),
         },
     ] {
-        tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
+        tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
 
@@ -70,7 +72,7 @@ fn a_removed_changes_cancel_ends_its_procedure_even_while_held() {
         let mut out = Queue::uncapped();
         if held {
             tasks::step(
-                &mut domain.engine.core_mut().tasks,
+                &mut test_access::core_mut(&mut domain.engine).tasks,
                 &task_env,
                 tasks::Event::Hold { task, why: tasks::Hold::Effects },
                 &mut out,

@@ -1,4 +1,5 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
+
 use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
 use crate::route::{forge_route, host_route, policy_translate, route_engine_requests, route_into, step_routed};
@@ -10,6 +11,8 @@ use jig_domain_authority as authority;
 use jig_domain_contract::{StartProblem, Up, requests};
 use jig_domain_core::Core;
 use jig_domain_core::engine::{self, Admit, Engine};
+#[cfg(any(test, feature = "test-access"))]
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
@@ -1014,11 +1017,11 @@ impl Domain {
         crate::route::parts::reclaimed(self);
     }
 
-    /// Shell/root caller discards every currently queued child observation, scanning at most each
-    /// child's configured fact capacity. Emits no effect or terminal and changes no decision state.
+    /// Discard queued child observations in a test world, without emitting an effect or terminal.
+    #[cfg(any(test, feature = "test-access"))]
     pub fn drain_facts(&mut self) {
         self.changed();
-        self.engine.core_mut().drain_facts(&core_limits(&self.limits));
+        test_access::core_mut(&mut self.engine).drain_facts(&core_limits(&self.limits));
     }
 
     /// Take the oldest accepted failed answer's operator evidence, once.

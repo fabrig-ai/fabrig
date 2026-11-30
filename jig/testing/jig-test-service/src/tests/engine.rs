@@ -6,6 +6,7 @@ use jig_domain_link::{Bounds, EndpointBound, Hello};
 use jig_protocol_accounts::table::{Scheme, Value};
 use jig_protocol_engine_workers::{self as engine, GrantValue};
 use jig_protocol_store::Event as StoreEvent;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::Secret;
 
 #[test]
@@ -151,14 +152,16 @@ fn each_connectors_fresh_reads_finish_after_the_start_opens() {
                 }
             }
         }
-        if engine.domain.core_mut().caught_up(1) && engine.domain.core_mut().caught_up(2) {
+        if domain_test::core_mut(&mut engine.domain).caught_up(1)
+            && domain_test::core_mut(&mut engine.domain).caught_up(2)
+        {
             break;
         }
     }
     assert_eq!(phases.as_slice(), [1, 2]);
     assert!(fixtures::engine(&mut service).domain.ready());
-    assert!(fixtures::engine(&mut service).domain.core_mut().caught_up(1));
-    assert!(fixtures::engine(&mut service).domain.core_mut().caught_up(2));
+    assert!(domain_test::core_mut(&mut fixtures::engine(&mut service).domain).caught_up(1));
+    assert!(domain_test::core_mut(&mut fixtures::engine(&mut service).domain).caught_up(2));
     assert_eq!(service.end(), None);
 }
 

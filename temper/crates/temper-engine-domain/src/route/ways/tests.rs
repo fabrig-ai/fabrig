@@ -1,7 +1,9 @@
 //! Gather the core and forge facts before deriving any words (temper/docs/design/domain/forge/change/branch-path.md).
+
 use super::*;
 use crate::tests::resume_fixture;
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_people::{self as people, TemplateExecutor};
 use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_forge::settings;
@@ -791,7 +793,7 @@ fn roles_fixture(
         );
     }
     people::step(
-        &mut domain.engine.core_mut().people,
+        &mut test_access::core_mut(&mut domain.engine).people,
         &env.with(env.limits.people),
         people::Event::SignedIn {
             until: None,
@@ -840,7 +842,7 @@ fn draft_first_requires_the_closer_and_close_job_in_both_delegations() {
             }
             let mut out = Queue::uncapped();
             authority::step(
-                &mut domain.engine.core_mut().authority,
+                &mut test_access::core_mut(&mut domain.engine).authority,
                 authority::Event::Policy { project: PROJECT, policy },
                 &mut out,
             );
@@ -907,7 +909,7 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
         );
     }
     people::step(
-        &mut domain.engine.core_mut().people,
+        &mut test_access::core_mut(&mut domain.engine).people,
         &env.with(env.limits.people),
         people::Event::SignedIn {
             until: None,

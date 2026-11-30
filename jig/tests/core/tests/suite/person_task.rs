@@ -8,6 +8,7 @@ use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 const SEED: u64 = 14_001;
@@ -88,10 +89,10 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
     let assignment = world.assigned.as_ref().expect("person task reached worker");
     assert_eq!(assignment.task, task);
     let attempt = assignment.attempt;
-    let row = world.domain.core_mut().tasks.task(task).expect("live task");
+    let row = domain_test::core_mut(&mut world.domain).tasks.task(task).expect("live task");
     assert_eq!(row.project, PROJECT);
     assert_eq!(row.kept_account, Some(1));
-    assert_eq!(world.domain.core_mut().tasks.payer(task), Some(tasks::Payer::Party(PERSON)));
+    assert_eq!(domain_test::core_mut(&mut world.domain).tasks.payer(task), Some(tasks::Payer::Party(PERSON)));
     world.watches = Some(watches::Parties::new(SEED, world.store.applied, true, world.sign_in.expect("person")));
     watches::open(&mut world, 20, core::documents::Watched::Task { task });
     let core::documents::Document::Task(document) = watches::latest(&world, 20) else { panic!("Task document") };
@@ -99,7 +100,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
     assert_eq!(document.run_wait, None);
     world.restart_with(configuration());
     assert!(world.domain.ready(), "restart checks stored links and opens");
-    assert!(world.domain.core_mut().tasks.task(task).is_some(), "restored live");
+    assert!(domain_test::core_mut(&mut world.domain).tasks.task(task).is_some(), "restored live");
     world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
@@ -133,7 +134,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
             }),
         }),
     )));
-    let attempt = world.domain.core_mut().tasks.task(task).expect("cancel drains the worker").attempt;
+    let attempt = domain_test::core_mut(&mut world.domain).tasks.task(task).expect("cancel drains the worker").attempt;
     world.send(root::Event::Answer {
         read: None,
         refused: Box::new([]),
@@ -144,7 +145,10 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
         end: tasks::End::Parked,
     });
     assert!(
-        world.domain.core_mut().tasks.task(task).is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_))),
+        domain_test::core_mut(&mut world.domain)
+            .tasks
+            .task(task)
+            .is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_))),
         "deployment cancels restored task"
     );
 }
@@ -155,14 +159,17 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
     let task = make(&mut world);
     for count in 1..=2 {
         world.end(tasks::End::Failed(tasks::Class::Permanent), 0);
-        assert_eq!(world.domain.core_mut().tasks.task(task).expect("task held live").tries.permanent, count);
+        assert_eq!(
+            domain_test::core_mut(&mut world.domain).tasks.task(task).expect("task held live").tries.permanent,
+            count
+        );
         if count == 1 {
             world.advance(Duration::from_secs(1));
             world.retry_due();
         }
     }
     assert!(matches!(
-        world.domain.core_mut().tasks.task(task).unwrap().phase,
+        domain_test::core_mut(&mut world.domain).tasks.task(task).unwrap().phase,
         tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), .. }
     ));
     world.watches = Some(watches::Parties::new(SEED, world.store.applied, true, world.sign_in.expect("person")));
@@ -176,7 +183,10 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
     assert!(inbox.updates.is_empty());
     world.restart_with(configuration());
     assert!(world.domain.ready(), "held task restores with no escalation role");
-    assert!(matches!(world.domain.core_mut().tasks.task(task).unwrap().phase, tasks::Phase::Held { .. }));
+    assert!(matches!(
+        domain_test::core_mut(&mut world.domain).tasks.task(task).unwrap().phase,
+        tasks::Phase::Held { .. }
+    ));
     world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
@@ -190,7 +200,12 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
             }),
         }),
     )));
-    assert!(world.domain.core_mut().tasks.task(task).is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_))));
+    assert!(
+        domain_test::core_mut(&mut world.domain)
+            .tasks
+            .task(task)
+            .is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_)))
+    );
 }
 
 #[test]
@@ -218,7 +233,7 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
         )));
         let document = peer_task(&world, 20);
         assert_eq!(document.chip.details.observation.as_ref().expect("current run").work, ChipWork::Active);
-        assert!(world.domain.core_mut().run_past_starting(task));
+        assert!(domain_test::core_mut(&mut world.domain).run_past_starting(task));
         assert!(world.client_peer.as_ref().expect("watch").delivered.len() > before, "run refreshes payer's watch");
         world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
             watcher: Token::new(20),
@@ -255,7 +270,7 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
             root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, why: jig_domain_views::End::Gone })
                 if *watcher == Token::new(20)
         )));
-        assert!(!world.domain.core_mut().run_past_starting(task));
+        assert!(!domain_test::core_mut(&mut world.domain).run_past_starting(task));
     }
 }
 

@@ -12,6 +12,7 @@ use jig_domain_link::Hello;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 fn configured(count: u32) -> (root::Config, root::Limits) {
@@ -147,7 +148,10 @@ fn a_set_model_is_in_the_next_tasks_charter_with_no_charter_change() {
     let value = added(&world, 33);
     apply(&mut world, signed, set(value.clone()));
     assert_eq!(world.domain.settings().charter(1), Some(&original));
-    assert_eq!(world.domain.core_mut().charter(1).expect("resolution").policy.alternatives.as_ref(), &[value.model]);
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("resolution").policy.alternatives.as_ref(),
+        &[value.model]
+    );
     host(&mut world);
     let me = frame(&mut world, signed);
     assert!(me.projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 32));
@@ -169,7 +173,7 @@ fn a_task_keeps_the_model_it_has() {
     replacement.model.window -= 1024;
     apply(&mut world, signed, set(replacement));
     apply(&mut world, signed, s::Item { setting: s::Setting::Model(1), edit: s::Edit::Removed });
-    assert_eq!(world.domain.core_mut().charter_of(task).policy.model, original);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task).policy.model, original);
     world.retry_due();
     assert_eq!(world.assigned.as_ref().expect("next run").run.policy.model, original);
     assert_eq!(world.assigned.as_ref().expect("next run").task, task);
@@ -199,8 +203,11 @@ fn a_release_adds_its_new_model_at_the_next_start() {
     assert_eq!(revision(&world, 2, false).head.by, s::Decider::Release);
     assert_eq!(entry(&world, 2).model.name.as_ref(), b"stock-2");
     assert_eq!(versions(&world), 1);
-    assert!(world.domain.core_mut().charter_of(task).policy.alternatives.is_empty());
-    assert_eq!(world.domain.core_mut().charter(1).expect("release resolution").policy.alternatives.len(), 1);
+    assert!(domain_test::core_mut(&mut world.domain).charter_of(task).policy.alternatives.is_empty());
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("release resolution").policy.alternatives.len(),
+        1
+    );
     let signed = sign_in(&mut world);
     host(&mut world);
     assert!(frame(&mut world, signed).projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 1));
@@ -236,14 +243,17 @@ fn a_prices_change_makes_a_charter_version() {
     assert_eq!(full.domain.settings().newest(), 1);
     let (mut world, signed) = setup(1);
     let task = make(&mut world, signed, None);
-    let original = world.domain.core_mut().charter_of(task).clone();
+    let original = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     let mut value = entry(&world, 1);
     value.model.input_price = 0;
     apply(&mut world, signed, set(value.clone()));
     assert_eq!(versions(&world), 1);
     assert_eq!(world.domain.settings().lookup(s::Setting::Charter(1)).1, Some((false, 2)));
-    assert_eq!(world.domain.core_mut().charter_of(task), &original);
-    assert_eq!(world.domain.core_mut().charter(1).expect("current resolution").policy.model, value.model);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &original);
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("current resolution").policy.model,
+        value.model
+    );
 }
 
 #[test]
@@ -259,8 +269,8 @@ fn speeds_and_the_default_speed_version_only_the_charters_that_include_the_model
     config.core.defaults.charters = charters.into_boxed_slice();
     let (mut world, signed) = start_with(config, &limits);
     let task = make(&mut world, signed, None);
-    let original = world.domain.core_mut().charter_of(task).clone();
-    let other = world.domain.core_mut().charter(2).expect("another resolution").clone();
+    let original = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
+    let other = domain_test::core_mut(&mut world.domain).charter(2).expect("another resolution").clone();
     let mut value = entry(&world, 1);
     let model = &mut value.model;
     model.speeds = Box::new([catalogue_fast(model)]);
@@ -268,9 +278,12 @@ fn speeds_and_the_default_speed_version_only_the_charters_that_include_the_model
         apply(&mut world, signed, set(value.clone()));
         assert_eq!(world.domain.settings().lookup(s::Setting::Charter(1)).1, Some((false, revision)));
         assert_eq!(world.domain.settings().lookup(s::Setting::Charter(2)).1, Some((false, 1)));
-        assert_eq!(world.domain.core_mut().charter(1).expect("new resolution").policy.model, value.model);
-        assert_eq!(world.domain.core_mut().charter(2), Some(&other));
-        assert_eq!(world.domain.core_mut().charter_of(task), &original);
+        assert_eq!(
+            domain_test::core_mut(&mut world.domain).charter(1).expect("new resolution").policy.model,
+            value.model
+        );
+        assert_eq!(domain_test::core_mut(&mut world.domain).charter(2), Some(&other));
+        assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &original);
         assert_eq!(versions(&world), 1);
         value.model.speed = Some(b"fast".as_slice().into());
     }
@@ -397,7 +410,7 @@ fn a_withdrawn_model_leaves_the_offer_and_the_resolution() {
         assert!(entry(&world, 1).withdrawn);
         assert_eq!(entry(&world, 1).source, expected);
         assert_eq!(
-            world.domain.core_mut().charter(1).expect("next named model").policy.model.name.as_ref(),
+            domain_test::core_mut(&mut world.domain).charter(1).expect("next named model").policy.model.name.as_ref(),
             b"stock-2"
         );
         assert!(!frame(&mut world, signed).projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 0));
@@ -440,8 +453,8 @@ fn a_number_no_setting_has_is_a_hole() {
     let (mut world, signed) = setup(2);
     let value = added(&world, 64);
     apply(&mut world, signed, set(value));
-    assert_eq!(world.domain.core_mut().settings.models.len(), 64);
-    assert!(world.domain.core_mut().settings.models[2..63].iter().all(core::Model::is_hole));
+    assert_eq!(domain_test::core_mut(&mut world.domain).settings.models.len(), 64);
+    assert!(domain_test::core_mut(&mut world.domain).settings.models[2..63].iter().all(core::Model::is_hole));
     host(&mut world);
     let me = frame(&mut world, signed);
     assert_eq!(
@@ -485,10 +498,15 @@ fn past_its_bound_a_charter_leaves_models_out() {
     let (config, mut limits) = configured(5);
     limits.core.settings.alternatives = 2;
     let (mut world, signed) = start_with(config, &limits);
-    assert_eq!(world.domain.core_mut().charter(1).expect("bounded resolution").policy.alternatives.len(), 2);
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("bounded resolution").policy.alternatives.len(),
+        2
+    );
     assert_eq!(frame(&mut world, signed).projects.as_slice()[0].left_out, 2);
-    let bytes = core::policy_owned_bytes(&world.domain.core_mut().charter(1).expect("bounded resolution").policy)
-        .expect("run bytes");
+    let bytes = core::policy_owned_bytes(
+        &domain_test::core_mut(&mut world.domain).charter(1).expect("bounded resolution").policy,
+    )
+    .expect("run bytes");
     for (room, alternatives, omitted) in [(bytes, 2, 2), (bytes - 1, 1, 3)] {
         let (mut config, mut limits) = configured(5);
         limits.core.run_bytes = u32::try_from(room).expect("fixture run bound");
@@ -506,7 +524,7 @@ fn past_its_bound_a_charter_leaves_models_out() {
         }]);
         let (mut bounded, owner) = start_with(config, &limits);
         assert_eq!(
-            bounded.domain.core_mut().charter(2).expect("chat resolution").policy.alternatives.len(),
+            domain_test::core_mut(&mut bounded.domain).charter(2).expect("chat resolution").policy.alternatives.len(),
             alternatives
         );
         assert_eq!(frame(&mut bounded, owner).projects.as_slice()[0].left_out, omitted);

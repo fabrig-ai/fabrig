@@ -1,4 +1,5 @@
 //! First owners hold the deployment's roles (domain/people/README.md, 3).
+
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_macros,
@@ -11,6 +12,7 @@ use super::{
 };
 use jig_domain_contract::{Ask, Up, lifecycle};
 use jig_domain_core::engine::{self, Engine, In, Out, Peer, application, party, store};
+use jig_domain_core::test_access;
 use jig_domain_core::{CoreRecord, Record};
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
@@ -202,7 +204,10 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
         let mut records = start(&mut engine, &env, if row.restart { &first_saves } else { &[] });
         if first_saves.is_empty() {
             first_saves.clone_from(&records);
-            first_saves.insert(0, Record::Core(CoreRecord::Deployment(engine.core_mut().counters.next_commit())));
+            first_saves.insert(
+                0,
+                Record::Core(CoreRecord::Deployment(test_access::core_mut(&mut engine).counters.next_commit())),
+            );
         }
 
         if row.sign_in {

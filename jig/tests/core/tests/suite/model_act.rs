@@ -10,6 +10,7 @@ use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_people as people;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use s::catalogue::ModelAct;
 use skein_lib::{ReplyTo, Token};
 
@@ -112,7 +113,7 @@ fn turning_a_model_off_keeps_the_rest_of_its_value() {
         ),
     );
     let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) = reply else { panic!("{reply:?}") };
-    let held = world.domain.core_mut().charter_of(task).clone();
+    let held = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     // A separate settings decision changes the row after the client could have read it.
     let mut newest = entry(&world, 1);
     newest.description = Some(b"newest description".as_slice().into());
@@ -135,7 +136,7 @@ fn turning_a_model_off_keeps_the_rest_of_its_value() {
     changed(&act(&mut world, signed, 22, ModelAct::Picker { number: 1, on: false }), 3);
     newest.picker = false;
     assert_eq!(entry(&world, 1), newest);
-    assert_eq!(world.domain.core_mut().charter_of(task), &held);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &held);
     assert_eq!(fixtures::live_row(&world, task).settings.task, 1);
     super::models::host(&mut world);
     let me = frame(&mut world, signed);

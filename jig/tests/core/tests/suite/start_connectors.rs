@@ -1,8 +1,10 @@
 //! Engine starts and connector recovery (jig/docs/design/domain/engine/restart.md, 4).
+
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
 use jig_domain_core::engine::{self, Engine, In, Out, Peer, application, store};
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, start::Phase};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -504,7 +506,7 @@ fn restored_access_controls_workspace_writers_during_start() {
             };
             let env = h.env.with(h.env.limits.tasks);
             tasks::step(
-                &mut h.engine.core_mut().tasks,
+                &mut test_access::core_mut(&mut h.engine).tasks,
                 &env,
                 tasks::Event::Message {
                     reply_to: ReplyTo::new(Token::new(1)),
@@ -518,7 +520,7 @@ fn restored_access_controls_workspace_writers_during_start() {
                 tasks::Phase::Active(tasks::Active::Due)
             );
             tasks::step(
-                &mut h.engine.core_mut().tasks,
+                &mut test_access::core_mut(&mut h.engine).tasks,
                 &env,
                 tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(2)), task: h.task },
                 &mut Queue::uncapped(),
@@ -529,7 +531,7 @@ fn restored_access_controls_workspace_writers_during_start() {
             );
             let mut out = Queue::uncapped();
             tasks::step(
-                &mut h.engine.core_mut().tasks,
+                &mut test_access::core_mut(&mut h.engine).tasks,
                 &env,
                 tasks::Event::Claim {
                     sources: None,
@@ -613,7 +615,7 @@ fn loading_slot_reports_keep_the_durable_pool_capacity() {
         let env = h.env.with(h.env.limits.tasks);
         let mut out = Queue::uncapped();
         tasks::step(
-            &mut h.engine.core_mut().tasks,
+            &mut test_access::core_mut(&mut h.engine).tasks,
             &env,
             tasks::Event::Make {
                 reads_project: false,

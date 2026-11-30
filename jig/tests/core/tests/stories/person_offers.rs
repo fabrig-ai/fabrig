@@ -1,5 +1,6 @@
 //! Stalled person tasks reach another inbox without losing their first addressee.
 use super::*;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::Duration;
 
 const STALL: Duration = Duration::from_secs(1);
@@ -93,9 +94,7 @@ fn offer(seed: u64, role_address: bool) -> Offer {
 }
 
 fn needs(world: &mut World, party: Party) -> Vec<u64> {
-    world
-        .domain
-        .core_mut()
+    domain_test::core_mut(&mut world.domain)
         .people
         .inbox_needs(party.person)
         .unwrap_or_default()

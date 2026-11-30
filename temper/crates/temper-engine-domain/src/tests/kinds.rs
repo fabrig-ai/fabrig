@@ -1,5 +1,7 @@
 //! The root's typed settings routes (temper/docs/design/domain/routing.md, 6;
 //! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+
+use jig_domain_core::test_access;
 mod copy;
 mod limit_reads;
 use super::*;
@@ -750,8 +752,9 @@ fn ready_reader(
     key: jig_domain_people::IdentityKey,
 ) -> (Domain, Env<RootLimits>) {
     use jig_domain_people as people;
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
+    test_access::core_mut(&mut domain.engine).people =
+        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     let mut out = Queue::uncapped();
     let people_env = env.with(env.limits.people);
     for record in [
@@ -768,11 +771,16 @@ fn ready_reader(
             },
         },
     ] {
-        people::step(&mut domain.engine.core_mut().people, &people_env, people::Event::Restore { record }, &mut out);
+        people::step(
+            &mut test_access::core_mut(&mut domain.engine).people,
+            &people_env,
+            people::Event::Restore { record },
+            &mut out,
+        );
     }
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&people_env));
+    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+    test_access::core_mut(&mut domain.engine).people.start_sweep();
+    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
     (domain, env)
 }
 fn read_forge(
@@ -1149,7 +1157,10 @@ fn a_proposals_items_say_whether_an_approval_covers_an_owned_forgejo() {
         repository.kinds.push = writable;
         repository.settings.squash = false;
         let (mut domain, env) = resume_fixture::root_with_config(config);
-        ::core::mem::swap(&mut domain.engine.core_mut().people, &mut reader.engine.core_mut().people);
+        ::core::mem::swap(
+            &mut test_access::core_mut(&mut domain.engine).people,
+            &mut test_access::core_mut(&mut reader.engine).people,
+        );
         domain.forge.restore_begin(env.wall);
         forge::step(
             &mut domain.forge,
@@ -1586,7 +1597,7 @@ fn a_follow_task_owner_must_be_a_live_standing_role_of_its_project() {
                     tasks::Event::Settled { task: 52 },
                 ] {
                     tasks::step(
-                        &mut domain.engine.core_mut().tasks,
+                        &mut test_access::core_mut(&mut domain.engine).tasks,
                         &env.with(env.limits.tasks),
                         event,
                         &mut Queue::uncapped(),
@@ -1698,7 +1709,10 @@ fn a_follow_refusal_names_the_follow_and_the_failing_member() {
             "owner" => value.owner = settings::FollowOwner::Person(99),
             "deployment owner" => {
                 let (mut reader, _) = reader_in(Some(jig_domain_people::Role::Owner), jig_domain_people::DEPLOYMENT);
-                ::core::mem::swap(&mut domain.engine.core_mut().people, &mut reader.engine.core_mut().people);
+                ::core::mem::swap(
+                    &mut test_access::core_mut(&mut domain.engine).people,
+                    &mut test_access::core_mut(&mut reader.engine).people,
+                );
             }
             "paths" => {
                 let mut paths = List::uncapped();
@@ -2072,7 +2086,10 @@ fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
         let second = forge::Configured { number: 2, mode, ..first.clone() };
         config.forges = Box::new([first, second]);
         let (mut domain, env) = resume_fixture::root_with_config(config);
-        ::core::mem::swap(&mut domain.engine.core_mut().people, &mut owner.engine.core_mut().people);
+        ::core::mem::swap(
+            &mut test_access::core_mut(&mut domain.engine).people,
+            &mut test_access::core_mut(&mut owner.engine).people,
+        );
         domain.forge.restore_begin(env.wall);
         for (number, host, push) in [(1, b"forge.example".as_slice(), true), (2, b"second.example", writable)] {
             let mut repository = owned_repository(number);

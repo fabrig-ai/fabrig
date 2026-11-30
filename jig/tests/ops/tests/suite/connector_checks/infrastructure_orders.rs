@@ -1,5 +1,6 @@
 //! Restart and task closure from jig/docs/design/domain/connectors-effects.md, section 1, and jig/docs/design/domain/connectors.md, section 14.
 
+use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jig_ops_domain_infrastructure as infra;
@@ -159,7 +160,7 @@ fn assert_results(world: &InfrastructureWorld, stages: &[infra::RestartStage]) {
 #[test]
 fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
     let mut engine = jig_core_kit::fixtures::opened_before_catch_up(714);
-    let core = engine.core_mut();
+    let core = test_access::core_mut(&mut engine);
     assert!(core.ready() && !core.caught_up(1));
     let (mut world, _) = loaded_world();
     let fact = hold_refresh_under_load(&mut world);

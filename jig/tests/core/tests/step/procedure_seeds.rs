@@ -10,7 +10,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{Up, effects, procedures};
 use jig_domain_core as core;
-use jig_domain_core::engine::Out;
+use jig_domain_core::{engine::Out, test_access};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
@@ -55,7 +55,7 @@ fn reserved_period(pool: u64) -> (core::engine::Engine, Env<core::Limits>) {
     let (mut domain, env) = seeded_core();
     period(&mut domain, &env, PERIOD, PERIOD_BUDGET);
     tasks::step(
-        &mut domain.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::CarvePool {
             reply_to: ReplyTo::new(Token::new(2)),
@@ -306,7 +306,7 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
     assert_eq!([numbers(domain.core(), PERIOD_FUNDER), numbers(domain.core(), POOL_FUNDER)], before);
     // Free exactly the effect's price; the people's remaining reservation stays intact.
     tasks::step(
-        &mut domain.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::ResizePool {
             reply_to: ReplyTo::new(Token::new(3)),
@@ -373,7 +373,7 @@ fn a_procedure_seed_needs_an_unused_task_number() {
     let (mut domain, env) = seeded_core();
     let mut deployment = domain.core().counters.deployment();
     deployment.tasks = u64::MAX;
-    domain.core_mut().counters = core::Counters::new(deployment);
+    test_access::core_mut(&mut domain).counters = core::Counters::new(deployment);
     assert!(request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT }).is_none());
 }
 

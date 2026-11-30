@@ -13,6 +13,7 @@ use jig_domain_core::{self as core, documents, reads, settings as s};
 use jig_domain_link::{self as link, Hello};
 use jig_domain_people as people;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, ReplyTo, Token, Wall};
 
 const PROVIDER: u32 = 1;
@@ -284,12 +285,12 @@ fn every_list_failure_saves_only_the_attempt() {
 fn a_list_revision_keeps_running_work_on_its_resolution() {
     let (mut world, signed) = setup();
     let task = make(&mut world, signed, 80, None);
-    let held = world.domain.core_mut().charter_of(task).clone();
+    let held = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     world.answer_list(listed(&[b"scripted", b"new-model"]));
-    assert_eq!(world.domain.core_mut().charter_of(task), &held);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &held);
     assert_eq!(jig_core_world::fixtures::live_row(&world, task).settings.task, 1);
     let new = make(&mut world, signed, 81, Some(63));
-    let next = world.domain.core_mut().charter_of(new);
+    let next = domain_test::core_mut(&mut world.domain).charter_of(new);
     assert!(next.policy.alternatives.iter().any(|model| model.name.as_ref() == b"new-model"));
     assert_eq!(world.assigned.as_ref().expect("list story fixture").run.policy.model.name.as_ref(), b"new-model");
     assert_eq!(jig_core_world::fixtures::live_row(&world, new).settings.task, 2);
@@ -327,13 +328,11 @@ fn a_gone_name_returns_without_becoming_new_again() {
     world.answer_list(listed(&[b"scripted", b"new-model"]));
     let first = entry(&world, NEW).first_read;
     let task = make(&mut world, signed, 80, Some(63));
-    let held = world.domain.core_mut().charter_of(task).clone();
+    let held = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     read(&mut world, &[b"scripted"]);
     assert!(entry(&world, NEW).withdrawn);
     assert!(
-        !world
-            .domain
-            .core_mut()
+        !domain_test::core_mut(&mut world.domain)
             .charter(1)
             .expect("list story fixture")
             .policy
@@ -342,7 +341,7 @@ fn a_gone_name_returns_without_becoming_new_again() {
             .any(|model| model.name.as_ref() == b"new-model")
     );
     assert!(!frame(&mut world, signed).projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 63));
-    assert_eq!(world.domain.core_mut().charter_of(task), &held);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &held);
     assert_eq!(world.assigned.as_ref().expect("held assignment").run.policy.model.name.as_ref(), b"new-model");
     read(&mut world, &[b"scripted", b"new-model"]);
     assert!(!entry(&world, NEW).withdrawn);

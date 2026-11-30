@@ -1,8 +1,10 @@
 //! Root admission and connector public reads (temper/docs/design/client/forge/README.md, 9).
+
 use super::{projection_settled, resume_fixture};
 use crate::route::public;
 use crate::{Decision, Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request};
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_client_protocol_wire::public_v1 as w;
@@ -74,7 +76,7 @@ fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
 fn a_public_read_past_the_public_watermark_is_busy() {
     let (mut domain, env) = root();
     for _ in 0..env.limits.public_watermark {
-        crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).expect("counter");
+        crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).expect("counter");
         crate::try_step(&mut domain, &env, Event::Resume).expect("header");
     }
     let before = domain.engine.core().counters.deployment();

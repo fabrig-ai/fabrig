@@ -546,11 +546,6 @@ impl Domain {
         Some((2, self.second.take_project_release()?))
     }
 
-    /// Configure the composed core before the testing application's first step.
-    pub fn core_mut(&mut self) -> &mut core::Core {
-        self.engine.core_mut()
-    }
-
     /// Borrow the core's settings; the testing root only translates this lookup.
     #[must_use]
     pub fn settings(&self) -> &core::settings::Current {

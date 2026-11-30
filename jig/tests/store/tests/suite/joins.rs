@@ -1,5 +1,7 @@
 //! Owner joins count decoded records (protocol/store/loads.md, 3).
+
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, reads};
 use jig_domain_tasks as tasks;
 use jig_protocol_store::{Event, Request, Write};
@@ -274,14 +276,14 @@ fn a_task_query_lists_a_live_task_past_the_bound() {
     let (mut world, records) = small_chain(FIFTH, false, false, false);
     let mut engine = jig_test_profile::new_engine(jig_test_profile::config(SEED).core, &profile.core).expect("engine");
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: profile.core };
-    engine.core_mut().projects.push(PROJECT).expect("open fixture project");
+    test_access::core_mut(&mut engine).projects.push(PROJECT).expect("open fixture project");
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, In::Store(engine_store::In::Opened { pending: false }), &mut out);
     assert!(matches!(
         out.pop(),
         Some(Out::Now(Peer::Application(application::Out::Start { phase: Some(core::start::Phase::LoadCore) })))
     ));
-    let core = engine.core_mut();
+    let core = test_access::core_mut(&mut engine);
     let mut out = Queue::uncapped();
     people::step(
         &mut core.people,

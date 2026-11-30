@@ -6,6 +6,7 @@ use jig_domain_contract::{
     procedures, resources as resource_port,
 };
 use jig_domain_core::engine::application;
+use jig_domain_core::test_access;
 
 mod ask_dropped;
 mod call_room;
@@ -60,8 +61,8 @@ fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
     let (mut domain, mut env, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
     env.wall = Wall::from_nanos(81);
     let connector = domain.config.forge_connector;
-    let subscription =
-        crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).expect("fixture subscription");
+    let subscription = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message)
+        .expect("fixture subscription");
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::forge_up(
         &mut domain,
@@ -431,7 +432,7 @@ fn goal_holds_branch_beneath(beneath: bool) -> (super::Domain, skein_lib::Env<su
     let task_env = env.with(env.limits.tasks);
     let mut out = skein_lib::Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &task_env,
         tasks::Event::OpenPeriod {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1)),
@@ -490,7 +491,7 @@ fn make_goal_task(
     let authority = source.engine.core().tasks.task(source_task).unwrap().authority.clone();
     let mut out = skein_lib::Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Make {
             reads_project: false,
@@ -571,7 +572,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     let mut domain = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
     let mut out = skein_lib::Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Restore { record: tasks::Stored::Live(Box::new(gathering.clone())) },
         &mut out,
@@ -582,7 +583,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     goal.requester = tasks::Party::Task(number);
     goal.executor = executor;
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Restore { record: tasks::Stored::Live(Box::new(goal)) },
         &mut out,
@@ -761,8 +762,9 @@ fn forge_party_with_link(
 ) -> (super::Domain, skein_lib::Env<super::Limits>) {
     use jig_domain_people as people;
     let (mut domain, env) = two_forges_with_link(link);
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
+    test_access::core_mut(&mut domain.engine).people =
+        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     let people_env = env.with(env.limits.people);
     for record in [
         people::Stored::Person {
@@ -776,15 +778,15 @@ fn forge_party_with_link(
         },
     ] {
         people::step(
-            &mut domain.engine.core_mut().people,
+            &mut test_access::core_mut(&mut domain.engine).people,
             &people_env,
             people::Event::Restore { record },
             &mut skein_lib::Queue::uncapped(),
         );
     }
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&people_env));
+    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+    test_access::core_mut(&mut domain.engine).people.start_sweep();
+    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
     (domain, env)
 }
 
@@ -1228,7 +1230,7 @@ fn restore_in_forge_env(
 
 fn reset_tasks_for_restore(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, seed: u64) {
     use super::tasks;
-    domain.engine.core_mut().tasks = tasks::Domain::new(
+    test_access::core_mut(&mut domain.engine).tasks = tasks::Domain::new(
         &env.limits.tasks,
         tasks::Kept { revisions: env.limits.settings.revisions, versions: env.limits.settings.versions },
         seed,
@@ -1240,7 +1242,7 @@ fn reset_tasks_for_restore(domain: &mut super::Domain, env: &skein_lib::Env<supe
 
 fn task_event(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, event: super::tasks::Event) {
     super::tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         event,
         &mut skein_lib::Queue::uncapped(),
@@ -2756,7 +2758,7 @@ fn a_tier_without_a_task_number_is_refused() {
     let (mut domain, env) = procedure_root();
     let mut deployment = domain.engine.core().counters.deployment();
     deployment.tasks = u64::MAX;
-    domain.engine.core_mut().counters = crate::Counters::new(deployment);
+    test_access::core_mut(&mut domain.engine).counters = crate::Counters::new(deployment);
     forge_request(
         &mut domain,
         &env,
@@ -3497,7 +3499,7 @@ fn live_delegate_amendment(
 
 fn offer_fixture_procedure(domain: &mut super::Domain, task: u64) {
     let context = domain.engine.core().tasks.run_context(task).expect("due fixture procedure");
-    domain.engine.core_mut().tasks.offer_procedure(&context);
+    test_access::core_mut(&mut domain.engine).tasks.offer_procedure(&context);
 }
 
 fn live_amendment_step(
@@ -4664,7 +4666,7 @@ fn pending_dependencies_distinguish_changes_elsewhere_and_other_tasks() {
         let task_env = env.with(env.limits.tasks);
         for row in [row, upstream] {
             tasks::step(
-                &mut domain.engine.core_mut().tasks,
+                &mut test_access::core_mut(&mut domain.engine).tasks,
                 &task_env,
                 tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) },
                 &mut Queue::uncapped(),
@@ -5125,7 +5127,7 @@ fn a_persons_release_reaches_the_row_without_holding_its_task_again() {
             operation: tasks::Release { task, again: None, message: None },
         },
     ] {
-        tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
+        tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
     }
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().due_reason, tasks::Why::Released);
     let row = domain.forge.change(task).unwrap();
@@ -5512,7 +5514,7 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     );
     let mut made = Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Make {
             reads_project: false,
@@ -6058,7 +6060,7 @@ fn prepare_child(
     let mut out = skein_lib::Queue::uncapped();
     for task in [parent, child] {
         tasks::step(
-            &mut domain.engine.core_mut().tasks,
+            &mut test_access::core_mut(&mut domain.engine).tasks,
             &env.with(env.limits.tasks),
             tasks::Event::Restore { record: tasks::Stored::Live(Box::new(task)) },
             &mut out,
@@ -6166,7 +6168,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
     let requester = tasks::Party::Person(1);
     let mut out = skein_lib::Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Amend {
             reads_project: false,

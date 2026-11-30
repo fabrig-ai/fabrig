@@ -10,6 +10,7 @@ use jig_domain_core::{self as core, start::Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use jig_test_profile::fixtures::people_member;
 use skein_lib::{Env, ReplyTo, Time, Token, Wall};
 use std::collections::BTreeMap;
@@ -300,10 +301,13 @@ fn start_restores_inbox_chats_and_unread_results_from_one_store() {
     assert_eq!(restored.people.cached_results(person).expect("restored party results").len(), 2);
     for record in world.store.rows.values() {
         if let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row))) = record {
-            assert_eq!(restored.people.chat_owner(row.number), world.domain.core_mut().people.chat_owner(row.number));
+            assert_eq!(
+                restored.people.chat_owner(row.number),
+                domain_test::core_mut(&mut world.domain).people.chat_owner(row.number)
+            );
             assert_eq!(
                 restored.people.conversation_seen(person, row.number),
-                world.domain.core_mut().people.conversation_seen(person, row.number)
+                domain_test::core_mut(&mut world.domain).people.conversation_seen(person, row.number)
             );
         }
     }

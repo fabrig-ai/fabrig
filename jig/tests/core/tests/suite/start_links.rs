@@ -1,13 +1,16 @@
 //! Starts retain durable diagnostic answers (jig/docs/design/domain/engine/restart.md).
+
 use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_core_world::{
     fixtures,
     world::{Setup, World, fixture},
 };
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, engine::Engine, start::Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 const SEED: u64 = 2901;
@@ -47,7 +50,7 @@ fn unknown_introduction_target_replays_its_original_diagnostic_after_start_link(
     world.delegate();
     world.tool_call(b"introduce", br#"{"left":2,"right":18446744073709551615}"#, true);
     let key = world.call_key(2);
-    let original = world.domain.core_mut().call_record(key).expect("durable diagnostic");
+    let original = domain_test::core_mut(&mut world.domain).call_record(key).expect("durable diagnostic");
     assert!(matches!(&original.part, core::CallPart::MessageRefused(problem)
         if problem.task == Some(u64::MAX) && problem.why == tasks::Refusal::Unknown));
     let answer = world.host_answers.last().expect("rendered diagnostic").1.answer.clone();
@@ -91,7 +94,7 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
     assert_eq!(*outcome, original);
     let mut out = Queue::uncapped();
     people::step(
-        &mut h.engine.core_mut().people,
+        &mut test_access::core_mut(&mut h.engine).people,
         &h.env.with(h.env.limits.people),
         people::Event::Act {
             act: Box::new({

@@ -5,6 +5,7 @@ use jig_domain_core::engine::application;
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::{Login, LoginState};
+use jig_test_domain::test_support as domain_test;
 impl World {
     #[expect(clippy::too_many_lines, reason = "one exhaustive delivery handler drives the script's independent peers")]
     pub(super) fn delivered(&mut self, mut delivery: root::Delivery) -> Result<(), String> {
@@ -212,7 +213,7 @@ impl World {
                 call: connector::SystemRequest::ReadFact { resource, observed },
             } => {
                 let call = connector::SystemRequest::ReadFact { resource, observed };
-                if !self.domain.core_mut().caught_up(number) {
+                if !domain_test::core_mut(&mut self.domain).caught_up(number) {
                     self.restart_reads.insert(number);
                 }
                 self.pending_reads.push((number, call));

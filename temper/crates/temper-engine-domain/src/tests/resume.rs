@@ -1,6 +1,7 @@
 use super::resume_fixture::root;
 use crate::{Domain, Event, Limits, Request, StoreInput};
 use jig_domain_core::engine::application;
+use jig_domain_core::test_access;
 use skein_lib::{Env, List, Queue, Time, Wall};
 
 // More than the service's two empty release passes, at one injected instant.
@@ -220,7 +221,7 @@ fn inputs_fire_and_reclaim_preserve_derived_quiet_readiness() {
 #[test]
 fn an_automatic_header_commit_cannot_mark_the_pass_quiet() {
     let (mut domain, env) = root();
-    crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).unwrap();
+    crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
     crate::try_step(&mut domain, &env, Event::Resume).unwrap();
     assert_eq!(domain.empty_resumes, 0);
     assert_eq!(domain.settled, None);
@@ -230,7 +231,7 @@ fn an_automatic_header_commit_cannot_mark_the_pass_quiet() {
 #[test]
 fn a_commit_completion_preserves_quiet_without_an_empty_pass() {
     let (mut domain, env) = root();
-    crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).unwrap();
+    crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
     let number = release_header_commit(&mut domain, &env);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 0 })).unwrap();
     resume(&mut domain, &env);
@@ -243,7 +244,7 @@ fn a_runtime_commit_updates_the_cores_store_fill() {
     // A nonempty runtime store, in bytes.
     const REPORTED_FILL: u64 = 23;
     let (mut domain, env) = root();
-    crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).unwrap();
+    crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
     let number = release_header_commit(&mut domain, &env);
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: REPORTED_FILL })).unwrap();
     assert_eq!(domain.engine.core().fill, REPORTED_FILL);
@@ -268,7 +269,7 @@ fn released_callbacks_and_restart_preserve_derived_quiet_readiness() {
     // has no slot to free and must not make an idle engine resume work.
     let mut out = Queue::uncapped();
     jig_domain_fleet::step(
-        &mut domain.engine.core_mut().fleet,
+        &mut test_access::core_mut(&mut domain.engine).fleet,
         &env.with(env.limits.fleet),
         jig_domain_fleet::Event::Interrupt { run: skein_lib::Token::new(1), attempt: skein_lib::Token::new(1) },
         &mut out,
@@ -296,7 +297,7 @@ fn finishing_frees_retained_text_without_any_watcher() {
     let run = skein_lib::Token::new(1);
     let mut out = Queue::with_capacity(1);
     jig_domain_views::step(
-        &mut domain.engine.core_mut().views,
+        &mut test_access::core_mut(&mut domain.engine).views,
         &env.with(crate::VIEWS),
         jig_domain_views::Event::Text {
             run,
@@ -320,8 +321,9 @@ fn watched_root() -> (Domain, Env<Limits>) {
 fn owner_root((mut domain, env): (Domain, Env<Limits>)) -> (Domain, Env<Limits>) {
     use jig_domain_people as people;
     let mut out = Queue::uncapped();
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
+    test_access::core_mut(&mut domain.engine).people =
+        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     for record in [
         people::Stored::Person {
             number: 1,
@@ -338,16 +340,16 @@ fn owner_root((mut domain, env): (Domain, Env<Limits>)) -> (Domain, Env<Limits>)
         },
     ] {
         people::step(
-            &mut domain.engine.core_mut().people,
+            &mut test_access::core_mut(&mut domain.engine).people,
             &env.with(env.limits.people),
             people::Event::Restore { record },
             &mut out,
         );
     }
     let people_env = env.with(env.limits.people);
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&people_env));
+    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+    test_access::core_mut(&mut domain.engine).people.start_sweep();
+    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
     (domain, env)
 }
 
@@ -386,7 +388,7 @@ fn open_projection_period(domain: &mut Domain, env: &Env<Limits>, decision: &mut
 fn a_projection_feed_then_committed_resume_delivers_the_watch() {
     use jig_domain_tasks as tasks;
     let (mut domain, env) = watched_root();
-    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).unwrap();
+    let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     let mut authority = jig_domain_core::task_authority(&domain.engine.core().authority.policy(1).unwrap().ceiling);
     authority.budget.spend = 100;
@@ -516,7 +518,7 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     use jig_domain_core as core;
     use jig_domain_tasks as tasks;
     let (mut domain, env) = watched_root();
-    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).unwrap();
+    let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     let mut authority = core::task_authority(&domain.engine.core().authority.policy(1).unwrap().ceiling);
     authority.budget.spend = 100;
@@ -672,7 +674,7 @@ fn refused_people_timer_stays_due_without_child_mutation_until_room_returns() {
     let (mut domain, mut env) = watched_root();
     // Header decisions bring the backlog exactly to the watermark.
     for _ in 0..env.limits.watermark {
-        crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).unwrap();
+        crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message).unwrap();
         crate::try_step(&mut domain, &env, Event::Resume).unwrap();
     }
     assert!(!crate::domain::admits(&domain, &env.limits));

@@ -8,6 +8,7 @@ use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{List, ReplyTo, Token};
 
 const SEED: u64 = 29_501;
@@ -261,7 +262,7 @@ fn person_member(world: &World, person: u64) -> core::Delegate {
 fn procedure(world: &mut World, person: u64) -> Option<Refusal> {
     let member = person_member(world, person);
     let env = world.env();
-    let answer = world.domain.core_mut().procedure_batch_admit(
+    let answer = domain_test::core_mut(&mut world.domain).procedure_batch_admit(
         &env.limits.core,
         DELEGATE,
         std::slice::from_ref(&member),
@@ -396,7 +397,7 @@ fn procedure_person_world() -> World {
 fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
     let amendment = task_amendment(world, person, PROCEDURE_DELEGATE);
     let limits = world.env().limits.core;
-    let answer = world.domain.core_mut().task_amend_admit(
+    let answer = domain_test::core_mut(&mut world.domain).task_amend_admit(
         DELEGATE,
         PROCEDURE_DELEGATE,
         &amendment,
@@ -434,7 +435,8 @@ fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
 }
 
 fn raw_amend(world: &mut World, person: u64) -> Option<Refusal> {
-    let message = core::fresh(&mut world.domain.core_mut().counters, core::Family::Message).expect("message number");
+    let message = core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Message)
+        .expect("message number");
     let amendment = task_amendment(world, person, PERSON_TASK);
     world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(tasks::Event::Amend {
         reads_project: false,
@@ -453,7 +455,8 @@ fn raw_amend(world: &mut World, person: u64) -> Option<Refusal> {
 }
 
 fn raw_new(world: &mut World) -> tasks::New {
-    let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task number");
+    let number =
+        core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task number");
     let source = live_row(world, PERSON_TASK);
     tasks::New {
         recipe: None,
@@ -556,7 +559,7 @@ fn requester_agent(world: &mut World, person: u64) -> bool {
             batch: Box::new([row]),
         }),
     )));
-    world.domain.core_mut().tasks.task(DELEGATE).is_some()
+    domain_test::core_mut(&mut world.domain).tasks.task(DELEGATE).is_some()
 }
 
 fn proposed_funder(world: &mut World, person: u64) -> Option<Refusal> {

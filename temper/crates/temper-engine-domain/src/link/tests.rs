@@ -1,4 +1,5 @@
 use super::*;
+use jig_domain_core::test_access;
 use skein_lib::Queue;
 
 #[test]
@@ -155,9 +156,7 @@ fn review_root() -> (Domain, skein_lib::Env<crate::Limits>, u64) {
             crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
         ],
     );
-    domain
-        .engine
-        .core_mut()
+    test_access::core_mut(&mut domain.engine)
         .proofs
         .insert(
             task,

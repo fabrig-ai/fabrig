@@ -10,6 +10,7 @@ use jig_domain_core::engine;
 use jig_domain_core::engine::application;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Queue, ReplyTo, Time, Token, Wall};
 use skein_world::inspect::{Inspection, Moment, Release, Wait, Wake, check_tables, check_waits};
 use std::fmt::Write;
@@ -251,7 +252,7 @@ fn drain_and_finish_return_quiet_point_findings() {
     // Drop the child's outputs deliberately: the root never routes its escalation.
     // This malformed fixture has a wait no timer can repair.
     tasks::step(
-        &mut world.domain.core_mut().tasks,
+        &mut domain_test::core_mut(&mut world.domain).tasks,
         &env,
         tasks::Event::Hold { task, why: tasks::Hold::Budget },
         &mut skein_lib::Queue::uncapped(),

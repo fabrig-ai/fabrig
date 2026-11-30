@@ -10,6 +10,7 @@ use jig_domain_contract::{Up, effects};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{Out, Peer};
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token};
@@ -147,7 +148,11 @@ fn a_delayed_judge_is_checked_against_the_policy_that_exists_when_it_completes()
     policy.requirements[0].must_be_guarded = true;
     policy.requirements[0].guard = authority::Guard::Guarded;
     let mut facts = Queue::uncapped();
-    authority::step(&mut core.core_mut().authority, authority::Event::Policy { project: 1, policy }, &mut facts);
+    authority::step(
+        &mut test_access::core_mut(&mut core).authority,
+        authority::Event::Policy { project: 1, policy },
+        &mut facts,
+    );
     assert_eq!(facts.pop(), Some(authority::PolicyFact::Changed { project: 1 }));
     let before = core.core().tasks.task(key.task).expect("live task").numbers;
     let outputs = verdict(&mut core, &env, judge);
@@ -305,7 +310,11 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
         core.core().proofs.get(&key.task).expect("retained proof").terminal.as_ref().expect("canonical terminal").end,
         tasks::End::Parked
     );
-    core.core_mut().remember_unpriced_terminal(Token::new(key.task), Token::new(key.attempt), tasks::End::Refused);
+    test_access::core_mut(&mut core).remember_unpriced_terminal(
+        Token::new(key.task),
+        Token::new(key.attempt),
+        tasks::End::Refused,
+    );
     let mut requests = deliver_answer(&mut core, &env, key, tasks::End::Failed(tasks::Class::Invalid));
     for _ in 0..requests.len() {
         assert!(!matches!(requests.pop().expect("request count"), Out::Write(_)));
@@ -353,7 +362,7 @@ fn place_answering_attempt(engine: &mut core::engine::Engine, env: &Env<core::Li
             grants: Box::new([]),
         },
     ] {
-        fleet::step(&mut engine.core_mut().fleet, &env, event, &mut Queue::uncapped());
+        fleet::step(&mut test_access::core_mut(engine).fleet, &env, event, &mut Queue::uncapped());
     }
     assert!(engine.core().fleet.owns_attempt(ANSWERING, run, attempt));
 }
@@ -766,7 +775,11 @@ fn a_dependency_added_while_judges_answer_refuses_a_waiting_effect() {
     let (configuration, _) = fixture(SEED, true);
     let policy = configuration.core.seed_projects[0].policy.policy.clone();
     let mut facts = Queue::uncapped();
-    authority::step(&mut core.core_mut().authority, authority::Event::Policy { project: 1, policy }, &mut facts);
+    authority::step(
+        &mut test_access::core_mut(&mut core).authority,
+        authority::Event::Policy { project: 1, policy },
+        &mut facts,
+    );
     let key = core::CallKey { task, attempt, completion: 1, position: 0 };
     let origin = core::EffectOrigin::Call { to: ReplyTo::new(Token::new(9952)), key, deadline: env.wall };
     let outputs = describe_effect(&mut core, &env, origin, description());

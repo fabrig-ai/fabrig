@@ -1,8 +1,10 @@
 //! A durable answer's report is part of its attempt's terminal decision
 //! (temper/docs/design/domain/agent/project-charters.md, 6).
+
 use super::projection_settled::live_task;
 use crate::{Domain, Event, Limits, Parts, Request, StoreRequest, WorkerInput, Write};
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 
@@ -44,12 +46,16 @@ pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
             writes: Box::new([]),
         },
     ] {
-        tasks::step(&mut root.engine.core_mut().tasks, &env.with(env.limits.tasks), event, &mut tasks_out);
+        tasks::step(
+            &mut test_access::core_mut(&mut root.engine).tasks,
+            &env.with(env.limits.tasks),
+            event,
+            &mut tasks_out,
+        );
     }
     let open = root.engine.core().tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
     assert_eq!(open.sources.as_ref().unwrap().guides, None);
-    root.engine
-        .core_mut()
+    test_access::core_mut(&mut root.engine)
         .proofs
         .insert(
             task,
@@ -106,7 +112,7 @@ pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
             },
         },
     ] {
-        fleet::step(&mut root.engine.core_mut().fleet, &env.with(env.limits.fleet), event, &mut out);
+        fleet::step(&mut test_access::core_mut(&mut root.engine).fleet, &env.with(env.limits.fleet), event, &mut out);
     }
     assert!(root.engine.core().fleet.owns_attempt(CHANNEL, run, attempt), "worker adopted the hosted answer: {out:?}");
     (root, env, task)
@@ -192,7 +198,10 @@ fn a_guides_replay_after_the_attempt_closed_is_dropped() {
     // Replay from the fleet's pre-terminal view. The tasks guard must also
     // reject a report that already passed the fleet's fence.
     let (mut before, _, _) = claimed();
-    ::core::mem::swap(&mut root.engine.core_mut().fleet, &mut before.engine.core_mut().fleet);
+    ::core::mem::swap(
+        &mut test_access::core_mut(&mut root.engine).fleet,
+        &mut test_access::core_mut(&mut before.engine).fleet,
+    );
     assert!(root.engine.core().fleet.owns_attempt(CHANNEL, Token::new(task), Token::new(ATTEMPT)));
     assert!(send_guides(&mut root, &env, task, CHANNEL).is_none(), "the late report cannot write an attempt row");
 }
@@ -231,7 +240,7 @@ fn a_staged_call_leaves_no_staging_and_only_take_up_makes_a_render_flight() {
     let calls = env.limits.fleet.calls;
     for completion in 2..=calls {
         let _to = fleet::admit_call(
-            &mut root.engine.core_mut().fleet,
+            &mut test_access::core_mut(&mut root.engine).fleet,
             &env.limits.fleet,
             CHANNEL,
             (Token::new(task), Token::new(ATTEMPT)),
@@ -252,7 +261,7 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
     use crate::{Delivery, HostDelivery, WorkerRequest};
     let (mut root, env, task) = claimed_in(link::Phase::Active);
     // The synthetic claim already stands for kept rows and their deployment header.
-    root.engine.core_mut().counters = core::Counters::new(root.deployment());
+    test_access::core_mut(&mut root.engine).counters = core::Counters::new(root.deployment());
     for (number, attempt) in [(1, ATTEMPT + 1), (2, ATTEMPT)] {
         let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(attempt), number };
         crate::try_step(

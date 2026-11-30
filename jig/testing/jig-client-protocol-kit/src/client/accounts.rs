@@ -2,6 +2,7 @@
 use super::{Duration, Story, client, fixtures};
 use jig_domain_accounts as accounts;
 use jig_domain_link::{Form, Scheme};
+use jig_test_domain::test_support as domain_test;
 
 impl Story {
     #[must_use]
@@ -123,7 +124,7 @@ impl Story {
     pub fn project_paid_copy(&mut self, task: u64, number: u64) {
         use jig_domain_tasks as tasks;
         let row = self.task_record(task).expect("source task").clone();
-        let counters = &mut self.engine.driver.world.domain.core_mut().counters;
+        let counters = &mut domain_test::core_mut(&mut self.engine.driver.world.domain).counters;
         for _ in counters.deployment().tasks..number {
             jig_domain_core::fresh(counters, jig_domain_core::Family::Task).expect("fixture task number");
         }

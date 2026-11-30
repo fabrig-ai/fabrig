@@ -1,4 +1,5 @@
 //! A round's follow-up is retried when its procedure step was taken (landing-waits.md, 3).
+
 use super::{
     form_turn_landing, procedure_root_with_grants, reserve_period, reserved_turn_landing,
     reserved_turn_landing_with_limits, task_event,
@@ -8,6 +9,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract::{Ask, Up, effects, ops, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::engine::{In, Out, Peer, party};
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_forge::api::{self, Answer, Error, Op, Read, Write};
@@ -426,8 +428,9 @@ impl Round {
         self.env.now = self.env.now.saturating_add(Duration::from_secs(10));
         self.env.wall =
             Wall::from_nanos(self.env.wall.as_nanos().checked_add(Duration::from_secs(10).as_nanos()).unwrap());
-        self.entry = crate::fresh(&mut self.domain.engine.core_mut().counters, crate::Family::ConnectorRow)
-            .expect("connector entry for the step");
+        self.entry =
+            crate::fresh(&mut test_access::core_mut(&mut self.domain.engine).counters, crate::Family::ConnectorRow)
+                .expect("connector entry for the step");
         let context = self.domain.engine.core().tasks.run_context(self.task).expect("landing context");
         let preparation = route::landing_route::preparation(&self.domain, &context);
         let out = self.send(forge::Event::StepLanding {

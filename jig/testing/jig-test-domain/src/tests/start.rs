@@ -1,4 +1,5 @@
 //! Scripted store and commit releases (jig/docs/design/domain/engine/restart.md).
+
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
@@ -7,6 +8,7 @@
 use super::fixtures;
 use crate::{Delivery, Domain, Event, Record, Request, Write};
 use ::core::mem;
+use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
     engine::{In, Resume, store},
@@ -398,7 +400,7 @@ fn populated_rows() -> Vec<Record> {
             }]),
         },
     ] {
-        tasks::step(&mut source.engine.core_mut().tasks, &task_env, event, &mut out);
+        tasks::step(&mut test_access::core_mut(&mut source.engine).tasks, &task_env, event, &mut out);
     }
     assert!(source.engine.core().tasks.task(1).is_some());
     for _ in 0..out.len() {

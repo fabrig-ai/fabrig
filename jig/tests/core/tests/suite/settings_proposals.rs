@@ -13,6 +13,7 @@ use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::length::len_u64;
 use support::*;
 
@@ -81,7 +82,7 @@ fn application_item(scope: u32) -> settings::Item {
 fn proposal_inbox(world: &mut World) -> documents::Inbox {
     let env = world.env();
     let documents::Document::Inbox(inbox) = documents::make(
-        world.domain.core_mut(),
+        domain_test::core_mut(&mut world.domain),
         &env.limits.core,
         OWNER,
         &documents::Subject::Inbox { party: OWNER, project: None, parts: skein_lib::List::with_capacity(0) },
@@ -108,7 +109,7 @@ fn assert_proposal_projects(world: &mut World, signed: u64, proposer: people::Pr
     for &project in projects {
         let env = world.env();
         let documents::Document::Inbox(project_inbox) = documents::make(
-            world.domain.core_mut(),
+            domain_test::core_mut(&mut world.domain),
             &env.limits.core,
             OWNER,
             &documents::Subject::Inbox {
@@ -1501,7 +1502,7 @@ fn exhausted_stale_outcome_numbers_refuse_before_changing_settings() {
         panic!("deployment header")
     };
     numbers.messages = u64::MAX;
-    world.domain.core_mut().counters = core::Counters::new(*numbers);
+    domain_test::core_mut(&mut world.domain).counters = core::Counters::new(*numbers);
     let before = settings_rows(&world);
     let direct = run_charter(&world, b"Direct change");
     assert_eq!(

@@ -1,6 +1,8 @@
 //! The root's person reads, including handoffs and delivery (domain/agent/ask-temper.md, 1).
+
 use crate::route::see::{Address, address};
 use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::test_access;
 use jig_domain_core::{
     documents as d,
     reads::{Answer, Read, Why},
@@ -51,8 +53,9 @@ fn task_answer(tracked: bool) -> Answer {
         if tracked { Some(1) } else { None },
         jig_domain_tasks::Executor::Procedure { connector: 0, code: 1 },
     );
-    domain.engine.core_mut().people = jig_domain_people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
+    test_access::core_mut(&mut domain.engine).people =
+        jig_domain_people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     let mut out = skein_lib::Queue::uncapped();
     for record in [
         jig_domain_people::Stored::Person {
@@ -69,15 +72,15 @@ fn task_answer(tracked: bool) -> Answer {
         },
     ] {
         jig_domain_people::step(
-            &mut domain.engine.core_mut().people,
+            &mut test_access::core_mut(&mut domain.engine).people,
             &env.with(env.limits.people),
             jig_domain_people::Event::Restore { record },
             &mut out,
         );
     }
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&env.with(env.limits.people)));
+    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+    test_access::core_mut(&mut domain.engine).people.start_sweep();
+    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&env.with(env.limits.people)));
     let document = d::task_from_row(
         domain.engine.core(),
         &crate::limits::core_limits(&env.limits),

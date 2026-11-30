@@ -7,6 +7,7 @@ use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings};
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{ReplyTo, Rng, Token};
 use skein_world::{sweep::cases, this_test};
 use std::{
@@ -34,7 +35,8 @@ fn set(revision: u64) -> core::ProjectCharters {
 }
 
 fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
-    let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task numbers");
+    let number =
+        core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task numbers");
     let mut authority = template.authority.clone();
     authority.budget.spend = 1;
     world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(

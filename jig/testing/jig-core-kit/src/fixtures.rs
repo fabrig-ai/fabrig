@@ -4,6 +4,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Engine, In, Out, application, host};
+use jig_domain_core::test_access;
 
 pub mod start;
 use jig_domain_link::{JobBound, JobKind};
@@ -23,7 +24,7 @@ pub fn step_engine(engine: &mut Engine, env: &Env<core::Limits>, input: In) -> Q
 /// Drive what no port input can give, keeping the engine's output marks.
 pub fn drive_engine(engine: &mut Engine, env: &Env<core::Limits>, event: root::test_support::CoreEvent) -> Queue<Out> {
     let mut out = Queue::uncapped();
-    root::test_support::step_core_for_test(engine, env, event, &mut out);
+    test_access::step_core(engine, env, event, &mut out);
     out
 }
 

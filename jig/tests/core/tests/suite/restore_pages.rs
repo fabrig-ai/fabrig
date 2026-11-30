@@ -10,6 +10,7 @@ use jig_core_world::world::World;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, ReplyTo, Token};
 
 const SEED: u64 = 645;
@@ -120,7 +121,7 @@ fn a_paused_restore_answers_an_ask_not_ready_without_a_commit_or_retained_answer
     world.finish_restore_pages();
     assert_eq!(world.store.rows, with_start_mark(&rows), "whole original restored facts and the start's mark");
     assert!(world.domain.ready(), "fresh reads do not hold the opening");
-    assert!(!world.domain.core_mut().caught_up(1));
+    assert!(!domain_test::core_mut(&mut world.domain).caught_up(1));
     let applied = world.store.applied;
     world.send(ask(&world, sign_in, 7101));
     let answered = reply(&mut world, 7101).1;

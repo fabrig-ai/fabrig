@@ -9,6 +9,7 @@ use jig_domain_core::engine::{
     host::{Answer, Assembled, Channel, Down, Ended, Hosting as HostWork},
     party,
 };
+use jig_domain_core::test_access;
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use jig_domain_link::GrantTable;
@@ -23,7 +24,7 @@ const JOB: jig_domain_link::JobBound =
 
 fn fleet_ready(domain: &mut Domain, env: &Env<Limits>) {
     let env = env.with(env.limits.core.fleet);
-    let fleet = &mut domain.engine.core_mut().fleet;
+    let fleet = &mut test_access::core_mut(&mut domain.engine).fleet;
     let mut out = Queue::uncapped();
     fleet::step(
         fleet,
@@ -80,7 +81,7 @@ fn proof(domain: &mut Domain) {
     let mut proof =
         core::RunProof::claimed(fixtures::RUN.raw(), fixtures::ATTEMPT.raw(), 1, None, fleet::HostKind::Worker);
     proof.placement = Some(CHANNEL.0);
-    domain.engine.core_mut().proofs.insert(fixtures::RUN.raw(), proof).expect("fixture claim");
+    test_access::core_mut(&mut domain.engine).proofs.insert(fixtures::RUN.raw(), proof).expect("fixture claim");
 }
 
 fn linked_run() -> (Domain, Env<Limits>) {
@@ -92,7 +93,7 @@ fn linked_run() -> (Domain, Env<Limits>) {
     // is needed to exercise an already-placed run's reports.
     let mut out = Queue::uncapped();
     let fleet_env = env.with(env.limits.core.fleet);
-    let fleet = &mut domain.engine.core_mut().fleet;
+    let fleet = &mut test_access::core_mut(&mut domain.engine).fleet;
     fleet::step(
         fleet,
         &fleet_env,
@@ -470,16 +471,21 @@ fn a_restored_program_name_survives_sign_in_and_grant_delivery() {
         accounts::Stored::Next { number: 2 },
     ] {
         accounts::step(
-            &mut domain.engine.core_mut().accounts,
+            &mut test_access::core_mut(&mut domain.engine).accounts,
             &accounts_env,
             accounts::Event::Restore { record },
             &mut out,
         );
     }
-    accounts::step(&mut domain.engine.core_mut().accounts, &accounts_env, accounts::Event::Want, &mut out);
+    accounts::step(
+        &mut test_access::core_mut(&mut domain.engine).accounts,
+        &accounts_env,
+        accounts::Event::Want,
+        &mut out,
+    );
     out.clear();
     accounts::step(
-        &mut domain.engine.core_mut().accounts,
+        &mut test_access::core_mut(&mut domain.engine).accounts,
         &accounts_env,
         accounts::Event::Change {
             request: Token::new(44),
@@ -533,7 +539,12 @@ fn program_source_lifecycle_routes_without_run_payloads() {
         fleet::Event::SignedOut { channel: CHANNEL.0, name, result: SignOutResult::SignedOut },
     ] {
         let mut out = Queue::uncapped();
-        fleet::step(&mut expected.engine.core_mut().fleet, &env.with(env.limits.core.fleet), event, &mut out);
+        fleet::step(
+            &mut test_access::core_mut(&mut expected.engine).fleet,
+            &env.with(env.limits.core.fleet),
+            event,
+            &mut out,
+        );
     }
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&domain.engine.core().fleet), hash.hash_one(&expected.engine.core().fleet));
@@ -548,7 +559,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     let mut out = Queue::uncapped();
     let mut policy_out = Queue::uncapped();
     jig_domain_authority::step(
-        &mut domain.engine.core_mut().authority,
+        &mut test_access::core_mut(&mut domain.engine).authority,
         jig_domain_authority::Event::Policy {
             project: 1,
             policy: jig_domain_authority::Policy {
@@ -563,7 +574,8 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         &mut policy_out,
     );
     assert_eq!(policy_out.pop(), Some(jig_domain_authority::PolicyFact::Added { project: 1 }));
-    let goal = core::fresh(&mut domain.engine.core_mut().counters, core::Family::Task).expect("admitted fixture state");
+    let goal = core::fresh(&mut test_access::core_mut(&mut domain.engine).counters, core::Family::Task)
+        .expect("admitted fixture state");
     // Queue a real goal creation and Stop in one admitted decision, with
     // exactly one projection pass before acceptance.
     let mut decision = domain.journal.decide();
@@ -571,7 +583,12 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     let mut work = fixtures::work();
     for event in [tasks::Event::Check, tasks::Event::Restored] {
         let mut child = Queue::uncapped();
-        tasks::step(&mut domain.engine.core_mut().tasks, &core_env.with(core_env.limits.tasks), event, &mut child);
+        tasks::step(
+            &mut test_access::core_mut(&mut domain.engine).tasks,
+            &core_env.with(core_env.limits.tasks),
+            event,
+            &mut child,
+        );
         assert!(child.is_empty(), "the empty child is ready for a goal");
     }
     let mut period = Queue::uncapped();
@@ -663,7 +680,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     }
     assert_eq!(feeds, 2, "one projection per connector defers watches");
     crate::routes::route_engine(&mut domain, &mut decision, outputs, &mut fixtures::work());
-    let header = domain.engine.core_mut().counters.next_commit();
+    let header = test_access::core_mut(&mut domain.engine).counters.next_commit();
     crate::write(
         &mut domain,
         &mut decision,
@@ -782,7 +799,7 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
             }),
         );
         jig_domain_views::step(
-            &mut expected.engine.core_mut().views,
+            &mut test_access::core_mut(&mut expected.engine).views,
             &env.with(env.limits.core.views),
             jig_domain_views::Event::Text {
                 run: fixtures::RUN,
@@ -876,7 +893,7 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
         }),
     );
     jig_domain_views::step(
-        &mut expected.engine.core_mut().views,
+        &mut test_access::core_mut(&mut expected.engine).views,
         &env.with(env.limits.core.views),
         jig_domain_views::Event::Input {
             run: fixtures::RUN,
@@ -930,7 +947,7 @@ fn claimed_task(domain: &mut Domain, env: &Env<Limits>) {
     let task = fixtures::RUN.raw();
     let attempt = fixtures::ATTEMPT.raw();
     let task_env = env.with(env.limits.core.tasks);
-    let tasks = &mut domain.engine.core_mut().tasks;
+    let tasks = &mut test_access::core_mut(&mut domain.engine).tasks;
     let mut out = Queue::uncapped();
     for event in [
         tasks::Event::Check,
