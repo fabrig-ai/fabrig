@@ -12,8 +12,6 @@
     unknown. The separate source-update and lifetime tests do not establish
     the complete sequence. The real-box sign-in story's runtime check is
     still pending as `../openid-provider.status.md`, 9 records.
-  - 3: the box's dependency rule still runs as the box's boundary test, not
-    the repository step's. [in flight: change 26648]
 
 `owned.md`, sections 2 and 3 have no known implementation gap in the hour-long
 owned session or the later preparation's best-effort source update.
