@@ -517,6 +517,87 @@ fn live_work_gains_only_the_executor_kinds() {
     assert!(saved(&writes, Key::Tasks(tasks::Key::Live(NONDELEGATING))).is_none());
 }
 
+const STORED_KINDS: [tasks::AuthorityExecutor; 3] =
+    [tasks::AuthorityExecutor::Charter(4), tasks::AuthorityExecutor::Charter(19), tasks::AuthorityExecutor::Job(5)];
+const FULL_CEILING: [Executor; 3] = [Executor::Job(5), Charter(19), Charter(4)];
+
+fn hand_down_fixture() -> (Env<Limits>, Core, Rows) {
+    let mut env = environment();
+    env.limits.tasks.charters = 19;
+    let mut config = configuration(&FULL_CEILING, &FULL_CEILING, &[]);
+    config.defaults.charters = [1, 4, 19]
+        .map(|number| {
+            let mut charter = config.defaults.charters[0].clone();
+            charter.number = number;
+            charter
+        })
+        .into();
+    let (core, rows) = seeded(&env, config);
+    (env, core, rows)
+}
+
+fn narrow_rules(core: &mut Core) {
+    let mut out = Queue::uncapped();
+    let mut rules = core.authority.rules().clone();
+    rules.ceiling.delegation.kinds = Box::new([Executor::Job(5), Charter(4)]);
+    authority::step(&mut core.authority, authority::Event::Rules(Box::new(rules)), &mut out);
+    assert!(out.is_empty());
+}
+
+#[test]
+fn handed_down_intersects_both_live_ceilings_in_stored_order() {
+    let (env, mut core, mut rows) = hand_down_fixture();
+    make_live_tree(&mut core, &env, &mut rows, &STORED_KINDS, &STORED_KINDS);
+    let stored = core.tasks.delegation(FIRST_TASK).unwrap();
+    assert_eq!(stored.authority.delegation.kinds.as_ref(), STORED_KINDS);
+    assert_eq!(core.handed_down(FIRST_TASK), Some(stored.clone()));
+
+    narrow_rules(&mut core);
+    let mut expected = stored.clone();
+    expected.authority.delegation.kinds = Box::new([STORED_KINDS[0], STORED_KINDS[2]]);
+    assert_eq!(core.handed_down(FIRST_TASK), Some(expected.clone()));
+
+    let mut policy = policy(&core).clone();
+    policy.ceiling.delegation.kinds = Box::new([Charter(4)]);
+    policy.roles[OWNER].authority.delegation.kinds = Box::new([Charter(4)]);
+    let mut out = Queue::uncapped();
+    authority::step(&mut core.authority, authority::Event::Policy { project: PROJECT, policy }, &mut out);
+    assert_eq!(out.pop(), Some(authority::PolicyFact::Changed { project: PROJECT }));
+    expected.authority.delegation.kinds = Box::new([STORED_KINDS[0]]);
+    assert_eq!(core.handed_down(FIRST_TASK), Some(expected));
+    assert_eq!(core.tasks.delegation(FIRST_TASK), Some(stored));
+
+    let empty = core.tasks.delegation(NONDELEGATING).unwrap();
+    assert!(empty.authority.delegation.kinds.is_empty());
+    assert_eq!(core.handed_down(NONDELEGATING), Some(empty));
+    assert_eq!(core.handed_down(NEW_DELEGATE), None);
+}
+
+#[test]
+fn handed_down_outside_a_project_uses_the_rules_alone() {
+    let (env, mut core, mut rows) = hand_down_fixture();
+    let project = authority::NO_PROJECT;
+    keep_task_writes(
+        &mut core,
+        &env,
+        &mut rows,
+        tasks::Event::OpenPeriod {
+            reply_to: ReplyTo::new(Token::new(1)),
+            project,
+            period: PERIOD,
+            budget: PERIOD_BUDGET,
+        },
+    );
+    let mut task = new_row(&core, FIRST_TASK, tasks::Funder::Period { project, period: PERIOD }, None);
+    task.project = project;
+    task.authority.delegation.kinds = Box::new(STORED_KINDS);
+    keep_task_writes(&mut core, &env, &mut rows, make_batch(tasks::Party::Person(PARTY), Box::new([task])));
+    let mut expected = core.tasks.delegation(FIRST_TASK).unwrap();
+    narrow_rules(&mut core);
+    expected.authority.delegation.kinds = Box::new([STORED_KINDS[0], STORED_KINDS[2]]);
+    assert_eq!(core.handed_down(FIRST_TASK), Some(expected));
+}
+
 #[test]
 fn a_bound_creator_cannot_pass_the_executor_down() {
     let mut env = environment();

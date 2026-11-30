@@ -156,6 +156,36 @@ impl Core {
         Ok(given)
     }
 
+    /// The task's delegation context with only the executor kinds still held by
+    /// the current rules and project ceilings, in stored order. A task in no
+    /// project uses the rules alone. Nothing else is changed, including the
+    /// task's stored authority (jig/docs/design/domain/authority.md, 6).
+    #[must_use]
+    pub fn handed_down(&self, task: u64) -> Option<tasks::DelegationContext> {
+        let mut context = self.tasks.delegation(task)?;
+        let kinds = &mut context.authority.delegation.kinds;
+        if kinds.is_empty() {
+            return Some(context);
+        }
+        let rules = self.authority.rules().ceiling.delegation.kinds.as_ref();
+        let project = if context.project == authority::NO_PROJECT {
+            rules
+        } else if let Some(policy) = self.authority.policy(context.project) {
+            policy.ceiling.delegation.kinds.as_ref()
+        } else {
+            &[]
+        };
+        let mut kept = List::with_capacity(u32::try_from(kinds.len()).expect("validated task executors"));
+        for &kind in kinds.as_ref() {
+            let executor = crate::translate::authority_executor(kind);
+            if rules.contains(&executor) && project.contains(&executor) {
+                kept.push(kind).expect("subset of the stored kinds");
+            }
+        }
+        *kinds = kept.into_boxed();
+        Some(context)
+    }
+
     /// The most a person's next task can take from its role and remaining pool.
     pub(crate) fn creating_authority(
         &self,

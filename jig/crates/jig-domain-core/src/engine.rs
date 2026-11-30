@@ -46,6 +46,12 @@ impl Engine {
         self.core.tasks.delegation(task)
     }
 
+    /// Authority and accounting to compose a delegate within the current executor ceilings.
+    #[must_use]
+    pub fn handed_down(&self, task: u64) -> Option<procedures::DelegationContext> {
+        self.core.handed_down(task)
+    }
+
     /// Whether the engine holds the task's record.
     #[must_use]
     pub fn has_task(&self, task: u64) -> bool {

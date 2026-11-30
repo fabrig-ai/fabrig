@@ -538,8 +538,8 @@ fn delegate(
     step: c::Step,
     facts: &c::Facts,
 ) -> Result<super::super::Delegate, Short> {
-    let context = domain.engine.core().tasks.delegation(row.task).ok_or(Short::Terms)?;
-    let goal = domain.engine.core().tasks.delegation(row.goal).ok_or(Short::Terms)?;
+    let context = domain.engine.handed_down(row.task).ok_or(Short::Terms)?;
+    let goal = domain.engine.handed_down(row.goal).ok_or(Short::Terms)?;
     let room = context.tasks_left.min(goal.tasks_left);
     if room < 2 {
         return Err(Short::Tasks { left: room });

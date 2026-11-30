@@ -56,17 +56,21 @@ pub fn tasks_authority(value: &tasks::Authority) -> authority::Authority {
 
 fn task_kinds(value: &tasks::Authority) -> Box<[authority::Executor]> {
     let mut kinds = List::with_capacity(u32::try_from(value.delegation.kinds.len()).expect("validated task executors"));
-    for kind in &value.delegation.kinds {
-        kinds
-            .push(match kind {
-                tasks::AuthorityExecutor::Charter(number) => authority::Executor::Charter(*number),
-                tasks::AuthorityExecutor::Procedure(number) => authority::Executor::Procedure(*number),
-                tasks::AuthorityExecutor::Role(number) => authority::Executor::Role(*number),
-                tasks::AuthorityExecutor::Job(number) => authority::Executor::Job(*number),
-            })
-            .expect("executor capacity");
+    for &kind in &value.delegation.kinds {
+        kinds.push(authority_executor(kind)).expect("executor capacity");
     }
     kinds.into_boxed()
+}
+
+/// The executor identity used by the authority checker.
+#[must_use]
+pub const fn authority_executor(kind: tasks::AuthorityExecutor) -> authority::Executor {
+    match kind {
+        tasks::AuthorityExecutor::Charter(number) => authority::Executor::Charter(number),
+        tasks::AuthorityExecutor::Procedure(number) => authority::Executor::Procedure(number),
+        tasks::AuthorityExecutor::Role(number) => authority::Executor::Role(number),
+        tasks::AuthorityExecutor::Job(number) => authority::Executor::Job(number),
+    }
 }
 
 fn authority_with_collections(
