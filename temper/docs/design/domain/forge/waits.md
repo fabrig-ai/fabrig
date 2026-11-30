@@ -28,7 +28,8 @@ its own, a goal branch's making and a release's cleanup.
   the stall, its execution clock or its reads' count would hold it. A
   sign-off is the one wait that goes overdue rather than holding. An
   answer its relay holds is its wait even beside a live producer,
-  naming what holds it.
+  naming what holds it. A question its relay asked is jig's wait, with
+  its holder's deferral on it.
 - **A landing's waits** (5) follow its step's wait
   (`../landing-waits.md`, 2): behind another task, its own gate's clock,
   or a wait on the forge bounded by the stall from its last advance.
@@ -197,6 +198,22 @@ The first row that holds, in this order:
   the queue as its sign-off waits (`queues.md`), and the record, past its
   bound, is the overdue entry the views show (the draft, 9). A change
   short of a sign-off has no stall (`change/branch-path.md`, step 5).
+- **A question asked of its requester** (2026-11-30,
+  `../../draft/deferred-questions.md`, 8): while the question the
+  change's relay asked is open at its requester, or at a holder it
+  passed up to, the change reports nothing for it: its live producer's
+  row above holds. The change task's own `question` wait, or its `party`
+  wait at a person, is jig's, and carries its holder's deferral (jig's
+  `domain/engine/waits.md`, 2). jig lists it before any report and the
+  producer's `delegate` wait (jig's `waits.md`, 4), so the change's
+  line, `task show` and the waits read name what the goal waits for and
+  why. `change show` prints the same deferral on the question's line
+  (`../../client/ctl/areas-forges.md`, 1). The forge keeps no `step`
+  wait for it, as the draft has it, because a deferral is its holder's
+  act and sends the asker nothing (`jig/docs/design/domain/tasks/deferrals.md`,
+  3), so no step of the change follows it to report one. And a record
+  of the forge's would be a second record of the one episode jig's wait
+  already is (jig's `waits.md`, 2, *One wait, one episode*).
 - **A held answer** (`change/notices.md`, 1 and 2) is the change's wait
   from the step that holds it to the step that relays it or drops it,
   its asker ended. A blocker the record moves (a dependency landed while
