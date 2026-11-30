@@ -578,7 +578,10 @@ impl Process {
             "smith receives the assignment's live ask"
         );
         assert_eq!((start.logical_run.raw(), start.activation), (assignment.task, assignment.attempt));
-        assert_eq!(start.directories.len(), usize::from(around.repository));
+        assert_eq!(
+            start.directories.len(),
+            usize::from(around.repository) + usize::from(assignment.workspace.documents.is_some())
+        );
         assert_eq!(start.workspace.is_some(), around.repository);
         assert_eq!(window.turns, 2);
         if matches!(assignment.run.contract, jig_domain_tasks::Contract::Verdict { .. }) {

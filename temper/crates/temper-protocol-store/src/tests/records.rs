@@ -4872,6 +4872,7 @@ fn the_writes_family_keeps_a_branch_and_its_bounded_ordered_entries() {
         entries
             .push(Written {
                 copy: None,
+                documents: None,
                 order,
                 operation: Operation::Update { pull: 19, before: [1; 32], base: [2; 32], after: None },
                 sender: Sender::Entry { task: 4, entry: order },

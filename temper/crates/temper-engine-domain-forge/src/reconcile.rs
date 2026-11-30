@@ -141,7 +141,7 @@ impl Reconciliation {
             }
             Stored::Subscription(row) => {
                 let repository = match row.topic {
-                    Topic::Findings { .. } | Topic::Copy { .. } => {
+                    Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => {
                         return self.task(RecordKind::Subscription, row.task, None);
                     }
                     Topic::Landings { repository, .. }

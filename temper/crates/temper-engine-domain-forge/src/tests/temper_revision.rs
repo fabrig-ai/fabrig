@@ -27,6 +27,7 @@ pub(crate) struct World {
     pub(crate) saved: Vec<DotTemperRevision>,
     pub(super) erased: Vec<Key>,
     pub(super) plans: Vec<KeptDocuments>,
+    pub(super) corrections: Vec<(u64, Commit, Commit)>,
 }
 
 impl World {
@@ -74,6 +75,7 @@ impl World {
             saved: Vec::new(),
             erased: Vec::new(),
             plans: Vec::new(),
+            corrections: Vec::new(),
         }
     }
 
@@ -86,6 +88,8 @@ impl World {
                 self.saved.push(row);
             } else if let Request::Save { record: Stored::KeptDocuments(row), .. } = request {
                 self.plans.push(row);
+            } else if let Request::News { task, news: News::Documents { before, after, .. }, .. } = request {
+                self.corrections.push((task, before, after));
             } else if let Request::Erase { key } = request {
                 self.erased.push(key);
             }

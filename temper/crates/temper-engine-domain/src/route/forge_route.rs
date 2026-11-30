@@ -481,7 +481,7 @@ pub(crate) fn subscribe_named_call(
         return;
     };
     match &mut topic {
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => {
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => {
             subscribe_call(domain, env, decision, to, key, topic, own_change, paths);
             return;
         }
@@ -504,7 +504,7 @@ fn subscription_problem(
         return Some(problem);
     }
     let repository = match &subscriber.topic {
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => {
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => {
             return Some((b"findings subscriptions are made by the root", None));
         }
         forge::Topic::Landings { repository, .. }
@@ -890,7 +890,22 @@ fn copy_closed(row: &tasks::TaskRecord) -> bool {
 }
 
 pub(crate) fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
-    let topic = forge::Topic::Copy { holder };
+    subscribe_work_topic(domain, &env.limits.forge, holder, forge::Topic::Copy { holder });
+}
+
+pub(crate) fn subscribe_documents(domain: &mut Domain, assignment: &crate::Assignment) {
+    if let Some(item) = &assignment.workspace.documents
+        && !item.writable
+        && let Some(row) = domain.forge.change(assignment.workstream)
+        && let Some(goal) = row.goal
+        && goal != assignment.task
+    {
+        let limits = domain.limits.forge;
+        subscribe_work_topic(domain, &limits, assignment.task, forge::Topic::Documents { goal });
+    }
+}
+
+fn subscribe_work_topic(domain: &mut Domain, limits: &forge::Limits, holder: u64, topic: forge::Topic) {
     let Some(task) = domain.tasks().task(holder) else { return };
     if copy_closed(task) || domain.forge.topic_subscriber(holder, &topic).is_some() {
         return;
@@ -906,7 +921,7 @@ pub(crate) fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64
     let Some(number) = crate::fresh(&mut domain.engine.core_mut().counters, Family::Message) else { return };
     let subscriber =
         forge::Subscriber { task: holder, number, topic, own_change: None, goal_tasks: None, paths: Box::new([]) };
-    if !domain.forge.can_subscribe(&env.limits.forge, &subscriber) {
+    if !domain.forge.can_subscribe(limits, &subscriber) {
         return;
     }
     queue_topic(domain, subscriber, true);
@@ -946,7 +961,8 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | forge::Topic::Pull { .. }
             | forge::Topic::Participation { .. }
             | forge::Topic::Findings { .. }
-            | forge::Topic::Copy { .. } => {}
+            | forge::Topic::Copy { .. }
+            | forge::Topic::Documents { .. } => {}
         },
         tasks::EndedBy::Result | tasks::EndedBy::Requester | tasks::EndedBy::Standing => {}
     }
@@ -1072,7 +1088,8 @@ fn goal_members(
             | forge::Topic::Pull { .. }
             | forge::Topic::Participation { .. }
             | forge::Topic::Findings { .. }
-            | forge::Topic::Copy { .. } => continue,
+            | forge::Topic::Copy { .. }
+            | forge::Topic::Documents { .. } => continue,
         }
         let mut hinted = false;
         let mut present = false;
@@ -1123,11 +1140,21 @@ pub(crate) fn goal_subscribed(domain: &mut Domain, env: &Env<Limits>, subscriber
     if !present {
         return;
     }
-    if let forge::Topic::Copy { holder } = subscriber.topic {
-        if holder == subscriber.task {
+    match &subscriber.topic {
+        forge::Topic::Copy { holder } if *holder == subscriber.task => {
             domain.work.push(Work::Forge(forge::Event::Subscribe { subscription: subscriber }));
+            return;
         }
-        return;
+        forge::Topic::Documents { goal } if *goal != subscriber.task => {
+            domain.work.push(Work::Forge(forge::Event::Subscribe { subscription: subscriber }));
+            return;
+        }
+        forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => return,
+        forge::Topic::Landings { .. }
+        | forge::Topic::Pull { .. }
+        | forge::Topic::Participation { .. }
+        | forge::Topic::Ci { .. }
+        | forge::Topic::Findings { .. } => {}
     }
     let Some(names) = watch_names(domain, &env.limits, &subscriber) else { return };
     domain.work.push(Work::Forge(forge::Event::Subscribe { subscription: subscriber }));
@@ -5539,6 +5566,14 @@ fn outputs_judging(
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing);
             }
             forge::Request::News { task, subscription, news, class, .. } => {
+                if let forge::News::Documents { .. } = news
+                    && match domain.tasks().task(task) {
+                        Some(row) => copy_closed(row),
+                        None => true,
+                    }
+                {
+                    continue;
+                }
                 let class = match class {
                     forge::Class::Wakes => tasks::NewsClass::Wakes,
                     forge::Class::Kept => tasks::NewsClass::Kept,

@@ -88,6 +88,7 @@ pub mod views;
 pub mod workflows;
 pub use copies::*;
 pub mod workspace;
+pub use workspace::{DocumentEdit, DocumentsChange, EditedDocument};
 pub mod writes;
 pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written};
 
@@ -511,7 +512,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => 0,
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => 0,
         }
     }
     match record {
@@ -909,6 +911,18 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 skein_lib::len_u64(row.entries.len()).checked_mul(u64::try_from(size_of::<Written>()).ok()?)?,
             )?;
             for entry in &row.entries {
+                if let Some(change) = &entry.documents {
+                    held = held
+                        .checked_add(u64::try_from(size_of::<DocumentsChange>()).ok()?)?
+                        .checked_add(bytes(&change.patch))?
+                        .checked_add(
+                            skein_lib::len_u64(change.files.len())
+                                .checked_mul(u64::try_from(size_of::<EditedDocument>()).ok()?)?,
+                        )?;
+                    for file in &change.files {
+                        held = held.checked_add(bytes(&file.name))?;
+                    }
+                }
                 held = match &entry.operation {
                     Op::Open { base, .. } => held.checked_add(bytes(base))?,
                     Op::Retarget { from, to, .. } => held.checked_add(bytes(from))?.checked_add(bytes(to))?,

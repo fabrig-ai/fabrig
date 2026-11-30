@@ -29,7 +29,7 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
     let name = reference();
     let mut out = Queue::uncapped();
     let at = env().wall;
-    d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, &mut out).unwrap();
+    d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
     assert!(d.documents_push_waiting(&name, SENDER));
     assert!(d.documents(WORK).is_none());
     let outcome = CopyLanding::Landed { commit: FIRST };
@@ -52,7 +52,7 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
     d.tell_documents_push(at, &name, SENDER, outcome, &mut duplicate).unwrap();
     assert!(duplicate.is_empty());
     assert!(!d.documents_push_waiting(&name, SENDER));
-    d.admit_documents_push(&LIMITS, &name, Some(FIRST), NEXT, SENDER, &mut out).unwrap();
+    d.admit_documents_push(&LIMITS, &name, Some(FIRST), NEXT, SENDER, DocumentsChange::default(), &mut out).unwrap();
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
         let name = reference();
         let mut out = Queue::uncapped();
         let at = env().wall;
-        d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, &mut out).unwrap();
+        d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
         d.tell_documents_push(at, &name, SENDER, outcome.clone(), &mut out).unwrap();
         assert_eq!(d.nearest_write(&name).unwrap().state, state);
         let row = d.documents(WORK).unwrap();
@@ -78,7 +78,7 @@ fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
     let mut d = domain();
     let name = reference();
     let mut out = Queue::uncapped();
-    d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, &mut out).unwrap();
+    d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
     d.finished(WORK, ATTEMPT, true, &mut out);
     assert_eq!(d.nearest_write(&name).unwrap().state, WriteState::Uncertain);
     assert!(d.inspection_write_readback(&name, 1));
@@ -131,7 +131,16 @@ fn read_back(w: &mut World, tip: Option<Commit>, pushed: Commit) {
 }
 
 fn admit(w: &mut World, before: Option<Commit>, after: Commit) {
-    w.d.admit_documents_push(&LIMITS, &reference(), before, after, SENDER, &mut Queue::uncapped()).unwrap();
+    w.d.admit_documents_push(
+        &LIMITS,
+        &reference(),
+        before,
+        after,
+        SENDER,
+        DocumentsChange::default(),
+        &mut Queue::uncapped(),
+    )
+    .unwrap();
 }
 
 fn tell(w: &mut World, outcome: CopyLanding, out: &mut Queue<Request>) {
@@ -315,7 +324,8 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
             };
             step(&mut d, &env(), Event::Subscribe { subscription }, &mut out);
             if head.is_some() {
-                d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, &mut out).unwrap();
+                d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out)
+                    .unwrap();
                 d.tell_documents_push(at, &name, SENDER, CopyLanding::Landed { commit: FIRST }, &mut out).unwrap();
             }
             d.documents_answered(at, &name, SENDER, outcome.clone(), &mut out);
@@ -336,4 +346,31 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
             assert_eq!(count, 1, "{requests:?}");
         }
     }
+}
+
+#[test]
+fn a_correction_confirmed_by_readback_is_published_once_to_its_readers() {
+    const READER: u64 = 9;
+    let mut w = world();
+    let first = first_save(&mut w);
+    let subscription = Subscriber {
+        task: READER,
+        number: 1,
+        topic: Topic::Documents { goal: WORK },
+        own_change: None,
+        goal_tasks: None,
+        paths: Box::new([]),
+    };
+    w.event(Event::Subscribe { subscription });
+    let second = w.advance(DRAFT, b"a correction");
+    admit(&mut w, Some(first), second);
+    push_ref(&mut w, second, Some(first));
+    let mut out = Queue::uncapped();
+    tell(&mut w, CopyLanding::Failed, &mut out);
+    w.take(out);
+    assert_eq!(w.corrections, []);
+    w.tick(Duration::ZERO);
+    read_back(&mut w, Some(second), second);
+    landed(&w, second);
+    assert_eq!(w.corrections, [(READER, first, second)]);
 }

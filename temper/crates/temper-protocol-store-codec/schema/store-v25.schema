@@ -627,7 +627,8 @@ record TaskRelease { revision: u64 at: u64 measured: bool = false }
 
 record FindingsTopic { project: u32 }
 record CopyTopic { holder: u64 }
-enum Topic { landings: LandingsTopic, ci: CiTopic, pull: NumberTopic, participation: NumberTopic, findings: FindingsTopic, copy: CopyTopic }
+record DocumentsTopic { goal: u64 }
+enum Topic { landings: LandingsTopic, ci: CiTopic, pull: NumberTopic, participation: NumberTopic, findings: FindingsTopic, copy: CopyTopic, documents: DocumentsTopic }
 record ChangeSource { branch: bytes 4096 at: option fixed 32 finish: option fixed 32 = none }
 record WayDeployment { number: u32 }
 record WayProject { name: bytes 64 }
@@ -760,9 +761,12 @@ enum WriteSender { attempt: WriteAttempt, entry: WriteEntry, previous }
 enum WriteState { admitted, sent, confirmed, refused, uncertain }
 record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none }
 record OfferExit { way: bytes 32 revision: u64 recipe: bytes 232000 spend: option u64 prompt: bytes 512 }
-record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none }
+record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none documents: option fixed 32 = none }
 enum CopyWrite { offer: CopyWriteOffer, rewind: CopyReplay }
-record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none }
+enum DocumentEdit { added, changed, removed }
+record EditedDocument { name: bytes 128 edit: DocumentEdit }
+record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
+record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none documents: option DocumentsChange = none }
 record Writes { name: Name head: option fixed 32 next: u64 entries: list 32 Written }
 
 # The repository revision (temper/docs/design/domain/forge/temper-dir.md, 3).

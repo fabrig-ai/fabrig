@@ -199,3 +199,49 @@ fn unname_and_repository_release_erase_goal_plans_and_ignore_late_answers() {
         assert_eq!(w.d.goal_plan(GOAL), None);
     }
 }
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "fake forge tree and stored-row fixtures")]
+fn released_documents_are_kept_from_the_pinned_root_and_erased_with_the_work() {
+    const REFERENCE: &[u8] = b"refs/temper/temper/71/d71";
+    let mut w = World::new(
+        35,
+        vec![
+            file(b"z.md", b"last"),
+            file(b"a.md", b"first"),
+            file(b"skip.txt", b"not markdown"),
+            file(b"nested/skip.md", b"not top-level"),
+            file(PLAN, b"not the legacy plan"),
+        ],
+    );
+    w.restore_home();
+    let tip = w.tip();
+    let mut documents =
+        Documents { work: GOAL, repository: REPO, reference: REFERENCE.into(), head: None, saved: None };
+    w.event(Event::Restore { record: Stored::Documents(documents.clone()) });
+    w.event(Event::Release { task: GOAL, root: GOAL, ending: ReleaseEnding::Done, reason: None, entry: 1 });
+    assert!(w.plans.is_empty(), "a release with no saved head keeps nothing");
+
+    documents.head = Some(tip);
+    w.event(Event::Restore { record: Stored::Documents(documents.clone()) });
+    w.event(Event::Release { task: GOAL, root: GOAL, ending: ReleaseEnding::Done, reason: None, entry: 1 });
+    let reading = w.plans.last().expect("a saved head starts a read at release").clone();
+    assert_eq!(reading, KeptDocuments { work: GOAL, repository: REPO, commit: tip, state: KeptState::Reading });
+    w.advance(b"a.md", b"not the saved head");
+    w.restart_rows(&[Stored::KeptDocuments(reading), Stored::Documents(documents)]);
+    w.settle();
+    let (files, left) = kept(&w, tip);
+    assert_eq!(left, 3);
+    assert_eq!(
+        files,
+        [
+            DocumentFile { name: b"a.md".as_slice().into(), bytes: b"first".as_slice().into() },
+            DocumentFile { name: b"z.md".as_slice().into(), bytes: b"last".as_slice().into() }
+        ]
+    );
+    w.event(Event::Unnamed { task: GOAL });
+    assert_eq!(w.d.goal_plan(GOAL), None);
+    assert_eq!(w.d.documents(GOAL), None);
+    assert!(w.erased.contains(&Key::KeptDocuments { work: GOAL }));
+    assert!(w.erased.contains(&Key::Documents { work: GOAL }));
+}

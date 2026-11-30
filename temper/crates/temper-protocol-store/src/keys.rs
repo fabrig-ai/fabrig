@@ -682,6 +682,9 @@ fn read_branch(reader: &mut KeyReader<'_>, limits: &forge::Limits) -> Option<Box
 }
 fn write_topic(writer: &mut KeyWriter, topic: &forge::Topic) {
     match topic {
+        forge::Topic::Documents { goal } => {
+            writer.tag(6).u64(*goal);
+        }
         forge::Topic::Copy { holder } => {
             writer.tag(5).u64(*holder);
         }
@@ -712,6 +715,9 @@ fn write_topic(writer: &mut KeyWriter, topic: &forge::Topic) {
 }
 fn read_topic(reader: &mut KeyReader<'_>, limits: &forge::Limits) -> Option<forge::Topic> {
     let tag = reader.tag()?;
+    if tag == 6 {
+        return Some(forge::Topic::Documents { goal: reader.u64()? });
+    }
     if tag == 5 {
         return Some(forge::Topic::Copy { holder: reader.u64()? });
     }

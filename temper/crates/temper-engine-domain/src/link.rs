@@ -232,6 +232,7 @@ pub(crate) fn delivery(
     match down {
         port::Down::Assign(value) => {
             let assignment = assignment(domain, *value);
+            crate::route::forge_route::subscribe_documents(domain, &assignment);
             crate::route::forge_route::push_admission::keep(
                 domain,
                 assignment.task,

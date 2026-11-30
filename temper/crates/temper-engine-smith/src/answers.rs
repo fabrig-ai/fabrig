@@ -1505,6 +1505,10 @@ fn subscription_topic(text: &mut Text, topic: &temper_engine_domain_forge::Topic
             text.add(b"copy task ")?;
             return text.number(*holder);
         }
+        Topic::Documents { goal } => {
+            text.add(b"documents of goal ")?;
+            return text.number(*goal);
+        }
         Topic::Findings { project } => {
             text.add(b"findings project ")?;
             return text.number(u64::from(*project));
@@ -1523,7 +1527,11 @@ fn subscription_topic(text: &mut Text, topic: &temper_engine_domain_forge::Topic
             text.add(match topic {
                 Topic::Pull { .. } => b"pull ",
                 Topic::Participation { .. } => b"participation ",
-                Topic::Landings { .. } | Topic::Ci { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {
+                Topic::Landings { .. }
+                | Topic::Ci { .. }
+                | Topic::Findings { .. }
+                | Topic::Copy { .. }
+                | Topic::Documents { .. } => {
                     unreachable!("numbered topic")
                 }
             })?;

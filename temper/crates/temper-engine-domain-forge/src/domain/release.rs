@@ -174,7 +174,7 @@ pub(crate) fn owns(name: &crate::Name, repository: Repository) -> bool {
 }
 pub(crate) fn topic(topic: &Topic, repository: Repository) -> bool {
     match topic {
-        Topic::Findings { .. } | Topic::Copy { .. } => false,
+        Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => false,
         Topic::Ci { repository: owner, .. }
         | Topic::Landings { repository: owner, .. }
         | Topic::Pull { repository: owner, .. }

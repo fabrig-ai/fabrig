@@ -10457,6 +10457,9 @@ pub fn topic_to_record(value: &temper_engine_domain_forge_vocabulary::Topic) -> 
         temper_engine_domain_forge_vocabulary::Topic::Copy { holder: field_000000 } => crate::v25::Topic::Copy(crate::v25::CopyTopic {
             holder: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::Topic::Documents { goal: field_000000 } => crate::v25::Topic::Documents(crate::v25::DocumentsTopic {
+            goal: *field_000000
+        }),
     }
 }
 
@@ -10501,6 +10504,12 @@ pub fn topic_to_domain(record: crate::v25::Topic) -> temper_engine_domain_forge_
             let crate::v25::CopyTopic { holder: field_000000 } = held;
             temper_engine_domain_forge_vocabulary::Topic::Copy {
                 holder: field_000000
+            }
+        },
+        crate::v25::Topic::Documents(held) => {
+            let crate::v25::DocumentsTopic { goal: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::Topic::Documents {
+                goal: field_000000
             }
         },
     }
@@ -12833,7 +12842,7 @@ pub fn offer_exit_to_domain(record: crate::v25::OfferExit) -> temper_engine_doma
 #[must_use]
 pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyWrite) -> crate::v25::CopyWrite {
     match value {
-        temper_engine_domain_forge_vocabulary::CopyWrite::Offer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003 } => crate::v25::CopyWrite::Offer(crate::v25::CopyWriteOffer {
+        temper_engine_domain_forge_vocabulary::CopyWrite::Offer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003, documents: field_000004 } => crate::v25::CopyWrite::Offer(crate::v25::CopyWriteOffer {
             base: *field_000000,
             facts: offer_facts_to_record(field_000001),
             repairs: match field_000002 {
@@ -12846,6 +12855,13 @@ pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyW
             exit: match field_000003 {
                 Some(item) => {
                     let converted = offer_exit_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            documents: match field_000004 {
+                Some(item) => {
+                    let converted = *item;
                     Some(converted)
                 }
                 None => None,
@@ -12862,7 +12878,7 @@ pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyW
 pub fn copy_write_to_domain(record: crate::v25::CopyWrite) -> temper_engine_domain_forge_vocabulary::CopyWrite {
     match record {
         crate::v25::CopyWrite::Offer(held) => {
-            let crate::v25::CopyWriteOffer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003 } = held;
+            let crate::v25::CopyWriteOffer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003, documents: field_000004 } = held;
             temper_engine_domain_forge_vocabulary::CopyWrite::Offer {
                 base: field_000000,
                 facts: offer_facts_to_domain(field_000001),
@@ -12876,6 +12892,13 @@ pub fn copy_write_to_domain(record: crate::v25::CopyWrite) -> temper_engine_doma
                 exit: match field_000003 {
                     Some(item) => {
                         let converted = offer_exit_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                documents: match field_000004 {
+                    Some(item) => {
+                        let converted = item;
                         Some(converted)
                     }
                     None => None,
@@ -12893,9 +12916,81 @@ pub fn copy_write_to_domain(record: crate::v25::CopyWrite) -> temper_engine_doma
 }
 
 #[must_use]
-pub fn written_to_record(value: &temper_engine_domain_forge_vocabulary::writes::Written) -> crate::v25::Written {
-    let temper_engine_domain_forge_vocabulary::writes::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003, copy: field_000004 } = value;
-    crate::v25::Written {
+pub fn document_edit_to_record(value: &temper_engine_domain_forge_vocabulary::DocumentEdit) -> crate::v25::DocumentEdit {
+    match value {
+        temper_engine_domain_forge_vocabulary::DocumentEdit::Added => crate::v25::DocumentEdit::Added,
+        temper_engine_domain_forge_vocabulary::DocumentEdit::Changed => crate::v25::DocumentEdit::Changed,
+        temper_engine_domain_forge_vocabulary::DocumentEdit::Removed => crate::v25::DocumentEdit::Removed,
+    }
+}
+
+#[must_use]
+pub fn document_edit_to_domain(record: crate::v25::DocumentEdit) -> temper_engine_domain_forge_vocabulary::DocumentEdit {
+    match record {
+        crate::v25::DocumentEdit::Added => temper_engine_domain_forge_vocabulary::DocumentEdit::Added,
+        crate::v25::DocumentEdit::Changed => temper_engine_domain_forge_vocabulary::DocumentEdit::Changed,
+        crate::v25::DocumentEdit::Removed => temper_engine_domain_forge_vocabulary::DocumentEdit::Removed,
+    }
+}
+
+#[must_use]
+pub fn edited_document_to_record(value: &temper_engine_domain_forge_vocabulary::EditedDocument) -> crate::v25::EditedDocument {
+    let temper_engine_domain_forge_vocabulary::EditedDocument { name: field_000000, edit: field_000001 } = value;
+    crate::v25::EditedDocument {
+        name: field_000000.clone(),
+        edit: document_edit_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn edited_document_to_domain(record: crate::v25::EditedDocument) -> temper_engine_domain_forge_vocabulary::EditedDocument {
+    let crate::v25::EditedDocument { name: field_000000, edit: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::EditedDocument {
+        name: field_000000,
+        edit: document_edit_to_domain(field_000001)
+    }
+}
+
+pub fn documents_change_to_record(value: &temper_engine_domain_forge_vocabulary::DocumentsChange) -> Result<crate::v25::DocumentsChange, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::DocumentsChange { files: field_000000, patch: field_000001, cut: field_000002 } = value;
+    Ok(crate::v25::DocumentsChange {
+        files: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::DOCUMENTS_CHANGE_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = edited_document_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        patch: field_000001.clone(),
+        cut: *field_000002
+    })
+}
+
+#[must_use]
+pub fn documents_change_to_domain(record: crate::v25::DocumentsChange) -> temper_engine_domain_forge_vocabulary::DocumentsChange {
+    let crate::v25::DocumentsChange { files: field_000000, patch: field_000001, cut: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::DocumentsChange {
+        files: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = edited_document_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        patch: field_000001,
+        cut: field_000002
+    }
+}
+
+pub fn written_to_record(value: &temper_engine_domain_forge_vocabulary::writes::Written) -> Result<crate::v25::Written, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::writes::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003, copy: field_000004, documents: field_000005 } = value;
+    Ok(crate::v25::Written {
         order: *field_000000,
         operation: written_operation_to_record(field_000001),
         sender: write_sender_to_record(field_000002),
@@ -12906,13 +13001,20 @@ pub fn written_to_record(value: &temper_engine_domain_forge_vocabulary::writes::
                 Some(converted)
             }
             None => None,
+        },
+        documents: match field_000005 {
+            Some(item) => {
+                let converted = documents_change_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
         }
-    }
+    })
 }
 
 #[must_use]
 pub fn written_to_domain(record: crate::v25::Written) -> temper_engine_domain_forge_vocabulary::writes::Written {
-    let crate::v25::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003, copy: field_000004 } = record;
+    let crate::v25::Written { order: field_000000, operation: field_000001, sender: field_000002, state: field_000003, copy: field_000004, documents: field_000005 } = record;
     temper_engine_domain_forge_vocabulary::writes::Written {
         order: field_000000,
         operation: written_operation_to_domain(field_000001),
@@ -12921,6 +13023,13 @@ pub fn written_to_domain(record: crate::v25::Written) -> temper_engine_domain_fo
         copy: match field_000004 {
             Some(item) => {
                 let converted = Box::new(copy_write_to_domain(item));
+                Some(converted)
+            }
+            None => None,
+        },
+        documents: match field_000005 {
+            Some(item) => {
+                let converted = Box::new(documents_change_to_domain(item));
                 Some(converted)
             }
             None => None,
@@ -12945,7 +13054,7 @@ pub fn writes_to_record(value: &temper_engine_domain_forge_vocabulary::writes::W
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::WRITES_ENTRIES.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
-                let converted = written_to_record(item);
+                let converted = written_to_record(item)?;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated

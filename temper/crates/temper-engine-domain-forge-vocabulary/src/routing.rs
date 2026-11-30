@@ -118,7 +118,7 @@ pub fn append(out: &mut List<u8>, bytes: &[u8]) {
 
 pub fn topic_name(topic: &forge::Topic, limits: &forge::Limits) -> Option<forge::Name> {
     let (repository, what) = match topic {
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => return None,
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => return None,
         forge::Topic::Landings { repository, branch } => {
             let mut parts = List::with_capacity(limits.name_bytes);
             let mut start = 0;

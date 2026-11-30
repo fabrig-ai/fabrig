@@ -103,14 +103,14 @@ impl Default for ForgeWorkspace {
 
 /// The edits and bounded unified diff of a documents push
 /// (temper/docs/design/domain/documents/contracts.md, 1).
-#[derive(PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Default, PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsChange {
     pub files: Box<[EditedDocument]>,
     pub patch: Box<[u8]>,
     pub cut: u64,
 }
 
-#[derive(PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct EditedDocument {
     pub name: Box<[u8]>,
     pub edit: DocumentEdit,

@@ -9190,6 +9190,7 @@ fn settle_effects(
         emit(out, Request::Up(jig::Up::Effects(jig::effects::Up::Closed { task })));
         return;
     }
+    crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
     if ending == ReleaseEnding::Cancelled || d.landing.rows.contains_key(&task) {
@@ -9304,6 +9305,7 @@ fn release(
     row.failed = false;
     d.releases.insert(task, row.clone()).expect("release capacity checked");
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Release(row) });
+    crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
     if advanced {
@@ -10612,7 +10614,8 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => None,
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => None,
     };
     if let Some(problem) = admission::subscription_problem(d, &env.limits, &subscription) {
         match problem.failure {
@@ -10631,7 +10634,8 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => false,
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => false,
     };
     let tasks = subscription.goal_tasks.clone();
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Subscription(subscription) });
@@ -10664,7 +10668,11 @@ fn unsubscribe(d: &mut Domain, env: &Env<Limits>, task: u64, topic: Topic, out: 
                 }
             }
             Topic::Landings { .. } => crate::tiers::watch(d, env, out),
-            Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {}
+            Topic::Pull { .. }
+            | Topic::Participation { .. }
+            | Topic::Findings { .. }
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
 }
@@ -10720,7 +10728,8 @@ fn ci_hint(d: &mut Domain, env: &Env<Limits>, hint: &skein_forge::api::Hint, out
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     if subscribed {
@@ -11092,7 +11101,8 @@ fn landing_read(
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => {
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => {
             unreachable!("landing comparison belongs to a landing")
         }
     }
@@ -11279,7 +11289,7 @@ pub(crate) fn classify(d: &Domain, subscription: &Subscriber, news: &News) -> Cl
             }
         }
         News::Copy { class, .. } => *class,
-        News::Ci { .. } | News::Changed { .. } | News::Red(_) => Class::Wakes,
+        News::Ci { .. } | News::Changed { .. } | News::Red(_) | News::Documents { .. } => Class::Wakes,
     }
 }
 
@@ -11758,7 +11768,8 @@ pub(super) fn restored(
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     d.rebuild_settings();
@@ -11844,7 +11855,8 @@ fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     let mut changes = List::with_capacity(env.limits.changes);
@@ -12017,7 +12029,7 @@ pub(crate) fn erase_removed_repositories(
         }
         for ((_, topic), _) in &d.subscriptions {
             let provider = match topic {
-                Topic::Findings { .. } | Topic::Copy { .. } => continue,
+                Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => continue,
                 Topic::Landings { repository, .. }
                 | Topic::Ci { repository, .. }
                 | Topic::Pull { repository, .. }
@@ -12483,7 +12495,7 @@ impl Domain {
             RecordKind::Subscription => {
                 for (key, _) in &self.subscriptions {
                     let repository = match &key.1 {
-                        Topic::Findings { .. } | Topic::Copy { .. } => {
+                        Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => {
                             if need.task(key.0, None) {
                                 return Key::Subscription { task: key.0, topic: key.1.clone() };
                             }

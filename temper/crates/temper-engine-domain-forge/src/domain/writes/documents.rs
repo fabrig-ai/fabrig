@@ -1,7 +1,7 @@
 //! Admission and settlement of a work's full documents ref
 //! (temper/docs/design/domain/documents/README.md, 4).
-use super::{Domain, Limits, Name, Operation, Request, Sender, Stored, What, WriteState, Written, save};
-use crate::{Class, CopyLanding, CopyPushReason, CopySave, Documents, Key, commit_text};
+use super::{Domain, Limits, Name, Operation, PushFacts, Request, Sender, Stored, What, WriteState, Written, save};
+use crate::{Class, CopyLanding, CopyPushReason, CopySave, Documents, DocumentsChange, Key, News, Topic, commit_text};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{Decimal, List, Queue, Wall, bytes};
@@ -34,6 +34,7 @@ impl Domain {
     }
 
     /// An exact lease of the writable item, after the root has fenced the attempt.
+    #[expect(clippy::too_many_arguments, reason = "a documents write records the edits beside its lease")]
     pub fn admit_documents_push(
         &mut self,
         limits: &Limits,
@@ -41,6 +42,7 @@ impl Domain {
         expected: Option<Commit>,
         commit: Commit,
         sender: Sender,
+        change: DocumentsChange,
         out: &mut Queue<Request>,
     ) -> Result<(), Box<[u8]>> {
         let Sender::Attempt { task, .. } = sender else { return Err(NO_PUSH.into()) };
@@ -66,7 +68,7 @@ impl Domain {
             return Err(b"the commit is already the documents' head".as_slice().into());
         }
         let operation = Operation::Push { before: expected, after: commit };
-        match self.admit_with_head(name, operation, sender, head, None, out) {
+        match self.admit_with_head(name, operation, sender, head, PushFacts::Documents(Box::new(change)), out) {
             Ok(_) => Ok(()),
             Err(_) => Err(super::room_account(self, limits, name)),
         }
@@ -157,9 +159,13 @@ impl Domain {
             return Err(b"there is no room for the work's documents record");
         }
         let row = self.writes.get_mut(name).expect("told write record");
+        let mut change = None;
         for entry in &mut row.entries {
             if entry.order == order {
                 entry.state = state;
+                if !state.unsettled() {
+                    change = entry.documents.take();
+                }
                 break;
             }
         }
@@ -167,6 +173,9 @@ impl Domain {
             row.head = Some(commit);
         }
         save(row, out);
+        if let (Some(before), Some(after), Some(change)) = (before, head, change) {
+            corrected(self, task, before, after, change, out);
+        }
         if state == WriteState::Sent {
             super::readback::finished(self, name, order, false);
         }
@@ -208,6 +217,20 @@ impl Domain {
     }
 }
 
+/// Publish only a new confirmed head. The first save cannot have readers yet.
+fn corrected(
+    d: &Domain,
+    goal: u64,
+    before: Commit,
+    after: Commit,
+    change: Box<DocumentsChange>,
+    out: &mut Queue<Request>,
+) {
+    if before != after {
+        super::super::publish(d, Topic::Documents { goal }, News::Documents { before, after, change }, out);
+    }
+}
+
 pub(super) fn settle_readback(
     d: &mut Domain,
     name: &Name,
@@ -232,10 +255,12 @@ pub(super) fn settle_readback(
         None
     };
     let row = d.writes.get_mut(name).expect("documents readback found its record");
+    let mut change = None;
     for entry in &mut row.entries {
         if entry.order == order {
             // Keep the end for the attempt's repeated ask, as for a told end.
             entry.state = state;
+            change = entry.documents.take();
             break;
         }
     }
@@ -243,6 +268,9 @@ pub(super) fn settle_readback(
         row.head = Some(head);
     }
     save(row, out);
+    if let (Some(before), Some(after), Some(change)) = (before, head, change) {
+        corrected(d, task, before, after, change, out);
+    }
     true
 }
 

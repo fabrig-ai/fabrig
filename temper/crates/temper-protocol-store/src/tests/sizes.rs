@@ -4,7 +4,7 @@ use skein_codec::Record;
 use temper_engine_domain_forge_vocabulary as forge;
 
 // Writes dominates Row at the fixture limits; the row adds its version and variant tag.
-const APPLICATION_ROW_BYTES: u32 = 7_991_579;
+const APPLICATION_ROW_BYTES: u32 = 8_789_851;
 
 #[test]
 fn the_application_sizes_are_the_largest_key_and_row() {

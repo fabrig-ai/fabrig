@@ -360,7 +360,7 @@ fn topic_is(topic: &forge::Topic, repository: Repository) -> bool {
         | forge::Topic::Ci { repository: r, .. }
         | forge::Topic::Pull { repository: r, .. }
         | forge::Topic::Participation { repository: r, .. } => *r == repository,
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => false,
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => false,
     }
 }
 

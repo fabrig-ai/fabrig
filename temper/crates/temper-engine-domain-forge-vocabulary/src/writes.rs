@@ -21,6 +21,7 @@ pub struct Written {
     pub sender: Sender,
     pub state: WriteState,
     pub copy: Option<Box<crate::CopyWrite>>,
+    pub documents: Option<Box<crate::DocumentsChange>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

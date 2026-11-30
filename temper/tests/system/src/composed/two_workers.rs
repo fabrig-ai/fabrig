@@ -53,7 +53,7 @@ fn config(seed: u64) -> engine::Config {
     config
 }
 
-fn worker(number: u32, name: &[u8]) -> jig_domain_core::settings::WorkerSetting {
+pub(super) fn worker(number: u32, name: &[u8]) -> jig_domain_core::settings::WorkerSetting {
     jig_domain_core::settings::WorkerSetting {
         number,
         name: name.into(),
@@ -63,7 +63,7 @@ fn worker(number: u32, name: &[u8]) -> jig_domain_core::settings::WorkerSetting 
     }
 }
 
-fn limits(limits: &mut engine::Limits) {
+pub(super) fn limits(limits: &mut engine::Limits) {
     limits.fleet.configured_workers = POSITIONS;
     limits.fleet.workers = POSITIONS;
     limits.fleet.slots = PLACES;

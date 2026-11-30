@@ -92,7 +92,7 @@ pub(crate) fn ask(
     expected: Option<Commit>,
     commit: Commit,
     mut copy: forge::CopyPush,
-    save_documents: bool,
+    change: Option<forge::DocumentsChange>,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
@@ -104,8 +104,12 @@ pub(crate) fn ask(
         answer_ask(decision, env, asking, unadmitted(b"its documents' save hasn't said how it ended"));
         return;
     }
-    if save_documents {
-        let answer = admit_documents(domain, env, decision, documents, asking, tag, branch, expected, commit, copy);
+    if let Some(change) = change {
+        let answer = if copy.offer.is_some() || copy.rewind {
+            unadmitted(b"a documents push cannot write a copy or an offer")
+        } else {
+            admit_documents(domain, env, decision, documents, asking, tag, branch, expected, commit, change)
+        };
         answer_ask(decision, env, asking, answer);
         return;
     }
@@ -156,7 +160,7 @@ fn admit_documents(
     reference: &[u8],
     expected: Option<Commit>,
     commit: Commit,
-    copy: forge::CopyPush,
+    change: forge::DocumentsChange,
 ) -> Answer {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
@@ -171,15 +175,13 @@ fn admit_documents(
     {
         return unadmitted(b"this documents reference is not assigned to the task's attempt");
     }
-    if copy.offer.is_some() || copy.rewind {
-        return unadmitted(b"a documents push cannot write a copy or an offer");
-    }
     let mut out = Queue::uncapped();
     let sender = forge::Sender::Attempt { task, attempt };
-    let answer = match domain.forge.admit_documents_push(&env.limits.forge, &name, expected, commit, sender, &mut out) {
-        Ok(()) => Answer::Admitted,
-        Err(words) => Answer::Unadmitted { words },
-    };
+    let answer =
+        match domain.forge.admit_documents_push(&env.limits.forge, &name, expected, commit, sender, change, &mut out) {
+            Ok(()) => Answer::Admitted,
+            Err(words) => Answer::Unadmitted { words },
+        };
     super::outputs(domain, env, decision, &mut out);
     answer
 }
@@ -424,6 +426,7 @@ mod tests {
                     row.entries.as_ref(),
                     &[forge::Written {
                         copy: None,
+                        documents: None,
                         order: 1,
                         sender: forge::Sender::Attempt { task, attempt: ATTEMPT },
                         state: forge::WriteState::Admitted,

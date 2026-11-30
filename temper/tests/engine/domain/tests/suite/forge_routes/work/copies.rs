@@ -1728,3 +1728,64 @@ fn releasing_a_copy_hold_wakes_it_and_a_stale_push_supersedes_its_offer() {
     );
     world.close();
 }
+
+#[test]
+fn an_offer_pins_the_documents_head_its_delivery_checked() {
+    use super::super::work_documents::{edit, save};
+    let mut world = world();
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, 181, chat_request()), b"chat");
+    let run = first_turn(&mut world, task);
+    let initial =
+        save(&mut world, &run, None, b"draft.md", b"Checked draft\n", edit(b"draft.md", wire::DocumentEdit::Added));
+    let item = &run.workspace.repositories[0];
+    let branch = item.push.as_ref().expect("copy ref");
+    let commit = world.run_push_edit(&run, branch, b"chat.txt", b"checked offer", 1);
+    let base = copy(&world, task).base;
+    let offer_ref = &item.copy.as_ref().unwrap().offer;
+    let expected = world.fake.branch(REPO_PATH, offer_ref).expect("offer ref");
+    assert_eq!(
+        ask_offer(&mut world, &run, commit, offer_facts(wire::FinishHook::Other, None, Some(HOOK))),
+        Some(wire::Answer::Admitted)
+    );
+
+    // The observation may come later than the next documents save.
+    let later = save(
+        &mut world,
+        &run,
+        Some(initial),
+        b"draft.md",
+        b"Later draft\n",
+        edit(b"draft.md", wire::DocumentEdit::Changed),
+    );
+    assert_ne!(initial, later);
+    assert_eq!(
+        world.external_at(
+            REPO_PATH,
+            1,
+            raw::Op::Git(raw::Git::Push { branch: offer_ref.clone(), commit, expected: Some(expected) })
+        ),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    let left = wire::Left {
+        landed: skein_lib::List::from_boxed(Box::new([wire::Landed {
+            tag: item.tag,
+            commit: translate::commit(commit),
+            checked: true,
+        }])),
+        replayed: skein_lib::List::uncapped(),
+    };
+    reply(&mut world, &run, temper_engine_service_vocabulary::translate::parts(Some(left), None, None));
+    for _ in 0..BOUND {
+        if copy(&world, task).offer.as_ref().is_some_and(|offer| offer.commit == translate::commit(commit)) {
+            break;
+        }
+        world.tick();
+    }
+    let offer = copy(&world, task).offer.as_ref().expect("settled offer");
+    assert_eq!(
+        (offer.commit, offer.base, offer.documents, offer.hook.as_deref(), offer.finish),
+        (translate::commit(commit), base, Some(translate::commit(initial)), Some(HOOK), forge_top::FinishHook::Other)
+    );
+    world.close();
+}

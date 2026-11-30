@@ -1014,6 +1014,10 @@ pub enum Topic {
     Copy {
         holder: u64,
     },
+    /// Corrections to a goal’s documents, with no forge resource to watch.
+    Documents {
+        goal: u64,
+    },
 }
 /// A subscriber's classification of observed news.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -1044,6 +1048,11 @@ pub enum News {
         number: u64,
     },
     Red(crate::RedNews),
+    Documents {
+        before: skein_forge::api::Commit,
+        after: skein_forge::api::Commit,
+        change: Box<crate::DocumentsChange>,
+    },
     Copy {
         words: Box<[u8]>,
         class: Class,

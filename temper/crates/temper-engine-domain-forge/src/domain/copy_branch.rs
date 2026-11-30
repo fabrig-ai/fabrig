@@ -507,7 +507,16 @@ pub(super) fn admission(
             Some(CopyDue::Repair { change, head }) => Some(CopyRepair { change, head }),
             Some(CopyDue::Replay { .. }) | None => None,
         };
-        Ok(Some(Box::new(CopyWrite::Offer { base: checked_base(d, row, sender), facts, repairs, exit: push.exit })))
+        Ok(Some(Box::new(CopyWrite::Offer {
+            base: checked_base(d, row, sender),
+            documents: match d.documents(holder) {
+                Some(row) => row.head,
+                None => None,
+            },
+            facts,
+            repairs,
+            exit: push.exit,
+        })))
     } else if push.offer.is_some() {
         Err(b"a checked delivery's offer facts belong to the offer ref")
     } else if push.rewind {
@@ -580,7 +589,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
     }
     for (commit, fact) in facts {
         match fact {
-            CopyWrite::Offer { base, facts, repairs, exit } => {
+            CopyWrite::Offer { base, documents, facts, repairs, exit } => {
                 // Only the latest offer is retained; replacing it supersedes its number.
                 if let Some(offer) = &row.offer
                     && offer.commit == commit
@@ -593,7 +602,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
                     None => (None, 0, Box::default(), None, Box::default(), None),
                 };
                 row.offer = Some(CopyOffer {
-                    documents: None,
+                    documents,
                     number: row.next_offer,
                     commit,
                     base,

@@ -71,6 +71,7 @@ fn pushed_change(seed: u64, pull_base: &[u8]) -> (World, u64, u64) {
             next: 2,
             entries: Box::new([top::Written {
                 copy: None,
+                documents: None,
                 order: 1,
                 operation: top::writes::Operation::Push {
                     before: Some(translate::commit(world.branch(b"main"))),

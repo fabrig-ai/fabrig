@@ -12,6 +12,8 @@ const CHANNEL: Token = Token::new(7);
 const REPO: &[u8] = b"org/repo";
 const CONTRACTS: &[u8] = b"contracts.md";
 const CONTENT: &[u8] = b"One decision per change.\n";
+const PATCH: &[u8] =
+    b"--- a/contracts.md\n+++ b/contracts.md\n@@ -1 +1 @@\n-One decision per change.\n+One review per change.\n";
 
 pub(super) fn goal_line(name: &str) -> String {
     format!(
@@ -79,6 +81,62 @@ fn ask_documents(
     )
 }
 
+/// Record the fake worker's full-ref push and wait for the kept outcome.
+pub(super) fn save(
+    world: &mut World,
+    run: &engine::Assignment,
+    parent: Option<u64>,
+    path: &[u8],
+    content: &[u8],
+    change: wire::DocumentsChange,
+) -> u64 {
+    let version = if let Some(parent) = parent {
+        world.worker_commit(parent, path, content)
+    } else {
+        fake::root_commit(
+            &mut world.fake,
+            &world.fake_env.limits,
+            Box::new([raw::File { path: path.into(), content: content.into() }]),
+        )
+        .expect("the root documents commit")
+    };
+    let commit = translate::commit(version);
+    let item = run.workspace.documents.as_ref().expect("writer's documents");
+    assert_eq!(
+        world.ask_admission(
+            (CHANNEL, run.task, run.attempt),
+            wire::Admit {
+                tag: item.tag,
+                branch: item.reference.clone(),
+                expected: parent.map(translate::commit),
+                commit,
+                offer: None,
+                rewind: false,
+                documents: Some(change),
+            }
+        ),
+        Some(wire::Answer::Admitted)
+    );
+    assert_eq!(
+        world.external_at(
+            REPO,
+            1,
+            raw::Op::Git(raw::Git::PushRef { reference: item.reference.clone(), commit: version, expected: parent })
+        ),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    assert_eq!(tell(world, run, wire::DocumentsLanding::Landed(wire::Commit { commit })), Some(wire::Answer::Kept));
+    version
+}
+
+pub(super) fn edit(path: &[u8], edit: wire::DocumentEdit) -> wire::DocumentsChange {
+    wire::DocumentsChange {
+        files: skein_lib::List::from_boxed(Box::new([wire::EditedDocument { name: path.into(), edit }])),
+        patch: Box::new([]),
+        cut: 0,
+    }
+}
+
 fn tell(world: &mut World, run: &engine::Assignment, landing: wire::DocumentsLanding) -> Option<wire::Answer> {
     world.ask_worker((CHANNEL, run.task, run.attempt), &wire::Ask::Documents(wire::DocumentsEnd { landing }))
 }
@@ -135,12 +193,17 @@ fn invite_next(world: &mut World, previous: &engine::Assignment) -> engine::Assi
 }
 
 fn producer(world: &mut World, run: &engine::Assignment) -> engine::Assignment {
+    producer_for(world, run, 96, "Build the contract")
+}
+
+fn producer_for(world: &mut World, run: &engine::Assignment, call: u64, words: &str) -> engine::Assignment {
     let before = world.assigned.len();
-    let answer = goal_landing::mine(world, run, 96, br#"{"words":"Build the contract","landing":"goal"}"#);
+    let input = format!(r#"{{"words":"{words}","landing":"goal"}}"#);
+    let answer = goal_landing::mine(world, run, call, input.as_bytes());
     let Some(engine::CallAnswer::Delegated(changes)) = answer else { panic!("expected a change: {answer:?}") };
     let change = changes[0].task;
     for _ in 0..1000 {
-        if let Some(producer) = world.assigned.get(before) {
+        if let Some(producer) = world.assigned[before..].iter().find(|producer| producer.workstream == change) {
             return producer.clone();
         }
         world.tick();
@@ -156,6 +219,108 @@ fn producer(world: &mut World, run: &engine::Assignment) -> engine::Assignment {
         row.as_ref().map(|row| &row.change.state),
         row.as_ref().and_then(|row| row.delegate)
     );
+}
+
+fn topic_for(world: &World, task: u64, goal: u64) -> Option<u64> {
+    let key = Key::Forge(forge_top::Key::Subscription { task, topic: forge_top::Topic::Documents { goal } });
+    let Some(Record::Forge { row }) = world.store.rows.get(&key) else { return None };
+    let forge_top::Stored::Subscription(row) = row.as_ref() else { panic!("documents subscription") };
+    Some(row.number)
+}
+
+fn correction_words(world: &World, task: u64, subscription: u64) -> Vec<&[u8]> {
+    live_task(world, task)
+        .inbox
+        .iter()
+        .filter_map(|word| match word.kind {
+            tasks::MessageKind::News { subscription: number, class: tasks::NewsClass::Wakes }
+                if number == subscription =>
+            {
+                Some(word.words.as_ref())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Two corrections of the goal's documents reach a change's agent. A read between them hears each with its own
+/// commits and diff; unread, jig's inbox merges them and the newer alone stays (documents/README.md, 5).
+fn two_corrections(read_between: bool) {
+    let (mut world, designer, _) = goal_branch::running_stock_goal();
+    let first = save(&mut world, &designer, None, CONTRACTS, CONTENT, edit(CONTRACTS, wire::DocumentEdit::Added));
+    let producer = producer(&mut world, &designer);
+    let ended = producer_for(&mut world, &designer, 97, "Build then withdraw");
+    world.until(Until::Ready);
+    assert!(topic_for(&world, ended.task, designer.task).is_some());
+    cancel_task_with_key(&mut world, ended.task, 98);
+    let ended_inbox = goal_landing::ended(&world, ended.task).expect("the ended task").inbox.clone();
+    assert_eq!(topic_for(&world, ended.task, designer.task), None);
+    let reader = producer.workspace.documents.as_ref().expect("producer's documents");
+    assert_eq!(reader.start, Some(translate::commit(first)));
+    let subscription = topic_for(&world, producer.task, designer.task).expect("first assignment subscribes");
+    assert_eq!(topic_for(&world, designer.task, designer.task), None);
+
+    let mut change = edit(CONTRACTS, wire::DocumentEdit::Changed);
+    change.patch = PATCH.into();
+    change.cut = 231;
+    let second = save(&mut world, &designer, Some(first), CONTRACTS, b"One review per change.\n", change);
+    let mut heard: Vec<Vec<u8>> = Vec::new();
+    if read_between {
+        world.until(Until::Ready);
+        heard.extend(correction_words(&world, producer.task, subscription).into_iter().map(<[u8]>::to_vec));
+        world.scripted_read_inbox(&producer);
+        assert_eq!(
+            correction_words(&world, producer.task, subscription),
+            Vec::<&[u8]>::new(),
+            "read news leaves the inbox"
+        );
+    }
+    let third = save(
+        &mut world,
+        &designer,
+        Some(second),
+        b"notes.md",
+        b"A note\n",
+        edit(b"notes.md", wire::DocumentEdit::Added),
+    );
+    let short =
+        |n| String::from_utf8(forge_top::commit_text(&translate::commit(n))[..12].to_vec()).expect("hex digits");
+    let line = |after, before, files| {
+        format!(
+            "The goal's documents moved to {} from {}: {files}. Your documents directory holds the commit its run started at; the change follows.\n\n",
+            short(after),
+            short(before),
+        )
+    };
+    let changed = line(second, first, "contracts.md changed")
+        + std::str::from_utf8(PATCH).expect("patch text")
+        + "[231 bytes cut]";
+    let added = line(third, second, "notes.md added");
+    assert_eq!(
+        tell(&mut world, &designer, wire::DocumentsLanding::Landed(wire::Commit { commit: translate::commit(third) })),
+        Some(wire::Answer::Kept)
+    );
+    world.until(Until::Ready);
+    heard.extend(correction_words(&world, producer.task, subscription).into_iter().map(<[u8]>::to_vec));
+    if read_between {
+        assert_eq!(heard, [changed.as_bytes(), added.as_bytes()]);
+    } else {
+        assert_eq!(heard, [added.as_bytes()]);
+    }
+    assert_eq!(goal_landing::ended(&world, ended.task).expect("the ended task").inbox, ended_inbox);
+    assert!(live_task(&world, designer.task).inbox.iter().all(|word| word.words.as_ref() != changed.as_bytes()));
+    assert_eq!(reader.start, Some(translate::commit(first)), "the assignment pins its own version");
+    world.close();
+}
+
+#[test]
+fn corrections_read_between_are_each_heard_and_wake_a_changes_agent_without_changing_its_snapshot() {
+    two_corrections(true);
+}
+
+#[test]
+fn corrections_read_after_both_merge_into_the_newer_alone() {
+    two_corrections(false);
 }
 
 fn assert_failed_save(world: &World, task: u64, commit: [u8; 32]) {
