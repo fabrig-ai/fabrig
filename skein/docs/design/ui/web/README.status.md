@@ -2,7 +2,6 @@
 
 2026-11-30. Where skein's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 4.1, 4.2 and 11, the hidden tab: it keeps no stream over HTTP/2 or later, reports no stream let go and neither hidden nor shown, and the example's turn builds while the tab is hidden [in flight: change 25966].
 
 `elements.md` and `patches.md`, section 1 have no known gap in a field's options: listbox and
 option mapping, retained active selection, arrows, Enter without a
