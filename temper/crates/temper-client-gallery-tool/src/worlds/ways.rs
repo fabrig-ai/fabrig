@@ -150,7 +150,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
             }
         },
         may_change: name != Some("ask-ways-member"),
-        files: skein_lib::List::with_capacity(0),
+        files: files(name),
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },
@@ -166,6 +166,34 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
     ] {
         step(root, Event::Client { event: jig_client::Event::Up { up } }, out);
     }
+}
+
+fn files(name: Option<&str>) -> List<w::RepositoryFile> {
+    if name != Some("how-files") {
+        return List::with_capacity(0);
+    }
+    let taken = w::FileRevision { number: 1, commit: bytes::copy_of(b"b61485dad64bf669b61485dad64bf669b61485da") };
+    List::from_boxed(Box::new([
+        w::RepositoryFile {
+            forge: 1,
+            repository: 1,
+            name: bytes::copy_of(b"cowsql/vsr"),
+            stored: w::FileState::Held(taken.clone()),
+            taken: Some(taken),
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 2,
+            name: bytes::copy_of(b"cowsql/vsr-rs"),
+            stored: w::FileState::Held(w::FileRevision {
+                number: 2,
+                commit: bytes::copy_of(b"9c04d7e1a2b39c04d7e1a2b39c04d7e1a2b39c04"),
+            }),
+            taken: None,
+            refused: None,
+        },
+    ]))
 }
 
 fn project_words(name: Option<&str>) -> Option<w::ProjectWords> {
