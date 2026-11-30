@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0x96, 0xe5, 0x02, 0x51, 0x4c, 0x28, 0x68, 0x7d, 0xe5, 0xc7, 0xb4, 0x9c, 0x2d, 0x03, 0x9c, 0x4e, 0x60, 0xa5, 0x13,
-    0xf8, 0x14, 0xbc, 0x97, 0x3f, 0xbd, 0xbb, 0xa2, 0x40, 0x60, 0x1a, 0x20, 0x45,
+    0x6c, 0xed, 0x25, 0xbd, 0x96, 0xed, 0x6f, 0x41, 0xa0, 0x1f, 0x4f, 0x1f, 0x05, 0x65, 0x12, 0x71, 0xbf, 0x96, 0x2c,
+    0xd8, 0xfe, 0xcf, 0x68, 0xc4, 0x5a, 0x49, 0xf0, 0xcf, 0xf7, 0x13, 0x6b, 0x68,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -799,6 +799,9 @@ pub mod paths {
     pub const SEEN_CONVERSATION_TASK: Path = Path::new("SeenConversation.task");
     pub const SEEN_CONVERSATION_THROUGH: Path = Path::new("SeenConversation.through");
     pub const SEEN_CONVERSATION_TAIL: Path = Path::new("SeenConversation (tail)");
+    pub const SEEN_WORDS_TASK: Path = Path::new("SeenWords.task");
+    pub const SEEN_WORDS_THROUGH: Path = Path::new("SeenWords.through");
+    pub const SEEN_WORDS_TAIL: Path = Path::new("SeenWords (tail)");
     pub const SEEN_TAG: Path = Path::new("Seen (tag)");
     pub const NOTE_SCOPE_TASK_TASK: Path = Path::new("NoteScopeTask.task");
     pub const NOTE_SCOPE_TASK_TAIL: Path = Path::new("NoteScopeTask (tail)");
@@ -4684,11 +4687,66 @@ impl Record for SeenConversation {
     }
 }
 
+// Type: SeenWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeenWords {
+    pub task: u64,
+    pub through: u64,
+}
+
+// Record: SeenWords.
+impl SeenWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for SeenWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::SEEN_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SeenWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SeenWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::SEEN_WORDS_TASK)?;
+        field::write(field::U64, &self.through, limits, out, paths::SEEN_WORDS_THROUGH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::SEEN_WORDS_TASK)?,
+            through: field::read(field::U64, limits, reader, paths::SEEN_WORDS_THROUGH)?,
+        })
+    }
+}
+
 // Type: Seen.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Seen {
     Results(SeenResults),
     Conversation(SeenConversation),
+    Words(SeenWords),
 }
 
 // Record: Seen.
@@ -4696,7 +4754,8 @@ impl Seen {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("SeenResults"),
         skein_codec::bounds::Node::Named("SeenConversation"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+        skein_codec::bounds::Node::Named("SeenWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -4728,6 +4787,7 @@ impl Record for Seen {
         match self {
             Self::Results(value) => { field::put(out, &[0], paths::SEEN_TAG)?; value.write(limits, out) },
             Self::Conversation(value) => { field::put(out, &[1], paths::SEEN_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[2], paths::SEEN_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -4736,7 +4796,8 @@ impl Record for Seen {
         match tag {
             0 => Ok(Self::Results(SeenResults::read(limits, reader)?)),
             1 => Ok(Self::Conversation(SeenConversation::read(limits, reader)?)),
-            2..=u8::MAX => Err(Problem { path: paths::SEEN_TAG, reason: skein_codec::Reason::Tag }),
+            2 => Ok(Self::Words(SeenWords::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::SEEN_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -23347,6 +23408,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Seen", nodes: Seen::SHAPE },
     skein_codec::bounds::Declaration { name: "SeenConversation", nodes: SeenConversation::SHAPE },
     skein_codec::bounds::Declaration { name: "SeenResults", nodes: SeenResults::SHAPE },
+    skein_codec::bounds::Declaration { name: "SeenWords", nodes: SeenWords::SHAPE },
     skein_codec::bounds::Declaration { name: "Segment", nodes: Segment::SHAPE },
     skein_codec::bounds::Declaration { name: "ServiceParty", nodes: ServiceParty::SHAPE },
     skein_codec::bounds::Declaration { name: "Setting", nodes: Setting::SHAPE },

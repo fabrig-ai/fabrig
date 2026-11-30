@@ -410,6 +410,7 @@ impl World {
                     at: self.env.wall,
                     hits: 1,
                     eligible: false,
+                    passed: None,
                 },
             },
             &mut self.out,
@@ -538,6 +539,7 @@ impl World {
                             at: self.env.wall,
                             hits: 1,
                             eligible: false,
+                            passed: None,
                         },
                     },
                     &mut self.out,
@@ -643,6 +645,7 @@ impl World {
             | Event::RecurringBatch { .. }
             | Event::Procedure { .. }
             | Event::WakeProcedure { .. }
+            | Event::TakeWords { .. }
             | Event::TakePerson { .. }
             | Event::HandBackPerson { .. }
             | Event::AnswerPerson { .. }
@@ -775,6 +778,7 @@ impl World {
             | Event::RecurringBatch { .. }
             | Event::Procedure { .. }
             | Event::WakeProcedure { .. }
+            | Event::TakeWords { .. }
             | Event::TakePerson { .. }
             | Event::HandBackPerson { .. }
             | Event::AnswerPerson { .. }
@@ -914,6 +918,7 @@ impl World {
                             at: self.env.wall,
                             hits: 1,
                             eligible: false,
+                            passed: None,
                         },
                     },
                     &mut self.out,

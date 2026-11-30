@@ -1124,6 +1124,7 @@ pub(crate) fn nothing_awaited_notice(
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)
         .expect("nothing-awaited notice shares the met slot");

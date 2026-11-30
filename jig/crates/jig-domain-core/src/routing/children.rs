@@ -1073,6 +1073,7 @@ mod tests {
             at: Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         };
         let mut child = Queue::uncapped();
         child.push(tasks::Request::Activate { context: core.tasks.run_context(1).expect("due proposer") });

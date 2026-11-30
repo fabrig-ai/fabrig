@@ -8,6 +8,7 @@ use skein_lib::{List, Wall};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum InboxObject {
     Question { message: u64 },
+    Words { message: u64 },
     Proposal { proposer: Proposer, number: u64 },
     Escalation { revision: u64 },
     PersonTask,
@@ -22,6 +23,7 @@ pub enum InboxCursor {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Card {
     Question(Box<super::Question>),
+    Words(Box<super::Words>),
     Proposal(Box<super::Proposal>),
     Escalation(Box<super::Escalation>),
     PersonTask(Box<super::PersonTask>),
@@ -105,6 +107,7 @@ impl InboxEntry {
     pub const fn group(&self) -> InboxGroup {
         match self.object {
             InboxObject::Question { .. } => InboxGroup::Questions,
+            InboxObject::Words { .. } => InboxGroup::Words,
             InboxObject::Proposal { .. } => InboxGroup::Proposals,
             InboxObject::Escalation { .. } => InboxGroup::Escalations,
             InboxObject::PersonTask => InboxGroup::PersonTasks,
@@ -117,6 +120,7 @@ impl InboxEntry {
         let task = self.task_number();
         match self.object {
             InboxObject::Question { message } => ObjectKey::Question { task, message },
+            InboxObject::Words { message } => ObjectKey::Words { task, message },
             InboxObject::Proposal { proposer, number } => ObjectKey::Proposal(ProposalKey { proposer, number }),
             InboxObject::Escalation { .. } => ObjectKey::Escalation(task),
             InboxObject::PersonTask => ObjectKey::PersonTask(task),
@@ -174,6 +178,7 @@ impl InboxRow {
             Self::Owner(value) => match value.object {
                 InboxObject::Reply { message } => Some(message),
                 InboxObject::Question { .. }
+                | InboxObject::Words { .. }
                 | InboxObject::Proposal { .. }
                 | InboxObject::Escalation { .. }
                 | InboxObject::PersonTask
@@ -187,6 +192,7 @@ impl InboxRow {
             Self::Owner(value) => match value.object {
                 InboxObject::Result { position } => Some(position),
                 InboxObject::Question { .. }
+                | InboxObject::Words { .. }
                 | InboxObject::Proposal { .. }
                 | InboxObject::Escalation { .. }
                 | InboxObject::PersonTask

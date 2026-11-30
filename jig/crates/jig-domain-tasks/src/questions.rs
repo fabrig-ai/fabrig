@@ -32,6 +32,7 @@ pub struct QuestionTicket {
     pub holder: Option<EscalationHolder>,
     pub by: Option<QuestionAnswerer>,
     pub line: u64,
+    pub passed: Option<crate::Passed>,
 }
 
 impl QuestionCredit {
@@ -50,7 +51,7 @@ impl QuestionCredit {
             Some(offer) => Some(offer.holder),
             None => None,
         };
-        QuestionTicket { asker, asked: recipient, first, holder, by: None, line: self.line }
+        QuestionTicket { asker, asked: recipient, first, holder, by: None, line: self.line, passed: self.passed }
     }
 }
 
@@ -157,15 +158,12 @@ impl Domain {
                 if let Some(ticket) = settled(row.number, position) {
                     return Some(ticket);
                 }
-                if position.answer.is_none() {
-                    for (number, _) in &self.names {
-                        let source = record(self, *number).expect("live question owner");
-                        if let Some(ticket) = credit(source, question)
-                            && ticket.asked == link
-                        {
-                            return Some(ticket);
-                        }
-                    }
+                if position.answer.is_none()
+                    && let Some(asker) = self.question_owners.get(&question)
+                    && let Some(ticket) = credit(record(self, *asker)?, question)
+                    && ticket.asked == link
+                {
+                    return Some(ticket);
                 }
                 return None;
             }
@@ -241,6 +239,7 @@ fn settled(asked: u64, line: &crate::QuestionLine) -> Option<QuestionTicket> {
         holder: resolution.holder,
         by: Some(resolution.by),
         line: line.line,
+        passed: None,
     })
 }
 
@@ -259,6 +258,7 @@ fn offered_word(asker: u64, question: u64, offer: &QuestionOffer) -> Option<Word
         at: offer.since,
         hits: 1,
         eligible: true,
+        passed: None,
     })
 }
 
@@ -336,8 +336,7 @@ pub(crate) fn person_question(
     if recipient.requester != Party::Person(person) || word.kind != MessageKind::Question {
         return refused(reply_to, Some(task), Refusal::Reference, out);
     }
-    let gathering = crate::gathering::executor(recipient.executor);
-    let mut plan = match crate::inbox::check_message(
+    let plan = match crate::inbox::check_message(
         domain,
         &crate::compound::Staged::new(0),
         env,
@@ -348,16 +347,6 @@ pub(crate) fn person_question(
         Ok(plan) => plan,
         Err(problem) => return crate::capacity::refused(domain, env, reply_to, *problem, out),
     };
-    // A gathering keeps the question's activity, not an unread word.
-    if gathering {
-        let mut kept = List::with_capacity(env.limits.inbox_messages);
-        for word in &plan.prepared.inbox {
-            if word.number != plan.prepared.word.number {
-                kept.push(word.clone()).expect("inbox subset fits");
-            }
-        }
-        plan.prepared.inbox = kept.into_boxed();
-    }
     let source = plan.asked_by;
     let (task, word) = crate::inbox::apply_message(domain, env, plan, out);
     if let Some(source) = source {
@@ -423,7 +412,7 @@ pub(crate) fn person_answer(
         Err(why) => return refused(reply_to, Some(recipient), why, out),
     };
     if recipient != task
-        && !crate::gathering::executor(record(domain, recipient).expect("question recipient live").executor)
+        && hears_answer_notice(domain, ticket, record(domain, recipient).expect("question recipient live"))
         && let Some((previous, word)) = append_notice(
             domain,
             env,
@@ -501,10 +490,14 @@ fn party_answer(
     }
     let ticket = credit(row, question).ok_or(Refusal::Reference)?;
     let mut word = word;
+    if let Some(passed) = ticket.passed {
+        word.from = Party::Task(passed.task);
+    }
     word.eligible = if ticket.asked == asker {
         ticket.first.party() == row.requester
     } else {
-        Party::Task(ticket.asked) == row.requester
+        let addressed = if let Some(passed) = ticket.passed { passed.task } else { ticket.asked };
+        Party::Task(addressed) == row.requester
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, asker, word, crate::inbox::Admission::RoomKept)
         .ok_or(Refusal::Read)?;
@@ -526,6 +519,19 @@ fn notice_word(question: u64, by: QuestionAnswerer, notice: &QuestionAnswerNotic
         at: notice.at,
         hits: 1,
         eligible: true,
+        passed: None,
+    }
+}
+
+fn hears_answer_notice(domain: &Domain, ticket: QuestionTicket, row: &crate::TaskRecord) -> bool {
+    if let Some(passed) = ticket.passed {
+        return !passed.requester;
+    }
+    // Questions without a stored pass use the executor's declaration.
+    match row.executor {
+        crate::Executor::Procedure { connector, code } => domain.procedure_reads(connector, code, true),
+        crate::Executor::Job { .. } => false,
+        crate::Executor::Agent { .. } | crate::Executor::Person(_) => true,
     }
 }
 
@@ -541,12 +547,14 @@ pub(crate) fn settle(
     crate::deferrals::leave(domain, &env.limits, heard.task, credit);
     holdings::conditions::answer_met(domain, heard.task, answer.question, out);
     let ticket = credit.ticket(heard.task);
-    let Some(row) = task_mut(domain, ticket.asked) else { return };
+    let Some(row) = record(domain, ticket.asked) else { return };
+    let hears_answer_notice = hears_answer_notice(domain, ticket, row);
+    let row = task_mut(domain, ticket.asked).expect("question recipient live");
     let notice = if answer.notice
         && ticket.first != answer.by
         && ticket.asked != heard.task
         && crate::moving::mutable(&row.record.phase)
-        && !crate::gathering::executor(row.record.executor)
+        && hears_answer_notice
     {
         Some(QuestionAnswerNotice { number: word.number, at: word.at, words: answer_notice_words(word.words.clone()) })
     } else {
@@ -674,7 +682,16 @@ fn append_notice(
     if !crate::moving::mutable(&row.phase) {
         return None;
     }
-    let word = Word { number: message, from: Party::Task(from), words, kind, at: env.wall, hits: 1, eligible: true };
+    let word = Word {
+        number: message,
+        from: Party::Task(from),
+        words,
+        kind,
+        at: env.wall,
+        hits: 1,
+        eligible: true,
+        passed: None,
+    };
     let admission = if word.kind == MessageKind::QuestionOwed {
         crate::inbox::Admission::Merged
     } else {
@@ -719,6 +736,7 @@ pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person:
         credit.offer = None;
         credit.answerer = Party::Person(person);
         credit.asked = Party::Person(person);
+        credit.passed = None;
     }
     for credit in credits {
         match credit.asked {

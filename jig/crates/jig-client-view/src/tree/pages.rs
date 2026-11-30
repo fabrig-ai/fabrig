@@ -83,6 +83,7 @@ pub(crate) fn object_key(object: jig_client::contract::ObjectKey) -> skein_ui::K
             jig_client::contract::Proposer::Party(party) => (29, party, key.number),
         },
         ObjectKey::Escalation(task) => (2, task, 0),
+        ObjectKey::Words { task, message } => (7, task, message),
         ObjectKey::Question { task, message } => (3, task, message),
         ObjectKey::PersonTask(task) => (4, task, 0),
         ObjectKey::Result(task) => (5, task, 0),

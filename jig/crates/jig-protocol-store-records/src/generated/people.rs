@@ -514,6 +514,10 @@ pub fn seen_to_record(value: &jig_domain_people::Seen) -> crate::people_v17::See
             task: *field_000000,
             through: *field_000001
         }),
+        jig_domain_people::Seen::Words { task: field_000000, through: field_000001 } => crate::people_v17::Seen::Words(crate::people_v17::SeenWords {
+            task: *field_000000,
+            through: *field_000001
+        }),
     }
 }
 
@@ -529,6 +533,13 @@ pub fn seen_to_domain(record: crate::people_v17::Seen) -> jig_domain_people::See
         crate::people_v17::Seen::Conversation(held) => {
             let crate::people_v17::SeenConversation { task: field_000000, through: field_000001 } = held;
             jig_domain_people::Seen::Conversation {
+                task: field_000000,
+                through: field_000001
+            }
+        },
+        crate::people_v17::Seen::Words(held) => {
+            let crate::people_v17::SeenWords { task: field_000000, through: field_000001 } = held;
+            jig_domain_people::Seen::Words {
                 task: field_000000,
                 through: field_000001
             }

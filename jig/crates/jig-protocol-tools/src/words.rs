@@ -6,6 +6,13 @@ use skein_lib::{Decimal, Writer};
 /// Render one message with its label, verdict code and any decision revision.
 #[must_use]
 pub fn words(word: &tasks::Word) -> Box<[u8]> {
+    if let Some(passed) = word.passed {
+        let sender = Decimal::of(source_number(word.from));
+        let addressed = Decimal::of(passed.task);
+        let label: &[u8] =
+            if word.kind == tasks::MessageKind::Question { b"Question from task " } else { b"Words from task " };
+        return joined(&[label, sender.as_bytes(), b" (passed from task ", addressed.as_bytes(), b"):\n", &word.words]);
+    }
     let (label, number) = match word.kind {
         tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, .. }) => {
             return verdict_words(word, code);

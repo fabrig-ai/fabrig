@@ -357,6 +357,8 @@ pub enum JigPhrase {
     Escalation,
     /// Question.
     Question,
+    /// Words held for the reader.
+    InboxWords,
     /// Person task.
     PersonTask,
     /// Result.
@@ -1369,6 +1371,7 @@ impl JigPhrase {
             Self::Proposal => 92,
             Self::Escalation => 93,
             Self::Question => 94,
+            Self::InboxWords => 8215,
             Self::PersonTask => 95,
             Self::Result => 96,
             Self::Note => 97,
@@ -2109,6 +2112,7 @@ impl JigPhrase {
             | Self::Proposal
             | Self::Escalation
             | Self::Question
+            | Self::InboxWords
             | Self::PersonTask
             | Self::Result
             | Self::Note
@@ -2498,7 +2502,7 @@ impl JigPhrase {
     }
 }
 /// Every jig phrase; loading checks this whole contract.
-pub const ALL: [JigPhrase; 673] = [
+pub const ALL: [JigPhrase; 674] = [
     JigPhrase::TooLinked,
     JigPhrase::SettingsChanged,
     JigPhrase::SettingProjectPolicy,
@@ -2766,6 +2770,7 @@ pub const ALL: [JigPhrase; 673] = [
     JigPhrase::Proposal,
     JigPhrase::Escalation,
     JigPhrase::Question,
+    JigPhrase::InboxWords,
     JigPhrase::PersonTask,
     JigPhrase::Result,
     JigPhrase::Note,

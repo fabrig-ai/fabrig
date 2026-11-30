@@ -51,6 +51,7 @@ fn write(world: &mut World, number: u64, words: &[u8]) {
                 at: world.env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     });

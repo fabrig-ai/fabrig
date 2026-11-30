@@ -40,7 +40,8 @@ impl Source {
                         if row.card_key() == ObjectKey::Task(line.chip.task) && row.project == Some(line.project) => {}
                     (InboxGroup::Replies, None | Some(_))
                     | (
-                        InboxGroup::Questions
+                        InboxGroup::Words
+                        | InboxGroup::Questions
                         | InboxGroup::Proposals
                         | InboxGroup::Escalations
                         | InboxGroup::PersonTasks
@@ -48,7 +49,8 @@ impl Source {
                         Some(_),
                     ) => return Err(Invalid::Identity),
                     (
-                        InboxGroup::Questions
+                        InboxGroup::Words
+                        | InboxGroup::Questions
                         | InboxGroup::Proposals
                         | InboxGroup::Escalations
                         | InboxGroup::PersonTasks
@@ -154,6 +156,7 @@ pub(crate) fn plain(mut read: Read) -> (Read, Option<Cursor>) {
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -204,6 +207,7 @@ impl<A: crate::Application> Engine<A> {
             Read::Task { task } => Some(ObjectKey::Task(*task)),
             Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
             Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
+            Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
             Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
             Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
             Read::Result { task } => Some(ObjectKey::Result(*task)),
@@ -403,7 +407,7 @@ impl<A: crate::Application> Engine<A> {
                 if row.project.is_some_and(|project| !self.truth.visible(party,project)) { return false; }
                 match query {
                     Read::Inbox { group, project, kind, goal, .. } => *group == InboxReadGroup::of(row.group()) && project.is_none_or(|p| Some(p) == row.project) && kind.is_none_or(|k| k == row.group()) && goal.is_none_or(|g| self.truth.inbox_selection.get(&party).is_some_and(|selections| selections.iter().any(|selection| selection.cursor == row.cursor && selection.goals.iter().any(|goal| *goal == g)))),
-                    Read::TaskText { .. } | Read::Tasks { .. } | Read::Waits { .. } | Read::Me | Read::Task { .. } | Read::Proposal { .. } | Read::Escalation { .. } | Read::Question { .. }
+                    Read::TaskText { .. } | Read::Tasks { .. } | Read::Waits { .. } | Read::Me | Read::Task { .. } | Read::Proposal { .. } | Read::Escalation { .. } | Read::Words { .. } | Read::Question { .. }
                     | Read::Turn { .. } | Read::PersonTask { .. } | Read::Result { .. } | Read::Ended { .. } | Read::History { .. } | Read::Activity { .. } | Read::ActivityBeside { .. } | Read::Spend { .. } | Read::Project { .. } | Read::Notes { .. } | Read::Settings | Read::Setting(_) | Read::Revision(_) | Read::Revisions(_) | Read::Deployment => false,
                 }
             }).collect()),
@@ -437,6 +441,7 @@ impl<A: crate::Application> Engine<A> {
             | Read::ActivityBeside { task, .. } => Some(ObjectKey::Task(*task)),
             Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
             Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
+            Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
             Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
             Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
             Read::Result { task } => Some(ObjectKey::Result(*task)),
@@ -487,6 +492,7 @@ fn empty(read: &Read) -> Rows {
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }

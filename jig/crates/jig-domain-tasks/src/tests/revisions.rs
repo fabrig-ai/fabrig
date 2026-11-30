@@ -504,6 +504,7 @@ fn write(test: &mut Harness, number: u64, message: u64) {
                 at: test.env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     });
@@ -626,6 +627,7 @@ fn activity_keeps_each_news_admission_before_the_unread_hints_merge() {
                 at: test.env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         });
     }
@@ -696,6 +698,7 @@ fn a_measured_procedure_is_due_with_its_hold_revision_after_restore() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "keeps the release, restart and late run answers in one ordered scenario")]
 fn words_release_a_stop_before_its_cancelled_run_answers() {
     let mut test = Harness::new();
     test.make(vec![task(1, &[])]);
@@ -724,6 +727,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         at: Wall::EPOCH,
         hits: 1,
         eligible: false,
+        passed: None,
     };
     let out = compound::compound(
         &mut test,
@@ -973,6 +977,7 @@ fn pending_task_proposal_room_keeps_original_action_and_excludes_wrong_project()
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     });

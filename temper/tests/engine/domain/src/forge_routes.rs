@@ -3696,7 +3696,7 @@ impl World {
             panic!("live producer")
         };
         let tasks::Party::Task(target) = row.requester else { panic!("producer's change") };
-        let engine::CallAnswer::Sent { message, deferred: false } = self.scripted_call(
+        let engine::CallAnswer::Sent { message, deferred: false, .. } = self.scripted_call(
             producer,
             number,
             engine::Tool::Message { target, form: engine::MessageForm::Question, words: words.into() },
@@ -3775,6 +3775,7 @@ impl World {
                 asked: tasks::Party::Task(change),
                 line: sender.activity,
                 offer: None,
+                passed: None,
             });
             sender.questions = credits.into_boxed_slice();
         }
@@ -3787,6 +3788,7 @@ impl World {
             at: self.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         });
         target.inbox = inbox.into_boxed_slice();
         target.last_message = question;

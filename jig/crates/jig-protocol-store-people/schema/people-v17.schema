@@ -56,7 +56,8 @@ record PolicyChangeTemplates { overrides: list 16 TemplateOverride }
 enum PolicyChange { project_spend: PolicyChangeProjectSpend, role: PolicyChangeRole, requirements: PolicyChangeRequirements, projections: PolicyChangeProjections, permissions: PolicyChangePermissions, templates: PolicyChangeTemplates, role_spend: PolicyChangeRoleSpend }
 record SeenResults { through: u64 }
 record SeenConversation { task: u64 through: u64 }
-enum Seen { results: SeenResults, conversation: SeenConversation }
+record SeenWords { task: u64 through: u64 }
+enum Seen { results: SeenResults, conversation: SeenConversation, words: SeenWords }
 record NoteScopeTask { task: u64 }
 record NoteScopeResources { connector: u16 pattern: Pattern }
 record NoteScopeParty { party: u64 }

@@ -66,7 +66,7 @@ pub fn me(party: u64, long_words: u32) -> c::Me {
             name: document_text(b"Pat", long_words),
         },
         projects,
-        needs: c::Needs { questions: 1, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: c::Needs { questions: 1, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 1,
         updates: c::Count { value: 0, limited: false },
         results_seen: 0,
@@ -739,7 +739,7 @@ pub fn waiting_goal(mut task: c::Task) -> c::Task {
 }
 pub fn inbox_counts(needs: u32, updates: u32) -> client::Latest {
     client::Latest::Jig(c::Delivery::Inbox(Box::new({
-        let counts = c::Needs { questions: needs, proposals: 0, escalations: 0, person_tasks: 0 };
+        let counts = c::Needs { questions: needs, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
         super::client_documents::inbox(
             List::with_capacity(EMPTY),
             counts

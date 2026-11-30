@@ -75,6 +75,8 @@ mod oracle;
 mod orders;
 mod parking;
 mod parties;
+mod passed_messages;
+mod passed_words;
 mod peers;
 mod per_wake;
 mod person_reads;
@@ -132,6 +134,8 @@ mod fuzzy {
     mod decision_reads;
     mod deletion;
     mod faults;
+    mod passed_messages;
+    mod passed_words;
     mod project_charters;
     mod reads;
     mod resource_reports;
@@ -141,6 +145,7 @@ mod fuzzy {
     mod settings;
     mod stories;
     mod watches;
+    mod words;
     mod workload;
 }
 

@@ -281,6 +281,10 @@ fn me_text(me: &Me, book: &Phrasebook, limits: &Limits, out: &mut Text) {
     out.number(u64::from(me.needs.escalations));
     out.put(b" \xc2\xb7 person tasks ");
     out.number(u64::from(me.needs.person_tasks));
+    if me.needs.words > 0 {
+        out.put(b" \xc2\xb7 words ");
+        out.number(u64::from(me.needs.words));
+    }
     out.put(b"\nupdates: ");
     out.number(u64::from(me.updates.value));
     if me.updates.limited {

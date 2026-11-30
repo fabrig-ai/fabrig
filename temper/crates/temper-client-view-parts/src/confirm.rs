@@ -559,6 +559,7 @@ fn proposal_object(object: jig_client::contract::ObjectKey) -> bool {
     match object {
         ObjectKey::Proposal(_) => true,
         ObjectKey::Task(_)
+        | ObjectKey::Words { .. }
         | ObjectKey::Question { .. }
         | ObjectKey::Escalation(_)
         | ObjectKey::PersonTask(_)

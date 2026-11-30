@@ -138,6 +138,16 @@ pub struct Question {
     pub at: Wall,
     pub words: Text,
 }
+/// A words message in the holding task's inbox, addressed to `addressed`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Words {
+    pub task: u64,
+    pub message: u64,
+    pub addressed: u64,
+    pub from: tasks::Party,
+    pub at: Wall,
+    pub words: Text,
+}
 /// A shown dependency result; content not in live memory is named for a store read.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ShownResult {

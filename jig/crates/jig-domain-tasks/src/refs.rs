@@ -12,6 +12,14 @@ pub(crate) fn allows(domain: &Domain, source: u64, target: u64) -> bool {
         || crate::batch::contains(&task.references, target)
 }
 
+impl Domain {
+    /// Authenticate the original addressee before the core looks for its reader.
+    #[must_use]
+    pub fn message_reference(&self, source: u64, target: u64) -> bool {
+        allows(self, source, target)
+    }
+}
+
 pub(crate) fn introduce(
     domain: &mut Domain,
     env: &Env<Limits>,

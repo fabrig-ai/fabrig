@@ -588,6 +588,57 @@ pub fn proposal_holder_to_domain(record: crate::core_v6::ProposalHolder) -> jig_
 }
 
 #[must_use]
+pub fn party_to_record(value: &jig_domain_tasks::Party) -> crate::core_v6::Party {
+    match value {
+        jig_domain_tasks::Party::Task(held) => crate::core_v6::Party::Task(crate::core_v6::PartyTask { value: *held }),
+        jig_domain_tasks::Party::Person(held) => crate::core_v6::Party::Person(crate::core_v6::PartyPerson { value: *held }),
+        jig_domain_tasks::Party::Deployment { project: field_000000 } => crate::core_v6::Party::Deployment(crate::core_v6::PartyDeployment {
+            project: *field_000000
+        }),
+    }
+}
+
+#[must_use]
+pub fn party_to_domain(record: crate::core_v6::Party) -> jig_domain_tasks::Party {
+    match record {
+        crate::core_v6::Party::Task(held) => jig_domain_tasks::Party::Task({
+            let crate::core_v6::PartyTask { value: held } = held;
+            held
+        }),
+        crate::core_v6::Party::Person(held) => jig_domain_tasks::Party::Person({
+            let crate::core_v6::PartyPerson { value: held } = held;
+            held
+        }),
+        crate::core_v6::Party::Deployment(held) => {
+            let crate::core_v6::PartyDeployment { project: field_000000 } = held;
+            jig_domain_tasks::Party::Deployment {
+                project: field_000000
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn message_pass_to_record(value: &jig_domain_core_vocabulary::MessagePass) -> crate::core_v6::MessagePass {
+    let jig_domain_core_vocabulary::MessagePass { addressed: field_000000, reader: field_000001, question: field_000002 } = value;
+    crate::core_v6::MessagePass {
+        addressed: *field_000000,
+        reader: party_to_record(field_000001),
+        question: *field_000002
+    }
+}
+
+#[must_use]
+pub fn message_pass_to_domain(record: crate::core_v6::MessagePass) -> jig_domain_core_vocabulary::MessagePass {
+    let crate::core_v6::MessagePass { addressed: field_000000, reader: field_000001, question: field_000002 } = record;
+    jig_domain_core_vocabulary::MessagePass {
+        addressed: field_000000,
+        reader: party_to_domain(field_000001),
+        question: field_000002
+    }
+}
+
+#[must_use]
 pub fn made_to_record(value: &jig_domain_core_vocabulary::Made) -> crate::core_v6::Made {
     let jig_domain_core_vocabulary::Made { task: field_000000, revision: field_000001, given: field_000002 } = value;
     crate::core_v6::Made {
@@ -969,9 +1020,16 @@ pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context
         jig_domain_core_vocabulary::CallPart::ControlDenied { answer: field_000000 } => crate::core_v6::CallPart::ControlDenied(crate::core_v6::CallPartControlDenied {
             answer: answer_to_record(field_000000)
         }),
-        jig_domain_core_vocabulary::CallPart::Sent { message: field_000000, deferred: field_000001 } => crate::core_v6::CallPart::Sent(crate::core_v6::CallPartSent {
+        jig_domain_core_vocabulary::CallPart::Sent { message: field_000000, deferred: field_000001, passed: field_000002 } => crate::core_v6::CallPart::Sent(crate::core_v6::CallPartSent {
             message: *field_000000,
-            deferred: *field_000001
+            deferred: *field_000001,
+            passed: match field_000002 {
+                Some(item) => {
+                    let converted = message_pass_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         jig_domain_core_vocabulary::CallPart::Introduced => crate::core_v6::CallPart::Introduced,
         jig_domain_core_vocabulary::CallPart::MessageRefused(held) => crate::core_v6::CallPart::MessageRefused(crate::core_v6::CallPartMessageRefused { value: crate::codec::core::task_bytes_to_record(held, context)? }),
@@ -1199,10 +1257,17 @@ pub fn call_part_to_domain(record: crate::core_v6::CallPart, context: &crate::co
             }
         },
         crate::core_v6::CallPart::Sent(held) => {
-            let crate::core_v6::CallPartSent { message: field_000000, deferred: field_000001 } = held;
+            let crate::core_v6::CallPartSent { message: field_000000, deferred: field_000001, passed: field_000002 } = held;
             jig_domain_core_vocabulary::CallPart::Sent {
                 message: field_000000,
-                deferred: field_000001
+                deferred: field_000001,
+                passed: match field_000002 {
+                    Some(item) => {
+                        let converted = message_pass_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::core_v6::CallPart::Introduced => jig_domain_core_vocabulary::CallPart::Introduced,
@@ -1545,37 +1610,6 @@ pub fn deployment_to_domain(record: crate::core_v6::Deployment) -> Result<jig_do
             None => None,
         }
     })
-}
-
-#[must_use]
-pub fn party_to_record(value: &jig_domain_tasks::Party) -> crate::core_v6::Party {
-    match value {
-        jig_domain_tasks::Party::Task(held) => crate::core_v6::Party::Task(crate::core_v6::PartyTask { value: *held }),
-        jig_domain_tasks::Party::Person(held) => crate::core_v6::Party::Person(crate::core_v6::PartyPerson { value: *held }),
-        jig_domain_tasks::Party::Deployment { project: field_000000 } => crate::core_v6::Party::Deployment(crate::core_v6::PartyDeployment {
-            project: *field_000000
-        }),
-    }
-}
-
-#[must_use]
-pub fn party_to_domain(record: crate::core_v6::Party) -> jig_domain_tasks::Party {
-    match record {
-        crate::core_v6::Party::Task(held) => jig_domain_tasks::Party::Task({
-            let crate::core_v6::PartyTask { value: held } = held;
-            held
-        }),
-        crate::core_v6::Party::Person(held) => jig_domain_tasks::Party::Person({
-            let crate::core_v6::PartyPerson { value: held } = held;
-            held
-        }),
-        crate::core_v6::Party::Deployment(held) => {
-            let crate::core_v6::PartyDeployment { project: field_000000 } = held;
-            jig_domain_tasks::Party::Deployment {
-                project: field_000000
-            }
-        },
-    }
 }
 
 #[must_use]

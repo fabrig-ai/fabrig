@@ -295,6 +295,7 @@ impl Core {
                         at,
                         hits: 1,
                         eligible: false,
+                        passed: None,
                     },
                 })
             }

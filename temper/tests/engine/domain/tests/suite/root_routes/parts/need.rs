@@ -114,7 +114,7 @@ fn offered_question(driver: &mut Driver, asker: &engine::Assignment, target: u64
         SEND_QUESTION,
         engine::Tool::Message { target, form: engine::MessageForm::Question, words: QUESTION_WORDS.into() },
     );
-    let Some(engine::CallAnswer::Sent { message, deferred: false }) = driver.answered(SEND_QUESTION) else {
+    let Some(engine::CallAnswer::Sent { message, deferred: false, .. }) = driver.answered(SEND_QUESTION) else {
         panic!("asker's question: {:?}", driver.answered(SEND_QUESTION));
     };
     let number = *message;

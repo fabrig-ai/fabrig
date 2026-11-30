@@ -45,6 +45,9 @@ pub fn inbox_object_to_record(value: &jig_domain_core_vocabulary::documents::Inb
         jig_domain_core_vocabulary::documents::InboxObject::Result { position: field_000000 } => crate::cursor_v2::InboxObject::Result(crate::cursor_v2::Number {
             value: *field_000000
         }),
+        jig_domain_core_vocabulary::documents::InboxObject::Words { message: field_000000 } => crate::cursor_v2::InboxObject::Words(crate::cursor_v2::Number {
+            value: *field_000000
+        }),
     }
 }
 
@@ -81,6 +84,12 @@ pub fn inbox_object_to_domain(record: crate::cursor_v2::InboxObject) -> jig_doma
             let crate::cursor_v2::Number { value: field_000000 } = held;
             jig_domain_core_vocabulary::documents::InboxObject::Result {
                 position: field_000000
+            }
+        },
+        crate::cursor_v2::InboxObject::Words(held) => {
+            let crate::cursor_v2::Number { value: field_000000 } = held;
+            jig_domain_core_vocabulary::documents::InboxObject::Words {
+                message: field_000000
             }
         },
     }
@@ -182,6 +191,7 @@ pub fn group_to_record(value: &jig_domain_core_vocabulary::reads::Group) -> crat
         jig_domain_core_vocabulary::reads::Group::PersonTasks => crate::cursor_v2::Group::PersonTasks,
         jig_domain_core_vocabulary::reads::Group::Results => crate::cursor_v2::Group::Results,
         jig_domain_core_vocabulary::reads::Group::Replies => crate::cursor_v2::Group::Replies,
+        jig_domain_core_vocabulary::reads::Group::Words => crate::cursor_v2::Group::Words,
     }
 }
 
@@ -196,6 +206,7 @@ pub fn group_to_domain(record: crate::cursor_v2::Group) -> jig_domain_core_vocab
         crate::cursor_v2::Group::PersonTasks => jig_domain_core_vocabulary::reads::Group::PersonTasks,
         crate::cursor_v2::Group::Results => jig_domain_core_vocabulary::reads::Group::Results,
         crate::cursor_v2::Group::Replies => jig_domain_core_vocabulary::reads::Group::Replies,
+        crate::cursor_v2::Group::Words => jig_domain_core_vocabulary::reads::Group::Words,
     }
 }
 

@@ -629,6 +629,7 @@ fn inbox(run: &mut root::Assignment, settings: &settings::Engine, extra: usize) 
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             })
             .unwrap();
     }

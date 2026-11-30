@@ -667,6 +667,7 @@ fn decide_act(
                         at: env.wall,
                         hits: 1,
                         eligible: false,
+                        passed: None,
                     },
                 },
             })));

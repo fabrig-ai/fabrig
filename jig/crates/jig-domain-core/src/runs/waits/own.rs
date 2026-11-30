@@ -334,9 +334,10 @@ fn group(kind: WaitKind) -> u8 {
 fn object_number(wait: &Wait) -> u64 {
     match wait.object {
         WaitObject::Entry { kind, .. } => match kind {
-            EntryKind::Question { message } | EntryKind::Reply { message } | EntryKind::ChatReply { message } => {
-                message
-            }
+            EntryKind::Words { message }
+            | EntryKind::Question { message }
+            | EntryKind::Reply { message }
+            | EntryKind::ChatReply { message } => message,
             EntryKind::Proposal { number, .. } => number,
             EntryKind::Escalation { revision } => revision,
             EntryKind::PersonTask => wait.task,
@@ -529,7 +530,7 @@ fn party_fact(row: &TaskRecord, fact: Entry) -> Option<Entry> {
             if row.taken_by.is_none() && fact.whom != current.whom { None } else { Some(current) }
         }
         EntryKind::Question { .. } | EntryKind::Escalation { .. } | EntryKind::Proposal { .. } => Some(fact),
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
     }
 }
 
@@ -558,7 +559,7 @@ pub(super) fn inbox_wait(core: &Core, limits: &Limits, row: &TaskRecord, fact: E
         }
         EntryKind::PersonTask => Some(party(core, limits, row, &person_place(row, fact)?, None)),
         EntryKind::Escalation { .. } | EntryKind::Proposal { .. } => Some(party(core, limits, row, &fact, None)),
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
     }
 }
 
@@ -605,7 +606,9 @@ fn entry(
             Some(next) => next != at,
             None => false,
         },
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => unreachable!("a reply is not a wait"),
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => {
+            unreachable!("a reply is not a wait")
+        }
     };
     let then = if passes { AtBound::PassUp } else { AtBound::Overdue };
     let (since, bound) = match kind {
@@ -617,7 +620,9 @@ fn entry(
         EntryKind::PersonTask => {
             party_clock(core, since, row.person_wait.expect("answerable person interval").stall, None, then)
         }
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => unreachable!("a reply is not a wait"),
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => {
+            unreachable!("a reply is not a wait")
+        }
     };
     // A question waits here only at a person or role, neither of which defers.
     Wait {

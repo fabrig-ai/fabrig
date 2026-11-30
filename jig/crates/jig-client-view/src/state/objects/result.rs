@@ -12,6 +12,7 @@ pub fn facts(object: &Object) -> Option<&jig_client::contract::Result> {
             | Body::Task(_)
             | Body::Proposal(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Note { .. },
