@@ -392,7 +392,7 @@ of the Git checkout holding its working directory, as `git rev-parse
 --show-toplevel` gives it, found when it starts, as the writer finds
 its own (`journey-writer.md`, 4). Neither program holds a path fixed
 when it was built, so each reads only its own package's files and what
-it is given (`../draft/own-files.md`, 2). Outside a checkout, either
+it is given (`../draft/archive/own-files.md`, 2). Outside a checkout, either
 refuses before it reads, naming its working directory, as it refuses
 a bad argument. Their tests give them scratch trees; a check of the
 committed journeys is the repository step's (`tools/repository-step/design.md`, 3).
