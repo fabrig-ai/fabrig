@@ -533,7 +533,9 @@ inputs. `Phase`, `Failure` and `RestoreRange` are the start's (`jig_domain_core:
   `Journal::restore_numbering(commits)` (`skein/docs/design/runtime/lib.md`, 11), so what the
   journal holds, the next page's load among it, keeps its place. Nothing commits before it.
 - **Each connector, by its lifecycle.** At `RestoreConnector { connector }` the engine asks that
-  connector `Ask::Lifecycle(lifecycle::Ask::Restore)`, an operation that ends later, and the
+  connector `Ask::Lifecycle(lifecycle::Ask::Restore { interests })`, an operation that ends later,
+  naming each interest the engine restored for that connector, its task, topic and subscription
+  number, so the connector joins them to its own rows, and the
   phase ends when the connector says `Up::Lifecycle(lifecycle::Up::Done { stage: Restored })`.
   The connector loads its own records (`../connectors.md`, 14). What it says up meanwhile is its
   phase's: an adoption (`lifecycle::Up::Adopted`) or a resource's role (`resources::Up::Resource`),
@@ -626,6 +628,10 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   forge reads a review that could not judge (`temper/docs/design/domain/root.md`, 4). The
   application's part of an answer its connector keeps or forgets once the fleet hands the answer
   on or drops it. No answer is handed to the root to be read.
+- **A staged read carries what it reads:** a call the protocol layer stages as a connector's
+  read says the read's authority description beside it (`host::Decoded::Staged`'s `read`, none
+  for any other call), and the engine checks it against the run's task as it takes the call,
+  answering a refused read itself, error `refused`, before it asks the connector for it.
 - **The engine's own slots** are a worker of its process: their hello on their link admits the
   engine's kind of host (`fleet.md`, 1), and nothing else tells them apart.
 - **Admission:** a host's call or ask is new work. So are a root's run read,

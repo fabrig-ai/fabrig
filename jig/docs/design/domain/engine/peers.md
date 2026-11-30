@@ -61,7 +61,10 @@ each by the connectors' port (`vocabulary.md`, 2.5). No root takes one of the co
   `decide_named_call`, `connector_adopt_parties` and `bind_seeded_goal` are the engine's own,
   called by the core's routes alone. A root asks none of them, and jig's roots read nothing of
   the core: what they read to admit a connector's read, to judge a charter's room or to drop
-  a stale attempt, the engine judges itself, from its configuration and its own records.
+  a stale attempt, the engine judges itself, from its configuration and its own records. A
+  charter's room is `Config`'s, in plain sizing terms the application's charter protocol makes
+  from its codec's bounds, so the core judges it with no dependency on that codec, where a
+  party's act or the start's load would change the charter, refusing as the root did.
 - **Why an exchange.** A connector's code that needs the value goes on in the route of the ask
   that gives it. That keeps each value the engine's, checked where the core checks it, and adds
   no function to the engine (`temper/docs/design/draft/jig-domain-api.md`, 4.5). A range of
