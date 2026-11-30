@@ -234,15 +234,21 @@ struct Taken {
 }
 
 impl Taken {
-    fn include_entries(&mut self, holding: Option<&QuestionHolding>, read: u64, offered: &[u64], refused: &[u64]) {
+    fn include_entries(
+        &mut self,
+        holding: Option<&QuestionHolding>,
+        read: u64,
+        offered: Option<&[u64]>,
+        refused: &[u64],
+    ) {
         if let Some(holding) = holding {
             if let Some(number) = holding.reminder {
-                self.reminder = crate::inbox::fence_takes(number, read, Some(offered), refused);
+                self.reminder = crate::inbox::fence_takes(number, read, offered, refused);
             }
             if let Some(deferral) = &holding.deferral
                 && let Some(number) = deferral.met
             {
-                self.met = crate::inbox::fence_takes(number, read, Some(offered), refused);
+                self.met = crate::inbox::fence_takes(number, read, offered, refused);
             }
         }
     }
@@ -252,7 +258,8 @@ impl Taken {
     }
 }
 
-pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: &[u64]) {
+/// A run takes its exact offers; a procedure takes the whole fenced prefix.
+pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: Option<&[u64]>) {
     let row = record(domain, holder).expect("fence holder live");
     let mut taken = List::uncapped();
     for position in &row.question_lines {
@@ -262,7 +269,7 @@ pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: &[u64])
         let question = position.message;
         let holding = position.holding.as_ref();
         let newly_seen = !seen(holding)
-            && crate::inbox::fence_takes(question, read, Some(offered), &row.refused)
+            && crate::inbox::fence_takes(question, read, offered, &row.refused)
             && has_word(row, question);
         let mut change =
             Taken { owner: holder, question, location: Location::First, seen: newly_seen, reminder: false, met: false };
@@ -276,7 +283,7 @@ pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: &[u64])
         let offer = credit.offer.as_ref().expect("passed question retains offer");
         let holding = offer.holding.as_ref();
         let newly_seen = if let Some(relay) = &offer.relay {
-            !seen(holding) && crate::inbox::fence_takes(relay.entry, read, Some(offered), &row.refused)
+            !seen(holding) && crate::inbox::fence_takes(relay.entry, read, offered, &row.refused)
         } else {
             false
         };
