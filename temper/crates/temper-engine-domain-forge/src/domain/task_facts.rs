@@ -18,7 +18,7 @@ struct Procedure {
 #[derive(Debug, Hash)]
 pub(super) struct Facts {
     procedures: Map<u64, Procedure>,
-    holders: Map<Name, u64>,
+    pub(super) holders: Map<Name, u64>,
     writers: Map<Name, (Writer, Option<u64>)>,
 }
 

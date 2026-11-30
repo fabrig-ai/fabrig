@@ -51,11 +51,11 @@ impl Holdings<'_> {
         let mut reports = List::with_capacity(self.task_limits.holdings);
         for &symbol in symbols {
             let refused = Some(jig_domain_core::HoldingsRefusal::Symbol { symbol });
-            let (home, markers) = match symbol {
-                GOAL_BRANCH_SYMBOL if tracked => (self.forge.home(project).ok_or(refused)?, b"g".as_slice()),
+            let (home, markers, idle_bound) = match symbol {
+                GOAL_BRANCH_SYMBOL if tracked => (self.forge.home(project).ok_or(refused)?, b"g".as_slice(), None),
                 COPY_SYMBOL => {
                     let Ok(home) = copy_home(self.forge, project) else { return Err(refused) };
-                    (home, b"po".as_slice())
+                    (home, b"po".as_slice(), Some(self.forge.copy_idle_bound(project)))
                 }
                 _ => return Err(refused),
             };
@@ -66,7 +66,8 @@ impl Holdings<'_> {
                     repository: home.provider.repository,
                     what: branch_what(&branch, self.forge_limits.name_bytes).ok_or(None)?,
                 };
-                let holding = write_holding(self.connector, &name, self.task_limits).ok_or(None)?;
+                let resource = hub_name(self.connector, &name, self.task_limits).ok_or(None)?;
+                let holding = tasks::Holding::Write { resource, kind: 1, idle_bound: idle_bound.clone() };
                 holdings.push(holding).ok().ok_or(None)?;
                 reports.push(name).ok().ok_or(None)?;
             }

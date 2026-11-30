@@ -68,7 +68,6 @@ fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
 }
 
 mod closer_route;
-pub(crate) mod copy_idle;
 pub(crate) mod follow_route;
 pub(crate) use closer_route::{
     Pending as CloserStep, goal_report, made as closer_made, refused as closer_refused, resume_closer_step,
@@ -679,7 +678,7 @@ pub(super) fn hold_goal_at_base(
 pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Holdings<'a> {
     Holdings {
         forge: &domain.forge,
-        tasks: &domain.engine.core().tasks,
+        tasks: domain.tasks(),
         connector: domain.config.forge_connector,
         forge_limits: &env.limits.forge,
         task_limits: &env.limits.tasks,

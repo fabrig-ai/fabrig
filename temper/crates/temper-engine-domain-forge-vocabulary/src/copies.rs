@@ -158,6 +158,7 @@ pub struct CopyRecord {
     pub change: Option<CopyChange>,
     pub due: Option<CopyDue>,
     pub conflicts: Box<[Box<[u8]>]>,
+    /// Kept in the stored layout; copy views read jig's holds instead.
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,

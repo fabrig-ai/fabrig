@@ -345,8 +345,6 @@ pub struct Domain {
     // One payload per unsettled correction, bounded by the ledger's admission.
     pending_documents_changes: Map<(u64, u64), crate::DocumentsChange>,
     pending_offer_documents: Map<(Name, u64), skein_forge::api::Commit>,
-    copy_idle_at: Option<skein_lib::Wall>,
-    copy_idle_candidates: Queue<u64>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
     pub(crate) goal_files: Map<u64, topics::Files>,
     pub(crate) goal_file_reads: Map<Token, topics::Pending>,
@@ -1222,8 +1220,6 @@ impl Domain {
             documents: Map::with_capacity(l.tasks),
             pending_documents_changes: Map::uncapped(),
             pending_offer_documents: Map::uncapped(),
-            copy_idle_at: None,
-            copy_idle_candidates: Queue::uncapped(),
             subscriptions: Map::with_capacity(l.subscriptions),
             goal_files: Map::with_capacity(l.changes),
             goal_file_reads: Map::with_capacity(l.changes),
@@ -2947,6 +2943,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::WaitsRefused { .. } => unreachable!("a refusal never steps the connector"),
         Event::CatchUp => {
             d.catching_up_report = Some(crate::Report::new(env.now));
+            // Older task rows have no bound; the restored holdings are known by Open.
+            d.refresh_copy_idle_bounds(&env.limits, None, out);
             crate::room::catch_up(d, env.wall);
             read_afresh(d, env, out);
             settle_outbox(d, env, out);

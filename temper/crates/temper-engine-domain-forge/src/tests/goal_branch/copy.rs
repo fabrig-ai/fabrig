@@ -566,27 +566,37 @@ fn a_copy_records_its_homes_unsuccessful_save_and_when_it_answered() {
 }
 
 #[test]
-fn copy_idle_sweeps_at_most_hourly_and_keeps_the_latest_four_asks() {
-    use skein_lib::Wall;
-    const HOUR_NS: u64 = 3_600_000_000_000;
-    let mut d = fresh_with_home_read();
-    assert_eq!(d.copy_idle_deadline(), None);
-    holders(&mut d);
-    landing_tip(&mut d);
-    assert_eq!(d.copy_idle_deadline(), Some(Wall::EPOCH));
-    assert_eq!(d.copy_idle_candidate(Wall::EPOCH), Some(HOLDER));
-    assert_eq!(d.copy_idle_deadline(), Some(Wall::from_nanos(HOUR_NS)));
-    assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS - 1)), None);
-    assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS)), Some(HOLDER));
-    for revision in 1..=5 {
-        let mut out = Queue::uncapped();
-        assert!(d.keep_copy_ask(HOLDER, revision, &mut out));
-        marked_copy(&out.into_boxed());
+fn catch_up_gives_the_idle_bound_to_each_restored_copy_holding() {
+    use contract::resources::{IdleBound, Name as Resource, Up};
+    use skein_lib::Duration;
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    let resource = |branch: &[u8]| Resource {
+        connector: 1,
+        path: Box::new([REPO.forge.to_be_bytes().into(), REPO.repository.to_be_bytes().into(), branch.into()]),
+    };
+    for (task, branch) in [(HOLDER, COPY), (HOLDER, OFFER), (GOAL, GOAL_BRANCH)] {
+        d.resource_taken(resource(branch), task);
     }
-    let mut out = Queue::uncapped();
-    assert!(!d.keep_copy_ask(HOLDER, 5, &mut out));
-    assert!(out.is_empty());
-    assert_eq!(d.copy(HOLDER).unwrap().asks.as_ref(), &[2, 3, 4, 5]);
+    let requests = outputs(&mut d, Event::CatchUp);
+    let mut count = 0_u32;
+    for request in &requests {
+        if let Request::Up(contract::Up::Resources(Up::IdleBound { .. })) = request {
+            count = count.checked_add(1).unwrap();
+        }
+    }
+    assert_eq!(count, 2, "only copy branches get an idle bound");
+    for branch in [COPY, OFFER] {
+        assert!(requests.contains(&Request::Up(contract::Up::Resources(Up::IdleBound {
+            task: HOLDER,
+            resource: resource(branch),
+            bound: Some(IdleBound {
+                span: Duration::from_secs(259_200),
+                words: b"release it to keep it, or cancel it to close it.".as_slice().into(),
+            }),
+        }))));
+    }
 }
 
 #[test]

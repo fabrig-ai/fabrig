@@ -1443,19 +1443,28 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
 
 const IDLE_SECONDS: u32 = 3_600;
 
+fn copies_with_settings_owner() -> World {
+    let owner = forge_top::user_key(1, 7_u64);
+    adopted(unadopted().with_settings_owner(&owner))
+}
+
 fn bounded_copies(copies: u16) -> World {
+    let mut world = copies_with_settings_owner();
+    change_copy_bounds(&mut world, 192, IDLE_SECONDS, copies);
+    world
+}
+
+fn change_copy_bounds(world: &mut World, key: u8, seconds: u32, copies: u16) {
     use forge_top::settings as forge_settings;
     use jig_domain_core::settings;
     use temper_engine_domain_world::kinds;
-    let owner = forge_top::user_key(1, 7_u64);
-    let mut world = adopted(unadopted().with_settings_owner(&owner));
     let against = kinds::revision(&world.store.rows);
     let item = kinds::item(
         4,
         PROJECT,
         1,
         &forge_settings::Value::Landing(forge_settings::ProjectLanding {
-            copy_idle_ask_seconds: IDLE_SECONDS,
+            copy_idle_ask_seconds: seconds,
             live_copies_per_person: copies,
             ..forge_settings::ProjectLanding::default()
         }),
@@ -1465,12 +1474,12 @@ fn bounded_copies(copies: u16) -> World {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party {
-                reply: ReplyTo::new(Token::new(192)),
+                reply: ReplyTo::new(Token::new(u64::from(key))),
                 sign_in: world.signed_in.expect("owner"),
-                key: [192; 16],
+                key: [key; 16],
             },
             ApplicationScope::Deployment,
-            Op::ChangeSettings { against, digest: [192; 32], projects: settings::application::projects(&items) },
+            Op::ChangeSettings { against, digest: [key; 32], projects: settings::application::projects(&items) },
         )),
         carrying: Some(core::Carrying::Settings(Box::new(settings::Change {
             against,
@@ -1482,7 +1491,6 @@ fn bounded_copies(copies: u16) -> World {
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1);
-    world
 }
 
 fn chat_request() -> StartWork {
@@ -1557,22 +1565,26 @@ fn ask_revision(world: &World, task: u64, since: Wall) -> u64 {
     row.revisions.hold
 }
 
+fn park_copy(world: &mut World, key: u8) -> u64 {
+    host_stock(world);
+    let (task, _, _) = started(start(world, key, chat_request()), b"chat");
+    let run = first_turn(world, task);
+    reply(world, &run, engine::Parts::none());
+    task
+}
+
 #[test]
 fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
     let mut world = bounded_copies(16);
-    host_stock(&mut world);
-    let (task, _, _) = started(start(&mut world, 198, chat_request()), b"chat");
-    let run = first_turn(&mut world, task);
-    reply(&mut world, &run, engine::Parts::none());
+    let task = park_copy(&mut world, 198);
     let since = live_task(&world, task).phase_since;
-    assert!(copy(&world, task).asks.is_empty());
     let hour = u64::from(IDLE_SECONDS);
     jump(&mut world, hour / 2);
     world.drain_cut();
     world.restart_same();
     world.sign_in();
     assert_eq!(live_task(&world, task).phase_since, since);
-    assert!(copy(&world, task).asks.is_empty(), "it is not due after half the span");
+    assert_eq!(live_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Idle), "half the span is not due");
     jump(&mut world, hour);
     let first = ask_revision(&world, task, since);
     let row = live_task(&world, task);
@@ -1582,13 +1594,11 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
         "the first hold reaches its person: {:?}",
         row.escalation
     );
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first]);
     world.drain_cut();
     world.restart_same();
     world.sign_in();
     jump(&mut world, hour + 1);
-    assert_eq!(ask_revision(&world, task, since), first);
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first], "a held span is not asked twice");
+    assert_eq!(ask_revision(&world, task, since), first, "a held span is not asked twice");
 
     let starts = world.assigned.len();
     review_person(
@@ -1606,11 +1616,10 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
     assert!(released > since);
     assert_eq!(world.assigned.len(), starts, "release starts no turn");
     jump(&mut world, hour / 2);
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first], "half of the fresh idle span is not enough");
+    assert_eq!(live_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Idle), "the fresh span is not due");
     jump(&mut world, hour + 1);
     let second = ask_revision(&world, task, released);
     assert!(second > first);
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first, second]);
     for branch in [format!("temper/{task}/p{task}"), format!("temper/{task}/o{task}")] {
         assert!(world.fake.branch(REPO_PATH, branch.as_bytes()).is_some(), "neither hold deletes a ref");
     }
@@ -1619,6 +1628,43 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
         assert_eq!(world.fake.branch(REPO_PATH, branch.as_bytes()), None);
     }
     assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(task))));
+    world.close();
+}
+
+#[test]
+fn a_shorter_project_idle_bound_applies_to_both_standing_copy_refs() {
+    const DAY: u32 = 86_400;
+    let mut world = copies_with_settings_owner();
+    let task = park_copy(&mut world, 198);
+    let row = live_task(&world, task);
+    let since = row.phase_since.max(row.last_activity);
+    let assert_bounds = |world: &World, days: u32| {
+        for marker in ['p', 'o'] {
+            let branch = format!("temper/{task}/{marker}{task}");
+            let holding = live_task(world, task).holdings.iter().find(|holding| match holding {
+                tasks::Holding::Write { resource, .. } => {
+                    resource.path.last().is_some_and(|part| part.as_ref() == branch.as_bytes())
+                }
+                tasks::Holding::Slot { .. } => false,
+            });
+            let Some(tasks::Holding::Write { idle_bound: Some(bound), .. }) = holding else {
+                panic!("idle bound for {branch}");
+            };
+            assert_eq!(bound.span, skein_lib::Duration::from_secs(u64::from(days * DAY)), "{branch}");
+        }
+    };
+    assert_bounds(&world, 3);
+    jump(&mut world, u64::from(DAY / 2));
+    change_copy_bounds(&mut world, 192, DAY, 16);
+    assert_bounds(&world, 1);
+    let at = since.as_nanos() + skein_lib::Duration::from_secs(u64::from(DAY)).as_nanos();
+    let before = at - skein_lib::Duration::from_secs(1).as_nanos();
+    let to_before = skein_lib::Duration::from_nanos(before - world.env.wall.as_nanos());
+    world.jump(to_before);
+    world.until(Until::Ready);
+    assert_eq!(live_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Idle));
+    jump(&mut world, 1);
+    ask_revision(&world, task, since);
     world.close();
 }
 

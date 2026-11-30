@@ -59,7 +59,11 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         let mut before_follows = Map::uncapped();
+        let mut before_copy_idle = Map::uncapped();
         for item in items {
+            if item.kind == 4 && item.number == 1 {
+                before_copy_idle.insert(item.scope, self.copy_bounds(item.scope).0).expect("accepted projects");
+            }
             if item.kind == 12 {
                 before_follows
                     .insert(
@@ -93,6 +97,9 @@ impl Domain {
             self.drop_proposal_settings(proposal, out);
         }
         self.rebuild_settings();
+        if !before_copy_idle.is_empty() {
+            self.refresh_copy_idle_bounds(&env.limits, Some(&before_copy_idle), out);
+        }
         for item in items {
             if item.kind == 13 {
                 out.push(Request::Marked { tasks: Box::new([crate::follows_subject(item.scope)]) });

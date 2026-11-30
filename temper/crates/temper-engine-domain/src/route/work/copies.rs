@@ -30,7 +30,7 @@ pub(super) fn admit(domain: &Domain, project: u32, person: u64) -> Result<(), Re
 
 fn recipe_holds_copy(domain: &Domain, task: &tasks::TaskRecord) -> bool {
     let Some(name) = task.recipe.as_deref() else { return false };
-    let Some(work) = domain.core().work(task.number) else { return false };
+    let Some(work) = domain.tasks().work(task.number) else { return false };
     let Some(recipe) = work.named(name) else { return false };
     holds_copy(domain, recipe)
 }

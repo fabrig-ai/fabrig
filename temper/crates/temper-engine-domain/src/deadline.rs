@@ -35,7 +35,6 @@ impl Domain {
             return next;
         }
         if self.ready() && !self.engine_settling {
-            next = earliest(next, wall_deadline(self.forge.copy_idle_deadline(), env.now, env.wall));
             next = earliest(
                 next,
                 wall_deadline(crate::route::forge_route::landing_refusal_deadline(self), env.now, env.wall),

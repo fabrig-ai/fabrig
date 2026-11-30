@@ -1590,9 +1590,6 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
             crate::route::calendar::route(domain, env, calendar::Event::Due, None);
             route_into(domain, env, &mut decision);
         }
-        if !domain.engine_settling {
-            forge_route::copy_idle::sweep(domain, env, &mut decision);
-        }
     }
     close(domain, env, decision, out);
 }

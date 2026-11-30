@@ -95,6 +95,10 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
         resources::Ask::Unname { task } => decide(d, env, Event::Unnamed { task }, out),
         resources::Ask::Hold { task, resource, entry } => {
             if let Some(name) = crate::routing::forge_name(resource.connector, &resource, env.limits.name_bytes) {
+                if let Some(project) = super::copy_branch::idle_project(d, &name, task) {
+                    // A queued recipe might have named the holding before a settings change.
+                    super::copy_branch::set_idle_bound(d, project, task, resource, out);
+                }
                 take(d, env, entry, task, name, None, out);
             }
         }

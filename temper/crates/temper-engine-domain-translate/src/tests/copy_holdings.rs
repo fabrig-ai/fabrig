@@ -45,7 +45,11 @@ fn the_copy_symbol_resolves_to_two_exclusive_write_holdings() {
     let holdings = resolve(&world, &mut names).expect("a writable home");
     let [copy, offer] = holdings.as_ref() else { panic!("two write holdings") };
     for (holding, branch) in [(copy, COPY), (offer, OFFER)] {
-        let tasks::Holding::Write { resource, kind, .. } = holding else { panic!("write holding") };
+        let tasks::Holding::Write { resource, kind, idle_bound: Some(bound) } = holding else {
+            panic!("write holding with an idle bound")
+        };
+        assert_eq!(bound.span, skein_lib::Duration::from_secs(259_200));
+        assert_eq!(bound.words.as_ref(), b"release it to keep it, or cancel it to close it.");
         let [_, _, path] = resource.path.as_ref() else { panic!("forge resource") };
         assert_eq!((*kind, path.as_ref()), (1, branch));
         let name = crate::forge_name(CONNECTOR, resource, LIMITS.name_bytes).expect("forge branch");
