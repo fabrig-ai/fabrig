@@ -2005,7 +2005,9 @@ name = "jig-protocol-accounts-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2044,7 +2046,6 @@ dependencies = [
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
  "skein-codec-memory",
- "skein-codegen",
  "skein-fake-peers",
  "skein-heap",
  "skein-io",
@@ -2052,7 +2053,6 @@ dependencies = [
  "skein-lib",
  "skein-oauth",
  "skein-oauth-accounts",
- "skein-scratch",
  "skein-sim",
  "skein-world",
 ]

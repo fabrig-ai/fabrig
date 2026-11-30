@@ -11,7 +11,7 @@
 | `jig-protocol-worker-agents` | component | worker | the program sources and the worker route, between smith's host half and the channel (`service-parts.md`, section 1) |
 | `jig-protocol-tools` | translation | engine | the core's host tools: their schemas and descriptions, their calls decoded into the core's typed requests, their answers rendered as text (`channel/owners.md`, 1.3) |
 | `jig-protocol-accounts` | translation, table | engine | the accounts child's vocabulary to skein's accounts driver's and back, and the values lent, tokens and keys with their scheme (`llm.md`, section 5) |
-| `jig-protocol-accounts-codec` | codecs | engine | the generated record code of `jig-protocol-accounts`' family (`schema/moved-v1.schema`), below it, which keeps its schema and translates it (`tools/crates/design.md`, 3.2) |
+| `jig-protocol-accounts-codec` | codecs | engine | keeps the accounts family's schema (`jig/crates/jig-protocol-accounts-codec/schema/moved-v1.schema`) and its generated record code, below `jig-protocol-accounts`, which translates the records (`tools/crates/design.md`, 3.2) |
 | `jig-protocol-config` | parsing | engine, worker | jig's part of a configuration, parsed and checked (`configuration.md`) |
 | `jig-protocol-store` | component | engine | jig's records and the application's on skein-kv, transcripts' files, the secrets' store; the owner of its families' current schemas (`store/README.md`) |
 | `jig-protocol-store-records` | translation | engine | jig's records to the store's generated families and back, below `jig-protocol-store`, which re-exports it as its `codec` (`store/crates.md`) |
