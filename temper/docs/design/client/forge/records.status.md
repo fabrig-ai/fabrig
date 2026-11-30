@@ -2,7 +2,7 @@
 
 2026-11-30. Where the tree's code lags or departs from [records.md](records.md).
 
-- **Not yet:** *A project's findings*: `FindingRow` has no `no_longer_run`.
+- **Not yet:** *A project's findings*: `FindingRow` has no `no_longer_run` [in flight: change 26477].
 
 
 

@@ -118,7 +118,7 @@ wherever the tree holds `ci.toml`, in this order, each fault
    missing``.
 4. **Each tier's `branch`** a branch the repository has when the tree is
    judged, or `goal`, or left out: ``.temper/ci.toml:20: `branch` names
-   `release`, which OWNER/NAME doesn't have``.
+   `release`, which this repository doesn't have``.
 5. **An owner can sign** a change of it (`../domain/forge/temper-dir.md`,
    5): where none can, the file is refused whole, at no line:
    ``.temper/ci.toml: the playground's forge has no accounts, so no owner
