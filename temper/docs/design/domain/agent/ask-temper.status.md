@@ -1,6 +1,7 @@
 # ask-temper: status
 
-2026-11-29. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
+2026-11-30. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
+
 
 
 

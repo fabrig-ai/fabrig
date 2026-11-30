@@ -1764,6 +1764,22 @@ pub struct RepositoryGates {
     pub gates: Box<[landing::Gate]>,
     pub tiers: Box<[Tier]>,
 }
+/// What a repository's CI file sets of kind 4's tries, by position.
+/// `None` takes the project's setting (temper/docs/design/domain/landing-settings.md, 1.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Tries {
+    /// One per gate of its `RepositoryGates`, in order.
+    pub gates: Box<[GateTries]>,
+    /// `tier_retries`, one per tier, in order.
+    pub tiers: Box<[Option<u8>]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GateTries {
+    pub retries: Option<u8>,
+    pub timeout_ms: Option<u64>,
+}
+
 /// A tier description's byte bound (temper/docs/design/protocol/configuration/engine.md).
 pub const DESCRIPTION_BYTES: usize = 120;
 
@@ -1850,6 +1866,7 @@ pub struct LandingFollow {
     pub try_number: u16,
     pub failed: bool,
     pub reruns: Box<[skein_forge::api::JobAttempt]>,
+    pub checks: Option<ChecksRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingDispatch {
@@ -2070,7 +2087,14 @@ pub struct BehindWait {
     pub evidence: ReadBehind,
 }
 
-/// The check and the owners' sign-off at the observed head and base.
+/// The change's coverage by `ci.toml`, and its presence in the judged tree.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
+pub struct CiEvidence {
+    pub touched: bool,
+    pub present: bool,
+}
+
+/// The landing check's evidence at the observed head and base.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TemperDirEvidence {
     pub check: TemperDirCheck,
@@ -2087,12 +2111,14 @@ pub enum TemperDirCheck {
     Pending,
     Passed {
         tree: skein_forge::api::Commit,
+        ci: CiEvidence,
     },
     /// A member or queue head passed the `.goal/` part and, if covered, the `.temper/` part.
     GoalPassed {
         head: skein_forge::api::Commit,
         base: skein_forge::api::Commit,
         tree: skein_forge::api::Commit,
+        ci: CiEvidence,
         temper: bool,
     },
 }
@@ -2175,6 +2201,34 @@ pub struct DotTemperRefusal {
     pub commit: Option<skein_forge::api::Commit>,
     pub observed: u64,
     pub words: Box<[u8]>,
+}
+
+pub use temper_engine_domain_forge_tiers::ChecksRevision;
+
+/// A writable repository's own revision (temper/docs/design/domain/forge/temper-dir.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RepositoryRevision {
+    pub repository: skein_forge::api::Repository,
+    pub project: u32,
+    pub number: u64,
+    pub commit: Option<skein_forge::api::Commit>,
+    pub files: Box<[DotTemperFile]>,
+    pub observed: u64,
+    pub refused: Option<DotTemperRefusal>,
+}
+
+impl RepositoryRevision {
+    /// The bytes of `.temper/ci.toml` it holds, where it holds one.
+    pub fn ci(&self) -> Option<&[u8]> {
+        if self.number != 0 {
+            for file in &self.files {
+                if file.path.as_ref() == b".temper/ci.toml" {
+                    return Some(&file.bytes);
+                }
+            }
+        }
+        None
+    }
 }
 
 /// The last settled head and save of a work's documents (temper/docs/design/domain/documents/README.md, 2 and 4).
@@ -2328,6 +2382,7 @@ pub enum Stored {
     },
     ProjectFacts(crate::ProjectFacts),
     DotTemperRevision(DotTemperRevision),
+    RepositoryRevision(RepositoryRevision),
     KeptDocuments(KeptDocuments),
     Documents(Documents),
     PendingDocumentsChange(PendingDocumentsChange),
@@ -2447,6 +2502,7 @@ pub enum Key {
     Writes(Name),
     // Store family 53 follows Writes in the startup walk.
     DotTemperRevision { project: u32 },
+    RepositoryRevision { forge: u16, repository: u32 },
     // Store family 54 follows DotTemperRevision in the startup walk.
     Copy(u64),
     KeptDocuments { work: u64 },
@@ -3363,13 +3419,7 @@ pub fn is_root_read(owner: Token) -> bool {
 }
 
 /// The connector's output to the root, including child API calls.
-#[cfg_attr(
-    target_arch = "wasm32",
-    expect(
-        clippy::large_enum_variant,
-        reason = "change decisions and stored records travel inline; only wasm32 exceeds the size gap"
-    )
-)]
+/// Change decisions and stored records travel inline.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
     /// An answer or fact for the engine's connector port.
@@ -3814,6 +3864,9 @@ pub enum Request {
         carried: jig_domain_core_vocabulary::Carried,
     },
     LandingRead(LandingReadNote),
+    StartupWarning {
+        line: Box<[u8]>,
+    },
     /// A stored link disagreed with the rows, or an old ask could not fit (domain/landing-members.md, 4.2).
     LinkDisagreed {
         change: u64,
@@ -4048,6 +4101,7 @@ pub struct LoggedLanding {
     pub at: skein_lib::Wall,
     pub changes: Box<[LoggedChange]>,
     pub tiers: Box<[LoggedTier]>,
+    pub checks: Option<ChecksRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedTier {

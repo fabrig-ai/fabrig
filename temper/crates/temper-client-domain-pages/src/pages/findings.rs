@@ -242,15 +242,18 @@ impl Store {
         }
         self.cut(filter.project)
     }
-    #[must_use]
-    pub fn count(&self, project: Option<u32>) -> u32 {
-        let mut count = 0_u32;
-        for held in &self.projects {
-            if project.is_none() || project == Some(held.project) {
-                count = count.checked_add(held.cards.len()).expect("finding rows bounded");
-            }
+    pub(super) fn sent(&mut self, id: Id, key: Key) {
+        if let Some(card) = self.card_mut(id) {
+            sent(card, key);
         }
-        count
+    }
+    pub(super) fn backlog_answered(&mut self, id: Id, outcome: &jig_client::Outcome, limits: forge::Limits) -> bool {
+        let outcome = forge::findings::outcome(outcome, limits);
+        if let Some(card) = self.card_mut(id) {
+            finished(card, outcome.as_ref());
+        }
+        let Some(w::Outcome::Triaged(_)) = outcome else { return false };
+        true
     }
     fn card_mut(&mut self, id: Id) -> Option<&mut Card> {
         for project in self.projects.iter_mut() {
@@ -356,42 +359,37 @@ impl Store {
                     return true;
                 }
             }
-            for card in project.cards.iter_mut() {
-                let outcome = match told {
-                    Told::Answered { key, outcome } if card.pending == Some(*key) => Some(outcome),
-                    Told::Pending { key } if card.pending == Some(*key) => {
-                        if let Some(pending) = client.pending(*key)
-                            && pending.progress == jig_client::Progress::Unknown
-                        {
-                            Some(&jig_client::Outcome::Unknown)
-                        } else {
-                            return true;
-                        }
+            if let Told::Answered { key, .. } | Told::Pending { key } = told {
+                for card in project.cards.iter_mut() {
+                    if card.pending != Some(*key) {
+                        continue;
                     }
-                    Told::Answered { .. }
-                    | Told::Pending { .. }
-                    | Told::Changed { .. }
-                    | Told::Ended { .. }
-                    | Told::Link { .. }
-                    | Told::Kept { .. }
-                    | Told::Dropped { .. }
-                    | Told::Text { .. }
-                    | Told::Page { .. } => None,
-                };
-                if let Some(outcome) = outcome {
-                    card.pending = None;
-                    card.refusal =
-                        if let Some(w::Outcome::FindingRefused(refused)) = forge::findings::outcome(outcome, limits) {
-                            Some(refused.reason.clone())
-                        } else {
-                            None
-                        };
-                    card.unconfirmed = card.refusal.is_none();
+                    if let Some(outcome) = send_outcome(told, client, *key) {
+                        finished(card, forge::findings::outcome(outcome, limits).as_ref());
+                    }
                     return true;
                 }
             }
         }
         false
+    }
+}
+fn finished(card: &mut Card, outcome: Option<&w::Outcome>) {
+    card.pending = None;
+    card.refusal =
+        if let Some(w::Outcome::FindingRefused(refused)) = outcome { Some(refused.reason.clone()) } else { None };
+    card.unconfirmed = card.refusal.is_none();
+}
+pub(super) fn send_outcome<'a>(told: &'a Told, client: &Client, key: Key) -> Option<&'a jig_client::Outcome> {
+    if let Told::Answered { outcome, .. } = told {
+        Some(outcome)
+    } else if let Told::Pending { .. } = told
+        && let Some(pending) = client.pending(key)
+        && pending.progress == jig_client::Progress::Unknown
+    {
+        Some(&jig_client::Outcome::Unknown)
+    } else {
+        None
     }
 }
 #[derive(Clone, Copy, Debug)]
@@ -550,18 +548,33 @@ impl needs::Session {
     pub const fn findings(&self) -> &Store {
         &self.findings
     }
+    pub(super) fn finding_count(&self, project: Option<u32>) -> u32 {
+        let mut count = 0_u32;
+        for held in &self.findings.projects {
+            if project.is_none() || project == Some(held.project) {
+                for card in &held.cards {
+                    if !self.finding_answered(card.id) {
+                        count = count.checked_add(1).expect("finding rows bounded");
+                    }
+                }
+            }
+        }
+        count
+    }
     #[must_use]
     pub fn all<'a>(&'a self, inbox: &'a Inbox, approvals: &'a forge::approvals::Approvals) -> Box<[Need<'a>]> {
         if !inbox.known() {
             return Box::default();
         }
         let existing = self.existing_needs(inbox, approvals);
+        let include_findings =
+            inbox.filter.goal.is_none() && (inbox.filter.kind.is_none() || inbox.filter.kind == Some(Kind::Finding));
         let mut rows = List::with_capacity(
             existing
                 .len()
                 .checked_add(inbox.rows.len())
                 .expect("needs fit")
-                .checked_add(self.findings.count(None))
+                .checked_add(if include_findings { self.finding_count(inbox.filter.project) } else { 0 })
                 .expect("needs fit"),
         );
         for need in &existing {
@@ -594,10 +607,14 @@ impl needs::Session {
                 rows.push(Need::Row(row)).expect("needs rows fit");
             }
         }
-        if inbox.filter.goal.is_none() && (inbox.filter.kind.is_none() || inbox.filter.kind == Some(Kind::Finding)) {
-            for card in &self.findings.cards() {
-                if inbox.filter.project.is_none() || inbox.filter.project == Some(card.id.project) {
-                    rows.push(Need::Finding(card)).expect("needs fit");
+        if include_findings {
+            for held in &self.findings.projects {
+                if inbox.filter.project.is_none() || inbox.filter.project == Some(held.project) {
+                    for card in &held.cards {
+                        if !self.finding_answered(card.id) {
+                            rows.push(Need::Finding(card)).expect("needs fit");
+                        }
+                    }
                 }
             }
         }
@@ -727,6 +744,9 @@ pub(super) fn act(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queu
         | Act::Backlog { id }
         | Act::Drop { id } => *id,
     };
+    if pages.needs.finding_answered(id) {
+        return;
+    }
     if let Act::Open { .. } = act {
         pages.needs.findings.shown = Some(id);
         if let crate::Address::Inbox { .. } = pages.address {
@@ -830,7 +850,20 @@ pub(super) fn act(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queu
             };
             w::Triage::Route(route)
         }
-        Act::Backlog { .. } => w::Triage::Backlog,
+        Act::Backlog { .. } => {
+            let title = card.row.title.clone();
+            let request = w::Request::TriageFinding(w::TriageFinding {
+                project: id.project,
+                number: id.number,
+                act: w::Triage::Backlog,
+            });
+            if let Some(request) = forge::findings::request(id.project, request, env.limits.forge) {
+                needs::backlog(&mut pages.needs, env, id, title, request);
+            } else {
+                pages.needs.say(needs::Toasted::NotSent, env.now);
+            }
+            return;
+        }
         Act::Drop { .. } => {
             if !card.can_drop() {
                 return;
@@ -865,10 +898,13 @@ fn send(card: &mut Card, request: w::Request, serial: &mut u64, env: &Env<Limits
     let Some(request) = forge::findings::request(card.id.project, request, env.limits.forge) else { return };
     *serial = serial.checked_add(1).expect("page keys fit");
     let key = Key { asker: Owner::Pages.asker(), number: *serial };
+    sent(card, key);
+    out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
+}
+fn sent(card: &mut Card, key: Key) {
     card.pending = Some(key);
     card.refusal = None;
     card.unconfirmed = false;
-    out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
 }
 
 #[expect(

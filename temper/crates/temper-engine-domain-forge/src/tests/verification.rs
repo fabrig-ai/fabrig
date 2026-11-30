@@ -438,8 +438,15 @@ fn tier_run(d: &mut Domain, tier: &[u8], number: u64, commits: &[skein_forge::ap
         landings.push(policy::Landing { commit: *commit, key: *commit }).expect("range");
     }
     let tip = *commits.last().expect("run tip");
-    let run =
-        policy::Run { number, tip, key: tip, landings: landings.into_boxed(), part: policy::Part::Whole, faults: 0 };
+    let run = policy::Run {
+        number,
+        tip,
+        key: tip,
+        landings: landings.into_boxed(),
+        part: policy::Part::Whole,
+        faults: 0,
+        checks: None,
+    };
     d.tiers
         .insert(
             (REPO, Box::from(tier)),

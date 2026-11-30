@@ -94,6 +94,9 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::DotTemperRevision(row) => {
             w::Value::DotTemperRevision(crate::generated::store::dot_temper_revision_to_record(row).expect(FITS))
         }
+        d::Stored::RepositoryRevision(row) => {
+            w::Value::RepositoryRevision(crate::generated::store::repository_revision_to_record(row).expect(FITS))
+        }
         d::Stored::ProjectFacts(row) => w::Value::ProjectFacts(status::encode_facts(row)),
         d::Stored::Device(row) => w::Value::Device(away::encode_device(row)),
         d::Stored::LandedDraft(row) => w::Value::LandedDraft(drafts::encode(row)),
@@ -158,6 +161,17 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
     row.encode(&w::CEILINGS).expect("admitted row fits the schema")
 }
 
+fn revision_files_fit(files: &skein_lib::List<w::DotTemperFile>) -> Result<(), Undecodable> {
+    let mut bytes = 0_u64;
+    for file in files {
+        bytes = bytes.saturating_add(skein_lib::len_u64(file.bytes.len()));
+    }
+    if bytes > 524_288 {
+        return Err(Undecodable::Malformed);
+    }
+    Ok(())
+}
+
 /// Decode one supported row with the checked startup bounds.
 #[expect(clippy::too_many_lines, reason = "an exhaustive dispatch translates each stored family")]
 pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
@@ -196,14 +210,12 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         }
         w::Value::KeptDocuments(row) => d::Stored::KeptDocuments(goal_plan::decode(row)?),
         w::Value::DotTemperRevision(row) => {
-            let mut bytes = 0_u64;
-            for file in &row.files {
-                bytes = bytes.saturating_add(skein_lib::len_u64(file.bytes.len()));
-            }
-            if bytes > 524_288 {
-                return Err(Undecodable::Malformed);
-            }
+            revision_files_fit(&row.files)?;
             d::Stored::DotTemperRevision(crate::generated::store::dot_temper_revision_to_domain(row))
+        }
+        w::Value::RepositoryRevision(row) => {
+            revision_files_fit(&row.files)?;
+            d::Stored::RepositoryRevision(crate::generated::store::repository_revision_to_domain(row))
         }
         w::Value::ProjectFacts(row) => d::Stored::ProjectFacts(status::decode_facts(row)),
         w::Value::Device(row) => d::Stored::Device(away::decode_device(row)?),

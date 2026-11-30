@@ -1,4 +1,4 @@
-//! Documented native-client constants and checked edge bounds (client/README.md, 2).
+//! Native-client limits for HTTP and TLS (temper/docs/design/client/tui/README.md, 4).
 #![deny(
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
@@ -8,6 +8,7 @@
     clippy::wildcard_enum_match_arm
 )]
 use skein_lib::{Duration, RequestLimits};
+use skein_tls::client as tls;
 use temper_client_domain as client;
 /// Concurrent HTTP exchanges, beside the event stream.
 pub const EXCHANGES: u32 = 8;
@@ -96,7 +97,7 @@ pub fn native() -> Limits {
             sockets: 16,                           // Stream and exchange sockets, with close overlap.
             names: 1,                              // No in-process listener, one spare name.
             refusals: 16,                          // Deferred io admission refusals.
-            intake: 8192,                          // Per-socket unparsed bytes.
+            intake: tls::LARGEST_READ,             // One TLS record body.
             receive: 4096,                         // One receive's bytes.
             output: 8192,                          // Per-socket queued bytes.
             sends: 8,                              // Queued sends per socket.
@@ -136,6 +137,8 @@ fn transport_valid(limits: &Limits) -> bool {
     if limits.connections.exchanges != EXCHANGES
         || limits.io.intake < limits.connections.http.head.max(limits.connections.http.read)
         || limits.io.output < limits.connections.http.request.max(limits.connections.http.send)
+        || limits.io.intake < tls::LARGEST_READ
+        || limits.io.output < tls::largest_room(&limits.connections.tls)
     {
         return false;
     }

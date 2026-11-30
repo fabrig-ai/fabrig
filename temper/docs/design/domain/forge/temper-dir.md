@@ -4,8 +4,12 @@ Provisional, 2026-11-28, from `../../draft/ways-temper-dir.md`, sections
 1, 5 and 6 (`../../draft/ways.execution.md`, W2). How the forge reads
 the home repository's `.temper/` at its landing branch's tip and keeps
 it as the project's repository revision, how it checks `.temper/`
-before a change lands, and the owners' sign-off. What is read of the
-files, and the judgement made of them, is
+before a change lands, and the owners' sign-off. Revised 2026-11-30
+from `../../draft/temper-dir-settings.md`, sections 3.1, 3.4 and 6
+(`../../draft/temper-dir-settings.execution.md`, S1): each of a
+project's writable repositories' own revision, which keeps its
+`.temper/ci.toml`, and an owner's approval of every change of that
+file. What is read of the files, and the judgement made of them, is
 `../../protocol/temper-dir.md`.
 
 ## 1. In one page
@@ -24,10 +28,14 @@ files, and the judgement made of them, is
   blamed as a gate's failure is: on the change whose tree brought it,
   which repairs; one the tree below already had is held for a person,
   and repairs nothing. No landing rule or setting removes it.
+- **A repository's own revision** (3.1): each writable repository's
+  `.temper/`, read at its own landing branch by the same rules, kept as
+  a record of its own holding its `ci.toml`, or its verified absence.
 - **The owners' sign-off** (5): a project setting, on by default; where
   an owner can sign, a change touching `.temper/`, hooks included, also
   waits for one owner's approval on the forge. Owners turn it off in
-  the project's settings.
+  the project's settings, but a change of `ci.toml` still waits for an
+  owner wherever one can sign.
 - **A project without temper's method** in its home runs as it does
   today: its read records that it holds none, and no change of it is
   checked (4).
@@ -78,8 +86,10 @@ files, and the judgement made of them, is
   - **at an engine's start,** once the forge has restored its state and
     catches up (`keeping-up.md`, 1), each project with a home is read
     once, at its landing branch's tip, trusting no mark held in memory.
-- **Nothing else is read:** no other branch, no other repository, and
-  never a context repository's `.temper/`.
+- **Each writable repository's own,** too: the read of 3.1, by these
+  rules, at that repository's own landing branch.
+- **Nothing else is read:** no other branch, no repository but the
+  project's writable ones, and never a context repository's `.temper/`.
 
 ## 3. The repository revision
 
@@ -129,6 +139,55 @@ files, and the judgement made of them, is
   (`../agent/project-charters.md`, 4); what else reads `files` is the
   ways' design.
 
+### 3.1 A repository's own revision
+
+- **What it is:** for each of a project's writable repositories
+  (`adoption.md`, 12), the home among them, its `.temper/` read at its
+  own landing branch, the record's `landing`, and judged as that
+  repository's (`../../protocol/temper-dir.md`, 8), kept as a record of
+  its own in the store, `RepositoryRevision`, a forge family
+  (`../../protocol/store.md`, 2):
+  - `repository`, by its forge and id, its key; `project`;
+  - `number`, from 1, and 0 before the repository's first good read;
+  - `commit`, the commit whose read made `number`;
+  - `files`, the repository's own files that read gave, each a path and
+    its bytes: `.temper/ci.toml`, where the tree holds it, and nothing
+    else today;
+  - `observed` and `refused`, as the home's record has them (3).
+- **By the home's rules:** read whole or not at all, tried again after a
+  failure, one read per repository at a time, each stamped with the
+  repository's next observation, an answer taken only where its
+  observation is above the record's and the repository is still one of
+  the project's writable ones as it arrives, and saved whole in the
+  decision that takes a read's last answer (2, 3).
+- **When:** at an adoption that makes the repository one of the
+  project's writable repositories, once it is taken; at a move of its
+  landing branch whose landing's files name a path under `.temper/`, or
+  aren't known, or whose comparison is behind, watched where the record
+  holds `ci.toml`, and where it doesn't, read at the next start or at
+  the next landing temper already sees on it, as a home without method
+  is (2); and at an engine's start, once the forge has restored and
+  caught up, each writable repository once, at its landing branch's
+  tip. The home's two records are read each by its own read.
+- **A good read takes it:** a tree with no fault, or one that holds no
+  `ci.toml`, whatever its other faults. Where its `files` differ from
+  the record's, `number` moves to the next and the record takes the
+  read's `commit` and `files`; where they are the same, the revision
+  stands. Either way `observed` moves and `refused` clears.
+- **Absent, unread and refused are three things:** `number` 0 is unread,
+  and the repository runs by kind 5 as before its first read; a good
+  revision without `ci.toml` is its verified absence, and it runs by
+  kind 5 too; a read that fails, or a tree holding `ci.toml` that judges
+  with a fault, keeps the last good revision, file or absence, and sets
+  `refused`.
+- **Room:** at most one row per adopted repository, within
+  `forge.repositories`, so no read is refused for room.
+- **Erased with the repository,** at its release or its project's, as
+  its other forge rows are. A repository no longer writable keeps its
+  row, is no longer read, and its file is taken at no start.
+- **What its readers take:** the forge's start, and the root's judgement
+  of kind 5 and the clients' rows (`../landing-settings.md`, 1.4).
+
 ## 4. The check before landing
 
 - **What it covers:** a change into the landing branch of one of the
@@ -137,12 +196,16 @@ files, and the judgement made of them, is
   (`Read::Compare`, `change/gates.md`, 2) touches it, by the paths it gives:
   - **the method:** a path is `.temper/ways.toml`, or under
     `.temper/ways/` or `.temper/charters/`; always covered;
+  - **`ci.toml`:** else a path is `.temper/ci.toml`, or the base's tip
+    holds it and the head doesn't, a deletion or a rename that the
+    comparison gives at its new path alone; always covered, in the home
+    and in every other writable repository alike;
   - **`.temper/` alone:** else a path is under `.temper/`; covered where
     the tree that will land holds temper's method, as its listing of
     `.temper/` says;
   - **unknown:** else the comparison isn't whole (its count past its
     paths, other endpoints, or failed); covered where the tree that will
-    land, or the base's tip, holds temper's method;
+    land, or the base's tip, holds temper's method or `ci.toml`;
   - **nothing:** else; never covered.
 
   A change into any other branch isn't covered either: a goal's branch
@@ -150,11 +213,12 @@ files, and the judgement made of them, is
   (`branches-closer.md`, section 1), and is checked then.
 - **Probe before comparing:** the step that could decide a queue merge
   or admit the change to a turn reads whether the change's head or its
-  base's tip holds method, pinned to those commits. It keeps the result
-  in memory by head and base, never in the store. If neither holds
-  method, the change is not covered and the check makes no comparison,
-  even if method was present at the merge base. If either holds method,
-  compare and apply the categories above. A failed probe waits and is
+  base's tip holds method, and whether each holds `ci.toml`, pinned to
+  those commits, from the one listing of `.temper/` each. It keeps the
+  result in memory by head and base, never in the store. If neither
+  holds method or `ci.toml`, the change is not covered and the check
+  makes no comparison, even if either was present at the merge base. If
+  either holds one, compare and apply the categories above. A failed probe waits and is
   read again at the next step; it never refuses or repairs and is never
   taken as absence. The probe makes no start or timed reads.
 - **Read once per pair:** the comparison is read where a step may
@@ -236,11 +300,15 @@ files, and the judgement made of them, is
 - **A read that fails:** the change waits, the check still to pass, and is read again
   at its next step. It never lands on a read that failed, and never
   repairs for one.
-- **A project without temper's method:** where neither tip holds method,
+- **A project without temper's method:** where neither tip holds method
+  or `ci.toml`,
   a change touching `.temper/` alone, its hooks among them, is not
   covered and lands without the check judging it; the check compares
   the tips only for the owners' sign-off where it is in force (5). A
-  change introducing method is still checked before landing.
+  change introducing method or `ci.toml` is still checked before landing.
+- **Judged by the gates before it:** a change of `ci.toml` is gated by
+  the gates and tiers its repository runs at this start, never by its
+  own file (`../landing-settings.md`, 1.4).
   Hooks are checked where they run (`../../protocol/hooks.md`, 2.2 and
   4.3).
 - **Two parts:** what this section says is the check's `.temper/` part.
@@ -291,7 +359,23 @@ files, and the judgement made of them, is
   whatever the floor's rules ask.
 - **Off, or not in force, the floor alone guards `.temper/`:** a rule by path naming
   `.temper/` is how owners ask for a person meanwhile
-  (`../../draft/ways-temper-dir.md`, 6).
+  (`../../draft/ways-temper-dir.md`, 6), but for `ci.toml`, below.
+- **`ci.toml` always waits for an owner:** a change covered by its
+  `ci.toml` (4) waits for one approval by a person holding the
+  project's owner role, counted and waited for, under the queue and
+  under the turn, as an approval is above, whatever
+  `temper_dir_sign_off` says, so that no landing by an agent alone
+  removes or loosens a gate or a tier. A change covered by the method or
+  by `.temper/` alone, and not by `ci.toml`, waits for one only where
+  the setting is on.
+- **Where no owner can sign:** a repository on the playground's forge,
+  or on a forge where none of the project's owners has an account, can
+  take no approval, so the judgement refuses its `ci.toml` itself
+  (`../../protocol/ci-file.md`, 5, point 5): a change adding or editing
+  it repairs on that fault, and the repository's gates and tiers stay
+  kind 5's, its revision refused at any read of a tree holding it. A
+  change there that removes or renames it away waits for no approval,
+  since no tree holding it was taken.
 
 ## 6. Upgrades
 
@@ -326,6 +410,16 @@ files, and the judgement made of them, is
   a forge where an owner has an account, which then waits for an
   owner's approval; owners who want them to land as before turn it off
   in project 2's kind 4.
+- **A repository's own revision** (3.1) is a new family of the forge's,
+  registered as `DotTemperRevision` is, and no version moves. A store an
+  earlier build wrote holds no row of it: each writable repository is
+  read at the first start, and runs by kind 5 until a revision holding
+  `ci.toml` is taken at a start after that (`../landing-settings.md`,
+  1.4). fabrig's repositories hold no `ci.toml` until a landing adds
+  one, so each reads as a verified absence, and none of their changes is
+  covered by it.
+- **Who can sign** (`../../protocol/temper-dir.md`, 8.2) is memory alone
+  and crosses no wire.
 
 ## 7. Testing
 
@@ -360,9 +454,25 @@ it says; a story crossing the root in temper's world.
   changing `.temper/` or not, over a base that faults or not: a repair
   goes only to a unit whose prefix faults above one that doesn't, and
   none where the base faults.
+- **A repository's own revision:** two writable repositories on
+  different landing branches read independently of each other and of
+  the home's record; a good read with `ci.toml`, one without it (a
+  verified absence, `number` above 0) and none yet (`number` 0) told
+  apart; a tree holding `ci.toml` with a fault keeps the last good
+  revision and sets `refused`; a tree without it is good whatever its
+  other faults; a move touching `.temper/ci.toml` reads it again, one
+  touching nothing of `.temper/` doesn't; the home's ways and charters
+  unchanged by it.
+- **`ci.toml` covered:** a change adding, editing, deleting or renaming
+  it away is covered in a repository holding no method; one touching
+  neither it nor method is not; a covered change waits for an owner's
+  approval with `temper_dir_sign_off` off, under the queue and the
+  turn; a removal on the playground's forge waits for none; an edit
+  there repairs on the fault.
 - **Fuzzy:** triggers and answers in any order, with failures, delays
   and restarts: the record is the judgement of the latest observation
-  taken, `number` never goes back, and a dropped answer changes nothing.
+  taken, `number` never goes back, and a dropped answer changes nothing,
+  for the home's record and a repository's own alike.
 
 ## 8. Later
 
@@ -379,3 +489,4 @@ it says; a story crossing the root in temper's world.
   renamed file at its new path alone, so a change that only moves a
   file out of `.temper/` touches nothing of it by its paths; the read
   after its landing judges the tree, and the last good revision holds.
+  `ci.toml` alone is covered so, by the probe's two listings (4).

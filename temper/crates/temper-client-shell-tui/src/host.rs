@@ -1124,7 +1124,11 @@ impl Host {
             return;
         }
         if tui::landing(&self.root) {
-            self.notice(tui::Notice::SigningIn);
+            if let Some(event) = tui::landing_command(&self.root, self.state(), self.view.words(), self.words()) {
+                self.event(event, duties);
+            } else {
+                self.notice(tui::Notice::SigningIn);
+            }
             return;
         }
         if let Some(command) = self.bare_own() {

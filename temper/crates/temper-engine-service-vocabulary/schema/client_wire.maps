@@ -196,6 +196,10 @@ record ForgeRow by hand
 enum FullKind = f::FullKind
 record FullTable = f::FullTable
 record Forges by hand
+record FileRevision by hand
+record FileRefusal by hand
+enum FileState = ways::FileState { absent tuple, held tuple }
+record RepositoryFile = ways::RepositoryFile
 record SettingAnswer by hand
 enum SettingEdit by hand
 record ProposalItem by hand
@@ -215,7 +219,7 @@ record WayRole by hand
 record StockWay = ways::WayEntry { items slice, roles slice }
 record PathRule = ways::PathRule
 record PathRules = ways::PathRules { rows slice }
-record WaysPanel = ways::WaysDocument { ways slice }
+record WaysPanel = ways::WaysDocument { ways slice, files slice }
 record WayView
 record ProposalView
 record CharterView

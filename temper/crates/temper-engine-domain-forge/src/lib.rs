@@ -62,11 +62,14 @@ use temper_engine_domain_forge_vocabulary::brief_words;
 mod capabilities;
 pub mod jobs;
 pub use jobs::CLOSE_HOOK;
+mod repository_revision;
 mod temper_revision;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod workflows;
 pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
 mod ci;
+mod ci_checks;
+pub(crate) use ci_checks::ci_checks;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod closer;
 mod execution;
@@ -184,7 +187,7 @@ pub use reconcile::{MissingLink, Need, RecordKind};
 pub mod resources;
 pub use settings::ForgeCharters;
 pub use temper_engine_domain_forge_vocabulary::settings;
-pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, WakeRoom};
+pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, Signers, WakeRoom};
 #[cfg(test)]
 mod fuzzy;
 #[cfg(test)]

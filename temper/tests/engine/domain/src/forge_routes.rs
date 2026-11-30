@@ -402,6 +402,7 @@ pub struct StoryLimits {
     /// Saved and delivered producer branches may coexist with landing branches.
     pub forge_branches: Option<u32>,
     pub forge_statuses: Option<u32>,
+    pub forge_peer_repositories: Option<u32>,
     pub forge_peer_calls: Option<u32>,
     /// CI contexts whose real fake-forge jobs run at every pushed head.
     pub ci_contexts: Option<&'static [&'static [u8]]>,
@@ -1755,7 +1756,7 @@ impl World {
             Self::configurations(with_read, with_change, gate, documents, timing, stock, charter_documents);
         let StoryLimits { turn, tier, across, library_gate_latency, tasks, landing_members, slots, .. } = *timing;
         let mut fake_config = forge_world::fake_config();
-        fake_config.limits.repositories = 2;
+        fake_config.limits.repositories = timing.forge_peer_repositories.unwrap_or(2);
         if let Some(commits) = timing.forge_commits {
             fake_config.limits.commits = commits;
         }
@@ -4198,8 +4199,23 @@ impl World {
         lost
     }
 
+    // Opening and draining are distinct: background observations are queued
+    // after catch-up and can still be in flight when the engine opens.
+    fn await_open(&mut self) {
+        for _ in 0..STEPS {
+            if !self.ends.awaiting_open() {
+                return;
+            }
+            self.tick();
+        }
+        assert!(!self.ends.awaiting_open(), "engine did not open: {:?}", self.root.start_phase());
+    }
+
     pub fn until(&mut self, target: Until) {
-        for _ in 0..200 {
+        if matches!(target, Until::Ready | Until::ForgeReplies) {
+            self.await_open();
+        }
+        for _ in 0..STEPS {
             self.tick();
             let done = match target {
                 Until::Ready | Until::ForgeReplies => {
@@ -4816,6 +4832,7 @@ impl World {
             }
             self.collect();
         }
+        self.await_open();
         let mut quiet = 0;
         for _ in 0..STEPS {
             let commit = self.store.applied;

@@ -336,7 +336,10 @@ fn the_landing_branch_reads_its_workflows_again_only_when_they_may_have_changed(
         ("no room marks next move", Trigger::NoRoom, Some(file_read(b".github/workflows", TIP))),
     ] {
         let mut d = restored(Kind::GitHub);
+        fixtures::connect(&mut d);
+        fixtures::settle_home_reads(&mut d, &env(), [3; 32]);
         let mut out = Queue::uncapped();
+        let mut read_revision = false;
         match trigger {
             Trigger::First => observe(&mut d, b"main", None),
             Trigger::Land { branch, files, changed } => {
@@ -354,6 +357,7 @@ fn the_landing_branch_reads_its_workflows_again_only_when_they_may_have_changed(
                     None => Err(Error::Forbidden),
                 };
                 fixtures::answer(&mut d, call, result);
+                read_revision = branch == b"main" && (files.is_none() || changed > 1);
             }
             Trigger::Failed | Trigger::InFlight | Trigger::Released => {
                 crate::workflows::read(&mut d, &env(), REPO, Some([3; 32]), &mut out);
@@ -467,11 +471,17 @@ fn the_landing_branch_reads_its_workflows_again_only_when_they_may_have_changed(
                 );
             }
         }
-        match expected {
-            Some(read) => {
-                expect_read(&mut d, read);
-            }
-            None => assert!(ready(&mut d).is_empty(), "{name}"),
+        if let Some(read) = expected {
+            expect_read(&mut d, read);
         }
+        if read_revision {
+            let (call, op) = fixtures::next_at(&mut d, &env());
+            assert_eq!(op, Op::Read(file_read(b".temper", TIP)), "{name}");
+            fixtures::answer(&mut d, call, Err(Error::Missing));
+            let revision = d.repository_revision(REPO).expect("repository revision");
+            assert_eq!(revision.observed, 2, "{name}: the comparison triggers a repository read");
+            assert!(revision.ci().is_none() && revision.refused.is_none(), "{name}");
+        }
+        assert!(ready(&mut d).is_empty(), "{name}");
     }
 }

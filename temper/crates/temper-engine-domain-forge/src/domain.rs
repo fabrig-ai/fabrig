@@ -73,6 +73,7 @@ pub(crate) struct PendingLanding {
     before: skein_forge::api::Commit,
     after: skein_forge::api::Commit,
     read_temper: bool,
+    read_repository: bool,
 }
 #[derive(Hash, Debug)]
 pub(crate) struct PendingLost {
@@ -430,6 +431,7 @@ pub struct Domain {
     pub(crate) identities: Map<u16, u32>,
     pub(crate) workflows: crate::workflows::State,
     pub(crate) temper_revisions: crate::temper_revision::State,
+    pub(crate) repository_revisions: crate::repository_revision::State,
     pub(crate) goal_plans: crate::goal_plan::State,
     pub(crate) capabilities: Map<Token, crate::capabilities::Pending>,
     pub(crate) stopping: bool,
@@ -447,6 +449,7 @@ pub struct Domain {
     pub(crate) setting_stock: Option<Box<[crate::settings::Stock]>>,
     pub(crate) held_rules: crate::settings::HeldRules,
     pub(crate) held_charters: crate::ForgeCharters,
+    pub(crate) signers: Map<(u32, u16), crate::Signers>,
     pub(crate) deployment_charters: Box<crate::DeploymentCharters>,
     pub(crate) charter_revision: u64,
     pub(crate) landing_logs: Map<skein_forge::api::Repository, crate::LandingLog>,
@@ -1304,6 +1307,7 @@ impl Domain {
             capabilities: Map::with_capacity(l.repositories),
             workflows: crate::workflows::State::new(l),
             temper_revisions: crate::temper_revision::State::new(l),
+            repository_revisions: crate::repository_revision::State::new(l),
             goal_plans: crate::goal_plan::State::new(l.tasks),
             writers,
             identities: credentials,
@@ -1329,6 +1333,7 @@ impl Domain {
             held_rules: empty_rules(l),
             held_charters: crate::ForgeCharters { change: 0, review: 0 },
             charter_revision: 0,
+            signers: Map::uncapped(),
             deployment_charters: Box::new(crate::DeploymentCharters {
                 reviewer: None,
                 offered: Box::new([]),
@@ -1477,6 +1482,7 @@ impl Domain {
                 ci_news::deadline(self),
                 crate::follows::deadline(self),
                 crate::temper_revision::deadline(self),
+                crate::repository_revision::deadline(self),
                 crate::goal_plan::deadline(self),
                 outage::deadline(self),
                 crate::unmade::deadline(self),
@@ -1585,6 +1591,7 @@ impl Domain {
             || self.client.is_ready()
             || read_line::askable(self)
             || crate::temper_revision::ready(self)
+            || crate::repository_revision::ready(self)
             || crate::goal_plan::ready(self)
     }
 
@@ -1938,15 +1945,18 @@ impl Domain {
     pub fn writable_repositories(&self, project: u32) -> Box<[&Repository]> {
         let mut repositories = List::with_capacity(self.repositories.capacity());
         for (_, repository) in &self.repositories {
-            if repository.role_for(project).is_some()
-                && repository.role_for(project) != Some(Role::Context)
-                && repository.kinds.push
-                && !self.forge_ended(repository.provider.forge)
-            {
+            if self.is_writable(repository, project) {
                 repositories.push(repository.as_ref()).expect("bounded adopted repositories");
             }
         }
         repositories.into_boxed()
+    }
+
+    pub(crate) fn is_writable(&self, repository: &Repository, project: u32) -> bool {
+        repository.role_for(project).is_some()
+            && repository.role_for(project) != Some(Role::Context)
+            && repository.kinds.push
+            && !self.forge_ended(repository.provider.forge)
     }
 
     /// This project's explicitly selected home repository, when adopted.
@@ -2588,9 +2598,11 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::Adopt { request } => adoption::adopt(d, env, request, out),
         Event::TakeAdoption { repository, request } => {
             crate::temper_revision::adopted(d, env, repository, request);
+            crate::repository_revision::adopted(d, env, repository, request);
         }
         Event::ForgetAdoption { repository, restore } => {
             crate::temper_revision::forget(d, repository);
+            crate::repository_revision::forget(d, repository);
             match restore {
                 Some(mut previous) => {
                     let replaced = adoption::owning_project(d.repository(repository));
@@ -2939,6 +2951,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
             ci_hint(d, env, &hint, out);
             crate::temper_revision::hinted(d, env, &hint);
+            crate::repository_revision::hinted(d, env, &hint);
             child(d, env, skein_forge_client::Event::Hint { hint }, out);
         }
         Event::RoomUnavailable { task } => crate::room::pass(d, task),
@@ -3030,6 +3043,9 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         crate::temper_revision::resume(d, env, out);
     }
     if out.len() == before && out.room() > 0 {
+        crate::repository_revision::resume(d, env, out);
+    }
+    if out.len() == before && out.room() > 0 {
         crate::goal_plan::resume(d, env, out);
     }
 }
@@ -3070,6 +3086,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     brief::expire(d, env.now, out);
     crate::follows::fire(d, env.now);
     crate::temper_revision::fire(d, env);
+    crate::repository_revision::fire(d, env);
     crate::goal_plan::fire(d, env.now);
     read_line::prune_makings(d);
     crate::closer::fire(d, env, out);
@@ -3431,6 +3448,8 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     ci_read(d, env, owner, result, out);
                 } else if d.temper_revisions.reading(owner) {
                     crate::temper_revision::answered(d, env, owner, result, out);
+                } else if d.repository_revisions.reading(owner) {
+                    crate::repository_revision::answered(d, env, owner, result, out);
                 } else if crate::goal_plan::reading(d, owner) {
                     crate::goal_plan::answered(d, env, result, out);
                 } else if d.workflows.reading(owner) {
@@ -11082,22 +11101,22 @@ pub(crate) fn record_branch_tip(
     if before == commit || completed_branch(d, resource.repository, &branch) {
         return;
     }
-    let read_temper = d.restore_phase == RestorePhase::Active
-        && d.restart_fresh.is_none()
-        && crate::temper_revision::watches_branch(d, resource.repository, &branch);
+    let active = d.restore_phase == RestorePhase::Active && d.restart_fresh.is_none();
+    let read_temper = active && crate::temper_revision::watches_branch(d, resource.repository, &branch);
+    let read_repository = active && crate::repository_revision::watches_branch(d, resource.repository, &branch);
     let topic = Topic::Landings { repository: resource.repository, branch: branch.clone() };
-    if d.landings.len() >= env.limits.landings.max(env.limits.client.resources) {
+    let sequence = if d.landings.len() < env.limits.landings.max(env.limits.client.resources) {
+        d.sequence.checked_add(1)
+    } else {
+        None
+    };
+    let Some(sequence) = sequence else {
         crate::workflows::landed(d, env, resource.repository, &branch, commit, None, out);
         if read_temper {
             crate::temper_revision::landed(d, env, resource.repository, &branch, Some(commit));
         }
-        publish(d, topic, News::Landing { before, after: commit, files: None }, out);
-        return;
-    }
-    let Some(sequence) = d.sequence.checked_add(1) else {
-        crate::workflows::landed(d, env, resource.repository, &branch, commit, None, out);
-        if read_temper {
-            crate::temper_revision::landed(d, env, resource.repository, &branch, Some(commit));
+        if read_repository {
+            crate::repository_revision::landed(d, env, resource.repository, &branch, Some(commit));
         }
         publish(d, topic, News::Landing { before, after: commit, files: None }, out);
         return;
@@ -11105,7 +11124,7 @@ pub(crate) fn record_branch_tip(
     d.sequence = sequence;
     let owner = Token::new(sequence | (1_u64 << 63));
     d.landings
-        .insert(owner, PendingLanding { topic, before, after: commit, read_temper })
+        .insert(owner, PendingLanding { topic, before, after: commit, read_temper, read_repository })
         .expect("landing capacity preflighted");
     child(
         d,
@@ -11143,12 +11162,19 @@ fn landing_read(
     match &pending.topic {
         Topic::Landings { repository, branch } => {
             crate::workflows::landed(d, env, *repository, branch, pending.after, files.as_deref(), out);
-            if pending.read_temper && crate::temper_revision::touched(files.as_deref(), behind) {
+            if (pending.read_temper || pending.read_repository)
+                && crate::temper_revision::touched(files.as_deref(), behind)
+            {
                 // An older comparison can answer after a newer tip was observed. Its paths
                 // still trigger a read, but not of the now superseded tip.
                 let name = crate::tiers::name(*repository, branch);
                 let tip = if d.branch_head(&name) == Some(pending.after) { Some(pending.after) } else { None };
-                crate::temper_revision::landed(d, env, *repository, branch, tip);
+                if pending.read_temper {
+                    crate::temper_revision::landed(d, env, *repository, branch, tip);
+                }
+                if pending.read_repository {
+                    crate::repository_revision::landed(d, env, *repository, branch, tip);
+                }
             }
         }
         Topic::Ci { .. }
@@ -11693,6 +11719,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::PersonBrief(row) => {
             d.person_briefs.insert((row.party, row.project), row).expect("restored person brief room checked");
         }
+        Stored::RepositoryRevision(row) => {
+            d.repository_revisions.rows.insert(row.repository, row).expect("restored revision room checked");
+        }
         Stored::KeptDocuments(row) => d.goal_plans.restore(row),
         Stored::Documents(row) => {
             d.documents.insert(row.work, row).expect("bounded documents on restore");
@@ -11839,7 +11868,7 @@ pub(super) fn restored(
         }
     }
     d.rebuild_settings();
-    d.restore_landing_settings();
+    d.restore_landing_settings(out);
     crate::landing_log::restored(d, out);
     d.restore_phase = RestorePhase::Restoring;
     d.restart_reads_started = false;
@@ -12130,6 +12159,7 @@ fn read_afresh_complete(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
         writes::readback::restart(d, out);
         emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::ReadAfresh })));
         crate::temper_revision::restart(d, env);
+        crate::repository_revision::restart(d, env);
     }
     if d.restart_reads_started {
         repository_reads::wake(d, env, out);
@@ -12805,6 +12835,13 @@ impl Domain {
                     if need == (Need::Task { task: row.change, retired: None }) {
                         return Key::RedPass { change: row.change, key: row.key.clone() };
                     }
+                }
+            }
+            RecordKind::RepositoryRevision => {
+                if let Need::Repository(repository) = need
+                    && self.repository_revisions.rows.contains_key(&repository)
+                {
+                    return crate::repository_revision::key(repository);
                 }
             }
             RecordKind::KeptDocuments => {

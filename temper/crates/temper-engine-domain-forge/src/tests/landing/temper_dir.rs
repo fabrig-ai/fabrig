@@ -178,6 +178,14 @@ impl Turn {
         roots
     }
 
+    fn probed(&self) -> Vec<Commit> {
+        let mut roots = vec![self.head, self.base];
+        for member in self.d.landing(TASK).unwrap().landing.members.iter().skip(1) {
+            roots.push(member.head.unwrap());
+        }
+        roots
+    }
+
     fn prefix(&self, member: usize) -> Commit {
         self.d.landing(TASK).unwrap().landing.members[member].candidate.unwrap()
     }
@@ -535,14 +543,22 @@ fn the_turn_checks_the_stack_tree_not_the_members_own_head() {
     let evidence = evidence(&requests, 91);
     assert!(turn.reads.contains(&Read::Compare { before: turn.base, after: turn.head }));
     assert_ne!(evidence[0].facts.head, Some(turn.candidate));
-    assert_eq!(evidence[0].facts.temper_dir.check, TemperDirCheck::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence[0].facts.temper_dir.check,
+        TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
     assert_eq!(evidence[1].facts.temper_dir.check, TemperDirCheck::Uncovered);
     assert!(
         turn.reads
             .iter()
             .any(|r| matches!(r, Read::File { head, path, .. } if *head == turn.candidate && path.as_ref() == METHOD))
     );
-    assert!(!turn.reads.iter().any(|r| matches!(r, Read::File { head, .. } if *head == turn.head)));
+    assert!(
+        !turn
+            .reads
+            .iter()
+            .any(|r| matches!(r, Read::File { head, path, .. } if *head == turn.head && path.as_ref() != b".temper"))
+    );
     turn.merge(91);
 }
 
@@ -583,7 +599,7 @@ fn the_turns_owner_sign_off_judges_each_covered_prefix() {
     for stale in [
         ChangeEvidence {
             temper_dir: TemperDirEvidence {
-                check: TemperDirCheck::Passed { tree: prefix },
+                check: TemperDirCheck::Passed { tree: prefix, ci: CiEvidence::default() },
                 ..members[0].facts.temper_dir
             },
             ..members[0].facts.clone()
@@ -614,6 +630,84 @@ fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
 }
 
 #[test]
+fn the_turn_requires_an_owner_for_ci_even_with_sign_off_off() {
+    const CI: &[u8] = b".temper/ci.toml";
+    let mut turn = Turn::with_method(false, false, false, &[file(CI, b"format = 1\n")]);
+    let requests = turn.step(91, ReadFault::None);
+    let members = evidence(&requests, 91);
+    assert_eq!(
+        members[0].facts.temper_dir.check,
+        TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence { touched: true, present: true } }
+    );
+    assert_eq!(members[1].facts.temper_dir.check, TemperDirCheck::Uncovered);
+    assert!(turn.reads.iter().any(|read| matches!(read, Read::File { head, path, .. }
+        if *head == turn.candidate && path.as_ref() == CI)));
+    let owner = Reviewer {
+        person: 8,
+        role: jig_domain_people::Role::Owner.number(),
+        head: turn.head,
+        verdict: api::Verdict::Approve,
+        at: env().wall,
+    };
+    let facts = &members[0].facts;
+    let judge = |reviewers: &[Reviewer]| turn.d.judge_landing(5, 5, 0, TASK, facts.head.unwrap(), facts, reviewers);
+    assert_eq!(judge(&[]), Some(JudgeVerdict::Wait));
+    assert_eq!(
+        judge(&[Reviewer { role: jig_domain_people::Role::Member.number(), ..owner }]),
+        Some(JudgeVerdict::Wait)
+    );
+    assert_eq!(judge(&[owner]), Some(JudgeVerdict::Met));
+    turn.merge(91);
+}
+
+#[test]
+fn a_missing_ci_workflow_repairs_the_covered_change_at_the_candidate() {
+    use crate::tests::ci_checks::GATE_A;
+    use temper_protocol_temper_dir::CI_TOML;
+
+    let mut turn = Turn::with_method(
+        false,
+        false,
+        false,
+        &[
+            file(CI_TOML, GATE_A.as_bytes()),
+            file(b".forgejo/workflows/other.yml", b""),
+            file(b".github/workflows/alpha.yml", b""),
+        ],
+    );
+    let requests = turn.step(91, ReadFault::None);
+    let why = policy::Leave::TemperDir { red: turn.candidate, green: turn.base };
+    assert!(requests.iter().any(|r| matches!(
+        r,
+        Request::LandingDecision { decision: policy::Decision::Leave { member: 0, why: actual }, .. } if *actual == why
+    )));
+    let repaired = turn.d.change(FIRST).expect("covered change");
+    assert!(matches!(repaired.change.state, change::State::Repairing { requested: false, .. }));
+    let words = repaired.temper_dir_fault.as_deref().expect("repair account");
+    assert!(
+        words.ends_with(
+            b"\n.temper/ci.toml:1: `workflow` names `alpha.yml`, and .forgejo/workflows/alpha.yml is missing"
+        )
+    );
+    let workflow_reads: Vec<_> = turn
+        .reads
+        .iter()
+        .filter_map(|read| {
+            if let Read::File { head, path, .. } = read
+                && path.ends_with(b"/workflows")
+            {
+                Some((*head, path.as_ref()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(workflow_reads, [(turn.candidate, b".forgejo/workflows".as_slice())]);
+    assert!(turn.d.landing(TASK).unwrap().landing.members[1].left.is_none());
+    assert_eq!(turn.forge.branch_tip(MAIN), turn.base);
+}
+
+#[test]
 fn a_green_prefix_gets_its_own_judgement() {
     let mut turn = Turn::new(false, true, true);
     let round = open(&mut turn.forge, LOWER);
@@ -625,7 +719,7 @@ fn a_green_prefix_gets_its_own_judgement() {
     let requests = turn.step(91, ReadFault::None);
     let members = evidence(&requests, 91);
     assert_eq!(members.len(), 1);
-    assert_eq!(members[0].facts.temper_dir.check, TemperDirCheck::Passed { tree: green });
+    assert_eq!(members[0].facts.temper_dir.check, TemperDirCheck::Passed { tree: green, ci: CiEvidence::default() });
     assert!(
         turn.reads
             .iter()
@@ -640,8 +734,10 @@ fn a_green_prefix_gets_its_own_judgement() {
 fn one_suspect_repairs_without_a_probe_and_the_survivor_lands_next_round() {
     let mut turn = Turn::blame(false, &[Unit::Unchanged, Unit::Fault]);
     let (red, green) = (turn.candidate, turn.base);
+    let mut roots = turn.probed();
+    roots.push(red);
     let requests = turn.step(91, ReadFault::None);
-    assert_eq!(turn.roots(), [red, green]);
+    assert_eq!(turn.roots(), roots);
     let why = policy::Leave::TemperDir { red, green };
     let row = turn.d.landing(TASK).unwrap();
     assert_eq!(row.landing.members[1].left, Some(why));
@@ -670,8 +766,10 @@ fn one_suspect_repairs_without_a_probe_and_the_survivor_lands_next_round() {
 fn several_suspects_probe_the_midpoints_and_only_the_boundary_repairs() {
     let mut turn = Turn::blame(false, &[Unit::Changed, Unit::Fault, Unit::Changed]);
     let (green, red) = (turn.prefix(0), turn.prefix(1));
+    let mut roots = turn.probed();
+    roots.extend([turn.candidate, green, red]);
     turn.step(91, ReadFault::None);
-    assert_eq!(turn.roots(), [turn.candidate, turn.base, green, red]);
+    assert_eq!(turn.roots(), roots);
     let row = turn.d.landing(TASK).unwrap();
     assert_eq!(row.landing.members[1].left, Some(policy::Leave::TemperDir { red, green }));
     assert_eq!(row.landing.round.ending, Some(policy::RoundEnd::Leave));
@@ -695,8 +793,10 @@ fn several_suspects_probe_the_midpoints_and_only_the_boundary_repairs() {
 #[test]
 fn an_inherited_candidate_fault_holds_all_suspects_and_lands_the_rest() {
     let mut turn = Turn::blame(true, &[Unit::Unchanged, Unit::Changed, Unit::Changed]);
+    let mut roots = turn.probed();
+    roots.push(turn.candidate);
     turn.step(91, ReadFault::None);
-    assert_eq!(turn.roots(), [turn.candidate, turn.base]);
+    assert_eq!(turn.roots(), roots);
     let row = turn.d.landing(TASK).unwrap();
     assert_eq!(row.landing.round.ending, Some(policy::RoundEnd::Leave));
     for (index, change) in [(1, SECOND), (2, THIRD)] {
@@ -728,8 +828,10 @@ fn moved_deployment_charters_make_the_search_judge_the_base_again() {
         limit: 32,
     });
     let first_probe = turn.prefix(0);
+    let mut roots = turn.probed();
+    roots.extend([turn.candidate, first_probe]);
     turn.step(91, ReadFault::RemoveSettings { at: first_probe });
-    assert_eq!(turn.roots(), [turn.candidate, turn.base, first_probe], "reuse the base's pinned read");
+    assert_eq!(turn.roots(), roots, "reuse the base's pinned read");
     for change in [FIRST, SECOND, THIRD] {
         let row = turn.d.change(change).unwrap();
         let change::State::Held { hold, .. } = &row.change.state else { panic!("the base now faults") };
@@ -780,14 +882,20 @@ fn a_refused_candidate_file_reads_again_on_the_next_step() {
     );
     assert!(!turn.d.entries.contains_key(&91));
     let requests = turn.step(92, ReadFault::None);
-    assert_eq!(evidence(&requests, 92)[0].facts.temper_dir.check, TemperDirCheck::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence(&requests, 92)[0].facts.temper_dir.check,
+        TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
 }
 
 #[test]
 fn the_single_landing_checks_the_tree_its_merge_would_land() {
     let mut turn = Turn::new(true, true, false);
     let requests = turn.step(91, ReadFault::None);
-    assert_eq!(evidence(&requests, 91)[0].facts.temper_dir.check, TemperDirCheck::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence(&requests, 91)[0].facts.temper_dir.check,
+        TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
     turn.merge(91);
 }
 
@@ -899,7 +1007,7 @@ fn a_shared_review_keeps_a_nested_landing_at_thirty_two() {
     let requests = turn.step(KEPT_ENTRY, ReadFault::None);
     assert_eq!(
         evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir.check,
-        TemperDirCheck::Passed { tree: turn.candidate }
+        TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
     );
 }
 
@@ -963,6 +1071,6 @@ fn an_ordinary_way_may_take_more_than_twenty_four_stops() {
     let requests = turn.step(KEPT_ENTRY, ReadFault::None);
     assert_eq!(
         evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir.check,
-        TemperDirCheck::Passed { tree: turn.candidate }
+        TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
     );
 }

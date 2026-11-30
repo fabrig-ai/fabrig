@@ -1,5 +1,6 @@
-//! The nested-path fault shared by both .temper/ judgements (temper/docs/design/protocol/way-file.md, 9).
-use crate::{Domain, Repository};
+//! Forge settings and nested-path checks in the shared `.temper/` judgement
+//! (temper/docs/design/protocol/ci-file.md, 5; temper/docs/design/protocol/way-file.md, 9).
+use crate::{Domain, Limits, Repository, ci_checks};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharter;
 use skein_forge::api;
@@ -11,14 +12,29 @@ use temper_protocol_temper_dir::{
 
 use crate::DotTemperRevision;
 
-pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) -> Verdict {
+pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading, limits: &Limits) -> Verdict {
+    let faults = read_way_faults(d, provider, reading);
+    let signers = match d.repository(provider) {
+        Some(repository) => d.signers(repository.project, provider.forge),
+        None => &crate::Signers::Owners,
+    };
     let home = super::home(d, provider);
     let deployment = d.deployment_charters();
+    if let Some(file) = reading.ci_file() {
+        let ci_faults = ci_checks(file, provider, limits).err().unwrap_or_default();
+        reading.judge_with_ci_faults(home, deployment, signers, faults.as_slice(), ci_faults)
+    } else {
+        reading.judge_with_way_faults(home, deployment, signers, faults.as_slice())
+    }
+}
+
+fn read_way_faults(d: &Domain, provider: api::Repository, reading: &Reading) -> List<Fault> {
+    let deployment = d.deployment_charters();
     let Some(defaults) = reading.method_file(ways::work::offers::WAYS_TOML) else {
-        return reading.judge(home, deployment);
+        return List::uncapped();
     };
     let Ok(defaults) = read_ways_toml(defaults) else {
-        return reading.judge(home, deployment);
+        return List::uncapped();
     };
     let repository = d.repository(provider).expect("the reader reads an adopted repository");
     let read_files = reading.method_files();
@@ -26,8 +42,7 @@ pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) ->
     for file in &read_files {
         files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
     }
-    let faults = way_faults(d, repository, files.as_slice(), &defaults, deployment);
-    reading.judge_with_way_faults(home, deployment, faults.as_slice())
+    way_faults(d, repository, files.as_slice(), &defaults, deployment)
 }
 
 impl Domain {

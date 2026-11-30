@@ -4,7 +4,8 @@ This document holds tier definitions, scheduling and run reports, split from [`a
 
 ## 1. Tiers
 
-- **A repository's tiers** are settings beside its gates (`after-landing.md`, section 11):
+- **A repository's tiers** are settings beside its gates (`after-landing.md`, section 11),
+  or its own `.temper/ci.toml`'s where its revision holds one (`landing-settings.md`, 1.4):
   each a name (letters, digits, `-` and `_`, at most 32 bytes), a
   workflow's file, its ignored paths, its report: the
   name of the artifact its run uploads and its format, a JUnit file or
@@ -56,6 +57,15 @@ This document holds tier definitions, scheduling and run reports, split from [`a
   the baseline: blamed on no landing, inherited by the first run after
   it, and kept on the tier's record. The first run's range starts after
   the baseline's tip.
+- **A tier no longer run:** a tier its repository's gates and tiers taken at a
+  start no longer hold, from kind 5 or a file (`landing-settings.md`, 1.4),
+  keeps its record, read-only: no run of it starts, and a run in flight settles
+  what it already asked and ends, `Tier NAME run N: ended, its tier is no longer
+  configured`. Its uncleared findings stay with their holder (`findings.md`,
+  section 6), each naming its tier as no longer run, `tier NAME, no longer run`,
+  wherever its row is read (`../client/ctl/findings.md`), for the triager to
+  drop or hand. A tier of that name taken again at a later start runs on from
+  its record.
 
 A tier's span is excluded from its key. Default landing and explicitly named
 branch definitions keep their byte encodings; following goal branches has a

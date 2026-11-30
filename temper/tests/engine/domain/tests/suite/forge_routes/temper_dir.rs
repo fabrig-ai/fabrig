@@ -1,6 +1,6 @@
 //! The root maps owners' reviews for `.temper/` independently of landing rules.
-use super::approval_identity::{forge_with_only_temper, post_approval_read, settle};
-use super::light_rules::{change_row, pushed_path_change_after_adoption};
+use super::approval_identity::{box_world, forge_with_only_temper, post_approval_read, settle};
+use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_as};
 use super::*;
 use skein_forge::api::{Commit, Read};
 use temper_engine_domain_forge_change::{Repair, State};
@@ -14,6 +14,10 @@ pub(super) const METHOD: &[(&[u8], &[u8])] = &[
     ),
     (b".temper/charters/planner.md", b"+++\nsettings = 'implementer'\n+++\nPlan the change.\n"),
 ];
+
+fn world_with_sign_off(sign_off: bool) -> World {
+    world(forge_top::Mode::Connected, Some(sign_off))
+}
 
 fn world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
     world_with_files(mode, sign_off, &[])
@@ -41,6 +45,11 @@ fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u
             config.forges[0].mode = mode;
             if let Some(sign_off) = sign_off {
                 temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = sign_off;
+                for stock in &mut config.kinds_stock {
+                    if stock.kind == 4 && stock.scope == 1 {
+                        stock.value.size = temper_engine_smith::kinds::size(&stock.value.value);
+                    }
+                }
             } else {
                 config.kinds_stock = config.kinds_stock.iter().filter(|stock| stock.kind != 4).cloned().collect();
             }
@@ -329,5 +338,89 @@ fn a_source_change_without_temper_does_not_compare() {
     settle(&mut world);
     assert_landed(&world, task);
     assert_methodless_reads(&world, head, base, 0);
+    world.close();
+}
+
+#[test]
+fn ci_ignores_the_writer_and_member_but_an_owners_request_repairs() {
+    let (mut world, task, head, _) = pushed_path_change_as(
+        world_with_sign_off(false),
+        b"main",
+        &[(b".temper/ci.toml", b"format = 1\n")],
+        None,
+        Some(2),
+    );
+    settle(&mut world);
+    assert!(matches!(change_row(&world, task).change.state, State::Queued { .. }));
+    assert_eq!(world.merges, 0);
+    for user in [1, 3] {
+        post_approval_read(&mut world, task, user);
+        settle(&mut world);
+        assert_eq!(world.merges, 0, "account {user} cannot sign");
+        assert!(!change_row(&world, task).change.owns_turn);
+    }
+    request_changes(&mut world, task);
+    settle(&mut world);
+    assert!(matches!(change_row(&world, task).change.state,
+        State::Repairing { why: Repair::Review { head: reviewed }, .. } if reviewed == translate::commit(head)));
+    assert_eq!(world.merges, 0);
+    world.close();
+}
+
+#[test]
+fn the_root_gives_its_forge_the_project_signers_at_adoption_start_and_revision() {
+    use forge_top::Signers;
+    use temper_engine_domain_world::kinds;
+    let mut world = box_world();
+    let forge = forge_world::REPO.forge;
+    let unavailable = Signers::NoOwner(b"forge.example".as_slice().into());
+    assert_eq!(world.root.temper_signers(1, forge), &unavailable, "adoption taken without a mapped owner");
+    assert_eq!(world.root.temper_signers(2, forge), &Signers::Owners, "pair not given");
+    world.drain_cut();
+    world.restart_same();
+    world.until(Until::Ready);
+    assert_eq!(world.root.temper_signers(1, forge), &unavailable, "restored before the first read");
+    let prior = kinds::revision(&world.store.rows);
+    let settings = forge_top::settings::ProjectLanding::default();
+    let item = kinds::item(4, 1, 1, &forge_top::settings::Value::Landing(settings));
+    world.send(kinds::change(world.signed_in.expect("the owner's session"), prior, 191, Box::new([item])));
+    settle(&mut world);
+    assert_eq!(kinds::revision(&world.store.rows), prior + 1, "{:?}", world.web_replies);
+    assert_eq!(world.root.temper_signers(1, forge), &unavailable, "new settings revision");
+    world.close();
+}
+
+#[test]
+fn a_saved_ci_file_supplies_repository_gates_after_restart() {
+    const PATH: &[u8] = b".temper/ci.toml";
+    const WORKFLOW: &[u8] = b".forgejo/workflows/alpha.yml";
+    const CI: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
+    let mut world = world_with_sign_off(false);
+    for (path, content) in [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)] {
+        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, content, 1)
+            .expect("repository holds the file before being adopted");
+    }
+    world.adopt();
+    settle(&mut world);
+    let repository = forge_world::REPO;
+    let row = world
+        .store
+        .rows
+        .values()
+        .find_map(|record| match record {
+            Record::Forge { row, .. } => match row.as_ref() {
+                forge_top::Stored::RepositoryRevision(row) if row.repository == repository => Some(row),
+                _ => None,
+            },
+            Record::Core(_) => None,
+        })
+        .expect("adoption's read saved its own revision");
+    assert_eq!(row.ci(), Some(CI), "the read was saved before the restart: {row:?}");
+    assert!(world.root.inspection_repository_gates(1, repository).is_none());
+    world.drain_cut();
+    world.restart_same();
+    world.until(Until::Ready);
+    let checks = world.root.inspection_repository_gates(1, repository).expect("the start took CI checks");
+    assert_eq!(checks.gates.iter().map(|gate| gate.name.as_ref()).collect::<Vec<_>>(), [b"alpha".as_slice()]);
     world.close();
 }

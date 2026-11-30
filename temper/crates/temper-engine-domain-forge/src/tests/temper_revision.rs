@@ -14,6 +14,8 @@ use skein_lib::ReplyTo;
 pub(crate) const PROJECT: u32 = 5;
 const REPOSITORY: &[u8] = b"org/repo";
 const BRANCH: &[u8] = b"staging";
+pub(crate) const SECOND: api::Repository = api::Repository { repository: REPO.repository + 1, ..REPO };
+const SECOND_NAME: &[u8] = b"org/second";
 pub(crate) const WAYS: &[u8] = b".temper/ways/build.toml";
 pub(crate) const GOOD: &[u8] = b"headline = 'A way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
 
@@ -24,7 +26,9 @@ pub(crate) struct World {
     forge_env: Env<fake::Config>,
     calls: Vec<(Token, api::Repository, Read)>,
     seen: Vec<Read>,
+    pub(super) subjects: Vec<api::Repository>,
     pub(crate) saved: Vec<DotTemperRevision>,
+    pub(crate) saved_repositories: Vec<RepositoryRevision>,
     pub(super) erased: Vec<Key>,
     pub(super) plans: Vec<KeptDocuments>,
     pub(super) corrections: Vec<(u64, Commit, Commit, Box<DocumentsChange>)>,
@@ -35,57 +39,74 @@ impl World {
         Self::with_env(seed, files, env())
     }
 
-    pub(super) fn with_env(seed: u64, files: Vec<raw::File>, mut env: Env<Limits>) -> Self {
+    pub(super) fn with_env(seed: u64, files: Vec<raw::File>, env: Env<Limits>) -> Self {
+        Self::with_branch(seed, files, BRANCH, env)
+    }
+
+    pub(super) fn with_branch(seed: u64, files: Vec<raw::File>, branch: &[u8], mut env: Env<Limits>) -> Self {
         let mut config = fake::Config::test();
         config.latency_min = Duration::ZERO;
         config.latency_max = Duration::ZERO;
+        config.limits.repositories = 2;
         config.limits.branches = 8;
         config.limits.files = 128;
         config.limits.commits = 128;
         config.limits.content_bytes = 65_536;
         config.limits.name_bytes = 4_096;
         let forge_env = env.with(config);
-        let mut forge = fake::Domain::new(&forge_env.limits, seed);
-        fake::repository(
-            &mut forge,
-            &forge_env.limits,
-            raw::Setup {
-                id: REPO.repository,
-                name: REPOSITORY.into(),
-                default: BRANCH.into(),
-                tree: files.into(),
-                labels: Box::new([]),
-                checks: forge_env.limits.made_checks.clone(),
-                workflows: Box::new([]),
-                protection: None,
-                hooked: false,
-            },
-        );
-        fake::grant(&mut forge, REPOSITORY, 7, raw::Permission::Admin);
+        let forge = fake::Domain::new(&forge_env.limits, seed);
         env.limits.client.answer_bytes = 131_072;
         let mut d = active_domain_with_limits(&env.limits);
         d.restore_begin(env.wall);
-        Self {
+        let mut world = Self {
             d,
             env,
             forge,
             forge_env,
             calls: Vec::new(),
             seen: Vec::new(),
+            subjects: Vec::new(),
             saved: Vec::new(),
+            saved_repositories: Vec::new(),
             erased: Vec::new(),
             plans: Vec::new(),
             corrections: Vec::new(),
-        }
+        };
+        world.add_repository(REPO, branch, files);
+        world.connect();
+        world
+    }
+
+    pub(crate) fn add_repository(&mut self, repository: api::Repository, branch: &[u8], files: Vec<raw::File>) {
+        let name = repository_name(repository);
+        fake::repository(
+            &mut self.forge,
+            &self.forge_env.limits,
+            raw::Setup {
+                id: repository.repository,
+                name: name.into(),
+                default: branch.into(),
+                tree: files.into(),
+                labels: Box::new([]),
+                checks: self.forge_env.limits.made_checks.clone(),
+                workflows: Box::new([]),
+                protection: None,
+                hooked: false,
+            },
+        );
+        fake::grant(&mut self.forge, name, 7, raw::Permission::Admin);
     }
 
     pub(super) fn take(&mut self, mut out: Queue<Request>) {
         while let Some(request) = out.pop() {
             if let Request::Call { call, repository, op: Op::Read(read) } = request {
                 self.seen.push(read.clone());
+                self.subjects.push(repository);
                 self.calls.push((call, repository, read));
             } else if let Request::SaveTemperRevision { row, .. } = request {
                 self.saved.push(row);
+            } else if let Request::Save { record: Stored::RepositoryRevision(row), .. } = request {
+                self.saved_repositories.push(row);
             } else if let Request::Save { record: Stored::KeptDocuments(row), .. } = request {
                 self.plans.push(row);
             } else if let Request::News { task, news: News::Documents { before, after, change }, .. } = request {
@@ -96,7 +117,7 @@ impl World {
         }
     }
 
-    pub(super) fn event(&mut self, event: Event) {
+    pub(crate) fn event(&mut self, event: Event) {
         let mut out = Queue::uncapped();
         step(&mut self.d, &self.env, event, &mut out);
         self.take(out);
@@ -112,15 +133,25 @@ impl World {
     }
 
     pub(super) fn restart_rows(&mut self, previous: &[Stored]) {
+        let mut restored = vec![Stored::Repository(home())];
+        restored.extend(previous.iter().cloned());
+        self.restart_repository_rows(restored);
+    }
+
+    fn connect(&mut self) {
+        self.event(Event::Connection { forge: REPO.forge, state: fixtures::connected() });
+    }
+
+    pub(crate) fn restart_repository_rows(&mut self, restored: Vec<Stored>) {
         self.calls.clear();
         self.d = domain_with_limits(&self.env.limits);
         self.d.restore_begin(self.env.wall);
-        self.restore_home();
-        for row in previous {
-            self.event(Event::Restore { record: row.clone() });
+        for record in restored {
+            self.event(Event::Restore { record });
         }
         self.event(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         self.event(Event::CatchUp);
+        self.connect();
     }
 
     pub(crate) fn restore_home(&mut self) {
@@ -163,7 +194,7 @@ impl World {
         panic!("the connector did not settle");
     }
 
-    pub(crate) fn answer_for(&mut self, _repository: api::Repository, read: &Read) -> Result<Answer, Error> {
+    pub(crate) fn answer_for(&mut self, repository: api::Repository, read: &Read) -> Result<Answer, Error> {
         let raw_read = if let Read::Branch { branch } = read {
             raw::Read::Branch { branch: branch.clone() }
         } else if let Read::Ref { name } = read {
@@ -188,7 +219,7 @@ impl World {
         } else {
             panic!("unexpected read: {read:?}");
         };
-        let answer = match self.call(raw::Op::Read(raw_read)) {
+        let answer = match self.call_at(repository, raw::Op::Read(raw_read)) {
             Ok(answer) => answer,
             Err(raw::Error::Missing(_)) => return Err(Error::Missing),
             Err(raw::Error::Unavailable | raw::Error::Unreachable) => return Err(Error::Unavailable),
@@ -255,11 +286,20 @@ impl World {
     }
 
     pub(crate) fn call(&mut self, op: raw::Op) -> Result<raw::Answer, raw::Error> {
+        self.call_at(REPO, op)
+    }
+
+    fn call_at(&mut self, repository: api::Repository, op: raw::Op) -> Result<raw::Answer, raw::Error> {
         let mut out = Queue::uncapped();
         fake::step(
             &mut self.forge,
             &self.forge_env,
-            fake::Event::Call { reply_to: ReplyTo::new(Token::new(7)), user: 7, repository: REPOSITORY.into(), op },
+            fake::Event::Call {
+                reply_to: ReplyTo::new(Token::new(7)),
+                user: 7,
+                repository: repository_name(repository).into(),
+                op,
+            },
             &mut out,
         );
         fake::fire(&mut self.forge, &self.forge_env, &mut out);
@@ -273,18 +313,41 @@ impl World {
     }
 
     pub(crate) fn branch_tip(&self, branch: &[u8]) -> Commit {
-        fake::commit_bytes(self.forge.branch(REPOSITORY, branch).unwrap())
+        self.repository_tip(REPO, branch)
+    }
+
+    pub(crate) fn repository_tip(&self, repository: api::Repository, branch: &[u8]) -> Commit {
+        fake::commit_bytes(self.forge.branch(repository_name(repository), branch).unwrap())
     }
 
     pub(crate) fn push(&mut self, branch: &[u8], path: &[u8], words: &[u8]) -> Commit {
-        fake::commit_bytes(fake::advance(&mut self.forge, &self.forge_env, REPOSITORY, branch, path, words, 7).unwrap())
+        self.push_at(REPO, branch, path, words)
+    }
+
+    pub(crate) fn push_at(&mut self, repository: api::Repository, branch: &[u8], path: &[u8], words: &[u8]) -> Commit {
+        fake::commit_bytes(
+            fake::advance(&mut self.forge, &self.forge_env, repository_name(repository), branch, path, words, 7)
+                .unwrap(),
+        )
+    }
+
+    pub(super) fn reset(&mut self, repository: api::Repository, branch: &[u8], tip: Commit) {
+        fake::reset_branch(
+            &mut self.forge,
+            &self.forge_env,
+            repository_name(repository),
+            branch,
+            fake::commit_count(&tip).unwrap(),
+            7,
+        )
+        .unwrap();
     }
 
     pub(crate) fn advance(&mut self, path: &[u8], words: &[u8]) -> Commit {
         self.push(BRANCH, path, words)
     }
 
-    fn observe(&mut self, repository: api::Repository, branch: &[u8], tip: Commit) {
+    pub(super) fn observe(&mut self, repository: api::Repository, branch: &[u8], tip: Commit) {
         let mut out = Queue::uncapped();
         let name = crate::tiers::name(repository, branch);
         let resource =
@@ -305,9 +368,36 @@ impl World {
         self.d.temper_revision(PROJECT).unwrap()
     }
 
+    pub(crate) fn trigger_repository(&mut self, repository: api::Repository, branch: &[u8], tip: Option<Commit>) {
+        crate::repository_revision::landed(&mut self.d, &self.env, repository, branch, tip);
+    }
+
+    pub(super) fn taken(&mut self, repository: api::Repository, request: Token) {
+        self.event(Event::TakeAdoption { repository, request });
+    }
+
+    pub(super) fn repository_roots(&self, repository: api::Repository) -> usize {
+        self.subjects
+            .iter()
+            .zip(&self.seen)
+            .filter(|(subject, read)| {
+                **subject == repository && matches!(read, Read::File {path, ..} if path.as_ref() == b".temper")
+            })
+            .count()
+    }
+
+    pub(super) fn clear_reads(&mut self) {
+        self.seen.clear();
+        self.subjects.clear();
+    }
+
     fn root_reads(&self) -> usize {
         self.seen.iter().filter(|read| matches!(read, Read::File { path, .. } if path.as_ref() == b".temper")).count()
     }
+}
+
+fn repository_name(repository: api::Repository) -> &'static [u8] {
+    if repository == SECOND { SECOND_NAME } else { REPOSITORY }
 }
 
 fn commit_page(commits: Box<[raw::CommitMessage]>, limit: u32) -> Answer {
@@ -371,7 +461,7 @@ fn only_a_taken_home_adoption_reads_the_revision() {
         assert!(requests.iter().any(|r| matches!(r, Request::Adopted { result: Ok(_), .. })));
         w.settle();
         assert_eq!(w.root_reads(), 0, "before root takes or forgets the adoption");
-        w.seen.clear();
+        w.clear_reads();
         if taken {
             w.event(Event::TakeAdoption { repository: REPO, request });
         } else {
@@ -382,7 +472,7 @@ fn only_a_taken_home_adoption_reads_the_revision() {
             assert!(
                 matches!(w.seen.iter().find(|read| matches!(read, Read::Branch { .. } | Read::File { .. })), Some(Read::Branch { branch }) if branch.as_ref() == BRANCH)
             );
-            assert_eq!(w.root_reads(), 1);
+            assert_eq!(w.root_reads(), 2, "the home and repository revisions read separately");
             assert_eq!(
                 (w.revision().number, w.revision().home, w.revision().commit, w.revision().method),
                 (1, REPO, Some(w.tip()), true)
@@ -390,7 +480,7 @@ fn only_a_taken_home_adoption_reads_the_revision() {
             assert_eq!(w.revision().files.as_ref(), &[DotTemperFile { path: WAYS.into(), bytes: GOOD.into() }]);
             assert_eq!(w.saved.len(), 1);
         } else {
-            assert_eq!(w.root_reads(), 0);
+            assert_eq!(w.root_reads(), usize::from(taken && role == Role::Adopted));
             assert_eq!(w.saved, []);
         }
     }
@@ -407,16 +497,16 @@ fn only_relevant_home_landing_comparisons_read_the_revision() {
         OtherRepo,
     }
     for (movement, reads) in [
-        (Move::Temper, 1),
-        (Move::Unknown, 1),
-        (Move::Rewind, 1),
+        (Move::Temper, 2),
+        (Move::Unknown, 2),
+        (Move::Rewind, 2),
         (Move::Unrelated, 0),
         (Move::OtherBranch, 0),
-        (Move::OtherRepo, 0),
+        (Move::OtherRepo, 1),
     ] {
         let mut w = World::new(9, vec![file(WAYS, GOOD)]);
         w.restore_home();
-        let before = w.tip();
+        let mut before = w.tip();
         let (repository, branch, after) = match movement {
             Move::Temper => (REPO, BRANCH, w.advance(WAYS, &[GOOD, b"# changed\n"].concat())),
             Move::Rewind => {
@@ -441,11 +531,12 @@ fn only_relevant_home_landing_comparisons_read_the_revision() {
             Move::Unknown | Move::Unrelated => (REPO, BRANCH, w.advance(b"README", b"unrelated")),
             Move::OtherBranch => (REPO, b"other".as_slice(), w.advance(WAYS, &[GOOD, b"# other\n"].concat())),
             Move::OtherRepo => {
-                let other = api::Repository { repository: REPO.repository + 1, ..REPO };
+                w.add_repository(SECOND, BRANCH, vec![]);
+                before = w.repository_tip(SECOND, BRANCH);
                 w.event(Event::Restore {
-                    record: Stored::Repository(Repository { provider: other, home: false, ..home() }),
+                    record: Stored::Repository(Repository { provider: SECOND, home: false, ..home() }),
                 });
-                (other, BRANCH, w.advance(WAYS, &[GOOD, b"# other\n"].concat()))
+                (SECOND, BRANCH, w.push_at(SECOND, BRANCH, WAYS, GOOD))
             }
         };
         let name = crate::tiers::name(repository, branch);
@@ -460,6 +551,7 @@ fn only_relevant_home_landing_comparisons_read_the_revision() {
         }
         w.settle();
         assert_eq!(w.root_reads(), reads, "{branch:?} {repository:?} {:?}", w.seen);
+        assert_eq!(w.saved.len(), usize::from(reads == 2), "only the home can save a home revision");
     }
 }
 
@@ -511,6 +603,43 @@ fn revision_keeps_last_good_and_retries_only_unread_trees() {
         (hooks_only.revision().number, hooks_only.revision().method, hooks_only.revision().refused.as_ref()),
         (1, false, None)
     );
+}
+
+#[test]
+fn too_many_ci_gates_leave_the_last_good_home_revision() {
+    use super::ci_checks::{GATE_A, GATE_B};
+    use temper_protocol_temper_dir::CI_TOML;
+
+    let mut env = env();
+    env.limits.gates = 1;
+    let mut w = World::with_env(
+        23,
+        vec![
+            file(WAYS, GOOD),
+            file(CI_TOML, GATE_A.as_bytes()),
+            file(b".forgejo/workflows/alpha.yml", b""),
+            file(b".forgejo/workflows/beta.yml", b""),
+        ],
+        env,
+    );
+    w.restore_home();
+    let good = w.tip();
+    w.trigger(Some(good));
+    w.settle();
+
+    assert!(w.seen.iter().any(|read| matches!(read, Read::File { head, path, .. }
+        if *head == good && path.as_ref() == b".forgejo/workflows")));
+    assert_eq!((w.revision().commit, &w.revision().refused), (Some(good), &None));
+
+    let too_many = w.advance(CI_TOML, [GATE_A, GATE_B].concat().as_bytes());
+    w.trigger(Some(too_many));
+    w.settle();
+    let row = w.revision();
+    assert_eq!((row.number, row.commit, row.method), (1, Some(good), true));
+    assert_eq!(row.files.as_ref(), [DotTemperFile { path: WAYS.into(), bytes: GOOD.into() }]);
+    let refusal = row.refused.as_ref().unwrap();
+    assert_eq!(refusal.commit, Some(too_many));
+    assert_eq!(refusal.words.as_ref(), b".temper/ci.toml:5: gates: passes forge.gates");
 }
 
 #[test]
@@ -582,7 +711,7 @@ fn restart_coalesces_triggers_and_drops_stale_or_retired_home_answers() {
     };
     w.restart(Some(row.clone()));
     w.settle();
-    assert_eq!(w.root_reads(), 1);
+    assert_eq!(w.root_reads(), 2);
     assert_eq!(w.revision(), &DotTemperRevision { observed: 84, ..row });
     w.trigger(Some(first));
     let (call, repository, read) = w.next().unwrap();
@@ -594,7 +723,7 @@ fn restart_coalesces_triggers_and_drops_stale_or_retired_home_answers() {
     assert!(w.next().is_none());
     w.answer(call, result);
     w.settle();
-    assert_eq!(w.root_reads(), 3);
+    assert_eq!(w.root_reads(), 4);
     assert_eq!((w.revision().commit, w.revision().number, w.revision().observed), (Some(latest), 8, 86));
 
     w.trigger(Some(latest));

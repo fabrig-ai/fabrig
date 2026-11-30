@@ -10,18 +10,43 @@ use skein_forge_kit::{
 use skein_lib::ReplyTo;
 use skein_lib::stream::Down;
 
+// Room for setup exchanges and overlapping runtime reads on the same fake forge.
+const PEER_STREAMS: u32 = 8;
+// Socket tokens must not alias the components' owner tokens.
+const FIRST_SOCKET: u64 = 1 << 63;
+
 pub(super) struct Forge {
     pub(super) service: fake::Service,
     env: Env<fake::Limits>,
     pub(super) git: git::Domain,
     pub(super) config: git::Config,
-    pub(super) socket: Option<(Token, bool)>,
-    server: Option<fake::Server>,
+    peers: List<Peer>,
+    next_socket: u64,
     only_setup: bool,
+    pub(super) requests: List<Box<[u8]>>,
+}
+
+struct Peer {
+    owner: Token,
+    setup: bool,
+    socket: Token,
+    server: fake::Server,
     pipe: Pipe,
     events: Queue<fake::Event>,
     down: Queue<Down>,
-    pub(super) requests: List<Box<[u8]>>,
+}
+
+impl Peer {
+    fn record_requests(&mut self, requests: &mut List<Box<[u8]>>) {
+        for line in self.pipe.request_lines() {
+            requests.push(Box::from(line.as_slice())).unwrap();
+        }
+    }
+
+    fn close(mut self, service: &mut fake::Service, env: &Env<fake::Limits>, requests: &mut List<Box<[u8]>>) {
+        fake::closed(&mut self.server, service, env, &mut self.events, &mut self.down);
+        self.record_requests(requests);
+    }
 }
 impl Forge {
     pub(super) fn new(refuse_file: bool) -> Self {
@@ -74,12 +99,9 @@ impl Forge {
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             git: git::Domain::new(&config, 7),
             config,
-            socket: None,
-            server: None,
+            peers: List::with_capacity(PEER_STREAMS),
+            next_socket: FIRST_SOCKET,
             only_setup: false,
-            pipe: Pipe::new(7, Cut::Never),
-            events: Queue::with_capacity(8),
-            down: Queue::with_capacity(32),
             requests: List::with_capacity(4096),
         }
     }
@@ -100,21 +122,37 @@ impl Forge {
         }
         self.service.reclaim();
     }
-    fn record_requests(&mut self) {
-        for line in self.pipe.request_lines() {
-            self.requests.push(Box::from(line.as_slice())).unwrap();
+    pub(super) fn record_requests(&mut self) {
+        for peer in self.peers.iter_mut() {
+            peer.record_requests(&mut self.requests);
         }
     }
-    /// Close the old service's stream at a crash without resetting the fake forge's repositories.
-    pub(super) fn disconnect(&mut self) {
-        if let Some(mut server) = self.server.take() {
-            fake::closed(&mut server, &mut self.service, &self.env, &mut self.events, &mut self.down);
-            self.record_requests();
-            self.socket = None;
-            self.events.clear();
-            self.down.clear();
-            self.service.reclaim();
+    pub(super) fn idle(&self) -> bool {
+        self.peers.is_empty()
+    }
+    fn setup_idle(&self) -> bool {
+        for peer in &self.peers {
+            if peer.setup {
+                return false;
+            }
         }
+        true
+    }
+    fn peer_index(&self, setup: bool, entity: Token) -> Option<u32> {
+        for index in 0..self.peers.len() {
+            let peer = self.peers.get(index).unwrap();
+            if peer.setup == setup && (peer.socket == entity || peer.owner == entity) {
+                return Some(index);
+            }
+        }
+        None
+    }
+    /// Close the old service's streams at a crash without resetting the fake forge's repositories.
+    pub(super) fn disconnect(&mut self) {
+        while let Some(peer) = self.peers.swap_remove(0) {
+            peer.close(&mut self.service, &self.env, &mut self.requests);
+        }
+        self.service.reclaim();
     }
     pub(super) fn turn_io(&mut self, engine: &mut crate::engine::Engine) {
         for setup in [true, false] {
@@ -129,16 +167,23 @@ impl Forge {
             for request in pending.into_boxed() {
                 match request {
                     skein_io::Request::Connect { owner, .. } => {
-                        assert!(self.socket.is_none());
-                        self.socket = Some((owner, setup));
-                        self.pipe = Pipe::new(7, Cut::Never);
-                        let mut server = fake::Server::new(owner, &self.env.limits).unwrap();
-                        fake::start(&mut server, &mut self.service, &self.env, &mut self.events, &mut self.down);
-                        self.server = Some(server);
-                        for event in [
-                            skein_io::Event::Connecting { owner, socket: Token::new(123) },
-                            skein_io::Event::Connected { owner },
-                        ] {
+                        assert!(self.peer_index(setup, owner).is_none(), "one live stream per owner");
+                        let socket = Token::new(self.next_socket);
+                        self.next_socket = self.next_socket.checked_add(1).expect("fixture socket space");
+                        let mut peer = Peer {
+                            owner,
+                            setup,
+                            socket,
+                            server: fake::Server::new(socket, &self.env.limits).unwrap(),
+                            pipe: Pipe::new(7, Cut::Never),
+                            events: Queue::with_capacity(8),
+                            down: Queue::with_capacity(32),
+                        };
+                        fake::start(&mut peer.server, &mut self.service, &self.env, &mut peer.events, &mut peer.down);
+                        assert!(self.peers.push(peer).is_ok(), "room for the forge fixture's active streams");
+                        for event in
+                            [skein_io::Event::Connecting { owner, socket }, skein_io::Event::Connected { owner }]
+                        {
                             if setup {
                                 engine.setup.up(event);
                             } else {
@@ -146,17 +191,19 @@ impl Forge {
                             }
                         }
                     }
-                    skein_io::Request::Stream { down, .. } => self.pipe.client_down(down),
-                    skein_io::Request::Close { .. }
-                    | skein_io::Request::CloseAfterFlush { .. }
-                    | skein_io::Request::Abort { .. } => {
-                        let (owner, _) = self.socket.unwrap();
-                        self.record_requests();
-                        self.socket = None;
-                        self.server = None;
-                        // Queued server outputs belong to the closed connection.
-                        while self.down.pop().is_some() {}
-                        while self.events.pop().is_some() {}
+                    skein_io::Request::Stream { stream, down } => {
+                        let index = self.peer_index(setup, stream).expect("the sending stream is open");
+                        let peer = self.peers.get_mut(index).unwrap();
+                        assert_eq!(peer.socket, stream);
+                        peer.pipe.client_down(down);
+                    }
+                    skein_io::Request::Close { entity }
+                    | skein_io::Request::CloseAfterFlush { entity }
+                    | skein_io::Request::Abort { entity } => {
+                        let index = self.peer_index(setup, entity).expect("the closing stream is open");
+                        let peer = self.peers.swap_remove(index).unwrap();
+                        let owner = peer.owner;
+                        peer.close(&mut self.service, &self.env, &mut self.requests);
                         if setup {
                             engine.setup.up(skein_io::Event::Closed { owner });
                         } else {
@@ -177,40 +224,44 @@ impl Forge {
         }
     }
     pub(super) fn turn_server(&mut self, engine: &mut crate::engine::Engine) {
-        if let Some(server) = &mut self.server {
+        for peer in self.peers.iter_mut() {
+            if self.only_setup && !peer.setup {
+                continue;
+            }
+            let server = &mut peer.server;
             fake::resume_with_domain(
                 server,
                 &mut self.service,
                 fake::Hosted { domain: &mut self.git, config: &self.config },
                 &self.env,
-                &mut self.events,
-                &mut self.down,
+                &mut peer.events,
+                &mut peer.down,
             );
             let _head = server.take_head();
-            while let Some(down) = self.down.pop() {
-                self.pipe.server_down(down);
+            while let Some(down) = peer.down.pop() {
+                peer.pipe.server_down(down);
             }
-            if let Some(up) = self.pipe.server_up() {
+            if let Some(up) = peer.pipe.server_up() {
                 fake::up_with_domain(
                     server,
                     &mut self.service,
                     fake::Hosted { domain: &mut self.git, config: &self.config },
                     &self.env,
                     up,
-                    &mut self.events,
-                    &mut self.down,
+                    &mut peer.events,
+                    &mut peer.down,
                 );
             }
             let _head = server.take_head();
-            if let Some(up) = self.pipe.client_up() {
-                let (owner, setup) = self.socket.unwrap();
-                if setup {
-                    engine.setup.up(skein_io::Event::Stream { owner, up });
+            if let Some(up) = peer.pipe.client_up() {
+                let event = skein_io::Event::Stream { owner: peer.owner, up };
+                if peer.setup {
+                    engine.setup.up(event);
                 } else {
-                    engine.forge.up(skein_io::Event::Stream { owner, up });
+                    engine.forge.up(event);
                 }
             }
-            while let Some(event) = self.events.pop() {
+            while let Some(event) = peer.events.pop() {
                 match event {
                     fake::Event::Domain(event) => {
                         let mut replies = Queue::uncapped();
@@ -224,8 +275,8 @@ impl Forge {
                                     &mut self.service,
                                     &self.env,
                                     reply,
-                                    &mut self.events,
-                                    &mut self.down,
+                                    &mut peer.events,
+                                    &mut peer.down,
                                 );
                             }
                         }
@@ -233,7 +284,7 @@ impl Forge {
                         self.git.reclaim();
                     }
                     fake::Event::Close => {
-                        fake::closed(server, &mut self.service, &self.env, &mut self.events, &mut self.down);
+                        fake::closed(server, &mut self.service, &self.env, &mut peer.events, &mut peer.down);
                     }
                     fake::Event::Closed => {}
                 }
@@ -248,7 +299,7 @@ impl Forge {
                 self.record_requests();
                 return;
             }
-            if failed(engine) && engine.setup.runs.is_empty() && self.socket.is_none() {
+            if failed(engine) && engine.setup.runs.is_empty() && self.idle() {
                 return;
             }
         }
@@ -865,8 +916,6 @@ fn assert_owner_link(service: &mut crate::Service, forge: &Forge) {
 
 fn adopt_first(forge: &mut Forge, service: &mut crate::Service) {
     // Hold the connector's idle stream while the setup host probes adoption access.
-    let parked =
-        (forge.socket.take(), forge.server.take(), core::mem::replace(&mut forge.pipe, Pipe::new(7, Cut::Never)));
     forge.only_setup = true;
     let request = root::Application::Forge(domain::Ask::Adopt(domain::Adoption {
         project: 1,
@@ -894,13 +943,12 @@ fn adopt_first(forge: &mut Forge, service: &mut crate::Service) {
     for _ in 0_u32..2000 {
         forge.turn(service);
         probing |= !service.engine.as_ref().unwrap().setup.runs.is_empty();
-        if probing && service.engine.as_ref().unwrap().setup.runs.is_empty() && forge.socket.is_none() {
+        if probing && service.engine.as_ref().unwrap().setup.runs.is_empty() && forge.setup_idle() {
             break;
         }
     }
     assert!(probing, "adoption probes current access");
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty() && forge.socket.is_none(), "adoption probe settled");
-    (forge.socket, forge.server, forge.pipe) = parked;
+    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty() && forge.setup_idle(), "adoption probe settled");
     forge.only_setup = false;
     for _ in 0_u32..2000 {
         forge.turn(service);

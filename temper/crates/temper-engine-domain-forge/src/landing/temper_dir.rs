@@ -3,14 +3,14 @@ use super::{
     GatherRead, Pending, Stage, ask, decide, observe_tip, policy, read_failed, repository, step, wait_for_record,
 };
 use crate::domain::temper_dir::{
-    FaultAt, Probed, Tip, covered, fault_words, guards, in_force, inherited_words, keep_temper_probe, probed,
-    tree_fault,
+    FaultAt, Probed, Tip, ci_touch, covered, fault_words, guards, in_force, inherited_words, keep_temper_probe, probed,
+    tree_fault, tree_uncovered,
 };
-use crate::{Domain, LandingRow, Limits, Request, TemperDirCheck, TemperDirEvidence};
+use crate::{CiEvidence, Domain, LandingRow, Limits, Request, TemperDirCheck, TemperDirEvidence};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read};
 use skein_lib::{Env, List, Map, Queue, Token, len_u64};
-use temper_protocol_temper_dir::{Reading, Touch, Verdict, touched};
+use temper_protocol_temper_dir::{Reading, Touch, Verdict, Workflows, touched};
 
 /// The merge this gather may admit. No result survives the gather or applies
 /// to a different prefix, tip or preparation.
@@ -41,19 +41,21 @@ pub(super) struct Comparison {
     before: Commit,
     after: Commit,
     touch: Touch,
+    whole: bool,
 }
 
 impl Comparison {
     pub(super) fn new(before: Commit, after: Commit, answer: &Result<Answer, Error>) -> Self {
-        let touch = if let Ok(Answer::Compare { before: from, after: to, changed, files, .. }) = answer
+        let (touch, whole) = if let Ok(Answer::Compare { before: from, after: to, changed, files, .. }) = answer
             && *from == before
             && *to == after
         {
-            touched(files, len_u64(files.len()) == *changed)
+            let whole = len_u64(files.len()) == *changed;
+            (touched(files, whole), whole)
         } else {
-            Touch::Unknown
+            (Touch::Unknown, false)
         };
-        Self { before, after, touch }
+        Self { before, after, touch, whole }
     }
 }
 
@@ -64,6 +66,7 @@ pub(super) struct Check {
     sign_offs: Box<[bool]>,
     progress: Progress,
     trees: Map<Commit, Tree>,
+    workflows: Workflows,
     charter_revision: u64,
 }
 
@@ -90,7 +93,7 @@ enum Progress {
 
 #[derive(Hash, Debug)]
 pub(super) enum Judgement {
-    Pass { covered: Box<[bool]> },
+    Pass { members: Box<[TemperDirEvidence]> },
     Fault(CandidateFault),
 }
 
@@ -114,16 +117,10 @@ pub(super) fn checked(p: &Pending, target: Target) -> Option<&Judgement> {
 
 pub(super) fn evidence(p: &Pending, member: u16) -> TemperDirEvidence {
     let check = p.temper_dir.as_deref().expect("merge's candidate was checked");
-    let Progress::Checked(Judgement::Pass { covered }) = &check.progress else {
+    let Progress::Checked(Judgement::Pass { members }) = &check.progress else {
         unreachable!("a merge requires a completed pass")
     };
-    let index = usize::from(member);
-    let check_evidence = if *covered.get(index).expect("member coverage") {
-        TemperDirCheck::Passed { tree: check.target.tree }
-    } else {
-        TemperDirCheck::Uncovered
-    };
-    TemperDirEvidence { check: check_evidence, sign_off: *check.sign_offs.get(index).expect("member sign-off") }
+    *members.get(usize::from(member)).expect("one judgement per member")
 }
 
 pub(super) fn start(
@@ -139,6 +136,12 @@ pub(super) fn start(
         step(d, env, p.task, p.entry, p.heard, out);
         return;
     }
+    let repo = repository(row.landing.members.get(usize::from(target.member)).expect("target member"));
+    let Some(configured) = d.configured(repo.forge) else {
+        read_failed(d, row, &p, Some(Error::NotInstalled), out);
+        return;
+    };
+    let workflows = crate::workflows::directories(configured.kind);
     let members = u32::try_from(row.landing.members.len()).expect("bounded members");
     let mut touches = List::with_capacity(members);
     let mut sign_offs = List::with_capacity(members);
@@ -152,6 +155,7 @@ pub(super) fn start(
         sign_offs: sign_offs.into_boxed(),
         progress: Progress::Comparing(0),
         trees: Map::with_capacity(members.saturating_mul(2).saturating_add(2)),
+        workflows,
         charter_revision: d.charter_revision,
     });
     compare(d, env, owner, p, row, check, out);
@@ -182,7 +186,7 @@ fn compare(
         let after = p.facts.get(index).expect("member facts").head;
         let position = u16::try_from(index).expect("member position");
         let mut probe = probed(d, member.change, after, before);
-        if force && probe.is_none() {
+        if probe.is_none() {
             // A joined member may have no probe at these endpoints (for example, after a restart).
             for commit in [after, before] {
                 if let Some(read) = check.read(env, commit, true) {
@@ -198,7 +202,7 @@ fn compare(
             probe = Some(Probed::new(after, before, head, base));
         }
         let check_possible = match probe {
-            Some(probe) => probe.has_method(),
+            Some(probe) => probe.check_possible(),
             None => true,
         };
         let sign_off_possible = force
@@ -232,7 +236,7 @@ fn compare(
     if could_cover(&check.touches, true, true) {
         read_tree(d, env, owner, p, row, check, out);
     } else {
-        finish(d, owner, p, check, false, false, out);
+        finish(d, owner, p, check, out);
     }
 }
 
@@ -242,7 +246,10 @@ fn member_touch(p: &Pending, index: usize, before: Commit, after: Commit, probe:
         && diff.before == before
         && diff.after == after
     {
-        Some(diff.touch)
+        Some(match probe {
+            Some(probe) => ci_touch(diff.touch, diff.whole, probe.head, probe.base),
+            None => diff.touch,
+        })
     } else if let Some(probe) = probe {
         probe.touch
     } else {
@@ -346,8 +353,8 @@ fn read_tree(
             ask(d, env, owner, p, repo, read, out);
             return;
         }
-        Assessment::Uncovered { method, base_method } => {
-            finish(d, owner, p, check, method, base_method, out);
+        Assessment::Uncovered => {
+            finish(d, owner, p, check, out);
             return;
         }
         Assessment::Judged(judgement) => judgement,
@@ -366,7 +373,7 @@ fn read_tree(
 
 enum Assessment {
     Read { commit: Commit, read: Read },
-    Uncovered { method: bool, base_method: bool },
+    Uncovered,
     Judged(Judgement),
 }
 
@@ -374,13 +381,13 @@ impl Check {
     /// At `root_only`, read the listing just to establish coverage.
     fn read(&mut self, env: &Env<Limits>, commit: Commit, root_only: bool) -> Option<Read> {
         if !self.trees.contains_key(&commit) {
-            let reading = Reading::new(commit, env.limits.client.answer_bytes);
+            let reading = Reading::new(commit, env.limits.client.answer_bytes, self.workflows);
             let read = reading.next().expect("new reader lists the root");
             self.trees.insert(commit, Tree { reading, judged: None }).expect("bounded prefix reads");
             return Some(read);
         }
         let tree = self.trees.get(&commit).expect("tree is kept");
-        if root_only || tree.reading.method_present() == Some(false) {
+        if root_only || tree_uncovered(&tree.reading) {
             return None;
         }
         tree.reading.next()
@@ -394,14 +401,26 @@ impl Check {
         self.trees.get(&commit).expect("root read").reading.method_present() != Some(false)
     }
 
-    fn fault(&mut self, d: &Domain, repo: skein_forge::api::Repository, commit: Commit) -> Option<&Verdict> {
+    fn ci(&self, commit: Commit) -> bool {
+        self.trees.get(&commit).expect("root read").reading.ci_present() == Some(true)
+    }
+
+    fn fault(
+        &mut self,
+        d: &Domain,
+        limits: &Limits,
+        repo: skein_forge::api::Repository,
+        commit: Commit,
+    ) -> Option<&Verdict> {
         let tree = self.trees.get_mut(&commit).expect("judge a read tree");
         if match &tree.judged {
             Some(judged) => judged.charter_revision != d.charter_revision,
             None => true,
         } {
-            tree.judged =
-                Some(TreeJudgement { charter_revision: d.charter_revision, fault: tree_fault(d, repo, &tree.reading) });
+            tree.judged = Some(TreeJudgement {
+                charter_revision: d.charter_revision,
+                fault: tree_fault(d, repo, &tree.reading, limits),
+            });
         }
         tree.judged.as_ref()?.fault.as_ref()
     }
@@ -419,6 +438,14 @@ fn assess(
         return Assessment::Read { commit: tree, read };
     }
     let method = check.method(tree);
+    let ci = check.ci(tree);
+    if ci {
+        for touch in &mut check.touches {
+            if *touch == Touch::Unknown {
+                *touch = Touch::Ci;
+            }
+        }
+    }
     let base_method = if !method && could_cover(&check.touches, false, true) && tree != tip {
         if let Some(read) = check.read(env, tip, true) {
             return Assessment::Read { commit: tip, read };
@@ -428,18 +455,18 @@ fn assess(
         false
     };
     if !could_cover(&check.touches, method, base_method) {
-        return Assessment::Uncovered { method, base_method };
+        return Assessment::Uncovered;
     }
     if let Some(read) = check.read(env, tree, false) {
         return Assessment::Read { commit: tree, read };
     }
-    if check.fault(d, repo, tree).is_none() {
-        return Assessment::Judged(pass(&check.touches, method, base_method));
+    if check.fault(d, &env.limits, repo, tree).is_none() {
+        return Assessment::Judged(pass(check, method, base_method, ci));
     }
     if let Some(read) = check.read(env, tip, false) {
         return Assessment::Read { commit: tip, read };
     }
-    if let Some(fault) = check.fault(d, repo, tip) {
+    if let Some(fault) = check.fault(d, &env.limits, repo, tip) {
         let words = inherited_words(tip, fault);
         let departing = departing(row, &check.touches, None);
         return Assessment::Judged(Judgement::Fault(CandidateFault { departing, why: policy::Leave::Held, words }));
@@ -449,7 +476,7 @@ fn assess(
 
 fn touches_temper(touch: Touch) -> bool {
     match touch {
-        Touch::Method | Touch::Temper | Touch::Unknown => true,
+        Touch::Ci | Touch::Method | Touch::Temper | Touch::Unknown => true,
         Touch::None => false,
     }
 }
@@ -518,7 +545,7 @@ fn search(
         if let Some(read) = check.read(env, prefix, false) {
             return Assessment::Read { commit: prefix, read };
         }
-        if check.fault(d, repo, prefix).is_some() {
+        if check.fault(d, &env.limits, repo, prefix).is_some() {
             red = mid;
         } else {
             green = mid;
@@ -531,31 +558,29 @@ fn search(
     } else {
         suspects.get(green.saturating_sub(1)).expect("green suspect").prefix
     };
-    let fault = check.fault(d, repo, red).expect("red boundary faults");
+    let fault = check.fault(d, &env.limits, repo, red).expect("red boundary faults");
     let why = policy::Leave::TemperDir { red, green };
     let words = fault_words(FaultAt::Boundary { red, green }, fault, 65_536).expect("bounded fault account");
     let departing = departing(row, &check.touches, Some(suspect.unit));
     Assessment::Judged(Judgement::Fault(CandidateFault { departing, why, words }))
 }
 
-fn pass(touches: &[Touch], method: bool, base_method: bool) -> Judgement {
-    let mut coverage = List::with_capacity(u32::try_from(touches.len()).expect("bounded members"));
-    for touch in touches {
-        coverage.push(covered(*touch, method, base_method)).expect("one coverage per member");
+fn pass(check: &Check, method: bool, base_method: bool, ci_present: bool) -> Judgement {
+    let mut members = List::with_capacity(u32::try_from(check.touches.len()).expect("bounded members"));
+    for (&touch, &sign_off) in check.touches.iter().zip(&check.sign_offs) {
+        let check = if covered(touch, method, base_method) {
+            let ci = CiEvidence { touched: touch == Touch::Ci, present: ci_present };
+            TemperDirCheck::Passed { tree: check.target.tree, ci }
+        } else {
+            TemperDirCheck::Uncovered
+        };
+        members.push(TemperDirEvidence { check, sign_off }).expect("one judgement per member");
     }
-    Judgement::Pass { covered: coverage.into_boxed() }
+    Judgement::Pass { members: members.into_boxed() }
 }
 
-fn finish(
-    d: &mut Domain,
-    owner: Token,
-    mut p: Pending,
-    mut check: Box<Check>,
-    method: bool,
-    base_method: bool,
-    out: &mut Queue<Request>,
-) {
-    check.progress = Progress::Checked(pass(&check.touches, method, base_method));
+fn finish(d: &mut Domain, owner: Token, mut p: Pending, mut check: Box<Check>, out: &mut Queue<Request>) {
+    check.progress = Progress::Checked(pass(&check, false, false, false));
     p.temper_dir = Some(check);
     decide(d, owner, p, out);
 }

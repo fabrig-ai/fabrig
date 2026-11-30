@@ -92,9 +92,9 @@ fn judge_project(
     deployment: &temper_engine_domain_forge::DeploymentCharters,
 ) -> temper_protocol_temper_dir::Verdict {
     use skein_forge::api::{Answer, Entry, EntryKind};
-    use temper_protocol_temper_dir::{Home, Reading};
+    use temper_protocol_temper_dir::{Home, Reading, Signers, Workflows};
     let head = [0; 32];
-    let mut read = Reading::new(head, 65_536);
+    let mut read = Reading::new(head, 65_536, Workflows::Forgejo);
     for (path, name, kind) in [
         (b".temper".as_slice(), b"charters".as_slice(), EntryKind::Directory),
         (b".temper/charters".as_slice(), b"implementer.md".as_slice(), EntryKind::File),
@@ -115,7 +115,7 @@ fn judge_project(
     }))
     .unwrap();
     assert!(read.next().is_none());
-    read.judge(Home::Here, deployment)
+    read.judge(Home::Here, deployment, &Signers::Owners)
 }
 
 #[test]

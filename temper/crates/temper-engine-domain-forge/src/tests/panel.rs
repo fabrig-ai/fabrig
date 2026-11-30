@@ -740,6 +740,7 @@ fn running_tier(d: &mut Domain, number: u64, tip: skein_forge::api::Commit, comm
                     failing: p::Failures::Tests(Box::new([])),
                     flakes: Box::new([]),
                     run: Some(p::Run {
+                        checks: None,
                         number,
                         tip,
                         key: tip,

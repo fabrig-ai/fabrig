@@ -360,6 +360,7 @@ fn row() -> v1::FindingRow {
         goal: Some(820),
         reason: Some(filled(400)),
         cleared: Some(v1::FindingClearing { tier: b"slow".as_slice().into(), run: 19, at: 23 }),
+        no_longer_run: None,
         number: u32::MAX,
         kind: v1::FindingKind::Feedback,
         severity: v1::Severity::High,
@@ -399,6 +400,7 @@ fn owner() -> v1::AreaOwner {
 }
 #[test]
 fn findings_documents_and_details_round_trip_at_their_caps() {
+    const TIER_NAME_BYTES: usize = 64; // FindingRow's bound in client/forge/records.md.
     let limits = &v1::CEILINGS;
     let area = v1::AreaRow { name: filled(32), words: filled(480), owner: owner(), holder: Some(holder()) };
     let mut rows = List::with_capacity(128);
@@ -465,8 +467,16 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
         let problem = v1::Findings::decode(limits, &mut Reader::new(&writer.finish())).unwrap_err();
         assert_eq!(problem, v1::Problem { path, reason: skein_codec::Reason::Bound });
     }
+    let retired = v1::FindingRow { cleared: None, no_longer_run: Some(filled(TIER_NAME_BYTES)), ..row() };
     for result in [
         v1::FindingResult::NoFinding,
+        v1::FindingResult::Finding(Box::new(v1::FindingDetail {
+            row: retired.clone(),
+            body: filled(4096),
+            filer: v1::Filer::Task(v1::HolderTask { number: u64::MAX }),
+            blame: Some(blame()),
+            outlook: Box::default(),
+        })),
         v1::FindingResult::Finding(Box::new(v1::FindingDetail {
             row: row(),
             body: filled(4096),
@@ -478,6 +488,11 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
         let answer = v1::FindingAnswer { result };
         assert_eq!(crate::decode_finding_answer(&crate::finding_answer(&answer), limits), Some(answer));
     }
+    let too_long = v1::FindingRow { no_longer_run: Some(filled(TIER_NAME_BYTES + 1)), ..retired };
+    assert_eq!(
+        too_long.encode(limits).unwrap_err(),
+        v1::Problem { path: v1::paths::FINDING_ROW_NO_LONGER_RUN, reason: skein_codec::Reason::Bound }
+    );
 }
 
 #[test]
