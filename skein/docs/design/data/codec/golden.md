@@ -31,7 +31,11 @@
   and its golden files with the generator's output, and each golden
   decodes by the generated code at the ceilings, measures its length,
   encodes back to its bytes, and decodes generically to the same bytes
-  (`run-time.md`, 2.3).
+  (`run-time.md`, 2.3). The checks on its texts are its package's too,
+  beside them, through the generator's and `skein-codec`'s public items:
+  its first version's root layout digest against its literal, the pin's
+  check and the constructs its text holds (below), and each schema of the
+  fixture corpus giving its constructs.
 - **The constructs,** the list the pin holds:
   - each kind (`u8`, `u16`, `u32`, `u64`, `bool`, `duration`, `fixed`,
     `bytes`, `secret`, `text`, `list`, `option`, a record, an
@@ -179,8 +183,8 @@
 - **The generator's own tests:** the schemas it refuses (a type used
   before it is declared, a name used twice, a worst case too large);
   small schemas' encodings and largest values against bytes written by
-  hand; each construct found in a small schema and in `every`'s text,
-  and `missing` naming one taken out of it; a declaration inserted into
+  hand; each construct found in a small schema, whose checks on
+  `every`'s text are `every`'s own tests (above); a declaration inserted into
   a schema, and its line into a maps file, leaving every line of the
   modules generated before in the new ones, in order, the lines added
   being the inserted declaration's (`README.md`, section 4, "Stable

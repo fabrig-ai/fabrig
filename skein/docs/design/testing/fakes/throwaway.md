@@ -84,6 +84,13 @@ relies on (../../forge/forgejo.md, section 2). It makes its own admin user and t
   holds the binary's version line and SHA-256.
 - **Deliveries:** `deliveries/<event>/{request,response}`, one per event of
   ../../forge/README.md, section 6, with a mask map of their own.
+- **The committed corpus** is `skein-forge-conformance`'s: the tool writes
+  under `--out`, and a recording is committed by copying its `transcripts/`
+  and `deliveries/` into that crate's directory, under the same names. The
+  crate serves each case's bytes, and the list of cases, through its API,
+  so the tests that replay them (the dialect's, the fakes', the forge
+  kit's and the tool's own) depend on it and read no other package's
+  directory (../layout.md, 1). `facts.txt` stays with the tool.
 - **Facts:** `facts.txt` has provenance lines, then a line per fact (../../forge/forgejo.md,
   section 2): name, `holds`, `fails` or `unchecked`, reason.
 - **Masking:** one map masks object ids and RFC 3339 times by first

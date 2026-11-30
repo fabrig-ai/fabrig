@@ -29,12 +29,14 @@ testing/skein-rows              one table test's rows: each named as it runs, an
 testing/skein-world             the world harness: the simulated world's run with the referee, the trace and the heap, and the real ring's loop
 testing/skein-echo-client       the fake echo client, a step machine
 testing/skein-throwaway-forgejo the pinned Forgejo run on loopback in a scratch directory (fakes/throwaway.md, 1)
-testing/skein-forge-conformance the conformance records the forge tools share, and their secret scans (fakes/throwaway.md, 2)
+testing/skein-forge-conformance the conformance records the forge tools share, and their secret scans; and the recorded Forgejo corpus, its transcripts and deliveries, served by case to every test that replays them (fakes/throwaway.md, 2)
 testing/skein-fake-channel      a scripted framed peer for a service's protocol worlds (channel.md)
 testing/skein-protocol-kit      what the protocol worlds share: a demand's reads and the draws below them, the sweep's tally, the transcript loader
 testing/skein-json-kit          what a second crate takes of the JSON world: the reference reader, the generator and their outcome types
 testing/skein-http-kit          the HTTP world's reference reader
-testing/skein-tls-kit           the TLS world's certificates, in-memory server, byte driver and step meter, over tests/tls/fixtures
+testing/skein-tls-kit           the TLS world's certificates, in-memory server, byte driver and step meter, over skein-tls-fixtures' certificates
+testing/skein-tls-fixtures      skein's test certificates and keys, and the script that makes them: the chain every TLS test, kit and fake peer trusts or serves, as bytes (../net/tls.md, 5)
+testing/skein-ui-fixtures       the UI kit's inputs that other crates' tests read: Markdown and flow cases (../ui/testing.md, 1)
 testing/skein-llm-kit           the LLM world's wire fixtures and its faces of skein's fake LLM
 testing/skein-fake-peers-kit    shared peer configurations and simulated socket helpers
 testing/skein-forge-kit         the forge machine world's machine, peers, pipes and joint world, and its GitHub face
@@ -59,7 +61,7 @@ tests/json/transcripts          its transcripts, each with what it must decode t
 tests/http                      the HTTP client's and server's and the event stream reader's and writer's machine worlds, each read by a reference reader of `skein-http-kit`, the client and the reader stacked with JSON, and their peaks under scenario ceilings with the counting allocator, skein-http-world
 tests/http/transcripts          its transcripts, responses and, in requests/, requests, each with what it must decode to
 tests/protocol                  the protocol worlds: an LLM client's stack against a server's, joined by bytes cut at random, skein-protocol-world
-tests/llm                       skein-llm's subscription protocol worlds, fragmentation and fault sweeps, and bounds against the counting allocator, skein-llm-world
+tests/llm                       skein-llm's subscription protocol worlds, fragmentation and fault sweeps, and bounds against the counting allocator, skein-llm-world; the archived Anthropic captures they replay, with their provenance, in tests/fixtures/anthropic
 tests/llm-connection            the LLM connection component's worlds, skein-llm-connection-world
 tests/oauth                     the OAuth client against the independent issuer, skein-oauth-world
 tests/oauth-accounts            the OAuth driver's worlds, its owner scripted, skein-oauth-accounts-world (oauth.md)
@@ -69,7 +71,7 @@ tests/forge/protocol            the protocol world: the client and the component
 tests/forge/client              the client world: the client alone under a scripted parent, over the fake forge's domain (../forge/client.md, 10)
 tests/forge/setup               the setup world: the host component over a store of items and the fake forge's setup routes and GitHub layer, through HTTP bytes, and its peak under a scenario ceiling with the counting allocator (../forge/setup/README.md, 5)
 tests/forge/dialect             both dialects' documents, plans and bounds driven from outside, with their fuzzy mutations, skein-forge-dialect-tests
-tests/forge/conformance         the conformance tool, outside the suites: a throwaway Forgejo driven, each fact the dialect relies on recorded (fakes/throwaway.md, 2)
+tests/forge/conformance         the conformance tool, outside the suites: a throwaway Forgejo driven, each fact the dialect relies on recorded, its recordings kept in skein-forge-conformance (fakes/throwaway.md, 2)
 tests/forge/github              GitHub's conformance tool: the hosted fake and owner fixtures (fakes/github.md, 2); tests/suite is github-conformance::suite, simulated (the hosted fake over the simulator, its directories in the fake machine), and the library's own tests hold its checks that drive no runner
 tests/fake-forge                the fake forge's domain, its Forgejo layer and its GitHub service against the counting allocator, skein-fake-forge-tests
 tests/fail-stop                 a panic on any thread aborts the process after its report, through a fixture binary, skein-fail-stop-tests
@@ -80,7 +82,6 @@ tests/codec                     a generated sample codec and its worlds, skein-c
 tests/kv                        the store over file io, the simulated kernel and a crashing fake disk, skein-kv-tests
 tests/browser                   the browser kit's machine world against a fake browser, its tests against real Chromium, and its peaks under scenario ceilings with the counting allocator, skein-browser-world
 tests/tls                       the TLS client's machine worlds against a rustls server in memory, the HTTP client stacked on it, and its peaks under scenario ceilings with the counting allocator, skein-tls-world
-tests/tls/fixtures              its certificates and key, and the script that makes them
 tests/link                      a link's close rule against a rustls server in memory, skein-link-world (../net/link.md, 4)
 tests/ui                        skein-ui's peaks under scenario ceilings with the counting allocator, and its comparisons with naive functions, skein-ui-tests (../ui/testing.md, 1)
 tests/ui-text                   the text shell's terminal on the simulated machine, skein-ui-text-tests (../ui/text.md, 8)
@@ -94,6 +95,8 @@ examples/ui/*                   the UI example: its view, its browser shell and 
 ```
 
 **A world's library is its own.** No package, whichever tree it's in, depends on a package under `skein/tests/`: what a second crate needs from a world lives in a kit under `testing/` (../../foundation/testing-strategy.md, 7), and the world's own suite reads it through its library, which re-exports the kit. No `#[path]` under `skein/` reaches outside its package. `tests/boundary/tests/repository/skein_worlds.rs` holds both, for `skein/` alone: it doesn't read the worlds under smith's and temper's `tests/`, and packages still depend on those. It reads the sources in one walk (`tools/crates/design.md`, 3): git lists the tracked Rust sources once and each is read once, the `#[path]` rule taking those under `skein/` and the seam's rule (../forge/connection.md, 10) every one, and a source both rules parse is parsed once. A source git doesn't track is in neither rule.
+
+**A package reads its own files** (`temper/docs/design/draft/own-files.md`, 2): what another package's tests or code read of a file comes through its owner's Rust API, a `pub const` embedding the owner's own file or a function reading it, and the reader depends on the owner. A corpus a kit serves is in that kit; a crate's fixtures that other crates read are in its fixtures crate (../../foundation/cli.md, 3). A fixtures crate that holds bytes alone depends on nothing, so the crate's own step tests read it too and keep no copy; a fixture a crate's step tests share with a world, which no crate may name, is held in each, as `skein-llm`'s response heads are.
 
 `crates/*` keeps step tests in `src/`, not `tests/`; outside tests are
 crates under `tests/`, named by path. Fakes follow this too: the forge
