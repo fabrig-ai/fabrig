@@ -50,6 +50,16 @@ impl ForgeStand {
     /// Repositories with the named required CI contexts, all passing.
     #[must_use]
     pub fn with_checks(repositories: &[(&[u8], &[u8], u32)], contexts: &[&[u8]]) -> ForgeStand {
+        Self::with_checks_and_files(repositories, contexts, &[])
+    }
+
+    /// Repositories with passing CI and initial files by repository number, path and content.
+    #[must_use]
+    pub fn with_checks_and_files(
+        repositories: &[(&[u8], &[u8], u32)],
+        contexts: &[&[u8]],
+        files: &[(u32, &[u8], &[u8])],
+    ) -> ForgeStand {
         Self::with_setup(
             repositories
                 .iter()
@@ -62,7 +72,11 @@ impl ForgeStand {
                         id: *id,
                         name: name.into(),
                         default: b"main".as_slice().into(),
-                        tree: Box::new([]),
+                        tree: files
+                            .iter()
+                            .filter(|(repository, _, _)| repository == id)
+                            .map(|(_, path, content)| raw::File { path: (*path).into(), content: (*content).into() })
+                            .collect(),
                         labels: Box::new([]),
                         checks: raw::Checks {
                             cues: Box::new([]),

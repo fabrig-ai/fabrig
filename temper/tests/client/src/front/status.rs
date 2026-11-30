@@ -6,6 +6,7 @@ use temper_engine_domain::{Parts, Record};
 use temper_engine_domain_world::{forge_stand::ForgeStand, store::Store};
 
 const SESSION: Duration = Duration::from_secs(2 * 60 * 60);
+const REPOSITORY: u32 = 7; // The shop in fixtures::REPOSITORIES.
 
 impl Joint {
     /// The person's session spans two sittings of Home's fake clock.
@@ -44,7 +45,10 @@ impl Joint {
 
     fn status_landing(seed: u64, limits: client::Limits, mode: LandingMode) -> Self {
         let mut front = Self::change_landing(seed, &limits, Some(SESSION), mode, false, None, None);
-        front.engine.forge = Some(ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
+        // A project-owned plan lets the goal land its held branch as is.
+        let files: &[(u32, &[u8], &[u8])] =
+            if matches!(mode, LandingMode::Goal) { &[(REPOSITORY, b".goal/project.md", b"shared plan")] } else { &[] };
+        front.engine.forge = Some(ForgeStand::with_checks_and_files(fixtures::REPOSITORIES, &[b"build"], files));
         fixtures::adopt_change_repository(&mut front);
         front
     }
@@ -52,7 +56,7 @@ impl Joint {
     /// Hand an already pushed branch to the real change procedure.
     pub fn begin_status_landing(&mut self) -> u64 {
         const BRANCH: &[u8] = b"temper/status";
-        self.engine.forge.as_mut().expect("fake forge").push_branch(7, BRANCH);
+        self.engine.forge.as_mut().expect("fake forge").push_branch(REPOSITORY, BRANCH);
         // The fixture reads its caller from a durable sign-in reply; Home has drained the adoption's.
         self.engine.sign_in();
         self.engine.settle();
@@ -61,10 +65,16 @@ impl Joint {
 
     /// Start a tracked goal holding its own branch (temper/docs/design/domain/forge/branches.md, 1).
     pub fn begin_status_goal(&mut self) -> u64 {
+        use jig_domain_contract::{
+            ops::{Act, Actor, Batch, Op},
+            requests::ApplicationScope,
+        };
         use jig_domain_people as people;
         self.engine.sign_in();
         self.engine.settle();
-        let people::Ask::Create { project, mut batch } = self.engine.chat_ask(1, b"Land one piece of work") else {
+        let intent = self.engine.chat_ask(1, b"Land one piece of work");
+        let project = intent.project();
+        let Some(Op::Create { batch: Batch::People(mut batch) }) = intent.ops.into_boxed().into_iter().next() else {
             panic!("goal batch")
         };
         let goal = &mut batch[0];
@@ -73,12 +83,19 @@ impl Joint {
         goal.flags = people::Flags { listed: true, ..people::Flags::PLAIN };
         goal.contract = people::Contract::Report { words: 128 };
         goal.symbols = Box::new([people::Symbol { connector: fixtures::FORGE, symbol: 1 }]);
-        self.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+        self.engine.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(Act::one(
+                Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(92)),
+                    sign_in: self.engine.session(),
+                    key: [92; 16],
+                },
+                ApplicationScope::Project(project),
+                Op::Create { batch: Batch::People(batch) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(92)),
-            sign_in: self.engine.session(),
-            key: [92; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         self.settle();
         let goal = self

@@ -2,6 +2,10 @@
 use super::*;
 use crate::forge_routes::{change_tool, goal_landing, reviews};
 use jig_client_protocol_wire as jig;
+use jig_domain_contract::{
+    ops::{Act, Actor, Op},
+    requests::ApplicationScope,
+};
 use skein_fake_forge_domain::api as raw;
 use temper_engine_domain_forge_change as change;
 
@@ -136,28 +140,26 @@ fn assert_reads(world: &mut World, piece: &Piece, expected: Option<&w::Attention
     }
 }
 
-fn ask(world: &mut World, key: u8, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(world: &mut World, key: u8, op: Op) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act::one(
+            Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in: world.signed_in.expect("owner"),
+                key: [key; 16],
+            },
+            ApplicationScope::Project(PROJECT),
+            op,
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
 }
 
 fn close_piece(world: &mut World, piece: &Piece) {
-    ask(
-        world,
-        96,
-        people::Ask::Cancel {
-            project: PROJECT,
-            task: piece.milestone,
-            reason: b"Fixture done".as_slice().into(),
-            grace: None,
-        },
-    );
+    ask(world, 96, Op::Cancel { task: piece.milestone, reason: b"Fixture done".as_slice().into(), grace: None });
     for run in world.assigned.clone() {
         let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(run.task)));
         if let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) = world.store.rows.get(&key)
@@ -170,7 +172,7 @@ fn close_piece(world: &mut World, piece: &Piece) {
 }
 
 fn stop(world: &mut World, task: u64) -> (w::Attention, u64) {
-    ask(world, 94, people::Ask::Stop { project: PROJECT, task, reason: b"Park the fix".as_slice().into() });
+    ask(world, 94, Op::Stop { task, reason: b"Park the fix".as_slice().into() });
     let row = live_task(world, task);
     let category = jig::HoldCategory::Placed(jig::HoldCategoryPlaced { hold: row.placed.expect("placed hold") });
     let since = row.held_since.unwrap_or(row.phase_since).as_nanos();
@@ -190,7 +192,7 @@ fn a_jig_hold_reaches_its_change_goal_and_milestone_parts() {
     answer(&mut world, &producer, 0, tasks::End::Parked);
     watch_attention(&mut world, GOAL_WATCH, wire::GOAL_PART, piece.goal);
     acknowledge(&mut world, GOAL_WATCH);
-    ask(&mut world, 95, people::Ask::Release { project: PROJECT, task: piece.change, revision, again: None });
+    ask(&mut world, 95, Op::Release { task: piece.change, revision, again: None });
     assert_eq!(delivered_attention(&world, GOAL_WATCH, wire::GOAL_PART, piece.goal), None);
     assert_reads(&mut world, &piece, None);
     close_piece(&mut world, &piece);
@@ -289,16 +291,7 @@ fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
 fn a_forge_hold_stands_for_the_change_tasks_jig_hold() {
     const HOLD_TICKS: u32 = 200; // The repair worlds' CI observation horizon.
     let (mut world, piece, repair, _) = repairing();
-    ask(
-        &mut world,
-        94,
-        people::Ask::Cancel {
-            project: PROJECT,
-            task: repair.task,
-            reason: b"No repair".as_slice().into(),
-            grace: None,
-        },
-    );
+    ask(&mut world, 94, Op::Cancel { task: repair.task, reason: b"No repair".as_slice().into(), grace: None });
     answer(&mut world, &repair, 1, tasks::End::Parked);
     world.advance_ticks(HOLD_TICKS);
     let row = world.store.change(piece.change).expect("forge change");

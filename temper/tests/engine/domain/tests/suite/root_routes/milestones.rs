@@ -302,7 +302,14 @@ fn milestone_attention_orders_two_holds_by_start_then_task() {
         let mut driver = fixture();
         for (key, task, at) in [(83, HIGHER, EARLIER), (84, LOWER, lower_at)] {
             driver.env.wall = at;
-            ask(&mut driver, key, people::Ask::Stop { project: 1, task, reason: b"Wait".as_slice().into() });
+            ask(
+                &mut driver,
+                key,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Stop { task, reason: b"Wait".as_slice().into() },
+                ),
+            );
             if let Some(attempt) = tasks::run_attempt(&driver.task(task).expect("live goal").phase) {
                 driver.answer(Token::new(7), task, attempt, 0, tasks::End::Parked, engine::Parts::none());
                 advance(&mut driver);

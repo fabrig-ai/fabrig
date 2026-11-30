@@ -395,6 +395,7 @@ fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
 fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_the_brief() {
     const CHILD_TITLE: &[u8] = b"Prepare the widget on the goal branch";
     let mut world = open_status_world(status_world(true, true));
+    goal_landing::project_plan(&mut world);
     let intent = goal_branch::goal_request(&world, true);
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
