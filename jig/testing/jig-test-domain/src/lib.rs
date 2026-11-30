@@ -413,6 +413,8 @@ pub struct Domain {
     next_token: u64,
     topic_calls: Map<Token, (ReplyTo, core::CallKey, u16)>,
     engine: Engine,
+    scripted_part: Option<jig_domain_people::PartyIntent>,
+    scripted_part_reply: Option<(Token, Option<jig_domain_people::Outcome>)>,
     first: connector::Domain,
     second: connector::Domain,
     journal: Journal<Write, Delivery>,
@@ -433,6 +435,17 @@ pub struct Domain {
 }
 
 impl Domain {
+    /// Script the next fake application's core part instead of its release.
+    pub fn stage_application_part(&mut self, part: jig_domain_people::PartyIntent) {
+        assert!(self.scripted_part.is_none() && self.scripted_part_reply.is_none(), "one scripted part at a time");
+        self.scripted_part = Some(part);
+    }
+
+    /// The scripted application's reply, before the fake translates it to its own outcome.
+    pub fn take_application_part_answer(&mut self) -> Option<jig_domain_people::Outcome> {
+        self.scripted_part_reply.take()?.1
+    }
+
     /// Retain holdings reports and answers so a world can delay, lose or interleave
     /// connector traffic (jig/docs/design/domain/tasks/holds.md, 2).
     /// Delay selected resource observations while still answering holdings in the decision.
@@ -660,6 +673,8 @@ impl Domain {
             next_token: 1,
             topic_calls: Map::uncapped(),
             engine,
+            scripted_part: None,
+            scripted_part_reply: None,
             first,
             second,
             journal: Journal::uncapped(limits.journal.release, 0),

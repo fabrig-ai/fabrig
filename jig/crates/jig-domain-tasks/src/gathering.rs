@@ -21,6 +21,43 @@ pub fn executor(executor: Executor) -> bool {
     }
 }
 
+impl Domain {
+    /// Questions from a gathering's delegate go through it to its requesting task.
+    #[must_use]
+    pub fn question_destination(&self, recipient: u64, from: Party) -> u64 {
+        if let Party::Task(source) = from
+            && let Some(source) = record(self, source)
+            && source.requester == Party::Task(recipient)
+        {
+            match self.question_target(Party::Task(recipient)) {
+                Party::Task(target) => target,
+                Party::Person(_) | Party::Deployment { .. } => unreachable!("forwarding targets a task"),
+            }
+        } else {
+            recipient
+        }
+    }
+
+    /// Whether the addressee is the requester or receives their gathering's questions.
+    #[must_use]
+    pub fn question_is_for(&self, requester: Party, asked: Party) -> bool {
+        requester == asked || self.question_target(requester) == asked
+    }
+
+    pub(crate) fn question_target(&self, requester: Party) -> Party {
+        let Party::Task(mut target) = requester else { return requester };
+        for _ in 0..self.names.len() {
+            let Some(row) = record(self, target) else { break };
+            if !executor(row.executor) || !crate::moving::mutable(&row.phase) {
+                break;
+            }
+            let Party::Task(parent) = row.requester else { break };
+            target = parent;
+        }
+        Party::Task(target)
+    }
+}
+
 pub(crate) fn shape(new: &New) -> bool {
     !new.spec.asks
         && new.spec.parameters.is_empty()

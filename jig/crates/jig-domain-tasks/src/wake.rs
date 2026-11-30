@@ -211,7 +211,7 @@ pub(crate) fn met(
         | Phase::Held { was: crate::Was::Waiting | crate::Was::Closing(_), .. }
         | Phase::Ended(_) => return,
     }
-    if crate::run::ends::for_record(row).blocks_claims() || message == 0 || message <= row.last_message {
+    if crate::run::ends::for_record(domain, row).blocks_claims() || message == 0 || message <= row.last_message {
         return;
     }
     let word = Word {

@@ -63,7 +63,7 @@ If omitted: The project default.
 
 Choose what the way's start takes from a chat's offer.
 
-Form: An array of distinct offer inputs; this build reads only `diff`.
+Form: An array of distinct offer inputs; `diff` takes nothing beside it.
 If omitted: Not a chat exit.
 
 ## The values of `takes`
@@ -74,6 +74,27 @@ Land the offered commit as a change from the chat's offer ref. Only an accept st
 
 Form: Alone, on a way starting with a handed change into `base`.
 If omitted: Do not land the offered commit.
+
+### `branch`
+
+Start the way's branch at the offered commit.
+
+Form: On a start holding a branch.
+If omitted: Do not start a branch at the offered commit.
+
+### `words`
+
+Use the offer's title and body as the request.
+
+Form: On any start.
+If omitted: The offer's title alone.
+
+### `documents`
+
+Start the agent's or each gathered goal's documents at their offered commit; a change's agents read them read-only.
+
+Form: On an agent, a gathering or a change an agent produces.
+If omitted: Do not take the chat's documents.
 
 ## A recipe in `[tasks.NAME]`
 

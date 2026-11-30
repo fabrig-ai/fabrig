@@ -332,7 +332,9 @@ fn check(
     operation: crate::Message,
     access: Access,
 ) -> Result<MessagePlan, Box<crate::Problem>> {
-    let crate::Message { task: number, mut word } = operation;
+    let crate::Message { task: recipient, mut word } = operation;
+    let number =
+        if word.kind == MessageKind::Question { domain.question_destination(recipient, word.from) } else { recipient };
     if !domain.ready() {
         return Err(Box::new(crate::Problem {
             task: Some(number),
@@ -371,7 +373,9 @@ fn check(
     };
     let requester = match word.from {
         Party::Person(person) => task.requester == Party::Person(person) || authorized && person != 0,
-        Party::Task(source) => kept.is_some() || task_answer || crate::refs::allows(domain, source, number),
+        Party::Task(source) => {
+            number != recipient || kept.is_some() || task_answer || crate::refs::allows(domain, source, number)
+        }
         Party::Deployment { .. } => false,
     };
     let spoken = match crate::message_family(&word.kind) {
@@ -490,7 +494,7 @@ fn check(
     if let Some(Answering { question, .. }) = answer {
         word.eligible = false;
         for credit in &task.questions {
-            if credit.number == question && credit.asked == task.requester {
+            if credit.number == question && domain.question_is_for(task.requester, credit.asked) {
                 word.eligible = true;
             }
         }
@@ -580,8 +584,10 @@ pub(crate) fn apply_message(
     publish(domain, env, number, out);
     if let Some(source) = asked_by {
         let credit = question_credit(domain, source, number, &prepared.word);
+        let requester = record(domain, source).expect("referenced questioner remains live").requester;
+        let asked_requester = domain.question_is_for(requester, Party::Task(number));
         let source_row = task_mut(domain, source).expect("referenced questioner remains live");
-        source_row.record.asked_requester |= source_row.record.requester == Party::Task(number);
+        source_row.record.asked_requester |= asked_requester;
         crate::activity::append(
             &mut source_row.record,
             prepared.activity_word.at,
@@ -600,8 +606,9 @@ pub(crate) fn apply_message(
         }
         credits.push(credit).expect("answer room reserved");
         source_row.record.questions = credits.into_boxed();
-        source_row.record.phase = crate::run::ends::for_record(&source_row.record)
-            .amended(source_row.record.executor, source_row.record.phase.clone());
+        let kept = crate::run::ends::kept(domain, source);
+        let row = &mut task_mut(domain, source).expect("referenced questioner remains live").record;
+        row.phase = kept.amended(row.executor, row.phase.clone());
         publish(domain, env, source, out);
     }
     crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);

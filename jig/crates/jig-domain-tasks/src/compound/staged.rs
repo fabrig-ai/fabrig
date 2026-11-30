@@ -51,7 +51,7 @@ impl CompoundTask<'_> {
     /// Remaining lifetime delegation allowance under the projected authority.
     #[must_use]
     pub fn tasks_left(&self) -> Option<u32> {
-        self.authority.delegation.tasks.checked_sub(self.made.checked_sub(1)?)
+        Some(self.authority.delegation.tasks.saturating_sub(self.made.checked_sub(1)?))
     }
     /// Reservation a new requester must fund, excluding spend already charged.
     #[must_use]
@@ -246,7 +246,7 @@ impl Staged {
 
     pub(crate) fn record<'a>(&'a self, domain: &'a crate::Domain, number: u64) -> Option<CompoundTask<'a>> {
         let base = self.base(domain, number)?;
-        let mut row = borrowed(base);
+        let mut row = borrowed(base, crate::run::ends::question_in(domain, base));
         for (at, plan) in self.plans.as_slice().iter().enumerate() {
             if let Plan::Cancel(cancel) = plan
                 && let Some(selected) = cancel.closing()
@@ -624,7 +624,7 @@ fn returned_circle(number: u64, phase: Phase) -> Option<(u64, crate::Circle)> {
     }
 }
 
-fn borrowed(base: &TaskRecord) -> CompoundTask<'_> {
+fn borrowed(base: &TaskRecord, question: Option<u64>) -> CompoundTask<'_> {
     CompoundTask {
         base,
         phase: base.phase.clone(),
@@ -656,7 +656,7 @@ fn borrowed(base: &TaskRecord) -> CompoundTask<'_> {
         llm: &base.llm,
         kept_account: base.kept_account,
         grace: base.grace.clone(),
-        question: crate::run::ends::question(&base.questions, base.requester),
+        question,
     }
 }
 

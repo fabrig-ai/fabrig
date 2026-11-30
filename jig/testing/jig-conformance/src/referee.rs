@@ -293,6 +293,8 @@ pub struct Snapshot {
     /// The newest settings revision in the committed view.
     pub newest: u32,
     pub tasks: BTreeMap<u64, Task>,
+    /// Work roots placed beneath a task take their authority from the party that funds them.
+    pub party_work: BTreeMap<u64, u64>,
     pub placed_holds: BTreeMap<u64, PlacedHold>,
     /// Committed conversation positions, live or ended, keyed by party then task.
     pub read_positions: BTreeMap<(u64, u64), u64>,
@@ -321,6 +323,18 @@ pub struct Snapshot {
     pub deleting: BTreeSet<u32>,
     /// Every durable row that names a project or a task, from the store adapter.
     pub naming: Vec<Naming>,
+}
+
+impl Snapshot {
+    fn authority_source(&self, task: &Task) -> Source {
+        if let Some(accepted) = self.accepted_tasks.get(&task.number) {
+            accepted.by
+        } else if let Some(person) = self.party_work.get(&task.number) {
+            Source::Person(*person)
+        } else {
+            task.source
+        }
+    }
 }
 
 /// What names a durable row in a violation's words: kept typed, and
@@ -589,7 +603,7 @@ impl Referee {
     }
 
     fn source<'a>(&'a self, snapshot: &'a Snapshot, task: &Task) -> Option<&'a Scope> {
-        let source = snapshot.accepted_tasks.get(&task.number).map_or(task.source, |accepted| accepted.by);
+        let source = snapshot.authority_source(task);
         match source {
             Source::Task(parent) => snapshot.tasks.get(&parent).map(|task| &task.scope),
             Source::Person(person) => self.policy.people.get(&(task.project, person)),
@@ -649,6 +663,7 @@ impl Referee {
             if !before.is_some_and(|old| {
                 old.scope == task.scope
                     && old.source == task.source
+                    && self.last.authority_source(old) == snapshot.authority_source(task)
                     && self.last.accepted_tasks.get(&task.number) == snapshot.accepted_tasks.get(&task.number)
             }) {
                 let project = self.policy.projects.get(&task.project);
@@ -672,8 +687,7 @@ impl Referee {
                     format_args!("task {} exceeds policy or its authority source", task.number),
                 )?;
                 if !self.first.contains_key(&task.number) {
-                    let authority_source =
-                        snapshot.accepted_tasks.get(&task.number).map_or(task.source, |accepted| accepted.by);
+                    let authority_source = snapshot.authority_source(task);
                     if let Source::Task(parent) = authority_source {
                         let scope = &snapshot.tasks[&parent].scope;
                         require(
@@ -693,7 +707,7 @@ impl Referee {
                             Promise::Authority,
                             "lifetime descendants or depth exceed an ancestor grant",
                         )?;
-                        source = snapshot.accepted_tasks.get(&parent).map_or(ancestor.source, |accepted| accepted.by);
+                        source = snapshot.authority_source(ancestor);
                         depth += 1;
                         require(
                             usize::try_from(depth).expect("depth fits") <= snapshot.tasks.len() + 1,

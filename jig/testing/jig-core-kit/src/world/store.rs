@@ -250,6 +250,12 @@ impl World {
         self.drain();
     }
 
+    /// Cold start under the configuration this story is already using.
+    pub fn restart_current(&mut self) {
+        self.restart_configured(crate::oracle::configuration(&self.restart_config.0))
+            .expect("restart under the story's configuration");
+    }
+
     /// Cold restart from the fixture with the same resource kind declarations.
     pub fn restart(&mut self, seed: u64, requirement: bool) {
         let mut config = fixture(seed, requirement).0;

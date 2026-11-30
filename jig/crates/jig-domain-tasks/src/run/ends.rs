@@ -22,7 +22,7 @@ impl Domain {
     #[must_use]
     pub fn waiting_effect_problem(&self, task: u64) -> Option<crate::Problem> {
         let row = record(self, task)?;
-        let kept = for_record(row);
+        let kept = for_record(self, row);
         if kept.dependencies {
             Some(crate::Problem::naming(Some(task), crate::Refusal::Kept, &row.waiting_on))
         } else {
@@ -36,17 +36,21 @@ impl Domain {
 
 pub(crate) fn kept(domain: &Domain, task: u64) -> Kept {
     match record(domain, task) {
-        Some(row) => for_record(row),
+        Some(row) => for_record(domain, row),
         None => pending(&[], Flags::PLAIN),
     }
 }
 
-/// Publication borrows its row mutably; closing keeps cancellation's partial result.
-pub(crate) fn for_record(row: &crate::TaskRecord) -> Kept {
+pub(crate) fn for_record(domain: &Domain, row: &crate::TaskRecord) -> Kept {
+    for_question(row, question_in(domain, row))
+}
+
+/// Publication borrows its row mutably; the question was read before that borrow.
+pub(crate) fn for_question(row: &crate::TaskRecord, question: Option<u64>) -> Kept {
     match row.phase {
         Phase::Active(_) | Phase::Held { was: Was::Active(_), .. } => {
             let mut kept = pending(&row.waiting_on, row.flags)
-                .with_question(own_question(row))
+                .with_question(question)
                 .with_owing(row.spec.asks && !row.asked_requester);
             kept.agent_delegates = match row.executor {
                 Executor::Agent { .. } => !row.delegates.is_empty(),
@@ -69,13 +73,24 @@ pub(crate) fn pending(dependencies: &[u64], flags: Flags) -> Kept {
 /// The oldest unanswered question addressed to this task's requester (domain/tasks/lifecycle-endings.md, 1).
 #[must_use]
 pub fn own_question(row: &crate::TaskRecord) -> Option<u64> {
-    question(&row.questions, row.requester)
+    question(row, row.requester)
 }
 
-pub(crate) fn question(credits: &[crate::QuestionCredit], requester: crate::Party) -> Option<u64> {
+pub(crate) fn question_in(domain: &Domain, row: &crate::TaskRecord) -> Option<u64> {
+    if row.questions.is_empty() {
+        return None;
+    }
+    question(row, domain.question_target(row.requester))
+}
+
+pub(crate) fn question_at(domain: &Domain, task: u64) -> Option<u64> {
+    question_in(domain, record(domain, task)?)
+}
+
+fn question(row: &crate::TaskRecord, target: crate::Party) -> Option<u64> {
     let mut first = None;
-    for credit in credits {
-        if credit.asked == requester {
+    for credit in &row.questions {
+        if credit.asked == row.requester || credit.asked == target {
             first = Some(match first {
                 Some(old) => core::cmp::min(old, credit.number),
                 None => credit.number,

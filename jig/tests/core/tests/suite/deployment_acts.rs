@@ -648,3 +648,144 @@ fn make_answered(out: &Out, connector: bool, reply: Token) -> bool {
         _ => false,
     }
 }
+
+fn mixed_close_world(seed: u64, no_holder: bool) -> (World, u64, u64, u64) {
+    use super::application_delegates::{party_part, party_recipe, party_work};
+    use jig_core_world::fixtures::ask;
+    use jig_test_profile::fixtures::{Creating, create_chat, people_member};
+    let (mut config, mut limits) = configuration(seed);
+    limits.core.tasks.inbox_bytes = 2048;
+    if no_holder {
+        limits.core.authority.roles = 2;
+        let policy = &mut config.core.seed_projects[0].policy.policy;
+        let mut member = policy.roles[0].clone();
+        member.number = people::Role::Member.number();
+        member.decides = jig_domain_authority::Proposals(0);
+        policy.roles = Box::new([policy.roles[0].clone(), member]);
+        policy.escalation_role = None;
+    }
+    let mut initial =
+        create_chat(&Creating::new(&config.core, limits.core.tasks.tree_tasks), PROJECT, 0, b"chat".as_slice().into());
+    let Op::Create { batch: jig::ops::Batch::People(batch) } = initial.ops.get_mut(0).expect("one chat") else {
+        panic!("chat fixture")
+    };
+    batch[0].budget = people::Budget::Named;
+    batch[0].authority.spend = 60;
+    // The chat decides its delegates' escalations until it is closed.
+    let mut world =
+        World::new(Setup { seed, configuration: Some(config), limits, initial: Some(initial), ..Setup::default() });
+    world.domain.core_mut().person_answers();
+    let chat = world.assignments[0].0;
+    let mut work = people_member(b"save this work", 20);
+    work.authority.tools = core::ToolFamilies::JIG.message.0;
+    let start = party_recipe(b"start", &work);
+    party_work(&mut work, b"keep-working", Box::new([start]));
+    let outcome = party_part(&mut world, 93, 0, Op::Delegate { task: chat, batch: Box::new([work]) });
+    let people::Outcome::Created { first: kept, .. } = outcome else { panic!("party-funded work: {outcome:?}") };
+    ask(
+        &mut world,
+        94,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Delegate { task: chat, batch: Box::new([people_member(b"chat's own work", 20)]) },
+        ),
+    );
+    let Some(people::Reply::Outcome(people::Outcome::Created { first: cancelled, .. })) = world.people_answers.last()
+    else {
+        panic!("task-funded delegate: {:?}", world.people_answers.last());
+    };
+    let cancelled = *cancelled;
+    assert_eq!(live_row(&world, cancelled).funder, tasks::Funder::Task(chat));
+    if no_holder {
+        ask(
+            &mut world,
+            95,
+            people::PartyIntent::one(
+                ApplicationScope::Project(PROJECT),
+                Op::SetRoles { holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]) },
+            ),
+        );
+        assert_eq!(
+            world.people_answers.last(),
+            Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: PROJECT }))
+        );
+    }
+    (world, chat, kept, cancelled)
+}
+
+#[test]
+fn close_moves_party_funded_work_with_its_question_and_reroutes_its_escalation() {
+    let (mut world, chat, work, ordinary) = mixed_close_world(1809, false);
+    let attempt = world.assignments.iter().find(|(task, _)| *task == work).expect("work assigned").1;
+    world.send(world.run_act(
+        core::CallKey { task: work, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(40_201)),
+        Op::Message { task: chat, kind: tasks::MessageKind::Question, words: b"keep going?".as_slice().into() },
+        None,
+    ));
+    let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
+        panic!("question: {:?}", world.answers.last())
+    };
+    let question = *message;
+    world.send(root::Event::connector_up(
+        CONNECTOR,
+        jig::Up::Resources(jig::resources::Up::Hold { task: work, why: tasks::Hold::Drift, source: None }),
+    ));
+    let row = live_row(&world, work);
+    assert_eq!(row.questions[0].asked, tasks::Party::Task(chat));
+    assert!(
+        matches!(row.escalation, tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(task), .. } if task == chat),
+        "{:?}",
+        row.escalation
+    );
+    let funder = row.funder;
+    let numbers = row.numbers;
+    let before = world.commits.len();
+    act(&mut world, KEY, close(chat, PROJECT, Some(GRACE)));
+    let decision = &world.commits[before];
+    let saved = |task, predicate: fn(&tasks::TaskRecord) -> bool| {
+        decision.iter().any(|write| matches!(write,
+            root::Write::Save(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row))))
+            if row.number == task && predicate(row)
+        ))
+    };
+    assert!(saved(work, |row| row.requester == tasks::Party::Person(OWNER)), "move is in the close decision");
+    assert!(
+        saved(ordinary, |row| matches!(row.phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_))),
+        "cancellation is in the close decision"
+    );
+    assert!(saved(chat, |row| row.grace.is_some()), "grace is in the close decision");
+    assert!(matches!(answered(&world), people::Outcome::Compound { operations: 3, .. }));
+    cancelled(&world, ordinary);
+    let row = live_row(&world, work);
+    assert_eq!(
+        (row.work, row.root, row.depth, row.requester, row.funder, row.numbers),
+        (work, work, 0, tasks::Party::Person(OWNER), funder, numbers)
+    );
+    assert_eq!(
+        (row.questions[0].number, row.questions[0].asked, row.questions[0].answerer),
+        (question, tasks::Party::Person(OWNER), tasks::Party::Person(OWNER))
+    );
+    assert!(matches!(
+        row.escalation,
+        tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(OWNER), .. }
+    ));
+    let row = live_row(&world, chat);
+    assert!(!row.question_lines.iter().any(|line| line.message == question));
+    assert!(row.references.contains(&work));
+    assert_eq!(row.grace.as_ref().expect("chat gets grace").reason.as_ref(), REASON);
+    let row = live_row(&world, work);
+    assert!(world.domain.core().waiting_entries(&world.env().limits.core, row).iter().any(|entry| {
+        entry.whom == people::Whom::Person(OWNER) && entry.kind == (people::EntryKind::Question { message: question })
+    }));
+}
+
+#[test]
+fn close_cancels_party_funded_work_when_its_person_cannot_move_it() {
+    let (mut world, chat, work, ordinary) = mixed_close_world(1810, true);
+    act(&mut world, KEY, close(chat, PROJECT, Some(GRACE)));
+    assert!(matches!(answered(&world), people::Outcome::Compound { operations: 3, .. }));
+    cancelled(&world, work);
+    cancelled(&world, ordinary);
+    assert!(live_row(&world, chat).grace.is_some());
+}
