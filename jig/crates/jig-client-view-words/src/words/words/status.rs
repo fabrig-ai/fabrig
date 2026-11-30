@@ -36,6 +36,7 @@ impl Words {
                 self.text(b, P::Word(Word::Status(StatusWord::WaitingForYou)), &[]);
                 let phrase = match kind {
                     WaitedFor::Question => P::Question,
+                    WaitedFor::Words => P::InboxWords,
                     WaitedFor::Proposal => P::Proposal,
                     WaitedFor::Escalation => P::Escalation,
                     WaitedFor::PersonTask => P::PersonTask,

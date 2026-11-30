@@ -564,6 +564,7 @@ fn change_facts(change: &engine::Change, commit: u64, out: &mut Vec<Observed>) {
                 | ReadValue::Setting(_)
                 | ReadValue::Revision(_)
                 | ReadValue::TaskText(_)
+                | ReadValue::Words(_)
                 | ReadValue::Revisions(_) => false,
             };
             if terminal {
@@ -579,6 +580,7 @@ fn change_facts(change: &engine::Change, commit: u64, out: &mut Vec<Observed>) {
                 | ReadValue::Waits(_)
                 | ReadValue::Me(_)
                 | ReadValue::EndedPage(_)
+                | ReadValue::Words(_)
                 | ReadValue::Question(_)
                 | ReadValue::Ended(_)
                 | ReadValue::History(_)
@@ -623,6 +625,7 @@ impl Scripted {
             Read::Task { task } => Some(ObjectKey::Task(*task)),
             Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
             Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
+            Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
             Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
             Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
             Read::Result { task } => Some(ObjectKey::Result(*task)),

@@ -53,13 +53,17 @@ pub(crate) fn parts(
     let amendments = amendments(core, env, task, &step.ops)?;
     let mut messages = List::with_capacity(env.limits.tasks.batch.saturating_add(env.limits.tasks.inbox_messages));
     let mut ordinary = 0_u32;
-    let Some(row) = core.tasks.task(task) else { return Err(problem(task, tasks::Refusal::Unknown)) };
+    if core.tasks.task(task).is_none() {
+        return Err(problem(task, tasks::Refusal::Unknown));
+    }
     for op in &step.ops {
         let Op::Message { task: target, kind, words } = op else { continue };
-        if row.requester != tasks::Party::Task(*target)
-            && !row.delegates.contains(target)
-            && !row.references.contains(target)
-        {
+        let answers = if let tasks::MessageKind::Answer { question } = kind {
+            core.tasks.question_answer_reference(*target, task, *question)
+        } else {
+            false
+        };
+        if !answers && !core.tasks.message_reference(task, *target) {
             return Err(problem(*target, tasks::Refusal::Reference));
         }
         ordinary = ordinary.saturating_add(1);
@@ -108,7 +112,7 @@ fn procedure_word(
     kind: tasks::MessageKind,
     words: Box<[u8]>,
 ) -> tasks::Word {
-    tasks::Word { number, from: tasks::Party::Task(task), kind, words, at, hits: 1, eligible: true }
+    tasks::Word { number, from: tasks::Party::Task(task), kind, words, at, hits: 1, eligible: true, passed: None }
 }
 
 pub(crate) fn apply(
@@ -118,9 +122,20 @@ pub(crate) fn apply(
     task: u64,
     step: u64,
     read: Option<u64>,
-    decision: tasks::ProcedureDecision,
+    mut decision: tasks::ProcedureDecision,
 ) -> Queue<Output> {
     let token = reply_to.into_token();
+    let Some(row) = core.tasks.task(task) else {
+        drop(core.land(token));
+        return Queue::uncapped();
+    };
+    let passed = match route_messages(core, &env.limits, row.project, &mut decision.messages) {
+        Ok(passed) => passed,
+        Err(problem) => {
+            drop(core.land(token));
+            return refused(core, task, step, Why::Problem(problem));
+        }
+    };
     let bindings = match core.bind_batch(&env.limits, Some(task), &decision.batch, None) {
         Ok(bindings) => bindings,
         Err(problem) => {
@@ -184,6 +199,7 @@ pub(crate) fn apply(
                 step,
                 first,
                 revisions: revisions.into_boxed(),
+                passed,
             }),
         )));
     }
@@ -193,6 +209,30 @@ pub(crate) fn apply(
         out.push(later.pop().expect("deferred immediate output count"));
     }
     out
+}
+
+#[expect(clippy::result_large_err, reason = "step refusals retain exact owner diagnostics")]
+fn route_messages(
+    core: &Core,
+    limits: &Limits,
+    project: u32,
+    messages: &mut [tasks::ProcedureMessage],
+) -> Result<Box<[(u32, tasks::Party)]>, tasks::Problem> {
+    let mut passed = List::with_capacity(limits.tasks.batch);
+    for (at, part) in messages.iter_mut().enumerate() {
+        if part.notice.is_some() {
+            continue;
+        }
+        if let Err(why) = crate::admission::messages::route(core, limits.tasks.depth, project, &mut part.message) {
+            return Err(tasks::Problem::new(Some(part.message.task), why));
+        }
+        if let Some(mark) = part.message.word.passed {
+            let at = u32::try_from(at).expect("bounded step messages");
+            let reader = crate::admission::messages::reader(core, part.message.task, mark);
+            passed.push((at, reader)).expect("ordinary step messages are bounded");
+        }
+    }
+    Ok(passed.into_boxed())
 }
 
 fn take_refusal(child: &mut Queue<tasks::Request>) -> Option<Why> {

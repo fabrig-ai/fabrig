@@ -44,7 +44,7 @@ pub fn frame_two_projects() -> d::Frame {
         deployment_role: None,
         projects,
         needs: 7,
-        need_counts: jig_domain_people::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7 },
+        need_counts: jig_domain_people::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7, words: 0 },
         updates: d::Count::Known(7),
         results_seen: 7,
         retention: Duration::from_nanos(19),

@@ -504,6 +504,7 @@ fn a_starting_run_hears_its_met_dependency_by_name() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
     }]);
     let window = smith::Window { turns: 1, bytes: 100_000 };
     let smith::Event::Start(smith::Start { messages, .. }) = start(
@@ -533,6 +534,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         },
         tasks::Word {
             number: 9,
@@ -542,6 +544,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         },
     ]);
     let smith::Event::Start(smith::Start { messages, .. }) = start(
@@ -1204,7 +1207,7 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
 fn a_defer_answer_names_the_question_instead_of_a_sent_message() {
     const NUMBER: u64 = 41;
     for (deferred, expected) in [(false, b"Message 41 sent".as_slice()), (true, b"Question 41 deferred")] {
-        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred });
+        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred, passed: None });
         assert_eq!(rendered.text(), expected);
         assert!(!rendered.error());
     }
@@ -4062,6 +4065,7 @@ fn escalations_name_the_subject_revision_and_task_read_recovery() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
         kind: tasks::MessageKind::Escalation { task: 23, revision: 9 },
         words: WHY.into(),
     };
@@ -4170,6 +4174,7 @@ fn task_reads_name_durable_answer_targets_and_answerers() {
         asked: tasks::Party::Task(18),
         line: 106,
         offer: None,
+        passed: None,
     }]);
     let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read))));
     assert!(
@@ -4197,6 +4202,7 @@ fn task_reads_name_received_questions_and_their_deferrals() {
         asked: tasks::Party::Task(18),
         line: 106,
         offer: None,
+        passed: None,
     }]);
     let first = Bound::At { at: FIRST_BOUND, then: AtBound::PassUp };
     let mut by_answer = received_question(24_170, 248_985, FIRST, first);

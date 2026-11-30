@@ -352,6 +352,7 @@ pub(crate) fn identity(value: &ReadValue) -> Option<ObjectKey> {
         ReadValue::Proposal(v) => Some(ObjectKey::Proposal(v.key)),
 
         ReadValue::Escalation(v) => Some(ObjectKey::Escalation(v.task.chip.task)),
+        ReadValue::Words(v) => Some(ObjectKey::Words { task: v.task, message: v.message }),
         ReadValue::Question(v) => Some(ObjectKey::Question { task: v.task.task, message: v.message }),
 
         ReadValue::PersonTask(v) => Some(ObjectKey::PersonTask(v.task.task)),
@@ -387,6 +388,7 @@ fn document_project(value: &ReadValue) -> Option<u32> {
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
         | ReadValue::Me(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::Result(_)
         | ReadValue::History(_)

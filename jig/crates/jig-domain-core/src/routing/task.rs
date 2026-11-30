@@ -414,7 +414,13 @@ fn route_batch(
         Ok(event) => event,
         Err(requests) => return requests,
     };
-    let event = question_event(core, event);
+    let event = match question_event(core, &env.limits, event) {
+        Ok(event) => event,
+        Err(refused) => {
+            out.push(refused);
+            return tag_task_outputs(core, env, out);
+        }
+    };
     super::step::step_tasks_with_charters(core, env, event, &bindings, &mut out);
     crate::effects::resources::resume(core, work);
     tag_task_outputs(core, env, out)
@@ -444,24 +450,29 @@ fn defer_creation(
     crate::effects::resources::defer(core, env, reply_to, kind, (batch, bindings), out, deadline)
 }
 
-// Direct-answer authority stays inside the core's question admission.
-fn question_event(core: &Core, event: tasks::Event) -> tasks::Event {
-    if let tasks::Event::Message { reply_to, project, operation: tasks::Message { task, word } } = event {
-        let person = match core.tasks.task(task) {
-            Some(row) => core.question_requester(row),
-            None => None,
-        };
-        if core.person_answers
-            && word.kind == tasks::MessageKind::Question
-            && let Some(person) = person
-        {
-            tasks::Event::PersonQuestion { reply_to, project, task, person, word }
-        } else {
-            tasks::Event::Message { reply_to, project, operation: tasks::Message { task, word } }
-        }
-    } else {
-        event
+// Messages find their reader before entering the task child. The direct-answer
+// policy applies to questions a conversation receives without a passed mark.
+#[expect(clippy::result_large_err, reason = "a refused entrance reports the addressed task")]
+fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<tasks::Event, tasks::Request> {
+    let tasks::Event::Message { reply_to, project, mut operation } = event else { return Ok(event) };
+    if let Err(why) = crate::admission::messages::route(core, limits.tasks.depth, project, &mut operation) {
+        return Err(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(operation.task), why) });
     }
+    if core.person_answers
+        && operation.word.kind == tasks::MessageKind::Question
+        && operation.word.passed.is_none()
+        && let Some(row) = core.tasks.task(operation.task)
+        && let Some(person) = core.conversation_requester(row)
+    {
+        return Ok(tasks::Event::PersonQuestion {
+            reply_to,
+            project,
+            task: operation.task,
+            person,
+            word: operation.word,
+        });
+    }
+    Ok(tasks::Event::Message { reply_to, project, operation })
 }
 
 pub(crate) fn result_words(result: tasks::TaskResult) -> Box<[u8]> {

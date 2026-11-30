@@ -82,6 +82,7 @@ impl Check {
                 | ReadValue::Waits(_)
                 | ReadValue::Ended(_)
                 | ReadValue::Proposal(_)
+                | ReadValue::Words(_)
                 | ReadValue::Question(_)
                 | ReadValue::Result(_)
                 | ReadValue::History(_)

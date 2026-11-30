@@ -43,6 +43,7 @@ pub(crate) fn read(value: w::Read) -> Option<reads::Read> {
             proposal: value.proposal.number,
         },
         w::Read::Escalation(value) => reads::Read::Escalation { task: value.task },
+        w::Read::Words(value) => reads::Read::Words { task: value.task, message: value.message },
         w::Read::Question(value) => reads::Read::Question { task: value.task, message: value.message },
         w::Read::PersonTask(value) => reads::Read::PersonTask { task: value.task },
         w::Read::Result(value) => reads::Read::Result { task: value.task },
@@ -73,6 +74,7 @@ fn group(parent: w::InboxReadGroup, kind: Option<w::InboxGroup>) -> Option<reads
         }
         Some(w::InboxGroup::Proposals) => (w::InboxReadGroup::Needs, reads::Group::Proposals),
         Some(w::InboxGroup::Escalations) => (w::InboxReadGroup::Needs, reads::Group::Escalations),
+        Some(w::InboxGroup::Words) => (w::InboxReadGroup::Needs, reads::Group::Words),
         Some(w::InboxGroup::Questions) => (w::InboxReadGroup::Needs, reads::Group::Questions),
         Some(w::InboxGroup::PersonTasks) => (w::InboxReadGroup::Needs, reads::Group::PersonTasks),
         Some(w::InboxGroup::Results) => (w::InboxReadGroup::Updates, reads::Group::Results),

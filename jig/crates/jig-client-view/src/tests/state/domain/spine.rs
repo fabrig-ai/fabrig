@@ -68,7 +68,7 @@ pub(in crate::tests) fn open_token(requests: &[Request]) -> jig_client::Handle {
     unreachable!("a watch was opened")
 }
 fn needs() -> Needs {
-    Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 }
+    Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 }
 }
 pub(crate) fn frame(party: u64) -> Me {
     Me {

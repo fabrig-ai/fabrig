@@ -96,6 +96,8 @@ pub enum ObjectKey {
     Escalation(u64),
     /// A question in a task inbox.
     Question { task: u64, message: u64 },
+    /// Words in a task inbox.
+    Words { task: u64, message: u64 },
     /// A task carried out by a party.
     PersonTask(u64),
     /// A task result.

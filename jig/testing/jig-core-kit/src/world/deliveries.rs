@@ -287,6 +287,9 @@ impl World {
                 self.people_replies.push((to.into_token(), reply.clone()));
                 self.people_answers.push(reply);
             }
+            root::Delivery::Party(core::engine::party::Out::NeedArrived { party, project, task, needs }) => {
+                self.need_arrivals.push((party, project, task, needs));
+            }
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }

@@ -72,7 +72,9 @@ impl FrameState<'_> {
                 .checked_add(u64::from(frame.needs.escalations))
                 .expect("three u32 counts fit u64")
                 .checked_add(u64::from(frame.needs.person_tasks))
-                .expect("four u32 counts fit u64");
+                .expect("four u32 counts fit u64")
+                .checked_add(u64::from(frame.needs.words))
+                .expect("five u32 counts fit u64");
             summary.updates = jig_client::contract::Count {
                 value: frame.updates.value.min(limit),
                 limited: frame.updates.limited || frame.updates.value > limit,

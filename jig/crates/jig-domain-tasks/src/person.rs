@@ -268,6 +268,7 @@ pub(crate) fn stalled(
         at: env.wall,
         hits: 1,
         eligible: false,
+        passed: None,
     };
     let row = &mut task_mut(domain, number).expect("waiting person task").record;
     crate::activity::append(row, env.wall, crate::Line::Notified { recipient: requester, word: word.clone() }, out);

@@ -477,6 +477,7 @@ pub(crate) fn inbox_entry(key: jig_client::contract::ObjectKey) -> jig_client::c
         ObjectKey::Task(task) => (task, InboxObject::Reply { message: 1 }),
         ObjectKey::Proposal(key) => (8, InboxObject::Proposal { proposer: key.proposer, number: key.number }),
         ObjectKey::Escalation(task) => (task, InboxObject::Escalation { revision: 4 }),
+        ObjectKey::Words { task, message } => (task, InboxObject::Words { message }),
         ObjectKey::Question { task, message } => (task, InboxObject::Question { message }),
         ObjectKey::PersonTask(task) => (task, InboxObject::PersonTask),
         ObjectKey::Result(task) => (task, InboxObject::Result { position: 1 }),

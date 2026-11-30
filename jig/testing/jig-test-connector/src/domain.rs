@@ -29,6 +29,8 @@ pub struct Domain {
     pub(crate) procedures: Map<u64, crate::ProcedureState>,
     /// Most recent report refusal heard from the core.
     wait_refusal: Option<(u64, &'static str)>,
+    pub(crate) step_passed: Option<StepPass>,
+    pub(crate) step_refused: Option<(u64, Option<u64>, jig_domain_contract::ops::Refusal)>,
     pub(crate) results: Map<u64, u16>,
     pub(crate) delegate_outcomes: Map<u64, DelegateOutcome>,
     pub(crate) values: Map<Token, crate::values::Payload>,
@@ -38,11 +40,30 @@ pub struct Domain {
     closing: Map<u64, ()>,
 }
 
+#[derive(Debug)]
+pub(crate) struct StepPass {
+    pub(crate) task: u64,
+    pub(crate) passed: Box<[(u32, jig_domain_contract::ops::Party)]>,
+}
+
 impl Domain {
     /// The last whole wait report the core refused.
     #[must_use]
     pub const fn wait_refusal(&self) -> Option<(u64, &'static str)> {
         self.wait_refusal
+    }
+
+    /// The last admitted step and its message readers.
+    #[must_use]
+    pub fn step_passed(&self) -> Option<(u64, &[(u32, jig_domain_contract::ops::Party)])> {
+        let receipt = self.step_passed.as_ref()?;
+        Some((receipt.task, &receipt.passed))
+    }
+
+    /// The last whole step refused at its admission.
+    #[must_use]
+    pub const fn step_refused(&self) -> Option<(u64, Option<u64>, jig_domain_contract::ops::Refusal)> {
+        self.step_refused
     }
 
     /// The connector's existing topic interests for one task.
@@ -154,6 +175,8 @@ impl Domain {
             judges: Map::with_capacity(limits.judges),
             procedures: Map::with_capacity(limits.procedures),
             wait_refusal: None,
+            step_passed: None,
+            step_refused: None,
             results: Map::with_capacity(limits.procedures),
             delegate_outcomes: Map::with_capacity(limits.tasks),
             values: Map::with_capacity(limits.values),

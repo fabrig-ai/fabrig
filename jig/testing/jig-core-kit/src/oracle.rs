@@ -33,6 +33,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             charter_capabilities: core.charter_capabilities,
             charter_room: None,
             kept_starts: core.kept_starts.clone(),
+            procedure_takes: core.procedure_takes.clone(),
             person_answers: core.person_answers,
 
             deployment: core.deployment,
@@ -548,6 +549,7 @@ fn durable(document: &mut Document) {
         | Document::Lines(_)
         | Document::Proposal(_)
         | Document::Escalation(_)
+        | Document::Words(_)
         | Document::Question(_)
         | Document::PersonTask(_)
         | Document::Result(_)

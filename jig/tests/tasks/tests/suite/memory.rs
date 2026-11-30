@@ -417,6 +417,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
         asked: Party::Task(4),
         line: 1,
         offer: None,
+        passed: None,
     }]);
     record.spec = new.spec;
     record.spec.parameters = Box::new([

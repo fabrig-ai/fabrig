@@ -20,6 +20,17 @@ pub(super) fn encode_object_key(value: &jig_client::contract::ObjectKey, out: &m
             out.unsigned(*(field_0));
             out.object_end();
         }
+        jig_client::contract::ObjectKey::Words { task, message } => {
+            out.object_start();
+            out.key(b"words");
+            out.object_start();
+            out.key(b"task");
+            out.unsigned(*(task));
+            out.key(b"message");
+            out.unsigned(*(message));
+            out.object_end();
+            out.object_end();
+        }
         jig_client::contract::ObjectKey::Question { task, message } => {
             out.object_start();
             out.key(b"question");

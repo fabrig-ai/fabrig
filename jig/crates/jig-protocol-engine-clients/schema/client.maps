@@ -212,6 +212,7 @@ enum Tracking = p::Tracking to domain
 record Amendment by hand
 record SeenResults
 record SeenConversation
+record SeenWords
 enum SeenThrough = p::Seen both ways
 enum NoteScope by hand
 record PolicyEditRole by hand
@@ -474,6 +475,7 @@ record NotePage by hand
 record EndedDelegate = d::EndedDelegate { at via s::wall }
 record EndedPage by hand
 record InboxObjectQuestion
+record InboxObjectWords
 record InboxObjectProposal
 record InboxObjectEscalation
 record InboxObjectTurn
@@ -528,6 +530,7 @@ record FundingOffer = d::FundingOffer
 record Proposal by hand
 record Escalation by hand
 record Question by hand
+record Words by hand
 record ShownResult = d::ShownResult
 record PersonTask by hand
 enum Card by hand

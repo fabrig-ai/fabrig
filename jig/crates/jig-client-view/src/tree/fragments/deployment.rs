@@ -162,6 +162,10 @@ fn show_proposer(b: &mut Builder, words: &Words, value: Proposer) {
 fn show_seen(b: &mut Builder, words: &Words, value: SeenThrough) {
     match value {
         SeenThrough::Results { through } => field_number(b, words, P::Through, through),
+        SeenThrough::Words { task, through } => {
+            field_number(b, words, P::Task, task);
+            field_number(b, words, P::Through, through);
+        }
         SeenThrough::Conversation { task: chat, through } => {
             field_number(b, words, P::Chat, chat);
             field_number(b, words, P::Through, through);

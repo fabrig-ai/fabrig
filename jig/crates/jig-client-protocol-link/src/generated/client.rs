@@ -1319,6 +1319,10 @@ pub fn seen_through_to_record(value: &jig_client_domain::contract::SeenThrough) 
             task: *field_000000,
             through: *field_000001
         }),
+        jig_client_domain::contract::SeenThrough::Words { task: field_000000, through: field_000001 } => jig_client_protocol_wire::v44::SeenThrough::Words(jig_client_protocol_wire::v44::SeenWords {
+            task: *field_000000,
+            through: *field_000001
+        }),
     }
 }
 
@@ -1334,6 +1338,13 @@ pub fn seen_through_to_domain(record: jig_client_protocol_wire::v44::SeenThrough
         jig_client_protocol_wire::v44::SeenThrough::Conversation(held) => {
             let jig_client_protocol_wire::v44::SeenConversation { task: field_000000, through: field_000001 } = held;
             jig_client_domain::contract::SeenThrough::Conversation {
+                task: field_000000,
+                through: field_000001
+            }
+        },
+        jig_client_protocol_wire::v44::SeenThrough::Words(held) => {
+            let jig_client_protocol_wire::v44::SeenWords { task: field_000000, through: field_000001 } = held;
+            jig_client_domain::contract::SeenThrough::Words {
                 task: field_000000,
                 through: field_000001
             }
@@ -2456,6 +2467,7 @@ pub fn inbox_group_to_record(value: &jig_client_domain::contract::InboxGroup) ->
         jig_client_domain::contract::InboxGroup::PersonTasks => jig_client_protocol_wire::v44::InboxGroup::PersonTasks,
         jig_client_domain::contract::InboxGroup::Results => jig_client_protocol_wire::v44::InboxGroup::Results,
         jig_client_domain::contract::InboxGroup::Replies => jig_client_protocol_wire::v44::InboxGroup::Replies,
+        jig_client_domain::contract::InboxGroup::Words => jig_client_protocol_wire::v44::InboxGroup::Words,
     }
 }
 
@@ -3115,6 +3127,13 @@ pub fn object_key_to_domain(record: jig_client_protocol_wire::v44::ObjectKey) ->
                 note: field_000001
             }
         },
+        jig_client_protocol_wire::v44::ObjectKey::Words(held) => {
+            let jig_client_protocol_wire::v44::ObjectKeyWords { task: field_000000, message: field_000001 } = held;
+            jig_client_domain::contract::ObjectKey::Words {
+                task: field_000000,
+                message: field_000001
+            }
+        },
     }
 }
 
@@ -3506,6 +3525,7 @@ pub fn waited_for_to_domain(record: jig_client_protocol_wire::v44::WaitedFor) ->
         jig_client_protocol_wire::v44::WaitedFor::Proposal => jig_client_domain::contract::WaitedFor::Proposal,
         jig_client_protocol_wire::v44::WaitedFor::Escalation => jig_client_domain::contract::WaitedFor::Escalation,
         jig_client_protocol_wire::v44::WaitedFor::PersonTask => jig_client_domain::contract::WaitedFor::PersonTask,
+        jig_client_protocol_wire::v44::WaitedFor::Words => jig_client_domain::contract::WaitedFor::Words,
     }
 }
 
@@ -4179,6 +4199,12 @@ pub fn inbox_object_to_domain(record: jig_client_protocol_wire::v44::InboxObject
                 position: field_000000
             }
         },
+        jig_client_protocol_wire::v44::InboxObject::Words(held) => {
+            let jig_client_protocol_wire::v44::InboxObjectWords { message: field_000000 } = held;
+            jig_client_domain::contract::InboxObject::Words {
+                message: field_000000
+            }
+        },
     }
 }
 
@@ -4252,12 +4278,13 @@ pub fn me_party_to_domain(record: jig_client_protocol_wire::v44::MeParty, contex
 
 #[must_use]
 pub fn needs_to_domain(record: jig_client_protocol_wire::v44::Needs) -> jig_client_domain::contract::Needs {
-    let jig_client_protocol_wire::v44::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003 } = record;
+    let jig_client_protocol_wire::v44::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003, words: field_000004 } = record;
     jig_client_domain::contract::Needs {
         questions: field_000000,
         proposals: field_000001,
         escalations: field_000002,
-        person_tasks: field_000003
+        person_tasks: field_000003,
+        words: field_000004
     }
 }
 
@@ -7682,6 +7709,10 @@ pub fn read_to_record(value: &jig_client_domain::contract::Read) -> jig_client_p
                 }
                 None => None,
             }
+        }),
+        jig_client_domain::contract::Read::Words { task: field_000000, message: field_000001 } => jig_client_protocol_wire::v44::Read::Words(jig_client_protocol_wire::v44::ReadWords {
+            task: *field_000000,
+            message: *field_000001
         }),
     }
 }

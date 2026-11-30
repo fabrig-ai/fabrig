@@ -125,6 +125,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     };
     let mut words_out = Queue::uncapped();
     tasks::step(
@@ -149,6 +150,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     };
     records.extend(activity_decision(
         &mut core,
@@ -242,6 +244,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
                     at: env.wall,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },
@@ -300,6 +303,7 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
                         at: env.wall,
                         hits: 1,
                         eligible: true,
+                        passed: None,
                     },
                 },
             },
@@ -353,6 +357,7 @@ fn answer_refusal_core() -> (Core, Env<Limits>) {
                     at: env.wall,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },

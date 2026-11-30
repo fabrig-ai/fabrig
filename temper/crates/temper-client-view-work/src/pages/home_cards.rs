@@ -130,7 +130,11 @@ fn existing_acts(
             } else {
                 match asked.kind {
                     ask::Kind::Question => super::needs::choices_except(b, &asked, w, bindings, except.choice()),
-                    ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
+                    ask::Kind::Words
+                    | ask::Kind::Proposal
+                    | ask::Kind::Held
+                    | ask::Kind::Funds { .. }
+                    | ask::Kind::PersonTask => {
                         if except == lines::First::Release {
                             crate::confirm::needs_release(b, root, card, w, bindings, false);
                         } else {
@@ -151,7 +155,7 @@ fn existing_acts(
                         },
                         linked,
                     ),
-                    ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } => {}
+                    ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } => {}
                 }
             }
         }

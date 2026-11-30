@@ -29,7 +29,7 @@ CallPartProposalDecided: ceilings encoded=9 decoded=0; at_most(3) encoded=9 deco
 CallPartProposalRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 CallPartProposed: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 CallPartRevised: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
-CallPartSent: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+CallPartSent: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 CallPartSubscribed: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CallPartSubscriptionRefused: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 CallPartToolDenied: ceilings encoded=17413 decoded=20480; at_most(3) encoded=56 decoded=60
@@ -75,6 +75,7 @@ HostKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Judge: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Lacks: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Made: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
+MessagePass: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 MilestoneId: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 MilestoneLifecycle: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 MilestoneRevision: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0

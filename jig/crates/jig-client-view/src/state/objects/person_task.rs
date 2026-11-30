@@ -21,6 +21,7 @@ pub fn owner_facts(object: &Object) -> Option<&jig_client::contract::PersonTask>
             | Body::Chip(_)
             | Body::Task(_)
             | Body::Proposal(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::Result(_)
             | Body::Note { .. },

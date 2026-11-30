@@ -1827,6 +1827,7 @@ fn an_owing_reminder_survives_storage_with_small_caller_word_limits() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         }),
     });
     let bytes = crate::codec::tasks::encode(&row, &limits, &[]).expect("fixed reminder fits");
@@ -1887,6 +1888,7 @@ fn a_nothing_awaited_notice_survives_storage_with_small_caller_limits() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         }),
     });
     let bytes = crate::codec::tasks::encode(&row, &limits, &[]).expect("fixed notice fits");

@@ -508,6 +508,7 @@ fn inbox_notice(number: u64, kind: tasks::MessageKind) -> tasks::Word {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: false,
+        passed: None,
     }
 }
 

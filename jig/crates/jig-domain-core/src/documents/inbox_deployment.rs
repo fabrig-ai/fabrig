@@ -19,6 +19,7 @@ pub(super) fn line_bound(limits: &Limits) -> usize {
 }
 fn object(kind: people::EntryKind) -> InboxObject {
     match kind {
+        people::EntryKind::Words { message } => InboxObject::Words { message },
         people::EntryKind::Question { message } => InboxObject::Question { message },
         people::EntryKind::Proposal { proposer, number } => InboxObject::Proposal { proposer, number },
         people::EntryKind::Escalation { revision } => InboxObject::Escalation { revision },
@@ -31,7 +32,8 @@ fn object(kind: people::EntryKind) -> InboxObject {
 fn updates(value: InboxObject) -> bool {
     match value {
         InboxObject::Reply { .. } | InboxObject::Result { .. } => true,
-        InboxObject::Question { .. }
+        InboxObject::Words { .. }
+        | InboxObject::Question { .. }
         | InboxObject::Proposal { .. }
         | InboxObject::Escalation { .. }
         | InboxObject::PersonTask => false,
@@ -48,7 +50,8 @@ fn key(cursor: Cursor) -> Result<(bool, u64, u64, u64, InboxObject), Missing> {
             let order = match object {
                 InboxObject::Result { position } => u64::MAX.checked_sub(position).expect("position fits"),
                 InboxObject::Reply { message } => u64::MAX.checked_sub(message).expect("message fits"),
-                InboxObject::Question { .. }
+                InboxObject::Words { .. }
+                | InboxObject::Question { .. }
                 | InboxObject::Proposal { .. }
                 | InboxObject::Escalation { .. }
                 | InboxObject::PersonTask => task,
@@ -78,7 +81,8 @@ fn reply_activity(core: &Core, task: u64, object: InboxObject) -> Option<u64> {
             let notice = row.person_wait?.notice?;
             if notice.message == message { Some(notice.activity) } else { None }
         }
-        InboxObject::Question { .. }
+        InboxObject::Words { .. }
+        | InboxObject::Question { .. }
         | InboxObject::Proposal { .. }
         | InboxObject::Escalation { .. }
         | InboxObject::PersonTask
@@ -138,6 +142,9 @@ fn make_card(
 ) -> Result<Option<Card>, Missing> {
     let Cursor::Inbox { task, object, .. } = cursor else { return Ok(None) };
     let card = match object {
+        InboxObject::Words { message } => {
+            Card::Words(Box::new(super::objects::words(core, limits, party, task, message)?))
+        }
         InboxObject::Question { message } => {
             Card::Question(Box::new(super::objects::question(core, limits, party, task, message, decision)?))
         }
@@ -173,6 +180,7 @@ fn projects(core: &Core, party: u64, task: u64, object: InboxObject) -> List<u32
             core.settings_row_projects(party, (proposer, u32::try_from(number).expect("settings proposal number")))
         }
         InboxObject::Proposal { .. }
+        | InboxObject::Words { .. }
         | InboxObject::Question { .. }
         | InboxObject::Escalation { .. }
         | InboxObject::PersonTask
@@ -468,7 +476,7 @@ fn card_tasks(tasks: &mut List<u64>, card: &Card) {
             }
         }
         Card::Result(value) => result_tasks(tasks, value),
-        Card::Question(_) | Card::LeftOff => {}
+        Card::Question(_) | Card::Words(_) | Card::LeftOff => {}
     }
 }
 

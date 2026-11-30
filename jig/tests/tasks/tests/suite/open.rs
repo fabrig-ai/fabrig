@@ -110,6 +110,7 @@ fn say(w: &mut World, number: u64) -> Reply {
                 at: w.env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     });

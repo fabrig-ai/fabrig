@@ -102,7 +102,7 @@ fn generic(text: &str, root: &str, bytes: &[u8]) {
 }
 /// Write a binary-encoded value at dev's layout by dropping only what dev's
 /// texts do not hold.
-fn at_dev(family: &crate::KeptFamily, root: &str, variant: Option<&str>, value: &[u8]) -> Box<[u8]> {
+fn at_dev(mode: Mode, family: &crate::KeptFamily, root: &str, variant: Option<&str>, value: &[u8]) -> Box<[u8]> {
     let parse = |text: &str| schema::parse(text.as_bytes()).unwrap();
     let dev = |name: &str| TEXTS.iter().find(|(held, _)| *held == name).unwrap().1;
     let binary = parse(family.current);
@@ -112,7 +112,7 @@ fn at_dev(family: &crate::KeptFamily, root: &str, variant: Option<&str>, value: 
     let old_held: Vec<_> = held.map(|held| parse(dev(held.name))).collect();
     let variant = variant.map(str::as_bytes);
     let plan = Plan::between(
-        Mode::Read,
+        mode,
         &binary,
         binary.root(root.as_bytes(), variant).unwrap(),
         &binary_held.iter().collect::<Vec<_>>(),
@@ -186,7 +186,13 @@ fn encoded(store: &Store, row: &Record) -> logs::record::Row {
         .iter()
         .find(|ty| ty.keys.iter().any(|range| key.as_ref() >= range.from && key.as_ref() < range.to))
         .unwrap();
-    let value = at_dev(family, ty.root, ty.variant, &codec::encode(row, &store.codec_limits, &store.names).unwrap());
+    let value = at_dev(
+        Mode::Read,
+        family,
+        ty.root,
+        ty.variant,
+        &codec::encode(row, &store.codec_limits, &store.names).unwrap(),
+    );
     // These values use only dev's variants, and the binary's added fields at
     // their defaults. Check the bytes against the kept schema.
     generic(text, ty.root, &value);
@@ -396,7 +402,7 @@ fn dev_layouts_with_refusals_and_sharded_history_open_and_restore_twice() {
         let Record::Core(core::CoreRecord::Call(call_row)) = call else { panic!("refused call") };
         let core::CallPart::DelegationRefused(problem) = &call_row.part else { panic!("refusal") };
         let bytes = codec::tasks::carried::problem(problem, &old.codec_limits.tasks).unwrap();
-        let bytes = at_dev(tasks, "TaskProblem", None, &bytes);
+        let bytes = at_dev(Mode::Read, tasks, "TaskProblem", None, &bytes);
         generic(dev_tasks, "TaskProblem", &bytes);
         let mut rows: Vec<_> = records(task).iter().map(|row| encoded(&old, row)).collect();
         rows.sort_by(|left, right| left.0.cmp(&right.0));
@@ -612,7 +618,32 @@ fn a_registered_person_wait_opens_with_its_offer_or_the_older_default() {
             .expect("restored person task");
         assert_eq!(row.person_wait, Some(wait));
         assert_eq!(row.parked_result, None);
+        assert_eq!(row.inbox.first().expect("restored word").passed, None);
     }
+}
+
+#[test]
+fn going_back_drops_the_passed_mark_but_keeps_the_word() {
+    const VARIANT: &str = "live_hot";
+    let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
+    let previous = TEXTS.iter().find(|(name, _)| *name == family.name).unwrap().1;
+    let current = schema::parse(family.current.as_bytes()).unwrap();
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut row = fixtures::task_record();
+    row.proposal = None;
+    row.recurring = None;
+    let unmarked = codec::tasks::encode(&tasks::Stored::Live(Box::new(row.clone())), &limits, &names).unwrap();
+    row.inbox.first_mut().expect("fixture word").passed = Some(tasks::Passed { task: 7, requester: true });
+    let marked = codec::tasks::encode(&tasks::Stored::Live(Box::new(row)), &limits, &names).unwrap();
+    assert_ne!(marked, unmarked, "the newer write holds the mark");
+
+    let kept = at_dev(Mode::Keep, family, "Row", Some(VARIANT), &marked);
+    let old_root = old.root(b"Row", Some(VARIANT.as_bytes())).unwrap();
+    let new_root = current.root(b"Row", Some(VARIANT.as_bytes())).unwrap();
+    let upgrade = Plan::derive(&old, old_root, &[], &current, new_root, &[]).expect("read dev's layout");
+    assert_eq!(convert_layout(&upgrade, &kept), unmarked, "only the passed mark is lost");
 }
 
 #[test]
@@ -648,17 +679,17 @@ fn task_parts_read_a_nonzero_former_question_watermark_without_keeping_it() {
             &[],
         )
         .expect("encode an old value with the field present and nonzero");
-        let zero_bytes = convert_question_layout(&back, &current_bytes);
-        let old_bytes = convert_question_layout(&write_nonzero, &current_bytes);
+        let zero_bytes = convert_layout(&back, &current_bytes);
+        let old_bytes = convert_layout(&write_nonzero, &current_bytes);
         assert_ne!(old_bytes, zero_bytes, "the fixture really stores 37 rather than 0");
         assert_eq!(old_bytes.len(), zero_bytes.len());
         let upgrade = Plan::derive(&old_layout, old_root, &[], &current, new_root, &[])
             .expect("the store can read the previous layout");
-        assert_eq!(convert_question_layout(&upgrade, &old_bytes), current_bytes);
+        assert_eq!(convert_layout(&upgrade, &old_bytes), current_bytes);
     }
 }
 
-fn convert_question_layout(plan: &Plan, bytes: &[u8]) -> Box<[u8]> {
+fn convert_layout(plan: &Plan, bytes: &[u8]) -> Box<[u8]> {
     const ROW_BYTES: u32 = 2048;
     let mut work = Workspace::new();
     assert!(work.fit(plan));
@@ -739,8 +770,8 @@ fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
         let downgrade = Plan::between(Mode::Keep, &current, from, &[], &old, before, &[]).unwrap();
         let upgrade = Plan::derive(&old, before, &[], &current, from, &[]).unwrap();
         let now = codec::tasks::encode(&part, &limits, &names).unwrap();
-        let old_bytes = convert_question_layout(&downgrade, &now);
-        parts.push(convert_question_layout(&upgrade, &old_bytes));
+        let old_bytes = convert_layout(&downgrade, &now);
+        parts.push(convert_layout(&upgrade, &old_bytes));
     }
     let restored = codec::tasks::decode_live(&parts[0], &parts[1], &limits, &names).unwrap();
     let tasks::Stored::Live(restored) = restored else { panic!("live task") };
