@@ -63,7 +63,9 @@ const ENGINE: &[u8] = br#"{
 "budget": {"spend": 100, "deadline_unix_seconds": null}, "notes": 7, "note_resources": []}}]
 }}]
 }"#;
-pub(super) fn document() -> Vec<u8> {
+/// The reference service's engine-only configuration document.
+#[must_use]
+pub fn document() -> Vec<u8> {
     let mut bytes = b"{\"engine\":".to_vec();
     bytes.extend_from_slice(ENGINE);
     bytes.extend_from_slice(br#", "application":{"server":{"listener":{"socket":"127.0.0.1:7100"}},"credential":"app.secret","connectors":[{"prefix":["one"],"resources":[]},{"prefix":["two"],"resources":[]}]},"service":{"components":["clients"]}}"#);

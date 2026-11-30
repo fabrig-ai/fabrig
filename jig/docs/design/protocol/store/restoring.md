@@ -59,7 +59,7 @@ In the deployment's directory, beside `active` (`README.md`, section
 
 `restore` is written by io's durable replace expecting no file. It
 holds a versioned record of the component's own schema, added to
-`component-v3.schema` in place beside `Checkpoint`, as `Checkpoint`
+`jig/crates/jig-protocol-store-families/schema/component-v3.schema` in place beside `Checkpoint`, as `Checkpoint`
 was (`checkpoints.md`, 2.3):
 
 ```

@@ -151,7 +151,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
             d::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
             } => {
                 let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS) else { continue };
@@ -194,6 +194,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
                                     version: wire::CLIENT_VERSION,
                                     bytes,
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },

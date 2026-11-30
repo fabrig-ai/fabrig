@@ -219,6 +219,7 @@ pub fn deliver(root: &mut d::Domain, watch: skein_lib::Token, rows: List<w::Forg
                             linked: false,
                         }),
                     },
+                    digest: [0; 32],
                 },
             },
         },

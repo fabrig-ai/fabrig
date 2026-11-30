@@ -95,6 +95,15 @@ fn forget_census(domain: &mut Domain, project: u32) {
     for party in parties.into_boxed() {
         domain.chat_updates.remove(&(party, project));
     }
+    let mut prefixes = List::with_capacity(domain.recent.len());
+    for (&key, _) in &domain.recent {
+        if key.1 == Some(project) {
+            prefixes.push(key).expect("existing prefix keys");
+        }
+    }
+    for key in prefixes.into_boxed() {
+        drop(domain.recent.remove(&key));
+    }
     let mut parties = List::with_capacity(domain.result_census.len());
     for (&(party, scope), _) in &domain.result_census {
         if scope == project {

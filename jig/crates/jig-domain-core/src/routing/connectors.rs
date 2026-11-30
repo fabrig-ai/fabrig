@@ -116,6 +116,10 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 view::routes::route_view(core, env, views::Event::Made { watcher, outcome })
             }
             parts::Up::Lines { token, parts } => crate::reads::parts::answered(core, env, source, token, parts),
+            parts::Up::Freed => {
+                crate::reads::parts::retry::freed(core, source);
+                stopping::empty()
+            }
             parts::Up::Public { reply, answer } => {
                 let token = reply.into_token();
                 core.judgements.answered(source, Subject::Public(token));
@@ -179,6 +183,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 env,
                 work,
                 tasks::Event::Make { reply_to: reply, reads_project, maker, places, creator, batch },
+            ),
+            procedures::Up::MakeApplicationDelegate { reply, task, batch } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::MakeApplicationDelegate { reply_to: reply, reads_project: false, task, batch },
             ),
             // Repair is finishing work, also while stopping. Each queued child event
             // takes the task entrance, including its gate and deletion advance.

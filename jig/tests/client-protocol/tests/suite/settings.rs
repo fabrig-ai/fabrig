@@ -154,7 +154,7 @@ fn settings_reads_and_watch_reach_the_core() {
         version: jig_client_protocol_wire::VERSION,
         record: encoded!(&w::Subject::Settings),
     };
-    let open = w::Open { stream, watch: 999, subject };
+    let open = w::Open { stream, watch: 999, subject, holds: None };
     let socket = peer.post(b"/jig/v1/watch", encoded!(&open), Some(&bearer));
     let Some(jig_domain_core::engine::party::In::Watch { watcher, subject, .. }) = peer.take_party() else {
         panic!("settings watch reaches core")

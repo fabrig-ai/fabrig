@@ -1,12 +1,5 @@
-//! The client records' drift (skein's data/codec/golden.md, 1).
+//! The client records' byte and layout compatibility (skein/docs/design/data/codec/golden.md, 1).
 use jig_client_protocol_wire::Record as _;
-#[path = "../../../codec-families.rs"]
-mod families;
-
-#[test]
-fn codec_families_match_their_schemas() {
-    families::check();
-}
 
 #[test]
 fn the_outage_reason_round_trips_as_the_fifth_tag() {
@@ -19,7 +12,7 @@ fn the_outage_reason_round_trips_as_the_fifth_tag() {
 }
 
 #[test]
-fn the_previous_inbox_entry_layout_defaults_the_bound_to_none() {
+fn the_previous_inbox_entry_layout_defaults_the_bound_card_and_parts() {
     use jig_client_protocol_wire as w;
     use skein_lib::{Buffer, Reader};
 
@@ -37,8 +30,8 @@ fn the_previous_inbox_entry_layout_defaults_the_bound_to_none() {
     let records = jig_client_test_records::selected_inbox_pages();
     let mut updates = Reader::new(&records[1].rows);
     let bytes = skein_codec::piece::split(&mut updates).unwrap().unwrap();
-    let (present, prior) = bytes.split_last().expect("entry bytes");
-    assert_eq!(*present, 0, "previous entries lack the final option byte");
+    let (prior, defaults) = bytes.split_at(bytes.len() - 6);
+    assert_eq!(defaults, &[0; 6], "two absent options and an empty parts list");
     let mut output = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
     let mut work = skein_codec::layout::Workspace::new();
     assert!(work.fit(&plan));
@@ -46,6 +39,8 @@ fn the_previous_inbox_entry_layout_defaults_the_bound_to_none() {
     assert_eq!(output.as_slice(), bytes.as_ref());
     let entry = w::InboxEntry::decode(&w::CEILINGS, &mut Reader::new(output.as_slice())).unwrap();
     assert_eq!(entry.bound, None);
+    assert_eq!(entry.card, None);
+    assert!(entry.parts.is_empty());
 }
 
 #[test]

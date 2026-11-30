@@ -291,6 +291,8 @@ mod tests {
             executors: 0,
             implications: 0,
             rows: 0,
+            card_bytes: 0,
+            inbox_bytes: 0,
             text_bytes: 0,
             chips: 0,
             lines: 0,

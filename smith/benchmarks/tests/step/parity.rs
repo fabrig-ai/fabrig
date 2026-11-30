@@ -8,8 +8,28 @@ use smith_bench::files::Files;
 use smith_bench::parity::{self, Parity, Verdict, change};
 use smith_bench::{Fault, FaultKind, Measure, RunSummary, read_summary_with, write_summary_with};
 use smith_bench_fixtures::files::Tree;
-use smith_bench_fixtures::parity as common;
+mod common {
+    use smith_bench::RunSummary;
+    use smith_bench_fixtures::parity as fixtures;
 
+    pub use fixtures::{CHANGE_COMMIT, PARENT_COMMIT, Rows, recompute};
+
+    pub fn parity_summary(rows: Rows) -> RunSummary {
+        fixtures::parity_summary(&crate::common::repository(), rows)
+    }
+
+    pub fn change_summary() -> RunSummary {
+        fixtures::change_summary(&crate::common::repository())
+    }
+
+    pub fn change_baseline() -> RunSummary {
+        fixtures::change_baseline(&crate::common::repository())
+    }
+}
+
+const REPOSITORY: &str = "/repository";
+const REPORTS: &str = "/reports";
+const BASELINE_NAME: &str = "baseline.json";
 const BASELINE_INPUT: &str = "/reports/baseline.json";
 const CHANGE_REPORT: &str = "/reports/change.json";
 
@@ -17,20 +37,20 @@ fn reports() -> Tree {
     Tree::new(&[Item::directory(b"reports")])
 }
 
-fn named_change() -> (Tree, RunSummary, change::Inputs) {
+fn named_change(repository: &Path) -> (Tree, RunSummary, change::Inputs) {
     let files = reports();
     let baseline = Path::new(BASELINE_INPUT);
     write_summary_with(&files, baseline, &common::change_baseline()).expect("baseline input");
     let inputs = change::Inputs { baseline_run: Some(baseline.into()), landed: Vec::new() };
     let mut summary = common::change_summary();
-    change::attach_with(&files, &mut summary, &inputs).expect("attach baseline input");
+    change::attach_with(&files, repository, &mut summary, &inputs).expect("attach baseline input");
     (files, summary, inputs)
 }
 
 fn write_and_check_change(files: &Tree, summary: &RunSummary) -> u8 {
     let file = Path::new(CHANGE_REPORT);
     write_summary_with(files, file, summary).expect("write change report");
-    change::command_with(files, file)
+    change::command_with(files, Path::new(REPOSITORY), file)
 }
 
 #[test]
@@ -73,12 +93,12 @@ fn a_summary_with_a_retried_failure_row_verifies_against_its_own_section() {
 
 #[test]
 fn the_change_command_refuses_a_section_that_disagrees() {
-    let (files, mut summary, _) = named_change();
+    let (files, mut summary, _) = named_change(Path::new(REPOSITORY));
     summary.change.as_mut().expect("section").ratios[0].value.statistic = 2.0;
 
     assert_eq!(write_and_check_change(&files, &summary), 3);
     assert_eq!(
-        change::verify_with(&files, &summary),
+        change::verify_with(&files, Path::new(REPOSITORY), &summary),
         Err(Fault::new(FaultKind::Mismatch, "committed change section disagrees with rows or inputs"))
     );
 }
@@ -86,40 +106,49 @@ fn the_change_command_refuses_a_section_that_disagrees() {
 #[test]
 fn the_change_command_agrees_with_a_stopped_section() {
     const CHANGE_WALL_MS: u64 = 200_000;
-    let (files, mut summary, inputs) = named_change();
+    let (files, mut summary, inputs) = named_change(Path::new(REPOSITORY));
     for row in &mut summary.attempts {
         if row.agent_version == common::CHANGE_COMMIT {
             row.task_wall_ms = Measure::Observed { value: CHANGE_WALL_MS };
         }
     }
-    change::attach_with(&files, &mut summary, &inputs).expect("updated section");
+    change::attach_with(&files, Path::new(REPOSITORY), &mut summary, &inputs).expect("updated section");
 
     assert_eq!(write_and_check_change(&files, &summary), 0);
     assert_eq!(summary.change.expect("section").stop, Some(change::Stop::Moved { criterion: "FT".into() }));
 }
 
 #[test]
+fn a_change_input_inside_its_repository_is_recorded_by_relative_path() {
+    let repository = Path::new(REPORTS);
+    let (files, summary, _) = named_change(repository);
+    let section = change::verify_with(&files, repository, &summary).expect("relative input verifies");
+    let input = section.baseline_run.expect("stored input");
+    assert_eq!(input.path, Path::new(BASELINE_NAME));
+}
+
+#[test]
 fn a_change_command_refuses_an_input_whose_hash_differs() {
-    let (files, summary, _) = named_change();
+    let (files, summary, _) = named_change(Path::new(REPOSITORY));
     files.write(Path::new(BASELINE_INPUT), b"changed input").expect("replace baseline with non-JSON bytes");
 
     assert_eq!(write_and_check_change(&files, &summary), 3);
     assert_eq!(
-        change::verify_with(&files, &summary),
+        change::verify_with(&files, Path::new(REPOSITORY), &summary),
         Err(Fault::new(FaultKind::Mismatch, format!("input SHA-256 differs: {BASELINE_INPUT}")))
     );
 }
 
 #[test]
 fn a_change_command_refuses_a_missing_input() {
-    let (files, summary, _) = named_change();
+    let (files, summary, _) = named_change(Path::new(REPOSITORY));
     let baseline = Path::new(BASELINE_INPUT);
     files.remove_file(baseline).expect("remove baseline");
     let missing = files.symlink_metadata(baseline).expect_err("stored input path is missing");
 
     assert_eq!(missing.kind(), io::ErrorKind::NotFound);
     assert_eq!(write_and_check_change(&files, &summary), 3);
-    assert_eq!(change::verify_with(&files, &summary), Err(Fault::from(missing)));
+    assert_eq!(change::verify_with(&files, Path::new(REPOSITORY), &summary), Err(Fault::from(missing)));
 }
 
 fn failing(parity: &Parity) -> Vec<&str> {

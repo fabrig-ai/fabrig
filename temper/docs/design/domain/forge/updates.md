@@ -134,8 +134,50 @@ instead (`../landing-prepare.md`, section 1).
   authority, it holds, its words naming why. It lands as any change into the branch does; under
   `turn` its train merges it, never squashing it (`../landing-prepare.md`, 1.2),
   so the goal's branch shows it as a merge of the base. Nothing makes
-  one but its requester's call, and a goal's closer's for a close found
-  outdated (`branches-closer.md`, 1, *A close found outdated*).
+  one but its requester's call, a goal's closer's for a close found
+  outdated (`branches-closer.md`, 1, *A close found outdated*), and
+  temper's own for a branch whose way asks it (below).
+- **A catch-up by way** (`../../draft/ways-recipes.md`, 3): a branch
+  whose recipe says `catch_up = "after-each-landing"`
+  (`../../protocol/way-file.md`, 4.2), a goal's or a milestone's
+  (`../milestones.md`, 12), is caught up by temper after each landing
+  into its base, the repository's landing branch or the branch its
+  parent holds:
+  - *Made* by the root in a decision of its own, as the branch's
+    holder's delegate, as a standing role's follow task is the role's
+    and funded the same way, the holder in the role's place
+    (`follows.md`, 4): a catch-up as above, its commit its base's tip
+    as the forge last heard it, its words `Catch HOLDER up from BASE at
+    C.`, HOLDER `goal G` or `milestone M`, BASE the base's name and C
+    the commit's first 12 hexadecimal digits, questions `up`. The merge
+    job finds its hook in its checkout as for any catch-up, a conflict
+    going to a resolution.
+  - *When:* its holder lives with no closer of it live, its branch is
+    made, no catch-up by way of it lives, and its base's tip is not the
+    commit it last caught up to: the base's tip its making read, or
+    else its last catch-up by way's commit, landed or not. So landings
+    while one runs are taken by the next, at the tip then, and each tip
+    is asked for once. It is level-triggered, decided at each landing
+    into the base, at each such catch-up's end, at the branch's making
+    and at a restart.
+  - *Kept:* the commit the branch last caught up to, with the forge's
+    stored row of the branch's hold, a field that defaults to none; a
+    branch made before reads as caught up to nothing, and no recipe a
+    build before read asks it.
+  - *Ended:* landed, or with no change where the branch already holds
+    the commit, as any catch-up ends. One that ends otherwise holds
+    nothing more and is not made again for its commit: the next landing
+    into the base makes the next. Its holds escalate past it to its
+    holder, and its questions go up to it, as any change's.
+  - *Not made* where jig refuses it (room, depth, funds, the merge job
+    outside the holder's authority): none for that commit, the forge's
+    log naming the branch and why; the next landing asks again, and
+    the branch's own landing takes its base as ever.
+  - *Its result* reaches its holder as any delegate's, by its wake
+    policy: a goal's agent may wake for it, a milestone reads none. It
+    is a procedure's own child, no edge of the way
+    (`../ways/README.md`, 6), and a milestone's counts leave it out
+    (`../milestones.md`, 12).
 - **A semantic conflict** is CI failing on a change's head after a clean
   update. The name records that order, not proof that the base caused
   the failure. Its repair's brief carries the failed check and its output

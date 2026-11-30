@@ -710,6 +710,7 @@ fn a_non_frame_watch_is_refused_busy_while_starting() {
             version: w::VERSION,
             record: w::Subject::Deployment.encode(&limits).expect("deployment subject"),
         },
+        holds: None,
     };
     let body = value.encode(&limits).expect("watch request");
     let mut peer = Peer::at(engine, WATCH_SOCKET, b"POST", b"/jig/v1/watch", &body, Some(&bearer));

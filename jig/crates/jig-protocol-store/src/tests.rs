@@ -7,6 +7,7 @@ mod checkpoints;
 mod commits;
 mod dev_store;
 mod directory;
+mod drift;
 mod erase_reads;
 pub(crate) mod fixtures;
 mod format;

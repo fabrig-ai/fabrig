@@ -275,7 +275,7 @@ fn start_restores_a_party_amendment_beside_its_targets_question() {
         &restored,
         &limits.core,
         1,
-        &core::documents::Subject::Inbox { party: 1 },
+        &core::documents::Subject::Inbox { party: 1, project: None, parts: skein_lib::List::with_capacity(0) },
         &window,
         Wall::EPOCH,
     )

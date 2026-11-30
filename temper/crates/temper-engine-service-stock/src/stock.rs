@@ -568,6 +568,14 @@ fn grant_floors(grants: &[authority::Grant], limits: &authority::Limits, setting
     Ok(())
 }
 
+const CHARTER_COUNT: usize = 13;
+
+/// The counts of stock charters and of executors in the stock delegation ceiling, respectively.
+#[must_use]
+pub fn counts() -> (u64, u64) {
+    (count(CHARTER_COUNT), count(DELEGATED_EXECUTORS.len()))
+}
+
 /// The defaults temper passes jig's builder at each start. Each charter offers every
 /// stock model, with the stock's first choices before the catalogue's rest.
 /// # Panics
@@ -608,8 +616,8 @@ pub(crate) fn checked(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Opti
 #[must_use]
 pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<Defaults> {
     models.first()?;
-    let mut charters = Box::new([
-        charter(1, CHAT_TURNS, CHAT_TIME, include_bytes!("stock/chat.txt"), &models, FIRST_CHOICES),
+    let mut charters: Box<[Charter; CHARTER_COUNT]> = Box::new([
+        charter(1, CHAT_TURNS, CHAT_TIME, CHAT_INSTRUCTIONS.as_bytes(), &models, FIRST_CHOICES),
         charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, FIRST_CHOICES),
         reviewer(&models),
         coordinator(&models),
@@ -829,7 +837,7 @@ fn charter(
     }
 }
 fn ask_charter(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(11, CHAT_TURNS, CHAT_TIME, include_bytes!("stock/ask.txt"), models, ASK_FIRST_CHOICES);
+    let mut value = charter(11, CHAT_TURNS, CHAT_TIME, ASK_INSTRUCTIONS.as_bytes(), models, ASK_FIRST_CHOICES);
     value.policy.inspect = false;
     value.policy.modify = false;
     value.policy.shell = false;
@@ -839,7 +847,7 @@ fn ask_charter(models: &[CatalogueModel]) -> Charter {
 // The drafter's chat policy (temper/docs/design/protocol/configuration/stock.md;
 // temper/docs/design/domain/agent/agents.md, 4).
 fn drafter(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(12, CHAT_TURNS, CHAT_TIME, include_bytes!("stock/drafter.txt"), models, FIRST_CHOICES);
+    let mut value = charter(12, CHAT_TURNS, CHAT_TIME, DRAFTER_INSTRUCTIONS.as_bytes(), models, FIRST_CHOICES);
     value.policy.inspect = false;
     value.policy.modify = false;
     value.policy.shell = false;
@@ -849,17 +857,19 @@ fn drafter(models: &[CatalogueModel]) -> Charter {
 // A pair's checked-in default matches the implementer; inherited fields are
 // also assembled from the current charter at setting reads (stock.md, 3).
 fn pair(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(
-        17,
-        WORK_TURNS,
-        WORK_TIME,
-        include_bytes!("../../../docs/charters/stock/pair.md"),
-        models,
-        FIRST_CHOICES,
-    );
+    let mut value = charter(17, WORK_TURNS, WORK_TIME, include_bytes!("../charters/pair.md"), models, FIRST_CHOICES);
     value.policy.waiting = Duration::from_millis(0);
     value
 }
+
+/// Instructions for the stock chat (charter 1).
+pub const CHAT_INSTRUCTIONS: &str = include_str!("stock/chat.txt");
+
+/// Instructions for Ask temper (charter 11).
+pub const ASK_INSTRUCTIONS: &str = include_str!("stock/ask.txt");
+
+/// Instructions for the stock drafter (charter 12).
+pub const DRAFTER_INSTRUCTIONS: &str = include_str!("stock/drafter.txt");
 
 /// Instructions for the stock reviewer (charter 4).
 pub const REVIEW_INSTRUCTIONS: &str = include_str!("stock/review.txt");
@@ -886,12 +896,12 @@ const COORDINATOR_WAKE: WakePolicy = WakePolicy {
 #[must_use]
 pub fn charter_set() -> temper_charter_set::Set<'static> {
     temper_charter_set::Set {
-        common: Some(include_str!("../../../docs/charters/stock/common.md")),
-        goal: Some(include_str!("../../../docs/charters/stock/goal.md")),
-        design: Some(include_str!("../../../docs/charters/stock/design.md")),
-        designer: Some(include_str!("../../../docs/charters/stock/designer.md")),
-        coordinator: Some(include_str!("../../../docs/charters/stock/coordinator.md")),
-        implementer: Some(include_str!("../../../docs/charters/stock/implementer.md")),
+        common: Some(include_str!("../charters/common.md")),
+        goal: Some(include_str!("../charters/goal.md")),
+        design: Some(include_str!("../charters/design.md")),
+        designer: Some(include_str!("../charters/designer.md")),
+        coordinator: Some(include_str!("../charters/coordinator.md")),
+        implementer: Some(include_str!("../charters/implementer.md")),
     }
 }
 fn coordinator(models: &[CatalogueModel]) -> Charter {

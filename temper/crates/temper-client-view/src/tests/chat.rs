@@ -673,6 +673,7 @@ fn history() -> (temper_client_domain::Domain, skein_lib::Queue<temper_client_do
                             jig_client::Down::Open {
                                 watch: token,
                                 subject: jig_client::Watchable::Jig(c::Subject::Task { .. }),
+                                ..
                             },
                     },
             } => watch = Some(token),

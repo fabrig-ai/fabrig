@@ -20,6 +20,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
     match report {
         Out::RequestRefused { request, problem } => {
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
+            forge_route::way_catch_up::make_refused(domain, env, request.raw(), &problem);
         }
         Out::Numbered { commits } => {
             assert!(domain.restored_commits.replace(commits).is_none(), "one deployment header");

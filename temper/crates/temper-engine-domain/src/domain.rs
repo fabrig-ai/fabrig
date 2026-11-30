@@ -132,6 +132,8 @@ pub struct Domain {
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
     pub(crate) forge_reading:
         Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
+    pub(crate) catch_up_making: Map<u64, forge_route::way_catch_up::Target>,
+    pub(crate) catch_up_reading: Map<Token, forge_route::way_catch_up::Reading>,
     pub(crate) status_reading: Map<Token, forge_route::status_route::Reading>,
     pub(crate) next_status_owner: u32,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
@@ -676,7 +678,13 @@ impl Domain {
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         engine.core_mut().person_answers();
-        forge.give_deployment_charters(crate::deployment_charters::snapshot(engine.core(), limits, &config.host_part));
+        let reviewer = forge.charters().review;
+        forge.give_deployment_charters(crate::deployment_charters::snapshot(
+            engine.core(),
+            reviewer,
+            limits,
+            &config.host_part,
+        ));
         Ok(Domain {
             rehearsal: None,
             host_part: config.host_part,
@@ -755,6 +763,8 @@ impl Domain {
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
             forge_reading: Map::with_capacity(limits.fleet.calls),
+            catch_up_making: Map::uncapped(),
+            catch_up_reading: Map::uncapped(),
             status_reading: Map::uncapped(),
             next_status_owner: 0,
             forge_limit_holds: Map::with_capacity(limits.tasks.tasks),
@@ -922,6 +932,8 @@ impl Domain {
             && self.making_replies.is_empty()
             && self.forge_subscribing.is_empty()
             && self.forge_reading.is_empty()
+            && self.catch_up_reading.is_empty()
+            && self.catch_up_making.is_empty()
             && self.status_reading.is_empty()
             && self.forge.briefs_idle()
             && self.call_renders.is_empty()
@@ -962,7 +974,8 @@ impl Domain {
     /// Retired IO/body/child slots are reclaimed at iteration end, after every event and ready
     /// pass. Bounded child/slab bookkeeping releases only retired entries; issued loads still
     /// awaiting a terminal remain owned. Waiting ended reads reserve freed slots for their next
-    /// held-output pass. Emits no request or terminal.
+    /// held-output pass. The parts maker records when a refused pool has room;
+    /// its notification stays in the internal routing queue.
     pub fn reclaim(&mut self) {
         self.changed();
         self.settled = None;
@@ -970,6 +983,7 @@ impl Domain {
         self.forge.reclaim();
         self.archive_reads.reclaim();
         loads::reclaim(&mut self.loads);
+        crate::route::parts::reclaimed(self);
     }
 
     /// Shell/root caller discards every currently queued child observation, scanning at most each

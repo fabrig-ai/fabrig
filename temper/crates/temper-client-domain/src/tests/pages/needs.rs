@@ -669,7 +669,9 @@ fn opens(out: &Queue<crate::Request>) -> List<skein_lib::Token> {
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) },
+                        jig_client::Down::Open {
+                            watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), ..
+                        },
                 },
         } = request
         {
@@ -1382,7 +1384,7 @@ fn why_root(state: &str, rows: &[(u64, u64, temper_protocol_reaches::Reach)]) ->
     for request in &out {
         if let crate::Request::Unlinked {
             request:
-                jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch: found, subject: opened } },
+                jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch: found, subject: opened, .. } },
         } = request
             && *opened == subject
         {
@@ -1416,6 +1418,7 @@ fn why_root(state: &str, rows: &[(u64, u64, temper_protocol_reaches::Reach)]) ->
                 version: wire::CLIENT_VERSION,
                 bytes: wire::decisions(&document),
             },
+            digest: [0; 32],
         }
     };
     crate::step(&mut root, &env, crate::Event::Client { event: jig_client::Event::Up { up } }, &mut Queue::uncapped());
@@ -1648,7 +1651,7 @@ fn stop_reach() -> temper_protocol_reaches::Reach {
 fn stop_watch(out: &Queue<crate::Request>, subject: &jig_client::Watchable) -> skein_lib::Token {
     for request in out {
         if let crate::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found, .. } },
         } = request
             && found == subject
         {
@@ -1743,6 +1746,7 @@ fn stop_fixture(
                 version: wire::CLIENT_VERSION,
                 bytes: wire::decisions(&decisions),
             },
+            digest: [0; 32],
         },
     );
     root.pages.inbox = fixture().inbox.take();
@@ -1775,6 +1779,7 @@ fn stop_dismissals(fixture: &mut StopFixture, keep: Option<(temper_protocol_reac
                 version: wire::CLIENT_VERSION,
                 bytes: wire::dismissals(&document),
             },
+            digest: [0; 32],
         },
     );
 }
@@ -2147,6 +2152,7 @@ fn keep_asking_uses_its_own_open_card_and_suppresses_its_subject_at_once() {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::decisions(&document),
                 },
+                digest: [0; 32],
             },
         );
         if answered {

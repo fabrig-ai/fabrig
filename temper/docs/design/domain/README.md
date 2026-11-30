@@ -115,6 +115,9 @@ all. Then temper's:
 10. **milestones.md:** a milestone, a set of goals on jig's gathering:
     its template and identity, its goals asking its maker, its totals
     and the forge's row of it, and the status agent's milestones.
+    - `goal-provenance.md`: a goal's `Draft:` and `Chat:` lines, written
+      by code ahead of its words, and the one reading its page, its
+      closer and late-red filing share.
 11. **ways/README.md:** a piece of work's way: its start, values in four
     layers, its resolution to the work's recipes, the work's own rule
     and classes, and running work keeping its way.
@@ -178,7 +181,7 @@ temper-worker-domain                       the worker's root (worker/README.md)
   `jig's domain/connectors.md, 12`.
 - **Facts about Forgejo and git** are stated as what temper relies on;
   the conformance's `facts.txt` (skein's `testing/fakes/throwaway.md`, section 2) and
-  `crates/temper-git-transcripts-tool/facts.txt` hold the evidence, named by fact.
+  `temper/tests/worker/protocol-git/facts.txt` hold the evidence, named by fact.
 - **Each document** says in one page what it is, then its structure, its
   parts, what it owes and is owed below the domain, its world, and what
   is open. It states the contract; where the code lags or departs is

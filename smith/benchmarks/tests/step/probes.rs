@@ -1,5 +1,6 @@
 //! Replaying controls (smith/docs/design/testing-tiers.md).
 
+use smith_events_fixtures::golden;
 use std::path::Path;
 
 use skein_fake_machine::Item;
@@ -410,9 +411,7 @@ fn follow_up_chat_judges_one_completion_per_exchange() {
     assert!(task.event.contains(&smith_bench::EventCheck::CompletionPerExchange));
     assert!(task.event.contains(&smith_bench::EventCheck::HandledOnce));
     let mut records = common::events::balanced();
-    let mut received = common::events::record(include_str!(
-        "../../../crates/smith-events/golden/v4/message_received_everything.jsonl"
-    ));
+    let mut received = common::events::record(golden::v4("message_received_everything"));
     {
         let value = crate::common::edit::message_received(&mut received);
         value.run = 0;

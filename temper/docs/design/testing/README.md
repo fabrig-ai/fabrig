@@ -113,20 +113,21 @@ the agent's tools and checks, and the engine's store.
 
 ```
 crates/*/src/tests.rs               step tests
-tests/codecs                        temper-codecs-world: the generated codecs and the foreign documents' decoders
+tests/codecs                        temper-codecs-world: codec values, stored layouts and foreign document decoders
 bin/temper-box/tests/domain          step and domain checks over values: profiles composed in memory and admitted, the kit's harness checks, the relay's framing, the landing kit's decisions, scripted openings and client-tool reads (box/README.md, 2)
 bin/temper-box/tests/system          the live profiles' settings through the client's world joined to the engine (box/README.md, 2.7)
 bin/temper-box/tests/suite           what only real files, sockets, locks, children and shipped wiring show (box/README.md, 4)
 crates/temper-box-shell/tests/simulated  temper-box fake's hosts on skein's simulated kernel with their real peers (box/README.md, 2.4)
 crates/temper-forge-setup-shell/tests/step  process-boundary checks over committed source and sample calls, and preparation, private files, locks and commands' captures over supplied facts (shells.md, 2.1); suite keeps TLS fetch, a child's lock, a real child and its deadline (shells.md, 4)
 bin/temper-box/tests/process.rs      owned Forgejo integration and OS process boundaries (2.6); nextest profile process-temper
-bin/temper-box/tests/proof_live.rs   B0's offline driver proof, its twin's walk (2.6, 2.7), nextest profile process-temper; scripts/proof-live.sh rung-b0-offline runs it
+bin/temper-box/tests/proof_live.rs   B0's offline driver proof, its twin's walk (2.6, 2.7), nextest profile process-temper; bin/temper-box/proof-live.sh rung-b0-offline runs it
 testing/temper-box-kit              what temper-box's test binaries share, compiled once for them all (tools/crates/design.md, 3.2): the stories' processes, forges, people and fixtures
 testing/temper-box-kit/src/github.rs   GitHub's App as processes (2.6): the fake GitHub, the fake LLM, an engine alone and a worker alone, the App made on the layer and connected through ctl
-testing/temper-box-kit/src/cluster.rs  the cluster's reader: `bin/temper-box/tests/fixtures/cluster/` started, awaited and stopped on skein-world's `Binary` (../protocol/cluster.md, 5)
+testing/temper-box-kit/src/cluster.rs  the cluster's reader: `testing/temper-box-kit/fixtures/cluster/` started, awaited and stopped on skein-world's `Binary` (../protocol/cluster.md, 5)
+testing/temper-recordings           the B0 and B1 rung recordings and turn-landing scripts, exported as bytes for tests
 testing/temper-process-guard        the kit's process guard: step observes scripted read/exit results, parent observes real /bin/cat identities
-bin/temper-box/tests/fixtures/cluster  the retained cluster's description, read by the process tier
-bin/temper-box/tests/fixtures/github   the GitHub App's documents, its key and its workers' secrets, read by the kit's GitHub stories
+testing/temper-box-kit/fixtures/cluster  the retained cluster's description, read by the process tier
+testing/temper-box-kit/fixtures/github   the GitHub App's documents, its key and its workers' secrets, read by the kit's GitHub stories
 bin/temper-box/tests/live.rs         the live tier (2.7), nextest profile live-temper
 bin/temper-box/tests/live_github.rs  the live tier's GitHub story (2.7), run by scripts/proof-live-github.sh
 bin/temper-box/tests/live_github_managed.rs  the managed GitHub sitting: its Ready on the fake, nextest profile process-temper (2.6); its relay against github.com, owner-run (2.7)
@@ -137,7 +138,7 @@ crates/temper-fake-git-hosted       the fake git program hosted by skein's simul
 crates/temper-playground            the world's composition, the playground's and the one-process world's (../playground.md, 3)
 crates/temper-playground-serve-tool the browser tier's static host for the playground's bundle, called by bin/temper-playground-serve (tools.md, 3)
 testing/temper-github-app           the App on the fake GitHub layer's first fixed key, its records, seeded in jig's secrets' store before a start (2.4)
-testing/temper-fixtures             the documents, transcripts, memory literals and local browser that temper's client crates and worlds share
+testing/temper-fixtures             the documents, transcripts, memory literals and local browser that temper's client crates and worlds share; the scripted landing exchange shared by the one-process and real-loop worlds
 testing/temper-agent-fixtures       the agents' configuration as the worker's writer makes it
 testing/temper-landing-fixtures     a project's landing settings, typed, for the engine's and client's worlds
 testing/temper-engine-inspect       the engine's inspection adapter, read by its worlds alone (engine-checks.md, 2)
@@ -148,7 +149,7 @@ tests/<component>/<child>           a child domain's world, temper-<component>-<
 tests/<component>/domain            a component's world: the engine's, the worker's
 tests/engine/forge                  the forge connector's world
 tests/engine/protocol-forge         the forge's protocol world (2.2)
-tests/worker/protocol-git           the git component's machine world (../protocol/git.md, section 9)
+tests/worker/protocol-git           the git component's machine world, with its transcripts/ and facts.txt (../protocol/git.md, section 9)
 tests/system                        the composed system world (2.1)
 tests/conformance                   the engine root on jig's conformance harness
 tests/client                        temper-client-world: temper's client with skein's fake person, joined to the engine's root (2.1, 6.3)
@@ -160,11 +161,11 @@ tests/*/*/tests/suite/fuzzy/*.rs          its fuzzy tests: random worlds, domain
 tests/fake-checkout                 temper-fake-checkout: working trees' git, over skein's fake checkout
 crates/temper-twin-tool             the live run's twin: bin/temper-twin, selected transcripts as a fake LLM document (fakes.md, 1)
 crates/temper-qa-tool               QA after landing: bin/temper-qa, main's landings triaged into cases and builds kept for them (qa/README.md); step holds values and seeded ledger sequences, suite keeps real scratch homes, sockets, locks and children
-crates/temper-git-transcripts-tool  git's transcripts, recorded by bin/temper-git-transcripts against skein's throwaway Forgejo (../protocol/git.md, section 9)
+crates/temper-git-transcripts-tool  bin/temper-git-transcripts records against skein's throwaway Forgejo into tests/worker/protocol-git (../protocol/git.md, section 9)
 crates/temper-client-gallery-tool    bin/temper-client-gallery: the browser's pages in named states, printed for screenshots (../client/web/gallery.md), its tests in the view's world
 crates/temper-client-journeys-tool   recorded walks replayed through the shipped hosts and printed (../client/web/journeys.md; ../client/tui/journeys.md), run by bin/temper-client-journeys, its tests on walks they record
 crates/temper-stage-one-tool        bin/temper-stage-one: configuring's stage 1, the golden, its check, its judge's brief and the evidence's collection (6.5), its step tests in the focused suite
-scripts/proof-live.sh               the live tier
+bin/temper-box/proof-live.sh        the live tier's launcher, checked by temper-box::suite (box/README.md, 4)
 ```
 
 - **An agent edit takes effect or is refused.** `temper-agent-fixtures`

@@ -13,6 +13,7 @@ use skein_ui::{Builder, Role, Shortcut, State, Tree};
 use temper_client_domain::{Action, Address, Domain, Event, pages::Act};
 
 const PATH: &[u8] = b"docs/design/draft/away-mode.md";
+const REQUEST: &[u8] = b"Fix the slow welcome page.";
 
 const CHAT: u64 = 4;
 
@@ -71,6 +72,11 @@ impl Sheet {
         sheet.act(Act::OpenStart { draft: Some(PATH.into()), chat: Some(CHAT) });
         sheet
     }
+    fn blank() -> Self {
+        let mut sheet = Self::new();
+        sheet.act(Act::OpenStart { draft: None, chat: None });
+        sheet
+    }
     fn tree(&self, words: &Words) -> (Tree, Bindings) {
         let mut b = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(f::tree_limits().bindings);
@@ -104,27 +110,33 @@ fn press(tree: &Tree, bindings: &Bindings, role: Role, name: &[u8]) -> Action {
 }
 
 #[test]
-fn no_draft_opens_the_sheet() {
-    let mut sheet = Sheet::new();
-    sheet.act(Act::OpenStart { draft: None, chat: None });
+fn no_draft_draws_request_draft_and_name_in_order() {
+    let sheet = Sheet::blank();
     for words in [f::words(), f::browser_words()] {
         let (tree, bindings) = sheet.tree(&words);
         node(&tree, Role::Heading { level: 2 }, b"Start a goal");
+        let request = node(&tree, Role::TextArea, b"Request");
+        assert_eq!(request.placeholder.as_deref(), Some(b"What the goal is to do, in your words".as_slice()));
+        assert_eq!(request.value.as_ref().unwrap().text.as_ref(), b"");
+        assert_eq!(
+            bindings.decode(request.binding.unwrap().token, skein_ui::Act::Input { value: REQUEST.into() }),
+            Some(Action::Pages(Act::StartRequest { words: REQUEST.into() }))
+        );
         let draft = node(&tree, Role::TextField, b"Draft");
-        assert_eq!(draft.placeholder.as_deref(), Some(b"docs/design/draft/name.md".as_slice()));
+        assert_eq!(draft.placeholder.as_deref(), Some(b"Optional: a file in the repository".as_slice()));
         assert_eq!(
             bindings.decode(draft.binding.unwrap().token, skein_ui::Act::Input { value: PATH.into() }),
             Some(Action::Pages(Act::StartDraft { words: PATH.into() }))
         );
         assert!(node(&tree, Role::Button, b"Start goal").states.as_slice().contains(&State::Disabled));
         assert!(skein_lib::bytes::find(&f::text(&tree), b"The goal takes the draft").is_none());
-        let mut fields = List::with_capacity(2);
+        let mut fields = List::uncapped();
         for node in tree.nodes() {
-            if node.role == Role::TextField {
+            if node.role.is_text_field() {
                 fields.push(node.name.as_deref().unwrap()).unwrap();
             }
         }
-        assert_eq!(fields.as_slice(), [b"Draft".as_slice(), b"Name"]);
+        assert_eq!(fields.as_slice(), [b"Request".as_slice(), b"Draft", b"Name"]);
     }
 }
 
@@ -163,10 +175,10 @@ fn the_default_is_chosen_and_says_so() {
 }
 
 #[test]
-fn no_budget_or_draft_field() {
+fn a_chat_sheet_has_no_budget_request_or_draft_field() {
     let sheet = Sheet::open();
     let (tree, _) = sheet.tree(&f::browser_words());
-    for forbidden in [b"Budget".as_slice(), b"Draft"] {
+    for forbidden in [b"Budget".as_slice(), b"Request", b"Draft"] {
         assert!(skein_lib::bytes::find(&f::text(&tree), forbidden).is_none());
         for node in tree.nodes() {
             assert_ne!(node.name.as_deref(), Some(forbidden));
@@ -176,14 +188,19 @@ fn no_budget_or_draft_field() {
 
 #[test]
 fn start_is_disabled_while_empty_or_out() {
-    let mut sheet = Sheet::open();
-    for name in [b"".as_slice(), b"   ", b"A goal"] {
+    let mut sheet = Sheet::blank();
+    for (name, draft, request, disabled) in [
+        (b"".as_slice(), b"".as_slice(), REQUEST, true),
+        (b"A goal", b"  ", b" \n ", true),
+        (b"A goal", PATH, b"", false),
+        (b"A goal", PATH, REQUEST, false),
+        (b"A goal", b"", REQUEST, false),
+    ] {
+        sheet.act(Act::StartDraft { words: draft.into() });
         sheet.act(Act::StartName { words: name.into() });
+        sheet.act(Act::StartRequest { words: request.into() });
         let (tree, bindings) = sheet.tree(&f::browser_words());
-        assert_eq!(
-            node(&tree, Role::Button, b"Start goal").states.as_slice().contains(&State::Disabled),
-            name.trim_ascii().is_empty()
-        );
+        assert_eq!(node(&tree, Role::Button, b"Start goal").states.as_slice().contains(&State::Disabled), disabled);
         assert_eq!(press(&tree, &bindings, Role::Button, b"Start goal"), Action::Pages(Act::StartGoal));
     }
     sheet.act(Act::StartGoal);
@@ -191,6 +208,7 @@ fn start_is_disabled_while_empty_or_out() {
     let (tree, _) = sheet.tree(&f::browser_words());
     assert!(node(&tree, Role::Button, b"Start goal").states.as_slice().contains(&State::Disabled));
     assert!(node(&tree, Role::TextField, b"Name").states.as_slice().contains(&State::Disabled));
+    assert!(node(&tree, Role::TextArea, b"Request").states.as_slice().contains(&State::Disabled));
 }
 
 #[test]
@@ -226,6 +244,20 @@ fn the_error_is_jigs_words() {
     words.refusal(&mut expected, &c::Refusal::NotOffered, TEXT);
     let expected = f::text(&expected.finish());
     assert!(skein_lib::bytes::find(&f::text(&tree), &expected).is_some());
+}
+
+#[test]
+fn a_typed_provenance_refusal_is_a_sheet_error() {
+    let mut sheet = Sheet::blank();
+    sheet.act(Act::StartName { words: b"Away".as_slice().into() });
+    sheet.act(Act::StartRequest { words: b"Draft: docs/away.md".as_slice().into() });
+    sheet.act(Act::StartGoal);
+    let (tree, _) = sheet.tree(&f::browser_words());
+    let error = styled(&tree, look::SHEET_ERROR).expect("the sheet stays open and shows an error");
+    assert_eq!(
+        f::node_text(&tree, error).as_ref(),
+        "temper writes a goal’s “Draft:” and “Chat:” lines itself: start no line of the request with one, and keep the name and the draft to one line each.".as_bytes(),
+    );
 }
 
 #[test]

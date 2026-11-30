@@ -220,6 +220,7 @@ fn frame(watch: u64) -> w::StreamEvent {
     projects
         .push(w::MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             project: PROJECT,
@@ -263,7 +264,7 @@ fn frame(watch: u64) -> w::StreamEvent {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("measured frame");
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: bytes.finish() };
-    w::StreamEvent::Delivery(w::Delivery { watch, document })
+    w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] })
 }
 
 /// `child_records_dispatched`: every child write precedes transport within

@@ -151,7 +151,11 @@ fn one(
                 None
             };
             if let Some(bytes) = bytes {
-                let event = w::StreamEvent::Delivery(w::Delivery { watch: open.watch, document: family(bytes) });
+                let event = w::StreamEvent::Delivery(w::Delivery {
+                    watch: open.watch,
+                    document: family(bytes),
+                    digest: [0; 32],
+                });
                 pending.extend(
                     host.report(Report::Heard(jig_client::Event::Streamed {
                         message: jig_client::Streamed::Record(stream_bytes(&event)),

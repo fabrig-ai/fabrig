@@ -54,7 +54,9 @@ members = [
     "skein/crates/skein-toml",
     "skein/crates/skein-rustls-std",
     "skein/crates/skein-ui",
+    "skein/testing/skein-ui-fixtures",
     "skein/crates/skein-ui-bundle",
+    "skein/crates/skein-ui-css",
     "skein/crates/skein-ui-text",
     "skein/crates/skein-ui-screen",
     "skein/crates/skein-ui-screen-terminal",
@@ -79,6 +81,7 @@ members = [
     "skein/testing/skein-json-kit",
     "skein/testing/skein-http-kit",
     "skein/testing/skein-tls-kit",
+    "skein/testing/skein-tls-fixtures",
     "skein/testing/skein-llm-kit",
     "skein/testing/skein-fake-peers-kit",
     "skein/testing/skein-forge-kit",
@@ -200,6 +203,7 @@ members = [
     "jig/crates/jig-client-shell-web",
     "jig/tests/client-protocol",
     "jig/testing/jig-client-test-records",
+    "jig/testing/jig-client-test-values",
     "jig/crates/jig-protocol-engine-clients",
     "jig/crates/jig-protocol-engine-clients-codec",
     "jig/crates/jig-protocol-engine-clients-http",
@@ -331,10 +335,12 @@ members = [
     "temper/testing/temper-github-app",
     "temper/testing/temper-process-guard",
     "temper/testing/temper-box-kit",
+    "temper/testing/temper-recordings",
     "temper/testing/temper-fixtures",
     "temper/testing/temper-faults",
     "temper/testing/temper-workload",
     "temper/testing/temper-limits-fixtures",
+    "temper/testing/temper-reference-settings",
     "temper/testing/temper-agent-fixtures",
     "temper/testing/temper-landing-fixtures",
     "temper/testing/temper-engine-step-kit",
@@ -515,7 +521,9 @@ skein-ui-text = { path = "skein/crates/skein-ui-text" }
 skein-ui-screen = { path = "skein/crates/skein-ui-screen" }
 skein-ui-screen-terminal = { path = "skein/crates/skein-ui-screen-terminal" }
 skein-ui = { path = "skein/crates/skein-ui" }
+skein-ui-fixtures = { path = "skein/testing/skein-ui-fixtures" }
 skein-ui-bundle = { path = "skein/crates/skein-ui-bundle" }
+skein-ui-css = { path = "skein/crates/skein-ui-css" }
 skein-forge-setup = { path = "skein/crates/skein-forge-setup" }
 skein-forge-client = { path = "skein/crates/skein-forge-client" }
 skein-forge = { path = "skein/crates/skein-forge" }
@@ -569,6 +577,7 @@ skein-protocol-kit = { path = "skein/testing/skein-protocol-kit" }
 skein-json-kit = { path = "skein/testing/skein-json-kit" }
 skein-http-kit = { path = "skein/testing/skein-http-kit" }
 skein-tls-kit = { path = "skein/testing/skein-tls-kit" }
+skein-tls-fixtures = { path = "skein/testing/skein-tls-fixtures" }
 skein-llm-kit = { path = "skein/testing/skein-llm-kit" }
 skein-fake-peers-kit = { path = "skein/testing/skein-fake-peers-kit" }
 skein-forge-kit = { path = "skein/testing/skein-forge-kit" }
@@ -656,6 +665,7 @@ serde = { version = "1", features = ["derive", "alloc"] }
 serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 time = { version = "0.3", features = ["formatting", "parsing"] }
 jig-client-shell-web = { path = "jig/crates/jig-client-shell-web" }
+jig-client-test-shell-web = { path = "jig/testing/jig-client-test-shell-web" }
 jig-client-domain = { path = "jig/crates/jig-client-domain" }
 jig-client = { path = "jig/crates/jig-client" }
 jig-client-protocol-link = { path = "jig/crates/jig-client-protocol-link" }
@@ -746,7 +756,9 @@ temper-test-env = { path = "temper/testing/temper-test-env" }
 temper-deployment-fixtures = { path = "temper/testing/temper-deployment-fixtures" }
 temper-box-kit = { path = "temper/testing/temper-box-kit" }
 temper-process-guard = { path = "temper/testing/temper-process-guard" }
+temper-recordings = { path = "temper/testing/temper-recordings" }
 temper-limits-fixtures = { path = "temper/testing/temper-limits-fixtures" }
+temper-reference-settings = { path = "temper/testing/temper-reference-settings" }
 jig-protocol-config-fixtures = { path = "jig/testing/jig-protocol-config-fixtures" }
 temper-fixtures = { path = "temper/testing/temper-fixtures" }
 temper-faults = { path = "temper/testing/temper-faults" }
@@ -782,6 +794,7 @@ temper-client-shell-cli = { path = "temper/crates/temper-client-shell-cli" }
 temper-client-redaction = { path = "temper/crates/temper-client-redaction" }
 temper-client-shell-web = { path = "temper/crates/temper-client-shell-web" }
 jig-client-test-records = { path = "jig/testing/jig-client-test-records" }
+jig-client-test-values = { path = "jig/testing/jig-client-test-values" }
 jig-client-shell-native = { path = "jig/crates/jig-client-shell-native" }
 temper-client-view = { path = "temper/crates/temper-client-view" }
 temper-client-view-words = { path = "temper/crates/temper-client-view-words" }

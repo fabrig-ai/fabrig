@@ -1,10 +1,10 @@
 # any-project: status
 
-2026-11-29. Where the design lags or departs from [any-project.md](any-project.md).
+2026-11-30. Where the design lags or departs from [any-project.md](any-project.md).
 
 - **Design lags:**
   - 5.1, *Shown while it runs and after*: [../client/pages/goal.md](../client/pages/goal.md) reads no `.goal/` and no plan record ([../domain/forge/goal-plan.md](../domain/forge/goal-plan.md), 10).
-  - 6.1: [../client/pages/goal.md](../client/pages/goal.md), section 3: Start requires the Draft field, its placeholder a file under `docs/design/draft/`, and has no request; the chat's snapshot words, the terminal's start and the pages' words name the root's `docs/design/draft/`; the page reads a goal's last `Draft: ` line, the closer its first.
+  - 6.1, *A chat's draft names no path*: [../client/pages/chat/document.md](../client/pages/chat/document.md), section 1: a chat's snapshot is still committed under the root's `docs/design/draft/`, by its slug, with its `Draft:` line, and the terminal's goal start and the words that describe a chat's draft (its path, the settings line "Chats can write drafts") still name that path. One door's documents carry a chat's draft instead ([one-door.execution.md](one-door.execution.md), section 2, approved by the user 2026-11-29), so goal A4 left it ([../domain/goal-provenance.md](../domain/goal-provenance.md), 5).
   - 7.3: [ways-temper-dir.md](ways-temper-dir.md), section 7: a new project's first change is "Add .temper/ with your ways", writing its ways and charters alone.
 - **Design departs:** each keeping the draft's intent; the 5.1 entries decided by goal A2's designer, 2026-11-28:
   - 5.1, *Never in what lands*: the prepared head is a prepared landing's own, made by its job, kind 5, under the queue and the turn alike ([../domain/forge/goal-plan.md](../domain/forge/goal-plan.md), 4), not the turn's prepare ([../domain/landing-prepare.md](../domain/landing-prepare.md)), which a project landing by queue never runs; a goal whose branch holds no `.goal/` lands on its branch as before.
@@ -16,4 +16,6 @@
   - 4.3, the table's `designer` row: the lasting status, the draft's status and its execution file written as they will stand once the goal lands join the overlay's `goal` file, where its Status line already said it on every wake, rather than its `designer` file. Decided by goal A3's designer, 2026-11-29.
   - 4.3, the table's `goal` row: a spec's test world or file is a place the overlay names, beside the stock's "the project's test layout", rather than a second sketch of the tests. Decided by goal A3's designer, 2026-11-29.
   - 6.3: the gate report's prefix keeps its member's name, `fuzzy`, in the settings file, the store and the client wire ([../domain/landing-search-by-test.md](../domain/landing-search-by-test.md), section 13), since renaming a settings file's member is a move of its format ([../protocol/configuration/file-formats.md](../protocol/configuration/file-formats.md), section 3), more than the labels need; its labels, `matched` and `rest`, carry no project's words. Decided by goal A5's designer, 2026-11-28.
+  - 6.1, *One reading of provenance*: Start goal refuses a request with a line starting `Draft: ` or `Chat: `, and a Name or a Draft holding a line break ([../domain/goal-provenance.md](../domain/goal-provenance.md), 3), since where code writes no such line, a request alone or a draft without a chat, the request's own line would be the first, and a Name's second line comes before code's. Decided by goal A4's designer, 2026-11-30.
+  - 6.1, *A request, a draft, or both*: the sheet a chat opens draws no request ([../client/pages/goal.md](../client/pages/goal.md), 3), so that a goal a chat starts runs as before: the chat's document is its request. Decided by goal A4's designer, 2026-11-30.
 - **Open:** none; section 10's questions were settled by the user, 2026-11-28.

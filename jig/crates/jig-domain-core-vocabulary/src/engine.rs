@@ -41,7 +41,11 @@ impl In {
                     | topics::Up::Unsubscribe { .. }
                     | topics::Up::Notice { .. },
                 )
-                | Up::Procedures(procedures::Up::Control { .. } | procedures::Up::Make { .. })
+                | Up::Procedures(
+                    procedures::Up::Control { .. }
+                    | procedures::Up::Make { .. }
+                    | procedures::Up::MakeApplicationDelegate { .. },
+                )
                 | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => true,
                 Up::Resources(up) => match up {
                     resources::Up::Resource { .. }
@@ -75,6 +79,7 @@ impl In {
                 | Up::Parts(
                     parts::Up::Made { .. }
                     | parts::Up::Lines { .. }
+                    | parts::Up::Freed
                     | parts::Up::Public { .. }
                     | parts::Up::Marked { .. }
                     | parts::Up::Planned { .. }

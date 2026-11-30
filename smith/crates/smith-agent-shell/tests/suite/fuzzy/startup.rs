@@ -8,10 +8,6 @@ use smith_protocol_events::sinks::Capture;
 
 use smith_agent_document_fixtures::product_document;
 
-fn trust_path() -> String {
-    skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der").display().to_string()
-}
-
 fn parse_value(document: &serde_json::Value) -> Result<config::Configuration, String> {
     config::parse(&serde_json::to_vec(document).expect("drawn document"))
 }
@@ -21,16 +17,20 @@ fn drawn_declarations_preserve_capacities_or_name_their_refusal() {
     use service::profile::validate;
     use skein_lib::Rng;
 
+    // Native endpoint construction uses the bounded DER loader and test root.
+    let scratch = skein_scratch::Scratch::new("smith-startup-trust");
+    let trust = scratch.path().join("root.der");
+    std::fs::write(&trust, skein_tls_kit::pki::ROOT).expect("DER fixture");
+    let trust = serde_json::json!(trust);
     let mut base = product_document();
-    base["endpoints"][0]["trust_der"] = trust_path().into();
+    base["endpoints"][0]["trust_der"] = trust.clone();
     let baseline = config::from_value(base).expect("bounded product startup").declarations;
     assert_eq!(baseline.environment_bytes, 835);
     let mut rng = Rng::new(4_170_005);
     let (mut admitted, mut relationship_refusals) = (0, 0);
     for sample in 0..96 {
         let mut document = product_document();
-        // Native endpoint construction uses the bounded DER loader and test root.
-        document["endpoints"][0]["trust_der"] = trust_path().into();
+        document["endpoints"][0]["trust_der"] = trust.clone();
         let payload = rng.next_u64() % 40_960 + 1;
         let declared = &mut document["profile"]["declared"];
         declared["conversations"] = (rng.next_u64() % 6 + 1).into();

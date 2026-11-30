@@ -453,6 +453,8 @@ impl Host for NativeClient {
     }
 }
 
+mod config;
 pub mod wire;
 mod world;
+pub use config::document as engine_document;
 pub use world::{Outcome, batch, run, run_terminal, settings};

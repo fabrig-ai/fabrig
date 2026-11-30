@@ -915,6 +915,7 @@ fn cancellation_hold(d: &mut Domain, task: u64) -> Name {
             name.clone(),
             Hold {
                 beside: None,
+                caught_up: None,
                 dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name.clone(),

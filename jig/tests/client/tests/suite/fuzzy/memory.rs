@@ -139,7 +139,7 @@ fn full_world() -> jig_client_world::World<jig_client_world::Test, jig_client_wo
     w.front().compositions.insert(
         jig_client_test_domain::first::Address { project: 1, item: 1 },
         jig_client_test_domain::family::PageComposition {
-            task: 9,
+            lead: jig_client_domain::contract::ObjectKey::Task(9),
             second: None,
             proposals: jig_client_world::test::list([]),
         },

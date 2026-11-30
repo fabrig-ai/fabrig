@@ -528,7 +528,7 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
         let mut settings = None;
         for request in &watching {
             if let jig_client::UnlinkedRequest::Down {
-                down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings) },
+                down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. },
             } = request
             {
                 settings = Some(*watch);

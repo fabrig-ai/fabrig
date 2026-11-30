@@ -23,6 +23,24 @@ pub(super) fn of(domain: &Domain, goal: Option<u64>) -> Option<u64> {
     if tasks::gathering::executor(parent.executor) { Some(requester) } else { None }
 }
 
+/// For a branch-holding milestone, its closer reads changes of the whole tree,
+/// including application work that has no tracked goal.
+pub(super) fn branch_ancestor(domain: &Domain, mut requester: tasks::Party) -> Option<u64> {
+    let closer = tasks::EndedBy::Closer(tasks::Closer {
+        connector: domain.config.forge_connector,
+        code: super::GOAL_CLOSER_CODE,
+    });
+    for _ in 0..=domain.limits.tasks.depth {
+        let tasks::Party::Task(task) = requester else { return None };
+        let row = domain.tasks().task(task)?;
+        if tasks::gathering::executor(row.executor) && row.flags.ended_by == closer {
+            return Some(task);
+        }
+        requester = row.requester;
+    }
+    None
+}
+
 pub(super) fn project(domain: &mut Domain, feed: &jig_domain_core::ProjectionFeed, decision: &super::Decision) -> bool {
     let record = match domain.engine.core().tasks.task(feed.goal.number) {
         Some(row) => Some(row),

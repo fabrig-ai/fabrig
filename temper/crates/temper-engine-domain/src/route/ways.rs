@@ -35,7 +35,7 @@ pub(crate) fn inputs(
     };
     let other = branch != landing;
     let repository = match repository {
-        Some(repository) => Some(repository_inputs(domain, project, repository, other)),
+        Some(repository) => Some(domain.forge.path_repository(repository, other)),
         None => None,
     };
     let held = domain.forge.landing_rules(project);
@@ -146,58 +146,6 @@ fn path_sets(domain: &Domain, project: u32, items: &[ways::Item]) -> Box<[temper
         }
     }
     classes.sets
-}
-
-fn repository_inputs(domain: &Domain, project: u32, repository: &forge::Repository, other: bool) -> ways::Repository {
-    let mut workflows = List::uncapped();
-    let checks = domain.forge.repository_gates(project, repository.provider);
-    for workflow in &repository.workflows {
-        let mut dispatched = false;
-        if let Some(checks) = checks {
-            for gate in &checks.gates {
-                dispatched |= workflow == &gate.workflow;
-            }
-            for tier in &checks.tiers {
-                dispatched |= workflow == &tier.workflow;
-            }
-        }
-        if !dispatched {
-            workflows.push(workflow.clone()).expect("repository workflows");
-        }
-    }
-    let mut gates = List::uncapped();
-    let mut tiers = List::uncapped();
-    if let Some(checks) = checks {
-        for gate in &checks.gates {
-            gates.push(gate.name.clone()).expect("configured test gates");
-        }
-        for tier in &checks.tiers {
-            if other && tier.follows == forge::Follows::Landing {
-                continue;
-            }
-            tiers
-                .push(ways::Tier {
-                    name: tier.name.clone(),
-                    follows: tier.follows.clone(),
-                    description: tier.description.clone(),
-                })
-                .expect("configured tiers");
-        }
-    }
-    ways::Repository {
-        host: repository.host.clone(),
-        owner: repository.owner.clone(),
-        name: repository.name.clone(),
-        ci: repository.ci,
-        checks: repository.checks.clone(),
-        contexts: match &repository.protection {
-            forge::Protection::Rule(rule) => rule.contexts.clone(),
-            forge::Protection::Unknown | forge::Protection::Absent => Box::default(),
-        },
-        workflows: workflows.into_boxed(),
-        gates: gates.into_boxed(),
-        tiers: tiers.into_boxed(),
-    }
 }
 
 fn project_ways(domain: &Domain, project: u32) -> Option<&settings::ProjectWays> {

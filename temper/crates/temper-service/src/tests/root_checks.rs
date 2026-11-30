@@ -10,8 +10,6 @@
 use super::fixtures;
 use crate::startup::{Problems, checks, lines};
 
-#[path = "../../../../testing/stock_counts.rs"]
-mod stock_counts;
 use crate::stock;
 
 const ENGINE_OVERRIDES: &str = r#""core.templates":7,"tasks.result_bytes":32,"tasks.run_inbox":2,"hub.turns":1,"people.amendment_bytes":64,"core.policy_bytes":8192,"tasks.spec_bytes":128,"tasks.message_bytes":512,"tasks.hold_bytes":64,"tasks.authority_bytes":64,"people.words":512,"core.call_answer_bytes":2048,"notes.recalled":1"#;
@@ -39,7 +37,7 @@ fn overridden(document: &(impl fixtures::Input + ?Sized), path: &[u8], shipped: 
     fixtures::with(document, path, format!("{{{shipped},{extra}}}").as_bytes())
 }
 fn engine_with(extra: &str) -> fixtures::Start {
-    let (charters, executors) = stock_counts::stock_counts();
+    let (charters, executors) = stock::counts();
     let figures = format!(
         r#"{ENGINE_OVERRIDES},"tasks.charters":{charters},"authority.executors":{executors},"tasks.executor_kinds":{executors}"#
     );

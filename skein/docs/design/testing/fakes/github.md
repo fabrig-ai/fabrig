@@ -632,10 +632,12 @@ masking and refusal of leaked secrets are `throwaway.md`, section 2's.
   the fake machine, are a simulated world's, `github-conformance::suite`:
   the fake GitHub is a process of skein's simulator, which the strategy's
   table places there (../../../foundation/testing-strategy.md, 2). Those
-  that drive no runner, the fact names against ../../forge/github.md,
-  section 13, the leak refusal, fixture admission over laid entries, the
-  live guard's refusals and the journal through a crash, are the
-  library's own step tests.
+  that drive no runner, the leak refusal, fixture admission over laid
+  entries, the live guard's refusals and the journal through a crash, are
+  the library's own step tests. The check that the tool's case names are
+  the facts ../../forge/github.md, section 13, names compares code with a
+  design document, so it is the repository step's
+  (`tools/repository-step/design.md`, 3), never a test of the package.
 
 ## 3. What the two layers share
 

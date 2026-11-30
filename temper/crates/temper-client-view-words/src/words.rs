@@ -498,6 +498,9 @@ pub enum Word {
     StartGoalTitle,
     StartGoalFrom,
     StartGoalLead,
+    StartGoalRequest,
+    StartGoalRequestHint,
+    StartGoalTypedProvenance,
     StartGoalDraft,
     StartGoalDraftHint,
     StartGoalNoFunds,
@@ -2396,7 +2399,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing searches show the probe, both bounds and blamed prefixes (domain/landing-search.md, 8).
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Five attention phrases (temper/docs/design/client/forge/parts.md, 5).
-const PHRASES: u32 = 2971;
+const PHRASES: u32 = 2974;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2425,10 +2428,10 @@ const PHRASES: u32 = 2971;
 // The composer picker removes the bar and explicit-apply phrase segments (3.5).
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention adds thirteen literal and hole segments.
-const SEGMENTS: u32 = 5542;
+const SEGMENTS: u32 = 5545;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69141;
-const ALL: [Word; 2217] = [
+const ENGLISH_BYTES: u32 = 69377;
+const ALL: [Word; 2220] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -2872,6 +2875,9 @@ const ALL: [Word; 2217] = [
     Word::StartGoalTitle,
     Word::StartGoalFrom,
     Word::StartGoalLead,
+    Word::StartGoalRequest,
+    Word::StartGoalRequestHint,
+    Word::StartGoalTypedProvenance,
     Word::StartGoalDraft,
     Word::StartGoalDraftHint,
     Word::StartGoalNoFunds,
@@ -4785,6 +4791,9 @@ impl Word {
             Self::StartGoalTitle => 3550,
             Self::StartGoalFrom => 3551,
             Self::StartGoalLead => 3552,
+            Self::StartGoalRequest => 10159,
+            Self::StartGoalRequestHint => 10160,
+            Self::StartGoalTypedProvenance => 10161,
             Self::StartGoalDraft => 4111,
             Self::StartGoalDraftHint => 4112,
             Self::StartGoalNoFunds => 4113,
@@ -7709,8 +7718,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::StartGoalTitle => (&[b"Start a goal"], &[]),
         Word::StartGoalFrom => (&[b"Start a goal from ", b""], &[Name]),
         Word::StartGoalLead => (&[b"The goal takes the draft as it is now. Later edits reach it through Amend."], &[]),
+        Word::StartGoalRequest => (&[b"Request"], &[]),
+        Word::StartGoalRequestHint => (&[b"What the goal is to do, in your words"], &[]),
+        Word::StartGoalTypedProvenance => (&[b"temper writes a goal\xe2\x80\x99s \xe2\x80\x9cDraft:\xe2\x80\x9d and \xe2\x80\x9cChat:\xe2\x80\x9d lines itself: start no line of the request with one, and keep the name and the draft to one line each."], &[]),
         Word::StartGoalDraft => (&[b"Draft"], &[]),
-        Word::StartGoalDraftHint => (&[b"docs/design/draft/name.md"], &[]),
+        Word::StartGoalDraftHint => (&[b"Optional: a file in the repository"], &[]),
         Word::StartGoalNoFunds => (&[b"Nothing is left in your pool to fund a goal."], &[]),
         Word::StartGoalNoFundsHeld => (&[b"Nothing is left in your pool to fund a goal: your open chats hold it. Close one you\xe2\x80\x99ve finished with, and you can start this."], &[]),
         Word::StartGoalName => (&[b"Name"], &[]),
@@ -7723,7 +7735,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::StartGoalAlways => (&[b"Always ask"], &[]),
         Word::StartGoalAlwaysDetail => (&[b"Asks you every question it can\xe2\x80\x99t answer from the plan, even while you\xe2\x80\x99re away."], &[]),
         Word::GoalFollowsAway => (&[b"", b" \xc2\xb7 asks as the project says"], &[Name]),
-        Word::GoalsStartDraft => (&[b"Start one from a draft"], &[]),
+        Word::GoalsStartDraft => (&[b"Start one"], &[]),
         Word::GoalTell => (&[b"Tell ", b" something"], &[Name]),
         Word::GoalHint => (&[b"Its agent reads it at once. A change of plan becomes an amendment it shows you first."], &[]),
         Word::Pause => (&[b"Pause"], &[]),
@@ -7900,8 +7912,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalsMany => (&[b"", b" goals, ", b" under way."], &[Number, Number]),
         Word::GoalsMoreOne => (&[b"More than ", b" goal, ", b" under way."], &[Number, Number]),
         Word::GoalsMoreMany => (&[b"More than ", b" goals, ", b" under way."], &[Number, Number]),
-        Word::GoalsLede => (&[b"A goal turns a draft into landed work."], &[]),
-        Word::GoalsWays => (&[b"A goal turns a draft into landed work, its own way: "], &[]),
+        Word::GoalsLede => (&[b"A goal turns a request or a draft into landed work."], &[]),
+        Word::GoalsWays => (&[b"A goal turns a request or a draft into landed work, its own way: "], &[]),
         Word::WorkGoalBranchOne => (&[b"Also one change landed into a goal branch."], &[]),
         Word::WorkGoalBranchMany => (&[b"Also ", b" changes landed into goal branches."], &[Name]),
         Word::WorkOne => (&[b"One"], &[]),
@@ -9171,7 +9183,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::SettingsDrafts => (&[b"Chats can write drafts"], &[]),
         Word::SettingsDraftsLine => (&[b"A chat keeps a document beside it, in docs/design/draft/, that a goal can start from."], &[]),
         Word::SettingsGoals => (&[b"Goals"], &[]),
-        Word::SettingsGoalsLine => (&[b"Bigger work from a draft: a plan, tasks, landing."], &[]),
+        Word::SettingsGoalsLine => (&[b"Bigger work, from a request or a draft: a plan, tasks, landing."], &[]),
         Word::SettingsChanges => (&[b"Changes"], &[]),
         Word::SettingsChangesLine => (&[b"The landing queue, as Work's filter."], &[]),
         Word::SettingsProposalTitle => (&[b"How temper will run ", b""], &[Name]),

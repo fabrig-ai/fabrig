@@ -138,7 +138,7 @@ fn fixed_page() -> Vec<u8> {
     let id = NodeId(u32::try_from(ROWS.len()).expect("fixed role rows fit u32") + COMPLETED_AND_PLACEHOLDER_NODES);
     body.push_str(&dom::print(&mapped(&described, id, Some(b"case-disclosure-described"))));
     body.push_str("<style>");
-    body.push_str(include_str!("../../../crates/skein-ui-bundle/skein-ui.css"));
+    body.push_str(std::str::from_utf8(skein_ui_css::STYLESHEET).expect("stylesheet is UTF-8"));
     body.push_str("</style>");
     body.push_str(&dom::print(&completed_and_placeholder()));
     body.push_str("</body></html>");

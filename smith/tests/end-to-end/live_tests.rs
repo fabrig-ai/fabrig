@@ -35,15 +35,20 @@ fn synthetic_login(root: &Path) -> PathBuf {
 
 fn pinned_product_check(conversations: i64) -> smith_bench::process::ProcessResult {
     use skein_lib::Duration;
+    use smith_bench::testing::live_configuration::{FIRST_REQUEST, LAYER, PIN};
     let scratch = Scratch::new();
     let root = scratch.path();
     let guard = smith_bench::guard::Guard::new(&root.join("user"), &root.join("config"), &root.join("state"), &[])
         .expect("guard");
     let private = smith_bench::isolate::empty(&guard, &root.join("attempt")).expect("private paths");
-    let project = skein_scratch::paths::package().join("benchmarks");
-    let pin_file = project.join("agents/smith/everything.pin.toml");
+    let pin_file = root.join("everything.pin.toml");
+    let layer_file = root.join("everything.toml");
+    let task_file = root.join("first-request.toml");
+    std::fs::write(&pin_file, PIN).expect("scratch pin");
+    std::fs::write(&layer_file, LAYER).expect("scratch layer beside its pin");
+    std::fs::write(&task_file, FIRST_REQUEST).expect("scratch task");
     let pin = smith_bench::read_configuration(&pin_file).expect("pin");
-    let mut task = smith_bench::read_task(&project.join("tasks/probes/first-request/task.toml")).expect("task");
+    let mut task = smith_bench::read_task(&task_file).expect("task");
     task.smith.insert("deployment.conversations".into(), toml::Value::Integer(conversations));
     let model = smith_bench::ModelChoice { model: Some("gpt-6-luna".into()), effort: Some("low".into()) };
     let arm = smith_bench::arm::ArmRef::Installed { program: "/unused".into() };
@@ -73,8 +78,7 @@ fn pinned_product_check(conversations: i64) -> smith_bench::process::ProcessResu
         lifetime: Duration::from_secs(20),
         environment: &environment,
     };
-    let layer: toml::Value =
-        toml::from_str(include_str!("../../benchmarks/agents/smith/everything.toml")).expect("product layer");
+    let layer: toml::Value = toml::from_str(LAYER).expect("product layer");
     let base = serde_json::to_value(layer).expect("layer values");
     let mut rendered = smith_bench::agent::smith::product_settings(&context, &base, &login).expect("product rendering");
     let invocation = rendered.as_object_mut().expect("layer").remove("invocation").expect("product flags");

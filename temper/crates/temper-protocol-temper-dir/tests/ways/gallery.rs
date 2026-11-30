@@ -5,9 +5,9 @@ use temper_protocol_ways::{GalleryEntry, GalleryKind, gallery, read_way};
 
 fn stock_charter(name: &[u8]) -> Option<&'static [u8]> {
     match name {
-        b"implementer" => Some(include_bytes!("../../../../docs/examples/formats/ways/1/charters/implementer.md")),
-        b"reviewer" => Some(include_bytes!("../../../../docs/examples/formats/ways/1/charters/reviewer.md")),
-        b"goal" => Some(include_bytes!("../../../../docs/examples/formats/ways/1/charters/goal.md")),
+        b"implementer" => Some(include_bytes!("../../formats/ways/1/charters/implementer.md")),
+        b"reviewer" => Some(include_bytes!("../../formats/ways/1/charters/reviewer.md")),
+        b"goal" => Some(include_bytes!("../../formats/ways/1/charters/goal.md")),
         _ => None,
     }
 }
@@ -56,9 +56,10 @@ fn built_gallery_entries_judge_as_their_projects_tree() {
     for entry in gallery().iter().filter(|entry| entry.needs.is_none()) {
         let (reading, _) = gallery_tree(entry).read(FILE_BYTES);
         let verdict = reading.judge(Home::Here, &deployment);
+        let own_method = matches!(entry.kind, GalleryKind::Way | GalleryKind::Defaults);
         assert_eq!(
-            (verdict.faults.iter().map(shown).collect::<Vec<_>>(), verdict.more),
-            (Vec::new(), 0),
+            (verdict.method, verdict.faults.iter().map(shown).collect::<Vec<_>>(), verdict.more),
+            (own_method, Vec::new(), 0),
             "{}",
             str::from_utf8(entry.name).expect("gallery names are UTF-8")
         );

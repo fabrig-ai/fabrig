@@ -246,6 +246,12 @@ as well, every time.
   creation it asks for, a leaf's included (`../copies/README.md`, 4).
   Its run is Finite in conversation (jig's `domain/hosts/charters.md`,
   4).
+- **A gathering holding a branch** (`../milestones.md`, 12): template
+  8's shape with the gathering's executor named, ended by the goal
+  closer as a goal's template is, and its resources naming *its own
+  goal branch*, so that its milestone holds a branch from its making
+  (jig's `domain/tasks/gatherings.md`, 2). Its branch's change text is
+  an agent's branch's (6), its `catch_up` with it.
 - **Approvals that can be met:** each approval the layers leave a
   change's or a branch's landing is checked as a kind 2 rule's
   enforcing approval is when it is set
@@ -551,7 +557,7 @@ W5).
   each way's gate its blocking, freshness and lens and each path rule
   its `unless_only`, defaulting to what a row before them meant:
   blocking, exact, no lens, and not `unless_only`
-  (`temper/crates/temper-protocol-store/schema/store-v25.schema`); the
+  (`temper/crates/temper-protocol-store-codec/schema/store-v25.schema`); the
   clients' wire gains the start, the ways read and the move
   (`../../client/ctl/ways.md`), each a field or a request with its
   default (`../../protocol/wires.md`, 9).
@@ -656,8 +662,7 @@ temper's world.
 
 ## 13. Later
 
-- **The gallery** (W9), **a gathering's branch
-  and catch-ups by way** (W13), **the pages** (W14), a way's gate shown
+- **The pages** (W14), a way's gate shown
   by its name and lens among them: the clients' wire carries a gate's
   number, kind, blocking and verdict alone.
 - **An advisory review that fails twice** holds the change, as any

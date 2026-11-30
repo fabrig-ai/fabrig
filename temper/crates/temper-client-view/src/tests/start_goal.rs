@@ -129,6 +129,51 @@ fn a_draft_names_the_sheet_and_its_name() {
 }
 
 #[test]
+fn a_landed_draft_draws_request_then_name() {
+    let mut sheet = Sheet::new();
+    f::root_event(
+        &mut sheet.root,
+        Event::Went {
+            place: temper_client_domain::Place::Address(Address::Work {
+                project: f::PROJECT,
+                filter: temper_client_domain::WorkFilter::Drafts,
+            }),
+        },
+    );
+    sheet.act(Act::OpenLanded {
+        draft: temper_client_domain::pages::work::LandedDraft {
+            forge: f::FORGE,
+            owner: b"acme".as_slice().into(),
+            name: b"shop".as_slice().into(),
+            path: PATH.into(),
+            at: f::NOW,
+            title: b"Away mode".as_slice().into(),
+            listed: true,
+        },
+        start: false,
+    });
+    let mut view = f::view();
+    let tree = f::build(&mut view, &sheet.root);
+    let dialog = node(tree, Role::Dialog, b"Start a goal from away-mode.md");
+    let mut index = None;
+    for (at, entry) in tree.nodes().iter().enumerate() {
+        if entry.id == dialog.id {
+            index = Some(at);
+            break;
+        }
+    }
+    let index = index.unwrap();
+    let end = index.checked_add(usize::try_from(dialog.size).unwrap()).unwrap();
+    let mut fields = List::uncapped();
+    for node in tree.nodes().get(index..end).unwrap() {
+        if node.role.is_text_field() {
+            fields.push((node.role, node.name.as_deref().unwrap())).unwrap();
+        }
+    }
+    assert_eq!(fields.as_slice(), [(Role::TextArea, b"Request".as_slice()), (Role::TextField, b"Name")]);
+}
+
+#[test]
 fn one_option_per_way_in_order() {
     let sheet = Sheet::open();
     let (tree, bindings) = sheet.tree(&f::browser_words());

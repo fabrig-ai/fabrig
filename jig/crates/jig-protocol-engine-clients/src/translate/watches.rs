@@ -28,7 +28,9 @@ pub(crate) fn watch(
     }
     let (subject, rows) = match value {
         w::Subject::Me => (d::Watched::Frame, rows),
-        w::Subject::Inbox(value) => (d::Watched::Inbox, value.window),
+        w::Subject::Inbox(value) => {
+            (d::Watched::Inbox { project: value.project, parts: super::parts::asks(value.parts) }, value.window)
+        }
         w::Subject::Task(value) => (d::Watched::Task { task: value.task }, rows),
         w::Subject::Tree(value) => (d::Watched::Tree { task: value.task }, value.window),
         w::Subject::Chips(value) => (d::Watched::Chips { tasks: value.tasks }, rows),
@@ -119,7 +121,7 @@ pub(crate) fn delivery(
             let rows = super::pieces(&pieces, limits.chips_rows, w::paths::CHIPS_ROWS)?;
             w::DeliveryValue::Chips(w::Chips { rows })
         }
-        d::Document::Inbox(value) => w::DeliveryValue::Inbox(inbox::document(value, limits)?),
+        d::Document::Inbox(value) => w::DeliveryValue::Inbox(inbox::document(value, models, limits)?),
         d::Document::Lines(value) => w::DeliveryValue::Tasks(super::queries::lines(value, slots, limits)?),
         d::Document::Run(value) => w::DeliveryValue::RunState(live::run(value)?),
         d::Document::Accounts(value) => w::DeliveryValue::Accounts(super::accounts::document(value, limits)?),
@@ -148,23 +150,39 @@ pub(crate) fn packet(value: &w::StreamEvent) -> Box<[u8]> {
     record.finish()
 }
 
-pub(crate) fn document_packet(
+pub(crate) fn prepared(
     document: &d::Document,
-    rows: u32,
-    watch: u64,
-    version: u32,
+    watch: &crate::stream::Watch,
     models: &[crate::Model],
-    slots: &List<super::parts::Slot>,
     limits: &w::Limits,
-) -> Result<w::StreamEvent, w::Problem> {
-    let value = delivery(document, rows, models, slots, limits)?;
-    let document = owned(value, version, limits)?;
-    Ok(w::StreamEvent::Delivery(w::Delivery { watch, document }))
-}
-pub(crate) fn application_packet(family: u16, version: u32, record: Box<[u8]>, watch: u64) -> w::StreamEvent {
-    let family = w::Family { number: family };
-    let document = w::Owned { owner: w::Owner::Family(family), version, record };
-    w::StreamEvent::Delivery(w::Delivery { watch, document })
+) -> Result<crate::digest::Prepared, w::Problem> {
+    if !watch.parts.is_empty() {
+        match document {
+            d::Document::Lines(lines) => {
+                return super::queries::digested_lines(lines, &watch.parts, limits, watch.version, &watch.digest);
+            }
+            d::Document::Inbox(inbox) => return inbox::digested(inbox, watch, models, limits),
+            d::Document::Frame(_)
+            | d::Document::Chips(_)
+            | d::Document::Run(_)
+            | d::Document::Task(_)
+            | d::Document::Tree(_)
+            | d::Document::Proposal(_)
+            | d::Document::Escalation(_)
+            | d::Document::Question(_)
+            | d::Document::PersonTask(_)
+            | d::Document::Result(_)
+            | d::Document::Note(_)
+            | d::Document::Accounts(_)
+            | d::Document::Terminal { .. }
+            | d::Document::Project(_)
+            | d::Document::Deployment(_)
+            | d::Document::Settings(_) => (),
+        }
+    }
+    let value = delivery(document, watch.rows, models, &watch.parts, limits)?;
+    let document = owned(value, watch.version, limits)?;
+    Ok(watch.digest.whole(document))
 }
 pub(crate) fn text_packet(writing: &views::Writing, watch: u64) -> Result<w::StreamEvent, w::Problem> {
     let value = live::writing(writing)?;

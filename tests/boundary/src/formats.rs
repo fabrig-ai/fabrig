@@ -3,8 +3,12 @@
 
 use std::{collections::BTreeMap, path::Path, process::Command};
 
-/// The repository-relative prefix for released format fixtures.
-pub const FORMATS: &str = "temper/docs/examples/formats/";
+/// Repository-relative roots for released format fixtures.
+pub const FORMATS: [&str; 3] = [
+    "temper/crates/temper-config-shell/formats/",
+    "temper/crates/temper-client-tools/formats/",
+    "temper/crates/temper-protocol-temper-dir/formats/",
+];
 
 /// Repository-relative names and the exact bytes kept at each path.
 pub type Files = BTreeMap<String, Vec<u8>>;
@@ -53,7 +57,7 @@ pub fn history_base(root: &Path, prefer_merge_head: bool, check: &str) -> String
 pub fn check(base: &Files, tree: &Files) -> Vec<String> {
     let mut failures = Vec::new();
     for (path, bytes) in base {
-        if !path.starts_with(FORMATS) {
+        if !FORMATS.iter().any(|root| path.starts_with(root)) {
             continue;
         }
         let change = match tree.get(path) {

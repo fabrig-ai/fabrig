@@ -3,14 +3,24 @@ use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe, ResolvedLanding,
-    WayChange, WayGate, WayLlm, WayRule,
+    Approval, CatchUp, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Questions, Recipe,
+    ResolvedLanding, Way, WayChange, WayGate, WayLlm, WayRule, WaysToml,
 };
 
 use temper_protocol_ways::{Grant, GrantValue};
 
-pub(super) fn resolve(
-    input: &Resolving<'_>,
+// Landing text is also resolved before admission, when there is no jig template or bound charter yet.
+pub(crate) struct Inputs<'a> {
+    pub way: &'a Way,
+    pub ways: Option<&'a WaysToml>,
+    pub stock_way: bool,
+    pub values: &'a WorkValues,
+    pub questions: Questions,
+    pub bindings: Option<&'a Resolving<'a>>,
+}
+
+pub(crate) fn resolve(
+    input: &Inputs<'_>,
     row: &Recipe,
     stock: &Defaults,
     stock_tasks: &[Recipe],
@@ -33,7 +43,7 @@ pub(super) fn resolve(
     let (producer, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
             let producer = named(&input.way.tasks, name)?;
-            (Some(template::gate_charter(input, producer, input.stock)?), models(producer))
+            (Some(template::gate_charter(input.bindings, producer, input.stock_way)?), models(producer))
         }
         Some(Producer::Handed) | None => (None, None),
     };
@@ -42,7 +52,9 @@ pub(super) fn resolve(
     if let Some(names) = &row.gates {
         for name in names {
             let recipe = named(&input.way.tasks, name)?;
-            gates.push(gate(input, recipe, input.stock, GateFrom::Way, false)?).expect("the reader bounds way gates");
+            gates
+                .push(gate(input, recipe, input.stock_way, GateFrom::Way, false)?)
+                .expect("the reader bounds way gates");
         }
     } else {
         let names = project_gates.as_deref().or(stock_gates.as_deref()).unwrap_or_default();
@@ -95,6 +107,7 @@ pub(super) fn resolve(
         rules: rules.into_boxed(),
         priority,
         share: row.share.clone(),
+        catch_up: row.catch_up.unwrap_or(CatchUp::WhenNeeded),
     })
 }
 
@@ -195,7 +208,7 @@ fn freshness_words(freshness: Freshness) -> &'static [u8] {
 }
 
 fn add_default(
-    input: &Resolving<'_>,
+    input: &Inputs<'_>,
     stock_tasks: &[Recipe],
     gates: &mut List<WayGate>,
     name: &[u8],
@@ -228,7 +241,7 @@ fn models(recipe: &Recipe) -> Option<WayLlm> {
 }
 
 fn gate(
-    input: &Resolving<'_>,
+    input: &Inputs<'_>,
     recipe: &Recipe,
     stock: bool,
     from: GateFrom,
@@ -237,7 +250,7 @@ fn gate(
     Ok(WayGate {
         from,
         name: recipe.name.clone(),
-        charter: template::gate_charter(input, recipe, stock)?,
+        charter: template::gate_charter(input.bindings, recipe, stock)?,
         path_only,
         advisory: recipe.advisory.unwrap_or(false),
         freshness: recipe.freshness.unwrap_or(Freshness::Clean),

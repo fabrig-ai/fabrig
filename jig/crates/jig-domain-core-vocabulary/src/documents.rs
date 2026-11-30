@@ -38,7 +38,10 @@ pub use deployment::{
     Account, AccountState, CENSUS_HEADS, CENSUS_NAME, CENSUS_PREFIX, CENSUS_ROWS, Capacity, CensusHead, CensusKeyspace,
     Deployment, HelloRefusalLine, Host, HostRun, ProjectCapacity, RunLocation, StoreCensus, StoreFill, WorkerState,
 };
-pub use inbox_deployment::{Inbox, InboxEntry, InboxObject};
+pub use inbox_deployment::{
+    Card, INBOX_HEADER_BYTES, INBOX_NOT_SERVED_BYTES, Inbox, InboxEntry, InboxObject, inbox_row_bytes, inbox_rows,
+    inbox_rows_with_parts, inbox_task_capacity,
+};
 pub use inbox_selection::{InboxSelection, inbox_selection_bound};
 pub use jig_domain_accounts::Use;
 pub use live_delegates::LiveDelegate;
@@ -92,6 +95,8 @@ pub struct DocumentLimits {
     pub implications: u32,
     pub rows: u32,
     pub text_bytes: u32,
+    pub card_bytes: u64,
+    pub inbox_bytes: u64,
     pub chips: u32,
     pub lines: u32,
     pub versions: Versions,
@@ -128,6 +133,8 @@ pub enum Subject {
     /// The party's waiting objects and unread updates.
     Inbox {
         party: u64,
+        project: Option<u32>,
+        parts: List<PartAsk>,
     },
     /// The party's accounts.
     Accounts {
@@ -241,7 +248,7 @@ impl Subject {
                 Touch::Accounts(party) => party.is_none() || party == Some(*owner),
                 Touch::Settings | Touch::Deployment | Touch::AccountLines(_) => false,
             },
-            Self::Inbox { party } => touch == Touch::Party(*party),
+            Self::Inbox { party, .. } => touch == Touch::Party(*party),
             Self::Settings => touch == Touch::Settings,
             Self::Deployment => match touch {
                 Touch::Deployment | Touch::AccountLines(_) => true,
@@ -307,7 +314,7 @@ pub enum Watched {
     Task { task: u64 },
     Tree { task: u64 },
     Chips { tasks: List<u64> },
-    Inbox,
+    Inbox { project: Option<u32>, parts: List<PartAsk> },
     Accounts,
     Terminal { terminal: u64 },
     Query { query: TaskQuery },
@@ -351,6 +358,8 @@ pub struct FrameProjectRole {
     pub defaults: List<(u32, tasks::LlmChoice)>,
     /// Whether the project is public (jig/docs/design/domain/people/public-reading.md, 2).
     pub public: bool,
+    /// A mark of the project's members and their roles.
+    pub members: u64,
 }
 
 /// A named charter offered by the settings.

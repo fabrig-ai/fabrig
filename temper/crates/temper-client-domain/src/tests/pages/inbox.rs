@@ -503,6 +503,7 @@ fn the_inbox_at_a_filtered_path_reads_that_filter() {
                         jig_client::Down::Open {
                             watch: token,
                             subject: jig_client::Watchable::Jig(contract::Subject::Inbox { .. }),
+                            ..
                         },
                 },
         } = request
@@ -753,6 +754,8 @@ fn reply_counts_and_source_cut_survive_both_inbox_documents() {
             let mut updates = List::with_capacity(1);
             updates
                 .push(contract::InboxEntry {
+                    parts: List::with_capacity(0),
+                    card: None,
                     projects: List::with_capacity(0),
                     reply: Some(Box::new(line.clone())),
                     task: contract::TaskLink::Live(line.chip.clone()),
@@ -1058,6 +1061,7 @@ fn the_rail_counts_a_settings_proposal_in_each_project_it_shows_in() {
                         jig_client::Down::Open {
                             watch: token,
                             subject: jig_client::Watchable::Jig(contract::Subject::Inbox { .. }),
+                            ..
                         },
                 },
         } = request

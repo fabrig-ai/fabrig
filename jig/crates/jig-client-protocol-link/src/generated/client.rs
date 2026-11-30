@@ -4177,58 +4177,6 @@ pub fn inbox_cursor_to_domain(record: jig_client_protocol_wire::v44::InboxCursor
     }
 }
 
-pub fn inbox_entry_to_domain(record: jig_client_protocol_wire::v44::InboxEntry, context: &crate::Limits) -> Result<jig_client_domain::contract::InboxEntry, jig_client_protocol_wire::v44::Problem> {
-    let jig_client_protocol_wire::v44::InboxEntry { reply: field_000000, task: field_000001, project: field_000002, object: field_000003, activity: field_000004, at: field_000005, unread: field_000006, cursor: field_000007, projects: field_000008, bound: field_000009 } = record;
-    Ok(jig_client_domain::contract::InboxEntry {
-        reply: match field_000000 {
-            Some(item) => {
-                let converted = Box::new(crate::translate::client::task_line_to_domain(item, context)?);
-                Some(converted)
-            }
-            None => None,
-        },
-        task: task_link_to_domain(field_000001, context)?,
-        project: match field_000002 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        object: inbox_object_to_domain(field_000003),
-        activity: match field_000004 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        at: match field_000005 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        unread: match field_000006 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        cursor: inbox_cursor_to_domain(field_000007),
-        projects: field_000008,
-        bound: match field_000009 {
-            Some(item) => {
-                let converted = wait_bound_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        }
-    })
-}
-
 #[must_use]
 pub fn pool_ledger_to_domain(record: jig_client_protocol_wire::v44::PoolLedger) -> jig_client_domain::contract::PoolLedger {
     let jig_client_protocol_wire::v44::PoolLedger { source: field_000000, parent: field_000001, numbers: field_000002, left: field_000003, closed: field_000004, began: field_000005, next: field_000006 } = record;
@@ -4590,6 +4538,75 @@ pub fn funding_offer_to_domain(record: jig_client_protocol_wire::v44::FundingOff
     }
 }
 
+pub fn inbox_entry_to_domain(record: jig_client_protocol_wire::v44::InboxEntry, context: &crate::Limits) -> Result<jig_client_domain::contract::InboxEntry, jig_client_protocol_wire::v44::Problem> {
+    let jig_client_protocol_wire::v44::InboxEntry { reply: field_000000, task: field_000001, project: field_000002, object: field_000003, activity: field_000004, at: field_000005, unread: field_000006, cursor: field_000007, projects: field_000008, bound: field_000009, card: field_000010, parts: field_000011 } = record;
+    Ok(jig_client_domain::contract::InboxEntry {
+        reply: match field_000000 {
+            Some(item) => {
+                let converted = Box::new(crate::translate::client::task_line_to_domain(item, context)?);
+                Some(converted)
+            }
+            None => None,
+        },
+        task: task_link_to_domain(field_000001, context)?,
+        project: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        object: inbox_object_to_domain(field_000003),
+        activity: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        at: match field_000005 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        unread: match field_000006 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        cursor: inbox_cursor_to_domain(field_000007),
+        projects: field_000008,
+        bound: match field_000009 {
+            Some(item) => {
+                let converted = wait_bound_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        card: match field_000010 {
+            Some(item) => {
+                let converted = crate::translate::client::card_to_domain(item, context)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        parts: {
+            let source = field_000011;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = crate::translate::client::row_part_to_domain(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 #[must_use]
 pub fn recurring_overlap_to_domain(record: jig_client_protocol_wire::v44::RecurringOverlap) -> jig_client_domain::contract::RecurringOverlap {
     match record {
@@ -4741,8 +4758,25 @@ pub fn subject_to_record(value: &jig_client_domain::contract::Subject) -> jig_cl
         jig_client_domain::contract::Subject::Chips { tasks: field_000000 } => jig_client_protocol_wire::v44::Subject::Chips(jig_client_protocol_wire::v44::SubjectChips {
             tasks: field_000000.clone()
         }),
-        jig_client_domain::contract::Subject::Inbox { window: field_000000 } => jig_client_protocol_wire::v44::Subject::Inbox(jig_client_protocol_wire::v44::SubjectInbox {
-            window: *field_000000
+        jig_client_domain::contract::Subject::Inbox { window: field_000000, project: field_000001, parts: field_000002 } => jig_client_protocol_wire::v44::Subject::Inbox(jig_client_protocol_wire::v44::SubjectInbox {
+            window: *field_000000,
+            project: match field_000001 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            },
+            parts: {
+                let source = field_000002;
+                let count = source.len();
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source {
+                    let converted = part_ask_to_record(item);
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            }
         }),
         jig_client_domain::contract::Subject::Tasks { query: field_000000, window: field_000001 } => jig_client_protocol_wire::v44::Subject::Tasks(jig_client_protocol_wire::v44::SubjectTasks {
             query: task_query_to_record(field_000000),

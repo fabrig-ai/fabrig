@@ -172,6 +172,8 @@ pub enum Up {
         creator: Party,
         batch: Box<[New]>,
     },
+    /// Make a procedure delegate chosen by the application, without an agent-selectable kind.
+    MakeApplicationDelegate { reply: ReplyTo, task: u64, batch: Box<[New]> },
     /// Make connector work with a seed allocated by the core.
     Repair(Box<Repair>),
 }
@@ -386,12 +388,9 @@ impl RepairSeed {
         if authority.budget.spend == 0 {
             return Err(TaskRefusal::Funding);
         }
-        Ok(Up::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
+        Ok(Up::MakeApplicationDelegate {
             reply: ReplyTo::new(Token::new(self.number)),
-            creator: Party::Task(task),
+            task,
             batch: Box::new([New {
                 recipe: None,
                 recipes: None,

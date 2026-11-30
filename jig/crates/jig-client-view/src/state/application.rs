@@ -69,7 +69,11 @@ pub(crate) fn show(
         open(domain, Subject::Chips { tasks }, out);
     }
     if deciding {
-        open(domain, Subject::Inbox { window: lent.domain_limits().rows }, out);
+        open(
+            domain,
+            Subject::Inbox { window: lent.domain_limits().rows, project: None, parts: List::with_capacity(0) },
+            out,
+        );
     }
     domain.changed();
 }

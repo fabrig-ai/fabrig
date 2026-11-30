@@ -24,6 +24,7 @@ use skein_lib::{List, Time};
 pub(in crate::tests) fn project(number: u32, chats: bool) -> MeProject {
     MeProject {
         left_out: 0,
+        members: 0,
         defaults: List::with_capacity(0),
         public: None,
         models: List::with_capacity(0),
@@ -1188,7 +1189,7 @@ fn an_arranged_project_page_opens_the_goals_watch_once() {
         watches.as_slice(),
         &[
             Subject::Tasks { query: crate::state::queries::goals(1), window: LIMITS.client.rows },
-            Subject::Inbox { window: LIMITS.client.rows }
+            Subject::Inbox { window: LIMITS.client.rows, project: None, parts: List::with_capacity(0) }
         ]
     );
     assert_eq!(

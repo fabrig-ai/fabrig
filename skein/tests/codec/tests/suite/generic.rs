@@ -36,7 +36,7 @@ mod tests {
             .map(|entry| entry.expect("schema entry").path())
             .filter(|path| path.extension().is_some_and(|extension| extension == "schema"))
             .collect::<Vec<_>>();
-        paths.push("../../examples/ui/view/schema/notes-v1.schema".into());
+        paths.push("../../examples/ui/view-codec/schema/notes-v1.schema".into());
         paths.sort();
         let mut value = Value::with_room(generic::ROOM);
         let mut count = 0_u32;

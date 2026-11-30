@@ -1,7 +1,6 @@
 //! The list, addresses and capacities (examples.md, 9.5).
 mod adds;
 mod chart;
-mod drift;
 mod fixtures;
 mod form;
 mod person;

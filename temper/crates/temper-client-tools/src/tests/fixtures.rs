@@ -499,6 +499,7 @@ pub(crate) fn me(party: u64) -> c::Me {
     projects
         .push(c::MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             project: PROJECT,
@@ -730,7 +731,7 @@ impl Harness {
                     }
                 }
                 root::Request::Unlinked {
-                    request: client::UnlinkedRequest::Down { down: client::Down::Open { watch, subject } },
+                    request: client::UnlinkedRequest::Down { down: client::Down::Open { watch, subject, .. } },
                 } => {
                     self.watches.insert(watch, subject);
                 }

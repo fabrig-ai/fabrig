@@ -542,7 +542,7 @@ impl Fixture {
         let mut drafts = None;
         for request in &out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 match subject {
@@ -649,6 +649,7 @@ impl Fixture {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::drafts_panel(&panel),
             },
+            digest: [0; 32],
         });
     }
     fn panel(&mut self) -> w::ChangesPanel {
@@ -701,6 +702,7 @@ impl Fixture {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::changes_panel(&panel),
             },
+            digest: [0; 32],
         });
         panel
     }
@@ -1167,6 +1169,7 @@ fn facts_name_signers_from_rows_independently_of_the_rails_project_read() {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::changes_panel(&panel),
             },
+            digest: [0; 32],
         });
         let mut reads = List::uncapped();
         for request in &fixture.out {

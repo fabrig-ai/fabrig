@@ -18,7 +18,7 @@ fn program_invocations_select_spawned_placement_and_the_consumed_producer() {
     );
     let scratch = skein_scratch::Scratch::new("smith-program");
     let program = crate::fixture::program(&scratch);
-    let trust = crate::fixture::trust();
+    let trust = crate::fixture::trust(scratch.path());
     let settings = crate::fixture::ready(settings::merge(
         &command::Shared::default(),
         "/workspace".into(),

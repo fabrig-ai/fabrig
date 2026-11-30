@@ -19,6 +19,8 @@ jig-domain-host.workspace = true
 jig-domain-link.workspace = true
 
 [dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
 skein-fake-channel.workspace = true
 jig-protocol-config-fixtures.workspace = true
 

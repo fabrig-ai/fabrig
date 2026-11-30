@@ -409,9 +409,15 @@ fn no_document_lists_a_closed_project_or_its_tasks() {
             panic!("task query");
         };
         assert!(lines.lines.is_empty());
-        let Document::Inbox(inbox) =
-            make(&core, &limits, party, &Subject::Inbox { party }, &window(), Wall::EPOCH).unwrap()
-        else {
+        let Document::Inbox(inbox) = make(
+            &core,
+            &limits,
+            party,
+            &Subject::Inbox { party, project: None, parts: List::with_capacity(0) },
+            &window(),
+            Wall::EPOCH,
+        )
+        .unwrap() else {
             panic!("party inbox");
         };
         assert!(inbox.needs.is_empty());

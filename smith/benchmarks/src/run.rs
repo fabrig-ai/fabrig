@@ -413,8 +413,8 @@ fn copy_cache(
     Ok(())
 }
 
-fn task_for(prepared: &Request) -> Result<Task, Fault> {
-    let mut task = crate::check_task(&prepared.task, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/design"))?;
+fn task_for(prepared: &Request, design: &Path) -> Result<Task, Fault> {
+    let mut task = crate::check_task(&prepared.task, design)?;
     let kind = match task.kind {
         crate::Kind::Probe => "probes",
         crate::Kind::Fixture => "fixtures",
@@ -835,7 +835,13 @@ fn afterwards(
 
 /// Run exactly one prepared invocation in this process and archive its result.
 /// Setup failures are recorded as refusals and make the enclosing suite incomplete.
-pub fn attempt(guard: &Guard, machine: &Machine, state: &Path, prepared: &Request) -> Result<Recorded, Fault> {
+pub fn attempt(
+    guard: &Guard,
+    machine: &Machine,
+    state: &Path,
+    prepared: &Request,
+    design: &Path,
+) -> Result<Recorded, Fault> {
     let root = scratch_root(state, prepared)?;
     let temporary_before = crate::isolate::temporary_entries(&prepared.shared_temporary, &root);
     private_parent(guard, root.parent().expect("scratch parent"))?;
@@ -849,7 +855,7 @@ pub fn attempt(guard: &Guard, machine: &Machine, state: &Path, prepared: &Reques
         attempt_work(
             Archive { guard, directory: &directory },
             machine,
-            (&clock, &root),
+            (&clock, &root, design),
             prepared,
             result,
             inference,
@@ -950,15 +956,15 @@ fn archive_task(
 fn attempt_work(
     archive: Archive<'_>,
     machine: &Machine,
-    scratch: (&Clock, &Path),
+    scratch: (&Clock, &Path, &Path),
     prepared: &Request,
     result: &mut AttemptResult,
     inference: &mut bool,
     neutral: &mut outcomes::Neutral,
 ) -> Result<(), Fault> {
     let Archive { guard, directory } = archive;
-    let (clock, root) = scratch;
-    let task = task_for(prepared).map_err(Fault::at(Seed))?;
+    let (clock, root, design) = scratch;
+    let task = task_for(prepared, design).map_err(Fault::at(Seed))?;
     neutral.task(&task, prepared.identity.agent);
     archive_task(archive, result, prepared, &task).map_err(Fault::at(Seed))?;
     let task_directory =
@@ -1047,11 +1053,11 @@ pub fn read_prepared(path: &Path) -> Result<Request, Fault> {
 }
 
 /// Execute one already-prepared request in this fresh harness process.
-pub fn attempt_file(path: &Path) -> Result<Recorded, Fault> {
+pub fn attempt_file(path: &Path, design: &Path) -> Result<Recorded, Fault> {
     let guard = Guard::from_environment()?;
     let machine = Machine::from_environment()?;
     let state = crate::arm::state_root(&guard)?;
-    attempt(&guard, &machine, &state, &read_prepared(path)?)
+    attempt(&guard, &machine, &state, &read_prepared(path)?, design)
 }
 
 #[cfg(test)]

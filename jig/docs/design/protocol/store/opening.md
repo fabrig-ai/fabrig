@@ -115,114 +115,33 @@ refusals name `FLOOR_BRIDGE`, the build that brings it to them
 Each refusal names the deployment's directory and what to do: another
 process holding the lock is stopped first; an unreadable or missing
 generation is restored from a backup, or `active` written again to name
-one that stands; an older build's is moved aside (`README.md`, section 2). Each
-`Generations` refusal's text, whole, as `OpenRefusal::words` gives it
-(the deployment's directory where `<deployment>` stands):
+one that stands; an older build's is moved aside (`README.md`, section 2).
+The refusal text, as `OpenRefusal::words` gives it (the deployment's
+directory where `<deployment>` stands), is in
+`jig/crates/jig-protocol-store/refusals.md`, section 3.
 
-- `Busy`: "Another process has `<deployment>` open, and this start has
-  changed nothing in it. Stop that process first, then start again."
-- `Unreadable`: "The `active` file in `<deployment>` does not name a
-  generation, and this start has changed nothing in it. Restore
-  `<deployment>` from a backup, or write `active` again to name a
-  generation under `generations/` that stands, and start again."
-- `Missing`: "The generation `active` names in `<deployment>` has lost
-  its `store/` or `secrets/`, and this start has changed nothing in it.
-  Restore `<deployment>` from a backup, or write `active` again to name
-  a generation under `generations/` that stands, and start again."
-- `Unnamed`: "`<deployment>` holds generations that no `active` names,
-  and this start has changed nothing in it. Name one again from a
-  backup of `<deployment>`, or write `active` to name the generation
-  under `generations/` to open, and start again."
-- `Checkpoints`: "`<deployment>` holds checkpoints but no `active` names a
-  generation, and this start has changed nothing in it. Restore
-  `<deployment>` from a backup or from one of its checkpoints, or, to
-  start afresh, move `checkpoints/` out of `<deployment>`, and start
-  again." A first start beside checkpoints (`checkpoints.md`, 7).
-
-- `Unmatched`: "`<deployment>` holds an unfinished restore whose files no
-  longer match its intent, `restore`, and this start has changed nothing
-  in it. Something outside the engine changed them: restore
-  `<deployment>` from a backup, or copy one of its checkpoints into
-  place, and start again."
-- `Unfinished`: "`<deployment>` holds a restore that has not finished,
-  and this rehearsal has changed nothing in it. Start the deployment,
-  or take a checkpoint of it, which finishes the restore, then rehearse
-  again."
-
-- `OlderBuild { why: Unleveled }`: "`<deployment>` holds a store from before
-  the baseline, the first build whose stores later builds upgrade, and this
-  start has changed nothing in it. No build translates a store from before
-  the baseline, build `<bridge>` included, so every start refuses this one
-  until it is moved. To start
-  afresh, stop the service, move `active`, `generations/` and `transcripts/`
-  out of `<deployment>` together, and start again: nothing is deleted, and
-  the next start makes a new, empty store. The new store has no tasks,
-  sign-ins, accounts or keys, and every client signs in again."
-- `OlderBuild { why: Behind }`: "`<deployment>` holds a store from an
-  older build, at levels behind this build's, and this start has
-  changed nothing in it. This build keeps none of the jobs that bring it
-  there: start build
-  `<bridge>` on it and let it open, which brings it to this
-  build's levels, then start this build."
-- `OlderBuild { why: Floor }` (`records.md`, 3): "`<deployment>` holds a
-  store older than this build opens: it has no floor, or one below this
-  build's, and this start has changed nothing in it. Start build
-  `<bridge>` on it and let it open, then this build."
-- `OlderBuild { why: Unregistered }` (`layouts.md`, 5.1): "`<deployment>`
-  holds a store older than this build opens: it has no registry of its
-  layouts, and this start has changed nothing in it. Start build
-  `<bridge>` on it and let it open, then this build."
+- `Checkpoints`: A first start beside checkpoints (`checkpoints.md`, 7).
+- `OlderBuild { why: Floor }` (`records.md`, 3).
+- `OlderBuild { why: Unregistered }` (`layouts.md`, 5.1).
 
 `<bridge>` is `FLOOR_BRIDGE` (`records.md`, 3) in every refusal of a store
 older than the build, and only there.
 
-- `Ahead`: "`<deployment>` holds a store from a later build, at levels
-  past this build's, and this start has changed nothing in it. No job runs
-  backwards: start the later build again, or restore `<deployment>` from a
-  backup this build made."
-- `Set`: "This build's owner sets do not check, and this start has
-  changed nothing in `<deployment>`. The build is wrong: start the build
-  before it again."
-- `Check { why: Load }`: "The check before the switch found a record the
-  restart could not load within the deployment's limits in the copy of the
-  store this start upgraded in `<deployment>`, and the generation it
-  upgraded from stays active, unchanged. Every start of this build checks a fresh copy
-  the same way: start the build before it again, which opens that generation
-  as it was."
-- `Check { why: Private }`: "The check before the switch found a file in the
-  secrets' store of the copy this start upgraded in `<deployment>` that is
-  not private to the service's user, and the generation it upgraded from
-  stays active, unchanged. A start makes its copy's files private, so another
-  process or user changed one: make sure nothing else writes in
-  `<deployment>`, and start again."
-- `Layout`: "`<deployment>` holds values at a layout this build cannot
-  read, and this start has changed nothing in it. Start the build before
-  it again, or a later build whose schema converts that layout, by its
-  defaults and former names or by a written job." The shell names the
-  family, the value type, the layout's id, why and how many values hold
-  it after it (`layouts.md`, 5.3). For a retired value type's value
+- `Layout`: The shell names the family, the value type, the layout's id,
+  why and how many values hold it after it (`layouts.md`, 5.3).
+  For a retired value type's value
   (`Retired`), why is "the value type is retired, and its keys hold a
   value".
-- `Layout { why: Unkept }` (`layouts.md`, 5.6): "`<deployment>` holds
-  values a later build wrote that this build cannot keep, and this
-  start has changed nothing in it. Start the later build again, or,
-  with it, restore a checkpoint of `<deployment>` taken before it
-  started, then start this build." The shell names the family, the
-  value type, the layout's id, how many of its values this build
-  cannot keep, and the first one's declaration, part and why, after it.
-- `Layout { why: Unread }` (`layouts.md`, 5.6): "`<deployment>` holds
-  values at an older layout that this build cannot read, and this
-  start has changed nothing in it. Start the build before it again, or
-  a later build whose written job converts that layout." The shell
-  names the family, the value type, the layout's id, how many of its
-  values this build cannot read, and the first one's declaration, part
-  and why, after it.
-- `Job`: "A job this build runs at open refused a record while this
-  start upgraded the store in `<deployment>`, and the generation it
-  upgraded from stays active, unchanged. Every start of this build
-  refuses the same record: start the build before it again, which opens
-  that generation as it was." The shell names the owner, the job, the
-  key and why after it (`jobs.md`, 3).
+- `Layout { why: Unkept }` (`layouts.md`, 5.6): The shell names the
+  family, the value type, the layout's id, how many of its values this
+  build cannot keep, and the first one's declaration, part and why,
+  after it.
+- `Layout { why: Unread }` (`layouts.md`, 5.6): The shell names the
+  family, the value type, the layout's id, how many of its values this
+  build cannot read, and the first one's declaration, part and why,
+  after it.
+- `Job`: The shell names the owner, the job, the key and why after it
+  (`jobs.md`, 3).
 
 The refusals at open, beside `README.md`, section 3's others:
 

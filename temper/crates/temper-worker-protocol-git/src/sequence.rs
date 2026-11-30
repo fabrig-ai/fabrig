@@ -337,6 +337,12 @@ pub fn after(
             if let Some(commit) = id(stdout) {
                 return if crate::snapshot::enabled(op) {
                     Next::Run(Command::SnapshotReset { commit })
+                } else if let git::Op::ProjectHead { .. } = op {
+                    // Projection does not check out the tree, so its blobs can still be missing.
+                    Next::Run(Command::Contents(contents::Step::Missing {
+                        roots: contents::Roots::Projected(commit),
+                        previous: None,
+                    }))
                 } else {
                     Next::End(git::Done::Committed { commit })
                 };

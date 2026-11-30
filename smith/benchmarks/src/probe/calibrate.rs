@@ -18,6 +18,7 @@ pub(super) fn finish_calibration(
 ) -> Result<Judgment, Fault> {
     let task = selected_task(&planned.requests[0].task, &order.probe)?;
     let batch = crate::batch::run_calibration(
+        repository,
         &planned.suite,
         &planned.directory,
         seed,

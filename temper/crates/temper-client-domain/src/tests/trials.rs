@@ -28,8 +28,9 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
 fn opening(out: &Queue<Request>, expected: Watchable) -> Option<Token> {
     let mut found = None;
     for request in out {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && *subject == expected
         {
             assert!(found.is_none(), "one watch per subject");
@@ -69,6 +70,7 @@ fn deliver(root: &mut Domain, watch: Token, rows: &[w::TrialRow]) -> Queue<Reque
         Up::FamilyDelivered {
             watch,
             record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: writer.finish() },
+            digest: [0; 32],
         },
     )
 }

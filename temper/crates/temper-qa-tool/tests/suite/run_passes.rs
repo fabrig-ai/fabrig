@@ -1,9 +1,7 @@
 //! The loop's pass step over commits, recorded agent actions and movable time (qa/passes.md, 9).
 use super::world::{Agent, Loop, World, baseline, land};
 use std::{fs, fs::File, os::unix::fs::PermissionsExt, path::Path};
-use temper_qa_tool::faces::RealFiles;
-
-const SETUPS: &str = "temper/docs/development/qa/setups";
+use temper_qa_tool::{SETUPS, faces::RealFiles};
 
 fn recipe(run: &mut Loop, commit: u64, name: &str, readme: &str) {
     for (file, bytes) in [

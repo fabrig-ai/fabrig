@@ -172,12 +172,7 @@ fn the_turn_landing_engine_documents_pass_startup_root_checks() {
 #[test]
 fn the_turn_landing_scripts_are_the_real_loops_bytes_in_scripts_form() {
     let scripts = std::fs::read(root().join("scripts.json")).expect("setup scripts");
-    let fixture = std::fs::read(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tests/real-loop/tests/fixtures/turn-landing/scripts.json"),
-    )
-    .expect("real-loop fixture");
-    assert!(scripts == fixture, "one source, byte for byte");
+    assert!(scripts == temper_recordings::turn_landing::SCRIPTS, "one source, byte for byte");
     temper_fake::llm::Document::decode_with_scripts(&rendered("model.json"), Some(&scripts))
         .expect("fake model --scripts form");
 }

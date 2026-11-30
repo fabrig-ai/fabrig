@@ -1821,6 +1821,7 @@ fn place_read_root(
                             jig_client::Down::Open {
                                 watch,
                                 subject: jig_client::Watchable::Jig(c::Subject::Task { task: TASK }),
+                                ..
                             },
                     },
             } => Some(jig_client::Up::Watched {

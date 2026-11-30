@@ -56,6 +56,7 @@ impl Harness {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::drafts_panel(panel),
                 },
+                digest: [0; 32],
             },
         });
     }

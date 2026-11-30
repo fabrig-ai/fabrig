@@ -216,6 +216,35 @@ fn work_batch_checks_shape_and_leaf_before_funding() {
 }
 
 #[test]
+fn an_application_delegate_uses_the_procedures_recipe_checks() {
+    let mut h = Harness::new();
+    h.make(vec![root(recipes(1, 3))]);
+    let mut member = child(2, None);
+    member.executor = Executor::Procedure { connector: 1, code: 1 };
+    member.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Charter(1)]);
+    let make = |batch| Event::MakeApplicationDelegate { reads_project: false, task: 1, reply_to: to(), batch };
+
+    let out = create(&mut h, Party::Task(1), None, Box::new([member.clone()]));
+    assert!(failure(&out).ends_with(b"a task without a recipe must be a leaf"));
+    let mut named = member.clone();
+    named.recipe = Some(b"child".as_slice().into());
+    let out = create(&mut h, Party::Task(1), Some(9), Box::new([named.clone()]));
+    assert!(failure(&out).ends_with(b"no such gathering edge"));
+    let out = h.send(make(Box::new([named])));
+    assert!(failure(&out).ends_with(b"a procedure step cannot name a recipe"));
+    let mut carrying = member.clone();
+    carrying.recipes = Some(Box::new(recipes(1, 3)));
+    let out = h.send(make(Box::new([carrying])));
+    assert!(failure(&out).ends_with(b"only a work's root can carry recipes"));
+    assert!(h.domain.task(2).is_none());
+
+    let out = h.send(make(Box::new([member])));
+    let row = h.domain.task(2).unwrap_or_else(|| panic!("application delegate not made: {out:?}"));
+    assert_eq!((row.work, row.recipe.as_deref()), (1, None));
+    assert!(row.application_delegate);
+}
+
+#[test]
 fn gathering_edges_and_procedure_children_have_distinct_origins() {
     let mut h = Harness::new();
     let gathering = RecipeExecutor::Procedure { connector: u16::MAX, code: 2 };
@@ -254,6 +283,26 @@ fn gathering_edges_and_procedure_children_have_distinct_origins() {
     let out = h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 1, step, read, decision });
     let row = h.domain.task(4).unwrap_or_else(|| panic!("procedure child not made: {out:?}"));
     assert_eq!((row.work, row.recipe.as_deref()), (1, None));
+}
+
+#[test]
+fn a_gathering_recipe_can_name_its_closer() {
+    const CLOSE: crate::Closer = crate::Closer { connector: 1, code: 6 };
+    let mut h = Harness::new();
+    let mut set = recipes(1, 1);
+    set.recipes[0].template.executor = RecipeExecutor::Procedure { connector: u16::MAX, code: 2 };
+    set.recipes[0].template.flags.ended_by = crate::EndedBy::Closer(CLOSE);
+    set.recipes[0].delegates = Box::new([]);
+    let mut start = root(set);
+    start.executor = Executor::Procedure { connector: u16::MAX, code: 2 };
+    start.flags.ended_by = crate::EndedBy::Closer(CLOSE);
+    start.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Procedure(CLOSE.code)]);
+    let _made = create(&mut h, Party::Person(9), Some(9), Box::new([start]));
+    assert_eq!(h.domain.task(1).expect("admitted gathering recipe").flags.ended_by, crate::EndedBy::Closer(CLOSE));
+    let mut member = child(2, None);
+    member.tracked = Some(1);
+    let _made = create(&mut h, Party::Task(1), None, Box::new([member]));
+    assert_eq!(h.domain.task(2).expect("application work within the gathering").work, 1);
 }
 
 #[test]

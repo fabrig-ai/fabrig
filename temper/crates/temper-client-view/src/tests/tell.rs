@@ -93,6 +93,7 @@ fn family(root: &mut d::Domain, watch: Token, bytes: Box<[u8]>) -> Queue<Request
                 up: Up::FamilyDelivered {
                     watch,
                     record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest: [0; 32],
                 },
             },
         },
@@ -103,10 +104,10 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 52 }) } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 52 }), .. } => {
                 deliver(root, watch, c::Delivery::Task(Box::new(task())))
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }) }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                 if query.label == Some(3) =>
             {
                 let task = task();
@@ -124,7 +125,7 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
                     })),
                 )
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 match wire::decode_watching(&record.bytes, &w::CEILINGS).map(|w| w.watch.clone()) {
                     Some(w::Watch::Findings(_)) => family(root, watch, wire::findings(&findings())),
                     Some(w::Watch::Decided(_)) => {

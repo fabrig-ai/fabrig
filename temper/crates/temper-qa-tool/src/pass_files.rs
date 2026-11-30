@@ -1,13 +1,11 @@
 //! Pass preparation and changed recipes (qa/places.md, 2–3; qa/passes.md, 2 and 6).
 use crate::faces::{DirectoryMode, FilesFace, LockMode, PathKind, RemoveMode, WriteOptions, remove_missing};
-use crate::{Home, Refusal, faces::GitFace, place::PlacePaths, private, refused};
+use crate::{Home, Refusal, catalogue, faces::GitFace, place::PlacePaths, private, refused};
 use std::{
     ffi::OsString,
     os::unix::ffi::OsStringExt,
     path::{Path, PathBuf},
 };
-
-pub(crate) const SETUPS: &str = "temper/docs/development/qa/setups";
 
 pub(crate) fn setups(home: &Home, pass: u64) -> PathBuf {
     home.directory.join("passes").join(pass.to_string()).join("setups")
@@ -38,8 +36,9 @@ pub(crate) fn write_setups(
     directory: &Path,
     fs: &mut impl FilesFace,
 ) -> Result<(), Refusal> {
+    let source = catalogue::at_commit(git, commit)?;
     io(directory, remove_missing(fs, directory, RemoveMode::Tree))?;
-    write_tree(git, commit, SETUPS, directory, fs)
+    write_tree(git, commit, source, directory, fs)
 }
 
 fn write_tree(
@@ -72,6 +71,7 @@ pub(crate) fn changed_setups(
     if fs.facts(directory, true).is_err() {
         return Ok(Vec::new());
     }
+    let source = catalogue::at_commit(git, commit)?;
     let mut changed = Vec::new();
     for name in children(directory, fs)? {
         let recipe = directory.join(&name);
@@ -79,7 +79,7 @@ pub(crate) fn changed_setups(
             continue;
         }
         let name = name.to_str().ok_or_else(|| refused(format!("{}: recipe name is not UTF-8", recipe.display())))?;
-        let mut differs = git.entries(commit, &format!("{SETUPS}/{name}"))?.is_empty();
+        let mut differs = git.entries(commit, &format!("{source}/{name}"))?.is_empty();
         for file in ["recipe", "scripts.json", "README.md"] {
             let path = recipe.join(file);
             let local = match fs.read(&path) {
@@ -87,7 +87,7 @@ pub(crate) fn changed_setups(
                 Err(why) if why.kind() == std::io::ErrorKind::NotFound => None,
                 Err(why) => return Err(refused(format!("{}: {why}", path.display()))),
             };
-            differs |= local != git.file(commit, &format!("{SETUPS}/{name}/{file}"))?;
+            differs |= local != git.file(commit, &format!("{source}/{name}/{file}"))?;
         }
         if differs {
             changed.push(name.into());

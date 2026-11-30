@@ -740,6 +740,45 @@ pub const GOAL_SCOPE: &[u8] =
 pub const GOAL_AGREED: &[u8] =
     b"The work is to be agreed: before anything is changed, ask your requester your plan with message, as a question, and wait for the answer.";
 
+/// The first draft line's path, if nonempty (temper/docs/design/domain/goal-provenance.md, 2).
+#[must_use]
+pub fn goal_draft(words: &[u8]) -> Option<&[u8]> {
+    let path = goal_line(words, b"Draft: ")?;
+    if path.is_empty() { None } else { Some(path) }
+}
+
+/// The first chat line's task number, if valid (temper/docs/design/domain/goal-provenance.md, 2).
+#[must_use]
+pub fn goal_chat(words: &[u8]) -> Option<u64> {
+    let number = goal_line(words, b"Chat: T")?;
+    if number.is_empty() || (number.len() > 1 && number.first() == Some(&b'0')) {
+        return None;
+    }
+    let mut value = 0_u64;
+    for byte in number {
+        if !byte.is_ascii_digit() {
+            return None;
+        }
+        value = value.checked_mul(10)?.checked_add(u64::from(byte.checked_sub(b'0')?))?;
+    }
+    Some(value)
+}
+
+fn goal_line<'a>(words: &'a [u8], prefix: &[u8]) -> Option<&'a [u8]> {
+    let mut start = 0;
+    for end in 0..=words.len() {
+        if end != words.len() && words.get(end) != Some(&b'\n') {
+            continue;
+        }
+        let line = words.get(start..end).expect("line boundaries within the words");
+        if let Some(rest) = line.strip_prefix(prefix) {
+            return Some(rest.trim_ascii_end());
+        }
+        start = end.saturating_add(1);
+    }
+    None
+}
+
 /// Encode a person's devices (temper/docs/design/client/forge/records.md).
 #[must_use]
 pub fn devices(record: &v1::Devices) -> Box<[u8]> {

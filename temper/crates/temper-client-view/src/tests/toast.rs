@@ -64,8 +64,9 @@ fn way_answer(kept: bool) -> d::Domain {
     let wanted = pages::stock_ways::watch(f::PROJECT, &env.limits.forge).unwrap();
     let mut watch = None;
     for request in &out {
-        if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch: token, subject } } } =
-            request
+        if let d::Request::Unlinked {
+            request: UnlinkedRequest::Down { down: Down::Open { watch: token, subject, .. } },
+        } = request
             && subject == &wanted
         {
             watch = Some(*token);
@@ -83,6 +84,7 @@ fn way_answer(kept: bool) -> d::Domain {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::ways_panel(&panel),
                     },
+                    digest: [0; 32],
                 },
             },
         },

@@ -300,7 +300,14 @@ fn the_joint_world_delivers_the_components_owner_documents() {
     front.bind(CLIENT, fixtures::PARTY);
     front.callbacks.clear();
     for (number, subject) in [
-        (91, c::Subject::Inbox { window: limits.client.domain.rows }),
+        (
+            91,
+            c::Subject::Inbox {
+                window: limits.client.domain.rows,
+                project: None,
+                parts: skein_lib::List::with_capacity(0),
+            },
+        ),
         (92, c::Subject::Deployment),
         (93, c::Subject::Accounts),
     ] {
@@ -311,6 +318,7 @@ fn the_joint_world_delivers_the_components_owner_documents() {
                     down: jig_client::Down::Open {
                         watch: Token::new(number),
                         subject: jig_client::Watchable::Jig(subject),
+                        holds: None,
                     },
                 },
             },
@@ -324,7 +332,7 @@ fn the_joint_world_delivers_the_components_owner_documents() {
         assert!(callbacks.iter().any(|(client, event)| {
             *client == CLIENT && matches!(event,
                 Event::Root(RootEvent::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched {
-                    watch, event: c::WatchEvent::Delivered(delivery)
+                    watch, event: c::WatchEvent::Document { value: delivery, .. }
                 } } }) if *watch == Token::new(number) && matches!((number, delivery),
                     (91, c::Delivery::Inbox(_)) | (92, c::Delivery::Deployment(_)) | (93, c::Delivery::Accounts(_)))
             )

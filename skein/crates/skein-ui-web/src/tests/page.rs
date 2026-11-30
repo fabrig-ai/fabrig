@@ -99,7 +99,7 @@ fn sibling_insertions_register_only_their_new_parts_once() {
 fn a_markdown_table_builds_the_golden_page() {
     const READER_LEVELS: u32 = 5; // ui/markdown.md: table, row, cell, link, text.
     assert_eq!(
-        markdown_page(include_bytes!("../../../skein-ui/src/tests/markdown/13.md"), 1, READER_LEVELS),
+        markdown_page(skein_ui_fixtures::MARKDOWN_TABLE, 1, READER_LEVELS),
         include_str!("golden/markdown-table.html").trim_end()
     );
 }
@@ -108,7 +108,7 @@ fn a_markdown_table_builds_the_golden_page() {
 fn numbered_markdown_builds_the_golden_page() {
     const READER_LEVELS: u32 = 6; // ui/markdown.md: two list/item pairs, link, text.
     assert_eq!(
-        markdown_page(include_bytes!("../../../skein-ui/src/tests/markdown/17.md"), 2, READER_LEVELS),
+        markdown_page(skein_ui_fixtures::MARKDOWN_NUMBERED_LIST, 2, READER_LEVELS),
         include_str!("golden/markdown-numbered.html").trim_end()
     );
 }

@@ -140,6 +140,7 @@ pub(crate) fn route_view(core: &mut Core, env: &Env<Limits>, event: views::Event
 pub(crate) use super::marks::{touch_number, touch_people_row, touch_task};
 
 // Construct and move each document into the decision that asked for it.
+#[expect(clippy::too_many_lines, reason = "watch construction and delivery share one bounded scratch")]
 pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<views::Request>) -> Queue<Request> {
     let mut ready = Queue::uncapped();
     let mut documents = Map::with_capacity(env.limits.views.watchers);
@@ -160,6 +161,22 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                     Ok(documents::Document::Lines(lines)) if !lines.query.parts.is_empty() => {
                         append_stream(crate::reads::parts::watch(core, env, watcher, lines), &mut out);
                         continue;
+                    }
+                    Ok(documents::Document::Inbox(inbox)) => {
+                        let binding = core.watch_binding_mut(watcher).expect("bound inbox watch");
+                        binding.inbox_tasks = documents::inbox_tasks(&inbox, &env.limits);
+                        let name = binding.subject;
+                        let subject = &core.view_names.get(name).expect("bound inbox subject").subject;
+                        let Subject::Inbox { parts, .. } = subject else { unreachable!("inbox document") };
+                        if !parts.is_empty() {
+                            append_stream(crate::reads::parts::inbox(core, env, watcher, inbox), &mut out);
+                            continue;
+                        }
+                        let previous = documents
+                            .insert(watcher, documents::Document::Inbox(inbox))
+                            .expect("bounded construction scratch");
+                        assert!(previous.is_none(), "one construction per watcher");
+                        views::Made::Ready
                     }
                     Ok(document) => {
                         let previous = documents.insert(watcher, document).expect("bounded construction scratch");
@@ -286,7 +303,7 @@ pub(crate) fn open(
         | Watched::Chips { .. }
         | Watched::Terminal { .. }
         | Watched::Accounts
-        | Watched::Inbox
+        | Watched::Inbox { .. }
         | Watched::Query { .. }
         | Watched::Settings
         | Watched::Deployment
@@ -336,7 +353,7 @@ fn open_follow(
             | Watched::Chips { .. }
             | Watched::Terminal { .. }
             | Watched::Accounts
-            | Watched::Inbox
+            | Watched::Inbox { .. }
             | Watched::Query { .. }
             | Watched::Run { .. }
             | Watched::Settings
@@ -349,7 +366,15 @@ fn open_follow(
         return refused(watcher, WatchRefusal::Busy);
     }
     let subject = named_subject(subject, party);
-    let window = Window { rows: window.rows.min(env.limits.documents.rows), ..window };
+    let rows = if let Subject::Inbox { parts, .. } = &subject {
+        let Some(rows) = crate::reads::parts::inbox_rows(core, &env.limits, parts) else {
+            return refused_subject(watcher, &subject, WatchRefusal::Unknown);
+        };
+        window.rows.clamp(1, rows)
+    } else {
+        window.rows.min(env.limits.documents.rows)
+    };
+    let window = Window { rows, ..window };
     if core.watch_token(watcher).is_some() || core.watch_flights() >= env.limits.views.watchers {
         return refused_subject(watcher, &subject, WatchRefusal::Busy);
     }
@@ -390,7 +415,15 @@ fn open_follow(
     let view_window = views::Window { rows: window.rows, after: None };
     let watcher = core.fly(crate::routing::flight::Flight::Watch {
         watcher,
-        binding: WatchBinding { party, sign_in, subject: name, window },
+        binding: WatchBinding {
+            party,
+            sign_in,
+            subject: name,
+            window,
+            inbox_tasks: List::with_capacity(0),
+            inbox_needs: List::with_capacity(0),
+            parts: crate::reads::parts::retry::Wait::None,
+        },
     });
     if let Subject::Terminal { terminal, .. } = core.view_names.get(name).expect("admitted subject").subject {
         core.accounts.offer_terminal(party, watcher, terminal);
@@ -439,7 +472,7 @@ fn named_subject(subject: Watched, party: u64) -> Subject {
         Watched::Task { task } => Subject::Task { task },
         Watched::Tree { task } => Subject::Tree { task },
         Watched::Chips { tasks } => Subject::Chips { tasks },
-        Watched::Inbox => Subject::Inbox { party },
+        Watched::Inbox { project, parts } => Subject::Inbox { party, project, parts },
         Watched::Accounts => Subject::Accounts { party },
         Watched::Terminal { terminal } => Subject::Terminal { party, terminal },
         Watched::Query { query } => Subject::Query { query },
@@ -490,6 +523,7 @@ fn withdraw_terminal(core: &mut Core, watcher: Token) {
     }
 }
 fn forget_watch(core: &mut Core, watcher: Token) {
+    let _marked = core.watch_part_marks.remove(&watcher);
     withdraw_terminal(core, watcher);
     let Some(crate::routing::flight::Flight::Watch { binding, .. }) =
         core.land_kind(watcher, crate::routing::flight::Kind::Watch)
@@ -757,7 +791,7 @@ pub(crate) fn retained_made(
 }
 
 /// Finish a query construction after its connectors answered; the child may have closed meanwhile.
-pub(crate) fn query_made(
+pub(crate) fn parts_made(
     core: &mut Core,
     env: &Env<Limits>,
     watcher: Token,
@@ -775,8 +809,8 @@ pub(crate) fn query_made(
     while let Some(request) = child.pop() {
         if let views::Request::Deliver { watcher } = request {
             out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Delivery {
-                watcher: core.watcher(watcher).expect("bound query watcher"),
-                document: Box::new(document.take().expect("ready query document")),
+                watcher: core.watcher(watcher).expect("bound parts watcher"),
+                document: Box::new(document.take().expect("ready parts document")),
             }))));
         } else {
             rest.push(request);

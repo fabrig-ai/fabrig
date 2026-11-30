@@ -110,8 +110,8 @@ fn cluster_turn_wrapper_holds_delivery_not_the_saved_push() {
 fn the_retained_cluster_charter_overrides_have_no_documents() {
     // The process story overlays these values on current settings before decoding.
     // Charter documents follow temper/docs/design/protocol/configuration/settings.md, 6.
-    let fixture: serde_json::Value = serde_json::from_slice(include_bytes!("../fixtures/cluster/settings.json"))
-        .expect("retained cluster settings overrides");
+    let fixture: serde_json::Value =
+        serde_json::from_slice(support::cluster::SETTINGS).expect("retained cluster settings overrides");
     let items = fixture["items"].as_array().expect("cluster settings items");
     let charters: Vec<_> = items.iter().filter(|item| item["setting"]["kind"] == "charter").collect();
     assert_eq!(charters.len(), 2);
@@ -125,8 +125,8 @@ fn cluster_overrides_decode_over_the_current_stock_settings() {
     use jig_client::contract::{Setting, SettingEdit, SettingNumber, SettingValue};
 
     const CHAT_TEMPLATE: Setting = Setting::Template(SettingNumber { number: 1 });
-    let mut fixture: Value = serde_json::from_slice(include_bytes!("../fixtures/cluster/settings.json"))
-        .expect("retained cluster settings overrides");
+    let mut fixture: Value =
+        serde_json::from_slice(support::cluster::SETTINGS).expect("retained cluster settings overrides");
     support::cluster::overlay_settings(&mut fixture, cluster_stock_reads());
     let bytes = serde_json::to_vec(&fixture).expect("merged cluster settings JSON");
     let items = temper_client_tools::jig::settings_file::decode(&bytes, &temper_client_tools::limits::tools())
@@ -237,7 +237,7 @@ fn cluster_the_retained_charter_overrides_name_no_documents() {
     // Charter documents follow temper/docs/design/protocol/configuration/settings.md, 6.
     // The process harness overlays these members on current settings before decoding whole values.
     let settings: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../fixtures/cluster/settings.json")).expect("cluster overrides JSON");
+        serde_json::from_slice(support::cluster::SETTINGS).expect("cluster overrides JSON");
     let charters: Vec<_> = settings["items"]
         .as_array()
         .expect("settings items")

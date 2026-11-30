@@ -19,6 +19,9 @@ temper-protocol-reaches.workspace = true
 temper-protocol-records.workspace = true
 
 [dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
+temper-test-env.workspace = true
 jig-client-test-records.workspace = true
 
 [lints]

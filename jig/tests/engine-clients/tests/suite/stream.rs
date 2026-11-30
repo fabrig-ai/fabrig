@@ -135,6 +135,106 @@ fn a_me_watch_opens_on_the_small_profile() {
     );
 }
 #[test]
+fn an_equal_task_document_is_taken_without_a_stream_record() {
+    use jig_core_kit::stories::instructions;
+    let mut engine = instructions::world(181);
+    let task = engine.assigned.as_ref().expect("assigned task").task;
+    let mut document = instructions::task_document(&mut engine, task, 70_001);
+    document.llm = None; // This peer has no model catalogue for the fixture task.
+    let subject = w::Subject::Task(w::SubjectTask { task });
+    let (mut peer, stream) = streaming();
+    let watcher = peer.open_watch(stream, &subject);
+    peer.release_delivery(watcher, core::documents::Document::Task(Box::new(document.clone())));
+    let events = peer.events(stream);
+    let [w::StreamEvent::Hello(_), w::StreamEvent::Delivery(first)] = events.as_slice() else {
+        panic!("first whole document: {events:?}");
+    };
+    assert_eq!(first.digest, document_digest(Some(&subject), &first.document.record));
+    peer.stop_reading(stream);
+    peer.release_delivery(watcher, core::documents::Document::Task(Box::new(document.clone())));
+    assert_eq!(peer.taken(watcher), 2, "equal counts as taken immediately, even without a reader");
+    assert_eq!(peer.events(stream), events);
+
+    let mut changed = document;
+    changed.spec_revision += 1;
+    peer.release_delivery(watcher, core::documents::Document::Task(Box::new(changed)));
+    peer.read_all(stream);
+    let events = peer.events(stream);
+    let [w::StreamEvent::Hello(_), w::StreamEvent::Delivery(original), w::StreamEvent::Delivery(changed)] =
+        events.as_slice()
+    else {
+        panic!("exactly two whole task documents");
+    };
+    assert_eq!(original, first);
+    assert_ne!(changed.digest, first.digest);
+    assert_eq!(changed.digest, document_digest(Some(&subject), &changed.document.record));
+    assert_eq!(peer.taken(watcher), 3);
+}
+
+#[test]
+fn a_query_sends_an_advanced_ended_mark_with_the_same_rows() {
+    let (mut peer, stream) = streaming();
+    let query = w::TaskQuery {
+        project: Some(1),
+        requester: None,
+        root: None,
+        parent: None,
+        label: None,
+        phase: None,
+        executor: None,
+        tracked: None,
+        order: w::QueryOrder::Number,
+        parts: List::with_capacity(0),
+    };
+    let watcher = peer.open_watch(stream, &w::Subject::Tasks(w::SubjectTasks { query, window: 2 }));
+    let Some(core::documents::Watched::Query { query }) = peer.requested_subject().cloned() else {
+        panic!("the core received a query");
+    };
+    for ended_mark in [1, 2] {
+        peer.release_delivery(
+            watcher,
+            core::documents::Document::Lines(core::documents::Lines {
+                query: query.clone(),
+                lines: List::with_capacity(0),
+                next: None,
+                ended_mark,
+            }),
+        );
+    }
+    let events = peer.events(stream);
+    let [w::StreamEvent::Hello(_), w::StreamEvent::Delivery(first), w::StreamEvent::Delivery(second)] =
+        events.as_slice()
+    else {
+        panic!("two whole query documents");
+    };
+    assert_ne!(first.digest, second.digest);
+    for (delivery, mark) in [(first, 1), (second, 2)] {
+        let w::DeliveryValue::Tasks(tasks) =
+            w::DeliveryValue::decode(&w::CEILINGS, &mut Reader::new(&delivery.document.record)).expect("task query")
+        else {
+            panic!("task query document");
+        };
+        assert!(tasks.rows.is_empty());
+        assert_eq!(tasks.ended_mark, mark);
+    }
+    assert_eq!(peer.taken(watcher), 2);
+}
+
+fn document_digest(subject: Option<&w::Subject>, record: &[u8]) -> [u8; 32] {
+    let mut bytes = w::LAYOUT.to_vec();
+    if let Some(subject) = subject {
+        let subject = w::Owned {
+            owner: w::Owner::Jig,
+            version: w::VERSION,
+            record: subject.encode(&w::CEILINGS).expect("subject bytes"),
+        };
+        bytes.extend_from_slice(&subject.encode(&w::CEILINGS).expect("subject envelope"));
+    }
+    bytes.extend_from_slice(record);
+    skein_lib::sha256::digest(&bytes)
+}
+
+#[test]
 fn a_slow_reader_gets_the_next_delivery_only_after_the_last() {
     let (mut peer, stream, watcher) = watched();
     peer.stop_reading(stream);
@@ -236,7 +336,9 @@ fn frame(watch: u64, needs: u32) -> w::StreamEvent {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut record).expect("literal frame bytes");
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: record.finish() };
-    w::StreamEvent::Delivery(w::Delivery { watch, document })
+    let subject = (watch != 0).then_some(w::Subject::Me);
+    let digest = document_digest(subject.as_ref(), &document.record);
+    w::StreamEvent::Delivery(w::Delivery { watch, document, digest })
 }
 fn text(watch: u64) -> w::StreamEvent {
     w::StreamEvent::Text(w::StreamText { watch, value: jig_client_test_records::run_text_record() })
@@ -371,9 +473,12 @@ fn a_served_stream_opens_with_me_and_delivers_its_later_values() {
     };
     assert_eq!(me.party.number, fixtures::FIRST_PERSON);
     assert_eq!(me.needs_total, 7);
+    peer.release_delivery(watcher, fixtures::me_document(7));
+    assert_eq!(peer.events(stream), events, "an equal me is not sent again after Opened");
+    assert_eq!(peer.taken(watcher), 2);
     peer.release_delivery(watcher, fixtures::me_document(8));
     assert_eq!(peer.events(stream).last(), Some(&frame(0, 8)));
-    assert_eq!(peer.taken(watcher), 2);
+    assert_eq!(peer.taken(watcher), 3);
 }
 #[test]
 fn an_unserved_or_absent_version_keeps_the_hello_alone_and_watch_zero_free() {
@@ -446,7 +551,7 @@ fn a_served_stream_takes_one_watch_of_the_small_stream_room() {
     subject.write(&jig_client_protocol_wire::CEILINGS, &mut record).expect("literal stream record");
     let subject =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: record.finish() };
-    let open = w::Open { stream, watch: 99, subject };
+    let open = w::Open { stream, watch: 99, subject, holds: None };
     let mut bytes = Writer::new(
         open.measure(&jig_client_protocol_wire::CEILINGS)
             .expect("bounded fixture")

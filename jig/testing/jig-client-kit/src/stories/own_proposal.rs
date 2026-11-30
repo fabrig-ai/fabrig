@@ -8,7 +8,11 @@ pub fn world(seed: u64) -> World<Test, Scripted> {
     let mut world = proposal_world(seed);
     world.front().compositions.insert(
         jig_client_test_domain::first::Address { project: 1, item: ITEM },
-        jig_client_test_domain::family::PageComposition { task: TASK, second: None, proposals: list([proposal().key]) },
+        jig_client_test_domain::family::PageComposition {
+            lead: jig_client::contract::ObjectKey::Task(TASK),
+            second: None,
+            proposals: list([proposal().key]),
+        },
     );
     let mut state = Family::default();
     state.documents.insert(

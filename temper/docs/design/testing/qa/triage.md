@@ -131,7 +131,7 @@ this order:
 - **The setups' catalogue,** a line each, with its kind
   (`../../draft/archive/landed-qa.md`, 4): `fresh (box)`, a fresh box at its
   welcome with nothing set up; then each directory under
-  `temper/docs/development/qa/setups/` at MERGE, its name, its kind in
+  `temper/crates/temper-qa-tool/setups/` at MERGE, its name, its kind in
   parentheses, `(box)` or `(deployment)`, and its `README.md`'s first
   paragraph (`../../draft/archive/landed-qa.md`, 5). A recipe's kind is its
   chain's root's (`../../client/recipe.md`, 2): the tool follows each

@@ -396,6 +396,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::ResizePool { .. }
         | tasks::Event::ResizePeriod { .. }
         | tasks::Event::Make { .. }
+        | tasks::Event::MakeApplicationDelegate { .. }
         | tasks::Event::Hold { .. }
         | tasks::Event::HoldFrom { .. } => true,
         tasks::Event::CloseProject { .. }
@@ -528,6 +529,7 @@ fn view_new_work(event: &views::Event) -> bool {
         views::Event::Watch { .. } => true,
         views::Event::EndWatch { .. }
         | views::Event::Changed { .. }
+        | views::Event::WatchChanged { .. }
         | views::Event::Made { .. }
         | views::Event::Delivered { .. }
         | views::Event::StreamDelivered { .. }

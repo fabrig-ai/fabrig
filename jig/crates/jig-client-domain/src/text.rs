@@ -15,7 +15,7 @@ pub(crate) fn merge(watch: &Watch, mut value: RunText, limit: u32) -> Option<Run
     }
     let mut old: &[u8] = &[];
     let mut skip = 0;
-    if let Some(held) = held(watch.latest.as_ref()) {
+    if let Some(held) = held(watch.latest()) {
         if value.turn < held.turn {
             return None;
         }
@@ -93,13 +93,17 @@ impl Domain {
 impl Watch {
     pub(crate) fn opening(&self, watch: Token) -> Down {
         if let crate::Watchable::Jig(Subject::Run { task, .. }) = self.subject
-            && let Some(text) = held(self.latest.as_ref())
+            && let Some(text) = held(self.latest())
         {
             return Down::Continue {
                 watch,
                 subject: Subject::Run { task, turn: Some(text.turn), offset: text.through },
             };
         }
-        Down::Open { watch, subject: self.subject.clone() }
+        let holds = match &self.latest {
+            Some(held) => held.digest,
+            None => None,
+        };
+        Down::Open { watch, subject: self.subject.clone(), holds }
     }
 }

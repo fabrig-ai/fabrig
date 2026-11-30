@@ -355,6 +355,7 @@ impl Referee {
             Event::Called { run, call, .. } => self.observe(Seen::Called { run: *run, call: call.clone() }),
             Event::Input { .. } => self.observe(Seen::Input),
             Event::Changed { .. }
+            | Event::WatchChanged { .. }
             | Event::Gone { .. }
             | Event::RunEnded { .. }
             | Event::TurnCommitted { .. }

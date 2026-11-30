@@ -208,6 +208,7 @@ impl Flight {
                 "awaiting resources",
                 match &batch.kind {
                     Batch::Creation { creator: jig_domain_tasks::Party::Task(task), .. }
+                    | Batch::ApplicationDelegate { task }
                     | Batch::Result { proposer: task, .. } => Some(*task),
                     Batch::Creation { .. } => None,
                 },
@@ -295,6 +296,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::RecordWords { reply_to, .. }
         | tasks::Event::Turn { reply_to, .. }
         | tasks::Event::Make { reply_to, .. }
+        | tasks::Event::MakeApplicationDelegate { reply_to, .. }
         | tasks::Event::MakeResultFollowups { reply_to, .. }
         | tasks::Event::Prepare { reply_to, .. }
         | tasks::Event::Claim { reply_to, .. }
@@ -482,6 +484,12 @@ impl Core {
     }
     pub(crate) fn watch_binding(&self, token: Token) -> Option<&crate::WatchBinding> {
         match self.flights.get(Id::from_token(token)) {
+            Some(Flight::Watch { binding, .. }) => Some(binding),
+            Some(_) | None => None,
+        }
+    }
+    pub(crate) fn watch_binding_mut(&mut self, token: Token) -> Option<&mut crate::WatchBinding> {
+        match self.flights.get_mut(Id::from_token(token)) {
             Some(Flight::Watch { binding, .. }) => Some(binding),
             Some(_) | None => None,
         }

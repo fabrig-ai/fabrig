@@ -11,6 +11,9 @@ publish.workspace = true
 skein-ui.workspace = true
 skein-lib.workspace = true
 
+[dev-dependencies]
+skein-ui-fixtures.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
 js-sys.workspace = true

@@ -10,8 +10,8 @@
   3). Each client family keeps the version it has, and a layout change
   moves none: jig's `jig-client-wire` and `jig-public-wire`, in
   `jig-client-protocol-wire`; `jig-engine-cursor`, in
-  `jig-protocol-engine-clients`; the reference UI's
-  `jig-client-view-records`, in `jig-client-view`; temper's
+  `jig-protocol-engine-clients-codec`; the reference UI's
+  `jig-client-view-records`, in `jig-client-view-codec`; temper's
   `temper-client-wire` and `temper-public-wire`, in
   `temper-client-protocol-wire`. No list of layouts is kept. One check
   in `fabrig-boundary`, `client_layouts`, holds the freeze: a listed

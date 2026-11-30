@@ -198,7 +198,7 @@ impl Harness {
 }
 fn watch(down: &[Down], label: Option<u32>, parent: Option<u64>, window: u32) -> Token {
     for request in down {
-        if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window: size }) } = request
+        if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window: size }), .. } = request
             && query.label == label
             && query.parent == parent
             && *size == window
@@ -1010,7 +1010,7 @@ fn a_milestone_page_keeps_its_document_totals_ended_rows_and_line_until_answers(
         .down()
         .iter()
         .find_map(|request| match request {
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task }) } if *task == f::chat::TASK => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task }), .. } if *task == f::chat::TASK => {
                 Some(*watch)
             }
             Down::Save { .. }

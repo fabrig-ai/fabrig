@@ -172,9 +172,26 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
     core.people = authenticated.people;
     limits.people = auth_limits.people;
     finish_watch_outputs(&mut core, &limits);
+    people::step(
+        &mut core.people,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
+        people::Event::Waiting {
+            source: people::NeedSource::Task(2),
+            entries: Box::new([people::Entry {
+                task: 2,
+                project: 1,
+                whom: people::Whom::Person(1),
+                kind: people::EntryKind::Question { message: 1 },
+                at: Wall::EPOCH,
+            }]),
+        },
+        &mut Queue::uncapped(),
+    );
     let mut numbers = List::with_capacity(1);
     numbers.push(2).unwrap();
-    for (watcher, subject) in [(30, Watched::Inbox), (31, Watched::Chips { tasks: numbers })] {
+    for (watcher, subject) in
+        [(30, Watched::Inbox { project: None, parts: List::with_capacity(0) }), (31, Watched::Chips { tasks: numbers })]
+    {
         watch_outputs(
             &mut core,
             &limits,
@@ -191,6 +208,9 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
             Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(watcher) }),
         );
     }
+    let subject = core.named_watch(Token::new(30)).expect("inbox binding").subject;
+    core.touch_task_number(&limits, 2);
+    assert!(core.changed_views.contains(&subject), "a chip touch alone marks the inbox");
     watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
     let out = finish_watch_outputs(&mut core, &limits);
     let mut watchers = skein_lib::Set::with_capacity(2);

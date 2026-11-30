@@ -293,13 +293,16 @@ impl Front<Test> for Joint {
                 event,
                 Event::Client {
                     event: jig_client::Event::Up {
-                        up: jig_client::Up::Watched { event: jig_client::contract::WatchEvent::Delivered(_), .. }
-                            | jig_client::Up::ReadDone {
-                                result: jig_client::Readout::Jig(jig_client::contract::ReadResult::Value(_))
-                                    | jig_client::Readout::Family { record: Some(_), .. },
-                                ..
-                            }
-                            | jig_client::Up::FamilyDelivered { .. }
+                        up: jig_client::Up::Watched {
+                            event: jig_client::contract::WatchEvent::Delivered(_)
+                                | jig_client::contract::WatchEvent::Document { .. }
+                                | jig_client::contract::WatchEvent::Unchanged,
+                            ..
+                        } | jig_client::Up::ReadDone {
+                            result: jig_client::Readout::Jig(jig_client::contract::ReadResult::Value(_))
+                                | jig_client::Readout::Family { record: Some(_), .. },
+                            ..
+                        } | jig_client::Up::FamilyDelivered { .. }
                     }
                 }
             )
@@ -825,7 +828,15 @@ fn a_persons_joint_inbox_is_the_components_document_for_the_same_core_state() {
             client,
             now,
             wall,
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { window: 2 }) },
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Inbox {
+                    window: 2,
+                    project: None,
+                    parts: skein_lib::List::with_capacity(0),
+                }),
+                holds: None,
+            },
         )
         .expect("inbox reaches the clients component");
     let inbox = front
@@ -849,7 +860,8 @@ fn a_persons_joint_inbox_is_the_components_document_for_the_same_core_state() {
         })
         .expect("the person's inbox from the core");
     let expected = w::DeliveryValue::Inbox(
-        jig_protocol_engine_clients::translate::inbox::document(&inbox, &w::CEILINGS).expect("component inbox encoder"),
+        jig_protocol_engine_clients::translate::inbox::document(&inbox, &[], &w::CEILINGS)
+            .expect("component inbox encoder"),
     );
     let mut writer = Writer::new(skein_lib::length::usize_of(
         expected.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
@@ -864,8 +876,8 @@ fn a_persons_joint_inbox_is_the_components_document_for_the_same_core_state() {
     let delivered = callbacks
         .into_iter()
         .find_map(|(owner, up)| {
-            if let jig_client::Up::Watched { watch: actual, event: c::WatchEvent::Delivered(document) } = up {
-                (owner == client && actual == watch).then_some(document)
+            if let jig_client::Up::Watched { watch: actual, event: c::WatchEvent::Document { value, .. } } = up {
+                (owner == client && actual == watch).then_some(value)
             } else {
                 None
             }

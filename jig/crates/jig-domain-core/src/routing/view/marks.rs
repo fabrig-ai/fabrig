@@ -206,7 +206,13 @@ pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskReco
                 matches
             }
             Subject::Chips { tasks } => tasks.as_slice().contains(&row.number),
-            Subject::Inbox { party } => core.people.role(*party, row.project).is_some(),
+            Subject::Inbox { .. } => {
+                let mut shown = false;
+                for number in &trees {
+                    shown |= binding.inbox_tasks.as_slice().contains(number);
+                }
+                shown
+            }
             Subject::Terminal { .. }
             | Subject::Accounts { .. }
             | Subject::Frame { .. }
@@ -395,7 +401,7 @@ fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<
 
 pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     let reconcile_runs = retention_owed(core);
-    if core.changed_views.is_empty() && !reconcile_runs {
+    if core.changed_views.is_empty() && core.watch_part_marks.is_empty() && !reconcile_runs {
         return end_invalid(core, env);
     }
     let mut out = Queue::uncapped();
@@ -423,6 +429,14 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Reques
         }
     }
     let changed = core::mem::replace(&mut core.changed_views, Set::with_capacity(env.limits.views.watchers));
+    let retries = core::mem::replace(&mut core.watch_part_marks, Set::with_capacity(env.limits.views.watchers));
+    for watcher in &retries {
+        let Some(binding) = core.watch_binding(*watcher) else { continue };
+        // The subject's mark already covers this watch.
+        if !changed.contains(&binding.subject) {
+            append(super::routes::route_view(core, env, views::Event::WatchChanged { watcher: *watcher }), &mut out);
+        }
+    }
     for name in &changed {
         let mut subjects = List::with_capacity(1);
         subjects.push(name.token()).expect("one opaque subject mark");
@@ -468,6 +482,19 @@ fn append(requests: Queue<Request>, out: &mut Queue<Request>) {
         let request = requests.pop().expect("watch route outputs");
         out.push(request);
     }
+}
+
+fn inbox_visibility(core: &Core, party: u64, project: u32) -> Option<views::End> {
+    if core.people.role(party, project).is_some() && (project == people::DEPLOYMENT || core.open_project(project)) {
+        None
+    } else {
+        Some(views::End::NotAllowed)
+    }
+}
+
+pub(crate) fn watch_visibility(core: &Core, watcher: Token) -> Option<views::End> {
+    let binding = core.watch_binding(watcher)?;
+    visibility_end(core, watcher, binding)
 }
 
 fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) -> Option<views::End> {
@@ -555,7 +582,11 @@ fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) ->
                 Some(views::End::NotAllowed)
             }
         }
-        Subject::Frame { .. } | Subject::Inbox { .. } | Subject::Terminal { .. } | Subject::Accounts { .. } => None,
+        Subject::Inbox { project: Some(project), .. } => inbox_visibility(core, binding.party, *project),
+        Subject::Frame { .. }
+        | Subject::Inbox { project: None, .. }
+        | Subject::Terminal { .. }
+        | Subject::Accounts { .. } => None,
         Subject::Proposal { .. }
         | Subject::Escalation { .. }
         | Subject::Question { .. }

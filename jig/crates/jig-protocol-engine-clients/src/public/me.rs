@@ -109,17 +109,15 @@ impl Component {
         if watch.family.is_some() || watch.delivery_pending {
             return;
         }
-        watch.delivery_pending = true;
         let value = delivery(
             frame,
             stream.sign_in_expires,
-            watch.name,
-            watch.version,
+            watch,
             &self.settings.models,
             self.public.names(),
             &env.limits.wire,
         );
-        self.queue_packet(env, watcher, value, crate::stream::Taken::Delivery(watcher), out);
+        self.queue_delivery(env, owner, watcher, value, out);
     }
 }
 fn read(
@@ -137,13 +135,12 @@ fn read(
 fn delivery(
     frame: &Frame,
     expires: Wall,
-    watch: u64,
-    version: u32,
+    watch: &crate::stream::Watch,
     models: &[crate::Model],
     names: Option<&crate::public::Names>,
     limits: &w::Limits,
-) -> Result<w::StreamEvent, w::Problem> {
+) -> Result<crate::digest::Prepared, w::Problem> {
     let value = w::DeliveryValue::Me(translate::owner::frame_named(frame, expires, models, names, limits)?);
-    let document = translate::watches::owned(value, version, limits)?;
-    Ok(w::StreamEvent::Delivery(w::Delivery { watch, document }))
+    let document = translate::watches::owned(value, watch.version, limits)?;
+    Ok(watch.digest.whole(document))
 }

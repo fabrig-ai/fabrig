@@ -33,6 +33,7 @@ const CHARTER: &str = ".temper/charters/pair.md";
 
 fn deployment() -> DeploymentCharters {
     DeploymentCharters {
+        reviewer: None,
         offered: Box::new([
             CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
             CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(1024), parts: 1 },
@@ -495,7 +496,11 @@ fn total_bytes_hold_at_the_bound_but_not_past() {
                 parts: 0,
             })
             .collect();
-        let deployment = DeploymentCharters { offered, limit: u32::try_from(MAX_FILES).expect("fixture file count") };
+        let deployment = DeploymentCharters {
+            reviewer: None,
+            offered,
+            limit: u32::try_from(MAX_FILES).expect("fixture file count"),
+        };
         let faults: Vec<_> = reading.judge(Home::Here, &deployment).faults.iter().map(shown).collect();
         assert_eq!(faults, expected);
     }
@@ -579,11 +584,12 @@ fn load_fixture(tree: &mut Tree, path: &str, dir: &Path) {
 
 #[test]
 fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/formats/temper-dir/1");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("formats/temper-dir/1");
     let mut tree = Tree::default();
     load_fixture(&mut tree, ROOT, &root);
     let (reading, _) = tree.read(FILE_BYTES);
     let deployment = DeploymentCharters {
+        reviewer: None,
         offered: Box::new([
             CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
             CharterRoom { name: b"pair".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
@@ -704,7 +710,11 @@ mod fuzzy {
                 });
             }
         }
-        DeploymentCharters { offered: offered.into_boxed_slice(), limit: u32::try_from(rng.below(32)).unwrap() }
+        DeploymentCharters {
+            reviewer: None,
+            offered: offered.into_boxed_slice(),
+            limit: u32::try_from(rng.below(32)).unwrap(),
+        }
     }
 
     #[test]
@@ -840,7 +850,7 @@ mod fuzzy {
 
     #[test]
     fn mutating_one_good_member_names_its_one_fault() {
-        const GATE: &str = "holds = ['branch']\ngates = ['review']\n[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nlens = 'data safety'\nadvisory = true\nfreshness = 'exact'\n";
+        const GATE: &str = "holds = ['branch']\ncatch_up = 'after-each-landing'\ngates = ['review']\n[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nlens = 'data safety'\nadvisory = true\nfreshness = 'exact'\n";
         const DEFAULTS: &str = "offer = ['fast']\n[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n[[defaults.rules]]\nsets = ['docs']\nci = true\nunless_only = true\n";
         for seed in 0..SEEDS {
             let mut rng = Rng::new(seed);
@@ -874,12 +884,23 @@ mod fuzzy {
                     (
                         "lens = 'data safety'",
                         "lens = ''",
-                        gate_offset + 6,
+                        gate_offset.saturating_add(7),
                         "`lens`: 1 to 120 bytes of text with no control character",
                     ),
-                    ("advisory = true", "advisory = 'yes'", gate_offset + 7, "`advisory`: a boolean"),
-                    ("freshness = 'exact'", "freshness = 'stale'", gate_offset + 8, "`freshness`: `exact` or `clean`"),
+                    ("advisory = true", "advisory = 'yes'", gate_offset.saturating_add(8), "`advisory`: a boolean"),
+                    (
+                        "freshness = 'exact'",
+                        "freshness = 'stale'",
+                        gate_offset.saturating_add(9),
+                        "`freshness`: `exact` or `clean`",
+                    ),
                     ("unless_only = true", "unless_only = 1", 8, "`unless_only`: a boolean"),
+                    (
+                        "catch_up = 'after-each-landing'",
+                        "catch_up = 'all-the-time'",
+                        gate_offset.saturating_add(2),
+                        "`catch_up`: `when-needed` or `after-each-landing`",
+                    ),
                 ],
             );
             let with_gate = format!("{good}{GATE}");

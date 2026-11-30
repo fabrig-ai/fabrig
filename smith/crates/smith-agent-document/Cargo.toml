@@ -33,6 +33,7 @@ skein-shell.workspace = true
 
 [dev-dependencies]
 skein-scratch.workspace = true
+skein-tls-kit.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

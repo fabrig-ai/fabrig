@@ -8,7 +8,7 @@
 use jig_domain_tasks::Reasons;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
-    AgentCharter, Approval, Combine, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
+    AgentCharter, Approval, CatchUp, Combine, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
     GrantValue::{Approvals, Ci, Deadline, Llm, Priority, Producer, UpToDate},
     GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Questions, Recipe, Share, Wake, read_grant,
     read_way, read_ways_toml, stock_defaults, stock_ways, write_grant,
@@ -52,6 +52,53 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         landing: Landing { ci: None, up_to_date: None, approvals: None },
         questions: None,
         share: None,
+        catch_up: None,
+    }
+}
+
+const MILESTONE_FIRST: &str =
+    "headline = 'One big landing'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n";
+const PARENT_GOAL: &str = "[tasks.goal]\nexecutor = { agent = 'goal' }\nholds = ['branch']\ninto = 'parent'\n";
+const PARENT_CHANGE: &str = "[tasks.goal]\nexecutor = 'change'\ninto = 'parent'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
+
+#[test]
+fn gathering_branch_preserves_landing_members_and_omissions() {
+    let mut written = bare(b"milestone", Executor::Gathering);
+    written.holds = Some(Holding::Branch);
+    written.gathers = Some(b"goal".as_slice().into());
+    let mut explicit = written.clone();
+    explicit.into = Some(Into::Base);
+    explicit.gates = Some(Box::new([]));
+    explicit.catch_up = Some(CatchUp::AfterEachLanding);
+    explicit.landing = Landing {
+        ci: Some(true),
+        up_to_date: Some(true),
+        approvals: Some(Box::new([Approval { role: 0, people: 1, freshness: Freshness::Clean }])),
+    };
+    explicit.share = Some(Share { alone: false, with: None, at_most: None, combine: Some(Combine::Merge) });
+    let members = "lands = 'whole'\ninto = 'base'\ngates = []\ncatch_up = 'after-each-landing'\nlanding = { ci = true, up_to_date = true, approvals = [{ role = 'owner', people = 1, freshness = 'clean' }] }\nshare = { combine = 'merge' }\n";
+    let when_needed = Recipe { catch_up: Some(CatchUp::WhenNeeded), ..written.clone() };
+    for (members, child, expected) in [
+        (members, PARENT_GOAL, explicit),
+        ("", PARENT_GOAL, written),
+        ("catch_up = 'when-needed'\n", PARENT_CHANGE, when_needed),
+    ] {
+        let source = format!("{MILESTONE_FIRST}holds = ['branch']\n{members}{child}");
+        let way = read_way(b"milestone", source.as_bytes()).expect("a gathering landing into base with a goal into it");
+        assert_eq!(task(&way.tasks, b"milestone"), &expected);
+    }
+}
+
+#[test]
+fn agent_branch_preserves_either_catch_up_policy_or_omission() {
+    for (member, expected) in [
+        ("catch_up = 'after-each-landing'\n", Some(CatchUp::AfterEachLanding)),
+        ("catch_up = 'when-needed'\n", Some(CatchUp::WhenNeeded)),
+        ("", None),
+    ] {
+        let source = format!("{BASE}{member}holds = ['branch']\n");
+        let way = read_way(b"fast", source.as_bytes()).expect("a branch holder's catch-up policy");
+        assert_eq!(task(&way.tasks, b"build").catch_up, expected);
     }
 }
 

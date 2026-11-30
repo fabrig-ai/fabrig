@@ -15,7 +15,7 @@ Area: ctl task show
 Landings:
 - goal 15518: temper's changes, landings and closers end their waits
 
-Setup: temper/docs/development/qa/setups/turn-landing/
+Setup: temper/crates/temper-qa-tool/setups/turn-landing/
 
 Reproduction:
 
@@ -39,4 +39,4 @@ Earlier goals: none
 
 ## Recipes
 
-- temper/docs/development/qa/setups/turn-a-started/
+- temper/crates/temper-qa-tool/setups/turn-a-started/

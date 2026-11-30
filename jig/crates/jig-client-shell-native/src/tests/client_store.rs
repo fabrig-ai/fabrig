@@ -110,7 +110,7 @@ pub(super) fn mixed_turn() -> (client::Client, Queue<Request>) {
     ));
     me.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("measured me");
     let document = w::Owned { owner: w::Owner::Jig, version: VERSION, record: writer.finish() };
-    stream(&mut machine, &w::StreamEvent::Delivery(w::Delivery { watch, document }), &mut out);
+    stream(&mut machine, &w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] }), &mut out);
     discard(&mut out);
     for event in [Event::Stored, send(FIRST), Event::Stored] {
         machine.step(Time::ZERO, Wall::EPOCH, event, &mut out);

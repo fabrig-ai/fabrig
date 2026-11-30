@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::agent::{Close, Cue, Person, Script, Seen, Trigger};
+use smith_events_fixtures::golden;
 
 use crate::fixture::events;
 
@@ -197,7 +198,7 @@ fn later_line_waits_for_named_cue_before_terminal_eof() {
 
 fn failed_capture() -> (Capture, Vec<u8>) {
     let mut records = events::balanced();
-    let failed = events::record(include_str!("../../../crates/smith-events/golden/v4/answer_class_budget.jsonl"));
+    let failed = events::record(golden::v4("answer_class_budget"));
     let smith_events::Event::RunCompleted(failed) = failed.event else { panic!("run terminal") };
     let mut edited = 0;
     let mut modes = 0;

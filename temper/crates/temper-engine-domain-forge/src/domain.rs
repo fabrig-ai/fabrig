@@ -336,6 +336,7 @@ pub struct Domain {
     pub(crate) repositories: Map<skein_forge::api::Repository, Box<Repository>>,
     pub(crate) names: Map<u64, Box<[Name]>>,
     pub(crate) holds: Map<Name, Hold>,
+    pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
     copy_idle_at: Option<skein_lib::Wall>,
     copy_idle_candidates: Queue<u64>,
@@ -437,7 +438,7 @@ pub struct Domain {
     pub(crate) setting_stock: Option<Box<[crate::settings::Stock]>>,
     pub(crate) held_rules: crate::settings::HeldRules,
     pub(crate) held_charters: crate::ForgeCharters,
-    pub(crate) deployment_charters: crate::DeploymentCharters,
+    pub(crate) deployment_charters: Box<crate::DeploymentCharters>,
     pub(crate) landing_logs: Map<skein_forge::api::Repository, crate::LandingLog>,
     pub(crate) verifications: Map<(skein_forge::api::Repository, skein_forge::api::Commit), crate::Verification>,
     /// Restored timers stay passive until the scripted fresh-read stage (domain/root-restart.md, 1.1).
@@ -1205,6 +1206,7 @@ impl Domain {
                     .ok_or(skein_forge::api::Error::TooLarge(skein_forge::api::Excess::unnamed()))?,
             ),
             holds: Map::with_capacity(l.holds),
+            goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
             copy_idle_at: None,
             copy_idle_candidates: Queue::uncapped(),
@@ -1310,7 +1312,11 @@ impl Domain {
             setting_stock: None,
             held_rules: empty_rules(l),
             held_charters: crate::ForgeCharters { change: 0, review: 0 },
-            deployment_charters: crate::DeploymentCharters { offered: Box::new([]), limit: 0 },
+            deployment_charters: Box::new(crate::DeploymentCharters {
+                reviewer: None,
+                offered: Box::new([]),
+                limit: 0,
+            }),
             verifications: Map::with_capacity(l.changes),
             landing_logs: Map::with_capacity(l.repositories),
             restore_phase: RestorePhase::Cold,
@@ -1802,6 +1808,28 @@ impl Domain {
         self.holds.get(name)
     }
 
+    /// Held branches admitted by the branch maker, including restored ones (updates.md, 1).
+    #[must_use]
+    pub fn made_branches(&self) -> Box<[Name]> {
+        let mut names = List::with_capacity(self.holds.len());
+        for (name, hold) in &self.holds {
+            if (hold.caught_up.is_some() || goal_branch::is_goal(self, name)) && self.branch_head(name).is_some() {
+                names.push(name.clone()).expect("bounded by branch holds");
+            }
+        }
+        names.into_boxed()
+    }
+
+    /// A made branch's path, once its making no longer owns a read or write.
+    #[must_use]
+    pub fn made_branch(&self, name: &Name, limits: &Limits) -> Option<Box<[u8]>> {
+        let What::Branch(parts) = &name.what else { return None };
+        if self.branch_head(name).is_none() || goal_branch::waiting(self, name) {
+            return None;
+        }
+        crate::items::joined_branch(parts, limits.name_bytes)
+    }
+
     /// Whether `.goal/` belongs to this branch's goal or to the project.
     #[must_use]
     pub fn dot_goal(&self, branch: &Name) -> crate::DotGoal {
@@ -2182,6 +2210,14 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::StatusTask { project, party, task } => crate::status::task(d, env.wall, party, project, Some(task), out),
         Event::StatusRefused { project, party } => crate::status::task(d, env.wall, party, project, None, out),
         Event::StatusHeard { task, report } => crate::status::heard(d, env.wall, task, report, out),
+        Event::WayCaughtUp { name, task, commit } => {
+            if let Some(hold) = d.holds.get_mut(&name)
+                && hold.task == task
+            {
+                hold.caught_up = Some(commit);
+                save_hold(out, hold.clone());
+            }
+        }
         Event::Follow { row } => crate::follows::register(d, row, out),
         Event::TierTask { repository, tier, number, task } => {
             crate::tiers::task(d, repository, tier, number, Some(task), out);
@@ -2570,7 +2606,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 unnamed(d, env, task, false, out);
             }
         }
-        Event::Hold { entry, task, resource, from } => hold(d, env, entry, task, resource, from, out),
+        Event::Hold { entry, task, resource, from } => hold(d, env, (entry, task, resource, from), None, out),
+        Event::HoldGoal { entry, task, resource, base } => port::take(d, env, entry, task, resource, Some(base), out),
         Event::Claim { task, attempt, writes, designs, holders } => {
             if repository_reads::claim_fresh(d, &writes, &designs) {
                 claim(d, env, task, attempt, &writes, &designs, &holders, out);
@@ -3532,6 +3569,7 @@ fn saved_work(d: &mut Domain, env: &Env<Limits>, task: u64, branches: &[Name], o
         }
         let row = Hold {
             beside: None,
+            caught_up: None,
             dot_goal: crate::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             name: name.clone(),
@@ -3732,10 +3770,8 @@ fn names_covered(d: &Domain, task: u64, resources: &[Name], released: u64, relea
 fn hold(
     d: &mut Domain,
     env: &Env<Limits>,
-    entry: u64,
-    task: u64,
-    resource: Name,
-    from: Option<u64>,
+    (entry, task, resource, from): (u64, u64, Name, Option<u64>),
+    base: Option<crate::GoalBase>,
     out: &mut Queue<Request>,
 ) {
     let holdable = match d.resource_facts(&resource) {
@@ -3785,6 +3821,9 @@ fn hold(
     };
     let row = match d.holds.get_mut(&resource) {
         Some(row) => {
+            if row.task != task {
+                row.caught_up = None;
+            }
             row.task = task;
             row.writer = writer;
             row.drift = drift;
@@ -3797,12 +3836,23 @@ fn hold(
             design_writers,
             beside: None,
             drift,
+            caught_up: None,
             dot_goal: crate::DotGoal::Unrecorded,
         },
     };
     d.holds.insert(resource.clone(), row.clone()).expect("preflighted hold capacity");
+    if let Some(base) = base {
+        d.bind_goal_base(resource.clone(), base);
+    }
     save_hold(out, row);
     goal_branch::start(d, env, resource, Some(entry), out);
+}
+
+impl Domain {
+    pub(crate) fn remove_hold(&mut self, name: &Name) -> Option<Hold> {
+        self.goal_bases.remove(name);
+        self.holds.remove(name)
+    }
 }
 
 #[expect(clippy::too_many_arguments, reason = "a claim carries slot writes and design writes beside their holders")]
@@ -5963,9 +6013,16 @@ fn step_read(
                 return;
             }
             if close_needs_tips {
+                let Some(landing) = d.close_base(repository, &base, &env.limits) else {
+                    wait_for_forge(d, env, &pending, None, out);
+                    return;
+                };
+                if goal_branch::base_wait(d, repository, &landing) {
+                    wait_for_forge(d, env, &pending, None, out);
+                    return;
+                }
                 pending.stage = StepStage::CloseLanding;
-                let landing = &d.repositories.get(&repository).expect("adopted repository").landing;
-                skein_forge::api::Read::Branch { branch: landing.clone() }
+                skein_forge::api::Read::Branch { branch: landing }
             } else if pending.branch.is_none() && !had_head && catch_up.is_none() {
                 finish_step(d, env, pending, out);
                 return;
@@ -5982,6 +6039,14 @@ fn step_read(
             }
         }
         StepStage::CloseLanding => {
+            let Some(landing) = d.close_base(repository, &base, &env.limits) else {
+                wait_for_forge(d, env, &pending, None, out);
+                return;
+            };
+            if goal_branch::base_wait(d, repository, &landing) {
+                wait_for_forge(d, env, &pending, None, out);
+                return;
+            }
             let Ok(skein_forge::api::Answer::Commit(commit)) = result else { unreachable!("checked close tip read") };
             pending.close_landing = Some(commit);
             finish_step(d, env, pending, out);
@@ -9351,7 +9416,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
         }
         if let Some((name, writer, designing)) = selected {
             if d.forge_ended(name.forge) {
-                d.holds.remove(&name);
+                d.remove_hold(&name);
                 release_reads::advanced(d, task, env.wall);
                 crate::tiers::released(d, &name, out);
                 reds::released(d, task, &name, out);
@@ -9363,7 +9428,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
                 return;
             }
             if unpublished_branch(d, &name) && writer.is_none() {
-                d.holds.remove(&name);
+                d.remove_hold(&name);
                 release_reads::advanced(d, task, env.wall);
                 crate::tiers::released(d, &name, out);
                 reds::released(d, task, &name, out);
@@ -9387,7 +9452,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
             }
             if goal_branch::is_goal(d, &name) {
                 if !goal_branch::landed(d, &name) {
-                    d.holds.remove(&name);
+                    d.remove_hold(&name);
                     release_reads::advanced(d, task, env.wall);
                     crate::tiers::released(d, &name, out);
                     reds::released(d, task, &name, out);
@@ -9422,7 +9487,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
                     | skein_forge_client::What::Issue(_) => {}
                 }
             }
-            d.holds.remove(&name);
+            d.remove_hold(&name);
             release_reads::advanced(d, task, env.wall);
             crate::tiers::released(d, &name, out);
             reds::released(d, task, &name, out);
@@ -9837,7 +9902,7 @@ fn finish_release_outcome(
     if removed {
         // Removal leaves the remote forge untouched (temper/docs/design/domain/forge/adoption-connection.md, 1).
         if let Some(name) = resource {
-            d.holds.remove(&name);
+            d.remove_hold(&name);
             crate::tiers::released(d, &name, out);
             reds::released(d, task, &name, out);
             emit(out, Request::Erase { key: Key::Hold(name) });
@@ -9853,7 +9918,7 @@ fn finish_release_outcome(
         match outcome {
             skein_forge_client::Outcome::Made { .. } => match resource {
                 Some(name) => {
-                    d.holds.remove(&name);
+                    d.remove_hold(&name);
                     crate::tiers::released(d, &name, out);
                     reds::released(d, task, &name, out);
                     emit(out, Request::Erase { key: Key::Hold(name) });

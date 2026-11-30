@@ -315,7 +315,7 @@ fn anonymous_body(route: &str) -> Box<[u8]> {
             writer.finish()
         }
         b"watch" => {
-            let record = wire::Open { stream: [7; 16], watch: 1, subject: owned() };
+            let record = wire::Open { stream: [7; 16], watch: 1, subject: owned(), holds: None };
             let mut writer = skein_lib::Writer::new(
                 usize::try_from(record.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
                     .expect("record size"),

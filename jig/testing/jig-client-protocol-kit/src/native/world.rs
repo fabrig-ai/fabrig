@@ -1,5 +1,5 @@
 //! One actual reference service and native client, joined by simulated sockets.
-use super::{NativeClient, Script};
+use super::{NativeClient, Script, config};
 use crate::fixtures::{self, PROJECT};
 use jig_client_kit::App;
 use jig_domain_core::engine::application;
@@ -7,8 +7,6 @@ use skein_io::kernel::{Complete, Submit};
 use skein_lib::{Duration, Queue, Secret, Time, Wall};
 use skein_shell::{Delegate, Host};
 use skein_world::{Memory, Referee};
-#[path = "config.rs"]
-mod config;
 /// What the person received through bytes, after both hosts drained.
 #[derive(Debug)]
 pub struct Outcome {

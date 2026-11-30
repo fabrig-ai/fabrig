@@ -23,7 +23,7 @@ Draft, 2026-11-29, from a session with the user that day, going through `.config
 
 ### 3.1 A check of the repository's content joins the repository step
 
-A test whose input is a whole tree, or the whole repository, can't be selected by package: nothing depends on a checker. jig-boundary's crate-graph, kit, vocabulary, client-name and attribute rules over all of `jig/`; fabrig-boundary's rules over the repository; the decoder sweep inventory in hearth-render-world, which walks every hearth world's fuzzy sweeps and every `hearth-protocol-*` crate; the journeys tool's check of the committed journeys under `temper/docs/design/client/{web,tui}/journeys` and of QA's setups under `temper/docs/development/qa/setups`, with the setups design document's recipe block. Each keeps its rules in its package, tested on fixtures there, and checking the real repository runs in the repository step (section 4).
+A test whose input is a whole tree, or the whole repository, can't be selected by package: nothing depends on a checker. jig-boundary's crate-graph, kit, vocabulary, client-name and attribute rules over all of `jig/`; fabrig-boundary's rules over the repository; the decoder sweep inventory in hearth-render-world, which walks every hearth world's fuzzy sweeps and every `hearth-protocol-*` crate; the journeys tool's check of the committed journeys under `temper/docs/design/client/{web,tui}/journeys` and of QA's setups under `temper/crates/temper-qa-tool/setups`, with the setups design document's recipe block. Each keeps its rules in its package, tested on fixtures there, and checking the real repository runs in the repository step (section 4).
 
 ### 3.2 A file a crate compiles in or tests lives in the crate
 
@@ -35,7 +35,7 @@ A test whose input is a whole tree, or the whole repository, can't be selected b
 
 ### 3.3 A file another crate needs is exported by its owner
 
-temper-client-shell-web exports its `temper.css`, which temper-client-view-words embeds today; temper-engine-service-stock its review text and temper-client-shell-terminal its golden, which temper-box-kit embeds; temper-client-journeys-tool keeps its `look_git_lists.tsv` and the test that reads it. temper-playground-serve-tool tests its handling of a headers file on a fixture of its own, and temper-playground-page checks its own `headers` against the serve tool's format, depending on it for that test.
+temper-client-shell-web exports its `temper.css`, which temper-client-view-words embeds today; temper-engine-service-stock its review text and temper-client-shell-terminal its golden, which temper-box-kit embeds; temper-client-journeys-tool keeps its `look_git_lists.tsv` and the test that reads it. temper-playground-serve-tool tests its handling of a headers file on a fixture of its own, and the playground page's `headers`, the output of temper-engine-service-component's policy, lie beside that policy in the component (3.5), which checks them against the policy and the serve tool's format, depending on the serve tool for that test; the playground's bundle script takes them from there.
 
 ### 3.4 Shared test code is a crate
 

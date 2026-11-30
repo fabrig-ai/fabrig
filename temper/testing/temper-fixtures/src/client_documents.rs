@@ -26,6 +26,8 @@ pub fn entry(
         c::ObjectKey::Note { .. } => unreachable!("notes do not enter the inbox"),
     };
     c::InboxEntry {
+        parts: skein_lib::List::with_capacity(0),
+        card: None,
         projects: List::with_capacity(0),
         task: c::TaskLink::Stored { number, status: None },
         object,

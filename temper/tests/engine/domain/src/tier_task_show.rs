@@ -193,7 +193,7 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
         root::Request::Unlinked {
             request:
                 client::UnlinkedRequest::Down {
-                    down: client::Down::Open { watch, subject: client::Watchable::Family { record, .. } },
+                    down: client::Down::Open { watch, subject: client::Watchable::Family { record, .. }, .. },
                 },
         } => panel(world, watch, &record),
         root::Request::Unlinked {
@@ -292,6 +292,7 @@ fn panel(world: &mut World, watch: skein_lib::Token, record: &client::Family) ->
                 up: client::Up::FamilyDelivered {
                     watch,
                     record: client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest: [0; 32],
                 },
             };
         }

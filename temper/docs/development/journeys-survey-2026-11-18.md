@@ -61,7 +61,7 @@ About half of the journeys' own lines are tests. Their design is five documents,
 - **The TUI's `walk`** (`temper/docs/design/client/tui/journeys.md`, 8.1): `key enter`, `see "..."`, `mark`, `approve`.
 - **QA's recipes** (`temper/docs/design/client/recipe.md`; `temper/docs/design/client/drive.md`, 3): `web press link "..."`, `tui key enter`, `ctl project make Hello`, which wrap both of the others' records behind a client's name.
 
-`welcome`, `project-landing` and `chat-draft` exist as a recipe under `temper/docs/development/qa/setups/` and as a journey.
+`welcome`, `project-landing` and `chat-draft` exist as a recipe under `temper/crates/temper-qa-tool/setups/` and as a journey.
 
 ## 2. How close the in-process worlds are
 

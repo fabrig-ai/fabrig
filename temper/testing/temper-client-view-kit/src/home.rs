@@ -83,6 +83,7 @@ pub fn home_documents_with_status(
                             version: wire::CLIENT_VERSION,
                             bytes: wire::aways(&w::Aways { rows: List::from_boxed(Box::new([spell])) }),
                         },
+                        digest: [0; 32],
                     },
                 },
             },
@@ -171,7 +172,7 @@ pub fn home_documents_with_status(
         if let d::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) },
+                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. },
                 },
         } = request
         {
@@ -330,7 +331,7 @@ pub fn settle_home(
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if status.and_then(|s| s.away.as_ref()).is_none()
                     && needs.is_some_and(|n| n.decided)
                     && Some(&subject) == d::forge::decided::watch(f::PROJECT, &home_limits().forge).as_ref() =>
@@ -351,12 +352,13 @@ pub fn settle_home(
                                         cut: false,
                                     }),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                 )
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if status.and_then(|s| s.away.as_ref()).is_some()
                     && (Some(&subject) == d::forge::away::watch(&home_limits().forge).as_ref()
                         || Some(&subject) == d::forge::decided::watch(f::PROJECT, &home_limits().forge).as_ref()) =>
@@ -386,13 +388,14 @@ pub fn settle_home(
                                     version: wire::CLIENT_VERSION,
                                     bytes,
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                 )
             }
 
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::status::watch(f::PROJECT, &home_limits().forge).as_ref()
                     && status.is_some() =>
             {
@@ -408,6 +411,7 @@ pub fn settle_home(
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::project_status(&status.document),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
@@ -435,9 +439,11 @@ pub fn settle_home(
                     },
                 )
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }) }
-                if query.tracked == Some(true) =>
-            {
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } if query.tracked == Some(true) => {
                 if let Some(goals) = status.and_then(|fixture| fixture.goal_rows.as_ref()) {
                     let mut more = drive(
                         root,
@@ -482,7 +488,7 @@ pub fn settle_home(
                 )
             }
 
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. }
                 if needs.is_some() =>
             {
                 let value = temper_fixtures::client_documents::inbox(
@@ -611,7 +617,7 @@ pub fn settle_home(
                     |chats| chats.ended.clone(),
                 ))),
             ),
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }) }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }), .. }
                 if chats.is_some() =>
             {
                 drive(

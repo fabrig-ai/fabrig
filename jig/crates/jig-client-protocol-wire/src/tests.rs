@@ -1,5 +1,6 @@
 //! Client wire refusals and round trips (protocol/client/wire.md, section 1).
 mod approval;
+mod drift;
 mod fixtures;
 mod link_sign_in;
 mod task_refusal;

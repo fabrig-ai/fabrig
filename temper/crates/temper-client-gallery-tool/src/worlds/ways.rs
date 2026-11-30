@@ -160,6 +160,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
                 version: wire::CLIENT_VERSION,
                 bytes: wire::ways_panel(&panel),
             },
+            digest: [0; 32],
         },
     ] {
         step(root, Event::Client { event: jig_client::Event::Up { up } }, out);
@@ -809,6 +810,7 @@ pub(super) fn follows(root: &mut Domain, watch: Token, out: &mut Queue<Request>)
                 version: wire::CLIENT_VERSION,
                 bytes: wire::follows_panel(&panel),
             },
+            digest: [0; 32],
         },
     ] {
         step(root, Event::Client { event: jig_client::Event::Up { up } }, out);

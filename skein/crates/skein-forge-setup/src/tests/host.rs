@@ -1435,8 +1435,7 @@ fn a_github_forge_with_documents_that_cannot_hold_the_pin_is_unusable() {
 }
 
 fn tls_settings() -> Settings {
-    let root = std::fs::read("../../tests/tls/fixtures/root.der").expect("TLS world's root");
-    let trust = skein_tls::Config::from_der(&[root.into_boxed_slice()], &[]).expect("valid root").0;
+    let trust = skein_tls::Config::from_der(&[skein_tls_fixtures::ROOT.into()], &[]).expect("valid root").0;
     let mut settings = settings(&[1]);
     settings.forges.get_mut(0).expect("forge").transport =
         Transport::Tls { server_name: skein_tls::Name::new("skein.test").expect("TLS name"), trust };

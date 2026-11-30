@@ -329,7 +329,7 @@ pub fn widget_commits_the_b0_tree_before_waiting_on_checks(root: &Path) {
     let chain = Chain::read(&root.join(SETUPS), "widget").expect("widget chain");
     let recipe = chain.recipes.last().expect("widget");
     let fixture: Value = serde_json::from_slice(
-        &std::fs::read(root.join("temper/tests/real-loop/tests/fixtures/b0/forge.json")).expect("B0 forge fixture"),
+        &std::fs::read(root.join("temper/testing/temper-recordings/b0/forge.json")).expect("B0 forge fixture"),
     )
     .expect("B0 forge JSON");
     let tree = fixture["repositories"]
@@ -381,7 +381,7 @@ pub fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks(root: &Pa
     assert_eq!(repository.as_ref(), b"playground/widget");
     assert_eq!(message.as_ref(), b"CI: each pull request adds changes/<its number>.md");
     let fixture: Value = serde_json::from_slice(
-        &std::fs::read(root.join("temper/tests/real-loop/tests/fixtures/b1/forge.json")).expect("B1 forge fixture"),
+        &std::fs::read(root.join("temper/testing/temper-recordings/b1/forge.json")).expect("B1 forge fixture"),
     )
     .expect("B1 forge JSON");
     let tree = fixture["repositories"]

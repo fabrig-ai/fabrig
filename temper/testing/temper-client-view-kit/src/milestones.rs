@@ -39,7 +39,7 @@ pub fn watch(out: &Queue<d::Request>, label: Option<u32>, parent: Option<u64>, w
         if let d::Request::Unlinked {
             request:
                 UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window: size }) },
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window: size }), .. },
                 },
         } = request
             && query.label == label

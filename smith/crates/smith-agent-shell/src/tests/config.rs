@@ -49,12 +49,14 @@ fn program_document() -> serde_json::Value {
 
 #[test]
 fn named_endpoint_resolves_and_its_tls_trust_builds_before_start() {
+    let scratch = skein_scratch::Scratch::new("smith-agent-trust");
+    let trust = scratch.path().join("root.der");
+    std::fs::write(&trust, skein_tls_kit::pki::ROOT).expect("DER fixture");
     let mut document = shaped_document();
     let endpoint = &mut document["endpoints"][0];
     endpoint["transport"] = "tls".into();
     endpoint["server_name"] = "example.test".into();
-    endpoint["trust_der"] =
-        skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der").display().to_string().into();
+    endpoint["trust_der"] = serde_json::json!(trust);
     let configuration = from_value(document).expect("resolved endpoint");
     service::Service::new(configuration.service, 1).expect("LLM and channel endpoints");
 }

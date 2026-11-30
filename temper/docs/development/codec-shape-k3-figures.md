@@ -158,7 +158,7 @@ after `60e03e20b2` (the decoded-list allocation change), including change
 L is that tree's committed lean
 `jig/crates/jig-protocol-store-tasks/src/generated/tasks.rs`. S is
 `skein_codegen::generate_as(&schema, Form::Sealed).records` from the same
-`jig/crates/jig-protocol-store/schema/tasks-v13.schema` and generator.
+`jig/crates/jig-protocol-store-tasks/schema/tasks-v13.schema` and generator.
 
 The coordinator's answer to question 213192 replaces separate S/L builds
 with two modules in **one throwaway test process**, giving same-builder

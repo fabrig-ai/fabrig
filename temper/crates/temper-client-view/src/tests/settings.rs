@@ -297,6 +297,7 @@ fn start_goes_to_ask_and_go_on_to_the_open_chat() {
                         jig_client::Down::Open {
                             watch,
                             subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                            ..
                         },
                 },
         } = request
@@ -530,7 +531,7 @@ const SWITCHES: [(&str, &str, &str); 3] = [
         "A chat keeps a document beside it, in docs/design/draft/, that a goal can start from.",
         "On",
     ),
-    ("Goals", "Bigger work from a draft: a plan, tasks, landing.", "Shown"),
+    ("Goals", "Bigger work, from a request or a draft: a plan, tasks, landing.", "Shown"),
     ("Changes", "The landing queue, as Work's filter.", "Shown"),
 ];
 const QUESTIONS: &str = "Questions a goal can answer from its plan";
@@ -1131,6 +1132,7 @@ fn away_deliver(root: &mut d::Domain, watch: Token, row: Option<w::AwayRow>) {
                         version: temper_client_protocol_wire::CLIENT_VERSION,
                         bytes: temper_client_protocol_wire::aways(&w::Aways { rows }),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -1728,7 +1730,9 @@ fn dismissal_refusals_stay_in_the_repository_row() {
         };
         drive(
             &mut root,
-            d::Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } } },
+            d::Event::Client {
+                event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+            },
         );
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             let rows = styled(view.tree(), look::SETTINGS_LINES);
@@ -1998,7 +2002,9 @@ fn full_forge_tables_draw_above_rows_in_both_views_and_age_with_the_client_clock
     };
     drive(
         &mut root,
-        d::Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } } },
+        d::Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+        },
     );
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         crate::build(&mut view, &root, skein_lib::Wall::from_nanos(200_000_000_000), &mut Queue::uncapped());

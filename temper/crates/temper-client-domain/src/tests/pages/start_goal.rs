@@ -18,8 +18,13 @@ const GOAL: u64 = 42;
 // The wall clock differs from monotone time zero when the create answer arrives.
 const FACT_AT: u64 = 1234;
 const PATH: &[u8] = b"docs/design/draft/away-mode.md";
+const REQUEST: &[u8] = b"The welcome page stalls on a slow forge.";
+const REQUEST_NAME: &[u8] = b"Fix the stall";
+const TYPED_PATH: &[u8] = b"docs/away.md";
 // The whole specification fits, including its two copies of the path.
 const TEXT: u32 = 256;
+// A request can use a full second page of short text.
+const LONG_TEXT: u32 = 2 * TEXT;
 const EXTRA_BUDGET: u64 = 1;
 
 pub(super) fn me() -> c::Me {
@@ -54,7 +59,7 @@ impl Harness {
     pub(super) fn new(me: c::Me) -> Self {
         let mut limits = fixtures::limits();
         limits.client.domain.text = TEXT;
-        limits.client.domain.long_text = TEXT;
+        limits.client.domain.long_text = LONG_TEXT;
         limits.client.domain.turn_text = TEXT;
         let mut root = crate::unlinked(&limits, fixtures::SEED);
         let watch = fixtures::start(&mut root, List::with_capacity(0));
@@ -84,6 +89,14 @@ impl Harness {
     }
     pub(super) fn open(&mut self) {
         self.act(Act::OpenStart { draft: Some(PATH.into()), chat: Some(CHAT) });
+    }
+    fn typed(me: c::Me, name: &[u8], draft: &[u8], request: &[u8]) -> Self {
+        let mut h = Self::new(me);
+        h.act(Act::OpenStart { draft: None, chat: None });
+        h.act(Act::StartDraft { words: draft.into() });
+        h.act(Act::StartName { words: name.into() });
+        h.act(Act::StartRequest { words: request.into() });
+        h
     }
     pub(super) fn sent(&mut self) -> (Key, c::Ask) {
         while let Some(request) = self.out.pop() {
@@ -223,26 +236,149 @@ fn a_refused_answer_stays_open() {
     }
 }
 #[test]
-fn start_needs_name_and_draft() {
+fn an_opening_draft_must_come_from_a_chat() {
     let mut h = Harness::new(me());
     for (draft, chat) in [(None, Some(CHAT)), (Some(Box::from(b" ".as_slice())), Some(CHAT)), (Some(PATH.into()), None)]
     {
         h.act(Act::OpenStart { draft, chat });
         assert!(h.pages.start().is_none(), "only a chat's draft opens the sheet");
     }
-    for path in [b"".as_slice(), b" \t"] {
-        let mut blank = Harness::new(me());
-        blank.act(Act::OpenStart { draft: None, chat: None });
-        blank.act(Act::StartDraft { words: path.into() });
-        blank.act(Act::StartName { words: b"Named".as_slice().into() });
-        blank.act(Act::StartGoal);
-        assert!(blank.pages.start().unwrap().pending.is_none());
-        assert!(blank.out.is_empty());
+}
+
+#[test]
+fn start_needs_name_and_either_request_or_draft() {
+    for (name, draft, request) in [
+        (REQUEST_NAME, b"".as_slice(), b"".as_slice()),
+        (REQUEST_NAME, b" \t", b" \n\t"),
+        (b"", b"", REQUEST),
+        (b" \t", PATH, REQUEST),
+    ] {
+        let mut h = Harness::typed(me(), name, draft, request);
+        h.act(Act::StartGoal);
+        assert!(h.out.is_empty());
+        assert!(h.pages.start().unwrap().pending.is_none());
     }
-    h.open();
-    h.act(Act::StartName { words: b" \t".as_slice().into() });
+}
+
+#[test]
+fn typed_starts_write_words_and_only_owned_provenance() {
+    for (name, draft, request, always, expected, provenance) in [
+        (
+            REQUEST_NAME,
+            b"".as_slice(),
+            b" \nThe welcome page stalls on a slow forge.\n ".as_slice(),
+            false,
+            b"Fix the stall\n\nThe welcome page stalls on a slow forge.".as_slice(),
+            None,
+        ),
+        (
+            b"Away",
+            TYPED_PATH,
+            b"Only its first section.",
+            false,
+            b"Away\nDraft: docs/away.md\n\nBuild docs/away.md.\n\nOnly its first section.",
+            Some(TYPED_PATH),
+        ),
+        (b"Away", TYPED_PATH, b" \n ", false, b"Away\nDraft: docs/away.md\n\nBuild docs/away.md.", Some(TYPED_PATH)),
+        (
+            b"Away",
+            b"",
+            b"It says Draft: docs/away.md",
+            true,
+            b"Away\n\nIt says Draft: docs/away.md\nAsks: always",
+            None,
+        ),
+    ] {
+        let mut h = Harness::typed(me(), name, draft, request);
+        h.act(Act::StartAsks { always });
+        h.act(Act::StartGoal);
+        let (_, ask) = h.sent();
+        let c::Ask::Create { tasks, .. } = ask else { panic!("create") };
+        let words = tasks.get(0).unwrap().spec.words.bytes();
+        assert_eq!(words, expected);
+        assert_eq!(temper_client_protocol_wire::goal_draft(words), provenance);
+        assert_eq!(temper_client_protocol_wire::goal_chat(words), None);
+        let owned = if let Some(path) = provenance { Some(Box::from(path)) } else { None };
+        assert_eq!(pages::goal::draft_of(words), (owned, None));
+    }
+}
+
+#[test]
+fn a_pending_start_keeps_the_request_it_sent() {
+    let mut h = Harness::typed(me(), REQUEST_NAME, b"", REQUEST);
     h.act(Act::StartGoal);
-    assert!(h.pages.start().unwrap().pending.is_none());
+    let (key, _) = h.sent();
+    h.act(Act::StartRequest { words: b"Changed while sending".as_slice().into() });
+    let start = h.pages.start().unwrap();
+    assert_eq!(start.pending, Some(key));
+    assert_eq!(start.request.as_ref(), REQUEST);
+    assert!(h.out.is_empty());
+}
+
+#[test]
+fn proposals_give_the_request_or_draft_as_reason() {
+    for (draft, expected) in
+        [(b"".as_slice(), b"Started from its request".as_slice()), (TYPED_PATH, b"Started from its draft")]
+    {
+        let me = beyond(me(), c::Beyond::Proposed { to: c::Recipient::Party(fixtures::PARTY) });
+        let mut h = Harness::typed(me, REQUEST_NAME, draft, REQUEST);
+        h.act(Act::StartGoal);
+        let (_, ask) = h.sent();
+        let c::Ask::Propose { reason, .. } = ask else { panic!("proposal") };
+        assert_eq!(reason.bytes(), expected);
+    }
+}
+
+#[test]
+fn typed_provenance_is_refused_before_funding_or_way() {
+    for (name, draft, request) in [
+        (REQUEST_NAME, b"".as_slice(), b"Draft: later.md".as_slice()),
+        (REQUEST_NAME, PATH, b"Some work\nChat: T4"),
+        (REQUEST_NAME, b"", b"  \n Draft: later.md"),
+        (b"A name\nsecond line", PATH, REQUEST),
+        (REQUEST_NAME, b"docs/away.md\rsecond line", REQUEST),
+        (b"Draft: later.md", b"", REQUEST),
+    ] {
+        let mut me = me();
+        let project = me.projects.get_mut(0).unwrap();
+        project.creating.as_mut().unwrap().within.budget = 0;
+        project.templates.clear();
+        let mut h = Harness::typed(me, name, draft, request);
+        h.act(Act::StartGoal);
+        let start = h.pages.start().expect("the refused sheet remains open");
+        let Some(Failure::TypedProvenance) = start.error else {
+            panic!(
+                "typed provenance should win: name {name:?}, draft {draft:?}, request {request:?}: {:?}",
+                start.error
+            );
+        };
+        assert!(start.pending.is_none());
+        assert!(h.out.is_empty());
+    }
+}
+
+fn request_with_spec_size(size: u32) -> Harness {
+    let overhead = REQUEST_NAME.len().checked_add(b"\n\n".len()).unwrap();
+    let mut request = skein_lib::bytes::zeroed(usize::try_from(size).unwrap().checked_sub(overhead).unwrap());
+    request.fill(b'x');
+    Harness::typed(me(), REQUEST_NAME, b"", &request)
+}
+
+#[test]
+fn request_words_at_long_text_are_sent() {
+    let mut h = request_with_spec_size(LONG_TEXT);
+    h.act(Act::StartGoal);
+    let (_, ask) = h.sent();
+    let c::Ask::Create { tasks, .. } = ask else { panic!("create") };
+    assert_eq!(tasks.get(0).unwrap().spec.words.bytes().len(), usize::try_from(LONG_TEXT).unwrap());
+}
+
+#[test]
+fn request_words_past_long_text_are_not_sent() {
+    let mut h = request_with_spec_size(LONG_TEXT + 1);
+    h.act(Act::StartGoal);
+    let start = h.pages.start().expect("the refused sheet remains open");
+    let Some(Failure::TooLong) = start.error else { panic!("text limit refusal: {:?}", start.error) };
     assert!(h.out.is_empty());
 }
 #[test]
@@ -264,14 +400,17 @@ fn a_double_press_joins_the_pending_request() {
 fn the_words_read_back_through_draft_of() {
     for path in [PATH, b" docs/design/draft/away-mode.md "] {
         for chat in [None, Some(CHAT)] {
-            let words = start_goal::words(b"Away mode", path, chat, false);
             let expected: &[u8] = if chat.is_some() {
-                b"Away mode\n\nBuild docs/design/draft/away-mode.md.\nDraft: docs/design/draft/away-mode.md\nChat: T4"
+                b"Away mode\nDraft: docs/design/draft/away-mode.md\nChat: T4\n\nBuild docs/design/draft/away-mode.md."
             } else {
-                b"Away mode\n\nBuild docs/design/draft/away-mode.md.\nDraft: docs/design/draft/away-mode.md"
+                b"Away mode\nDraft: docs/design/draft/away-mode.md\n\nBuild docs/design/draft/away-mode.md."
             };
-            assert_eq!(words.as_ref(), expected);
-            assert_eq!(pages::goal::draft_of(&words), (Some(PATH.into()), chat));
+            for always in [false, true] {
+                let words = start_goal::words(b"Away mode", path, chat, always);
+                let without_asks = if always { words.strip_suffix(b"\nAsks: always").unwrap() } else { &words };
+                assert_eq!(without_asks, expected);
+                assert_eq!(pages::goal::draft_of(&words), (Some(PATH.into()), chat));
+            }
         }
     }
 }
@@ -540,7 +679,7 @@ fn another_way_holds_the_landed_path_and_create_marks_it_started_after_the_sheet
     let c::Ask::Create { tasks, .. } = ask else { panic!("create from path") };
     assert_eq!(
         tasks.get(0).unwrap().spec.words.bytes(),
-        b"away-mode\n\nBuild docs/design/draft/away-mode.md.\nDraft: docs/design/draft/away-mode.md"
+        b"away-mode\nDraft: docs/design/draft/away-mode.md\n\nBuild docs/design/draft/away-mode.md."
     );
     h.answer(key, done(c::DocumentOutcome::Created { first: GOAL, last: GOAL, given: None }));
     let Some(Request::Client(jig_client::Event::Send {
@@ -583,6 +722,7 @@ fn recommended_landed_start_sends_once_only_when_the_sheet_is_enabled() {
         }
         let mut h = Harness::new(me);
         open_landed(&mut h, true);
+        assert!(h.pages.start().unwrap().request.is_empty());
         assert_eq!(h.pages.start().unwrap().way, Some(WAY));
         assert_eq!(h.pages.start().unwrap().pending.is_some(), funded);
         if funded {

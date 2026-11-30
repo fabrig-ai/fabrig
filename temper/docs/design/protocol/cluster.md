@@ -224,7 +224,7 @@ w1, w2       temper-box serve DIRS     after the engine: each a worker alone
 
 ## 5. Its description
 
-- **One fixture, `bin/temper-box/tests/fixtures/cluster/`,** whose
+- **One fixture, `testing/temper-box-kit/fixtures/cluster/`,** whose
   description, `experiment.json`, has the format `lab-experiment/1` and
   the cost label `temper-m1-calibration`. Each process keeps its `argv`, whole `env`, `ready`
   lines (3), `after`, `memory_bytes` (1) and `files`: its
@@ -275,7 +275,7 @@ Each where `../testing/README.md` puts it (2.4 to 2.6):
 | step tests | each shape read and checked, a document of none refused, naming its path; each line of 3 as printed |
 | the engine's domain | two workers at positions 0 and 1, one slot each: two tasks, one placed on each; one lost, its run placed on the other past the grace, the lost attempt's reply never committed and its replacement's committed once; a fenced attempt's late traffic changing no turn, its worker then taking new work; a task waiting for a slot taken at a late worker's hello; a worker back at its position after its run ended taking new work there |
 | the real loop | an engine alone and two workers alone, three services on one ring with their own directories, the workers dialling the engine's listener on loopback: a task on each runs to its end; case 4.6's restarted workstation (`../testing/reference-case.md`) |
-| the process tier | `bin/temper-box/tests/fixtures/cluster/` on real processes, as below |
+| the process tier | `testing/temper-box-kit/fixtures/cluster/` on real processes, as below |
 
 The process tier's stories, one slot on each worker: the cluster's
 fixtures give each worker one. Two tasks on two workers need no more;

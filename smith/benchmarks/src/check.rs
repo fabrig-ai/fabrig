@@ -43,31 +43,28 @@ pub struct ManifestCounts {
 }
 
 /// Validate a benchmark tree's tasks, suites, model tiers and configuration pins.
-pub fn check_benchmark_tree(root: &Path, design: &Path) -> Result<ManifestCounts, Refusal> {
+pub fn check_benchmark_tree(repository: &Path) -> Result<ManifestCounts, Refusal> {
+    let root = repository.join("benchmarks");
     let guard =
-        crate::guard::Guard::from_environment().map_err(|reason| Refusal::new(root, "bundle", reason.detail))?;
+        crate::guard::Guard::from_environment().map_err(|reason| Refusal::new(&root, "bundle", reason.detail))?;
     let bundles =
-        crate::arm::state_root(&guard).map_err(|reason| Refusal::new(root, "bundle", reason.detail))?.join("bundles");
-    check_benchmark_tree_with_bundles(root, design, &bundles)
+        crate::arm::state_root(&guard).map_err(|reason| Refusal::new(&root, "bundle", reason.detail))?.join("bundles");
+    check_benchmark_tree_with_bundles(repository, &bundles)
 }
 
 /// Validate the tree with an explicit bundle directory for offline recorded inputs.
-pub fn check_benchmark_tree_with_bundles(
-    root: &Path,
-    design: &Path,
-    bundles: &Path,
-) -> Result<ManifestCounts, Refusal> {
-    check_benchmark_tree_with(&Native, root, design, bundles)
+pub fn check_benchmark_tree_with_bundles(repository: &Path, bundles: &Path) -> Result<ManifestCounts, Refusal> {
+    check_benchmark_tree_with(&Native, repository, bundles)
 }
 
 /// Validate the benchmark inventory and its bundles on the supplied filesystem.
 pub fn check_benchmark_tree_with(
     files: &dyn Files,
-    root: &Path,
-    design: &Path,
+    repository: &Path,
     bundles: &Path,
 ) -> Result<ManifestCounts, Refusal> {
-    let tasks = crate::catalogue_with(files, &root.join("tasks"), design)?;
+    let root = repository.join("benchmarks");
+    let tasks = crate::catalogue_with(files, &root.join("tasks"), &repository.join("docs/design"))?;
     crate::bundle::check_repository_bundles(files, &tasks, bundles)?;
     let agents = root.join("agents");
     let models = crate::read_model_tiers_with(files, &agents.join("models.toml"))?;
@@ -117,7 +114,7 @@ pub fn check_benchmark_tree_with(
                 if name == "summaries" {
                     let summary = crate::read_summary_with(files, &path)?;
                     if summary.suite == "parity-change" {
-                        crate::parity::change::verify(&summary)
+                        crate::parity::change::verify_with(files, repository, &summary)
                             .map_err(|reason| Refusal::new(&path, "change", reason.detail))?;
                     }
                     if let Some(parity) = &summary.parity {

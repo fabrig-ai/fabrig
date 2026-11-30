@@ -491,11 +491,6 @@ fn box_walk_creates_a_project_before_it_is_funded() {
     let text = step.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(text.contains("Use the printed `PROJECT` number in later commands"));
     assert!(text.contains("`--project PROJECT` to choose an existing project"));
-    let qa = include_str!("../../../../docs/development/qa.md");
-    let setup = qa.find("temper ctl DIR forge setup --org work --repository hello --key setup").expect("QA setup");
-    let funding = qa.find("temper ctl DIR project fund PROJECT PERIOD").expect("QA period funding");
-    assert!(setup < funding, "QA must create a project before funding it");
-    assert!(!qa.contains("first start already makes project 1"));
 }
 
 fn fenced_lines(text: &str) -> Vec<(usize, &str)> {

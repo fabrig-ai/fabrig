@@ -3,7 +3,8 @@
 //! (temper/docs/design/domain/forge/README.md, 2, and temper/docs/design/domain/forge/branches.md, 1, and temper/docs/design/domain/forge/effects.md, 2).
 //! Copies share this taking machinery, with the base and pair ownership kept in
 //! `copy_branch` (temper/docs/design/domain/copies/README.md, 2).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! The root binds a recipe's parent branch; otherwise the adoption supplies the base
+//! (temper/docs/design/domain/forge/branches.md, 1).
 use super::copy_branch;
 use super::read_line::{self, Waiter};
 use super::{
@@ -34,7 +35,7 @@ pub(crate) struct Making {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum MakingRead {
     Branch,
-    Landing,
+    Base,
     DotGoal(Commit),
 }
 
@@ -47,6 +48,46 @@ pub(crate) struct RoomWait {
 }
 
 impl Domain {
+    /// Managed goal holds whose bases the root can rebind on restore.
+    #[must_use]
+    pub fn goal_branch_holds(&self) -> Box<[(Name, u64)]> {
+        let mut holds = List::with_capacity(self.holds.len());
+        for (name, hold) in &self.holds {
+            if is_goal(self, name) {
+                holds.push((name.clone(), hold.task)).expect("bounded by holds");
+            }
+        }
+        holds.into_boxed()
+    }
+
+    #[must_use]
+    pub fn is_goal_branch(&self, name: &Name) -> bool {
+        is_goal(self, name)
+    }
+
+    /// Rebuildable from the task's work and the parent's hold; not a store row.
+    pub fn bind_goal_base(&mut self, name: Name, base: crate::GoalBase) {
+        assert!(self.holds.contains_key(&name) && is_goal(self, &name), "a recipe base belongs to a goal hold");
+        self.goal_bases.insert(name, base).expect("one base per held branch");
+    }
+
+    /// Read the base of a close change's destination, which is the goal's branch.
+    #[must_use]
+    pub fn close_base(
+        &self,
+        repository: skein_forge::api::Repository,
+        branch: &[u8],
+        limits: &Limits,
+    ) -> Option<Box<[u8]>> {
+        let goal = if self.goal_bases.is_empty() {
+            None
+        } else {
+            let what = crate::routing::branch_what(branch, limits.name_bytes)?;
+            self.goal_bases.get(&Name { forge: repository.forge, repository: repository.repository, what })
+        };
+        base_branch(self, repository, goal)
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_making_read_waiters(&self) -> Box<[u64]> {
@@ -259,6 +300,10 @@ pub(super) fn answered(
         return;
     }
     let task = pending.task;
+    if pending.read != MakingRead::Branch && parent_waiting(d, pending) {
+        park_for_parent(d, env, owner, out);
+        return;
+    }
     let read_state = match result {
         Err(Error::Busy) => Some(LostReadState::WaitingForRoom),
         Err(Error::NotConnected) => Some(LostReadState::WaitingForConnection),
@@ -276,7 +321,7 @@ pub(super) fn answered(
         return;
     }
     match pending.read {
-        MakingRead::Landing => {
+        MakingRead::Base => {
             if let Ok(Answer::Commit(commit)) = result {
                 let repository =
                     skein_forge::api::Repository { forge: pending.name.forge, repository: pending.name.repository };
@@ -385,6 +430,9 @@ fn read_result(
                 emit(out, Request::Save { read_afresh: None, release: None, record: Stored::BranchHead(head) });
             }
             super::writes::accept_head(d, &pending.name, commit, out);
+            if !copy {
+                emit(out, Request::CatchUpMade { name: pending.name.clone() });
+            }
             wake(d, &pending.name, out);
             if copy {
                 copy_branch::advance(d, env, pending.task, out);
@@ -421,21 +469,44 @@ fn missing(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Making, out
     }
     let task = pending.task;
     let inserted = d.makings.insert(owner, pending);
-    assert!(inserted.is_ok(), "making {owner:?} of task {task} keeps its row for the default-branch read");
-    start_read(d, env, owner, MakingRead::Landing, out);
+    assert!(inserted.is_ok(), "making {owner:?} of task {task} keeps its row for the base read");
+    read_base(d, env, owner, task, out);
+}
+
+/// A child doesn't hold a reservation or a numbered entry while its parent makes its branch.
+pub(crate) fn parent_waiting(d: &Domain, pending: &Making) -> bool {
+    match d.goal_bases.get(&pending.name) {
+        Some(crate::GoalBase::Parent(parent)) => waiting(d, parent),
+        Some(crate::GoalBase::Refused(_)) | None => false,
+    }
+}
+
+fn park_for_parent(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Queue<Request>) {
+    let pending = expire_making(d, owner);
+    wait_for_room(d, env, owner, pending, out);
+}
+
+fn read_base(d: &mut Domain, env: &Env<Limits>, owner: Token, task: u64, out: &mut Queue<Request>) {
+    let Some(pending) = d.makings.get(&owner) else {
+        unreachable!("making {owner:?} for task {task} keeps its row while starting its read");
+    };
+    if copy_branch::is_copy(d, &pending.name)
+        && let Some(row) = d.copy(task)
+    {
+        make(d, env, owner, task, row.base, DotGoal::Unrecorded, out);
+        return;
+    }
+    if let Some(crate::GoalBase::Refused(reason)) = d.goal_bases.get(&pending.name) {
+        failed(task, pending.name.clone(), reason, out);
+        let pending = take_making(d, owner, task);
+        wake(d, &pending.name, out);
+        released(d, task, out);
+        return;
+    }
+    start_read(d, env, owner, MakingRead::Base, out);
 }
 
 fn start_read(d: &mut Domain, env: &Env<Limits>, owner: Token, read: MakingRead, out: &mut Queue<Request>) {
-    if read == MakingRead::Landing {
-        let pending = d.makings.get(&owner).expect("making starting its landing read");
-        let task = pending.task;
-        if copy_branch::is_copy(d, &pending.name)
-            && let Some(row) = d.copy(task)
-        {
-            make(d, env, owner, task, row.base, DotGoal::Unrecorded, out);
-            return;
-        }
-    }
     let pending = d.makings.get_mut(&owner).expect("making starting its next read");
     pending.read = read;
     pending.since = env.wall;
@@ -521,8 +592,12 @@ fn make(
         return;
     }
     let pending = take_making(d, owner, task);
+    let goal = is_goal(d, &pending.name);
     let hold = d.holds.get_mut(&pending.name).expect("making's hold");
     hold.writer = Some(Writer::Entry(number));
+    if goal {
+        hold.caught_up = Some(commit);
+    }
     hold.dot_goal = dot_goal;
     save_hold(out, hold.clone());
     plan.admit(d, &entry, out);
@@ -632,7 +707,7 @@ pub(super) fn continue_making(d: &mut Domain, env: &Env<Limits>, task: u64, entr
         unreachable!("goal branch making {owner:?} for task {task} keeps its room while starting its read");
     };
     pending.entry = Some(entry);
-    start_read(d, env, owner, MakingRead::Landing, out);
+    read_base(d, env, owner, task, out);
 }
 
 pub(super) fn retry_task(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
@@ -725,8 +800,8 @@ fn fail_read_wait(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Que
     d.read_line.wake();
     super::outage::forget_read(d, owner);
     let what = match pending.read {
-        MakingRead::DotGoal(_) => Box::from(b".goal at the landing tip".as_slice()),
-        MakingRead::Branch | MakingRead::Landing => match branch_read(d, &env.limits, &pending) {
+        MakingRead::DotGoal(_) => Box::from(b".goal at the base tip".as_slice()),
+        MakingRead::Branch | MakingRead::Base => match branch_read(d, &env.limits, &pending) {
             Some((_, branch)) => skein_lib::bytes::concat(&[b"branch ", &branch]),
             None => Box::from(b"the branch tip".as_slice()),
         },
@@ -766,10 +841,12 @@ pub(super) fn outcome(d: &mut Domain, number: u64, outcome: Outcome, out: &mut Q
         Outcome::Withdrawn => Some(Box::from(b"branch making withdrawn before completion".as_slice())),
         Outcome::Uncertain | Outcome::Queued => unreachable!("unsettled returned above"),
     };
-    if let Some(reason) = reason
-        && !(copy_branch::is_copy(d, &name) && d.releases.contains_key(&task))
-    {
-        failed(task, name.clone(), &reason, out);
+    if let Some(reason) = reason {
+        if !(copy_branch::is_copy(d, &name) && d.releases.contains_key(&task)) {
+            failed(task, name.clone(), &reason, out);
+        }
+    } else if is_goal(d, &name) {
+        emit(out, Request::CatchUpMade { name: name.clone() });
     }
     wake(d, &name, out);
 }
@@ -841,6 +918,18 @@ pub(crate) fn held(d: &Domain, pending: &Making) -> bool {
     }
 }
 
+fn base_branch(
+    d: &Domain,
+    repository: skein_forge::api::Repository,
+    goal: Option<&crate::GoalBase>,
+) -> Option<Box<[u8]>> {
+    match goal {
+        Some(crate::GoalBase::Parent(parent)) => crate::items::branch_bytes(parent),
+        Some(crate::GoalBase::Refused(_)) => None,
+        None => Some(d.repositories.get(&repository)?.landing.clone()),
+    }
+}
+
 pub(super) fn branch_read(
     d: &Domain,
     limits: &Limits,
@@ -848,7 +937,9 @@ pub(super) fn branch_read(
 ) -> Option<(skein_forge::api::Repository, Box<[u8]>)> {
     let resource = to_client(&pending.name, limits)?;
     let branch = match pending.read {
-        MakingRead::Landing | MakingRead::DotGoal(_) => d.repositories.get(&resource.repository)?.landing.clone(),
+        MakingRead::Base | MakingRead::DotGoal(_) => {
+            base_branch(d, resource.repository, d.goal_bases.get(&pending.name))?
+        }
         MakingRead::Branch => match resource.what {
             skein_forge_client::What::Branch(branch) => branch,
             skein_forge_client::What::Repository
@@ -861,8 +952,12 @@ pub(super) fn branch_read(
 
 pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Queue<Request>) {
     let Some(pending) = d.makings.get(&owner) else { return };
+    if pending.read != MakingRead::Branch && parent_waiting(d, pending) {
+        park_for_parent(d, env, owner, out);
+        return;
+    }
     let (repository, read) = match pending.read {
-        MakingRead::Branch | MakingRead::Landing => {
+        MakingRead::Branch | MakingRead::Base => {
             let Some((repository, branch)) = branch_read(d, &env.limits, pending) else { return };
             (repository, Read::Branch { branch })
         }

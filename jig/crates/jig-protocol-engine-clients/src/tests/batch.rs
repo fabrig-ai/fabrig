@@ -8,7 +8,7 @@ fn read() -> w::Owned {
     w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: f::encoded_read(&w::Read::Me) }
 }
 fn opening(stream: [u8; 16], watch: u64) -> w::Member {
-    w::Member::Open(w::Open { stream, watch, subject: f::owned_subject(&w::Subject::Me) })
+    w::Member::Open(w::Open { stream, watch, subject: f::owned_subject(&w::Subject::Me), holds: None })
 }
 fn closing(stream: [u8; 16], watch: u64) -> w::Member {
     w::Member::Close(w::WatchClose { stream, watch })
@@ -210,7 +210,7 @@ fn a_batch_answers_family_continuations_at_another_layout_with_unknown_records()
     let family = f::family_owned(Box::new([77]), Some(f::foreign_window_cursor()));
     let owner = send(
         &mut world,
-        &[w::Member::Read(family.clone()), w::Member::Open(w::Open { stream, watch: 1, subject: family })],
+        &[w::Member::Read(family.clone()), w::Member::Open(w::Open { stream, watch: 1, subject: family, holds: None })],
     );
     assert!(world.out.is_empty(), "no application work");
     assert_eq!(read_answer(part(&mut world, owner, 0)), f::read_none(w::ReadNone::Unknown));

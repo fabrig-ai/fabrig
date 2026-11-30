@@ -116,7 +116,7 @@ impl Engine {
             }
             w::Member::Open(open) => {
                 let document = answer(&open.subject, true);
-                let delivery = w::StreamEvent::Delivery(w::Delivery { watch: open.watch, document });
+                let delivery = w::StreamEvent::Delivery(w::Delivery { watch: open.watch, document, digest: [0; 32] });
                 events.push(streamed(&delivery));
                 w::OpenAnswer::Admitted.encode(&w::CEILINGS).expect("fixture encoding")
             }

@@ -48,7 +48,7 @@ pub(super) fn world(name: &str) -> Domain {
             Down::Read { read, what: Readable::Jig(c::Read::Project { project: PROJECT }) } => {
                 answer(&mut root, read, c::ReadValue::Project(Box::new(project(reader, alone))), &mut out);
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 let mut inbox = documents::inbox(
                     entries(alone),
                     if alone { 0 } else { QUESTIONS },
@@ -59,12 +59,12 @@ pub(super) fn world(name: &str) -> Domain {
                 inbox.party = reader;
                 deliver(&mut root, watch, c::Delivery::Inbox(Box::new(inbox)), &mut out);
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }) }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                 if query.project == Some(PROJECT) && query.requester == Some(c::Requester::Person(SAM)) =>
             {
                 deliver(&mut root, watch, c::Delivery::Tasks(Box::new(sams_tasks())), &mut out);
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }) }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                 if query.label == Some(3) =>
             {
                 let rows = if role {
@@ -79,7 +79,7 @@ pub(super) fn world(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 52 }) } if role => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 52 }), .. } if role => {
                 deliver(&mut root, watch, c::Delivery::Task(Box::new(prover(reader))), &mut out);
             }
             Down::Read {
@@ -116,7 +116,7 @@ pub(super) fn world(name: &str) -> Domain {
                     );
                 }
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } }
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. }
                 if wire::decode_watching(&record.bytes, &w::CEILINGS)
                     .is_some_and(|watching| watching.watch == w::Watch::Approvals) =>
             {
@@ -131,13 +131,14 @@ pub(super) fn world(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::approvals(&approvals(alone)),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                     &mut out,
                 );
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } }
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. }
                 if wire::decode_watching(&record.bytes, &w::CEILINGS)
                     .is_some_and(|watching| matches!(&watching.watch, w::Watch::Changes(_))) =>
             {
@@ -152,13 +153,14 @@ pub(super) fn world(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::changes_panel(&changes(reader, alone)),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                     &mut out,
                 );
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } }
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. }
                 if role
                     && wire::decode_watching(&record.bytes, &w::CEILINGS).is_some_and(
                         |watching| matches!(&watching.watch, w::Watch::Findings(subject) if !matches!(&subject.filter, w::FindingsFilter::Triage(filter) if filter.mine)),
@@ -175,13 +177,14 @@ pub(super) fn world(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::findings(&areas(reader)),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                     &mut out,
                 );
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } }
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. }
                 if role
                     && wire::decode_watching(&record.bytes, &w::CEILINGS)
                         .is_some_and(|watching| matches!(&watching.watch, w::Watch::Follows(_))) =>
@@ -197,6 +200,7 @@ pub(super) fn world(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::follows_panel(&follows::panel(reader)),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },

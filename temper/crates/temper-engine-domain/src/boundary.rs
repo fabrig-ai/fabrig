@@ -34,6 +34,7 @@ pub(crate) enum Work {
     },
     PartsFailed {
         waiter: Token,
+        why: jig_domain_core::PartFailure,
     },
     WorkerAsk {
         asking: crate::wire::Asking,

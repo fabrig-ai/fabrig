@@ -4,6 +4,7 @@ use crate::common;
 use smith_bench::agent::smith::events::Observer;
 use smith_bench::{EventCheck, Measure};
 use smith_events::{Event, JobEnded, Record, Verdict};
+use smith_events_fixtures::golden;
 const JOB_NUMBER: u64 = 1;
 const OTHER_JOB_NUMBER: u64 = 2;
 const OTHER_CONVERSATION: u64 = 2;
@@ -150,10 +151,8 @@ fn observed_capture(
 }
 
 fn shell_records() -> (Record, Record) {
-    let mut shell =
-        common::events::record(include_str!("../../../crates/smith-events/golden/v4/tool_started_everything.jsonl"));
-    let mut running =
-        common::events::record(include_str!("../../../crates/smith-events/golden/v4/tool_completed_everything.jsonl"));
+    let mut shell = common::events::record(golden::v4("tool_started_everything"));
+    let mut running = common::events::record(golden::v4("tool_completed_everything"));
     {
         let value = crate::common::edit::tool_started(&mut shell);
         value.run = 0;
@@ -308,12 +307,8 @@ fn tool_output_seed_exercises_capture_and_read_windows() {
     use smith_bench::testing::task::validate_suite_with;
     use std::path::Path;
 
-    let tree = catalogue_tree(&[
-        "benchmarks/tasks/probes/tool-output",
-        "benchmarks/suites/probes.toml",
-        "benchmarks/agents",
-        "docs/design",
-    ]);
+    let tree =
+        catalogue_tree(&["benchmarks/tasks/probes/tool-output", "benchmarks/suites/probes.toml", "benchmarks/agents"]);
     let root = Path::new(BENCHMARK_TREE);
     let suite_file = root.join("suites/probes.toml");
     let mut suite = smith_bench::read_suite_with(&tree, &suite_file).expect("four authored variants");

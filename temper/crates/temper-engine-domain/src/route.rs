@@ -448,6 +448,9 @@ pub(crate) fn route_engine_requests(
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
+                if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
+                    drop(domain.catch_up_making.remove(&row.number));
+                }
                 forge_route::revision_saved(domain, env, decision, &record);
                 trials::saved(domain, env, &record);
                 ways::saved(domain, &record);
@@ -460,6 +463,7 @@ pub(crate) fn route_engine_requests(
                     && let Some(at) = child.ended_at
                 {
                     domain.forge.closer_delegate_ended(requester, child.number, at);
+                    forge_route::way_catch_up::ended(domain, env, requester, child);
                 }
                 forge_route::job_history::saved(domain, &record, job_answer);
                 if let core::Record::Core(core::CoreRecord::Call(row)) = &record {
@@ -578,7 +582,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             break;
         };
         match work {
-            Work::PartsFailed { waiter } => parts::failed(domain, env, decision, waiter, core::PartFailure::Busy),
+            Work::PartsFailed { waiter, why } => parts::failed(domain, env, decision, waiter, why),
             Work::PartsLoaded { waiter, result } => parts::joined(domain, env, decision, waiter, result),
             Work::EngineResume(resume) => {
                 let routed = forge_route::step_engine(domain, env, In::Resume(resume));

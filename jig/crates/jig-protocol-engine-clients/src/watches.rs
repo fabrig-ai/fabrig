@@ -1,6 +1,7 @@
 //! Watch exchanges and released stream outputs (protocol/client/wire.md, 2, and protocol/client/README.md, 5).
 use super::{Box, Component, Env, Limits, Queue, Request, Token, Waiting, core, routes, w};
 use crate::{
+    digest::{self, Compare},
     routes::Route,
     stream::{self, Stream, Taken, Watch},
     translate::watches as translate,
@@ -185,7 +186,7 @@ impl Component {
             subject.write(&env.limits.wire, &mut record).expect("measured subject");
             let subject =
                 w::Owned { owner: w::Owner::Jig, version: version.expect("served opening"), record: record.finish() };
-            let open = w::Open { stream: name, watch: 0, subject };
+            let open = w::Open { stream: name, watch: 0, subject, holds: None };
             self.open_watch(env, None, sign_in, open, out);
         }
     }
@@ -234,13 +235,19 @@ impl Component {
             w::Owner::Jig => None,
             w::Owner::Family(value) => Some(value.number),
         };
-        if !self.serves(family, subject.version) {
+        let Some(layout) = crate::served::layout(&self.settings, family, subject.version) else {
             let answer = w::OpenAnswer::NotServed(crate::served::not_served(&self.settings, subject.owner));
             if let Some(exchange) = exchange {
                 self.respond(exchange, routes::encoded_open(&answer));
             }
             return;
-        }
+        };
+        let digest = if exchange.is_some() {
+            let subject_bytes = subject.encode(&env.limits.wire).expect("decoded subject fits its wire limits");
+            digest::State::new(layout, &subject_bytes, open.holds)
+        } else {
+            digest::State::new(layout, &[], None)
+        };
         let watcher = self.name();
         let version = subject.version;
         let Some(opening) =
@@ -263,6 +270,7 @@ impl Component {
                     version,
                     rows: opening.rows,
                     parts: opening.parts,
+                    digest,
                     opening: exchange,
                     closing: None,
                     unwatch: false,
@@ -395,7 +403,8 @@ impl Component {
                     w::StreamEvent::Hello(_)
                     | w::StreamEvent::Opened(_)
                     | w::StreamEvent::Text(_)
-                    | w::StreamEvent::Ended(_),
+                    | w::StreamEvent::Ended(_)
+                    | w::StreamEvent::Unchanged(_),
                 )
                 | Err(_)) => value,
             }
@@ -438,17 +447,9 @@ impl Component {
         if watch.family.is_some() || watch.delivery_pending {
             return;
         }
-        watch.delivery_pending = true;
-        let value = translate::document_packet(
-            document,
-            watch.rows,
-            watch.name,
-            watch.version,
-            &self.settings.models,
-            &watch.parts,
-            &env.limits.wire,
-        );
-        self.queue_packet(env, watcher, value, Taken::Delivery(watcher), out);
+        let limits = &env.limits.wire;
+        let value = translate::prepared(document, watch, &self.settings.models, limits);
+        self.queue_delivery(env, owner, watcher, value, out);
     }
     pub(super) fn application_delivery(
         &mut self,
@@ -471,9 +472,48 @@ impl Component {
         if watch.family != Some(family) || watch.delivery_pending {
             return;
         }
+        let document =
+            w::Owned { owner: w::Owner::Family(w::Family { number: family }), version: watch.version, record };
+        let value = watch.digest.whole(document);
+        self.queue_delivery(env, owner, watcher, Ok(value), out);
+    }
+    pub(crate) fn queue_delivery(
+        &mut self,
+        env: &Env<Limits>,
+        owner: Token,
+        watcher: Token,
+        value: Result<digest::Prepared, w::Problem>,
+        out: &mut Queue<Request>,
+    ) {
+        let stream = self.streams.get_mut(&owner).expect("watch stream");
+        let closing = stream.closing();
+        let watch = stream.watches.get_mut(&watcher).expect("watch binding");
         watch.delivery_pending = true;
-        let value = translate::application_packet(family, watch.version, record, watch.name);
-        self.queue_packet(env, watcher, Ok(value), Taken::Delivery(watcher), out);
+        if closing {
+            return;
+        }
+        let value = match value {
+            Ok(digest::Prepared { document, made }) => {
+                let event = match watch.digest.compare(&made) {
+                    Compare::Equal => {
+                        watch.digest.taken(made);
+                        watch.delivery_pending = false;
+                        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
+                            watcher,
+                        })));
+                        return;
+                    }
+                    Compare::Unchanged => w::StreamEvent::Unchanged(w::Unchanged { watch: watch.name }),
+                    Compare::Whole => {
+                        w::StreamEvent::Delivery(w::Delivery { watch: watch.name, document, digest: made.bytes() })
+                    }
+                };
+                watch.digest.stage(made);
+                Ok(event)
+            }
+            Err(problem) => Err(problem),
+        };
+        self.queue_packet(env, watcher, value, Taken::Delivery(watcher), out);
     }
     pub(super) fn run_text(
         &mut self,
@@ -596,6 +636,7 @@ impl Component {
                 } else if watch.delivery_pending {
                     watch.delivery_pending = false;
                     watch.delivery = None;
+                    watch.digest.discard();
                     out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
                         watcher,
                     })));

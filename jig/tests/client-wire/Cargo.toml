@@ -9,19 +9,12 @@ publish.workspace = true
 
 [dev-dependencies]
 skein-codec-memory.workspace = true
-jig-protocol-engine-clients.workspace = true
-jig-client-view-codec.workspace = true
-jig-ops-client-protocol-wire.workspace = true
-jig-test-store.workspace = true
-jig-protocol-worker-wire.workspace = true
-jig-protocol-accounts.workspace = true
-jig-protocol-store.workspace = true
 skein-heap.workspace = true
 skein-codec.workspace = true
 jig-test-profile.workspace = true
 skein-world.workspace = true
-skein-scratch.workspace = true
 jig-client-test-records = { path = "../../testing/jig-client-test-records" }
+jig-client-test-values.workspace = true
 jig-client-domain.workspace = true
 jig-client-test-domain.workspace = true
 jig-client-test-protocol-wire.workspace = true

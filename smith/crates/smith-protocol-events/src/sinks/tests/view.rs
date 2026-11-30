@@ -93,7 +93,7 @@ fn usage() -> smith_events::Usage {
 fn shown() -> Vec<Record> {
     let opened = crate::responses::tests::opened(2, 0);
     vec![
-        golden(include_bytes!("../../../../smith-events/golden/v4/run_started_none.jsonl"), &limits(0)),
+        golden(smith_events_fixtures::golden::v4("run_started_none").as_bytes(), &limits(0)),
         request(),
         Record { t_ms: 0, event: Event::ConversationOpened(opened) },
         Record {

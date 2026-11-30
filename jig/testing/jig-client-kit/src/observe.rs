@@ -283,21 +283,32 @@ pub fn up_received(up: &jig_client::Up) -> Vec<Receipt> {
         }
         Up::Unreadable | Up::Served { served: false, .. } => vec![Receipt::OutOfDate],
         Up::ReadDone { result: Readout::Jig(ReadResult::Value(value)), .. } => read(value),
-        Up::Watched { event: WatchEvent::Delivered(Delivery::Task(value)), .. } => {
-            read(&ReadValue::Task(value.clone()))
-        }
-        Up::Watched { watch, event: WatchEvent::Delivered(Delivery::Me(value)) } => {
+        Up::Watched {
+            event:
+                WatchEvent::Document { value: Delivery::Task(value), .. } | WatchEvent::Delivered(Delivery::Task(value)),
+            ..
+        } => read(&ReadValue::Task(value.clone())),
+        Up::Watched {
+            watch,
+            event: WatchEvent::Document { value: Delivery::Me(value), .. } | WatchEvent::Delivered(Delivery::Me(value)),
+        } => {
             let mut receipts = frame(value, Some(*watch));
             receipts.push(Receipt::Document { value: Box::new(ReadValue::Me(value.clone())) });
             receipts
         }
 
-        Up::Watched { event: WatchEvent::Delivered(Delivery::Project(value)), .. } => {
-            read(&ReadValue::Project(value.clone()))
-        }
-        Up::Watched { event: WatchEvent::Delivered(Delivery::Proposal(value)), .. } => {
-            read(&ReadValue::Proposal(value.clone()))
-        }
+        Up::Watched {
+            event:
+                WatchEvent::Document { value: Delivery::Project(value), .. }
+                | WatchEvent::Delivered(Delivery::Project(value)),
+            ..
+        } => read(&ReadValue::Project(value.clone())),
+        Up::Watched {
+            event:
+                WatchEvent::Document { value: Delivery::Proposal(value), .. }
+                | WatchEvent::Delivered(Delivery::Proposal(value)),
+            ..
+        } => read(&ReadValue::Proposal(value.clone())),
         Up::WatchEnded { watch, end } => {
             let mut receipts = vec![Receipt::WatchEnded { watch: *watch }];
             if *end == WatchEnd::SignedOut {

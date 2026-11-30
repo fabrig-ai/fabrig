@@ -57,7 +57,15 @@ pub(crate) fn stepped(
     let numbers = if decision.batch.is_empty() {
         None
     } else {
-        Some(make_admitted(domain, env, Party::Task(number), decision.batch, bindings, out))
+        Some(make_admitted(
+            domain,
+            env,
+            Party::Task(number),
+            crate::MakeOrigin::Ordinary(None),
+            decision.batch,
+            bindings,
+            out,
+        ))
     };
     for plan in checked.plans {
         crate::compound::apply(domain, env, Party::Task(number), plan, out);
@@ -89,7 +97,10 @@ fn fence(domain: &Domain, number: u64, step: u64, read: Option<u64>) -> Result<(
             return Err(problem(number, Refusal::Executor));
         }
     }
-    if task.phase != Phase::Active(Active::Due) || task.attempt.checked_add(1) != Some(step) {
+    if crate::gathering::executor(task.executor)
+        || task.phase != Phase::Active(Active::Due)
+        || task.attempt.checked_add(1) != Some(step)
+    {
         return Err(problem(number, Refusal::Attempt));
     }
     if read != domain.procedure_offered(number) {

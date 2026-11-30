@@ -1,4 +1,4 @@
-//! The process tier's reader of bin/temper-box/tests/fixtures/cluster (protocol/cluster.md, 5).
+//! The process tier's reader of testing/temper-box-kit/fixtures/cluster (protocol/cluster.md, 5).
 use super::{StdoutReader, WITHIN, patience::Patience};
 use serde_json::Value;
 use skein_io::kernel::{Complete, Exit, Signal, Submit};
@@ -28,7 +28,16 @@ pub fn fleet_grace_ms() -> u64 {
 }
 const CGROUPS: &str = "the cluster's tests need cgroups delegated by the user's service manager (temper docs/design/protocol/cluster.md, 5): run them where it delegates them";
 
-/// bin/temper-box/tests/fixtures/cluster/ read, rendered for one test's scratch, and its processes' state.
+/// The retained cluster's settings overrides before they are laid in scratch.
+pub const SETTINGS: &[u8] = include_bytes!("../fixtures/cluster/settings.json");
+
+/// The retained cluster's description and process templates.
+#[must_use]
+pub fn fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/cluster")
+}
+
+/// The description rendered for one test's scratch, and its processes' state.
 pub struct Cluster {
     experiment: PathBuf,
     specs: Vec<Value>,
@@ -227,7 +236,7 @@ impl Cluster {
     #[must_use]
     pub fn read(scratch: &Path) -> Self {
         probe(scratch);
-        Self::lay_description_from(scratch, &Self::fixture())
+        Self::lay_description_from(scratch, &fixture())
     }
     /// Read a story's own fixture-format description, with the same cgroup preflight.
     #[must_use]
@@ -238,8 +247,7 @@ impl Cluster {
     /// Reuse the GitHub story's templates with a relay in place of its forge process.
     #[must_use]
     pub(crate) fn github_relay(scratch: &Path, git: std::net::SocketAddr) -> Self {
-        let directory = skein_scratch::paths::tree().join("bin/temper-box/tests/fixtures/github");
-        let mut cluster = Self::read_from(scratch, &directory);
+        let mut cluster = Self::read_from(scratch, &super::github::fixture());
         cluster.specs.retain(|spec| spec["name"] != "forge");
         for spec in &mut cluster.specs {
             if let Some(after) = spec["after"].as_array_mut() {
@@ -248,9 +256,6 @@ impl Cluster {
         }
         cluster.bind("proc.forge.ready.address", &git.to_string());
         cluster
-    }
-    fn fixture() -> PathBuf {
-        skein_scratch::paths::tree().join("bin/temper-box/tests/fixtures/cluster")
     }
 
     /// Compose a cluster description from its template with unopened artifact paths.
@@ -583,7 +588,7 @@ impl Cluster {
     /// Render the engine alone for a client story, without starting its peers or rendering workers.
     #[must_use]
     pub fn engine_alone(scratch: &Path) -> PathBuf {
-        let mut cluster = Self::lay_description_from(scratch, &Self::fixture());
+        let mut cluster = Self::lay_description_from(scratch, &fixture());
         // These peers are unused by sign-in and me; the engine still reads its LLM trust file.
         cluster.bind("proc.forge.ready.address", "127.0.0.1:3");
         cluster.bind("proc.llm.ready.address", "127.0.0.1:1");
@@ -594,7 +599,7 @@ impl Cluster {
     /// Compose the cluster with explicit ready captures, without laying files or probing cgroups.
     #[must_use]
     pub fn documents(scratch: &Path, captures: &[(&str, &str, &str)]) -> Self {
-        let mut cluster = Self::description_from(scratch, &Self::fixture());
+        let mut cluster = Self::description_from(scratch, &fixture());
         cluster.ready_captures(captures);
         cluster
     }
@@ -602,7 +607,7 @@ impl Cluster {
     /// Lay the same cluster's engine and workers for a story that needs their files on disk.
     #[must_use]
     pub fn lay_documents(scratch: &Path, captures: &[(&str, &str, &str)]) -> Self {
-        let mut cluster = Self::lay_description_from(scratch, &Self::fixture());
+        let mut cluster = Self::lay_description_from(scratch, &fixture());
         cluster.ready_captures(captures);
         for process in ["engine", "w1", "w2"] {
             cluster.lay_files(process);

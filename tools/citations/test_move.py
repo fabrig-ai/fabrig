@@ -113,6 +113,18 @@ class Moves(unittest.TestCase):
                          "\n[Relative](../crates/temper-docs/help/a.md)\n")
         self.clean_check()
 
+    def test_a_setup_moves_into_its_package_and_keeps_its_link(self):
+        old = "temper/docs/development/qa/setups/a/README.md"
+        new = "temper/crates/temper-qa-tool/setups/a/README.md"
+        self.write(SPLIT_A, DOC)
+        self.write(old, "# Setup\n\n[Details](../../../../design/a.md)\n")
+        self.commit("setup instructions")
+
+        self.apply(f"{old} -> {new}\n")
+        self.assertFalse((self.root / old).exists())
+        self.assertEqual(self.read(new), "# Setup\n\n[Details](../../../../docs/design/a.md)\n")
+        self.clean_check()
+
     def test_document_moves_between_docs_and_temper_docs(self):
         old, new = "temper/docs", "temper/crates/temper-docs"
         self.write(f"{old}/x.md", "# X\n")

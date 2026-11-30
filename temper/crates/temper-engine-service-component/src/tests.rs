@@ -2,6 +2,7 @@
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 mod core_wait;
+mod drift;
 pub(crate) mod figures;
 pub(crate) mod fixtures;
 

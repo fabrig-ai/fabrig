@@ -212,9 +212,11 @@ fn home_team(
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }) }
-                if query.label == Some(3) =>
-            {
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } if query.label == Some(3) => {
                 let Some(team) = &team else { continue };
                 let Some(roles) = team.roles else { continue };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(team::roles(roles)))) }
@@ -229,11 +231,15 @@ fn home_team(
                     )))),
                 }
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if team.is_some()
                     && Some(&subject) == d::forge::findings::watch(PROJECT, &f::limits().forge).as_ref() =>
             {
-                Up::FamilyDelivered { watch, record: family(wire::findings(&team::findings(team.as_ref().unwrap()))) }
+                Up::FamilyDelivered {
+                    watch,
+                    record: family(wire::findings(&team::findings(team.as_ref().unwrap()))),
+                    digest: [0; 32],
+                }
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) }
                 if team.is_some() =>
@@ -245,7 +251,11 @@ fn home_team(
                     ))))),
                 }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }) } => {
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } => {
                 let mut rows = List::with_capacity(u32::try_from(chats.len().max(goals.len())).unwrap());
                 for row in if query.tracked == Some(true) { goals } else { chats } {
                     if query.project.is_none() || query.project == Some(row.project) {
@@ -261,7 +271,9 @@ fn home_team(
                     }))),
                 }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task }) } => {
+            jig_client::Down::Open {
+                watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task }), ..
+            } => {
                 let mut document = task_document();
                 document.chip.task = task;
                 document.project = PROJECT;
@@ -272,7 +284,7 @@ fn home_team(
                     c::WaitsOn::Party { whom: c::Whom::Person(PARTY), task, kind: c::WaitedFor::Question, entries: 1 };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(document))) }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 if brief.is_none() && !chat {
                     continue;
                 }
@@ -290,7 +302,7 @@ fn home_team(
                 }
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))) }
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::status::watch(PROJECT, &f::limits().forge).as_ref()
                     || (across
                         && Some(&subject) == d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).as_ref()) =>
@@ -321,7 +333,7 @@ fn home_team(
                 }
                 let record = family(wire::project_status(&parts));
                 assert!(d::forge::status::document(&record, f::limits().forge).is_some(), "status decodes");
-                Up::FamilyDelivered { watch, record }
+                Up::FamilyDelivered { watch, record, digest: [0; 32] }
             }
             jig_client::Down::Open { watch, .. } => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
             jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
@@ -467,6 +479,8 @@ fn entries() -> List<c::InboxEntry> {
     {
         entries
             .push(c::InboxEntry {
+                parts: List::with_capacity(0),
+                card: None,
                 reply: None,
                 task: c::TaskLink::Stored { number, status: None },
                 project: Some(PROJECT),

@@ -272,7 +272,7 @@ impl Composition {
                 });
                 link::Event::Read { read, what }
             }
-            jig_client::Down::Open { watch, subject } => {
+            jig_client::Down::Open { watch, subject, holds } => {
                 let watched = match &subject {
                     jig_client::Watchable::Jig(subject) => Watched::Jig(subject.clone()),
                     jig_client::Watchable::Family { scope, record, .. } => Watched::Application {
@@ -285,7 +285,7 @@ impl Composition {
                     },
                 };
                 self.pending_watch = Some((client, watch, watched));
-                link::Event::Open { watch, subject }
+                link::Event::Open { watch, subject, holds }
             }
             jig_client::Down::Continue { watch, subject } => {
                 self.pending_watch = Some((client, watch, Watched::Jig(subject.clone())));
@@ -719,7 +719,9 @@ impl Composition {
                 }
                 jig_client::Up::WatchEnded { watch, end }
             }
-            link::Request::FamilyDelivery { watch, record } => jig_client::Up::FamilyDelivered { watch, record },
+            link::Request::FamilyDelivery { watch, record, digest } => {
+                jig_client::Up::FamilyDelivered { watch, record, digest }
+            }
             link::Request::Hello { family: None, served } => jig_client::Up::Served { served },
             link::Request::Hello { family: Some(family), served } => jig_client::Up::FamilyServed { family, served },
             link::Request::Save { .. } | link::Request::Erase { .. } => {

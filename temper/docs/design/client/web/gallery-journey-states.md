@@ -43,7 +43,7 @@ The gallery's journey and interaction states are split from [the gallery](galler
 | `goal-closing` | `goal-running` with Close pressed: its confirmation |
 | `goal-toast` | `goal-running` paused, its toast showing |
 | `goal-sending` | `goal-running` with the person's words sent and one being sent, the composer holding its next words |
-| `start-goal` | Goals with "Start one from a draft" pressed: the sheet with no draft, its Draft field and two ways |
+| `start-goal` | Goals with "Start one" pressed: the sheet with no draft, its Request and Draft fields and two ways |
 | `start-goal-draft` | the sheet opened with ../../draft/first-run-projects.md, its name, its default way and "When it needs you", as the project says |
 | `start-goal-refused` | `start-goal-draft` after a refused start: "Always ask" chosen, `.sheet-error` in jig's words |
 | `task-solo-T3` | the solo world's goal T3, on `goal.html`'s page |

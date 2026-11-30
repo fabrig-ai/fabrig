@@ -4,6 +4,7 @@
 
 use crate::{Builder, NodeId, Patch, Role, Run, Tree, View, markdown};
 use skein_lib::Queue;
+use skein_ui_fixtures::{MARKDOWN_NUMBERED_LIST, MARKDOWN_TABLE};
 
 fn read(input: &[u8], nesting: u32) -> Tree {
     let bytes = u32::try_from(input.len()).unwrap();
@@ -149,7 +150,7 @@ fn agent_reports_and_malformed_inputs_fit_the_byte_bound() {
         include_bytes!("markdown/10.md"),
         include_bytes!("markdown/11.md"),
         include_bytes!("markdown/12.md"),
-        include_bytes!("markdown/13.md"),
+        MARKDOWN_TABLE,
         include_bytes!("markdown/14.md"),
         include_bytes!("markdown/15.md"),
         include_bytes!("markdown/16.md"),
@@ -190,7 +191,7 @@ fn shape(tree: &Tree) -> String {
 #[test]
 fn table_cells_keep_runs_and_their_own_counts() {
     assert_eq!(
-        shape(&read(include_bytes!("markdown/13.md"), 1)),
+        shape(&read(MARKDOWN_TABLE, 1)),
         r#"Page
   Paragraph
     Text Plain b"The checks are ready for review."
@@ -396,11 +397,11 @@ const KEPT: [&[u8]; 18] = [
     include_bytes!("markdown/10.md"),
     include_bytes!("markdown/11.md"),
     include_bytes!("markdown/12.md"),
-    include_bytes!("markdown/13.md"),
+    MARKDOWN_TABLE,
     include_bytes!("markdown/14.md"),
     include_bytes!("markdown/15.md"),
     include_bytes!("markdown/16.md"),
-    include_bytes!("markdown/17.md"),
+    MARKDOWN_NUMBERED_LIST,
     include_bytes!("markdown/18.md"),
 ];
 
@@ -730,7 +731,7 @@ fn reports_read_their_numbers_as_written() {
         (include_bytes!("markdown/01.md").as_slice(), vec![Some(3)]),
         (include_bytes!("markdown/03.md").as_slice(), vec![Some(1)]),
         (include_bytes!("markdown/05.md").as_slice(), vec![]),
-        (include_bytes!("markdown/17.md").as_slice(), vec![Some(1), None, Some(4), Some(7), Some(1)]),
+        (MARKDOWN_NUMBERED_LIST, vec![Some(1), None, Some(4), Some(7), Some(1)]),
     ] {
         assert_eq!(orders(&read(input, 3)), expected, "{}", input.escape_ascii());
     }

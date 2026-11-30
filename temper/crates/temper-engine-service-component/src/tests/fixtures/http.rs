@@ -198,9 +198,13 @@ impl Peer {
     pub fn read_hello(&mut self, engine: &mut Engine) -> bool {
         match self.first_stream_event(engine) {
             Some(wire::StreamEvent::Hello(_) | wire::StreamEvent::Opened(_)) => true,
-            Some(wire::StreamEvent::Delivery(_) | wire::StreamEvent::Text(_) | wire::StreamEvent::Ended(_)) | None => {
-                false
-            }
+            Some(
+                wire::StreamEvent::Delivery(_)
+                | wire::StreamEvent::Text(_)
+                | wire::StreamEvent::Ended(_)
+                | wire::StreamEvent::Unchanged(_),
+            )
+            | None => false,
         }
     }
     pub fn first_stream_event(&mut self, engine: &mut Engine) -> Option<wire::StreamEvent> {

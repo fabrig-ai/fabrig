@@ -5,6 +5,7 @@ mod facts;
 mod operations;
 mod shapes;
 mod thread;
+mod watch_trace;
 use crate::{engine::Engine, fixtures, net::Net};
 use jig_client::{self as client, Ask, Event, Handle, Key, Latest, Link, Outcome, Readable, Told, Watchable};
 use jig_client_kit::{ClientId, harness::Observed};
@@ -14,6 +15,13 @@ use skein_lib::Reader;
 use skein_lib::{Duration, List, Queue, Time, stream::Down};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
+pub use watch_trace::WatchTraffic;
+
+#[derive(Default, Eq, PartialEq, Debug)]
+pub struct WatchRecords {
+    pub whole: u32,
+    pub unchanged: u32,
+}
 const DEPLOYMENT_READY: Duration = Duration::from_secs(1);
 const DEPLOYMENT: u32 = 0;
 const SECOND_CLIENT: ClientId = ClientId(1);
@@ -107,6 +115,8 @@ pub struct Front {
     seed: u64,
     exchanges: u64,
     largest_saved_record: usize,
+    watch_records: Option<WatchRecords>,
+    watch_trace: Option<watch_trace::Trace>,
 }
 impl Front {
     fn new(seed: u64) -> Self {
@@ -133,13 +143,40 @@ impl Front {
             seed,
             exchanges: 0,
             largest_saved_record: 0,
+            watch_records: None,
+            watch_trace: None,
         }
     }
     fn event(&mut self, now: Time, event: Event) {
+        let observed = if (self.watch_records.is_some() || self.watch_trace.is_some())
+            && let Event::Streamed { message: client::Streamed::Record(bytes) } = &event
+        {
+            Some(watch_trace::decode(bytes))
+        } else {
+            None
+        };
+        if let Some(records) = &mut self.watch_records
+            && let Some(observed) = &observed
+        {
+            match observed {
+                w::StreamEvent::Unchanged(_) => records.unchanged += 1,
+                w::StreamEvent::Delivery(delivery) if delivery.watch != 0 => records.whole += 1,
+                w::StreamEvent::Hello(_)
+                | w::StreamEvent::Opened(_)
+                | w::StreamEvent::Delivery(_)
+                | w::StreamEvent::Text(_)
+                | w::StreamEvent::Ended(_) => {}
+            }
+        }
         if let Event::Carry { value: Some(value), .. } = &event {
             self.referee.carry(value.expose());
         }
         self.client.step(now, fixtures::wall(now), event, &mut self.out);
+        if let Some(trace) = &mut self.watch_trace
+            && let Some(event) = observed
+        {
+            trace.received(&self.client, event);
+        }
     }
     fn advance(&mut self, now: Time, id: ClientId, net: &mut Net, engine: &mut Engine) -> bool {
         let active = !self.up.is_empty() || !self.out.is_empty() || !self.below.is_empty();
@@ -202,6 +239,9 @@ impl Front {
             }
             client::Request::Exchange { exchange, credential, message } => {
                 self.exchanges += 1;
+                if let Some(trace) = &mut self.watch_trace {
+                    trace.exchange(&message);
+                }
                 if let client::Message::Request(bytes) = &message {
                     let keyed =
                         w::Keyed::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("client's keyed request");
@@ -257,6 +297,17 @@ impl Front {
     pub fn kept(&self, key: Key) -> bool {
         self.told.iter().any(|t| matches!(t, Told::Kept { key: held, .. } if *held == key))
     }
+    pub fn observe_watch_records(&mut self) {
+        self.watch_records = Some(WatchRecords::default());
+    }
+    #[must_use]
+    pub fn watch_records(&self) -> &WatchRecords {
+        self.watch_records.as_ref().expect("watch record observation enabled")
+    }
+    #[must_use]
+    pub fn changed(&self, handle: Handle) -> usize {
+        self.told.iter().filter(|told| **told == Told::Changed { handle }).count()
+    }
     #[must_use]
     pub fn told_links(&self) -> Vec<Link> {
         self.told.iter().filter_map(|t| if let Told::Link { link } = t { Some(*link) } else { None }).collect()
@@ -307,11 +358,16 @@ impl Story {
 
     /// The fake application provider authenticates another person on the same client.
     pub fn sign_in_as(&mut self, identity: jig_domain_people::Identity) {
+        let credential = self.mint_credential(identity);
+        self.event(Event::SignIn { with: client::With::Held(credential) });
+        assert!(self.run_until(|s| s.client.link().state == Link::Live, DEPLOYMENT_READY));
+    }
+
+    fn mint_credential(&mut self, identity: jig_domain_people::Identity) -> skein_lib::Secret {
         self.engine.mint(skein_lib::Token::new(1), identity);
         assert!(self.run_until(|s| !s.engine.minted.is_empty(), DEPLOYMENT_READY));
         let (_, credential) = self.engine.minted.pop().expect("application sign-in minted");
-        self.event(Event::SignIn { with: client::With::Held(credential) });
-        assert!(self.run_until(|s| s.client.link().state == Link::Live, DEPLOYMENT_READY));
+        credential
     }
 
     #[must_use]
@@ -411,6 +467,19 @@ impl Story {
     }
     pub fn cut_stream(&mut self) {
         self.net.cut_stream(CLIENT);
+    }
+    pub fn remark_first(&mut self) {
+        let mark = self.engine.driver.world.domain.remark_first();
+        self.engine.driver.world.send(mark);
+    }
+    #[must_use]
+    pub fn offered_documents(&self) -> u64 {
+        self.engine.offered.values().sum()
+    }
+    pub fn set_roles(&mut self, project: u32, holdings: Box<[jig_domain_people::Holding]>) {
+        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(
+            jig_domain_people::Event::Roles { project, holdings },
+        )));
     }
     pub fn refuse_next_save(&mut self) {
         self.front.refuse_save = true;
@@ -529,6 +598,16 @@ impl Story {
         }
         assert!(self.run_until(|s| s.second().client.link().state == Link::Live, Duration::from_secs(1)));
     }
+    /// Attach a second client as another party authenticated by the application provider.
+    pub fn add_second_client_as(&mut self, identity: jig_domain_people::Identity) {
+        assert!(self.second.is_none(), "one fresh client");
+        let credential = self.mint_credential(identity);
+        let mut second = Front::new(self.front.seed.checked_add(1).expect("second seed"));
+        second.event(self.now, Event::Start { kept: List::with_capacity(0) });
+        second.event(self.now, Event::SignIn { with: client::With::Held(credential) });
+        self.second = Some(second);
+        assert!(self.run_until(|s| s.second().client.link().state == Link::Live, DEPLOYMENT_READY));
+    }
     #[must_use]
     pub fn second(&self) -> &Front {
         self.second.as_ref().expect("second client attached")
@@ -601,6 +680,9 @@ impl Story {
         !self.engine.offered.is_empty() && self.engine.offered == self.engine.taken
     }
     pub fn run_until(&mut self, done: impl Fn(&Self) -> bool, within: Duration) -> bool {
+        self.run_until_step(|story| done(story), within)
+    }
+    fn run_until_step(&mut self, mut done: impl FnMut(&mut Self) -> bool, within: Duration) -> bool {
         let end = self.now.saturating_add(within);
         for _ in 0..100_000 {
             self.advance();
@@ -643,6 +725,11 @@ impl Story {
             let mut active = self.engine.poll();
             while let Some(request) = self.engine.out.pop() {
                 active = true;
+                if let Some(trace) = &mut self.front.watch_trace
+                    && let jig_protocol_engine_clients::Request::Transport(message) = &request
+                {
+                    trace.sent(message);
+                }
                 if let Some(request) = self.engine.request(request)
                     && let Some(event) = self.net.io(request)
                 {

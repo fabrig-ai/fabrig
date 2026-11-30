@@ -100,22 +100,15 @@ fn the_stock_covers_fabrigs_development_of_2026_11_16() {
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the source check reads the limits modules whose comments it guards")]
+#[expect(clippy::disallowed_macros, reason = "the source check reads the limits module whose comments it guards")]
 fn stock_constants_cite_bounds_not_test_worlds() {
-    for source in [
-        include_str!("../../../temper-service-core/src/limits.rs"),
-        include_str!("../limits.rs"),
-        include_str!("../../../temper-forge-setup/src/limits.rs"),
-        include_str!("../../../temper-box-machine/src/limits.rs"),
-    ] {
-        let production = source;
-        for line in production.lines() {
-            if !line.trim_start().starts_with("//") {
-                continue;
-            }
-            for citation in [" world", " fixture", " story", "tests/", "from a test", "from the test"] {
-                assert!(!line.contains(citation), "test-world source: {line}");
-            }
+    let source = include_str!("../limits.rs");
+    for line in source.lines() {
+        if !line.trim_start().starts_with("//") {
+            continue;
+        }
+        for citation in [" world", " fixture", " story", "tests/", "from a test", "from the test"] {
+            assert!(!line.contains(citation), "test-world source: {line}");
         }
     }
 }

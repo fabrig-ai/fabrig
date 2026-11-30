@@ -692,7 +692,7 @@ fn live_limits(value: &mut temper_playground::documents::Configuration) {
 pub fn live_store(account: bool) -> (PathBuf, bool) {
     let store = std::path::PathBuf::from(
         temper_test_env::value(&temper_test_env::LIVE_STORE)
-            .expect("run live through scripts/proof-live.sh forge-land"),
+            .expect("run live through bin/temper-box/proof-live.sh forge-land"),
     );
     let reserved = reserve_live_store(&store);
     let kept = reserved.and_then(|kept| files::account_store(kept, account)).unwrap_or_else(|message| {
@@ -708,7 +708,7 @@ pub fn live_store(account: bool) -> (PathBuf, bool) {
 pub fn landing_store(model: LiveModel<'_>) -> (PathBuf, bool) {
     let stores = PathBuf::from(
         temper_test_env::value(&temper_test_env::LIVE_STORE)
-            .expect("run live through scripts/proof-live.sh forge-land"),
+            .expect("run live through bin/temper-box/proof-live.sh forge-land"),
     );
     story_store(&stores, model).unwrap_or_else(|message| {
         super::live::notice(&message);
