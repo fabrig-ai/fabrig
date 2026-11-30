@@ -31,4 +31,3 @@ one account.
   application narrows the task's own, as temper's `goal` tool does
   (`temper/crates/temper-engine-domain/src/route/goal.rs`); `RepairSeed::goal`
   checks its money, room and depth, and `Make` its closer's kind and `llm`.
-- **Not yet:** 6.3, *A person task* and *A party's person task*: no `RepairSeed::person`, no check of a seeded person task's executor against the task's delegation, and no application-made person task of a party's [in flight: change 26461].
