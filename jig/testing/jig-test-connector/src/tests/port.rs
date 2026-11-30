@@ -39,6 +39,28 @@ fn settings_judgement_names_the_asked_owner() {
         Event::Ask(jig::Ask::Settings(settings::Ask::Judge {
             owner,
             revision: 7,
+            facts: {
+                use settings::rules as r;
+                Box::new(settings::Facts::rules_only(
+                    6,
+                    r::Rules {
+                        ceiling: r::Authority {
+                            tools: r::Tools(0),
+                            models: r::Models::NONE,
+                            grants: Box::default(),
+                            delegation: r::Delegation { kinds: Box::default(), tasks: 0, depth: 0 },
+                            budget: r::Budget { spend: 1, deadline: None },
+                            notes: r::Scopes(0),
+                            note_resources: Box::default(),
+                        },
+                        period_spend: 1,
+                        minimum_run_spend: 0,
+                        maximum_run_spend: 1,
+                        implies: r::Implies::new(Box::default(), 0).unwrap(),
+                        requirements: Box::default(),
+                    },
+                ))
+            },
             proposal: None,
             items: Box::new([settings::Item {
                 kind: 9,

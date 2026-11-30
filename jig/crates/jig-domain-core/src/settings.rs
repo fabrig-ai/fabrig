@@ -7,6 +7,7 @@ pub(crate) mod binding;
 pub mod change;
 pub mod charters;
 pub mod check;
+pub(crate) mod facts;
 pub mod fleet_needs;
 pub(crate) mod held;
 pub(crate) mod project_sets;

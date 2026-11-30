@@ -365,7 +365,15 @@ mod tests {
                 .expect("four items");
         }
         let mut out = Queue::uncapped();
-        let ask = jig::Ask::Settings(jig::settings::Ask::Restore { owner, proposal: 12, items: items.into_boxed() });
+        let ask = jig::Ask::Settings(jig::settings::Ask::Restore {
+            owner,
+            proposal: 12,
+            items: items.into_boxed(),
+            facts: Box::new(jig::settings::Facts::rules_only(
+                domain.settings().newest(),
+                domain.settings().rules().clone(),
+            )),
+        });
         out.push(core::Request::Ask(jig::Connector(1), ask));
         let mut decision = domain.journal.decide();
         let mut work = fixtures::work();
@@ -374,8 +382,12 @@ mod tests {
             panic!("restore routes to connector");
         };
         assert_eq!(number, 1);
-        let connector::Event::Ask(jig::Ask::Settings(jig::settings::Ask::Restore { owner: asked, proposal, items })) =
-            &event
+        let connector::Event::Ask(jig::Ask::Settings(jig::settings::Ask::Restore {
+            owner: asked,
+            proposal,
+            items,
+            ..
+        })) = &event
         else {
             panic!("restore keeps its owner, proposal and edits");
         };

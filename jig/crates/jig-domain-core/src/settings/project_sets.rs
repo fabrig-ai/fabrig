@@ -33,7 +33,7 @@ impl Core {
         if revision <= previous {
             return refused(project, revision, ProjectChartersFault::Stale);
         }
-        if let Err(fault) = set.check(limits) {
+        if let Err(fault) = super::project_charters::check(&set, limits) {
             return refused(project, revision, fault);
         }
         let mut out = Queue::uncapped();
@@ -54,7 +54,7 @@ impl Core {
         let project = set.project;
         let revision = set.revision;
         let key = (project, revision);
-        if project == 0 || revision == 0 || set.check(limits).is_err() {
+        if project == 0 || revision == 0 || super::project_charters::check(&set, limits).is_err() {
             let _refused = self.start_refuse(crate::start::Failure::Accounting { key: record_key(key) });
             return false;
         }

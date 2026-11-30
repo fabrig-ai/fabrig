@@ -476,13 +476,13 @@ pub(super) fn connector_ask(
             forge_route::effect_ask(domain, env, decision, connector, ask);
         }
         Ask::Parts(ask @ parts::Ask::Public { .. }) => super::public::ask(domain, env, connector, ask),
-        Ask::Settings(settings::Ask::Judge { owner, revision, proposal, items }) => {
+        Ask::Settings(settings::Ask::Judge { owner, revision, proposal, items, facts }) => {
             if connector == domain.config.forge_connector {
                 let mut local = true;
                 for item in &items {
                     local &= item.edit == settings::Edit::Remove && item.kind != 12 && item.kind != 13;
                 }
-                let asked = settings::Ask::Judge { owner, revision, proposal, items };
+                let asked = settings::Ask::Judge { owner, revision, proposal, items, facts };
                 if local {
                     forward(domain, Ask::Settings(asked));
                 } else {

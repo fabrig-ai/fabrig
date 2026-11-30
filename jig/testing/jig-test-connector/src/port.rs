@@ -935,10 +935,10 @@ fn plan_items(
 
 fn setting_ask(ask: settings::Ask) -> Event {
     match ask {
-        settings::Ask::Judge { owner, revision, proposal, items } => {
+        settings::Ask::Judge { owner, revision, proposal, items, .. } => {
             Event::JudgeSettings { token: owner, revision, proposal, items: setting_items(items) }
         }
-        settings::Ask::Restore { owner, proposal, items } => {
+        settings::Ask::Restore { owner, proposal, items, .. } => {
             let mut restored = List::with_capacity(u32::try_from(items.len()).expect("bounded restore items"));
             for item in items {
                 let edit = match item.edit {
@@ -952,7 +952,7 @@ fn setting_ask(ask: settings::Ask) -> Event {
             }
             Event::RestoreSettings { token: owner, proposal, items: restored.into_boxed() }
         }
-        settings::Ask::Keep { revision, proposal, items } => {
+        settings::Ask::Keep { revision, proposal, items, .. } => {
             Event::KeepSettings { revision, proposal, items: setting_items(items) }
         }
         settings::Ask::KeepProposal { proposal, items } => {

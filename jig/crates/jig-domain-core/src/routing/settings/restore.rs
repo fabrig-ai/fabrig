@@ -9,7 +9,7 @@ use crate::{Core, CoreEvent, Limits, Output, effects::connector, reads, settings
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_people as people;
-use skein_lib::{Decimal, Env, Id, List, Map, Queue, Token, Writer};
+use skein_lib::{Decimal, Env, Id, List, Map, Queue, Set, Token, Writer};
 
 pub(crate) fn start(core: &mut Core, env: &Env<Limits>, party: Party, revision: u32, reason: Box<[u8]>) -> Routed {
     let mut routed = Routed::new(&mut Queue::uncapped());
@@ -313,10 +313,13 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
     let items = proposal_items(core);
     let against = core.current.newest();
     super::dispatch::prepare_proposal(core, env, against, items);
-    if let Err(why) = super::dispatch::proposal_check(core, env, against) {
-        failed(core, routed, why);
-        return;
-    }
+    let change = match super::dispatch::proposal_check(core, env, against) {
+        Ok(change) => change,
+        Err(why) => {
+            failed(core, routed, why);
+            return;
+        }
+    };
     let mut connectors = Map::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
     let pending = core.restoring.pending.as_ref().expect("active restore");
     for (&setting, edit) in &pending.items {
@@ -343,6 +346,7 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
     for (&connector, ()) in &connectors {
         let pending = core.restoring.pending.as_ref().expect("active restore");
         let mut items = List::with_capacity(pending.items.len());
+        let mut scopes = Set::with_capacity(items.capacity());
         for (&setting, edit) in &pending.items {
             if pending.left_out.contains(&setting) {
                 continue;
@@ -351,6 +355,7 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
                 s::RestoreEdit::Core(_) => {}
                 s::RestoreEdit::Application(item) => {
                     if connector_of(core, item.kind) == connector {
+                        scopes.insert(item.scope).expect("one scope per item");
                         items.push(item.clone()).expect("bounded group");
                     }
                 }
@@ -363,9 +368,16 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
             .insert(Some(s::RestoreGroup { connector, items: items.clone(), judged: None }))
             .expect("one group per connector")
             .token();
+        let mut facts = s::facts::settings(core, &change.items, &env.limits);
+        s::facts::scoped(core, connector, &scopes, &[], &mut facts);
         routed.out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Settings(contract::settings::Ask::Restore { owner, proposal, items }),
+            contract::Ask::Settings(contract::settings::Ask::Restore {
+                owner,
+                proposal,
+                items,
+                facts: Box::new(facts),
+            }),
         )));
     }
 }

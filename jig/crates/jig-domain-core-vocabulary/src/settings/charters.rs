@@ -1,36 +1,13 @@
 //! Configured charter values and resolution (domain/engine/executors.md, 1).
 use super::CatalogueModel;
-use crate::{Limits, RunPolicy};
-use alloc::boxed::Box;
-use jig_domain_fleet as fleet;
+use crate::Limits;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 
 pub use jig_domain_contract::parts::Document;
 
-/// A charter's part: instructions for runs whose reasons meet `on`
-/// (jig/docs/design/domain/tasks/messages.md, 6).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct CharterPart {
-    /// Nonempty, known bits (`tasks::Reasons::is_known`).
-    pub on: tasks::Reasons,
-    pub instructions: Box<[u8]>,
-}
-/// One numbered charter offered by the deployment, with its documents
-/// (protocol/configuration-engine.md, 1; domain/engine/settings.md, 9).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Charter {
-    pub name: Option<Box<[u8]>>,
-    pub rest: bool,
-    pub number: u32,
-    pub policy: RunPolicy,
-    pub hosts: fleet::Kinds,
-    pub spend: u64,
-    /// Its default wake policy, which a task made under it takes when its batch entry names none (domain/tasks/messages.md, 3).
-    pub wake: tasks::WakePolicy,
-    pub documents: Box<[Document]>,
-    pub parts: Box<[CharterPart]>,
-}
+pub use jig_domain_contract::settings::{Charter, CharterPart};
+
 /// Resolve names against the current catalogue (domain/engine/settings-catalogue.md, 1).
 #[must_use]
 pub fn resolved(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> Option<Charter> {

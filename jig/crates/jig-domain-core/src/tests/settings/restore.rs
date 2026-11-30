@@ -375,7 +375,7 @@ fn a_restore_asks_the_connector_for_an_applications_replaced_values() {
     for request in &output {
         if let Output::Port(Request::Ask(
             contract::Connector(1),
-            contract::Ask::Settings(contract::settings::Ask::Restore { owner, proposal, items }),
+            contract::Ask::Settings(contract::settings::Ask::Restore { owner, proposal, items, facts }),
         )) = request
         {
             assert_eq!(
@@ -385,6 +385,9 @@ fn a_restore_asks_the_connector_for_an_applications_replaced_values() {
                     app::Restored { kind: 1, scope: 0, number: 2, edit: app::RestoredEdit::Reset },
                 ]
             );
+            assert_eq!(facts.against, 3);
+            assert_eq!(facts.current.rules.minimum_run_spend, 1);
+            assert!(facts.staged.is_none(), "a restore of only application items does not stage jig values");
             ask = Some((*owner, *proposal));
         }
     }

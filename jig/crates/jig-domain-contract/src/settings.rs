@@ -3,6 +3,44 @@
 use alloc::boxed::Box;
 use skein_lib::Token;
 
+mod catalogue;
+mod charters;
+mod projects;
+pub mod rules;
+
+pub use catalogue::{CatalogueModel, Model, ModelSource, Speed};
+pub use charters::{Charter, CharterPart, HostKinds, Overlay, RunPolicy, parts_owned_bytes};
+pub use projects::{ComposedCharter, ProjectCharter, ProjectCharters, Template};
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Follows {
+    Default,
+    Changed { revision: u32 },
+    Removed { revision: u32 },
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct State {
+    pub follows: Follows,
+    pub size: u32,
+    pub charters: Box<[u32]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Override {
+    pub name: Box<[u8]>,
+    pub value: u64,
+    pub reason: Box<[u8]>,
+}
+
+/// Whether the authenticated party is a person or a deployment service.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PartyKind {
+    /// A person authenticated by an application provider.
+    Person,
+    /// A service made by a project owner and authenticated by the deployment.
+    Service,
+}
+
 /// A default a connector stored that the application no longer gives
 /// (jig/docs/design/domain/engine/settings-application.md, 1; jig/docs/design/domain/connectors.md, section 17).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -67,6 +105,95 @@ pub enum RestoredEdit {
     Reset,
 }
 
+/// Facts owned by a settings handoff, taken within the decision
+/// (jig/docs/design/domain/engine/peers.md, 5.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Facts {
+    /// The current revision against which the items were judged.
+    pub against: u32,
+    pub projects: Box<[Project]>,
+    /// Only scopes named by the connector's edits; scope zero is the deployment.
+    pub rosters: Box<[Roster]>,
+    pub current: Values,
+    /// The result of applying the jig edits, or `None` when the decision leaves these values alone.
+    pub staged: Option<Box<Values>>,
+    /// The connector's entries at judgement, or at the kept revision for `Keep`.
+    pub applications: Box<[Application]>,
+}
+
+impl Facts {
+    /// A snapshot of a revision that offers only rules.
+    #[must_use]
+    pub fn rules_only(against: u32, rules: rules::Rules) -> Self {
+        Self {
+            against,
+            current: Values {
+                rules,
+                templates: Box::default(),
+                charters: Box::default(),
+                catalogue: Box::default(),
+                limits: Box::default(),
+            },
+            staged: None,
+            projects: Box::default(),
+            rosters: Box::default(),
+            applications: Box::default(),
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Project {
+    pub number: u32,
+    pub open: bool,
+    /// Merge these overrides with the deployment templates in `Facts::current`.
+    pub template_overrides: Box<[crate::ops::party::TemplateOverride]>,
+    /// Merge these, when present, in place of `template_overrides` in the staged view.
+    pub staged_template_overrides: Option<Box<[crate::ops::party::TemplateOverride]>>,
+    /// The newest kept set. Settings edits leave these independently kept sets unchanged.
+    pub charter_set: Option<Box<ProjectCharters>>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Roster {
+    pub scope: u32,
+    pub members: Box<[Member]>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Member {
+    pub number: u64,
+    pub kind: PartyKind,
+    pub role: crate::ops::Role,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Values {
+    pub templates: Box<[Template]>,
+    pub charters: Box<[CharterFacts]>,
+    pub catalogue: Box<[CatalogueModel]>,
+    pub rules: rules::Rules,
+    pub limits: Box<[Override]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CharterFacts {
+    /// As assembled from settings, before resolving model names against the catalogue.
+    pub made: Charter,
+    /// The charter offered for new work, with catalogue choices resolved when available.
+    pub offered: Option<Box<Charter>>,
+    /// The retained or staged overlay itself, including the instructions and parts it adds.
+    pub overlay: Option<Box<Overlay>>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Application {
+    pub kind: u32,
+    pub scope: u32,
+    pub number: u32,
+    pub follows: Follows,
+}
+
 /// What the engine asks of an application settings connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -77,11 +204,12 @@ pub enum Ask {
         /// Accepted proposal whose kept values Set items name, with empty bytes.
         proposal: Option<u64>,
         items: Box<[Item]>,
+        facts: Box<Facts>,
     },
     /// Judgement: judge restored values as proposal items, answered by `Up::Restored`.
-    Restore { owner: Token, proposal: u64, items: Box<[Restored]> },
+    Restore { owner: Token, proposal: u64, items: Box<[Restored]>, facts: Box<Facts> },
     /// Notification: keep committed values, using a proposal's kept values when named; no answer.
-    Keep { revision: u64, proposal: Option<u64>, items: Box<[Item]> },
+    Keep { revision: u64, proposal: Option<u64>, items: Box<[Item]>, facts: Box<Facts> },
     /// Notification: keep a proposal's values, checked against the kinds' bounds alone; no answer.
     KeepProposal { proposal: u64, items: Box<[Item]> },
     /// Notification: erase a terminal proposal's values; no answer.

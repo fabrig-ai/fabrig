@@ -579,6 +579,10 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
         &env,
         &mut decision,
         jig_domain_contract::settings::Ask::Keep {
+            facts: Box::new(jig_domain_contract::settings::Facts::rules_only(
+                1,
+                resume_fixture::config(7).core.defaults.rules,
+            )),
             revision: 2,
             proposal: None,
             items: Box::new([application::Item {
