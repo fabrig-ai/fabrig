@@ -1,7 +1,12 @@
 # pages: status
 
-2026-11-27. Where the tree's code lags or departs from [README.md](README.md).
+2026-11-30. Where the tree's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 1, *Typed before the sign-in lands* and *Enter*, and 2,
+  *Offered* and *Words no command of the TUI's names*: before the
+  sign-in lands "/" opens no list and Enter runs no command, `/theme`,
+  `/help`, `/log` and, out of front, `/quit` and `/exit` among them
+  [in flight: change 27266].
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
 - **Not yet:** 2, *`/quit`*: the commands reference's notes for bare

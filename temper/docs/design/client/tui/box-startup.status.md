@@ -1,7 +1,10 @@
 # box-startup: status
 
-2026-11-29. Where the tree's code lags or departs from [box-startup.md](box-startup.md).
+2026-11-30. Where the tree's code lags or departs from [box-startup.md](box-startup.md).
 
+- **Not yet:** 2 and 3, *Its foot*: before the sign-in lands, the box
+  downloading among it, "/" lists no command and Enter runs none but
+  the quit [in flight: change 27266].
 - **Design departs:** 1, *The box's row*, and 2, *The box's step under
   way*, from the look request `tui-box-download` of 2026-11-27: its
   hand-made 80-column pages draw the row to the window's last column,
