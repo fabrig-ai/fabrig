@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x99, 0x73, 0xda, 0x39, 0x0b, 0xb3, 0x3d, 0x2c, 0x4f, 0x75, 0xc7, 0x89, 0xef, 0xce, 0x97, 0x3e, 0xac, 0xc9, 0x17,
-    0x23, 0xe0, 0xc1, 0xd7, 0xeb, 0x02, 0x6c, 0xf6, 0x20, 0xdd, 0x1e, 0x16, 0xeb,
+    0xa5, 0xc0, 0x0b, 0x9a, 0xbf, 0xcd, 0x1c, 0xd8, 0xf8, 0xda, 0xc4, 0x01, 0x55, 0x4c, 0x04, 0x82, 0x44, 0xfa, 0x26,
+    0xb8, 0xf4, 0xc0, 0xaf, 0xb9, 0x2d, 0xbd, 0x4a, 0xb7, 0x9e, 0xaf, 0x3c, 0x9d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -63665,6 +63665,7 @@ impl Record for AccountBound {
 pub enum AccountKeyFailure {
     TooLong,
     NotStored,
+    Full(TableFull),
 }
 
 // Record: AccountKeyFailure.
@@ -63672,11 +63673,12 @@ impl AccountKeyFailure {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+        skein_codec::bounds::Node::Named("TableFull"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for AccountKeyFailure {
@@ -63700,19 +63702,21 @@ impl Record for AccountKeyFailure {
         Ok(value)
     }
 
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         match self {
             Self::TooLong => field::put(out, &[0], paths::ACCOUNT_KEY_FAILURE_TAG),
             Self::NotStored => field::put(out, &[1], paths::ACCOUNT_KEY_FAILURE_TAG),
+            Self::Full(value) => { field::put(out, &[2], paths::ACCOUNT_KEY_FAILURE_TAG)?; value.write(limits, out) },
         }
     }
 
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         let tag = reader.u8().ok_or(Problem { path: paths::ACCOUNT_KEY_FAILURE_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
             0 => Ok(Self::TooLong),
             1 => Ok(Self::NotStored),
-            2..=u8::MAX => Err(Problem { path: paths::ACCOUNT_KEY_FAILURE_TAG, reason: skein_codec::Reason::Tag }),
+            2 => Ok(Self::Full(TableFull::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::ACCOUNT_KEY_FAILURE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -64122,7 +64126,7 @@ impl AccountRefusalNotKept {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for AccountRefusalNotKept {
@@ -64404,7 +64408,7 @@ impl AccountRefusal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
+    pub const ENCODED_AT_ZERO: u64 = 7;
 }
 
 impl Record for AccountRefusal {
@@ -64825,7 +64829,7 @@ impl AccountEndRefused {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
+    pub const ENCODED_AT_ZERO: u64 = 7;
 }
 
 impl Record for AccountEndRefused {
@@ -66157,7 +66161,7 @@ impl LoginEndRefused {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
+    pub const ENCODED_AT_ZERO: u64 = 7;
 }
 
 impl Record for LoginEndRefused {
@@ -66213,7 +66217,7 @@ impl LoginEnd {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 6;
+    pub const ENCODED_AT_ZERO: u64 = 8;
 }
 
 impl Record for LoginEnd {
@@ -66274,7 +66278,7 @@ impl AccountLentEnd {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 12;
 }
 
 impl Record for AccountLentEnd {
@@ -66352,7 +66356,7 @@ impl Accounts {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 62;
+    pub const ENCODED_AT_ZERO: u64 = 64;
 }
 
 impl Record for Accounts {

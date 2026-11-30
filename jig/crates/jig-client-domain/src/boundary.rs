@@ -179,12 +179,12 @@ pub enum Progress {
     Unknown,
 }
 /// A fixed table's admission refusal (client/domain/contract/answers.md, 1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TableFull {
     pub table: FullTable,
     pub figure: u32,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FullTable {
     SignInExchanges,
     Exchanges,

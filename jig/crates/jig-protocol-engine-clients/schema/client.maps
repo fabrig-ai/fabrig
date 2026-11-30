@@ -664,7 +664,7 @@ record AccountHolderParty stands for party
 enum AccountHolder = accounts::Holder { party tuple }
 enum AccountKind = accounts::Kind
 enum AccountBound = accounts::Bound
-enum AccountKeyFailure = accounts::KeyFailure
+enum AccountKeyFailure = accounts::KeyFailure { full tuple }
 enum WorkerPauseMode = link::PauseMode to domain
 enum WorkerPause = link::PauseState
 record PauseWorker by hand

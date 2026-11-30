@@ -173,6 +173,9 @@ pub(in crate::codec) fn wire_account_key_failure(value: &c::AccountKeyFailure) -
     match value {
         c::AccountKeyFailure::TooLong => w::AccountKeyFailure::TooLong,
         c::AccountKeyFailure::NotStored => w::AccountKeyFailure::NotStored,
+        c::AccountKeyFailure::Full(full) => {
+            w::AccountKeyFailure::Full(jig_client_protocol_link::translate::table_full_to_record(full))
+        }
     }
 }
 

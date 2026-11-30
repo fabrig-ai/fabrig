@@ -2424,7 +2424,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 2998;
+const PHRASES: u32 = 2999;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2454,9 +2454,9 @@ const PHRASES: u32 = 2998;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5597;
+const SEGMENTS: u32 = 5602;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69677;
+const ENGLISH_BYTES: u32 = 69726;
 const ALL: [Word; 2244] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,

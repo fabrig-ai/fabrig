@@ -798,7 +798,7 @@ record AccountHolderParty stands for party
 enum AccountHolder = c::AccountHolder { party tuple }
 enum AccountKind = c::AccountKind
 enum AccountBound = c::AccountBound
-enum AccountKeyFailure = c::AccountKeyFailure
+enum AccountKeyFailure = c::AccountKeyFailure { full tuple }
 enum WorkerPauseMode = c::WorkerPauseMode both ways
 enum WorkerPause = c::WorkerPause
 record PauseWorker by hand

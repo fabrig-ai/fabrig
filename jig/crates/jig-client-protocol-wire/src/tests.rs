@@ -97,6 +97,16 @@ fn each_answer_kind_round_trips_unchanged() {
 }
 
 #[test]
+fn account_key_failure_round_trips_a_full_table() {
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    // AccountKeyFailure's third tag, then FullTable::KeySources and a big-endian u32 figure.
+    let encoded = [2, 7, 0, 0, 0, 16];
+    let value = AccountKeyFailure::decode(&CEILINGS, &mut Reader::new(&encoded)).expect("full key sources");
+    assert_eq!(value, AccountKeyFailure::Full(TableFull { table: FullTable::KeySources, figure: DRIVER_ACCOUNTS }));
+    assert_eq!(fixtures::encoded(&value).as_ref(), encoded);
+}
+
+#[test]
 fn a_batch_round_trips_its_read_open_and_close() {
     let limits = fixtures::stream_limits();
     let close = WatchClose { stream: [7; 16], watch: 23 };

@@ -5874,6 +5874,7 @@ pub fn account_key_failure_to_domain(record: jig_client_protocol_wire::v44::Acco
     match record {
         jig_client_protocol_wire::v44::AccountKeyFailure::TooLong => jig_client_domain::contract::AccountKeyFailure::TooLong,
         jig_client_protocol_wire::v44::AccountKeyFailure::NotStored => jig_client_domain::contract::AccountKeyFailure::NotStored,
+        jig_client_protocol_wire::v44::AccountKeyFailure::Full(held) => jig_client_domain::contract::AccountKeyFailure::Full(table_full_to_domain(held)),
     }
 }
 

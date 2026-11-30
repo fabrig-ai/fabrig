@@ -109,6 +109,7 @@ pub enum AccountBound {
 pub enum AccountKeyFailure {
     TooLong,
     NotStored,
+    Full(crate::TableFull),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AccountRefusal {

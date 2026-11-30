@@ -5,6 +5,20 @@ use jig_domain_contract as contract;
 use jig_domain_contract::ops::{Refused, Why};
 
 #[test]
+fn a_full_key_table_names_the_retry_for_the_act() {
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    let (core, _) = tree_core();
+    let full = people::TableFull { table: people::FullTable::KeyAdoptions, figure: DRIVER_ACCOUNTS };
+    let answer = jig_domain_accounts::Answer::Refused {
+        refusal: jig_domain_accounts::Refusal::NotKept { why: jig_domain_accounts::KeyFailure::Full(full) },
+    };
+    assert_eq!(
+        crate::routing::party::account_requests::outcome(&core, answer),
+        people::Outcome::Again(people::Again::TableFull(full))
+    );
+}
+
+#[test]
 fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
     let (mut core, mut limits) = tree_core();
     let mut parent = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);

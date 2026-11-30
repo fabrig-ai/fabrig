@@ -1002,7 +1002,7 @@ record AccountHolderParty { party: u64 }
 enum AccountHolder { deployment, party: AccountHolderParty }
 enum AccountKind { sign_in, key, program, none }
 enum AccountBound { accounts, holder_accounts, sources, sign_ins }
-enum AccountKeyFailure { too_long, not_stored }
+enum AccountKeyFailure { too_long, not_stored, full: TableFull }
 
 # Stream admission refusals precede the hello (protocol/client/wire.md, 2, and protocol/client/default-http.md, 2).
 enum StreamBound { component, transport }

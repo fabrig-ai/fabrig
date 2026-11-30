@@ -3996,6 +3996,7 @@ pub fn account_key_failure_to_record(value: &jig_domain_accounts::KeyFailure) ->
     match value {
         jig_domain_accounts::KeyFailure::TooLong => jig_client_protocol_wire::v44::AccountKeyFailure::TooLong,
         jig_domain_accounts::KeyFailure::NotStored => jig_client_protocol_wire::v44::AccountKeyFailure::NotStored,
+        jig_domain_accounts::KeyFailure::Full(held) => jig_client_protocol_wire::v44::AccountKeyFailure::Full(table_full_to_record(held)),
     }
 }
 
