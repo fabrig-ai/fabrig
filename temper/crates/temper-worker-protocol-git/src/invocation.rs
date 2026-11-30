@@ -443,9 +443,10 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
     let extra = match command {
         Command::Copy(crate::copies::Command::Replay { .. }) => 14,
-        Command::BringsList { bases, .. } | Command::Contents(contents::Step::Missing { roots: bases, .. }) => {
-            u32::try_from(bases.len()).expect("bounded merge-base stdout")
+        Command::Contents(contents::Step::Missing { roots, .. }) => {
+            u32::try_from(roots.commits().len()).expect("bounded tree roots")
         }
+        Command::BringsList { bases, .. } => u32::try_from(bases.len()).expect("bounded merge-base stdout"),
         Command::Reds(_)
         | Command::CountObjects { .. }
         | Command::Repack { .. }
@@ -692,7 +693,7 @@ fn contents_arguments(out: &mut List<Box<[u8]>>, step: &contents::Step) {
         contents::Step::Bases { theirs } => words(out, &[b"merge-base", b"--all", b"HEAD", &hex(*theirs)]),
         contents::Step::Missing { roots, .. } => {
             words(out, &[b"rev-list", b"--objects", b"--no-object-names", b"--missing=print"]);
-            for root in roots {
+            for root in roots.commits() {
                 push(out, &joined(&[&hex(*root), b"^{tree}"]));
             }
             push(out, b"--");
