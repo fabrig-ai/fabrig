@@ -1,26 +1,10 @@
 # Reads outside package directories (tools/repository-step/design.md, 4).
 # Lower a count when the reads fall; remove its line at zero.
-github-conformance 1
 jig-client-view-codec 1
-jig-protocol-accounts 1
 jig-protocol-store 4
 jig-protocol-transcript 1
 jig-worker-wire-world 2
 jig/tests/codec-families.rs 16
-skein-browser-world 1
-skein-codec 1
-skein-codegen 1
-skein-fake-forge-forgejo 2
-skein-fake-peers 5
-skein-forge 2
-skein-forge-kit 1
-skein-forge-machine-world 1
-skein-tls-kit 9
-skein-ui 5
-skein-ui-bundle 1
-skein-ui-example-view-codec 1
-skein-ui-text 4
-skein-ui-web 9
 smith-agent-document 3
 smith-bench 45
 smith-bench-fixtures 10

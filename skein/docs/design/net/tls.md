@@ -478,8 +478,9 @@ else in step code may follow it.
 
 TLS is tested on its own (../../foundation/testing-strategy.md, 4.4), against rustls's own
 server, in memory: rustls's buffered connection over byte slices. Its
-certificates are fixtures (`tests/tls/fixtures`, made by `make.sh` with
-OpenSSL): a root, an intermediate, the server's certificate for
+certificates are fixtures, `skein-tls-fixtures`' bytes, which every test
+and fake peer takes through that crate (`testing/skein-tls-fixtures`,
+made by its `make.sh` with OpenSSL): a root, an intermediate, the server's certificate for
 `skein.test` and `127.0.0.1`, one of 40 KB for 1,500 names, one that a
 root no one trusts signed, one signed by itself, one of a CA, and one
 for client authentication only, all valid from 2026 to 2036, checked at

@@ -39,4 +39,3 @@ disallowed_methods = "deny"
 
 [dev-dependencies]
 skein-world.workspace = true
-skein-scratch.workspace = true

@@ -3,17 +3,17 @@
 
 use rustls::RootCertStore;
 use skein_lib::stream::Fault;
+use skein_tls_fixtures::ROOT;
 
-use super::{LIMITS, fixture, roots};
+use super::{LIMITS, roots};
 use crate::client::{self, Certificate, Error, Limits};
 use crate::{ALPN, Config, Name, Parsed, Refusal, Server};
 
 #[test]
 fn der_roots_count_supported_certificates_and_skip_the_rest() {
-    let root = fixture("root.der");
     // Change only the SPKI algorithm OID: still valid DER for rustls's
     // anchor parser, but absent from ring's supported key algorithms.
-    let mut unsupported = Vec::from(root.as_slice());
+    let mut unsupported = Vec::from(ROOT);
     let oid = [0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
     let mut offset = None;
     for (index, bytes) in unsupported.windows(oid.len()).enumerate() {
@@ -26,7 +26,7 @@ fn der_roots_count_supported_certificates_and_skip_the_rest() {
     unsupported[offset + oid.len() - 1] = 0x7f;
     let mut parser = RootCertStore::empty();
     parser.add(crate::CertificateDer::from(unsupported.as_slice())).expect("unknown key still parses as an anchor");
-    let certificates = [root.as_slice().into(), b"garbage".as_slice().into(), unsupported.into_boxed_slice()];
+    let certificates = [ROOT.into(), b"garbage".as_slice().into(), unsupported.into_boxed_slice()];
     let (_, parsed) = Config::from_der(&certificates, &[b"h2", b"http/1.1"]).expect("one supported root");
     assert_eq!(parsed, Parsed { taken: 1, skipped: 2 });
     assert_eq!(Config::from_der(&certificates[1..], &[]).expect_err("none supported"), Refusal::Roots);
@@ -35,8 +35,7 @@ fn der_roots_count_supported_certificates_and_skip_the_rest() {
 
 #[test]
 fn der_configuration_keeps_the_alpn_refusals() {
-    let root = fixture("root.der");
-    let certificates = [root.into_boxed_slice()];
+    let certificates = [ROOT.into()];
     assert_eq!(Config::from_der(&certificates, &[b""]).expect_err("empty ALPN"), Refusal::Alpn);
     assert_eq!(Config::from_der(&certificates, &[&[b'a'; 256]]).expect_err("long ALPN"), Refusal::Alpn);
     let name = [b'a'; 127];

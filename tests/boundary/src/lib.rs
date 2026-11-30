@@ -21,6 +21,7 @@ pub mod features;
 pub mod fixture_paths;
 pub mod formats;
 pub mod generated_tests;
+pub mod github;
 pub mod host_tools;
 pub mod layers;
 pub mod outward;

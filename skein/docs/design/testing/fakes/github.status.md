@@ -1,6 +1,6 @@
 # github: status
 
-2026-11-23. Where the tree's code lags or departs from [github.md](github.md).
+2026-11-30. Where the tree's code lags or departs from [github.md](github.md).
 
 
 - **Not yet:** 1.1: an issue's comments ignore `since`, on the Forgejo

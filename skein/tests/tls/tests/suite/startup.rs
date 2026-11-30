@@ -38,7 +38,9 @@ fn startup_pem_and_der_files_supply_tls_configuration() {
     assert_eq!(parsed.taken, 1);
     // DER skips and empty roots are owned by skein-tls's tests::config::
     // der_roots_count_supported_certificates_and_skip_the_rest.
-    let roots = read_trust_roots(&Trust::Der("fixtures/root.der".into()), &bounds).expect("DER file");
+    let path = scratch.path().join("root.der");
+    fs::write(&path, pki::ROOT).expect("plant fixture root");
+    let roots = read_trust_roots(&Trust::Der(path), &bounds).expect("DER file");
     let (_, parsed) = Config::from_der(&roots.certificates, &[]).expect("DER root remains");
     assert_eq!(parsed.taken, 1);
 }
