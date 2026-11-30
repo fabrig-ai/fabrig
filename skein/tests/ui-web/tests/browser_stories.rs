@@ -139,14 +139,16 @@ fn a_module_not_found_says_so_and_offers_to_try_again() {
 
 // The loader's HTTP failure needs a placeholder regardless of a prepared example bundle.
 fn bundle_without_module(scratch: &skein_scratch::Scratch) -> std::path::PathBuf {
-    let example = skein_scratch::paths::tree().join("examples/ui/shell-web");
+    use skein_ui_example_shell_web::{LOADING_CSS, LOADING_HTML};
+
+    let markup = scratch.path().join("loading.html");
+    let stylesheet = scratch.path().join("loading.css");
+    std::fs::write(&markup, LOADING_HTML).expect("write placeholder markup");
+    std::fs::write(&stylesheet, LOADING_CSS).expect("write placeholder stylesheet");
     let inputs = skein_ui_bundle::Inputs {
         gzip: true,
         title: None,
-        placeholder: Some(skein_ui_bundle::Placeholder {
-            markup: example.join("loading.html"),
-            stylesheet: example.join("loading.css"),
-        }),
+        placeholder: Some(skein_ui_bundle::Placeholder { markup, stylesheet }),
         name: "missing".into(),
         prefix: "/bundle/".into(),
         stylesheets: vec![],

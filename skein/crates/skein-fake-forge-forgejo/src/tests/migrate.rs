@@ -12,18 +12,13 @@ use skein_forge::forgejo::{
     document::{Document, Row},
     request::{Repo, Request},
 };
+use skein_forge_conformance::corpus::{MISSING_SOURCE_READ, MISSING_SOURCE_REFUSAL};
 use skein_json::tokenizer;
 use skein_lib::bytes::concat;
 use skein_lib::{Duration, Secret, Time, Token};
 
 const SOURCE: &[u8] = b"https://sources.invalid/upstream/repository";
 const DESTINATION: &[u8] = b"creation/copied";
-#[expect(clippy::disallowed_macros, reason = "the committed conformance answer is the fake's oracle")]
-const MISSING_REFUSAL: &[u8] =
-    include_bytes!("../../../../tests/forge/conformance/transcripts/setup-migrate-missing-source/response");
-#[expect(clippy::disallowed_macros, reason = "the committed conformance read is the fake's oracle")]
-const MISSING_READ: &[u8] =
-    include_bytes!("../../../../tests/forge/conformance/transcripts/setup-migrate-missing-source-read/response");
 
 fn json(h: &Harness, body: &[u8]) -> skein_json::Document {
     skein_json::parse(body, &h.env.limits.documents.json, &skein_json::document::Limits { tokens: 1024, text: 8192 })
@@ -136,7 +131,7 @@ fn assert_refused(h: &mut Harness, message: &[u8]) {
     )
     .expect("refusal document");
     assert_eq!(h.body(), expected);
-    recorded(h, MISSING_REFUSAL, &[b"message"]);
+    recorded(h, MISSING_SOURCE_REFUSAL, &[b"message"]);
     assert_eq!(h.service.config.repositories.len(), 1);
     assert!(h.service.setup().is_private(id(h)));
     assert!(h.domain.branches(DESTINATION).is_empty());
@@ -146,7 +141,7 @@ fn assert_refused(h: &mut Harness, message: &[u8]) {
         h.send(&request);
         assert_eq!(h.status(), 200);
         // The fake's repository document carries no `empty`; branch absence pins that state.
-        recorded(h, MISSING_READ, &[b"default_branch"]);
+        recorded(h, MISSING_SOURCE_READ, &[b"default_branch"]);
         let Document::Repository(repository) = h.decoded(&request).document else { panic!("repository") };
         assert_eq!(repository.id, id(h));
         assert_eq!(repository.owner.login.as_ref(), b"creation");

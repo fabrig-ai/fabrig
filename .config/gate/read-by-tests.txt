@@ -19,8 +19,10 @@ smith/benchmarks/README.md
 smith/benchmarks/tasks/**
 smith/benchmarks/tests/recorded/**
 skein/crates/skein-ui/src/tests/markdown/**
+skein/crates/skein-ui/src/tests/flow/*.md
+skein/testing/skein-ui-fixtures/src/markdown/*.md
+skein/testing/skein-ui-fixtures/src/flow/*.md
 skein/docs/design/forge/github.md
-skein/docs/design/draft/diagrams/**
 temper/docs/design/client/web/journeys/**
 temper/docs/design/client/tui/journeys/**
 temper/docs/charters/stock/**

@@ -264,6 +264,7 @@ fn try_run_with_agent(
         children: Children::default(),
     });
     world.require_hosted(Proc::take_adopted);
+    world.allow_native(b"/usr/bin/git");
     world.spawn(|| {
         Proc::new(Kind::Llm(Box::new(Llm {
             pending_streak: crate::patience::PendingStreak::default(),
@@ -1041,6 +1042,7 @@ fn try_run_cluster_forge(
     let state = std::rc::Rc::new(std::cell::RefCell::new(None));
     let mut world = World::new_controlled(|controls| cluster_judge(controls, workers, Some(state.clone()), patience));
     world.require_hosted(Proc::take_adopted);
+    world.allow_native(b"/bin/sh");
     cluster_roots(
         &mut world,
         workers,

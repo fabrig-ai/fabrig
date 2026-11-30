@@ -250,7 +250,7 @@ fn gathering_edges_and_procedure_children_have_distinct_origins() {
     let mut own = child(4, None);
     own.tracked = Some(1);
     let decision =
-        crate::ProcedureDecision { batch: Box::new([own]), ..crate::ProcedureDecision::new(crate::ProcedureEnd::Wait) };
+        crate::ProcedureDecision { batch: Box::new([own]), ..crate::ProcedureDecision::new(crate::StepEnd::Wait) };
     let out = h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 1, step, read, decision });
     let row = h.domain.task(4).unwrap_or_else(|| panic!("procedure child not made: {out:?}"));
     assert_eq!((row.work, row.recipe.as_deref()), (1, None));

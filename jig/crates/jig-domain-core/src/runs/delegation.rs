@@ -9,6 +9,7 @@ pub use jig_domain_core_vocabulary::runs::delegation::*;
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::{Refused, Why};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Queue, Wall};
 
@@ -62,12 +63,15 @@ impl Core {
         task: u64,
         batch: &[Delegate],
         decision: Wall,
-    ) -> Result<(), crate::StepRefusal> {
+    ) -> Result<(), Refused> {
         let executors = match self.delegate_executors(limits, task, batch, None) {
             Ok(executors) => executors,
-            Err(why) => return Err(crate::routing::effect::procedure::problem(task, why)),
+            Err(why) => return Err(Refused { at: None, why: crate::routing::effect::procedure::problem(task, why) }),
         };
-        self.procedure_batch_admit_bound(&limits.tasks, task, batch, &executors, decision)
+        match self.procedure_batch_admit_bound(&limits.tasks, task, batch, &executors, decision) {
+            Ok(()) => Ok(()),
+            Err(why) => Err(Refused { at: None, why }),
+        }
     }
 
     pub(crate) fn procedure_batch_admit_bound(
@@ -77,7 +81,7 @@ impl Core {
         batch: &[Delegate],
         executors: &[tasks::Executor],
         decision: Wall,
-    ) -> Result<(), crate::StepRefusal> {
+    ) -> Result<(), Why> {
         let Some(context) = self.tasks.delegation(task) else {
             return Err(crate::routing::effect::procedure::problem(task, tasks::Refusal::Batch));
         };
@@ -87,7 +91,7 @@ impl Core {
         let mut asked = List::with_capacity(limits.batch);
         for (member, &effective) in batch.iter().zip(executors) {
             if missing_closer(member.flags, &member.authority).is_some() {
-                return Err(crate::StepRefusal::Denied {
+                return Err(Why::Denied {
                     answer: authority::Answer::Refuse,
                     findings: Box::new([authority::Finding::Executor { source: authority::Source::Task }]),
                 });
@@ -130,7 +134,7 @@ impl Core {
         for _ in 0..findings.len() {
             reasons.push(findings.pop().expect("finding count")).expect("finding bound");
         }
-        Err(crate::StepRefusal::Denied { answer: checked.answer, findings: reasons.into_boxed() })
+        Err(Why::Denied { answer: checked.answer, findings: reasons.into_boxed() })
     }
     /// A delegate's models are its creator's, as a batch names none; a procedure's delegates take
     /// those it keeps, though it names none itself (domain/authority.md, sections 3 and 5).

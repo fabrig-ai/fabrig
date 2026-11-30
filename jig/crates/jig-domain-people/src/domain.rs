@@ -553,6 +553,7 @@ fn admit_act(
         }
         Actor::Deployment { .. } => acts::admit(domain, env, act, out),
         Actor::Run { .. } => unreachable!("run acts stay in the core"),
+        Actor::Procedure { .. } => {} // Procedure acts enter by their step, with no people reply.
     }
 }
 

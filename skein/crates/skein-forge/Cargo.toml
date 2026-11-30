@@ -13,6 +13,7 @@ skein-lib.workspace = true
 skein-json.workspace = true
 
 [dev-dependencies]
+skein-forge-conformance.workspace = true
 skein-rows.workspace = true
 
 [lints]

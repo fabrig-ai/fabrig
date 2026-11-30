@@ -466,7 +466,9 @@ fn a_procedure_can_make_a_delegate_wait_on_another_readable_tree() {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
-                batch: Box::new([dependent(&world, prerequisite)]),
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([dependent(&world, prerequisite)])),
+                }]),
                 ..core::ProcedureStep::new(core::StepEnd::Wait)
             },
         }),

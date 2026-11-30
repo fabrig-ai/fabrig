@@ -1,5 +1,6 @@
 //! Home's status procedure and its agent (temper/docs/design/domain/forge/attention.md, 3).
 use super::{Box, Domain, Env, Limits, ProcedureStep, RunWorkspace, STATUS_CODE, StepEnd, Work, forge, tasks};
+use jig_domain_contract::ops::Why;
 
 use temper_engine_domain_views::status;
 
@@ -113,7 +114,7 @@ pub(crate) fn start_status_step(domain: &mut Domain, env: &Env<Limits>, context:
             finish(domain, task, None);
             return;
         };
-        decision.batch = Box::new([delegate]);
+        super::append_ops(&mut decision, Box::new([super::create(delegate)]));
     }
     step(domain, task, decision);
 }
@@ -175,21 +176,27 @@ fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::supe
 
 fn step(domain: &mut Domain, task: u64, decision: ProcedureStep) {
     let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 fn finish(domain: &mut Domain, task: u64, report: Option<Box<[u8]>>) {
     domain.work.push(Work::Forge(forge::Event::StatusHeard { task, report }));
     step(domain, task, ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })));
 }
 
-pub(crate) fn refused(domain: &mut Domain, task: u64, why: &jig_domain_core::StepRefusal) -> bool {
+pub(crate) fn refused(domain: &mut Domain, task: u64, why: &Why) -> bool {
     let Some((connector, code, _)) = domain.engine.core().tasks.procedure_due(task) else { return false };
     if connector != domain.config.forge_connector || code != STATUS_CODE {
         return false;
     }
     match why {
-        jig_domain_core::StepRefusal::Moved { .. } => false,
-        jig_domain_core::StepRefusal::Denied { .. } | jig_domain_core::StepRefusal::Refused(_) => {
+        Why::Moved { .. } => false,
+        Why::Denied { .. }
+        | Why::Problem(_)
+        | Why::Refusal(_)
+        | Why::Note(_)
+        | Why::HoldOwner { .. }
+        | Why::Again { .. }
+        | Why::Unavailable => {
             finish(domain, task, None);
             true
         }

@@ -18,7 +18,6 @@ skein-codec-memory.workspace = true
 skein-heap.workspace = true
 skein-ui-text.workspace = true
 skein-fake-person.workspace = true
-skein-codegen = { path = "../../../testing/skein-codegen" }
 
 [lints]
 workspace = true

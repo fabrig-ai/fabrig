@@ -92,8 +92,8 @@ pub use crate::{
         brief_text::{BriefPart, BriefTextLimits, note_index_text, read_brief_part},
         conversation::{DeliveryOutcome, Settled, SettledAnswer, SettledCall},
         delegation::{
-            Delegate, Delegating, Dependency, ProcedureStep, StepAmendment, StepCancel, StepEnd, StepMessage,
-            resolved_delegate_authority, symbolic_grants,
+            Delegate, Delegating, Dependency, ProcedureStep, StepEnd, StepNotice, resolved_delegate_authority,
+            symbolic_grants,
         },
         host_rule::HostRule,
         live::LiveAsk,
@@ -123,7 +123,7 @@ pub use crate::{
     },
     vocabulary::{
         Ask, Assignment, Carried, Carrying, Claimed, ClaimedRun, CoreBriefBudgets, Event, Held, HoldingsRefusal,
-        Limits, Now, PublicIndexLimits, Request, RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
+        Limits, Now, PublicIndexLimits, Request, RetentionLimits, Timer, ToolKind, WatchRefusal, Write,
     },
 };
 

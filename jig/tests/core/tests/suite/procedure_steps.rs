@@ -11,6 +11,7 @@ use jig_test_profile::fixtures::unchanged;
 use skein_lib::{ReplyTo, Token};
 
 mod notices;
+mod operations;
 
 const PROCEDURE_CODE: u32 = 1;
 const DELEGATE_CALL: u64 = 9001;
@@ -40,10 +41,34 @@ fn program_world_with_batch(
     deadline: Option<skein_lib::Wall>,
     batch: Option<u32>,
 ) -> (World, u64) {
+    procedure_with_delegation(seed, actions, deadline, batch, 1)
+}
+
+fn procedure_with_delegation(
+    seed: u64,
+    actions: Option<Box<[connector::ProcedureAction]>>,
+    deadline: Option<skein_lib::Wall>,
+    batch: Option<u32>,
+    delegates: u32,
+) -> (World, u64) {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     if let Some(batch) = batch {
         limits.core.tasks.batch = batch;
+        limits.core.authority.batch = batch;
     }
+    limits.core.tasks.delegates = limits.core.tasks.delegates.max(delegates);
+    // The root and the procedure are live alongside the delegates, before any cancellation.
+    let live = delegates + 2;
+    limits.core.tasks.tasks = limits.core.tasks.tasks.max(live);
+    limits.core.tasks.project_tasks = limits.core.tasks.project_tasks.max(live);
+    limits.core.tasks.tree_tasks = limits.core.tasks.tree_tasks.max(live);
+    // Keep room for the simultaneous result and proposal credits.
+    if delegates > 1 {
+        limits.core.tasks.inbox_messages = 10;
+        limits.core.tasks.inbox_bytes = 1024;
+    }
+    let role = &mut configuration.core.seed_projects[0].policy.policy.roles[0].authority;
+    role.delegation.tasks = role.delegation.tasks.max(live);
     if let Some(actions) = actions {
         configuration.first.procedures[0].actions = actions;
         configuration.first.procedures[0].max_steps = 6;
@@ -54,6 +79,7 @@ fn program_world_with_batch(
     let mut procedure =
         member(&world, tasks::Executor::Procedure { connector: CONNECTOR, code: PROCEDURE_CODE }, b"procedure");
     procedure.authority.budget.deadline = deadline;
+    procedure.authority.delegation.tasks = delegates;
     world.send(world.run_act(
         core::CallKey { task: root_run.0, attempt: root_run.1, completion: COMPLETION, position: 0 },
         ReplyTo::new(Token::new(DELEGATE_CALL)),
@@ -61,7 +87,7 @@ fn program_world_with_batch(
         None,
     ));
     let core::CallPart::Delegated(numbers) = &world.answers.last().expect("procedure made").2 else {
-        panic!("procedure refused")
+        panic!("procedure refused: {:?}", world.answers.last())
     };
     let task = numbers[0].task;
     (world, task)
@@ -83,7 +109,10 @@ fn make_delegate(world: &mut World, procedure: u64) -> u64 {
     decide(
         world,
         procedure,
-        core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        core::ProcedureStep {
+            ops: Box::new([ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) }]),
+            ..core::ProcedureStep::new(core::StepEnd::Wait)
+        },
     );
     live_row(world, procedure).delegates[0]
 }
@@ -139,13 +168,22 @@ fn a_step_naming_a_moved_revision_is_refused_and_told_what_it_is_now() {
     ));
     world.send(root::Event::connector_up(1, jig::Up::Procedures(jig::procedures::Up::Wake { task: procedure })));
     let before = live_row(&world, child).clone();
+    let op = ops::Op::Amend {
+        task: child,
+        revision: 0,
+        change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
+    };
+    operations::assert_refused(
+        &mut world,
+        procedure,
+        0,
+        core::ProcedureStep { ops: Box::new([op.clone()]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        ops::Why::Moved { task: child, now: ops::party::Moved::Spec { revision: before.revisions.spec } },
+    );
     decide(
         &mut world,
         procedure,
-        core::ProcedureStep {
-            amendments: Box::new([core::StepAmendment { task: child, revision: 0, amendment }]),
-            ..core::ProcedureStep::new(core::StepEnd::Wait)
-        },
+        core::ProcedureStep { ops: Box::new([op]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
     );
     assert_eq!(live_row(&world, child), &before);
     let record = connector::Record::ProcedureDelegateOutcome {
@@ -289,13 +327,14 @@ fn a_procedure_proposes_a_widening_while_its_message_commits() {
         &mut world,
         procedure,
         core::ProcedureStep {
-            messages: Box::new([core::StepMessage {
-                notice: None,
-                target: child,
-                kind: tasks::MessageKind::Words,
-                words: b"hello".as_slice().into(),
-            }]),
-            proposals: Box::new([action.clone()]),
+            ops: Box::new([
+                ops::Op::Message { task: child, kind: tasks::MessageKind::Words, words: b"hello".as_slice().into() },
+                ops::Op::Propose {
+                    proposed: ops::Proposed::Task(action.clone()),
+                    reason: Box::new([]),
+                    as_holder: false,
+                },
+            ]),
             ..core::ProcedureStep::new(core::StepEnd::Wait)
         },
     );
@@ -360,7 +399,7 @@ fn a_procedure_asked_to_finish_by_a_grace_steps_as_on_an_amendment() {
         75,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Cancel {
+            ops::Op::Cancel {
                 task: procedure,
                 reason: b"finish procedure".as_slice().into(),
                 grace: Some(CANCEL_GRACE),
@@ -434,23 +473,16 @@ fn a_procedures_priority_change_names_no_revision_and_commits_after_a_spec_chang
     assert_eq!(state.steps, 2, "the priority step had no moved retry");
 }
 
-fn assert_cancel_refused(world: &mut World, procedure: u64, child: u64, cancels: Box<[core::StepCancel]>) {
+fn assert_cancel_refused(world: &mut World, procedure: u64, child: u64, cancels: Box<[ops::Op]>) {
     world.send(root::Event::connector_up(1, jig::Up::Procedures(jig::procedures::Up::Wake { task: procedure })));
     let before = live_row(world, child).clone();
     let parent = live_row(world, procedure).clone();
+    let mut ops = cancels.into_vec();
+    ops.push(ops::Op::Message { task: child, kind: tasks::MessageKind::Words, words: b"atomic".as_slice().into() });
     decide(
         world,
         procedure,
-        core::ProcedureStep {
-            messages: Box::new([core::StepMessage {
-                notice: None,
-                target: child,
-                kind: tasks::MessageKind::Words,
-                words: b"atomic".as_slice().into(),
-            }]),
-            cancels,
-            ..core::ProcedureStep::new(core::StepEnd::Wait)
-        },
+        core::ProcedureStep { ops: ops.into_boxed_slice(), ..core::ProcedureStep::new(core::StepEnd::Wait) },
     );
     assert_eq!(live_row(world, child), &before);
     assert_eq!(live_row(world, procedure), &parent);
@@ -464,7 +496,7 @@ fn a_cancel_of_an_unknown_task_leaves_the_whole_procedure_step_unmade() {
         &mut world,
         procedure,
         child,
-        Box::new([core::StepCancel { task: u64::MAX, reason: Box::new([]), grace: None }]),
+        Box::new([ops::Op::Cancel { task: u64::MAX, reason: Box::new([]), grace: None }]),
     );
 }
 
@@ -476,7 +508,7 @@ fn a_cancel_of_itself_leaves_the_whole_procedure_step_unmade() {
         &mut world,
         procedure,
         child,
-        Box::new([core::StepCancel { task: procedure, reason: Box::new([]), grace: None }]),
+        Box::new([ops::Op::Cancel { task: procedure, reason: Box::new([]), grace: None }]),
     );
 }
 
@@ -488,7 +520,7 @@ fn a_cancel_past_the_grace_bound_leaves_the_whole_procedure_step_unmade() {
         &mut world,
         procedure,
         child,
-        Box::new([core::StepCancel {
+        Box::new([ops::Op::Cancel {
             task: child,
             reason: Box::new([]),
             grace: Some(skein_lib::Duration::from_secs(601)),
@@ -505,8 +537,8 @@ fn a_duplicate_cancel_leaves_the_whole_procedure_step_unmade() {
         procedure,
         child,
         Box::new([
-            core::StepCancel { task: child, reason: Box::new([]), grace: None },
-            core::StepCancel { task: child, reason: Box::new([]), grace: None },
+            ops::Op::Cancel { task: child, reason: Box::new([]), grace: None },
+            ops::Op::Cancel { task: child, reason: Box::new([]), grace: None },
         ]),
     );
 }
@@ -544,9 +576,8 @@ fn a_kept_procedures_result_refuses_its_whole_step_including_its_message() {
         &mut world,
         procedure,
         core::ProcedureStep {
-            messages: Box::new([core::StepMessage {
-                notice: None,
-                target: dependency,
+            ops: Box::new([ops::Op::Message {
+                task: dependency,
                 kind: tasks::MessageKind::Words,
                 words: b"must not arrive".as_slice().into(),
             }]),
@@ -657,13 +688,10 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
         91,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Amend {
+            ops::Op::Amend {
                 task: procedure,
                 revision: before.revisions.spec,
-                change: jig_domain_contract::ops::Amending::People {
-                    amendment: Box::new(party_amendment),
-                    release: None,
-                },
+                change: ops::Amending::People { amendment: Box::new(party_amendment), release: None },
             },
         ),
     );

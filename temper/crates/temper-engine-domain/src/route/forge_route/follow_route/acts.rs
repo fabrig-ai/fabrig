@@ -1,7 +1,7 @@
 //! One decision rewires the chain before it cancels (forge/follows.md, 5).
-use super::{Box, Domain, Env, Limits, List, ProcedureStep, StepCancel, check, describe, forge, live, tasks};
+use super::{Box, Domain, Env, Limits, List, ProcedureStep, check, describe, forge, live, tasks};
 use forge::follows::FollowAct;
-use jig_domain_core::StepAmendment;
+use jig_domain_contract::ops::{Amending, Op};
 use skein_forge::api::Commit;
 
 pub(super) fn apply(
@@ -57,12 +57,7 @@ pub(super) fn apply(
     Some(())
 }
 fn cancel(decision: &mut ProcedureStep, task: u64, reason: Box<[u8]>) {
-    let mut cancels = List::uncapped();
-    for item in core::mem::replace(&mut decision.cancels, Box::new([])) {
-        cancels.push(item).expect("cancels");
-    }
-    cancels.push(StepCancel { task, reason, grace: None }).expect("act cancel");
-    decision.cancels = cancels.into_boxed();
+    super::super::append_ops(decision, Box::new([Op::Cancel { task, reason, grace: None }]));
 }
 fn amend(
     domain: &Domain,
@@ -73,29 +68,28 @@ fn amend(
     reason: &[u8],
 ) -> Option<()> {
     let record = domain.engine.core().tasks.task(task)?;
-    let mut amendments = List::uncapped();
-    for item in core::mem::replace(&mut decision.amendments, Box::new([])) {
-        amendments.push(item).expect("amendments");
-    }
-    amendments
-        .push(StepAmendment {
+    super::super::append_ops(
+        decision,
+        Box::new([Op::Amend {
             task,
             revision: record.revisions.spec,
-            amendment: tasks::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                release: None,
-                spec,
-                wake: None,
-                dependencies,
-                authority: None,
-                llm: None,
-                reason: reason.into(),
+            change: Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    tracked: None,
+                    addressed: None,
+                    instructions: None,
+                    release: None,
+                    spec,
+                    wake: None,
+                    dependencies,
+                    authority: None,
+                    llm: None,
+                    reason: reason.into(),
+                }),
+                keep_parameters: false,
             },
-        })
-        .expect("act amendment");
-    decision.amendments = amendments.into_boxed();
+        }]),
+    );
     Some(())
 }
 fn rewire(

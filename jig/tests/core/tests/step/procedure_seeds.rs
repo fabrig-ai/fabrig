@@ -115,7 +115,12 @@ fn step(
     decision: core::ProcedureStep,
 ) -> Vec<core::Request> {
     let (_, _, step) = domain.core().tasks.procedure_due(task).expect("procedure is due");
-    outputs(domain, env, core::Event::ProcedureStep { task, step, connector: CONNECTOR, code: PROCEDURE, decision })
+    collect(jig_core_world::test_support::answer_connector(
+        domain,
+        env,
+        CONNECTOR,
+        Up::Procedures(jig::procedures::Up::Step { task, step, code: PROCEDURE, decision }),
+    ))
 }
 
 fn numbers(domain: &core::Core, funder: tasks::Funder) -> tasks::Numbers {
@@ -226,7 +231,12 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
         &mut domain,
         &env,
         task,
-        core::ProcedureStep { batch: Box::new([member]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        core::ProcedureStep {
+            ops: Box::new([jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::Tasks(Box::new([member])),
+            }]),
+            ..core::ProcedureStep::new(core::StepEnd::Wait)
+        },
     );
     assert!(requests.iter().any(|request| matches!(
         request,

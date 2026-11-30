@@ -1,7 +1,7 @@
 //! Changed connector facts stay level-triggered through a pending step
 //! (jig/docs/design/domain/tasks/lifecycle.md, 3).
 use super::revisions::{Harness, task, to};
-use crate::{Active, Event, Executor, Phase, ProcedureDecision, ProcedureEnd};
+use crate::{Active, Event, Executor, Phase, ProcedureDecision, StepEnd};
 
 fn procedure() -> Harness {
     let mut h = Harness::new();
@@ -26,7 +26,7 @@ fn wait(h: &mut Harness) -> Box<[crate::Request]> {
         task: 1,
         step,
         read,
-        decision: ProcedureDecision::new(ProcedureEnd::Wait),
+        decision: ProcedureDecision::new(StepEnd::Wait),
     })
     .into_boxed_slice()
 }

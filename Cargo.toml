@@ -54,7 +54,9 @@ members = [
     "skein/crates/skein-toml",
     "skein/crates/skein-rustls-std",
     "skein/crates/skein-ui",
+    "skein/testing/skein-ui-fixtures",
     "skein/crates/skein-ui-bundle",
+    "skein/crates/skein-ui-css",
     "skein/crates/skein-ui-text",
     "skein/crates/skein-ui-screen",
     "skein/crates/skein-ui-screen-terminal",
@@ -79,6 +81,7 @@ members = [
     "skein/testing/skein-json-kit",
     "skein/testing/skein-http-kit",
     "skein/testing/skein-tls-kit",
+    "skein/testing/skein-tls-fixtures",
     "skein/testing/skein-llm-kit",
     "skein/testing/skein-fake-peers-kit",
     "skein/testing/skein-forge-kit",
@@ -515,7 +518,9 @@ skein-ui-text = { path = "skein/crates/skein-ui-text" }
 skein-ui-screen = { path = "skein/crates/skein-ui-screen" }
 skein-ui-screen-terminal = { path = "skein/crates/skein-ui-screen-terminal" }
 skein-ui = { path = "skein/crates/skein-ui" }
+skein-ui-fixtures = { path = "skein/testing/skein-ui-fixtures" }
 skein-ui-bundle = { path = "skein/crates/skein-ui-bundle" }
+skein-ui-css = { path = "skein/crates/skein-ui-css" }
 skein-forge-setup = { path = "skein/crates/skein-forge-setup" }
 skein-forge-client = { path = "skein/crates/skein-forge-client" }
 skein-forge = { path = "skein/crates/skein-forge" }
@@ -569,6 +574,7 @@ skein-protocol-kit = { path = "skein/testing/skein-protocol-kit" }
 skein-json-kit = { path = "skein/testing/skein-json-kit" }
 skein-http-kit = { path = "skein/testing/skein-http-kit" }
 skein-tls-kit = { path = "skein/testing/skein-tls-kit" }
+skein-tls-fixtures = { path = "skein/testing/skein-tls-fixtures" }
 skein-llm-kit = { path = "skein/testing/skein-llm-kit" }
 skein-fake-peers-kit = { path = "skein/testing/skein-fake-peers-kit" }
 skein-forge-kit = { path = "skein/testing/skein-forge-kit" }

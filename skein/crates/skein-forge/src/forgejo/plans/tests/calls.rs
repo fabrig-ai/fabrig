@@ -1077,7 +1077,7 @@ fn forgejo_pull_sizes_are_optional_lenient_and_follow_pull_for() {
     let mut expected = baseline;
     expected.size = Some(api::Size { files: u64::MAX, additions: 3, deletions: 0 });
     assert_eq!(run.answer(200, body.as_bytes()), Step::Done(Ok(Answer::Pull(expected))));
-    let recorded = include_str!("../../../../../../tests/http/transcripts/forgejo-pull-request.http");
+    let recorded = include_str!("forgejo-pull-request.http");
     let body = &recorded[recorded.find('{').unwrap()..];
     let mut limits = fixtures::profile_limits();
     limits.json.length = u32::try_from(body.len()).unwrap();

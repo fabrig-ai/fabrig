@@ -1,16 +1,13 @@
 //! Scripted HTTP responses, seeded streams and the forge component's io.
 use crate::{fixtures, github, peer::Peer};
 use skein_forge::api;
+use skein_forge_conformance::corpus::Corpus;
 use skein_forge_connection::{Answered, Component, Event, Limits, Request, Settings, Stopped};
 use skein_lib::{
     Duration, Env, Queue, Time, Token, Wall,
     stream::{Down, Fault, Up},
 };
-use std::{
-    collections::{BTreeMap, VecDeque},
-    fs,
-    path::Path,
-};
+use std::collections::{BTreeMap, VecDeque};
 /// With pending bytes and no demand, `Wire::answer` delivers a fragment on
 /// `chance(700)`: a quiet round can still leave bytes pending, three times in ten.
 /// Sixteen quiet rounds leave about four chances in a billion of stopping early.
@@ -886,13 +883,7 @@ impl Machine {
 /// Loads an untouched recorded HTTP response, including its headers and framing.
 #[must_use]
 pub fn case_bytes(case: &str) -> Vec<u8> {
-    fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tests/forge/conformance/transcripts")
-            .join(case)
-            .join("response"),
-    )
-    .expect("recorded response")
+    Corpus::Transcripts.response(case).expect("recorded response")
 }
 
 impl Cut {

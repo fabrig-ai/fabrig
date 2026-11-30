@@ -10,7 +10,7 @@
 use super::revisions::{Harness, task, to};
 use crate::{
     Active, Cancel, Capacity, CapacityAction, CapacityCause, Domain, Event, Executor, Funder, Key, LiveRoom, New,
-    Party, Phase, Problem, ProcedureDecision, ProcedureEnd, Refusal, Request, RoomWait, Stored,
+    Party, Phase, Problem, ProcedureDecision, Refusal, Request, RoomWait, StepEnd, Stored,
 };
 
 fn procedure(number: u64) -> New {
@@ -37,7 +37,7 @@ fn batch(h: &mut Harness, parent: u64, number: u64) -> Vec<Request> {
         read,
         decision: ProcedureDecision {
             batch: Box::new([child(parent, number)]),
-            ..ProcedureDecision::new(ProcedureEnd::Wait)
+            ..ProcedureDecision::new(StepEnd::Wait)
         },
     })
 }

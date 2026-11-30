@@ -19,8 +19,10 @@ cargo run -p forgejo-conformance -- \
   --scratch target/forgejo-conformance/component --out target/conformance-recording --component
 ```
 
-Record from a clean checkout, into ignored `target/` storage, then copy `facts.txt`, `transcripts/` and `deliveries/`
-from that output into this directory after the receipt succeeds.
+Record from a clean checkout into ignored `target/` storage. After the receipt
+succeeds, copy `facts.txt` into this directory and copy `transcripts/` and
+`deliveries/` into `skein/testing/skein-forge-conformance/`. Replay tests read
+those two directories through `skein-forge-conformance`'s `corpus` API.
 
 Scratch must be empty or absent, outside `/tmp`. The binary's first version
 line and SHA-256 are kept in `transcripts/binary.txt`.
@@ -133,8 +135,9 @@ cargo run -p forgejo-conformance -- --dispatch-inputs \
 ```
 
 Copy back only these new input captures (including
-`actions-dispatch-inputs-with-undeclared-name`) and the artifact captures, and
-merge only their fact lines. Retain every other group's bytes.
+`actions-dispatch-inputs-with-undeclared-name`) and the artifact captures into
+`skein/testing/skein-forge-conformance/transcripts/`, and merge only their fact
+lines into `facts.txt` here. Retain every other group's bytes.
 
 `--migrate` records copies and repository deletion alone, on two fresh loopback
 instances and a loopback HTTP proxy. The destination enables local migrations;
@@ -158,8 +161,9 @@ disconnects its client, or deletes its repository. Live deletion also checks
 that the name can be copied again after releasing the stalled migration.
 
 This mode writes only `setup-migrate-*` and `setup-repository-delete*` captures
-and its own fact lines. Add those lines and directories to the shared recording;
-retain every other group's bytes. A `fails` fact records Forgejo's differing
+and its own fact lines. Add those directories to
+`skein/testing/skein-forge-conformance/transcripts/` and merge those lines into
+`facts.txt` here; retain every other group's bytes. A `fails` fact records Forgejo's differing
 behavior and does not fail the recording command. Setup or secret-scan errors
 do fail the command. Without `--runner` the workflow-directory fact is
 `unchecked`; with the pinned runner it pushes a change to a copy containing

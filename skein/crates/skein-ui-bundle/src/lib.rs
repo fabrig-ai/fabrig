@@ -13,9 +13,7 @@ mod page;
 pub mod types;
 pub use digest::Digest;
 
-/// The kit's stylesheet, `skein-ui.css`, which every bundle holds first and a
-/// program printing pages beside it without a bundle copies (ui/web/README.md, 10).
-pub const STYLESHEET: &[u8] = include_bytes!("../skein-ui.css");
+pub use skein_ui_css::STYLESHEET;
 
 /// What the application gives the bundler.
 #[derive(Clone, Debug, PartialEq, Eq)]

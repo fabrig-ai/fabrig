@@ -305,7 +305,9 @@ ideal_instructions = 189_800_000_000
 [gate.default.temper.domain]
 cpu_s = 136
 instructions = 641_400_000_000
-accepted_instructions = 885_000_000_000
+# 886 G is a drafter's raise on the user's standing approval (11-30) over the user's 885 G above, for the watches' focused
+# tests (885.105 G with main at 884.014 G), to be brought down in the later pass.
+accepted_instructions = 886_000_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 

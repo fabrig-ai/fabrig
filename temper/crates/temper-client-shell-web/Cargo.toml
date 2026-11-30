@@ -45,6 +45,7 @@ disallowed_methods = "deny"
 
 [dev-dependencies]
 jig-protocol-config.workspace = true
+skein-ui-fixtures.workspace = true
 skein-scratch.workspace = true
 skein-world.workspace = true
 jig-client-protocol-link.workspace = true
