@@ -115,7 +115,7 @@ fn related_task_text_has_the_same_received_questions_as_its_document() {
     let key = core::CallKey { task, attempt, completion: 20, position: 0 };
     let (_, answer) = related_text(
         &mut world,
-        In::Hosting(host::Hosting::Read {
+        core::Event::Hosting(host::Hosting::Read {
             reader: Reader::Run { to: ReplyTo::new(Token::new(800)), key, standing: Standing::Itself },
             read: Read::RelatedTaskText { task, field: TaskTextField::Specification, from: 0, room: 80 },
         }),
