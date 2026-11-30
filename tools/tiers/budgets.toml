@@ -12,6 +12,8 @@
 # fuzzy temper domain's at 463 G and fuzzy temper system's at 153 G are the user's figures of 11-29 for a goal's own plan, whose
 # close, landing and checkout worlds the gate's suites gain. Default temper domain's at 885 G is the user's figure of 11-29 for
 # the pair goal's copy and landing stories and the ways gallery's hotfix and night-batch stories, to be profiled down later.
+# Fuzzy jig simulated's at 144 G is a drafter's raise on the user's standing approval (11-30) for the watches' fuzzy world
+# (jig's client-protocol world), to be brought down in the later pass.
 [tools]
 
 # Removed checks (section 13; none used a measured check counter):
@@ -303,7 +305,9 @@ ideal_instructions = 189_800_000_000
 [gate.default.temper.domain]
 cpu_s = 136
 instructions = 641_400_000_000
-accepted_instructions = 885_000_000_000
+# 886 G is a drafter's raise on the user's standing approval (11-30) over the user's 885 G above, for the watches' focused
+# tests (885.105 G with main at 884.014 G), to be brought down in the later pass.
+accepted_instructions = 886_000_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 
@@ -603,6 +607,7 @@ accepted_instructions = 187_900_000_000
 [gate.fuzzy.jig.simulated]
 cpu_s = 72
 instructions = 181_900_000_000
+accepted_instructions = 144_000_000_000
 
 [gate.fuzzy.jig.real-loop]
 cpu_s = 2
