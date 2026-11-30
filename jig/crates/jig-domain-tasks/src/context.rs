@@ -183,7 +183,7 @@ fn work_facts(domain: &Domain, number: u64) -> Option<WorkFacts> {
     Some(WorkFacts { root: work.root, recipes: work.recipes.clone(), charters: work.charters })
 }
 
-fn procedure_owner(task: &TaskRecord) -> Option<u16> {
+pub(crate) fn procedure_owner(task: &TaskRecord) -> Option<u16> {
     match task.executor {
         Executor::Procedure { connector, .. }
             if task.recurring.is_none() && !crate::gathering::executor(task.executor) =>

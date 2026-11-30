@@ -103,6 +103,7 @@ pub struct Domain {
     pub(crate) escalation_holders: Map<(u64, u64), ()>,
     pub(crate) hold_alarms: Deadlines<u64>,
     pub(crate) holder_changes: Map<u64, crate::holds::HolderFacts>,
+    pub(crate) delegate_moves: skein_lib::Set<u64>,
     pub(crate) hold_kinds: Map<crate::holds::KindKey, crate::HoldKind>,
     pub(crate) resource_access: Map<crate::holds::ResourceKey, crate::ResourceAccess>,
     pub(crate) resource_access_full: bool,
@@ -352,6 +353,7 @@ impl Domain {
             escalation_holders: Map::with_capacity(limits.tasks),
             hold_alarms: Deadlines::with_capacity(limits.tasks),
             holder_changes: Map::uncapped(),
+            delegate_moves: skein_lib::Set::with_capacity(u32::MAX),
             hold_kinds: Map::with_capacity(limits.hold_kinds),
             resource_access: Map::with_capacity(limits.resource_reports),
             resource_access_full: false,
@@ -1313,6 +1315,7 @@ pub fn step_with_charters(
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
     crate::holds::flush_moves(domain, was_ready, output_start, out);
+    crate::delegate_moves::flush(domain, was_ready, output_start, out);
 }
 
 /// The deadline that admission and wait records use, including time spent suspended.
@@ -1379,6 +1382,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
     crate::holds::flush_moves(domain, true, output_start, out);
+    crate::delegate_moves::flush(domain, true, output_start, out);
 }
 
 /// Changed connector facts wake an idle procedure or survive its pending step.
@@ -1715,10 +1719,14 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     let id = *domain.names.get(&number).expect("published task is named");
     let task = domain.tasks.get_mut(id).expect("published task is live");
     crate::holds::observe_move(&mut domain.holder_changes, task);
+    let moved = crate::delegate_moves::moved_requester(task);
     save_cold(task, out);
     crate::account_holds::changed(task, out);
     crate::changed::observe(task, env.wall);
     out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
+    if let Some(requester) = moved {
+        crate::delegate_moves::remember(domain, requester);
+    }
 }
 
 /// Compare before observe replaces the last published record (protocol/store/parts.md, 2).

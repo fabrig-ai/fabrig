@@ -51,6 +51,7 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             | procedures::Ask::Released { .. }
             | procedures::Ask::Closing { .. }
             | procedures::Ask::Ended { .. }
+            | procedures::Ask::DelegateMoved { .. }
             | procedures::Ask::Restored { .. },
         ) => {}
         Ask::Parts(

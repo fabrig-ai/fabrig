@@ -167,6 +167,11 @@ pub(super) fn connector_ask(
                 forge_route::procedure_changed(domain, env, decision, task);
             }
         }
+        Ask::Procedures(procedures::Ask::DelegateMoved { context, .. }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.keep_procedure_context(context);
+            }
+        }
         Ask::Procedures(procedures::Ask::Released { context }) => {
             if connector == domain.config.forge_connector {
                 let task = context.task;

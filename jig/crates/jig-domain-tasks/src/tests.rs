@@ -54,6 +54,7 @@ pub(crate) fn charters() -> Box<[crate::CharterModels]> {
 mod attempts;
 mod batch_bytes;
 mod decision_reads;
+mod delegate_moves;
 mod hold_origin;
 mod hold_words;
 mod holder_moves;

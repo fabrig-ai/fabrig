@@ -66,7 +66,10 @@ fn decide(
     decision: tasks::ProcedureDecision,
 ) -> List<procedures::Ask> {
     let read = core.tasks.procedure_offered(number);
-    asks(crate::routing::effect::procedure::apply(core, env, ReplyTo::new(REPLY), number, step, read, decision))
+    let routed = crate::routing::effect::procedure::apply(core, env, ReplyTo::new(REPLY), number, step, read, decision);
+    let mut out = Queue::uncapped();
+    crate::engine::hosts::emit(core, env, routed, &mut out);
+    engine_procedure_asks(out)
 }
 
 fn message(number: u64, from: tasks::Party, kind: tasks::MessageKind, at: Wall) -> tasks::Word {
@@ -154,6 +157,91 @@ fn procedure_lifecycle_notices_name_the_phase_and_revision_at_each_transition() 
     for (context, phase, hold) in expected {
         assert_eq!((context.task, &context.phase, context.revisions.hold), (TASK, &phase, hold));
     }
+}
+
+#[test]
+fn the_engine_coalesces_delegate_moves_and_step_made_covers_its_own_move() {
+    const TASK: u64 = 1;
+    const CHILD: u64 = 2;
+    let (mut core, env) = world();
+    let mut procedure = new_row(&core, TASK, PERIOD, None);
+    procedure.executor = EXECUTOR;
+    drop(make(&mut core, &env, PERSON, Box::new([procedure])));
+    let started = start(&mut core, &env);
+    let [procedures::Ask::Start { step: 1, .. }] = started.as_slice() else { panic!("first offer: {started:?}") };
+
+    let child = new_row(&core, CHILD, tasks::Funder::Task(TASK), None);
+    let decision =
+        tasks::ProcedureDecision { batch: Box::new([child]), ..tasks::ProcedureDecision::new(StepEnd::Wait) };
+    let asks = decide(&mut core, &env, TASK, 1, decision);
+    let [procedures::Ask::StepMade { task: TASK, context: Some(context), .. }] = asks.as_slice() else {
+        panic!("the step outcome alone covers the delegate becoming due: {asks:?}");
+    };
+    let [delegate] = context.delegates.as_ref() else { panic!("one live delegate") };
+    assert_eq!((delegate.task, &delegate.phase), (CHILD, &tasks::Phase::Active(tasks::Active::Due)));
+
+    // With no effects connectors, the close and settlement are sibling task
+    // decisions of one engine decision. The next Start is a separate timer.
+    let mut out = Queue::uncapped();
+    crate::engine::core_event(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(REPLY),
+            by: PERSON,
+            operation: tasks::Cancel { task: CHILD, reason: Box::new([]), grace: None, message: None },
+        }),
+        &mut out,
+    );
+    let asks = engine_procedure_asks(out);
+    let [procedures::Ask::Messaged { .. }, procedures::Ask::DelegateMoved { task: TASK, context }] = asks.as_slice()
+    else {
+        panic!("one final move after the result, with no Start in this decision: {asks:?}");
+    };
+    assert_eq!(Some(context.as_ref()), core.tasks.task_context(TASK).as_deref());
+    assert!(context.delegates.is_empty());
+    assert_eq!(context.ended_delegates.cancelled, 1);
+    let started = start(&mut core, &env);
+    let [procedures::Ask::Start { step: 2, context, .. }] = started.as_slice() else {
+        panic!("second offer: {started:?}")
+    };
+    assert!(context.delegates.is_empty());
+
+    let child = new_row(&core, 3, tasks::Funder::Task(TASK), None);
+    let next = tasks::ProcedureDecision { batch: Box::new([child]), ..tasks::ProcedureDecision::new(StepEnd::Wait) };
+    let made = decide(&mut core, &env, TASK, 2, next);
+    let [procedures::Ask::StepMade { tasks, .. }] = made.as_slice() else { panic!("second step: {made:?}") };
+    assert_eq!(tasks.as_ref(), &[3]);
+    let mut out = Queue::uncapped();
+    crate::engine::core_event(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(REPLY),
+            by: PERSON,
+            operation: tasks::Cancel { task: TASK, reason: Box::new([]), grace: None, message: None },
+        }),
+        &mut out,
+    );
+    let asks = engine_procedure_asks(out);
+    let [procedures::Ask::Closing { .. }, procedures::Ask::Messaged { .. }, procedures::Ask::Ended { context }] =
+        asks.as_slice()
+    else {
+        panic!("a procedure ending with its delegate needs no refresh: {asks:?}");
+    };
+    assert_eq!(context.task, TASK);
+    assert!(core.tasks.task_context(TASK).is_none());
+}
+
+fn engine_procedure_asks(mut out: Queue<Request>) -> List<procedures::Ask> {
+    let mut asks = List::uncapped();
+    while let Some(request) = out.pop() {
+        if let Request::Ask(connector, Ask::Procedures(ask)) = request {
+            assert_eq!(connector, OWNER);
+            asks.push(ask).expect("procedure fixture asks");
+        }
+    }
+    asks
 }
 
 #[test]

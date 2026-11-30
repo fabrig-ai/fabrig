@@ -7,7 +7,7 @@ use crate::{
         host::{Assemble, Channel, Down},
     },
 };
-use jig_domain_contract::{Ask, Connector, resources};
+use jig_domain_contract::{Ask, Connector, procedures, resources};
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
 use skein_lib::{Env, Queue, ReplyTo, Set, Token};
@@ -51,15 +51,17 @@ pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out
     }
     let output_start = out.len();
     let mut moved = Set::with_capacity(u32::MAX);
+    let mut procedures = Set::with_capacity(u32::MAX);
     let mut pending = Queue::uncapped();
-    emit_batch(core, batch, &mut pending, &mut moved, out);
+    emit_batch(core, batch, &mut pending, &mut moved, &mut procedures, out);
     for _ in 0..env.limits.routes {
         let Some(event) = pending.pop() else { break };
         let batch = crate::routing::step(core, env, event);
-        emit_batch(core, batch, &mut pending, &mut moved, out);
+        emit_batch(core, batch, &mut pending, &mut moved, &mut procedures, out);
     }
     assert!(pending.is_empty(), "host continuations finish in one decision");
     finish_holder_moves(core, output_start, moved, out);
+    finish_delegate_moves(core, output_start, &procedures, out);
 }
 
 fn emit_batch(
@@ -67,6 +69,7 @@ fn emit_batch(
     mut batch: Queue<Output>,
     pending: &mut Queue<CoreEvent>,
     moved: &mut Set<(u64, u16)>,
+    procedures: &mut Set<(u64, u16)>,
     out: &mut Queue<Request>,
 ) {
     for _ in 0..batch.len() {
@@ -76,6 +79,12 @@ fn emit_batch(
                 Ask::Resources(resources::Ask::HolderMoved { task, .. }),
             )) => {
                 moved.insert((task, connector)).expect("subset of this decision's connector notices");
+            }
+            Output::Port(Request::Ask(
+                Connector(connector),
+                Ask::Procedures(procedures::Ask::DelegateMoved { task, .. }),
+            )) => {
+                procedures.insert((task, connector)).expect("one candidate per procedure requester");
             }
             Output::Port(value) => out.push(value),
             Output::Host(work) => translate(core, work, pending, out),
@@ -97,6 +106,31 @@ fn finish_holder_moves(core: &Core, output_start: u32, mut moved: Set<(u64, u16)
     for &(task, connector) in &moved {
         if let Some(context) = core.tasks.task_context(task) {
             out.push(Request::Ask(Connector(connector), Ask::Resources(resources::Ask::HolderMoved { task, context })));
+        }
+    }
+}
+
+// Use the final context after all sibling and host routes. Their step outcomes
+// or lifecycle notices can cover a move from an earlier task-child decision.
+fn finish_delegate_moves(core: &Core, output_start: u32, moved: &Set<(u64, u16)>, out: &mut Queue<Request>) {
+    if moved.is_empty() || (core.start_phase().is_some() && !core.start_opened()) {
+        return;
+    }
+    for &(task, connector) in moved {
+        let Some(context) = core.tasks.task_context(task) else { continue };
+        let mut covered = false;
+        for request in out.iter().skip(skein_lib::usize_of(output_start)) {
+            if let Request::Ask(Connector(owner), Ask::Procedures(ask)) = request
+                && *owner == connector
+            {
+                covered = ask.covers_delegate_moves(&context, covered);
+            }
+        }
+        if !covered {
+            out.push(Request::Ask(
+                Connector(connector),
+                Ask::Procedures(procedures::Ask::DelegateMoved { task, context }),
+            ));
         }
     }
 }

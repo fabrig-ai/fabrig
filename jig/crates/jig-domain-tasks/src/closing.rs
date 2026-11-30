@@ -486,6 +486,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let words = ending_words(&ending);
     crate::subscriptions::notify_state(domain, number, state, words, out);
     out.push(Request::Ended { task: number, requester, ending, wake });
+    crate::delegate_moves::remember(domain, requester);
     fact(domain, Fact::Ended { task: number, status });
 }
 

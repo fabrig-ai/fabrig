@@ -77,6 +77,7 @@ pub use closer::CLOSER_WORDS;
 mod compound;
 mod context;
 mod control;
+mod delegate_moves;
 pub use compound::{CompoundAdmission, CompoundContext, CompoundTask, Operation};
 mod domain;
 mod payer;

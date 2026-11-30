@@ -192,6 +192,9 @@ pub enum Ask {
     Closing { context: Box<RunContext> },
     /// Notification: the task ended; `context.phase` carries the ending and any result.
     Ended { context: Box<RunContext> },
+    /// Notification: a delegate of this procedure task moved between phases; no answer
+    /// (jig/docs/design/domain/connectors-procedures.md, 1.8).
+    DelegateMoved { task: u64, context: Box<RunContext> },
     /// Notification: a live task after this connector's restore; no answer.
     Restored { context: Box<RunContext> },
     /// Notification: the step committed with these new tasks, question credits and spec revisions.
@@ -217,6 +220,45 @@ pub enum Ask {
     },
     /// Notification: the waits report was refused independently of the step; no answer.
     WaitsRefused { task: u64, why: ReportRefusal },
+}
+
+impl Ask {
+    /// Whether this and the preceding notices cover a delegate move. A late
+    /// notice with old phases can replace the connector's previously kept copy.
+    #[must_use]
+    pub fn covers_delegate_moves(&self, current: &RunContext, covered: bool) -> bool {
+        let (told, covers) = match self {
+            Self::Start { context, .. }
+            | Self::Held { context }
+            | Self::Released { context }
+            | Self::Closing { context }
+            | Self::Ended { context } => (Some(context.as_ref()), true),
+            Self::StepMade { context, .. } | Self::StepRefused { context, .. } => (context.as_deref(), true),
+            Self::Made { context } | Self::Messaged { context, .. } | Self::Restored { context } => {
+                (Some(context.as_ref()), covered)
+            }
+            Self::Seeded { .. }
+            | Self::PersonSeeded { .. }
+            | Self::DelegateMoved { .. }
+            | Self::WaitsRefused { .. } => {
+                return covered;
+            }
+        };
+        let Some(told) = told else { return covered };
+        if told.task != current.task {
+            return covered;
+        }
+        if !covers || told.ended_delegates != current.ended_delegates || told.delegates.len() != current.delegates.len()
+        {
+            return false;
+        }
+        for (before, after) in told.delegates.iter().zip(&current.delegates) {
+            if before.task != after.task || before.phase != after.phase {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 /// A connector's inputs on the procedures port.

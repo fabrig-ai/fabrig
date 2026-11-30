@@ -139,6 +139,7 @@ impl Story {
                     | procedures::Ask::Messaged { context, .. }
                     | procedures::Ask::Held { context }
                     | procedures::Ask::Released { context }
+                    | procedures::Ask::DelegateMoved { context, .. }
                     | procedures::Ask::Closing { context }
                     | procedures::Ask::Restored { context } => kept = Some(Some(context.clone())),
                     procedures::Ask::Ended { .. } => kept = Some(None),

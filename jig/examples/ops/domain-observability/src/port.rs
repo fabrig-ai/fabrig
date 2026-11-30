@@ -304,6 +304,7 @@ fn procedure(
         | procedures::Ask::Released { .. }
         | procedures::Ask::Closing { .. }
         | procedures::Ask::Ended { .. }
+        | procedures::Ask::DelegateMoved { .. }
         | procedures::Ask::Restored { .. }
         | procedures::Ask::StepMade { first: None, .. }
         | procedures::Ask::WaitsRefused { .. } => {}
