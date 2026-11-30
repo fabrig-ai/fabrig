@@ -40,4 +40,3 @@
   reproduces a page lacking it after a connect, and no process story
   connects with `--web`, as that walk does. Which of the two stands is
   the user's, not yet decided.
-- **Not yet:** 3: a busy naming a full table is said as any busy [in flight: change 27782].

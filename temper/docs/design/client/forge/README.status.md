@@ -82,5 +82,3 @@ stale-proof count draws nothing; a positive count remains (`../web/public.md`,
 
 - **Not yet:** 4.1: *Its size* on Needs you's and Home's cards, and on a phone [in flight: change 535].
 - **Not yet:** 4.1: the joined world's approval card showing the fake forge's size [in flight: change 536].
-- **Not yet:** 4.1: an approval card under Needs you is never marked " · Overdue": its row has no bound [in flight: change 27781].
-- **Not yet:** 4.2: a follow's ask is no card under Needs you or on Home, and no launchpad row [in flight: change 27836].

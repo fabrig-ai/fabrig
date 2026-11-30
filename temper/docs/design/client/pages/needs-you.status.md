@@ -14,4 +14,3 @@
   hold's facts raw under it: its specification's parameters, its
   reason's phrase, its account whole with the acts it names, and its
   revision [in flight: change 7579].
-- **Not yet:** 1, *A follow's owner*: no card for a follow's ask [in flight: change 27836].
