@@ -2,6 +2,8 @@
 
 2026-11-30. Where the tree's code lags or departs from [stock.md](stock.md).
 
+- **Not yet:** 2, *What the stock brings to every project*: a deployment's own rules and policy 1, and a goal's live work, never gain the brought executors; only live projects' policies do, so a goal started before a release is held at its landing [in flight: change 27630]
+- **Not yet:** 2, *What the stock brings to every project*: no start logs what it brought or left (`temper-engine-service-component/src/engine.rs`, `drain_settings_warning`) [in flight: change 27643]
 
 
 

@@ -1,6 +1,6 @@
 # authority: status
 
-2026-11-19. Where jig's code lags or departs from [authority.md](authority.md).
+2026-11-30. Where jig's code lags or departs from [authority.md](authority.md).
 
 Section 3 has no known gap in the asking family, bit 2,048, or
 `ToolKind::Ask` admission. A call without that family is beyond authority.
@@ -20,6 +20,7 @@ one account.
 
 ## Gaps and departures
 
+- **Not yet:** 6, *Effective authority*, *a widening*: no start brings a release's executors to a live task, so a goal started before the release is refused the jobs its landing delegates [in flight: change 27630]
 - **Not yet:** `ui-ask-m1`'s `proposal-read` part was never designed,
   according to the retirement brief. Its landed run proposal read needs
   design coverage reconciliation against `jig/docs/design/domain/engine/executors-tools.md`,
