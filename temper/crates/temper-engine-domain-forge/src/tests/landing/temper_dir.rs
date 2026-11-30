@@ -297,14 +297,9 @@ fn the_turn_checks_the_stack_tree_not_the_members_own_head() {
 #[test]
 fn the_turns_owner_sign_off_judges_each_covered_prefix() {
     let mut turn = Turn::new(false, true, false);
-    turn.d
-        .landing
-        .settings
-        .insert(
-            5,
-            crate::settings::ProjectLanding { temper_dir_sign_off: true, ..crate::settings::ProjectLanding::default() },
-        )
-        .unwrap();
+    let mut signers = skein_lib::Set::with_capacity(1);
+    signers.insert((5, REPO.forge)).unwrap();
+    turn.d.take_temper_dir_owner_signers(signers);
     let requests = turn.step(91, ReadFault::None);
     let members = evidence(&requests, 91);
     let prefix = members[0].facts.head.unwrap();

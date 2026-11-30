@@ -1,6 +1,6 @@
 //! The root maps forge reviews for the method check independently of landing rules.
 use super::approval_identity::{forge_with_only_temper, post_approval_read, settle};
-use super::light_rules::{change_row, pushed_path_change_in, pushed_path_change_with_base_edit};
+use super::light_rules::{change_row, pushed_path_change_after_adoption};
 use super::*;
 use temper_engine_domain_forge_change::{Repair, State};
 
@@ -14,7 +14,7 @@ pub(super) const METHOD: &[(&[u8], &[u8])] = &[
     (b".temper/charters/planner.md", b"+++\nsettings = 'implementer'\n+++\nPlan the change.\n"),
 ];
 
-fn world() -> World {
+fn world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
         .with_landing_deployment(Box::new([engine::LandingRule {
             sets: Box::new([]),
@@ -33,18 +33,26 @@ fn world() -> World {
         .with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
             let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
             implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
-            temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = true;
-            for stock in &mut config.kinds_stock {
-                if stock.kind == 4 && stock.scope == 1 {
-                    stock.value.size = temper_engine_smith::kinds::size(&stock.value.value);
-                }
+            config.forges[0].mode = mode;
+            if let Some(sign_off) = sign_off {
+                temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = sign_off;
+            } else {
+                config.kinds_stock = config.kinds_stock.iter().filter(|stock| stock.kind != 4).cloned().collect();
             }
         });
     forge_with_only_temper(&mut world);
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     super::rules_by_path::seed_signers(&mut world);
+    world.adopt();
+    world.until(Until::ForgeReplies);
+    world.restart_same();
+    world.until(Until::ForgeReplies);
     world.forge_reads = Some(Vec::new());
     world
+}
+
+fn connected() -> World {
+    world(forge_top::Mode::Connected, None)
 }
 
 fn request_changes(world: &mut World, task: u64) {
@@ -105,7 +113,8 @@ fn assert_probe_and_updated_method(
 #[test]
 fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() {
     for old_review in [None, Some(raw::Verdict::RequestChanges), Some(raw::Verdict::Approve)] {
-        let (mut world, task, original, base) = pushed_path_change_in(world(), false, b"main", METHOD);
+        let (mut world, task, original, base) =
+            pushed_path_change_after_adoption(connected(), b"main", METHOD, Some(b"other"));
         if let Some(verdict) = old_review {
             for _ in 0..200 {
                 if change_row(&world, task).pull.is_some() {
@@ -173,7 +182,8 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
         }
         world.close();
     }
-    let (mut world, _, _, _) = pushed_path_change_in(world(), false, b"main", &[(b"src/main.rs", b"new")]);
+    let (mut world, _, _, _) =
+        pushed_path_change_after_adoption(connected(), b"main", &[(b"src/main.rs", b"new")], Some(b"other"));
     settle(&mut world);
     assert_eq!(world.merges, 1, "uncovered changes don't need an owner");
     assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
@@ -181,9 +191,40 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
 }
 
 #[test]
+fn default_sign_off_waits_only_on_a_signable_forge_and_owners_can_turn_it_off() {
+    use forge_top::Mode::{Connected, Fake};
+    for (mode, sign_off, waits) in [(Connected, None, true), (Fake, None, false), (Connected, Some(false), false)] {
+        let world = world(mode, sign_off);
+        if sign_off.is_none() {
+            assert!(!world.store.rows.values().any(|record| matches!(
+                record,
+                Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Setting(row) if row.key.kind == 4)
+            )));
+        }
+        let (mut world, task, _, _) = pushed_path_change_after_adoption(world, b"main", METHOD, None);
+        settle(&mut world);
+        if waits {
+            assert_eq!(world.merges, 0, "a signable forge waits by default");
+            let row = change_row(&world, task);
+            assert!(matches!(row.change.state, State::Queued { .. }), "{:?}", row.change);
+            assert!(!row.change.owns_turn);
+            post_approval_read(&mut world, task, 7);
+            settle(&mut world);
+        }
+        assert_eq!(world.merges, 1, "{mode:?}, {sign_off:?}: {:?}", change_row(&world, task).change);
+        assert!(matches!(change_row(&world, task).change.state, State::Landed { .. }));
+        world.close();
+    }
+}
+
+#[test]
 fn a_first_faulty_method_is_repaired_before_landing() {
-    let (mut world, task, _, _) =
-        pushed_path_change_in(world(), false, b"main", &[(b".temper/ways.toml", b"format = 99\noffer = [\"pair\"]\n")]);
+    let (mut world, task, _, _) = pushed_path_change_after_adoption(
+        connected(),
+        b"main",
+        &[(b".temper/ways.toml", b"format = 99\noffer = [\"pair\"]\n")],
+        Some(b"other"),
+    );
     settle(&mut world);
     let row = change_row(&world, task);
     assert!(matches!(row.change.state, State::Repairing { why: Repair::TemperDir { .. }, .. }));
@@ -198,7 +239,7 @@ fn a_first_faulty_method_is_repaired_before_landing() {
 fn a_hooks_only_change_lands_without_a_method_comparison() {
     const MERGE_STEPS: u32 = 200;
     let (mut world, task, head, base) =
-        pushed_path_change_with_base_edit(world(), b"main", &[(b".temper/hooks/close", b"#!/bin/sh\n")], None);
+        pushed_path_change_after_adoption(connected(), b"main", &[(b".temper/hooks/close", b"#!/bin/sh\n")], None);
     for _ in 0..MERGE_STEPS {
         world.tick();
         if world.merges != 0 {

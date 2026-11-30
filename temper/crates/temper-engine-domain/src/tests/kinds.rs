@@ -2064,17 +2064,11 @@ fn judge_landing_value(
     answer
 }
 #[test]
-fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
+fn temper_dir_sign_off_is_accepted_even_on_unsignable_forges() {
     use forge::Mode::{Connected, Fake};
-    use jig_domain_people::Role::{Maintainer, Owner};
-    for (mode, role, writable, why) in [
-        (Connected, Owner, false, None),
-        (Connected, Maintainer, false, Some(b"forge.example".as_slice())),
-        (Connected, Owner, true, Some(b"second.example".as_slice())),
-        (Fake, Owner, true, Some(b"the playground's forge has no accounts".as_slice())),
-        (Fake, Owner, false, None),
-    ] {
-        let (mut owner, _) = reader_with_identity(Some(role), PROJECT, forge::user_key(1, 7));
+    use jig_domain_people::Role::Owner;
+    for mode in [Connected, Fake] {
+        let (mut owner, _) = reader_with_identity(Some(Owner), PROJECT, forge::user_key(1, 7));
         let mut config = resume_fixture::config(7);
         let first = config.forges.first().unwrap().clone();
         let second = forge::Configured { number: 2, mode, ..first.clone() };
@@ -2082,11 +2076,10 @@ fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
         let (mut domain, env) = resume_fixture::root_with_config(config);
         ::core::mem::swap(&mut domain.engine.core_mut().people, &mut owner.engine.core_mut().people);
         domain.forge.restore_begin(env.wall);
-        for (number, host, push) in [(1, b"forge.example".as_slice(), true), (2, b"second.example", writable)] {
+        for (number, host) in [(1, b"forge.example".as_slice()), (2, b"second.example")] {
             let mut repository = owned_repository(number);
             repository.project = PROJECT;
             repository.host = host.into();
-            repository.kinds.push = push;
             forge::step(
                 &mut domain.forge,
                 &env.with(env.limits.forge),
@@ -2094,28 +2087,14 @@ fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
                 &mut Queue::uncapped(),
             );
         }
-        let value = settings::Value::Landing(settings::ProjectLanding {
-            temper_dir_sign_off: true,
-            ..settings::ProjectLanding::default()
-        });
-        let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, value);
-        if let Some(reason) = why {
-            let connector::Judged::Refuse { why } = judged else {
-                panic!("an unsignable forge must refuse: {mode:?}, {role:?}")
-            };
-            assert!(why.starts_with(b"temper_dir_sign_off: "));
-            assert!(skein_lib::bytes::find(&why, reason).is_some(), "{why:?}");
-        } else {
-            let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
+        for temper_dir_sign_off in [true, false] {
+            let value = settings::Value::Landing(settings::ProjectLanding {
+                temper_dir_sign_off,
+                ..settings::ProjectLanding::default()
+            });
+            let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, value);
+            let connector::Judged::Accept { .. } = judged else { panic!("{mode:?}: {judged:?}") };
         }
-        let judged = judge_landing_value(
-            &mut domain,
-            &env,
-            4,
-            PROJECT,
-            settings::Value::Landing(settings::ProjectLanding::default()),
-        );
-        let connector::Judged::Accept { .. } = judged else { panic!("off is good: {judged:?}") };
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         judge(
             &mut domain,
@@ -2292,25 +2271,27 @@ fn start_with_landing(landing: Option<settings::ProjectLanding>, spec: u32) -> (
     let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits };
     let mut store = resume_fixture::StartStore::new();
     if let Some(landing) = landing {
-        let value = settings::SizedValue {
-            size: settings::landing_record(&landing)
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings"),
-            value: settings::Value::Landing(landing),
-        };
-        let row = Record::Forge {
-            row: Box::new(forge::Stored::Setting(settings::SettingRow {
-                key: settings::SettingKey { kind: 4, scope: PROJECT, number: 1, slot: settings::SettingSlot::Change },
-                edit: settings::Edit::Set(value),
-            })),
-        };
-        store.rows.insert(row.key(), row);
+        store.keep(stored_landing(landing));
     }
     crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
     assert_eq!(domain.start_stop(), None, "incomplete repairs never stop a start");
     (domain, env)
+}
+fn stored_landing(landing: settings::ProjectLanding) -> Record {
+    let value = settings::SizedValue {
+        size: settings::landing_record(&landing)
+            .measure(&temper_client_protocol_wire::v1::CEILINGS)
+            .expect("within ceilings"),
+        value: settings::Value::Landing(landing),
+    };
+    Record::Forge {
+        row: Box::new(forge::Stored::Setting(settings::SettingRow {
+            key: settings::SettingKey { kind: 4, scope: PROJECT, number: 1, slot: settings::SettingSlot::Change },
+            edit: settings::Edit::Set(value),
+        })),
+    }
 }
 fn keep_landing(domain: &mut Domain, env: &Env<RootLimits>, landing: settings::ProjectLanding) {
     let value = settings::SizedValue {
@@ -2359,15 +2340,49 @@ fn a_start_resolves_repairs_or_keeps_the_first_incomplete_field_without_stopping
 }
 #[test]
 fn temper_dir_sign_off_is_taken_only_at_start() {
-    let off = settings::ProjectLanding::default();
-    let on = settings::ProjectLanding { temper_dir_sign_off: true, ..off.clone() };
-    let (mut domain, env) = start_with_landing(Some(off.clone()), 8_192);
+    use jig_domain_people as people;
+    let (mut store, env) = resume::restored_start_store();
+    let forge = 1;
+    let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(forge) };
+    store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
+    let owner = |key| {
+        Record::Core(jig_domain_core::Record::People(people::Stored::Person {
+            number: 1,
+            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+        }))
+    };
+    store.keep(owner(forge::user_key(forge, 7)));
+    let start = |store: &mut resume_fixture::StartStore| {
+        let mut domain = Domain::new(resume_fixture::config(7), &env.limits).unwrap();
+        crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
+        store.run(&mut domain, &env, false);
+        assert!(domain.ready());
+        domain
+    };
+
+    let on = settings::ProjectLanding::default();
+    let off = settings::ProjectLanding { temper_dir_sign_off: false, ..on.clone() };
+    store.keep(stored_landing(off.clone()));
+    let mut domain = start(&mut store);
     keep_landing(&mut domain, &env, on.clone());
     assert!(!domain.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
-    let (mut restarted, env) = start_with_landing(Some(on), 8_192);
+    assert!(!domain.forge.temper_dir_sign_off_in_force(PROJECT, forge));
+
+    store.keep(stored_landing(on));
+    let mut restarted = start(&mut store);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
     keep_landing(&mut restarted, &env, off);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
+
+    let (mut unlinked, _) = reader_in(Some(people::Role::Owner), PROJECT);
+    ::core::mem::swap(&mut restarted.engine.core_mut().people, &mut unlinked.engine.core_mut().people);
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
+    store.keep(owner(people::IdentityKey { provider: 0, subject: b"unlinked owner".as_slice().into() }));
+    let restarted = start(&mut store);
+    assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
 }
 #[test]
 fn accepted_repair_settings_wait_for_the_next_start() {

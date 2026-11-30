@@ -333,13 +333,17 @@ impl Domain {
     }
 
     /// A project's one clean owner approval for a change covered by the check.
-    pub(crate) fn temper_dir_sign_off(&self, project: u32, evidence: TemperDirEvidence) -> Option<Criterion> {
+    pub(crate) fn temper_dir_sign_off(
+        &self,
+        repository: &Repository,
+        evidence: TemperDirEvidence,
+    ) -> Option<Criterion> {
         let temper = match evidence {
             TemperDirEvidence::Uncovered => false,
             TemperDirEvidence::Pending | TemperDirEvidence::Passed { .. } => true,
             TemperDirEvidence::GoalPassed { temper, .. } => temper,
         };
-        if temper && self.landing_settings(project)?.temper_dir_sign_off {
+        if temper && self.temper_dir_sign_off_in_force(repository.project, repository.provider.forge) {
             Some(Criterion::Approval {
                 role: jig_domain_people::Role::Owner.number(),
                 people: 1,
@@ -415,7 +419,7 @@ impl Domain {
                 }
             }
         }
-        if !up_to_date && let Some(criterion) = self.temper_dir_sign_off(repository.project, evidence.temper_dir) {
+        if !up_to_date && let Some(criterion) = self.temper_dir_sign_off(repository, evidence.temper_dir) {
             criteria.push(criterion).ok()?;
         }
         Some(criteria.into_boxed())

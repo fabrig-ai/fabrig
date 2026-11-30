@@ -210,6 +210,7 @@ pub(crate) fn restore_page(
     }
     super::kinds::restored_figures(domain, env, decision);
     super::kinds::restored_repairs(domain, env.limits.tasks.spec_bytes);
+    super::kinds::restored_temper_dir_owner_signers(domain);
 }
 
 /// The project's role for a collaborator's forge permission (domain/forge/adoption.md).

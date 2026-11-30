@@ -2306,7 +2306,7 @@ fn unknown_settings_decisions_explain_that_the_proposal_is_not_waiting() {
 
 fn forge_value(kind: u32) -> Box<[u8]> {
     let json = if kind == 4 {
-        br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4,"temper_dir_sign_off":true}}]}"#.as_slice()
+        br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4,"temper_dir_sign_off":false}}]}"#.as_slice()
     } else if kind == 5 {
         br#"{"items":[{"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}}]}"#.as_slice()
     } else if kind == 8 {
@@ -2481,7 +2481,7 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             assert_eq!(answer.status, 0);
             let text = core::str::from_utf8(&answer.stdout).unwrap();
             if kind == 4 {
-                assert!(text.contains("\"temper_dir_sign_off\":true"), "{text}");
+                assert!(text.contains("\"temper_dir_sign_off\":false"), "{text}");
                 assert!(text.contains("\"copy_idle_ask_seconds\":259200"), "{text}");
                 assert!(text.contains("\"live_copies_per_person\":16"), "{text}");
             }

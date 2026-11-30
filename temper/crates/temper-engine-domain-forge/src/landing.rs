@@ -12,7 +12,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_forge::api;
-use skein_lib::{Env, List, Map, Queue, Token, Wall};
+use skein_lib::{Env, List, Map, Queue, Set, Token, Wall};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as policy;
 pub use temper_engine_domain_forge_vocabulary::landing::*;
@@ -65,6 +65,7 @@ pub(crate) struct State {
     pub(crate) receipts: Map<ReceiptKey, Receipt>,
     pub(crate) projects: Map<u32, ProjectLanding>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
+    owner_signers: Set<(u32, u16)>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
     pub(crate) pending: Map<Token, Pending>,
@@ -304,6 +305,7 @@ impl State {
             receipts: Map::with_capacity(receipt_slots(l).expect("receipt bounds")),
             projects: Map::with_capacity(l.judge_projects),
             settings: Map::with_capacity(l.judge_projects),
+            owner_signers: Set::with_capacity(l.repositories),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
             pending: Map::with_capacity(l.landings),
@@ -393,6 +395,21 @@ impl Domain {
     #[must_use]
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         self.landing.settings.get(&project)
+    }
+    /// The project and forge pairs the root judged signable at the start (domain/forge/temper-dir.md, 5).
+    pub fn take_temper_dir_owner_signers(&mut self, signers: Set<(u32, u16)>) {
+        self.landing.owner_signers = signers;
+    }
+    /// Kind 4's sign-off and the forge's eligibility are both held from the start.
+    #[must_use]
+    pub fn temper_dir_sign_off_in_force(&self, project: u32, forge: u16) -> bool {
+        if !self.landing.owner_signers.contains(&(project, forge)) {
+            return false;
+        }
+        match self.landing_settings(project) {
+            Some(settings) => settings.temper_dir_sign_off,
+            None => crate::settings::TEMPER_DIR_SIGN_OFF_DEFAULT,
+        }
     }
     #[must_use]
     pub fn project_checks_can_flake(&self, project: u32) -> bool {

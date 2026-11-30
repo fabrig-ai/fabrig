@@ -227,11 +227,6 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>
         ) {
             return Some(why);
         }
-        if landing.temper_dir_sign_off
-            && let Some(why) = sign_off_refusal(domain, asked.scope)
-        {
-            return Some(why);
-        }
         if let Some(repairs) = &landing.repairs {
             return project_settings::repair_refusal(core, &crate::limits::core_limits(&domain.limits), repairs);
         }
@@ -240,20 +235,18 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>
     project_settings::refusal(core, forge, asked, standing_owner)
 }
 
-fn sign_off_refusal(domain: &Domain, project: u32) -> Option<Box<[u8]>> {
+pub(super) fn restored_temper_dir_owner_signers(domain: &mut Domain) {
     let owner = jig_domain_people::Role::Owner.number();
-    for (forge, host) in domain.forge.writable_forges(project) {
-        if fake_forge(domain, forge) {
-            return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
-        }
-        if eligible_people(domain, project, forge, owner) == 0 {
-            return Some(skein_lib::bytes::concat(&[
-                b"temper_dir_sign_off: no eligible project owner on forge ",
-                host,
-            ]));
+    // Each pair has at least one repository writable by that project.
+    let mut signers = skein_lib::Set::with_capacity(domain.limits.forge.repositories);
+    for &project in &domain.engine.core().projects {
+        for (forge, _) in domain.forge.writable_forges(project) {
+            if !fake_forge(domain, forge) && eligible_people(domain, project, forge, owner) > 0 {
+                signers.insert((project, forge)).expect("one entry per project and signable forge");
+            }
         }
     }
-    None
+    domain.forge.take_temper_dir_owner_signers(signers);
 }
 
 pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {

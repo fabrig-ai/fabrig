@@ -61,6 +61,15 @@ pub(super) fn pushed_path_change_with_base_edit(
     base_edit: Option<&[u8]>,
 ) -> (World, u64, u64, u64) {
     world.adopt();
+    pushed_path_change_after_adoption(world, landing, edits, base_edit)
+}
+
+pub(super) fn pushed_path_change_after_adoption(
+    mut world: World,
+    landing: &[u8],
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+) -> (World, u64, u64, u64) {
     let start = world.fake.branch(b"org/repo", b"main").expect("initial main");
     if landing != b"main" {
         assert_eq!(

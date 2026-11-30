@@ -699,7 +699,7 @@ fn passed(
     pending.temper_dir.fact = change::TemperDir::Passed;
     let Some(row) = d.changes.get(&pending.task) else { return };
     let repository = d.repository(row.repository).expect("adopted repository");
-    let sign_off = d.temper_dir_sign_off(repository.project, judged.evidence()).is_some();
+    let sign_off = d.temper_dir_sign_off(repository, judged.evidence()).is_some();
     if judged.goal
         && let Some(pass) = d.temper_dir_passes.get_mut(&pending.task)
     {
@@ -745,7 +745,7 @@ impl Domain {
         let judged = pending.temper_dir.judged.expect("only a passed check asks for sign-off");
         let head = judged.tree;
         if let Some(Criterion::Approval { role, freshness, people }) =
-            self.temper_dir_sign_off(repository.project, judged.evidence())
+            self.temper_dir_sign_off(repository, judged.evidence())
         {
             pending.temper_dir.fact = match judge::approval(
                 role,
