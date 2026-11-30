@@ -25,11 +25,14 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
 - **A project's ways' value** is a `ProjectWays` record in temper's
   codec, read by the client alone (`../../client/pages/settings.md`, 2):
   `drafts`, `goals` and `changes`, each a bool, whether chats
-  offer drafts and whether the rail offers Goals and Changes; the Away
+  offer drafts and whether Work draws its Goals and Changes filters. Off,
+  a switch hides its filter where Work's rule would draw it, in a project
+  holding a goal too, but never Work's current filter; on, it draws none
+  the rule hides (`../../client/pages/work.md`, 1, *Its filters*;
+  `../../draft/surfaces.md`, section 12); the Away
   switch shows by a project's classes (kind 8; `../../client/pages/README.md`
-  ). An Ask temper chat offers a draft regardless, and Goals
-  stays shown for a current Goals or goal page or a project holding a goal
-  (`../../client/pages/README.md` and `../../client/view-navigation.md`, 1). The `way` is a template's number,
+  ). An Ask temper chat offers a draft regardless, and kind 7's switches
+  hide no entry of the rail (`../../client/view-navigation.md`, 1). The `way` is a template's number,
   the way a goal starts by, 0 for the first the project offers with
   `tracked` set. Its bound, the
   kind's, is its encoding; the engine decides nothing by it. A value of

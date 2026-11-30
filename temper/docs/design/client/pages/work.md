@@ -480,7 +480,8 @@
   report's headline and when it was written (`goal.md`, 1, *A goal's
   report*; `../forge/parts.md`, 3), with no read per row. The needs are
   the project's needs watch's need rows (`needs-you-state.md`, 1, *The
-  project's needs*), each row's `selection` naming its goals: its document
+  project's needs*), never its updates, such as a goal's result to the
+  person who started it, each need row's `selection` naming its goals: its document
   as last delivered, with no read, so a need the engine marks reaches the
   page in that watch's next delivery and no delivery of the rail's or the
   goals' asks anything. Until it is delivered the selection is not known;
@@ -522,7 +523,7 @@
 
   | State | When | Word |
   |---|---|---|
-  | needs | a needs row's `selection` names the goal | "needs funds" where the goal's own chip is held for `HoldCategory::Exceeded`, else "needs you" |
+  | needs | live, a needs row's `selection` names the goal | "needs funds" where the goal's own chip is held for `HoldCategory::Exceeded`, else "needs you" |
   | paused | live, held by a placed hold of mode Stop over its own subtree | "paused by you" |
   | waits | live, its chip's phase `ChipPhase::Waiting` listing a dependency, or with `more` | "waits for you" where a dependency is the reader's own need (below); else "waits on NAME" for one, "waits on NAME and NAME" for two whose lines are held, "waits on N tasks" for any other, N its listed dependencies, "N+" with `more` |
   | waits for room | live, its phase `ChipPhase::Waiting` with no dependency listed and `holds` | "waits for its resources"; "waits for room" once a project names a capacity (`../../draft/milestones.md`, section 11), which none does yet |

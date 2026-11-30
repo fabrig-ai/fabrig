@@ -172,7 +172,7 @@ pub enum Call {
         message: Box<[u8]>,
     },
     CommitTree {
-        parent: u64,
+        parent: Option<u64>,
         merging: Option<u64>,
         tree: Box<[api::File]>,
         message: Box<[u8]>,

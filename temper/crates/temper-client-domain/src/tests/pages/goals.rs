@@ -145,22 +145,13 @@ impl Harness {
         crate::step(&mut self.root, &fixtures::env(&fixtures::limits()), event, &mut self.out);
     }
     fn deliver_needs(&mut self, goals: &[u64]) {
-        let mut document = empty_inbox();
-        if !goals.is_empty() {
-            let row = temper_fixtures::client_documents::entry(
-                c::ObjectKey::PersonTask(GOAL),
-                fixtures::PROJECT,
-                1,
-                Wall::EPOCH,
-                None,
-            );
-            document.selection = Some(List::from_boxed(Box::new([c::InboxSelection {
-                cursor: row.cursor,
-                goals: List::from_boxed(goals.into()),
-            }])));
-            document.needs = List::from_boxed(Box::new([row]));
-            document.cached_needs = 1;
+        if goals.is_empty() {
+            self.deliver_inbox(empty_inbox());
+        } else {
+            self.deliver_inbox(inbox_with_selection(&[(c::ObjectKey::PersonTask(GOAL), goals)]));
         }
+    }
+    fn deliver_inbox(&mut self, document: c::Inbox) {
         self.event(crate::Event::Client {
             event: jig_client::Event::Up {
                 up: Up::Watched {
@@ -393,10 +384,10 @@ fn each_state_of_the_table_reads() {
         (None, State::Failed),
     ] {
         let mut chip = paused.clone();
-        chip.details.phase = c::ChipPhase::Ended;
+        phase(&mut chip, c::ChipPhase::Ended);
         chip.details.details.ending = ending;
         cases.push((chip.clone(), false, false, 0, expected)).expect("state cases fit");
-        cases.push((chip, true, true, 1, State::Needs { funds: false })).expect("state cases fit");
+        cases.push((chip, true, true, 1, expected)).expect("state cases fit");
     }
     for (mode, scope, lifted) in [
         (c::HoldMode::Drain, c::HoldScope::Subtree { task: GOAL }, false),
@@ -412,7 +403,8 @@ fn each_state_of_the_table_reads() {
         cases.push((chip, false, true, 1, State::Running)).expect("state cases fit");
     }
     for (chip, needs, report, delegates, expected) in &cases {
-        assert_eq!(goals::state(chip, *needs, *report, *delegates), *expected);
+        let state = goals::state(chip, *needs, *report, *delegates);
+        assert_eq!(state, *expected, "phase {:?}, needs {needs}", chip.details.phase);
         let filters = match expected {
             State::Needs { .. } => [true, true, false, false],
             State::Planning | State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => {
@@ -423,7 +415,7 @@ fn each_state_of_the_table_reads() {
         for (filter, selected) in
             [GoalsFilter::All, GoalsFilter::Needs, GoalsFilter::Live, GoalsFilter::Ended].into_iter().zip(filters)
         {
-            assert_eq!(goals::shown(filter, *expected), selected);
+            assert_eq!(goals::shown(filter, state), selected);
         }
     }
 }
@@ -515,6 +507,47 @@ fn needs_come_from_the_project_watch_selection() {
     assert!(!h.goals().needs_person(GOAL));
     assert!(!h.goals().needs_own(GOAL));
     no_needs_reads(&h.reads());
+}
+
+#[test]
+fn a_landed_goals_result_is_no_need() {
+    let mut h = Harness::new();
+    h.deliver_inbox(inbox_with_selection(&[(c::ObjectKey::Result(GOAL), &[GOAL])]));
+    let mut landed = line(GOAL, Wall::EPOCH);
+    phase(&mut landed.chip, c::ChipPhase::Ended);
+    landed.chip.details.details.ending =
+        Some(c::ChipEnding::Done(c::ResultValue::Report(fixtures::chat::document_text(b"done"))));
+    let read = ended_read(&h.reads());
+    h.answer(read, page(&[landed], false));
+
+    let goals = h.goals();
+    let row = goals.ended().first().expect("the landed goal");
+    let needs = goals.needs_person(GOAL);
+    assert!(goals.needs_known());
+    assert!(!needs, "a result is an update, not a need");
+    assert!(!goals.needs_own(GOAL));
+    let state = goals::state(&row.chip, needs, goals.report(GOAL).is_some(), row.delegates_total);
+    assert_eq!(state, State::Landed);
+    for (filter, shown) in
+        [(GoalsFilter::Ended, true), (GoalsFilter::All, true), (GoalsFilter::Needs, false), (GoalsFilter::Live, false)]
+    {
+        assert_eq!(goals::shown(filter, state), shown);
+    }
+}
+
+#[test]
+fn only_the_need_counts_in_a_mixed_delivery() {
+    let mut h = Harness::new();
+    h.deliver_inbox(inbox_with_selection(&[
+        (c::ObjectKey::PersonTask(OTHER), &[OTHER]),
+        (c::ObjectKey::Result(GOAL), &[GOAL]),
+    ]));
+
+    let goals = h.goals();
+    assert!(goals.needs_person(OTHER));
+    assert!(goals.needs_own(OTHER));
+    assert!(!goals.needs_person(GOAL), "a result is an update, not a need");
+    assert!(!goals.needs_own(GOAL));
 }
 
 #[test]
@@ -867,6 +900,24 @@ fn project_needs_watch(down: &[Down], project: u32) -> Option<Token> {
 }
 fn empty_inbox() -> c::Inbox {
     temper_fixtures::client_documents::inbox(List::uncapped(), 0, c::Count { value: 0, limited: false }, 0, false)
+}
+fn inbox_with_selection(entries: &[(c::ObjectKey, &[u64])]) -> c::Inbox {
+    use temper_fixtures::client_documents::{entry, inbox};
+
+    const FIRST_POSITION: u64 = 1;
+    let capacity = u32::try_from(entries.len()).unwrap();
+    let mut rows = List::with_capacity(capacity);
+    let mut selection = List::with_capacity(capacity);
+    for &(object, goals) in entries {
+        let row = entry(object, fixtures::PROJECT, FIRST_POSITION, Wall::EPOCH, None);
+        selection.push(c::InboxSelection { cursor: row.cursor, goals: List::from_boxed(goals.into()) }).unwrap();
+        rows.push(row).unwrap();
+    }
+    let mut document = inbox(rows, 0, c::Count { value: 0, limited: false }, 0, false);
+    document.cached_needs = document.needs.len();
+    document.cached_updates.value = document.updates.len();
+    document.selection = Some(selection);
+    document
 }
 
 #[test]

@@ -40,7 +40,8 @@ fn head(h: &Harness) -> Result<api::Answer, api::Error> {
 }
 fn commit(h: &mut Harness) -> u64 {
     domain::grant(&mut h.domain, b"acme/widgets", f::BOT, api::Permission::Write);
-    domain::commit_tree(&mut h.domain, &h.env.limits, h.first, None, Box::new([]), b"next").expect("fixture commit")
+    domain::commit_tree(&mut h.domain, &h.env.limits, Some(h.first), None, Box::new([]), b"next")
+        .expect("fixture commit")
 }
 #[test]
 fn a_minted_token_clones_and_pushes_on_the_private_route() {
@@ -274,7 +275,7 @@ fn github_fake_git_keeps_documents_refs_out_of_heads_but_reads_their_history() {
     let two = domain::commit_tree(
         &mut h.domain,
         &h.env.limits,
-        one,
+        Some(one),
         None,
         Box::new([api::File { path: boxed(b"plan.md"), content: boxed(b"plan bytes") }]),
         b"second save\n",

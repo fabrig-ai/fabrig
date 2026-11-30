@@ -72,14 +72,21 @@ proposed, what an action needs, and what an acceptance funds.
   held task, whose authority covers the decision (../authority.md,
   section 9), skipping procedures, kept tasks and conversations: procedures
   decide nothing, kept tasks start no run to decide (`lifecycle-endings.md`, 1), and a
-  conversation is ended by its requester (`lifecycle-endings.md`, 2). Above the tree's
+  conversation is ended by its requester (`lifecycle-endings.md`, 2). A
+  task whose authority does not cover it, one whose tasks made beneath
+  it have passed its delegation's tasks among them, is passed over as
+  these are: a task passed over never ends the route, which goes on to
+  the task above it. Above the tree's
   root task is whoever requested it: a party is the next holder there,
   when their authority covers it; past them, or past a root the
   deployment requested, it waits for the parties whose role the project's
   policy names for that kind of decision (../people/README.md, section 4). A
   party's own proposal waits there from the start. Where one waits is
   decided again when that holder ends, is held or kept, or no longer
-  covers it, and when it stalls.
+  covers it, and when it stalls. An escalation or a proposal waiting for
+  the parties the policy names stays with them, across a restart too,
+  even where a holder before them would cover it now: only a new hold,
+  a new proposal or a new pass-up takes the route afresh.
 - **A proposal nobody may accept is refused.** A proposal is never
   committed to wait for nobody. When the first holder it would wait for
   is the parties the project's policy names (a party's own proposal; a

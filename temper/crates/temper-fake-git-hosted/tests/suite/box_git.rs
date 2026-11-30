@@ -1,6 +1,7 @@
 //! The box's fake git invocation on the hosted disk and wire (temper/docs/design/testing/box/README.md, 3.13).
 mod wire;
 
+use super::documents;
 use skein_lib::Secret;
 use temper_box_shell::fake::git;
 use temper_fake::{credential, forge};
@@ -99,6 +100,7 @@ fn push(remote: &[u8]) -> Vec<Step> {
 }
 
 type Words = Box<[Box<[u8]>]>;
+type EnvironmentEntry = (Box<[u8]>, Box<[u8]>);
 
 #[derive(Clone, Copy)]
 enum Entry {
@@ -199,12 +201,7 @@ fn check_row(row: Row) {
         let mut arguments = invocation::arguments(&step.command).into_vec();
         arguments.extend(step.extra.map(Box::from));
         let (program, arguments) = row.entry.select(arguments, step.at);
-        let environment: Vec<_> = invocation::environment(b"/home", step.kind, Some(&identity))
-            .iter()
-            .map(|entry| entry.split_at(entry.iter().position(|b| *b == b'=').expect("environment entry")))
-            .filter(|(name, _)| Some(*name) != row.missing)
-            .map(|(name, value)| (Box::from(name), Box::from(&value[1..])))
-            .collect();
+        let environment = environment(step.kind, &identity, row.missing);
         let answer = hosted
             .run(row.endpoint, step.input, |root| git::invocation(&arguments, program, &environment, step.at, root));
         let stderr = step.stderr.replace("{remote}", &remote).replace("{address}", &row.endpoint.address().to_string());
@@ -235,6 +232,35 @@ fn check_row(row: Row) {
         assert_eq!(hosted.branch(&token), STORED);
         hosted.check_message(MESSAGE);
     }
+    hosted.finish();
+}
+
+fn environment(kind: Option<Kind>, identity: &Identity, missing: Option<&[u8]>) -> Vec<EnvironmentEntry> {
+    invocation::environment(b"/home", kind, Some(identity))
+        .iter()
+        .map(|entry| entry.split_at(entry.iter().position(|b| *b == b'=').expect("environment entry")))
+        .filter(|(name, _)| Some(*name) != missing)
+        .map(|(name, value)| (Box::from(name), Box::from(&value[1..])))
+        .collect()
+}
+
+#[test]
+fn documents_save_and_prepare_over_the_box_git_route() {
+    let token = credential::credential(SEED, credential::ADMIN_TOKEN);
+    let identity = Identity {
+        token: Secret::new(token.as_slice().into()),
+        login: ADMIN.into(),
+        name: b"QA".as_slice().into(),
+        email: b"qa@temper.invalid".as_slice().into(),
+    };
+    let mut hosted = Hosted::new(&token);
+    let endpoint = Endpoint::Forge;
+    documents::story(endpoint.remote().as_bytes(), 2, |op, command, kind, stdin| {
+        let (program, arguments) = Entry::Verb.select(invocation::arguments_for(op, command).into_vec(), WORK);
+        let environment = environment(kind, &identity, None);
+        hosted.run(endpoint, stdin, |root| git::invocation(&arguments, program, &environment, WORK, root))
+    });
+    hosted.check_documents();
     hosted.finish();
 }
 

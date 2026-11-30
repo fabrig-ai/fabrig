@@ -552,7 +552,10 @@ against.
   the committer's time in Unix seconds (`CommitMessage::time`), as a
   range's rows also do. A range stays oldest first.
 - **The scenario's commits:** `commit` returns `None` for an unchanged tree;
-  `merge_commit` and `commit_tree` store one anyway. A parent's id is less
+  `merge_commit` and `commit_tree` store one anyway. `commit_tree` naming
+  no parent stores a root commit, its message kept, as git's
+  `commit-tree` without `-p` does: a fake's git makes a full ref's first
+  commit so (`temper/docs/design/testing/fakes.md`, 3). A parent's id is less
   than its child's, as `git::Remote` asks (checkout.md, section 4).
 - **Faults, time and identity.** A git call meets section 2.3's latency, rate
   and faults; a fake that needs an instant answer sets the latencies to

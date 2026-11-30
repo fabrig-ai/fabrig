@@ -1,6 +1,6 @@
 # forgejo: status
 
-2026-11-21. Where the tree's code lags or departs from [forgejo.md](forgejo.md).
+2026-11-30. Where the tree's code lags or departs from [forgejo.md](forgejo.md).
 
 - **Not yet:** 1: the Forgejo layer closes or reopens a merged pull
   request as its domain does, `201`, where Forgejo answers `412`
