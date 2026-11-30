@@ -11,7 +11,10 @@ const WORDS: usize = 1024;
 impl Domain {
     /// Replace the volatile bounds used at the next judgement, without triggering a read.
     pub fn give_deployment_charters(&mut self, charters: crate::DeploymentCharters) {
-        *self.deployment_charters = charters;
+        if *self.deployment_charters != charters {
+            *self.deployment_charters = charters;
+            self.charter_revision = self.charter_revision.saturating_add(1);
+        }
     }
 
     #[must_use]

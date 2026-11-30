@@ -269,6 +269,7 @@ fn judge(case: &Case) -> Verdict {
         name: name.into(),
         bytes: Some(u64::from(FILE_BYTES)),
         parts: 4,
+        wakes: temper_protocol_temper_dir::WakeRoom::UNBOUNDED,
     });
     reading.judge(
         Home::Here,

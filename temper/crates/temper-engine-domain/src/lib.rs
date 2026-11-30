@@ -52,6 +52,7 @@ pub use store::{
 pub use admission::{completes, try_step};
 pub use boundary::Request as Output;
 pub use boundary::*;
+pub use deployment_charters::snapshot_after as deployment_charters_after;
 pub use domain::{Domain, Refused, StartStop, fire, refused, release, step};
 pub use jig_domain_core::{Charter, Delegate, Dependency, Model, ProcedureStep, RunCharter, RunPolicy, StepEnd};
 pub use limits::{

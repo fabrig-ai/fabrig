@@ -1,7 +1,8 @@
-//! The root maps forge reviews for the method check independently of landing rules.
+//! The root maps owners' reviews for `.temper/` independently of landing rules.
 use super::approval_identity::{box_world, forge_with_only_temper, post_approval_read, settle};
-use super::light_rules::{change_row, pushed_path_change_as, pushed_path_change_in, pushed_path_change_with_base_edit};
+use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_as};
 use super::*;
+use skein_forge::api::{Commit, Read};
 use temper_engine_domain_forge_change::{Repair, State};
 
 // Exercise sign-off on a method that passes the judgement (temper/docs/design/protocol/way-file.md, 2 and 9).
@@ -14,11 +15,25 @@ pub(super) const METHOD: &[(&[u8], &[u8])] = &[
     (b".temper/charters/planner.md", b"+++\nsettings = 'implementer'\n+++\nPlan the change.\n"),
 ];
 
-fn world() -> World {
-    world_with_sign_off(true)
+fn world_with_sign_off(sign_off: bool) -> World {
+    world(forge_top::Mode::Connected, Some(sign_off))
 }
 
-fn world_with_sign_off(sign_off: bool) -> World {
+fn world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
+    world_with_files(mode, sign_off, &[])
+}
+
+fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
+    let mut world = before_adoption(mode, sign_off, files);
+    world.adopt();
+    world.until(Until::ForgeReplies);
+    world.restart_same();
+    world.until(Until::ForgeReplies);
+    world.forge_reads = Some(Vec::new());
+    world
+}
+
+fn before_adoption(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
         .with_landing_deployment(Box::new([engine::LandingRule {
             sets: Box::new([]),
@@ -37,18 +52,30 @@ fn world_with_sign_off(sign_off: bool) -> World {
         .with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
             let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
             implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
-            temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = sign_off;
-            for stock in &mut config.kinds_stock {
-                if stock.kind == 4 && stock.scope == 1 {
-                    stock.value.size = temper_engine_smith::kinds::size(&stock.value.value);
+            config.forges[0].mode = mode;
+            if let Some(sign_off) = sign_off {
+                temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = sign_off;
+                for stock in &mut config.kinds_stock {
+                    if stock.kind == 4 && stock.scope == 1 {
+                        stock.value.size = temper_engine_smith::kinds::size(&stock.value.value);
+                    }
                 }
+            } else {
+                config.kinds_stock = config.kinds_stock.iter().filter(|stock| stock.kind != 4).cloned().collect();
             }
         });
     forge_with_only_temper(&mut world);
+    for (path, body) in files {
+        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, body, 1)
+            .expect("seed landing tip before adoption");
+    }
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     super::rules_by_path::seed_signers(&mut world);
-    world.forge_reads = Some(Vec::new());
     world
+}
+
+fn connected() -> World {
+    world(forge_top::Mode::Connected, None)
 }
 
 fn request_changes(world: &mut World, task: u64) {
@@ -109,7 +136,8 @@ fn assert_probe_and_updated_method(
 #[test]
 fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() {
     for old_review in [None, Some(raw::Verdict::RequestChanges), Some(raw::Verdict::Approve)] {
-        let (mut world, task, original, base) = pushed_path_change_in(world(), false, b"main", METHOD);
+        let (mut world, task, original, base) =
+            pushed_path_change_after_adoption(connected(), b"main", METHOD, Some(b"other"));
         if let Some(verdict) = old_review {
             for _ in 0..200 {
                 if change_row(&world, task).pull.is_some() {
@@ -177,7 +205,8 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
         }
         world.close();
     }
-    let (mut world, _, _, _) = pushed_path_change_in(world(), false, b"main", &[(b"src/main.rs", b"new")]);
+    let (mut world, _, _, _) =
+        pushed_path_change_after_adoption(connected(), b"main", &[(b"src/main.rs", b"new")], Some(b"other"));
     settle(&mut world);
     assert_eq!(world.merges, 1, "uncovered changes don't need an owner");
     assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
@@ -185,9 +214,40 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
 }
 
 #[test]
+fn default_sign_off_waits_only_on_a_signable_forge_and_owners_can_turn_it_off() {
+    use forge_top::Mode::{Connected, Fake};
+    for (mode, sign_off, waits) in [(Connected, None, true), (Fake, None, false), (Connected, Some(false), false)] {
+        let world = world(mode, sign_off);
+        if sign_off.is_none() {
+            assert!(!world.store.rows.values().any(|record| matches!(
+                record,
+                Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Setting(row) if row.key.kind == 4)
+            )));
+        }
+        let (mut world, task, _, _) = pushed_path_change_after_adoption(world, b"main", METHOD, None);
+        settle(&mut world);
+        if waits {
+            assert_eq!(world.merges, 0, "a signable forge waits by default");
+            let row = change_row(&world, task);
+            assert!(matches!(row.change.state, State::Queued { .. }), "{:?}", row.change);
+            assert!(!row.change.owns_turn);
+            post_approval_read(&mut world, task, 7);
+            settle(&mut world);
+        }
+        assert_eq!(world.merges, 1, "{mode:?}, {sign_off:?}: {:?}", change_row(&world, task).change);
+        assert!(matches!(change_row(&world, task).change.state, State::Landed { .. }));
+        world.close();
+    }
+}
+
+#[test]
 fn a_first_faulty_method_is_repaired_before_landing() {
-    let (mut world, task, _, _) =
-        pushed_path_change_in(world(), false, b"main", &[(b".temper/ways.toml", b"format = 99\noffer = [\"pair\"]\n")]);
+    let (mut world, task, _, _) = pushed_path_change_after_adoption(
+        connected(),
+        b"main",
+        &[(b".temper/ways.toml", b"format = 99\noffer = [\"pair\"]\n")],
+        Some(b"other"),
+    );
     settle(&mut world);
     let row = change_row(&world, task);
     assert!(matches!(row.change.state, State::Repairing { why: Repair::TemperDir { .. }, .. }));
@@ -198,34 +258,91 @@ fn a_first_faulty_method_is_repaired_before_landing() {
     world.close();
 }
 
-#[test]
-fn a_hooks_only_change_lands_without_a_method_comparison() {
-    const MERGE_STEPS: u32 = 200;
-    let (mut world, task, head, base) =
-        pushed_path_change_with_base_edit(world(), b"main", &[(b".temper/hooks/close", b"#!/bin/sh\n")], None);
-    for _ in 0..MERGE_STEPS {
-        world.tick();
-        if world.merges != 0 {
-            break;
-        }
-    }
-    assert_eq!(world.merges, 1);
-    let (head, base) = (translate::commit(head), translate::commit(base));
+const DELIVER: &[u8] = b".temper/hooks/deliver";
+const HOOK_EDIT: &[(&[u8], &[u8])] = &[(DELIVER, b"#!/bin/sh\nexit 0\n")];
+const SOURCE_EDIT: &[(&[u8], &[u8])] = &[(b"src/main.rs", b"new source\n")];
+
+fn hooks_world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
+    world_with_files(mode, sign_off, &[(DELIVER, b"#!/bin/sh\n")])
+}
+
+fn change_on_main(world: World, edits: &[(&[u8], &[u8])]) -> (World, u64, Commit, Commit) {
+    let (world, task, head, base) = pushed_path_change_after_adoption(world, b"main", edits, None);
+    (world, task, translate::commit(head), translate::commit(base))
+}
+
+fn assert_methodless_reads(world: &World, head: Commit, base: Commit, expected_comparisons: usize) {
     let reads = world.forge_reads.as_ref().expect("recorded forge reads");
-    for commit in [head, base] {
-        assert!(
-            reads.iter().any(|(_, read)| matches!(read,
-                skein_forge::api::Read::File { path, head, .. } if path.as_ref() == b".temper" && *head == commit
-            )),
-            "probe each exact tip"
-        );
+    let probes: Vec<_> = reads
+        .iter()
+        .filter_map(|(_, read)| match read {
+            Read::File { path, head: tip, .. } if path.as_ref() == b".temper" && [head, base].contains(tip) => {
+                Some(*tip)
+            }
+            _ => None,
+        })
+        .collect();
+    // The post-landing home read can also list a tip, so check the landing probe's first two reads.
+    assert!(probes.starts_with(&[head, base]), "probe both exact tips: {probes:?}");
+    let comparisons = reads.iter().filter(|(_, read)| *read == Read::Compare { before: base, after: head }).count();
+    assert_eq!(comparisons, expected_comparisons, "comparisons of the landing pair");
+    let judged: Vec<_> = reads
+        .iter()
+        .filter(|(_, read)| {
+            matches!(read, Read::File { path, head: tip, .. }
+            if path.starts_with(b".temper/") && [head, base].contains(tip))
+        })
+        .collect();
+    assert!(judged.is_empty(), "the landing check must not read below the listing: {judged:?}");
+}
+
+fn assert_landed(world: &World, task: u64) {
+    assert_eq!(world.merges, 1);
+    assert!(matches!(change_row(world, task).change.state, State::Landed { .. }));
+}
+
+#[test]
+fn hooks_land_without_comparison_where_sign_off_is_not_in_force() {
+    use forge_top::Mode::{Connected, Fake};
+    for (mode, sign_off) in [(Fake, None), (Connected, Some(false))] {
+        let (mut world, task, head, base) = change_on_main(hooks_world(mode, sign_off), HOOK_EDIT);
+        settle(&mut world);
+        assert_landed(&world, task);
+        assert_methodless_reads(&world, head, base, 0);
+        world.close();
     }
-    assert!(
-        !reads.iter().any(|(_, read)| matches!(read, skein_forge::api::Read::Compare { .. })),
-        "methodless change must not compare its head to its base: {reads:?}"
-    );
+}
+
+#[test]
+fn hooks_without_method_wait_for_an_owners_approval() {
+    let (mut world, task, head, base) = change_on_main(hooks_world(forge_top::Mode::Connected, None), HOOK_EDIT);
     settle(&mut world);
-    assert!(matches!(change_row(&world, task).change.state, State::Landed { .. }));
+    let row = change_row(&world, task);
+    assert!(matches!(row.change.state, State::Queued { .. }));
+    assert!(!row.change.owns_turn);
+    assert_eq!(world.merges, 0);
+    post_approval_read(&mut world, task, 7);
+    settle(&mut world);
+    assert_landed(&world, task);
+    assert_methodless_reads(&world, head, base, 1);
+    world.close();
+}
+
+#[test]
+fn a_source_change_with_hooks_compares_without_waiting() {
+    let (mut world, task, head, base) = change_on_main(hooks_world(forge_top::Mode::Connected, None), SOURCE_EDIT);
+    settle(&mut world);
+    assert_landed(&world, task);
+    assert_methodless_reads(&world, head, base, 1);
+    world.close();
+}
+
+#[test]
+fn a_source_change_without_temper_does_not_compare() {
+    let (mut world, task, head, base) = change_on_main(connected(), SOURCE_EDIT);
+    settle(&mut world);
+    assert_landed(&world, task);
+    assert_methodless_reads(&world, head, base, 0);
     world.close();
 }
 
@@ -283,11 +400,8 @@ fn a_saved_ci_file_supplies_repository_gates_after_restart() {
     const PATH: &[u8] = b".temper/ci.toml";
     const WORKFLOW: &[u8] = b".forgejo/workflows/alpha.yml";
     const CI: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
-    let mut world = world_with_sign_off(false);
-    for (path, content) in [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)] {
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, content, 1)
-            .expect("repository holds the file before being adopted");
-    }
+    let files = [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)];
+    let mut world = before_adoption(forge_top::Mode::Connected, Some(false), &files);
     world.adopt();
     settle(&mut world);
     let repository = forge_world::REPO;

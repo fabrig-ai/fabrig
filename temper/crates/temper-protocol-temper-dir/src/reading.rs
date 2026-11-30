@@ -1,6 +1,8 @@
 //! The reads of one immutable tree (temper/docs/design/domain/forge/temper-dir.md, 2).
 use crate::ci::tree::CiTree;
-use crate::{CHARTERS, CI_TOML, CiFile, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES, Workflows, read_ci};
+use crate::{
+    CHARTERS, CI_TOML, CiFile, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES, WAYS, Workflows, read_ci,
+};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
@@ -23,7 +25,7 @@ pub struct Unread;
 pub struct Reading {
     head: Commit,
     answer_bytes: u32,
-    root_read: bool,
+    root_present: Option<bool>,
     pub(crate) root_cut: bool,
     pub(crate) entries: Map<Box<[u8]>, Kept>,
     asked: u32,
@@ -91,10 +93,14 @@ impl Reading {
     pub fn new(head: Commit, answer_bytes: u32, workflows: Workflows) -> Self {
         // At most four listings, with at least one byte charged per entry by the forge.
         let entries = answer_bytes.min(FILE_BYTES).saturating_mul(4);
+        Self::empty(head, answer_bytes, entries, workflows)
+    }
+
+    fn empty(head: Commit, answer_bytes: u32, entries: u32, workflows: Workflows) -> Self {
         Self {
             head,
             answer_bytes,
-            root_read: false,
+            root_present: None,
             root_cut: false,
             entries: Map::with_capacity(entries),
             asked: 0,
@@ -102,6 +108,50 @@ impl Reading {
             workflows,
             ci_tree: None,
         }
+    }
+
+    pub(crate) fn from_files(files: &[(&[u8], &[u8])]) -> Self {
+        let count = u32::try_from(files.len()).expect("bounded revision files");
+        let mut reading = Self::empty([0; 32], FILE_BYTES, count.saturating_add(2), Workflows::Forgejo);
+        reading.keep_file_listing(ROOT, files, count);
+        for path in [CHARTERS, WAYS] {
+            if let Some(Kept::Directory { .. }) = reading.entries.get(path) {
+                reading.keep_file_listing(path, files, count);
+            }
+        }
+        let mut bodies = Map::with_capacity(count);
+        for &(path, body) in files {
+            let _previous = bodies.insert(path, body).expect("one body per file");
+        }
+        while let Some((path, Target::File(kind))) = reading.pending() {
+            let body = *bodies.get(path).expect("a listed regular file has a body");
+            let path = bytes::copy_of(path);
+            let bound = usize_of(kind.bound()).min(body.len());
+            let prefix = body.get(..bound).expect("bounded file prefix");
+            reading.keep_file(&path, kind, prefix, body.len() > bound);
+        }
+        reading
+    }
+
+    fn keep_file_listing(&mut self, parent: &[u8], files: &[(&[u8], &[u8])], count: u32) {
+        let mut names = Map::with_capacity(count);
+        for &(path, _) in files {
+            let Some(rest) = path.strip_prefix(parent) else { continue };
+            let Some(rest) = rest.strip_prefix(b"/") else { continue };
+            let (name, kind) = match bytes::find(rest, b"/") {
+                Some(end) => (rest.get(..end).expect("separator in path"), EntryKind::Directory),
+                None => (rest, EntryKind::File),
+            };
+            if parent == ROOT && name == b"hooks" {
+                continue;
+            }
+            let _previous = names.insert(name, kind).expect("one entry per distinct name");
+        }
+        let mut entries = List::with_capacity(names.len());
+        for (&name, &kind) in &names {
+            entries.push(Entry { name: bytes::copy_of(name), kind }).expect("one entry per name");
+        }
+        self.keep_directory(parent, entries.as_slice(), false);
     }
 
     /// The next request, or nothing once the tree is read or its bounds are reached.
@@ -207,13 +257,19 @@ impl Reading {
         Ok(())
     }
 
+    /// Whether the `.temper/` listing exists, or `None` before it is read.
+    #[must_use]
+    pub const fn root_present(&self) -> Option<bool> {
+        self.root_present
+    }
+
     /// Whether the root listing names the method, without reading its files.
     /// An unread or cut listing may not establish absence.
     #[must_use]
     pub fn method_present(&self) -> Option<bool> {
         if self.has_method() {
             Some(true)
-        } else if self.root_read && !self.root_cut {
+        } else if self.root_present.is_some() && !self.root_cut {
             Some(false)
         } else {
             None
@@ -226,7 +282,7 @@ impl Reading {
     pub fn ci_present(&self) -> Option<bool> {
         if self.entries.contains_key(CI_TOML) {
             Some(true)
-        } else if self.root_read && !self.root_cut {
+        } else if self.root_present.is_some() && !self.root_cut {
             Some(false)
         } else {
             None
@@ -295,7 +351,7 @@ impl Reading {
     }
 
     fn pending(&self) -> Option<(&[u8], Target)> {
-        if !self.root_read {
+        if self.root_present.is_none() {
             return Some((ROOT, Target::Directory));
         }
         for path in DIRECTORIES {
@@ -340,7 +396,7 @@ impl Reading {
         match target {
             Target::Directory => {
                 if path == ROOT {
-                    self.root_read = true;
+                    self.root_present = Some(false);
                     return;
                 }
             }
@@ -366,7 +422,7 @@ impl Reading {
             let _previous = self.entries.insert(path, kept).expect("listings fit the four forge answers");
         }
         if path == ROOT {
-            self.root_read = true;
+            self.root_present = Some(true);
             self.root_cut = cut;
         } else {
             let slot = self.entries.get_mut(path).expect("the directory was listed");

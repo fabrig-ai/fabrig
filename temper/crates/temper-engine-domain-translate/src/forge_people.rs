@@ -3,7 +3,7 @@
 use alloc::boxed::Box;
 use jig_domain_core::Core;
 use jig_domain_people as people;
-use skein_lib::{Decimal, List};
+use skein_lib::{Decimal, List, Map};
 use temper_engine_domain_forge::{self as forge, Signers, settings};
 
 /// Who a forge's user is in a project: the one lookup, by forge and user
@@ -248,9 +248,19 @@ fn fake_approval_words(project: u32) -> Box<[u8]> {
     words.into_boxed()
 }
 
-/// Why a writable forge cannot supply a project owner for sign-off, if any.
+/// Why a project's writable forge cannot supply an owner for sign-off, omitting signable pairs.
 #[must_use]
-pub fn unavailable_signers(
+pub fn signer_gaps(core: &Core, connector: &forge::Domain, pairs: &Map<(u32, u16), &[u8]>) -> Map<(u32, u16), Signers> {
+    let mut gaps = Map::with_capacity(pairs.len());
+    for (&(project, forge), &host) in pairs {
+        if let Some(reason) = unavailable_signers(&core.people, connector, project, forge, host) {
+            gaps.insert((project, forge), reason).expect("at most one reason per writable forge");
+        }
+    }
+    gaps
+}
+
+fn unavailable_signers(
     people: &people::Domain,
     connector: &forge::Domain,
     project: u32,
@@ -264,24 +274,4 @@ pub fn unavailable_signers(
     } else {
         None
     }
-}
-
-/// Refuse sign-off when a writable forge has no eligible project owner.
-#[must_use]
-pub fn sign_off_refusal(core: &Core, connector: &forge::Domain, project: u32) -> Option<Box<[u8]>> {
-    for (forge, host) in connector.writable_forges(project) {
-        match unavailable_signers(&core.people, connector, project, forge, host) {
-            Some(Signers::Playground) => {
-                return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
-            }
-            Some(Signers::NoOwner(host)) => {
-                return Some(skein_lib::bytes::concat(&[
-                    b"temper_dir_sign_off: no eligible project owner on forge ",
-                    &host,
-                ]));
-            }
-            Some(Signers::Owners) | None => {}
-        }
-    }
-    None
 }

@@ -53,6 +53,7 @@ pub enum StartStop {
 )]
 pub struct Domain {
     pub(crate) host_part: crate::room::HostPart,
+    pub(crate) stock_model_limits: crate::room::ModelLimits,
     revision: u64,
     held_bytes: u64,
     /// Retired M1 reset marker; readiness never reads it. Keeping the marker
@@ -732,6 +733,10 @@ impl Domain {
         Ok(Domain {
             rehearsal: None,
             host_part: config.host_part,
+            stock_model_limits: crate::room::ModelLimits {
+                alternatives: limits.settings.alternatives,
+                run_bytes: limits.journal.run_bytes,
+            },
             revision: 0,
             held_bytes: 0,
             calendar: calendar::Calendar::new(
@@ -950,16 +955,23 @@ impl Domain {
     /// over the supplied default its runs will read after the release links
     /// (temper/docs/design/domain/agent/room.md, 4.1).
     pub(crate) fn check_room(&self) -> Result<(), crate::room::Refusal> {
-        use jig_domain_core::settings::Setting;
         let current = &self.engine.core().current;
-        for setting in current.offered().into_boxed() {
-            if let Setting::Charter(number) = setting
-                && let Some(charter) = current.made_charter(number, false, &[])
+        let limits = core_limits(&self.limits);
+        let models = jig_domain_core::settings::catalogue::entries(current);
+        for number in current.offered_charters() {
+            if let Some(charter) = current.made_charter(number, false, &[])
+                && let Some(charter) = jig_domain_core::settings::charters::resolved(&charter, &models, &limits)
             {
                 self.host_part.check(&charter)?;
             }
         }
         Ok(())
+    }
+
+    /// Keep the configured bases of the two model resolution limits, so a change
+    /// dropping an override can be checked at the figure the next start will use.
+    pub fn set_stock_model_limits(&mut self, alternatives: u32, run_bytes: u32) {
+        self.stock_model_limits = crate::room::ModelLimits { alternatives, run_bytes };
     }
 
     pub(crate) fn stop_start(&mut self, stop: StartStop) {

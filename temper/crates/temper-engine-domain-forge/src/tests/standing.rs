@@ -53,7 +53,7 @@ pub(crate) fn fixture() -> (Domain, ChangeEvidence) {
         readback_owed: false,
         nearest_write: None,
         touched: Touched::UNKNOWN,
-        temper_dir: TemperDirEvidence::Uncovered,
+        temper_dir: TemperDirEvidence::UNCOVERED,
         size: None,
         prior: row.change.clone(),
         head: Some(HEAD),

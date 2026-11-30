@@ -17,7 +17,9 @@ mod way_judgement;
 pub use areas::{AREAS_TOML, AreasFile, FileArea, read_areas, write_areas};
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_project_charter};
 pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Workflows, read_ci, write_ci};
+pub use judge::judge_files;
 pub use reading::{MethodFile, Reading, Unread};
+pub use temper_engine_domain_room::WakeRoom;
 pub use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet,
     Defaults, Edge, Executor, Exit, ExitKind, Fault, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name,
@@ -53,7 +55,7 @@ pub enum Signers {
 }
 
 /// A tree's method and CI presence, and its first sixteen faults with the count past them.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Verdict {
     pub method: bool,
     pub ci: bool,
