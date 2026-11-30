@@ -390,6 +390,7 @@ fn an_escalation_read_shows_its_latest_decision_and_its_hold() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,
@@ -441,6 +442,7 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,

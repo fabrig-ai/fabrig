@@ -371,7 +371,7 @@ fn a_hold_changes_revision_for_a_new_hold_or_reason_but_not_a_pass() {
     test.send(Event::Release {
         reply_to: to(),
         by: Party::Person(9),
-        operation: Release { task: 1, again: None, message: None },
+        operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(test.revisions(1), Revisions { hold: 2, ..first });
     test.send(Event::Hold { task: 1, why: Hold::Budget });
@@ -655,7 +655,7 @@ fn an_uncertain_release_needs_exactly_one_repeat_choice() {
     let refused = test.send(Event::Release {
         reply_to: to(),
         by: Party::Person(9),
-        operation: Release { task: 1, again: None, message: None },
+        operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert!(refused.iter().any(|request| match request {
         Request::Refused { .. } => true,
@@ -665,7 +665,7 @@ fn an_uncertain_release_needs_exactly_one_repeat_choice() {
     let out = test.send(Event::Release {
         reply_to: to(),
         by: Party::Person(9),
-        operation: Release { task: 1, again: Some(false), message: Some(2) },
+        operation: Release { task: 1, revision: None, again: Some(false), message: Some(2) },
     });
     assert!(out.iter().any(|request| match request {
         Request::ResolveUncertain { task: 1, entry: 6, again: false } => true,
@@ -729,7 +729,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         &mut test,
         vec![
             crate::Operation::Message(crate::Message { task: STOPPED_TASK, word }),
-            crate::Operation::Release(Release { task: STOPPED_TASK, again: None, message: None }),
+            crate::Operation::Release(Release { task: STOPPED_TASK, revision: None, again: None, message: None }),
         ],
         10_000,
     );
@@ -1049,7 +1049,7 @@ fn lifecycle_wall_times_keep_the_first_start_through_duplicate_reports_holds_and
     h.send(Event::Release {
         reply_to: to(),
         by: Party::Person(9),
-        operation: Release { task: 1, again: None, message: None },
+        operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(h.domain.task(1).unwrap().run_since, started);
     assert_eq!(h.domain.task(1).unwrap().phase_since, Wall::from_nanos(19));

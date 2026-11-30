@@ -1240,6 +1240,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Budget,
             source: None,
@@ -1264,6 +1265,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Deadline,
             source: None,
@@ -1287,6 +1289,7 @@ fn a_release_after_a_pass_up_keeps_the_hold_revision_and_uses_the_partys_tree() 
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,
@@ -1430,6 +1433,7 @@ fn an_amendment_and_a_release_are_one_decision() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Budget,
             source: None,

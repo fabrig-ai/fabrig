@@ -51,7 +51,7 @@ fn cancel(task: u64) -> tasks::Cancel {
 }
 
 fn release(task: u64) -> procedures::Release {
-    procedures::Release { task, again: None, message: None }
+    procedures::Release { task, revision: None, again: None, message: None }
 }
 
 fn cancelled(out: &Queue<Request>, task: u64, by: tasks::Party) {

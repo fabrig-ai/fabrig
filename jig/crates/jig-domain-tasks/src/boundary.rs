@@ -1320,6 +1320,11 @@ pub enum Request {
         connector: u16,
         ask: jig_domain_contract::procedures::Ask,
     },
+    /// A connector's account hold began, moved, or ended.
+    TaskHoldNotice {
+        connector: u16,
+        ask: jig_domain_contract::resources::Ask,
+    },
     /// Question credits committed by a procedure step, returned to its outcome route.
     ProcedureQuestions {
         questions: Box<[jig_domain_contract::ops::QuestionContext]>,

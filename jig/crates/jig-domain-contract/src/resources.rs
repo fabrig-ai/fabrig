@@ -123,6 +123,31 @@ pub enum Writer {
     Effect { entry: u64 },
 }
 
+/// The reason a connector's account holds a task.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TaskHold {
+    pub why: Hold,
+    pub entry: Option<u64>,
+    pub words: Box<[u8]>,
+}
+
+/// The standing hold a fenced take expects to replace.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HoldFence {
+    Unheld,
+    Revision(u64),
+}
+
+/// Why a fenced take could not change the task's hold.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TaskHoldRefusal {
+    Placed,
+    /// The task is closing or no longer live.
+    Closed,
+    /// The task does not have the hold the fence expected.
+    Stale,
+}
+
 /// What the engine asks of a resource connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -134,6 +159,11 @@ pub enum Ask {
     HoldTaken { task: u64, resource: Name },
     /// Notification: a task released a hold; no answer.
     HoldReleased { task: u64, resource: Name },
+    /// Notification: a hold from this connector's account began or moved (`Some`),
+    /// or ended at this revision (`None`). A restored hold is told as begun.
+    TaskHold { task: u64, project: u32, revision: u64, held: Option<TaskHold> },
+    /// Notification: a fenced take did not change the task's hold.
+    TaskHoldRefused { task: u64, why: TaskHoldRefusal },
     /// Notification: a writer took the slot. A restored effect is identified by its entry alone.
     WriterTaken { task: Option<u64>, resource: Name, writer: Writer },
     /// Notification: a writer freed the slot. A restored effect may be identified by its entry alone.
@@ -192,8 +222,8 @@ pub enum Up {
     Drift { task: u64, resource: Name },
     /// Unasked: a resource was read afresh after a lost attempt.
     ReadAfresh { resource: Name },
-    /// Hold a task, optionally attributing the hold to a source.
-    Hold { task: u64, why: Hold, source: Option<Box<HoldSource>> },
+    /// Hold a task, optionally attributing the hold to a source. `None` leaves the take unfenced.
+    Hold { task: u64, why: Hold, source: Option<Box<HoldSource>>, fence: Option<HoldFence> },
     /// Keep a failed task's holding with its root.
     Retained { task: u64, root: u64, holding: Holding },
     /// Take the resource's writer slot for an outbox entry.

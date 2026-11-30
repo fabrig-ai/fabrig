@@ -610,6 +610,7 @@ fn tag_tasks(
         | tasks::Request::EscalationsInspected { .. }
         | tasks::Request::EscalationsRechecked { .. } => {}
         tasks::Request::Taken { task, holdings } => terminals::taken(core, env, task, holdings, pending, out),
+        tasks::Request::TaskHoldNotice { connector, ask } => terminals::resource_notice(out, connector, ask),
         tasks::Request::HoldReleased { task, resource } => terminals::resource_notice(
             out,
             resource.connector,

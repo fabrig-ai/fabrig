@@ -97,6 +97,9 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
         Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }) => {
             if restoring {
                 standing_resources(core, number, out);
+                for ask in core.tasks.restored_account_holds(number.0) {
+                    crate::routing::task::terminals::resource_notice(out, number.0, ask);
+                }
                 for context in core.tasks.restored_procedures(number.0) {
                     out.push(Output::Port(Request::Ask(
                         number,

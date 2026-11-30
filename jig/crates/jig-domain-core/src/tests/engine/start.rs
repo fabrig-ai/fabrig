@@ -748,6 +748,83 @@ fn a_connector_learns_its_standing_holds_and_writers_immediately_after_restore()
 }
 
 #[test]
+fn account_hold_restores_before_its_owning_connectors_procedure_context() {
+    const TASK: u64 = 2;
+    const WORDS: &[u8] = b"no room in the account";
+    let env = environment();
+    let executor = tasks::Executor::Procedure { connector: FIRST.0, code: 1 };
+    let rows = live_rows_with_executors(&env, config(SEED), &[(TASK, executor)]);
+    let mut world = World::with_env(env, rows, 8);
+    world.reach_loaded_restore();
+    world.step(restored(FIRST));
+    restored_contexts(&mut world, FIRST, &[TASK]);
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    world.linked();
+    world.page();
+    world.switch();
+    world.release();
+    world.opened();
+
+    let why = tasks::Hold::ResourceUnavailable;
+    let source = Box::new(tasks::HoldSource::Account { connector: FIRST.0, entry: None, words: WORDS.into() });
+    world.step(Event::Connector(
+        FIRST,
+        Up::Resources(resources::Up::Hold { task: TASK, why, source: Some(source), fence: None }),
+    ));
+    let revision = world.engine.core().tasks.task(TASK).expect("held task").revisions.hold;
+    let mut records = Map::with_capacity(world.store.rows.len().checked_add(world.out.len()).unwrap());
+    for (key, record) in &world.store.rows {
+        assert!(records.insert(key.clone(), record.clone()).unwrap().is_none());
+    }
+    while let Some(request) = world.out.pop() {
+        if let Request::Write(store::Write::Erase(key)) = &request {
+            drop(records.remove(key));
+        } else if let Request::Write(store::Write::Save(record)) = request {
+            drop(records.insert(record.key(), record).expect("room for decision's saves"));
+        }
+    }
+    let Some(Record::Tasks(tasks::Stored::Live(row))) = records.get(&Key::Tasks(tasks::Key::Live(TASK))) else {
+        panic!("the store retains the live task");
+    };
+    let tasks::Phase::Held { why: saved, .. } = row.phase else { panic!("the store retained the hold") };
+    assert_eq!((row.revisions.hold, saved), (revision, why));
+
+    let mut restarted = World {
+        engine: fresh_engine(&world.env.limits),
+        env: world.env,
+        out: Queue::uncapped(),
+        store: Store { rows: records, bound: world.store.bound },
+    };
+    restarted.reach_loaded_restore();
+    restarted.step(restored(FIRST));
+    let expected = resources::Ask::TaskHold {
+        task: TASK,
+        project: 1,
+        revision,
+        held: Some(resources::TaskHold { why, entry: None, words: WORDS.into() }),
+    };
+    let Some(Request::Ask(connector, Ask::Resources(ask))) = restarted.out.pop() else {
+        panic!("standing account hold comes first after Restore");
+    };
+    assert_eq!((connector, ask), (FIRST, expected));
+    let Some(Request::Ask(connector, Ask::Procedures(procedures::Ask::Restored { context }))) = restarted.out.pop()
+    else {
+        panic!("the hold precedes the procedure context");
+    };
+    assert_eq!((connector, context.task, context.revisions.hold), (FIRST, TASK, revision));
+    restarted.restore(SECOND);
+    restarted.step(restored(FIRST));
+    assert!(restarted.out.is_empty(), "a repeated Restored does not repeat the hold");
+    restarted.step(restored(SECOND));
+    restarted.linked();
+    restarted.page();
+    restarted.switch();
+    restarted.release();
+    restarted.opened(); // Catch-up follows without repeating the hold.
+}
+
+#[test]
 fn unfit_refuses_once_in_the_owning_connector_phase() {
     let mut world = World::new(Box::new([]), 2);
     world.reach_restore();

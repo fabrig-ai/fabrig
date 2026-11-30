@@ -375,7 +375,7 @@ fn a_full_pinned_table_holds_with_the_named_limit_and_release_registers_after_un
         tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(999)),
             by: tasks::Party::Person(1),
-            operation: tasks::Release { task: context.task, again: None, message: None },
+            operation: tasks::Release { task: context.task, revision: None, again: None, message: None },
         },
     );
     assert_eq!(domain.engine.core().tasks.task(context.task).unwrap().due_reason, tasks::Why::Released);

@@ -32,7 +32,7 @@ pub(super) fn apply_from(
         env,
         jig_domain_core::Event::Connector(
             Connector(domain.config.forge_connector),
-            Up::Resources(resources::Up::Hold { task, why, source: Some(Box::new(source.clone())) }),
+            Up::Resources(resources::Up::Hold { fence: None, task, why, source: Some(Box::new(source.clone())) }),
         ),
     );
     crate::route::route_engine_requests(domain, env, decision, requests);
@@ -291,6 +291,7 @@ pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: 
     crate::route::forge_up(
         domain,
         Up::Resources(resources::Up::Hold {
+            fence: None,
             task,
             why,
             source: Some(Box::new(source(domain, None, words.into_boxed()))),
@@ -306,6 +307,7 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
         crate::route::forge_up(
             domain,
             Up::Resources(resources::Up::Hold {
+                fence: None,
                 task,
                 why: tasks::Hold::EffectFailed,
                 source: Some(Box::new(source(domain, Some(account.entry), account.words.clone()))),
@@ -398,6 +400,7 @@ pub(in crate::route) fn hold_changed_charter(
     crate::route::forge_up(
         domain,
         Up::Resources(resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Procedure,
             source: Some(Box::new(tasks::HoldSource::Account {

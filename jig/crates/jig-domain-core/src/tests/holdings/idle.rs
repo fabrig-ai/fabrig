@@ -159,7 +159,7 @@ fn the_persons_release_starts_a_new_idle_span() {
         tasks::Event::Release {
             reply_to: reply(),
             by: OWNER,
-            operation: tasks::Release { task: TASK, again: None, message: None },
+            operation: tasks::Release { task: TASK, revision: None, again: None, message: None },
         },
     ));
     assert_idle(&mut core, &limits, release);

@@ -4840,7 +4840,12 @@ fn end_change_hold(domain: &mut Domain, task: u64) {
         procedures::Up::Control {
             reply: super::internal(u64::MAX),
             by: tasks::Party::Deployment { project: row.project },
-            control: procedures::Control::Release(procedures::Release { task, again: None, message: None }),
+            control: procedures::Control::Release(procedures::Release {
+                task,
+                revision: None,
+                again: None,
+                message: None,
+            }),
         },
     );
 }
@@ -5163,7 +5168,7 @@ fn change_hold(task: u64, end: &StepEnd) -> resources::Up {
         StepEnd::HoldFrom { why, source } => (*why, Some(source.clone())),
         StepEnd::Result(_) | StepEnd::Wait => unreachable!("a change hold decides a task hold"),
     };
-    resources::Up::Hold { task, why, source }
+    resources::Up::Hold { fence: None, task, why, source }
 }
 
 pub(crate) fn outputs(
@@ -5778,6 +5783,7 @@ fn outputs_judging(
                         super::forge_up(
                             domain,
                             Up::Resources(resources::Up::Hold {
+                                fence: None,
                                 task,
                                 why: tasks::Hold::EffectFailed,
                                 source: Some(Box::new(holds::source(domain, Some(entry), account.into_boxed()))),
@@ -5795,6 +5801,7 @@ fn outputs_judging(
                         super::forge_up(
                             domain,
                             Up::Resources(resources::Up::Hold {
+                                fence: None,
                                 task,
                                 why,
                                 source: Some(Box::new(holds::source(domain, Some(entry), words))),
@@ -5882,6 +5889,7 @@ fn outputs_judging(
                     super::forge_up(
                         domain,
                         Up::Resources(resources::Up::Hold {
+                            fence: None,
                             task,
                             why: tasks::Hold::EffectFailed,
                             source: Some(Box::new(holds::source(domain, Some(entry), words))),
@@ -5978,7 +5986,12 @@ fn outputs_judging(
                         domain.work.push(Work::Forge(forge::Event::VetoTier { task, entry }));
                         super::forge_up(
                             domain,
-                            Up::Resources(resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+                            Up::Resources(resources::Up::Hold {
+                                fence: None,
+                                task,
+                                why: tasks::Hold::Effects,
+                                source: None,
+                            }),
                         );
                     }
                 } else {
@@ -6011,7 +6024,12 @@ fn outputs_judging(
                         domain.work.push(Work::Forge(forge::Event::VetoLanding { task, entry }));
                         super::forge_up(
                             domain,
-                            Up::Resources(resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+                            Up::Resources(resources::Up::Hold {
+                                fence: None,
+                                task,
+                                why: tasks::Hold::Effects,
+                                source: None,
+                            }),
                         );
                     }
                 } else {
@@ -6544,6 +6562,7 @@ pub(crate) fn effect_ask(
                         super::forge_up(
                             domain,
                             Up::Resources(resources::Up::Hold {
+                                fence: None,
                                 task,
                                 why: tasks::Hold::Procedure,
                                 source: Some(Box::new(holds::source(domain, Some(entry), words))),
@@ -6572,6 +6591,7 @@ pub(crate) fn effect_ask(
                         super::forge_up(
                             domain,
                             Up::Resources(resources::Up::Hold {
+                                fence: None,
                                 task,
                                 why: tasks::Hold::Effects,
                                 source: Some(Box::new(holds::source(domain, Some(entry), words))),
@@ -6586,7 +6606,12 @@ pub(crate) fn effect_ask(
                     } else {
                         super::forge_up(
                             domain,
-                            Up::Resources(resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+                            Up::Resources(resources::Up::Hold {
+                                fence: None,
+                                task,
+                                why: tasks::Hold::Effects,
+                                source: None,
+                            }),
                         );
                     }
                 }

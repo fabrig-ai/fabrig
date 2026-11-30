@@ -409,6 +409,7 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: held,
             why: tasks::Hold::Budget,
             source: None,
@@ -438,6 +439,7 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: asking,
             why: tasks::Hold::Budget,
             source: None,
@@ -516,6 +518,7 @@ fn a_held_task_wakes_its_escalation_holder() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Budget,
             source: None,

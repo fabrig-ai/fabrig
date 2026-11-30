@@ -1293,7 +1293,7 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
             tasks::Event::Release {
                 reply_to: ReplyTo::new(Token::new(120)),
                 by: tasks::Party::Person(1),
-                operation: tasks::Release { task: 7, again: None, message: None },
+                operation: tasks::Release { task: 7, revision: None, again: None, message: None },
             },
         );
         send_task(&mut core, &limits, tasks::Event::Hold { task: 7, why: tasks::Hold::Procedure });

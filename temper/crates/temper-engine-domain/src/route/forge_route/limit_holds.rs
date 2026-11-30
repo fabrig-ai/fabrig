@@ -220,7 +220,12 @@ pub(crate) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
         let up = procedures::Up::Control {
             reply: super::super::internal(u64::MAX),
             by: tasks::Party::Deployment { project },
-            control: procedures::Control::Release(procedures::Release { task, again: None, message: None }),
+            control: procedures::Control::Release(procedures::Release {
+                task,
+                revision: None,
+                again: None,
+                message: None,
+            }),
         };
         let input = jig_domain_core::Event::Connector(Connector(domain.config.forge_connector), Up::Procedures(up));
         let requests = super::step_engine(domain, env, input);

@@ -421,7 +421,7 @@ pub(crate) fn apply_changes(
                 };
                 publish(domain, env, number, out);
             } else {
-                let operation = Release { task: number, again: None, message: None };
+                let operation = Release { task: number, revision: None, again: None, message: None };
                 let plan = crate::control::check_release(domain, &Staged::new(0), env, by, operation)
                     .expect("placed reason needs no effect choice or message");
                 crate::control::apply_release(domain, env, by, plan, out);

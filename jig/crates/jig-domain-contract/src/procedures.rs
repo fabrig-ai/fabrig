@@ -245,6 +245,8 @@ pub struct Fail {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Release {
     pub task: u64,
+    /// Lift only this standing hold revision. `None` leaves the release unfenced.
+    pub revision: Option<u64>,
     pub again: Option<bool>,
     pub message: Option<u64>,
 }

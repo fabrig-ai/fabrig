@@ -165,7 +165,7 @@ fn a_handled_wake_does_not_reactivate_a_parked_goal() {
     world.send(Event::Release {
         reply_to,
         by: Party::Task(1),
-        operation: jig_domain_tasks::Release { task: 2, again: None, message: None },
+        operation: jig_domain_tasks::Release { task: 2, revision: None, again: None, message: None },
     });
     let reply_to = world.to();
     world.send(Event::Cancel {
@@ -242,7 +242,7 @@ fn a_retired_escalation_does_not_reactivate_its_holder() {
             world.send(Event::Release {
                 reply_to,
                 by: Party::Task(1),
-                operation: jig_domain_tasks::Release { task: 2, again: None, message: None },
+                operation: jig_domain_tasks::Release { task: 2, revision: None, again: None, message: None },
             });
         }
         assert_eq!(world.replies[&call], Reply::Done);
@@ -308,7 +308,7 @@ fn release_after_a_deadline_amendment_does_not_reuse_a_handled_message_reason() 
     let reply = jig_tasks_world::response(&mut world, |reply_to| Event::Release {
         reply_to,
         by: PERSON_PARTY,
-        operation: jig_domain_tasks::Release { task: 1, again: None, message: None },
+        operation: jig_domain_tasks::Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(reply, Reply::Done);
     assert_eq!(world.record(1).phase, Phase::Active(Active::Due));

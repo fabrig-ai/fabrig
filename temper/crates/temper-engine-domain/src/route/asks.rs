@@ -506,7 +506,8 @@ pub(super) fn connector_ask(
             | parts::Ask::Drop { .. }
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
-        ) => {}
+        )
+        | Ask::Resources(resources::Ask::TaskHold { .. } | resources::Ask::TaskHoldRefused { .. }) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {
                 forward(domain, Ask::Lifecycle(lifecycle::Ask::CatchUp));

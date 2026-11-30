@@ -1051,7 +1051,7 @@ fn a_refused_deletion_holds_once_and_one_release_retries_it() {
         tasks::Event::Release {
             reply_to: ReplyTo::new(Token::new(998)),
             by: tasks::Party::Person(1),
-            operation: tasks::Release { task: r.task, again: None, message: None },
+            operation: tasks::Release { task: r.task, revision: None, again: None, message: None },
         },
     ));
     r.refuse_deletion = false;

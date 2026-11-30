@@ -784,8 +784,10 @@ pub(crate) fn drive_task(
     use jig_domain_contract::{Connector, Up, procedures, resources};
     use jig_domain_tasks::Event;
     let up = match event {
-        Event::Hold { task, why } => Up::Resources(resources::Up::Hold { task, why, source: None }),
-        Event::HoldFrom { task, why, source } => Up::Resources(resources::Up::Hold { task, why, source: Some(source) }),
+        Event::Hold { task, why } => Up::Resources(resources::Up::Hold { fence: None, task, why, source: None }),
+        Event::HoldFrom { task, why, source } => {
+            Up::Resources(resources::Up::Hold { fence: None, task, why, source: Some(source) })
+        }
         Event::Release { reply_to, by, operation } => Up::Procedures(procedures::Up::Control {
             reply: reply_to,
             by,

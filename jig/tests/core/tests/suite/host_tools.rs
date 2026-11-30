@@ -139,6 +139,7 @@ fn a_release_naming_its_hold_revision_lifts_the_hold() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: CHILD,
             why: jig_domain_tasks::Hold::Budget,
             source: None,
@@ -163,6 +164,7 @@ fn a_release_of_an_uncertain_effect_without_again_is_refused() {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: CHILD,
             why: jig_domain_tasks::Hold::Uncertain { entry: EFFECT },
             source: None,
@@ -189,6 +191,7 @@ fn a_decide_naming_an_old_escalation_revision_is_answered_moved() {
         world.send(root::Event::Engine(jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                fence: None,
                 task: CHILD,
                 why,
                 source: None,

@@ -83,6 +83,7 @@ pub(crate) fn call(
         forge_up(
             domain,
             Up::Resources(resources::Up::Hold {
+                fence: None,
                 task: goal,
                 why: jig_domain_tasks::Hold::Procedure,
                 source: Some(Box::new(jig_domain_tasks::HoldSource::Account {

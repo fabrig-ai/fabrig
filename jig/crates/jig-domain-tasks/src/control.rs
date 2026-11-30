@@ -618,7 +618,7 @@ fn check_amend_fields(
             staged,
             env,
             by,
-            Release { task: number, again: None, message: None },
+            Release { task: number, revision: None, again: None, message: None },
             amendment.authority.as_ref(),
         )?)
     } else {
@@ -857,19 +857,34 @@ fn control_entrance(
     by: Party,
     number: u64,
     cancelling: bool,
+    revision: Option<u64>,
 ) -> Result<ReplyTo, (ReplyTo, Refusal)> {
-    let to = entrance(domain, to, number)?;
+    let to = match entrance(domain, to, number) {
+        Err((to, Refusal::Unknown)) if revision.is_some() => return Err((to, Refusal::HoldRevision { revision: 0 })),
+        entrance => entrance?,
+    };
+    let task = record(domain, number).expect("control entrance checked task");
     let permitted = match by {
-        Party::Deployment { project } => match record(domain, number) {
-            Some(task) => task.project == project && (cancelling || own_hold(task) || connector_resource_hold(task)),
-            None => false,
-        },
+        Party::Deployment { project } => task.project == project,
         Party::Task(_) | Party::Person(_) => allowed(domain, number, by, env.limits.tasks),
     };
-    if permitted { Ok(to) } else { Err((to, Refusal::Reference)) }
+    if !permitted {
+        return Err((to, Refusal::Reference));
+    }
+    if let Err(why) = release_revision(&task.phase, task.revisions.hold, revision) {
+        return Err((to, why));
+    }
+    if !cancelling
+        && let Party::Deployment { .. } = by
+        && !own_hold(task)
+        && !connector_resource_hold(task)
+    {
+        return Err((to, Refusal::Reference));
+    }
+    Ok(to)
 }
 
-// A connector's resource account is released after the application checks its kept revision
+// A connector can lift an unavailable resource account, but not a placed hold
 // (`jig/docs/design/domain/tasks/changes.md`, *Who may*).
 fn connector_resource_hold(task: &crate::TaskRecord) -> bool {
     if task.placed.is_some() {
@@ -924,7 +939,7 @@ pub(crate) fn cancel(
     out: &mut Queue<Request>,
 ) {
     let number = operation.task;
-    let to = match control_entrance(domain, env, to, by, number, true) {
+    let to = match control_entrance(domain, env, to, by, number, true, None) {
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
@@ -944,7 +959,7 @@ pub(crate) fn fail(
     out: &mut Queue<Request>,
 ) {
     let number = operation.task;
-    let to = match control_entrance(domain, env, to, by, number, true) {
+    let to = match control_entrance(domain, env, to, by, number, true, None) {
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
@@ -981,7 +996,7 @@ pub(crate) fn measure(
     task: u64,
     out: &mut Queue<Request>,
 ) {
-    let operation = Release { task, again: None, message: None };
+    let operation = Release { task, revision: None, again: None, message: None };
     release_with_reason(domain, env, to, by, operation, crate::Why::Measured, out);
 }
 
@@ -995,7 +1010,7 @@ fn release_with_reason(
     out: &mut Queue<Request>,
 ) {
     let number = operation.task;
-    let to = match control_entrance(domain, env, to, by, number, false) {
+    let to = match control_entrance(domain, env, to, by, number, false, operation.revision) {
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
@@ -1067,6 +1082,17 @@ pub(crate) fn check_release(
     check_release_with_authority(domain, staged, env, by, operation, None)
 }
 
+fn release_revision(phase: &Phase, current: u64, revision: Option<u64>) -> Result<(), Refusal> {
+    let Some(expected) = revision else { return Ok(()) };
+    match phase {
+        Phase::Held { .. } if current == expected => Ok(()),
+        Phase::Held { .. } => Err(Refusal::HoldRevision { revision: current }),
+        Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => {
+            Err(Refusal::HoldRevision { revision: 0 })
+        }
+    }
+}
+
 fn check_release_with_authority(
     domain: &Domain,
     staged: &Staged,
@@ -1075,8 +1101,9 @@ fn check_release_with_authority(
     operation: Release,
     authority: Option<&Authority>,
 ) -> Result<ReleasePlan, Refusal> {
-    let Release { task: number, again, message } = operation;
+    let Release { task: number, revision, again, message } = operation;
     let task = staged.record(domain, number).ok_or(Refusal::Unknown)?;
+    release_revision(&task.phase, task.revisions.hold, revision)?;
     if task.revision == u64::MAX {
         return Err(Refusal::State);
     }

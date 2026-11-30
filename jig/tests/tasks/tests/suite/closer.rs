@@ -568,7 +568,7 @@ fn release_hold(world: &mut World, task: u64) {
         jig_tasks_world::response(world, |reply_to| tasks::Event::Release {
             reply_to,
             by: jig_tasks_world::PERSON_PARTY,
-            operation: tasks::Release { task, again: None, message: None },
+            operation: tasks::Release { task, revision: None, again: None, message: None },
         }),
         Reply::Done
     );

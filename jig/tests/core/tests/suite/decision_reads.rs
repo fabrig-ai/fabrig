@@ -141,6 +141,7 @@ fn entry_world(proposal: bool) -> (World, (u64, u64), u64) {
         world.send(root::Event::Engine(jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                fence: None,
                 task: child,
                 why: tasks::Hold::Stopped,
                 source: None,

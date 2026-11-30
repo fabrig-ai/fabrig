@@ -185,6 +185,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     w.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Stalled,
             source: None,
@@ -240,6 +241,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     w.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Budget,
             source: None,

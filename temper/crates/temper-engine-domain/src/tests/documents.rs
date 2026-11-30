@@ -247,7 +247,12 @@ fn abandonment_drops_every_document_row_and_its_titles() {
         &env,
         core::Event::Connector(
             connector,
-            Up::Resources(jig_domain_contract::resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+            Up::Resources(jig_domain_contract::resources::Up::Hold {
+                fence: None,
+                task,
+                why: tasks::Hold::Effects,
+                source: None,
+            }),
         ),
     );
     route(&mut domain, &env, abandoned);

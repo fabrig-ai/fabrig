@@ -569,6 +569,7 @@ impl World {
             | Request::EscalationStalled { .. }
             | Request::Made { .. }
             | Request::ProcedureNotice { .. }
+            | Request::TaskHoldNotice { .. }
             | Request::ProcedureQuestions { .. }
             | Request::ProcedureRefused { .. }
             | Request::CompoundRefused { .. }
@@ -988,6 +989,7 @@ impl World {
                 | Request::Made { .. }
                 | Request::RecurringDue { .. }
                 | Request::ProcedureNotice { .. }
+                | Request::TaskHoldNotice { .. }
                 | Request::ProcedureQuestions { .. }
                 | Request::ProcedureRefused { .. }
                 | Request::CompoundRefused { .. }
@@ -1141,6 +1143,7 @@ impl World {
                 | Request::Released { .. }
                 | Request::ReleasedProjectCharters { .. }
                 | Request::ProcedureNotice { .. }
+                | Request::TaskHoldNotice { .. }
                 | Request::ProcedureQuestions { .. }
                 | Request::Release { .. } => {}
                 Request::EndTopic { task, subscription, connector } => {

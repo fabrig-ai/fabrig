@@ -241,7 +241,7 @@ fn forge_keeps_each_context_until_the_procedure_ends() {
     let released = story.task_event(tasks::Event::Release {
         reply_to: reply(),
         by: PERSON,
-        operation: tasks::Release { task: story.task, again: None, message: None },
+        operation: tasks::Release { task: story.task, revision: None, again: None, message: None },
     });
     assert_eq!(story.check_contexts(released), ONE_NOTICE);
     let closing = story.cancel();

@@ -2872,7 +2872,7 @@ fn a_tier_effect_without_a_description_is_vetoed_before_it_can_run() {
     assert_eq!(got, task);
     let Some(Work::Connector(
         _,
-        Up::Resources(resource_port::Up::Hold { task: got, why: tasks::Hold::Effects, source: None }),
+        Up::Resources(resource_port::Up::Hold { task: got, why: tasks::Hold::Effects, source: None, fence: None }),
     )) = domain.work.pop()
     else {
         panic!("hold refused effect")
@@ -3256,7 +3256,7 @@ fn release_held_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Lim
         tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(123)),
             by: tasks::Party::Person(1),
-            operation: tasks::Release { task, again: None, message: None },
+            operation: tasks::Release { task, revision: None, again: None, message: None },
         },
     );
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().due_reason, tasks::Why::Released, "{release:?}");
@@ -4439,7 +4439,7 @@ fn a_malformed_parameter_eleven_starts_no_change_and_the_route_holds_the_task() 
         super::start_refused(&mut domain, context.task);
         let Some(Work::Connector(
             _,
-            Up::Resources(resource_port::Up::Hold { task, why: tasks::Hold::Procedure, source: Some(_) }),
+            Up::Resources(resource_port::Up::Hold { task, why: tasks::Hold::Procedure, source: Some(_), fence: None }),
         )) = domain.work.pop()
         else {
             panic!("malformed start holds the procedure")
@@ -5114,7 +5114,7 @@ fn a_persons_release_reaches_the_row_without_holding_its_task_again() {
         tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(10)),
             by: tasks::Party::Deployment { project: 1 },
-            operation: tasks::Release { task, again: None, message: None },
+            operation: tasks::Release { task, revision: None, again: None, message: None },
         },
     ] {
         tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
@@ -5136,7 +5136,12 @@ fn a_hold_decided_while_its_procedure_is_not_due_still_holds_its_task() {
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Hold(forge_change::Cause::Stalled));
     let Some(Work::Connector(
         connector,
-        up @ Up::Resources(resource_port::Up::Hold { task: held, why: tasks::Hold::Stalled, source: Some(_) }),
+        up @ Up::Resources(resource_port::Up::Hold {
+            task: held,
+            why: tasks::Hold::Stalled,
+            source: Some(_),
+            fence: None,
+        }),
     )) = domain.work.pop()
     else {
         panic!("a hold must reach an idle procedure without another fenced step")
@@ -5748,7 +5753,7 @@ fn either_train_holds_the_units_first_change_in_dependency_order() {
         domain.work.push(super::Work::Tasks(tasks::Event::Release {
             reply_to: super::super::internal(u64::MAX),
             by: tasks::Party::Deployment { project: 1 },
-            operation: tasks::Release { task: 8, again: None, message: None },
+            operation: tasks::Release { task: 8, revision: None, again: None, message: None },
         }));
         judge_trains(&mut domain, &env);
         let tasks::Phase::Held { .. } = domain.engine.core().tasks.task(8).unwrap().phase else {
@@ -5779,7 +5784,7 @@ fn a_unit_holds_its_first_dependency_and_a_release_refuses_it_again() {
     domain.work.push(Work::Tasks(tasks::Event::Release {
         reply_to: super::super::internal(u64::MAX),
         by: tasks::Party::Deployment { project: 1 },
-        operation: tasks::Release { task: 8, again: None, message: None },
+        operation: tasks::Release { task: 8, revision: None, again: None, message: None },
     }));
     judge_trains(&mut domain, &env);
     let tasks::Phase::Held { .. } = domain.engine.core().tasks.task(8).unwrap().phase else { panic!("held again") };

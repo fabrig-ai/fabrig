@@ -92,7 +92,7 @@ fn release(core: &mut Core, env: &Env<Limits>, number: u64) -> List<procedures::
         tasks::Event::Release {
             reply_to: ReplyTo::new(REPLY),
             by: PERSON,
-            operation: tasks::Release { task: number, again: None, message: None },
+            operation: tasks::Release { task: number, revision: None, again: None, message: None },
         },
     ))
 }

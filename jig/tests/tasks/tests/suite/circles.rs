@@ -87,7 +87,7 @@ fn release(world: &mut World, number: u64) {
     world.send(Event::Release {
         reply_to,
         by: PERSON_PARTY,
-        operation: Release { task: number, again: None, message: None },
+        operation: Release { task: number, revision: None, again: None, message: None },
     });
 }
 
@@ -356,7 +356,7 @@ fn a_compound_release_exposes_its_waiters_queue_to_later_dependencies() {
     world.send(Event::Hold { task: WAITER, why: Hold::Budget });
     let before = world.records.clone();
     let operations = vec![
-        Operation::Release(Release { task: WAITER, again: None, message: None }),
+        Operation::Release(Release { task: WAITER, revision: None, again: None, message: None }),
         amendment(&world, HOLDER, &[REQUESTER]),
     ];
     assert!(matches!(compound(&mut world, operations), Reply::Refused(problem)
@@ -404,7 +404,7 @@ fn a_compound_reheld_release_does_not_restore_a_circling_queue_edge() {
     let mut world = delayed(false, &LIMITS);
     finish_prerequisite(&mut world);
     let operations = vec![
-        Operation::Release(Release { task: WAITER, again: None, message: None }),
+        Operation::Release(Release { task: WAITER, revision: None, again: None, message: None }),
         amendment(&world, HOLDER, &[REQUESTER]),
     ];
     assert_eq!(compound(&mut world, operations), Reply::Done);

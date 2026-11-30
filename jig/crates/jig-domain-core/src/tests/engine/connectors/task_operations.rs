@@ -73,7 +73,7 @@ fn hold(source: Option<Box<ops::HoldSource>>) {
         &env,
         EMPTY, // An empty declaration need not claim the task or declare a resource kind.
         event,
-        Up::Resources(resources::Up::Hold { task, why, source: source.clone() }),
+        Up::Resources(resources::Up::Hold { fence: None, task, why, source: source.clone() }),
         true,
     );
     let tasks::Phase::Held { why: held, source: kept, .. } = &port.core().tasks.task(task).unwrap().phase else {

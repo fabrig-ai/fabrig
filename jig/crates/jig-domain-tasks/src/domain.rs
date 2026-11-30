@@ -1696,6 +1696,7 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     crate::stuck::refresh(domain, number);
     let task = task_mut(domain, number).expect("published task is live");
     save_cold(task, out);
+    crate::account_holds::changed(task, out);
     crate::changed::observe(task, env.wall);
     out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
 }

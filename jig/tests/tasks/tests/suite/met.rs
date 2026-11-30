@@ -186,7 +186,7 @@ fn a_held_kept_task_keeps_its_met_until_release_then_is_due() {
         response(&mut world, |reply_to| Event::Release {
             reply_to,
             by: AMENDER,
-            operation: Release { task: KEPT, again: None, message: None }
+            operation: Release { task: KEPT, revision: None, again: None, message: None }
         }),
         Reply::Done
     );

@@ -835,7 +835,7 @@ fn measure_saturated_placed_records_reasons_and_exemptions_fit_and_measure_exact
             source.send(Event::Release {
                 reply_to,
                 by: Party::Person(1),
-                operation: tasks::Release { task, again: None, message: None },
+                operation: tasks::Release { task, revision: None, again: None, message: None },
             });
         }
     }

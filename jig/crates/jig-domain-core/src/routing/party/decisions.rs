@@ -409,7 +409,7 @@ pub(crate) fn person_proposal_accept(
             tasks::Event::Release {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
-                operation: tasks::Release { task, again: None, message: None },
+                operation: tasks::Release { task, revision: None, again: None, message: None },
             }
         }
     };

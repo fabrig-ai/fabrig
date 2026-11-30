@@ -262,7 +262,7 @@ pub(crate) fn named_proposal_accept(
             tasks::Event::Release {
                 reply_to: ReplyTo::new(token),
                 by: tasks::Party::Task(key.task),
-                operation: tasks::Release { task, again: None, message: None },
+                operation: tasks::Release { task, revision: None, again: None, message: None },
             }
         }
     };
@@ -842,7 +842,7 @@ fn decide_act(
             work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Release {
                 reply_to: ReplyTo::new(token),
                 by: tasks::Party::Task(key.task),
-                operation: tasks::Release { task: target, again, message },
+                operation: tasks::Release { task: target, revision: None, again, message },
             })));
         }
         Op::Measure { task: target, revision } => {

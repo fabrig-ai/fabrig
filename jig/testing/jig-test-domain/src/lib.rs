@@ -336,7 +336,10 @@ impl Event {
     /// A test connector reports a hold without a resource source.
     #[must_use]
     pub fn connector_hold(number: u16, task: u64, why: tasks::Hold) -> Self {
-        Self::connector_up(number, jig::Up::Resources(jig::resources::Up::Hold { task, why, source: None }))
+        Self::connector_up(
+            number,
+            jig::Up::Resources(jig::resources::Up::Hold { fence: None, task, why, source: None }),
+        )
     }
 }
 

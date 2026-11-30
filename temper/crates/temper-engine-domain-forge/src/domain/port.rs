@@ -104,6 +104,8 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
         }
         resources::Ask::HoldTaken { .. }
         | resources::Ask::HoldReleased { .. }
+        | resources::Ask::TaskHold { .. }
+        | resources::Ask::TaskHoldRefused { .. }
         | resources::Ask::WriterTaken { .. }
         | resources::Ask::WriterFreed { .. }
         | resources::Ask::Left { .. }

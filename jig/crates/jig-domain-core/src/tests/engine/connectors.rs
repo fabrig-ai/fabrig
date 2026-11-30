@@ -1,5 +1,6 @@
 //! Connector port decisions (jig/docs/design/domain/engine/vocabulary.md, 2.5).
 
+mod account_holds;
 mod entry_numbers;
 mod task_operations;
 

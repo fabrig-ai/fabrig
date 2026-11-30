@@ -122,8 +122,15 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             resources::Up::ReadAfresh { resource } => {
                 task_event(core, env, work, tasks::Event::ReadAfresh { resource })
             }
-            resources::Up::Hold { task, why, source } => {
-                let event = match source {
+            resources::Up::Hold { task, why, source: hold_source, fence } => {
+                if let Some(fence) = fence
+                    && let Err(why) = core.tasks.fence_hold(task, fence)
+                {
+                    let mut out = Queue::uncapped();
+                    task::terminals::resource_notice(&mut out, source, resources::Ask::TaskHoldRefused { task, why });
+                    return out;
+                }
+                let event = match hold_source {
                     Some(source) => tasks::Event::HoldFrom { task, why, source },
                     None => tasks::Event::Hold { task, why },
                 };

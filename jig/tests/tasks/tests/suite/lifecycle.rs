@@ -524,7 +524,7 @@ fn a_delegate_failing_past_its_tries_is_held_and_released_finishes() {
     w.send(Event::Release {
         reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(call)),
         by: Party::Task(1),
-        operation: Release { task: 2, again: None, message: None },
+        operation: Release { task: 2, revision: None, again: None, message: None },
     });
     assert_eq!(w.replies[&call], Reply::Done);
     assert_eq!(w.record(2).tries, jig_domain_tasks::Tries::NONE);
@@ -581,6 +581,7 @@ fn hold_reasons_survive_restart_and_release_without_losing_task_state() {
             by: Party::Person(1),
             operation: Release {
                 task: 1,
+                revision: None,
                 again: if matches!(reason, Hold::Uncertain { .. }) { Some(true) } else { None },
                 message: None,
             },
@@ -604,7 +605,7 @@ fn releasing_a_held_closing_task_retries_its_unsettled_effects() {
     w.send(Event::Release {
         reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(call)),
         by: Party::Person(1),
-        operation: Release { task: 1, again: None, message: None },
+        operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(w.replies[&call], Reply::Done);
     assert!(matches!(w.record(1).phase, Phase::Closing(jig_domain_tasks::Closing { stage: Stage::Effects, .. })));
@@ -840,7 +841,7 @@ fn lifecycle_history_has_independent_positions_and_restore_does_not_repeat_a_pha
     world.send(Event::Release {
         reply_to,
         by: Party::Person(1),
-        operation: Release { task: 1, again: None, message: None },
+        operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(world.record(1).milestone, held + 1);
     assert_eq!(world.record(1).revision, revision + 1, "release also has its semantic history row");

@@ -194,7 +194,7 @@ fn a_placed_hold_keeps_a_concluded_gathering_until_lift_or_release() {
                 Event::Release {
                     reply_to,
                     by: PERSON_PARTY,
-                    operation: t::Release { task: 1, again: None, message: None },
+                    operation: t::Release { task: 1, revision: None, again: None, message: None },
                 }
             } else {
                 Event::Lift { reply_to, by: PERSON_PARTY, hold: 100, revision: 1, with_tasks: true }
@@ -429,7 +429,7 @@ fn a_failed_closer_holds_through_restart_and_release_makes_another() {
         response(&mut world, |reply_to| Event::Release {
             reply_to,
             by: PERSON_PARTY,
-            operation: t::Release { task: GATHERING, again: None, message: None },
+            operation: t::Release { task: GATHERING, revision: None, again: None, message: None },
         }),
         Reply::Done
     );

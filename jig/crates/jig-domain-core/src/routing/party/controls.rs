@@ -306,7 +306,7 @@ pub(crate) fn release_request(
             routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Release {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
-                operation: tasks::Release { task, again, message },
+                operation: tasks::Release { task, revision: None, again, message },
             })));
         }
         Err(why) => {

@@ -49,7 +49,7 @@ fn a_kept_start_procedure_made_with_a_pending_dependency_is_active_and_kept() {
         response(&mut world, |reply_to| Event::Release {
             reply_to,
             by: REQUESTER,
-            operation: Release { task: PROCEDURE, again: None, message: None }
+            operation: Release { task: PROCEDURE, revision: None, again: None, message: None }
         }),
         Reply::Done
     );

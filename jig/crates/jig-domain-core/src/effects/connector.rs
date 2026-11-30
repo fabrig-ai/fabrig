@@ -328,16 +328,19 @@ impl Core {
         }
         match outcome {
             OutboxOutcome::Held { entry } => Some(Up::Resources(resources::Up::Hold {
+                fence: None,
                 task,
                 why: tasks::Hold::Uncertain { entry },
                 source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
             })),
             OutboxOutcome::Failed if !procedure => Some(Up::Resources(resources::Up::Hold {
+                fence: None,
                 task,
                 why: tasks::Hold::EffectFailed,
                 source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
             })),
             OutboxOutcome::Withdrawn if !cancelling && !procedure => Some(Up::Resources(resources::Up::Hold {
+                fence: None,
                 task,
                 why: tasks::Hold::EffectFailed,
                 source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),

@@ -599,6 +599,7 @@ fn escalation(world: &mut World, person: u64) -> Option<Refusal> {
     world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
             task: DELEGATE,
             why: tasks::Hold::Stopped,
             source: None,

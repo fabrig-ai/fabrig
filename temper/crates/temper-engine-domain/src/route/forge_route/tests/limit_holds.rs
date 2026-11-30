@@ -203,7 +203,7 @@ fn person_release_and_cancellation_remove_the_kept_rows() {
         tasks::Event::Release {
             reply_to: ReplyTo::new(Token::new(800)),
             by: tasks::Party::Person(1),
-            operation: tasks::Release { task: FIRST, again: None, message: None },
+            operation: tasks::Release { task: FIRST, revision: None, again: None, message: None },
         },
     );
     assert_eq!(kept_tasks(&domain).as_ref(), &[SECOND]);
@@ -240,7 +240,7 @@ fn a_stale_kept_revision_cannot_release_the_next_limit_hold() {
         tasks::Event::Release {
             reply_to: ReplyTo::new(Token::new(800)),
             by: tasks::Party::Person(1),
-            operation: tasks::Release { task: FIRST, again: None, message: None },
+            operation: tasks::Release { task: FIRST, revision: None, again: None, message: None },
         },
     );
     refuse(&mut domain, &env, &mut decision, FIRST, 6);
