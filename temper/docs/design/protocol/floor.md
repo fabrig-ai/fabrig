@@ -226,9 +226,9 @@ start afresh. Staging is made again at dev's build for each drill
   its former name (`was`); a change no plan derives is its owner's
   written job (jig's `protocol/store/layouts.md`;
   `jig/docs/design/protocol/store/jobs.md`).
-  `temper-protocol-store/schema/store-v25.schema` holds temper's current
-  text, not older map versions. Records drift checks it; tests build
-  their values, with the bytes pinned
+  `temper-protocol-store-codec/schema/store-v25.schema` holds temper's
+  current text, not older map versions. The codec's drift test checks
+  it; tests build their values, with the bytes pinned
   by skein's `every` (`skein/docs/design/data/codec/golden.md`, 1).
 - **Formats outside the registry are fixed at their versions.** A
   landing changing one designs how dev.fabrig.ai's store gets there:
@@ -288,9 +288,10 @@ start afresh. Staging is made again at dev's build for each drill
     holds no layout they give (jig's `protocol/store/layouts.md`, 5.4)
     or a floor move settled them (8).
 - **Temper's store at dev's layouts.** Step tests in
-  `temper-protocol-store` keep `13efa77461`'s `store-v25.schema` as a
-  fixture, equal to the guard's copy. For each value type changed in
-  place since (the landing log's members and tiers, a change's cold
+  `temper-protocol-store` keep the deployed `store-v25.schema` from
+  `13efa77461` as a fixture, equal to the guard's copy and separate from
+  the current schema in `temper-protocol-store-codec`. For each value
+  type changed in place since (the landing log's members and tiers, a change's cold
   part, a finding and its signature, a tier), a value written at that
   text, and checked as a generic value of it, converts to the binary's
   layout with its added fields at their defaults. A store seeded at that

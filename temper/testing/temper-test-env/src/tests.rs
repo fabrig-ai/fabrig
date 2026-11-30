@@ -86,6 +86,23 @@ fn rewrite_requires_exactly_one() {
 }
 
 #[test]
+fn one_changed_byte_names_the_drifted_generated_file() {
+    const AGAIN: &str = "rerun the owner's drift test in write mode";
+
+    let scratch = skein_scratch::Scratch::new("generated-drift");
+    let path = scratch.path().join("test-env.md");
+    let text = TESTS.document();
+
+    fs::write(&path, &text).expect("copy generated text into scratch");
+    assert_eq!(generated_matches(&path, &text, AGAIN), Ok(()));
+
+    let mut changed = text.as_bytes().to_vec();
+    *changed.first_mut().expect("generated text has a first byte") ^= 1;
+    fs::write(&path, changed).expect("write changed byte into the copy");
+    assert_eq!(generated_matches(&path, &text, AGAIN), Err(format!("{} drifted; {AGAIN}", path.display())));
+}
+
+#[test]
 fn the_anthropic_key_is_a_test_file_whose_absence_skips() {
     assert!(TESTS.variables.iter().any(|variable| variable.name == LIVE_ANTHROPIC_KEY.name));
     assert_eq!(LIVE_ANTHROPIC_KEY.form, "FILE");

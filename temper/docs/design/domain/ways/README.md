@@ -551,7 +551,7 @@ W5).
   each way's gate its blocking, freshness and lens and each path rule
   its `unless_only`, defaulting to what a row before them meant:
   blocking, exact, no lens, and not `unless_only`
-  (`temper/crates/temper-protocol-store/schema/store-v25.schema`); the
+  (`temper/crates/temper-protocol-store-codec/schema/store-v25.schema`); the
   clients' wire gains the start, the ways read and the move
   (`../../client/ctl/ways.md`), each a field or a request with its
   default (`../../protocol/wires.md`, 9).

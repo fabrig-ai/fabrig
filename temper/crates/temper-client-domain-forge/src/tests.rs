@@ -4,6 +4,7 @@ mod amend;
 mod change;
 mod delegation;
 mod drafts;
+mod drift;
 pub(crate) mod fixtures;
 mod forge_words;
 mod milestones;

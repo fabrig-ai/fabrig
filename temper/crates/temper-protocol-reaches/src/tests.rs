@@ -2,6 +2,7 @@
 #![expect(clippy::disallowed_methods, reason = "ordinary table fixtures build and inspect bounded tables")]
 #![expect(clippy::disallowed_types, reason = "ordinary table fixtures collect named rows")]
 #![expect(clippy::disallowed_macros, reason = "ordinary table fixtures use bounded vectors")]
+mod drift;
 use super::*;
 use alloc::{vec, vec::Vec};
 use temper_client_protocol_wire::v1::Record;

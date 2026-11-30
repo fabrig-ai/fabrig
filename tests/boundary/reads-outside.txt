@@ -42,7 +42,6 @@ temper-client-tools 7
 temper-client-walk-lines 1
 temper-client-walk-tool 1
 temper-client-walk-world 1
-temper-codecs-world 13
 temper-config-shell 3
 temper-engine-domain-forge 1
 temper-engine-service-component 3
