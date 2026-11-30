@@ -498,14 +498,30 @@ pub use funding::edit_role;
 /// # Errors
 /// Configured membership or declarations do not hold.
 pub fn new_core(config: core::Config, limits: &core::Limits) -> Result<core::Core, jig_domain_contract::StartProblem> {
-    let declarations: Box<[_]> = config
+    let declarations = empty_declarations(&config);
+    core::Core::new(config, &declarations, limits)
+}
+
+/// Build an engine for a test that needs no connector kinds.
+///
+/// # Errors
+/// Configured membership or declarations do not hold.
+pub fn new_engine(
+    config: core::Config,
+    limits: &core::Limits,
+) -> Result<core::engine::Engine, jig_domain_contract::StartProblem> {
+    let declarations = empty_declarations(&config);
+    core::engine::Engine::new(config, &declarations, limits)
+}
+
+fn empty_declarations(config: &core::Config) -> Box<[jig_domain_contract::Declaration]> {
+    config
         .connectors
         .iter()
         .copied()
         .map(jig_domain_contract::Connector)
         .map(jig_domain_contract::Declaration::empty)
-        .collect();
-    core::Core::new(config, &declarations, limits)
+        .collect()
 }
 
 /// The fake connector's exclusive-write and pool-slot rules for resource stories.

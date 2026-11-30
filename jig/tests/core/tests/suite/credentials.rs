@@ -270,10 +270,9 @@ fn start_account(world: &mut World) -> u32 {
 #[test]
 fn a_partys_accounts_watch_follows_its_sign_in_from_start_to_end() {
     let mut world = signing(156);
-    world.send(root::Event::Core(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Failed {
-        account: CONFIGURED_SOURCE,
-        failure: accounts::Failure::SignInAgain,
-    }))));
+    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        accounts::FromComponent::Failed { account: CONFIGURED_SOURCE, failure: accounts::Failure::SignInAgain },
+    ))));
     let first = world.sign_in.expect("first sign-in");
     let second = jig_core_world::fixtures::second_party(&mut world, b"accounts-observer", people::Role::Observer);
     world.sign_in = Some(first);
@@ -305,12 +304,14 @@ fn a_partys_accounts_watch_follows_its_sign_in_from_start_to_end() {
     assert_eq!(awaiting.last_end, last_end);
 
     take(&mut world, OWN_WATCH);
-    world.send(root::Event::Core(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
-        account: source,
-        generation: 1,
-        valid: Duration::from_secs(60),
-        form: Form::Credential(Scheme::Bearer),
-    }))));
+    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        accounts::FromComponent::Granted {
+            account: source,
+            generation: 1,
+            valid: Duration::from_secs(60),
+            form: Form::Credential(Scheme::Bearer),
+        },
+    ))));
     let settled = accounts_document(&world, OWN_WATCH);
     assert!(settled.settled);
     assert_eq!(settled.accounts.get(0).expect("own account after the grant").number, number);
@@ -901,7 +902,7 @@ fn source_limit_wall_survives_a_corrected_accounts_watch_clock() {
     let (mut world, account, source) = own_key_run(182);
     let now = Time::from_nanos(1_000_000_000);
     world.set_clock(now, Wall::from_nanos(10_000_000_000));
-    world.send(root::Event::Core(core::Event::Account(accounts::Event::Limited {
+    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Limited {
         account: source,
         reset: Some(Time::from_nanos(31_000_000_000)),
     })));
@@ -1053,7 +1054,7 @@ fn usage_reports_change_only_live_sources_and_mark_accounts_documents() {
     let account = world.domain.accounts().account(PROGRAM_ACCOUNT).expect("program account");
     let provider = account.provider();
     let holder = account.holder();
-    world.send(root::Event::Core(core::Event::Account(accounts::Event::Change {
+    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Change {
         request: Token::new(91),
         holder,
         change: accounts::Change::DeclareProgram {
@@ -1176,7 +1177,7 @@ fn rate_only_reports_mark_the_holders_accounts_once_per_five_minutes_without_wri
             },
         };
         world.set_clock(now, start);
-        world.send(root::Event::Core(core::Event::Account(accounts::Event::Usage {
+        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Usage {
             source: CONFIGURED_SOURCE,
             window: window.clone(),
         })));
@@ -1198,7 +1199,7 @@ fn rate_only_reports_mark_the_holders_accounts_once_per_five_minutes_without_wri
             world.set_clock(now, Wall::from_nanos(start.as_nanos() + minute * 60_000_000_000));
             world.client_peer.as_mut().expect("peer").delivered.clear();
             let commits = world.commits.len();
-            world.send(root::Event::Core(core::Event::Account(accounts::Event::Usage {
+            world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Usage {
                 source: CONFIGURED_SOURCE,
                 window: window.clone(),
             })));

@@ -16,6 +16,8 @@ pub enum In {
     Hosting(host::Hosting),
     /// A continuation released by the journal.
     Resume(Resume),
+    /// An accounts component's event or an application's credential grant.
+    Account(jig_domain_accounts::Event),
 }
 
 impl In {
@@ -27,6 +29,7 @@ impl In {
         };
         match self {
             Self::Core(event) => event.new_work(),
+            Self::Account(event) => crate::vocabulary::account_new_work(event),
             Self::Host(_, host::In::Call(_) | host::In::Ask(_)) => true,
             Self::Host(_, host::In::Up(up)) => up.new_work(),
             Self::Host(_, host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Ended(_))
@@ -112,6 +115,8 @@ pub enum Peer {
     Application(application::Out),
     /// The engine itself, once the journal releases the continuation.
     Resume(Resume),
+    /// A request to the accounts component, always under `Out::Now`.
+    Account(jig_domain_accounts::Request),
 }
 
 /// The engine's in-process hosts' port.

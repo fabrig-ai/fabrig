@@ -87,8 +87,10 @@ pub enum Event {
         digest: [u8; 32],
         value: infrastructure::ApplicationRequest,
     },
-    /// A typed core input, including authenticated parties and accounts.
+    /// A typed core input, including authenticated parties.
     Core(core::Event),
+    /// An input addressed to an engine port.
+    Engine(core::engine::In),
     /// Observability's typed protocol input.
     Observability(observability::Event),
     /// Infrastructure's typed protocol input.
@@ -187,6 +189,8 @@ pub enum Output {
     Store(core::engine::store::Out),
     /// Core output with no durable dependency, such as a view fact.
     Now(core::Now),
+    /// An immediate request to the accounts component.
+    Account(jig_domain_accounts::Request),
     /// One request to the shared production's observability API.
     Observability(observability::SystemRequest),
     /// One request to the shared production's infrastructure API.

@@ -1,7 +1,7 @@
 use jig_core_world::world::Setup;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Admit};
+use jig_domain_core::engine::{self, Admit, In};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
@@ -17,12 +17,13 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
     let config = configuration.core;
     let meter = Meter::new();
     meter.start();
-    let mut domain = jig_test_profile::new_core(config, &limits.core).expect("fixture core configuration");
+    let mut engine = jig_test_profile::new_engine(config, &limits.core).expect("fixture core configuration");
     let measured = meter.end();
     meter.check(measured, bound, &limits.core);
 
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
     let mut out = skein_lib::Queue::uncapped();
+    let domain = engine.core_mut();
     let mut action = domain.start_begin(false, env.wall);
     for _ in 0_u16..64 {
         use core::start::{Action, Phase, SweepInput};
@@ -37,16 +38,17 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
     }
     assert!(domain.start_opened());
     for event in [
-        core::Event::Fleet(fleet::Event::Loaded),
-        core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        In::Core(core::Event::Fleet(fleet::Event::Loaded)),
+        In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
             valid: Duration::from_secs(60),
         })),
     ] {
+        let mut requests = skein_lib::Queue::uncapped();
         meter.start();
-        let requests = core::step(&mut domain, &env, event);
+        engine::step(&mut engine, &env, event, &mut requests);
         let measured = meter.end();
         drop(requests);
         let held = meter.check(measured, bound, &limits.core);

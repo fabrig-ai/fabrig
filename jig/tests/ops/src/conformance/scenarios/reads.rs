@@ -149,6 +149,7 @@ pub(crate) fn load(store: &Store, output: &root::Output) -> Option<root::Event> 
         | root::Output::CoreLoad(_)
         | root::Output::Core(_)
         | root::Output::Now(_)
+        | root::Output::Account(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)
         | root::Output::Read { .. }

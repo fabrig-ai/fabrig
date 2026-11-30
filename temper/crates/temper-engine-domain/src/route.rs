@@ -162,13 +162,13 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Stop => crate::settling::start(domain),
         Event::Credential { number, generation, valid } => {
-            domain.work.push(Work::Core(core::Event::Account(jig_domain_accounts::Event::Credential {
+            domain.work.push(Work::Engine(In::Account(jig_domain_accounts::Event::Credential {
                 number,
                 generation,
                 valid,
             })));
         }
-        Event::Account(event) => domain.work.push(Work::Core(core::Event::Account(event))),
+        Event::Account(event) => domain.work.push(Work::Engine(In::Account(event))),
         Event::Party(crate::PartyInput::PublicRead { reply, read }) => {
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
             public::start(domain, env, &mut decision, reply, read);
@@ -532,12 +532,16 @@ fn engine_output(
         Out::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
         }
+        Out::Now(Peer::Account(request)) => {
+            assert!(now(domain, Request::Account(request)), "admitted account output fits the door");
+        }
         Out::Now(Peer::Host(channel, down)) => crate::link::now(domain, channel, down),
         Out::Held(Peer::Host(channel, down)) => {
             let delivery = crate::link::delivery(domain, channel, down);
             emit(decision, &env.limits, delivery);
         }
-        Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
+        Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
+        | Out::Held(Peer::Application(_) | Peer::Account(_)) => {
             unreachable!("engine port marks determine their delivery")
         }
         Out::Ask(

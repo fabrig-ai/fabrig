@@ -338,7 +338,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
             | Out::Ask(..)
             | Out::Held(Peer::Store(_)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
-            Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
+            Out::Now(_) | Out::Held(Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
                 panic!("no start is driven")
             }
         }

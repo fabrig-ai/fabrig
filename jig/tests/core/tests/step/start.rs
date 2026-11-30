@@ -4,6 +4,7 @@ use jig_core_world::fixtures::{link, phase};
 use jig_domain_accounts as accounts;
 use jig_domain_core::{
     self as core,
+    engine::{self, Engine, In},
     start::{Action, Failure, LiveSet, Phase, SweepInput},
 };
 use jig_domain_people as people;
@@ -11,7 +12,7 @@ use skein_lib::{Env, Queue, Time, Wall};
 use skein_world::domain::heap::Meter;
 
 struct Harness {
-    core: core::Core,
+    engine: Engine,
     env: Env<core::Limits>,
     out: Queue<core::Request>,
 }
@@ -20,7 +21,7 @@ impl Harness {
     fn new(seed: u64) -> Self {
         let limits = jig_test_profile::limits().core;
         Self {
-            core: jig_test_profile::new_core(jig_test_profile::config(seed).core, &limits)
+            engine: jig_test_profile::new_engine(jig_test_profile::config(seed).core, &limits)
                 .expect("configured direct Core"),
             env: Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits },
             out: Queue::uncapped(),
@@ -28,17 +29,18 @@ impl Harness {
     }
 
     fn select(&mut self, pending: bool) {
-        phase(&self.core.start_begin(pending, self.env.wall), Phase::LoadCore);
-        let mut header = self.core.counters.deployment();
+        phase(&self.engine.core_mut().start_begin(pending, self.env.wall), Phase::LoadCore);
+        let mut header = self.engine.core().counters.deployment();
         header.commits = 1;
         assert!(matches!(
-            self.core.restore(&self.env, core::Record::Core(core::CoreRecord::Deployment(header))),
+            self.engine.core_mut().restore(&self.env, core::Record::Core(core::CoreRecord::Deployment(header))),
             core::Restore::Deployment { commits: 1 }
         ));
     }
 
     fn record(&mut self, record: accounts::Stored) {
-        let out = core::step(&mut self.core, &self.env, core::Event::Account(accounts::Event::Restore { record }));
+        let mut out = Queue::uncapped();
+        engine::step(&mut self.engine, &self.env, In::Account(accounts::Event::Restore { record }), &mut out);
         assert!(out.len() <= 1);
     }
 }
@@ -72,9 +74,9 @@ fn stored_account_bound_keeps_its_detail_for_active_and_pending_starts() {
                 limit: h.env.limits.accounts.accounts,
             },
         };
-        assert_eq!(h.core.start_failure(), Some(expected.clone()));
+        assert_eq!(h.engine.core().start_failure(), Some(expected.clone()));
         assert!(
-            matches!(h.core.start_done(&h.env, Phase::LoadCore, &mut h.out), Action::Refused(found) if found == expected)
+            matches!(h.engine.core_mut().start_done(&h.env, Phase::LoadCore, &mut h.out), Action::Refused(found) if found == expected)
         );
         assert!(h.out.is_empty());
     }
@@ -97,9 +99,9 @@ fn stored_people_bytes_keep_the_outer_key_and_bound() {
             name: Box::new([]),
         },
     };
-    let _out = core::step(&mut h.core, &h.env, core::Event::People(people::Event::Restore { record }));
+    let _out = core::step(h.engine.core_mut(), &h.env, core::Event::People(people::Event::Restore { record }));
     assert_eq!(
-        h.core.start_failure(),
+        h.engine.core().start_failure(),
         Some(Failure::LiveSet {
             set: LiveSet::PeopleBound(people::RestoreBound::IdentityBytes),
             key: core::Key::People(people::Key::Person(41)),
@@ -124,7 +126,7 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
         name: Box::new([]),
         held: None,
     });
-    let Action::Commit(cleanup) = link(&mut h.core, &h.env, &mut h.out) else {
+    let Action::Commit(cleanup) = link(h.engine.core_mut(), &h.env, &mut h.out) else {
         panic!("counter cleanup requires a commit")
     };
     let captured = meter.end();
@@ -143,20 +145,20 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
     }
     assert!(saved_counter);
     assert!(h.out.is_empty());
-    phase(&h.core.start_resume(&h.env, cleanup, &mut h.out), Phase::Sweep);
-    phase(&h.core.start_sweep(&h.env, SweepInput::Finished, &mut h.out), Phase::Switch);
-    phase(&h.core.start_done(&h.env, Phase::Switch, &mut h.out), Phase::Wires);
-    let Action::Commit(wires) = h.core.start_done(&h.env, Phase::Wires, &mut h.out) else {
+    phase(&h.engine.core_mut().start_resume(&h.env, cleanup, &mut h.out), Phase::Sweep);
+    phase(&h.engine.core_mut().start_sweep(&h.env, SweepInput::Finished, &mut h.out), Phase::Switch);
+    phase(&h.engine.core_mut().start_done(&h.env, Phase::Switch, &mut h.out), Phase::Wires);
+    let Action::Commit(wires) = h.engine.core_mut().start_done(&h.env, Phase::Wires, &mut h.out) else {
         panic!("Wires requires release")
     };
     assert!(h.out.is_empty());
-    assert!(h.core.tasks.checked());
+    assert!(h.engine.core().tasks.checked());
     meter.start();
-    phase(&h.core.start_resume(&h.env, wires, &mut h.out), Phase::AdoptRuns);
+    phase(&h.engine.core_mut().start_resume(&h.env, wires, &mut h.out), Phase::AdoptRuns);
     let released = meter.end();
     meter.check(released, 18_000, &h.env.limits);
     println!("started account release including owned outputs: peak={} held={}", released.peak(), released.held());
-    assert!(!h.core.tasks.checked());
+    assert!(!h.engine.core().tasks.checked());
     assert!(!h.out.is_empty());
 }
 
@@ -165,11 +167,11 @@ fn an_empty_start_store_seeds_before_opening() {
     let configured = jig_test_profile::config(204).core;
     let owners = configured.owners.clone();
     let mut h = Harness::new(204);
-    phase(&h.core.start_begin(false, h.env.wall), Phase::LoadCore);
-    let Action::Commit(seed) = h.core.start_done(&h.env, Phase::LoadCore, &mut h.out) else {
+    phase(&h.engine.core_mut().start_begin(false, h.env.wall), Phase::LoadCore);
+    let Action::Commit(seed) = h.engine.core_mut().start_done(&h.env, Phase::LoadCore, &mut h.out) else {
         panic!("empty seed requires a commit")
     };
-    assert!(!h.core.people.ready());
+    assert!(!h.engine.core().people.ready());
     let mut policy = false;
     let mut deployment_roles = false;
     let mut project_roles = false;
@@ -198,24 +200,25 @@ fn an_empty_start_store_seeds_before_opening() {
         }
     }
     assert!(policy && deployment_roles && project_roles && settings);
-    let mut action = h.core.start_resume(&h.env, seed, &mut h.out);
+    let mut action = h.engine.core_mut().start_resume(&h.env, seed, &mut h.out);
     for _ in 0..32 {
         action = match action {
-            Action::Step(Phase::Sweep) => h.core.start_sweep(&h.env, SweepInput::Finished, &mut h.out),
-            Action::Step(done) => h.core.start_done(&h.env, done, &mut h.out),
-            Action::Commit(token) => h.core.start_resume(&h.env, token, &mut h.out),
+            Action::Step(Phase::Sweep) => h.engine.core_mut().start_sweep(&h.env, SweepInput::Finished, &mut h.out),
+            Action::Step(done) => h.engine.core_mut().start_done(&h.env, done, &mut h.out),
+            Action::Commit(token) => h.engine.core_mut().start_resume(&h.env, token, &mut h.out),
             Action::Idle => break,
             Action::Refused(failure) => panic!("seed refused: {failure:?}"),
         };
         while h.out.pop().is_some() {}
     }
-    assert_eq!(h.core.start_phase(), None);
-    assert!(h.core.people.ready());
+    assert_eq!(h.engine.core().start_phase(), None);
+    assert!(h.engine.core().people.ready());
     for owner in owners {
-        let (person, role) = h.core.people.role_for_identity(owner.identity, owner.project).expect("seed owner");
+        let (person, role) =
+            h.engine.core().people.role_for_identity(owner.identity, owner.project).expect("seed owner");
         assert_eq!(role, people::Role::Owner);
-        assert_eq!(h.core.people.role(person, people::DEPLOYMENT), Some(people::Role::Owner));
-        assert!(h.core.authority.policy(owner.project).is_some());
+        assert_eq!(h.engine.core().people.role(person, people::DEPLOYMENT), Some(people::Role::Owner));
+        assert!(h.engine.core().authority.policy(owner.project).is_some());
     }
-    assert!(h.core.charter(1).is_some());
+    assert!(h.engine.core().charter(1).is_some());
 }

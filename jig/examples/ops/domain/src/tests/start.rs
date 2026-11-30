@@ -401,7 +401,7 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 }
                 Output::ToChild(Released::Resume(continuation)) if wires && cut => return Some(continuation),
                 Output::ToChild(child) => step(domain, env, Event::Released(child)),
-                Output::Now(core::Now::Account(_)) => {}
+                Output::Account(_) => {}
                 other @ (Output::ProjectMade { .. }
                 | Output::ApplicationDocument { .. }
                 | Output::ApplicationRead { .. }

@@ -50,7 +50,7 @@ impl Story {
     }
     /// The fake accounts component supplies the newly signed-in source's first grant.
     pub fn grant_account_sign_in(&mut self, source: u32) {
-        self.engine.driver.world.send(jig_test_domain::Event::Core(jig_domain_core::Event::Account(
+        self.engine.driver.world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Account(
             accounts::Event::Component(accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Bearer),
                 account: source,
@@ -115,7 +115,7 @@ impl Story {
     }
     /// Script the lower account input; public Resume still crosses the real client path.
     pub fn limit_account_source(&mut self, source: u32) {
-        self.engine.driver.world.send(jig_test_domain::Event::Core(jig_domain_core::Event::Account(
+        self.engine.driver.world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Account(
             accounts::Event::Limited { account: source, reset: None },
         )));
     }

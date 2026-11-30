@@ -104,7 +104,7 @@ impl World {
             return world;
         }
         if world.peers.is_some() {
-            world.send(root::Event::Core(core::Event::Account(accounts::Event::Component(
+            world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
                 accounts::FromComponent::Granted {
                     form: Form::Credential(Scheme::Bearer),
                     account: 1,
@@ -126,12 +126,14 @@ impl World {
                 world.send(root::Event::Core(core::Event::Period { project, period: 1, budget, next: None }));
             }
             world.events.extend([
-                root::Event::Core(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
-                    form: Form::Credential(Scheme::Bearer),
-                    account: 1,
-                    generation: 1,
-                    valid: Duration::from_secs(60),
-                }))),
+                root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+                    accounts::FromComponent::Granted {
+                        form: Form::Credential(Scheme::Bearer),
+                        account: 1,
+                        generation: 1,
+                        valid: Duration::from_secs(60),
+                    },
+                ))),
                 root::Event::Link {
                     channel: Token::new(7),
                     link: root::link::Event::Hello {

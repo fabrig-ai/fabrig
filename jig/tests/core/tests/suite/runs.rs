@@ -934,12 +934,12 @@ fn a_fresh_start_after_a_transient_failure_names_its_own() {
 }
 
 fn account_failed(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Failed { account: 1, failure: jig_domain_accounts::Failure::SignInAgain },
     ))));
 }
 fn account_granted(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,

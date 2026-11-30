@@ -371,6 +371,7 @@ impl Application for Ops {
                 | root::Output::Store(_)
                 | root::Output::Core(_)
                 | root::Output::Now(_)
+                | root::Output::Account(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
                 | root::Output::Read { .. }
@@ -669,10 +670,10 @@ impl Application for Ops {
             root::Output::Now(core::Now::SettledCallRefused { to, key, name: _, tool }) => {
                 vec![Input::Event(peers.protocol.refused(to, key, tool))]
             }
-            root::Output::Now(core::Now::Account(accounts::Request::Component(request))) => {
+            root::Output::Account(accounts::Request::Component(request)) => {
                 peers::account(request, Duration::from_secs(7200))
                     .into_iter()
-                    .map(|event| Input::Event(root::Event::Core(event)))
+                    .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event))))
                     .collect()
             }
             root::Output::Core(core::Held::Delivery { watcher, .. }) => {
@@ -765,6 +766,7 @@ impl Application for Ops {
             | root::Output::Read { .. }
             | root::Output::Core(_)
             | root::Output::Now(_)
+            | root::Output::Account(_)
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::ProjectMade { .. } => Vec::new(),
@@ -800,7 +802,7 @@ impl Application for Ops {
             events.extend(
                 peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(7200))
                     .into_iter()
-                    .map(|event| Input::Event(root::Event::Core(event))),
+                    .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event)))),
             );
         }
         if ready && let Some(up) = peers.party.tick(Time::from_nanos(clock.now)) {

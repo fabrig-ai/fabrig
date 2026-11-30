@@ -540,11 +540,11 @@ fn a_due_wait_for_a_host_or_an_account_without_a_reset_holds_at_two_hours() {
     for kind in [core::WaitKind::Host, core::WaitKind::Account] {
         let mut world = plan(17236);
         let event = if kind == core::WaitKind::Host {
-            core::Event::Fleet(fleet::Event::Draining { channel: CHANNEL })
+            root::Event::Core(core::Event::Fleet(fleet::Event::Draining { channel: CHANNEL }))
         } else {
-            core::Event::Account(accounts::Event::Limited { account: 1, reset: None })
+            root::Event::Engine(core::engine::In::Account(accounts::Event::Limited { account: 1, reset: None }))
         };
-        world.send(root::Event::Core(event));
+        world.send(event);
         let task = 2;
         let member = jig_test_profile::fixtures::people_member(b"due without a run", 10);
         ask(

@@ -266,6 +266,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Core(_)
+        | Event::Engine(_)
         | Event::Infrastructure(_)
         | Event::Observability(_)
         | Event::Host { .. }

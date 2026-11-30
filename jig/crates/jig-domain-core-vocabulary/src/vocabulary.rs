@@ -1020,7 +1020,7 @@ fn people_new_work(event: &people::Event) -> bool {
     }
 }
 
-fn account_new_work(event: &accounts::Event) -> bool {
+pub(crate) fn account_new_work(event: &accounts::Event) -> bool {
     match event {
         accounts::Event::Want
         | accounts::Event::Change { .. }

@@ -88,9 +88,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         core::Now::RestoreRefused => {
             unreachable!("the engine port reports start refusals with their failure");
         }
-        core::Now::Account(request) => {
-            assert!(super::now(domain, Request::Account(request)), "admitted account output fits the door");
-        }
+        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
         core::Now::NotesIndexed { owner, lines, more } => {
             forge_route::status_route::notes_indexed(domain, env, owner, lines, more);
         }

@@ -144,7 +144,9 @@ impl World {
                 )
                 | Out::Now(_)
                 | Out::Ask(..)
-                | Out::Held(Peer::Application(_) | Peer::Connector(..) | Peer::Store(_) | Peer::Host(..))) => {
+                | Out::Held(
+                    Peer::Account(_) | Peer::Application(_) | Peer::Connector(..) | Peer::Store(_) | Peer::Host(..),
+                )) => {
                     panic!("not a start commit: {other:?}");
                 }
             }
@@ -199,7 +201,7 @@ impl World {
 
     fn opened(&mut self) {
         self.phase(Phase::AdoptRuns);
-        while let Some(Out::Core(_) | Out::Write(_)) = self.out.iter().next() {
+        while let Some(Out::Core(_) | Out::Write(_) | Out::Now(Peer::Account(_))) = self.out.iter().next() {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);

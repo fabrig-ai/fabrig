@@ -175,7 +175,7 @@ fn a_kept_delegate_restarts_then_wakes_and_finishes_after_its_dependency_is_done
                 .into(),
         },
     })));
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,

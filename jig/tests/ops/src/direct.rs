@@ -80,16 +80,18 @@ impl Driver {
         world.send(root::Event::Restart { pending: false });
         world.settle();
         for event in [
-            core::Event::Period { project: 1, period: 1, budget: 1000, next: None },
-            core::Event::Account(accounts::Event::Want),
-            core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
-                form: Form::Credential(Scheme::Bearer),
-                account: 1,
-                generation: 1,
-                valid: Duration::from_secs(60),
-            })),
+            root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 1000, next: None }),
+            root::Event::Engine(core::engine::In::Account(accounts::Event::Want)),
+            root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+                accounts::FromComponent::Granted {
+                    form: Form::Credential(Scheme::Bearer),
+                    account: 1,
+                    generation: 1,
+                    valid: Duration::from_secs(60),
+                },
+            ))),
         ] {
-            world.send(root::Event::Core(event));
+            world.send(event);
             world.settle();
         }
         world.send(root::Event::Core(core::Event::SignIn {
@@ -277,6 +279,7 @@ impl Driver {
                 | root::Output::Store(_)
                 | root::Output::Core(_)
                 | root::Output::Now(_)
+                | root::Output::Account(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
                 | root::Output::Read { .. }

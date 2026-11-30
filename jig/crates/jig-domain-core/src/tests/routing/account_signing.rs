@@ -93,6 +93,34 @@ fn stepped(core: &mut Core, env: &Env<Limits>, event: Event) -> (Option<accounts
 }
 
 #[test]
+fn account_sign_in_asks_the_component_through_the_accounts_port() {
+    use crate::engine::{self, Engine, In, Out, Peer};
+
+    let (core, env) = signing_core();
+    let mut engine = Engine::from_core(core);
+    let sign_in = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: 3 },
+    );
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Core(ask(5, sign_in)), &mut out);
+    let mut asked = false;
+    for output in &out {
+        if let Out::Write(_) = output {
+            continue;
+        }
+        let Out::Now(Peer::Account(accounts::Request::Signing(accounts::Signing::SignIn { source: 0, provider: 3 }))) =
+            output
+        else {
+            panic!("sign-in asks the accounts component immediately: {output:?}");
+        };
+        assert!(!asked, "the sign-in asks once");
+        asked = true;
+    }
+    assert!(asked, "the sign-in asks the accounts component");
+}
+
+#[test]
 fn a_party_s_account_sign_in_is_answered_at_its_visit_and_sign_out_at_its_end() {
     let (mut core, env) = signing_core();
     let sign_in = jig_domain_people::PartyIntent::one(
