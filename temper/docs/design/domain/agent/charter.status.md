@@ -13,11 +13,6 @@
 - **Not yet:** 4, *Words a person reads first*: `temper ctl goal
   start`'s help still gives its title example a draft code. [in flight:
   change 8550]
-- **Not yet:** 4, *A question it can't answer yet is deferred*: charter
-  5's part for questions doesn't ask it to defer a question it can't
-  answer yet, and its *Dependency failures* subscribes to the dependency
-  rather than deferring the question until it ends. [in flight: change
-  27865]
 
 - **Not yet:** 3: a verdict's follow-up tasks.
 - **Not yet:** 3: no supplied real-model landing proves the
