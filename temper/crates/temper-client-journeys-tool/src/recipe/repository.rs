@@ -3,7 +3,7 @@
 use super::{Chain, Kind, Reader, RecipeFiles, SETUPS, WalkLine, command};
 use crate::{
     drive,
-    line::{Record, Web},
+    line::{Line, Record, Web},
 };
 use std::{
     ffi::{OsStr, OsString},
@@ -195,15 +195,9 @@ pub fn ctl_hello_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(ro
         "{listed:?}"
     );
     let design = std::fs::read_to_string(root.join("temper/docs/design/testing/qa/setups.md")).expect("setups design");
-    let block = design.split("  ```text\n").nth(1).expect("recipe block").split("  ```").next().expect("block end");
-    let documented = block.lines().fold(String::new(), |mut text, line| {
-        text.push_str(line.strip_prefix("  ").expect("indented block"));
-        text.push('\n');
-        text
-    });
     assert_eq!(
         std::str::from_utf8(&chain.recipes[0].bytes).expect("ASCII recipe"),
-        documented,
+        documented_recipe(&design),
         "recipe bytes are the design's block"
     );
     assert_eq!(chain.recipes[0].steps.len(), 5);
@@ -221,25 +215,85 @@ pub fn ctl_hello_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(ro
             "ctl-hello:9 ctl account list --until usable",
         ]
     );
-    let scratch = skein_scratch::Scratch::new("recipe-ctl-hello");
-    std::fs::create_dir(scratch.path().join("session")).expect("session");
-    let log = b"box: effective data /box/data\nbox: fake forgejo http://127.0.0.1:4321\nbox: Forgejo elsewhere admin token file /box/admin.token\nbox: model key /box/model.key\n";
-    std::fs::write(scratch.path().join("session/box.log"), log).expect("opening lines");
-    let mut options = command::session_options(
+    let options = command::session_options(
         &chain,
         &setups,
         &args(&["--bin", "/build", "--bundle", "/bundle", "--scratch", "/scratch"]),
     )
     .expect("options");
-    options.scratch = scratch.path().into();
-    assert!(options.ctl);
-    run_ctl_hello(options, lines, scratch.path());
+    run_box_ctl(options, lines, "recipe-ctl-hello");
 }
 
-fn run_ctl_hello(options: drive::Options, lines: Vec<WalkLine>, scratch: &Path) {
+/// The box's copy chat offers its work before the person accepts it (temper/docs/design/testing/qa/setups.md, 2, 6).
+pub fn chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(root: &Path) {
+    let setups = root.join(SETUPS);
+    let chain = Chain::read(&setups, "chat-landed").expect("chat-landed chain");
+    assert_eq!(chain.kind(), Kind::Box);
+    assert_eq!(chain.names().collect::<Vec<_>>(), ["hello-made", "chat-landed"]);
+    assert_ne!(chain.hash(), [0; 32]);
+    assert!(chain.recipes.iter().all(|recipe| recipe.scripts.is_none()), "use the box's generated scripts");
+
+    let design = std::fs::read_to_string(root.join("temper/docs/design/testing/qa/setups.md")).expect("setups design");
+    let section = design.split_once("## 2. The first recipes\n").expect("section 2").1;
+    let section = section.split_once("\n## 3.").expect("section 2 end").0;
+    let description = section.split_once("- **`chat-landed`, a chat's offer landed**").expect("chat-landed design").1;
+    let documented = documented_recipe(description);
+    let recipe = chain.recipes.last().expect("chat-landed itself");
+    assert_eq!(
+        std::str::from_utf8(&recipe.bytes).expect("ASCII recipe"),
+        documented,
+        "recipe bytes are the design's block"
+    );
+    assert!(
+        documented.contains(
+            "\nctl task show 1 --until offered --timeout 300\nctl task accept 1 1 --as-allowed --key qa-copy-accept\n"
+        ),
+        "wait until the offer is kept before accepting it"
+    );
+
+    let lines = chain.lines(None).expect("fresh ctl walk");
+    let mut expected = vec![
+        "hello-made:2 ctl project make Hello --key qa-hello-project".into(),
+        "hello-made:4 ctl project show Hello".into(),
+    ];
+    expected.extend(
+        documented
+            .lines()
+            .enumerate()
+            .skip(2)
+            .filter(|(_, line)| *line != "check")
+            .map(|(index, line)| format!("chat-landed:{} {line}", index + 1)),
+    );
+    assert_eq!(shown(lines.clone()), expected, "the parent then chat-landed, each with its steps and check only");
+
+    let options = command::session_options(
+        &chain,
+        &setups,
+        &args(&["--bin", "/build", "--bundle", "/bundle", "--scratch", "/scratch", "--strict"]),
+    )
+    .expect("options");
+    assert!(options.strict);
+    assert_eq!(options.scripts, [] as [std::path::PathBuf; 0]);
+    run_box_ctl(options, lines, "recipe-chat-landed");
+}
+
+fn documented_recipe(design: &str) -> String {
+    let block = design.split_once("  ```text\n").expect("recipe block").1;
+    let block = block.split_once("  ```\n").expect("block end").0;
+    block.split_inclusive('\n').map(|line| line.strip_prefix("  ").expect("indented block")).collect()
+}
+
+fn run_box_ctl(mut options: drive::Options, lines: Vec<WalkLine>, name: &str) {
     use drive::{Action, Event, Input, Machine, Output, Plan, Process};
     use skein_lib::Time;
 
+    let scratch = skein_scratch::Scratch::new(name);
+    let scratch = scratch.path();
+    std::fs::create_dir(scratch.join("session")).expect("session");
+    let log = b"box: effective data /box/data\nbox: fake forgejo http://127.0.0.1:4321\nbox: Forgejo elsewhere admin token file /box/admin.token\nbox: model key /box/model.key\n";
+    std::fs::write(scratch.join("session/box.log"), log).expect("opening lines");
+    options.scratch = scratch.into();
+    assert!(options.ctl);
     let plan = Plan::new(options, std::path::PathBuf::new(), OsStr::new("/bin"), drive::testing::SESSION_PID);
     let (mut machine, _) = Machine::start(plan, Time::ZERO);
     machine.step(
@@ -260,18 +314,22 @@ fn run_ctl_hello(options: drive::Options, lines: Vec<WalkLine>, scratch: &Path) 
         let [Action::Start { process: Process::Ctl, program }] = actions.as_slice() else {
             panic!("{} must start ctl, not refuse a surface: {actions:?}", line.source)
         };
-        let mut resolved = String::from_utf8(line.line.to_vec()).expect("ASCII ctl line");
-        for (name, value) in [
-            ("{forgejo.admin}", "/box/admin.token"),
-            ("{forgejo.api}", "127.0.0.1:4321"),
-            ("{forgejo.git}", "http://127.0.0.1:4321"),
-            ("{git}", "/box/data/demo/bin/git"),
-            ("{model.key}", "/box/model.key"),
-        ] {
-            resolved = resolved.replace(name, value);
-        }
+        let parsed = Line::parse(&line.line).expect("ctl line reads");
+        let Record::Ctl(args) = parsed.record() else { panic!("{} must be a ctl line", line.source) };
         let mut expected: Vec<OsString> = vec!["ctl".into(), scratch.join("session/ctl").into()];
-        expected.extend(resolved.split_whitespace().skip(1).map(OsString::from));
+        expected.extend(args.iter().map(|arg| {
+            OsString::from(match std::str::from_utf8(arg).expect("ASCII arg") {
+                "{forgejo.admin}" => "/box/admin.token",
+                "{forgejo.api}" => "127.0.0.1:4321",
+                "{forgejo.git}" => "http://127.0.0.1:4321",
+                "{git}" => "/box/data/demo/bin/git",
+                "{model.key}" => "/box/model.key",
+                arg => arg,
+            })
+        }));
+        if line.line.starts_with(b"ctl chat start ") {
+            assert_eq!(program.args.last().map(OsString::as_os_str), Some(OsStr::new("Add a copy note to hello.")));
+        }
         assert_eq!(program.args, expected, "{}", line.source);
         assert_eq!(program.program, Path::new("/build/temper"));
         assert_eq!(program.input, Input::Null);
