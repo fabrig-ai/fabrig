@@ -267,8 +267,8 @@ fn tool_values(
             ChangeQuestions::Up => dir::Questions::Up,
         };
     }
+    let engine = domain.engine.core();
     if let Some(number) = change.producer {
-        let engine = domain.engine.core();
         let Some(charter) = engine.charter(number) else {
             return Err(ChangeRefused::Refusal(tasks::Refusal::Executor));
         };
@@ -284,20 +284,18 @@ fn tool_values(
     if llm.producer.is_some() {
         let producer = producer(domain, binding, recipe.producer.as_ref())?;
         filter_change_choice(
-            domain.tasks(),
+            engine.charter(producer),
             domain.models(),
             context.authority.models,
-            producer,
             b"producer",
             &mut llm.producer,
             ignored,
         );
     }
     filter_change_choice(
-        domain.tasks(),
+        engine.charter(domain.forge.charters().review),
         domain.models(),
         context.authority.models,
-        domain.forge.charters().review,
         b"review",
         &mut llm.review,
         ignored,
