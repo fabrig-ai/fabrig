@@ -8,3 +8,5 @@
 - **Design departs:** 4: a question is judged once while its row is kept. Once `../forge/attention.md`, 5's limit erases that row, after 7 days, or past its day when the project is at `forge.decided_per_project`, the question may be judged again: the row is the only record of the judgement.
 - **Not yet:** 6, and 7, *Every standing offer of a person's*: no `Attend` and no subject `offers` [in flight: change 26625].
 - **Not yet:** 7, *A work's state*: the chat's copy read says no work's state [in flight: change 26626].
+- **Design departs:** 7, *A work's state*: a root whose ending no task or forge row still holds reads `ended` rather than `landed`, `failed` or `cancelled`. A question, hold or proposal of a descendant whose ancestry is no longer live counts toward `asks you` only when its asker is the offer's root. The read joins live rows and loads no archived ancestry.
+- **Not yet:** 7, *A work's state*: the copy read joins each work's state when it is read. A change in a work's state alone delivers no `Copy` watch, so a watcher sees the new state at its next read or at the copy record's next change.

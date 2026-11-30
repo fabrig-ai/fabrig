@@ -7,6 +7,7 @@
 
 - **Not yet:** 4 and 6: the chat's brief's *Exits* lists its landing exit alone, and `temper ctl task show` reads one standing offer [in flight: change 26534].
 - **Not yet:** 6, *The work it started*: no offer names the work its accept started [in flight: change 26541].
+- **Not yet:** 6, *The work it started*: the `Copy { task }` watch is delivered again only when the copy's record changes, not when its work's state changes (`following.status.md`, 7).
 - **Not yet:** 5, *Its work's questions after the close*: a moved change's later question goes to its person [in flight: change 26971].
 - **Departs:** 5, *Closing*: ctl moves the live delegates it read before
   sending the close. A delegate admitted between that read and jig's
