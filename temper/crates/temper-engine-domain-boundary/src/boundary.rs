@@ -954,7 +954,6 @@ pub fn delivery_output(delivery: Delivery) -> Request {
     match delivery {
         delivery @ (Delivery::ProjectMade { .. }
         | Delivery::ProjectReleased { .. }
-        | Delivery::MoveStanding { .. }
         | Delivery::FindingsOwned { .. }
         | Delivery::ForgeCommitted { .. }
         | Delivery::TakeForgeAdoption { .. }

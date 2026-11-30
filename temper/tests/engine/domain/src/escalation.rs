@@ -970,7 +970,6 @@ impl World {
             Delivery::Resume(_)
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
-            | Delivery::MoveStanding { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }
             | Delivery::TakeForgeAdoption { .. }

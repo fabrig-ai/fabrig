@@ -392,7 +392,6 @@ impl Driver {
             | Delivery::ProjectMade { .. }
             | Delivery::Bound { .. }
             | Delivery::ProjectReleased { .. }
-            | Delivery::MoveStanding { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::Providers(..)
             | Delivery::WorkerFigures { .. }

@@ -17,7 +17,6 @@ pub(crate) mod land_offer;
 mod making;
 mod opened;
 pub(crate) mod playground;
-pub(crate) mod standing;
 mod worker_asks;
 pub use host_route::{AskHow, HostDelivery, HostRequest};
 mod decided;
@@ -433,7 +432,6 @@ pub(crate) fn route_engine_requests(
         return;
     }
     let mut job_answer = None;
-    standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     let amended = crate::decided::amended(&outputs);
     application::keep_head(domain, &outputs);

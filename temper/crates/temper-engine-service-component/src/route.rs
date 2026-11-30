@@ -415,7 +415,6 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         | root::Delivery::Result { .. }
         | root::Delivery::ProjectMade { .. }
         | root::Delivery::ProjectReleased { .. }
-        | root::Delivery::MoveStanding { .. }
         | root::Delivery::FindingsOwned { .. }
         | root::Delivery::ForgeCommitted { .. }
         | root::Delivery::TakeForgeAdoption { .. }

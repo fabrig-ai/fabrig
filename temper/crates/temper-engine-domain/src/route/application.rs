@@ -11,30 +11,21 @@ use temper_engine_domain_calendar as calendar;
 
 pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, input: In) {
     // `route_into` checks start refusal before giving this input to the engine.
-    let project = match &input {
-        In::Stopping => {
-            domain.stopping = true;
-            None
-        }
-        In::Settling => {
-            domain.engine_settling = true;
-            None
-        }
-        In::Period { project, .. } => Some(*project),
-        In::Status { .. }
+    match &input {
+        In::Stopping => domain.stopping = true,
+        In::Settling => domain.engine_settling = true,
+        In::Period { .. }
+        | In::Status { .. }
         | In::MoveRecipes { .. }
         | In::Charters(_)
         | In::Act { .. }
         | In::StartRecurring { .. }
         | In::PersonTask { .. }
         | In::Index { .. }
-        | In::Recall { .. } => None,
-    };
+        | In::Recall { .. } => {}
+    }
     let routed = forge_route::step_engine(domain, env, core::Event::Application(input));
     super::route_engine_requests(domain, env, decision, routed);
-    if let Some(project) = project {
-        super::standing::move_roles(domain, project, None);
-    }
 }
 
 // Revision writes can precede their head notice in the same engine batch.

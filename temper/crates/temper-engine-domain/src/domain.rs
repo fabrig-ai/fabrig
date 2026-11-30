@@ -1641,7 +1641,6 @@ fn released_into(
                 Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
             ));
         }
-        Delivery::MoveStanding { project, owner } => crate::route::standing::move_roles(domain, project, owner),
         Delivery::FindingsOwned { project, task, words } => {
             crate::route::findings::tell_owner(domain, env, decision, project, task, words);
         }
