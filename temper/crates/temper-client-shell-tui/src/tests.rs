@@ -2836,7 +2836,7 @@ fn the_launchpad_takes_its_own_words() {
                 let answered =
                     host.root.pages().needs().answered(Wall::EPOCH, root::pages::needs::ANSWERED_ON_HOME, Some(3));
                 assert!(
-                    answered.iter().any(|line| line.object == object
+                    answered.iter().any(|line| line.subject == root::pages::needs::Subject::Object(object)
                         && line.label == root::pages::needs::Label::Reply(b"Use a comma".as_slice().into())),
                     "reply words reach card"
                 );

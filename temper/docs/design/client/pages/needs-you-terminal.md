@@ -54,10 +54,11 @@ This document holds the terminal inbox, split from [`needs-you.md`](needs-you.md
   and its wait since it was filed; its kind, severity and area, "no area"
   where it has none; the last hand-off's why, quoted, with who handed
   it; and its acts, "Hand on", an area's menu and a line of why, "Route
-  to a goal", the project's live goals' menu, "Backlog" and "Drop with
-  reason", each the forge's request, a refusal said in its words. Kind
-  holds "Finding" among its choices. The card leaves once the finding
-  leaves `new` or stops being theirs.
+  to a goal", the project's live goals' menu, "Backlog", held with its
+  Undo as a choice is (`needs-you-state.md`, 1, *The held send*), and
+  "Drop with reason", each the forge's request, a refusal said in its
+  words. Kind holds "Finding" among its choices. The card leaves once
+  answered, or when the finding leaves `new` or stops being theirs.
 - **A group of findings** (`../../draft/home-for-a-person.md`, 5;
   `../../domain/areas.md`, 6, *Its groups*): a question, by `message` or
   a person task in words, asked under a goal, a chat or a standing role

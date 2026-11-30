@@ -11,6 +11,8 @@ mod approve;
 mod authorize;
 #[path = "host_tests_closing.rs"]
 mod closing;
+#[path = "host_tests_hidden.rs"]
+mod hidden;
 #[path = "host_tests_reload.rs"]
 mod reload;
 #[path = "host_tests_tab.rs"]
@@ -922,15 +924,9 @@ fn assert_chats_rail(host: &Host, linked: bool) {
     }
 }
 
-fn opened_playground_chats() -> (Host, u64) {
+fn playground_hello(client: &jig_client::DomainLimits) -> Box<[u8]> {
     use skein_lib::Duration;
     use temper_client_protocol_wire as wire;
-    let bounds = limits::client_for(true);
-    let frame = playground_me(&bounds.client.domain);
-    let mut host = Host::new(bounds, 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
-    host.start(b"/chats", Vec::new(), None);
-    fresh_chats_report(&mut host, Report::Start, false);
-    fresh_chats_report(&mut host, Report::Heard(Heard::StreamOpened), false);
     let served = List::from_boxed(Box::new([
         w::Served { owner: w::Owner::Jig, first: w::VERSION, last: w::VERSION },
         w::Served {
@@ -941,10 +937,19 @@ fn opened_playground_chats() -> (Host, u64) {
     ]));
     let opened = jig_client_test_records::opened_with_layouts(
         w::Hello { stream: [7; 16], served, heartbeat: Duration::from_secs(30) },
-        frame,
+        playground_me(client),
         &[jig_client_test_records::family_layout(wire::FORGE, wire::CLIENT_LAYOUT)],
     );
-    let bytes = stream_bytes(&opened);
+    stream_bytes(&opened)
+}
+
+fn opened_playground_chats() -> (Host, u64) {
+    let bounds = limits::client_for(true);
+    let bytes = playground_hello(&bounds.client.domain);
+    let mut host = Host::new(bounds, 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
+    host.start(b"/chats", Vec::new(), None);
+    fresh_chats_report(&mut host, Report::Start, false);
+    fresh_chats_report(&mut host, Report::Heard(Heard::StreamOpened), false);
     let mut pieces = bytes.chunks(usize::try_from(limits::PIECE).expect("stream chunk size"));
     let last = pieces.next_back().expect("opened frame has bytes");
     for bytes in pieces {
@@ -958,20 +963,25 @@ fn opened_playground_chats() -> (Host, u64) {
 // The fixture chip is T7; each delivery replaces the one visible row.
 const INITIAL_CHAT: u8 = 7;
 const NEXT_CHATS: [u8; 3] = [8, 9, 10];
-fn chats_delivery(watch: u64, task: u8) -> Report {
+fn playground_chip(task: u64, title: &[u8]) -> w::Chip {
     use jig_client_test_records as fixture;
     let w::Fact::Chip(mut chip) = fixture::chip_root_fact() else { panic!("fixture chip") };
-    chip.value.task = u64::from(task);
+    chip.value.task = task;
+    chip.value.title = fixture::wire_text(title);
     let waiting = fixture::owner_phase_records().into_iter().next().expect("waiting fixture");
-    let chip = fixture::chip_from_rows(&[
+    fixture::chip_from_rows(&[
         w::Fact::Chip(chip),
         w::Fact::ChipPhase(w::ChipPhaseRow {
             parent: Some(0),
             value: w::ChipPhaseOwnerFields { phase: waiting, details: 2 },
         }),
         w::Fact::ChipDetails(Box::new(fixture::wire_owner_chip_details_row())),
-    ]);
-    let mut row = fixture::task_line_record_with_chip(chip);
+    ])
+}
+
+fn chats_delivery(watch: u64, task: u8) -> Report {
+    let chip = playground_chip(u64::from(task), b"");
+    let mut row = jig_client_test_records::task_line_record_with_chip(chip);
     row.project = PLAYGROUND_PROJECT;
     row.requester = w::Requester::Person(w::RequesterPerson { value: 7 }); // frame_record's person.
     row.label = jig_client::shapes::CHAT;

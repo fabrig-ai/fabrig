@@ -1028,6 +1028,7 @@ fn finding_gallery_cards_keep_facts_forms_and_responsive_hooks() {
         }
         if sample.name == "needs-finding-refused" {
             find(view.tree(), Role::Paragraph, "not a live goal of the project", sample.name);
+            assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)));
         }
         finding_home(&mut root);
         let (mut home, _, _) = built_root(&sample, ViewInputs::new(), &root);

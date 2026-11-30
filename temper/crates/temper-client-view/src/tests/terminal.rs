@@ -792,13 +792,13 @@ fn the_terminal_draws_what_a_real_chat_has_on_a_line() {
                         })
                     );
                     act(&mut root, choose);
-                    assert!(root.pages().needs().held(QUESTION_OBJECT));
+                    assert!(root.pages().needs().held(needs::Subject::Object(QUESTION_OBJECT)));
                     let mut answered = view(&root, Shell::Browser);
                     assert!(skein_lib::bytes::find(&f::text(answered.tree()), b"Answered: Replace it").is_some());
                     let undo = press(&mut answered, Role::Button, b"Undo");
-                    assert_eq!(undo, Act::Needs(needs::Act::Undo { object: QUESTION_OBJECT }));
+                    assert_eq!(undo, Act::Needs(needs::Act::Undo { subject: needs::Subject::Object(QUESTION_OBJECT) }));
                     act(&mut root, undo);
-                    assert!(!root.pages().needs().held(QUESTION_OBJECT));
+                    assert!(!root.pages().needs().held(needs::Subject::Object(QUESTION_OBJECT)));
                     assert!(f::find(view(&root, Shell::Browser).tree(), Role::MenuItem, b"Replace it").is_some());
                     act(&mut root, Act::MessageWords { words: b"/".as_slice().into() });
                     assert!(f::find(view(&root, Shell::Browser).tree(), Role::Menu, b"Commands").is_some());
