@@ -2398,7 +2398,7 @@ pub struct ChangeDependencies {
 }
 
 /// The root's interpretation of a held branch's parent destination
-/// (temper/docs/design/domain/ways/contracts.md, 2).
+/// (temper/docs/design/protocol/way-file.md, 4.2).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum GoalBase {
     Parent(Name),

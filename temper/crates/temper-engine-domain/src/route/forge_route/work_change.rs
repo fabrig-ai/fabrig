@@ -148,7 +148,8 @@ pub(super) fn destination(
     }
 }
 
-/// The holder's branch recipe, not the closer's (domain/ways/contracts.md, 2).
+/// The holder's branch recipe, not the closer's
+/// (temper/docs/design/domain/forge/branches-closer.md, 1).
 pub(super) fn held_recipe<'a>(domain: &'a Domain, row: &tasks::TaskRecord) -> Option<&'a [u8]> {
     let work = domain.tasks().work(row.number)?;
     let recipe = work.named(row.recipe.as_deref()?)?;

@@ -4,7 +4,7 @@
 //! Copies share this taking machinery, with the base and pair ownership kept in
 //! `copy_branch` (temper/docs/design/domain/copies/README.md, 2).
 //! The root binds a recipe's parent branch; otherwise the adoption supplies the base
-//! (temper/docs/design/domain/ways/contracts.md, 2).
+//! (temper/docs/design/domain/forge/branches.md, 1).
 use super::copy_branch;
 use super::read_line::{self, Waiter};
 use super::{
