@@ -784,7 +784,7 @@ fn dismissal_root() -> (Domain, Env<Limits>) {
     resume_fixture::root_with_records(config, &limits, records.as_slice())
 }
 
-fn settle_dismissals(domain: &mut Domain, env: &Env<Limits>) -> Box<[crate::Request]> {
+pub(super) fn settle_documents(domain: &mut Domain, env: &Env<Limits>) -> Box<[crate::Request]> {
     let mut out = Queue::uncapped();
     let mut requests = List::uncapped();
     for _ in 0_u32..32 {
@@ -834,7 +834,7 @@ fn watch_dismissals(domain: &mut Domain, env: &Env<Limits>, party: u64) -> Token
     )
     .unwrap();
     let projects: &[u32] = if party == 1 { &[] } else { &[2] };
-    assert_eq!(settle_dismissals(domain, env).as_ref(), [dismissal_document(watcher, projects)]);
+    assert_eq!(settle_documents(domain, env).as_ref(), [dismissal_document(watcher, projects)]);
     crate::try_step(domain, env, crate::Event::Party(crate::PartyInput::Delivered { watcher })).unwrap();
     watcher
 }
@@ -874,7 +874,7 @@ fn commit_dismissal(domain: &mut Domain, env: &Env<Limits>) -> Box<[crate::Reque
         crate::Event::Store(crate::StoreInput::Committed { number: commit.expect("dismissal commit"), fill: 0 }),
     )
     .unwrap();
-    settle_dismissals(domain, env)
+    settle_documents(domain, env)
 }
 
 fn dismissal_answer() -> crate::Request {

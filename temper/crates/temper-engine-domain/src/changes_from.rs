@@ -1,10 +1,6 @@
 //! Route archive reads and marks for Changes provenance
 //! (temper/docs/design/client/forge/records.md, Where each row came from).
-use crate::{
-    CoreRange, Decision, Delivery, Domain, Limits, Range,
-    boundary::{Read, Work},
-    domain::emit,
-};
+use crate::{Decision, Domain, Limits, archive, boundary::Work};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue};
@@ -14,31 +10,7 @@ use temper_engine_domain_views::changes_from::{self as view, Bounds};
 fn request(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, mut reads: Queue<u64>) {
     for _ in 0..reads.len() {
         let task = reads.pop().expect("provenance read intent");
-        let mut pending = false;
-        for (_, read) in &domain.archive_reads {
-            if let Some(Read::ChangeFrom { task: ancestor }) = read
-                && *ancestor == task
-            {
-                pending = true;
-                break;
-            }
-        }
-        if pending {
-            continue;
-        }
-        if let Ok(waiter) = domain.archive_reads.insert(Some(Read::ChangeFrom { task })) {
-            emit(
-                decision,
-                &env.limits,
-                Delivery::Load {
-                    waiter: waiter.token(),
-                    range: Range::Core(CoreRange::TaskResult { task }),
-                    after: None,
-                },
-            );
-        } else {
-            domain.work.push(Work::ChangeFromLoaded { task, row: None });
-        }
+        archive::task_facts(domain, env, decision, task, None);
     }
 }
 

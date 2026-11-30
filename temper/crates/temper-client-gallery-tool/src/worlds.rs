@@ -5849,29 +5849,6 @@ pub(super) fn home_away_status() -> temper_client_protocol_wire::v1::ProjectStat
         }),
     }
 }
-fn home_away_task(name: &str, task: u64, project: u32) -> c::Task {
-    let mut document = base_task(
-        task,
-        match task {
-            101 => "welcome-stall",
-            103 => "first-run-projects",
-            _ => "forge-cards",
-        },
-    );
-    document.project = project;
-    document.chip.details.details.project = project;
-    if name == "home-decided" && task == 104 {
-        document.priority = Some(1);
-        document.goal = Some(task);
-    }
-    if name == "home-away-one" || (name == "home-away-overturned" && task == 101) {
-        document.chip.details.phase = c::ChipPhase::Ended;
-        document.chip.details.details.ended_at =
-            Some(Wall::from_nanos(sample_now(FirstRun { step: 7 }, name).as_nanos() - 292 * 60_000_000_000));
-        document.chip.details.details.ending = Some(c::ChipEnding::Done(c::ResultValue::Report(doc("Landed."))));
-    }
-    document
-}
 pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let now = sample_now(FirstRun { step: 7 }, name).as_nanos();
@@ -5943,6 +5920,20 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                 matched: 0,
                 away: number != 4,
             },
+            facts: Some(w::DecidedTask {
+                title: match task {
+                    101 => b"welcome-stall".as_slice(),
+                    103 => b"first-run-projects".as_slice(),
+                    _ => b"forge-cards".as_slice(),
+                }
+                .into(),
+                milestone: None,
+                ended: if name == "home-away-one" || (name == "home-away-overturned" && task == 101) {
+                    Some(w::DecidedEnd { at: now - 292 * 60_000_000_000, done: true })
+                } else {
+                    None
+                },
+            }),
         })
         .expect("four Home decisions");
     }
@@ -5957,9 +5948,9 @@ fn home_away_step(root: &mut Domain, name: &str, event: Event, out: &mut Queue<R
         out,
     );
 }
-/// Decision reads use the sample's wall so the shown rows remain within their day.
+/// Show decision facts at the sample's wall.
 pub(super) fn home_away_deliveries(root: &mut Domain, watch: Token, name: &str, project: u32) {
-    use jig_client::{Down, Readable, Readout, Up};
+    use jig_client::Up;
     let mut out = Queue::uncapped();
     home_away_step(
         root,
@@ -5979,27 +5970,6 @@ pub(super) fn home_away_deliveries(root: &mut Domain, watch: Token, name: &str, 
         },
         &mut out,
     );
-    for _ in 0..64 {
-        let Some(request) = out.pop() else { break };
-        if let Some(Down::Read { read, what: Readable::Jig(c::Read::Task { task }) }) = crate::driver::down(request) {
-            home_away_step(
-                root,
-                name,
-                Event::Client {
-                    event: jig_client::Event::Up {
-                        up: Up::ReadDone {
-                            read,
-                            result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(home_away_task(
-                                name, task, project,
-                            ))))),
-                        },
-                    },
-                },
-                &mut out,
-            );
-        }
-    }
-    assert!(out.is_empty(), "Home decisions settle");
 }
 
 /// The Models samples use only the accounts' supplied offer (client/pages/README.md, The `Models` tab).

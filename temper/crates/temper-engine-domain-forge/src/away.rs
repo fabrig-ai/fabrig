@@ -232,6 +232,16 @@ impl Domain {
         }
         AwaysView { rows: rows.into_boxed() }
     }
+    /// Whether the project's decided subject contains a taken decision, optionally for this task.
+    #[must_use]
+    pub fn has_decided_for(&self, project: u32, task: Option<u64>) -> bool {
+        for (_, row) in self.decisions.range((project, 0)..=(project, u32::MAX)) {
+            if row.took.is_some() && (task.is_none() || task == Some(row.task)) {
+                return true;
+            }
+        }
+        false
+    }
     pub(crate) fn decisions_view(&self, project: u32, party: u64) -> DecisionsView {
         let shown = u32::try_from(DECISIONS_SHOWN).expect("document bound fits");
         let mut rows = List::with_capacity(shown);
@@ -257,6 +267,7 @@ impl Domain {
                         why: row.why.clone(),
                         overturned: row.overturned,
                         reach: row.reach,
+                        facts: None,
                     })
                     .expect("document room checked");
                 }

@@ -163,7 +163,7 @@ fn needs_counts_all_decisions_with_its_project_filter() {
                 values.push(crate::tests::decided::decision(project * THREE + number, u64::from(number))).unwrap();
             }
             let out = fixture.decisions(project, values.as_slice());
-            assert_eq!(task_reads(&out).len(), usize::try_from(THREE).unwrap(), "{case}");
+            assert!(task_reads(&out).is_empty(), "{case}: decisions use the document's task facts");
         }
         let facts = parts::needs_facts(&fixture.root, Wall::EPOCH);
         assert_eq!(facts.showing, expected, "{case}");

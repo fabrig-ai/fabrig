@@ -8,7 +8,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token, Wall};
 use temper_engine_domain_forge as forge;
 
-fn lineage() -> [tasks::TaskRecord; 3] {
+pub(super) fn lineage() -> [tasks::TaskRecord; 3] {
     let (root, _, task) = live_task(Some(1), tasks::Executor::Procedure { connector: 0, code: 1 });
     let mut milestone = root.engine.core().tasks.task(task).unwrap().clone();
     milestone.number = 1;
@@ -42,6 +42,10 @@ fn ledger() -> Record {
 }
 
 fn root(rows: &[tasks::TaskRecord]) -> (Domain, Env<Limits>) {
+    root_with(rows, &[])
+}
+
+pub(super) fn root_with(rows: &[tasks::TaskRecord], extra: &[Record]) -> (Domain, Env<Limits>) {
     let mut limits = fixture::limits();
     limits.tasks.tasks = 4;
     limits.people.inbox_tasks = 8;
@@ -50,12 +54,15 @@ fn root(rows: &[tasks::TaskRecord]) -> (Domain, Env<Limits>) {
     limits.tasks.tree_tasks = 4;
     limits.tasks.inbox_bytes = 256;
     limits.tasks.depth = 3;
-    let mut records = List::with_capacity(5);
+    let mut records = List::uncapped();
     if !rows.is_empty() {
         records.push(ledger()).unwrap();
     }
     for row in rows {
         records.push(Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row.clone()))))).unwrap();
+    }
+    for record in extra {
+        records.push(record.clone()).unwrap();
     }
     fixture::root_with_records(fixture::config(7), &limits, records.as_slice())
 }
@@ -118,7 +125,7 @@ fn fill(root: &mut Domain, env: &Env<Limits>, view: &mut forge::ChangesView) {
     release(root, env, decision);
 }
 
-fn release(root: &mut Domain, env: &Env<Limits>, decision: Decision) {
+pub(super) fn release(root: &mut Domain, env: &Env<Limits>, decision: Decision) {
     crate::decision::accept_routed(
         &mut root.journal,
         &mut root.engine.core_mut().counters,
@@ -161,30 +168,28 @@ fn every_change_row_names_its_live_goal_and_milestone_by_chip_title() {
 
 fn waiter(root: &Domain) -> (Token, u64) {
     let mut reads = root.archive_reads.iter();
-    let (id, Some(Read::ChangeFrom { task })) = reads.next().expect("one pending ancestor") else {
+    let (id, Some(Read::TaskFacts(read))) = reads.next().expect("one pending ancestor") else {
         panic!("provenance load")
     };
     assert!(reads.next().is_none(), "queue, flight and both histories share a task's load");
-    (id.token(), *task)
+    (id.token(), read.task)
 }
 
 fn answer(root: &mut Domain, env: &Env<Limits>, row: Option<tasks::TaskRecord>, failed: bool) {
     let (waiter, task) = waiter(root);
     if failed {
-        crate::archive::change_from_loaded(root, waiter, None);
+        crate::archive::task_facts_loaded(root, waiter, None);
     } else {
         let rows: Box<[Record]> = match row {
             Some(row) => Box::new([Record::Core(core::Record::Tasks(tasks::Stored::Ended(Box::new(row))))]),
             None => Box::new([]),
         };
-        crate::archive::change_from_loaded(root, waiter, Some(rows));
+        crate::archive::task_facts_loaded(root, waiter, Some(rows));
     }
-    let Some(Work::ChangeFromLoaded { task: loaded, row }) = root.work.pop() else {
-        panic!("ended load routed to provenance")
-    };
-    assert_eq!(loaded, task);
+    let Some(Work::TaskFactsLoaded { read, row }) = root.work.pop() else { panic!("ended load routed to provenance") };
+    assert_eq!(read.task, task);
     let mut decision = Decision::decide(&mut root.journal, &env.limits.journal);
-    crate::changes_from::loaded(root, env, &mut decision, task, row);
+    crate::archive::task_facts_ready(root, env, &mut decision, read, row);
     release(root, env, decision);
     let Some(Work::Core(core::Event::Marked { connector, subjects })) = root.work.pop() else {
         panic!("arrival marks changes")

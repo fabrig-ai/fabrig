@@ -263,7 +263,7 @@ fn decision(task: u64) -> (u32, &'static str, u64, &'static str, &'static str, &
     }
 }
 fn decision_row(task: u64, wall: Wall) -> w::Decision {
-    let (_, _, age, question, took, why) = decision(task);
+    let (_, title, age, question, took, why) = decision(task);
     w::Decision {
         number: u32::try_from(task).expect("decision number"),
         task,
@@ -281,6 +281,7 @@ fn decision_row(task: u64, wall: Wall) -> w::Decision {
             matched: 0,
             away: false,
         },
+        facts: Some(w::DecidedTask { title: title.as_bytes().into(), milestone: None, ended: None }),
     }
 }
 pub(crate) fn needs_decisions(project: u32) -> Box<[u8]> {
@@ -331,6 +332,7 @@ fn decisions(name: &str, project: u32) -> Box<[u8]> {
                     matched: 0,
                     away: false,
                 },
+                facts: Some(w::DecidedTask { title: b"coupons goal".as_slice().into(), milestone: None, ended: None }),
             }
         } else {
             decision_row(101, now(name))

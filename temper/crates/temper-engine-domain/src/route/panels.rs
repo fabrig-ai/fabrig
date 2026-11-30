@@ -65,6 +65,9 @@ pub(crate) fn document(
     if let Some(temper_engine_domain_forge::Document::Changes(view)) = &mut panel {
         crate::changes_from::fill(domain, env, decision, view);
     }
+    if let Some(temper_engine_domain_forge::Document::Decisions(view)) = &mut panel {
+        crate::decided::fill(domain, env, decision, view);
+    }
     let outcome = if panel.is_some() || forges.is_some() || trials.is_some() || approvals.is_some() || ways.is_some() {
         views::Made::Ready
     } else {

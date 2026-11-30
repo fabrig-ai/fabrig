@@ -666,6 +666,7 @@ fn decided_is_the_asking_partys_own() {
                         matched: 0,
                         away: false
                     },
+                    facts: None,
                 }]),
                 asked: Box::new([]),
                 cut: false,

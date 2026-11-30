@@ -303,8 +303,48 @@ pub fn aways_to_record(value: &temper_engine_domain_forge::AwaysView) -> Result<
 }
 
 #[must_use]
+pub fn change_from_to_record(value: &temper_engine_domain_forge::ChangeFrom) -> temper_client_protocol_wire::v1::ChangeFrom {
+    let temper_engine_domain_forge::ChangeFrom { task: field_000000, title: field_000001 } = value;
+    temper_client_protocol_wire::v1::ChangeFrom {
+        task: *field_000000,
+        title: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn decided_end_to_record(value: &temper_engine_domain_forge::DecidedEnd) -> temper_client_protocol_wire::v1::DecidedEnd {
+    let temper_engine_domain_forge::DecidedEnd { at: field_000000, done: field_000001 } = value;
+    temper_client_protocol_wire::v1::DecidedEnd {
+        at: skein_codec::convert::wall_to_record(field_000000),
+        done: *field_000001
+    }
+}
+
+#[must_use]
+pub fn decided_task_to_record(value: &temper_engine_domain_forge::DecidedTask) -> temper_client_protocol_wire::v1::DecidedTask {
+    let temper_engine_domain_forge::DecidedTask { title: field_000000, milestone: field_000001, ended: field_000002 } = value;
+    temper_client_protocol_wire::v1::DecidedTask {
+        title: field_000000.clone(),
+        milestone: match field_000001 {
+            Some(item) => {
+                let converted = change_from_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        ended: match field_000002 {
+            Some(item) => {
+                let converted = decided_end_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> temper_client_protocol_wire::v1::Decision {
-    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007 } = value;
+    let temper_engine_domain_forge::DecisionView { number: field_000000, task: field_000001, at: field_000002, question: field_000003, took: field_000004, why: field_000005, overturned: field_000006, reach: field_000007, facts: field_000008 } = value;
     temper_client_protocol_wire::v1::Decision {
         number: *field_000000,
         task: *field_000001,
@@ -313,7 +353,14 @@ pub fn decision_to_record(value: &temper_engine_domain_forge::DecisionView) -> t
         took: field_000004.clone(),
         why: field_000005.clone(),
         overturned: *field_000006,
-        reach: reach_to_record(field_000007)
+        reach: reach_to_record(field_000007),
+        facts: match field_000008 {
+            Some(item) => {
+                let converted = decided_task_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -2423,15 +2470,6 @@ pub fn prefix_judgement_to_record(value: &temper_engine_domain_forge::PrefixJudg
             translated
         }
     })
-}
-
-#[must_use]
-pub fn change_from_to_record(value: &temper_engine_domain_forge::ChangeFrom) -> temper_client_protocol_wire::v1::ChangeFrom {
-    let temper_engine_domain_forge::ChangeFrom { task: field_000000, title: field_000001 } = value;
-    temper_client_protocol_wire::v1::ChangeFrom {
-        task: *field_000000,
-        title: field_000001.clone()
-    }
 }
 
 #[must_use]

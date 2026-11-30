@@ -350,8 +350,7 @@ fn launchpad_decided_prioritizes_root_then_distinct_open_needs_then_me_to_four()
     assert_eq!(needs::why(&fixture.root, need), Some(needs::Why::Reach { project: THIRD, reach }));
     let rows = [crate::tests::decided::decision(1, 0)];
     let out = fixture.decisions(THIRD, &rows);
-    assert_eq!(task_reads(&out).len(), 1, "across showing task read even while Home's To begin is unknown");
-    assert_eq!(task_reads(&out).first().expect("showing task").0, 1);
+    assert!(task_reads(&out).is_empty(), "the launchpad uses the row’s task facts");
     assert_eq!(all_home::decided(&fixture.root, Wall::EPOCH).len(), 1);
     assert_eq!(parts::needs_facts(&fixture.root, Wall::EPOCH).showing, 1);
 }

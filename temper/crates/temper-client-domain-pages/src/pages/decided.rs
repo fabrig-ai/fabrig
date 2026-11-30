@@ -3,8 +3,8 @@ use super::Pages;
 use crate::pages::{Root, Routing};
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Latest, Readable, Readout, Told, contract as c};
-use skein_lib::{Env, List, Queue, Wall, bytes};
+use jig_client::{Client, Handle, Latest, Readout, Told, contract as c};
+use skein_lib::{Env, List, Queue, Wall};
 use temper_client_protocol_wire::v1 as w;
 
 pub const DECIDED_PROJECTS: usize = 4;
@@ -54,24 +54,14 @@ struct Watched {
     document: Option<Box<w::Decisions>>,
 }
 #[derive(Debug)]
-struct DecisionRead {
-    task: u64,
-    handle: Handle,
-    title: Option<Box<[u8]>>,
-    milestone: Option<Box<[u8]>>,
-    state: DecisionTask,
-}
-#[derive(Debug)]
 pub(super) struct Store {
     projects: List<Watched>,
-    reads: List<DecisionRead>,
     more: bool,
 }
 impl Store {
     pub(super) fn new() -> Self {
         Self {
             projects: List::with_capacity(u32::try_from(DECIDED_PROJECTS).expect("decision bound fits")),
-            reads: List::with_capacity(u32::try_from(DECIDED_SHOWN).expect("decision bound fits")),
             more: false,
         }
     }
@@ -114,90 +104,11 @@ impl Store {
                 | Told::Page { .. } => {}
             }
         }
-        match told {
-            Told::Page { handle, page } => {
-                for row in self.reads.iter_mut() {
-                    if row.handle == *handle {
-                        let task = task_read(page, row.task);
-                        row.title = match task {
-                            Some((task, _)) => Some(bytes::copy_of(task.chip.title.bytes())),
-                            None => None,
-                        };
-                        row.milestone = match task {
-                            Some((task, _)) => match temper_client_domain_forge::milestones::lineage(task) {
-                                Some(lineage) => Some(bytes::copy_of(lineage.milestone.title.bytes())),
-                                None => None,
-                            },
-                            None => None,
-                        };
-                        row.state = match task {
-                            Some((task, ended)) => decision_task(task, ended),
-                            None => DecisionTask::Unknown,
-                        };
-                        return true;
-                    }
-                }
-            }
-            Told::Changed { .. }
-            | Told::Ended { .. }
-            | Told::Link { .. }
-            | Told::Pending { .. }
-            | Told::Answered { .. }
-            | Told::Kept { .. }
-            | Told::Dropped { .. }
-            | Told::Text { .. } => {}
-        }
         false
     }
-    fn read_tasks(&mut self, shown: Option<&Shown>, next: &mut u64, out: &mut Queue<super::Request>) {
-        let rows = match shown {
-            Some(shown) => shown.rows.as_ref(),
-            None => &[],
-        };
-        let mut kept = List::with_capacity(u32::try_from(DECIDED_SHOWN).expect("decision bound fits"));
-        for read in core::mem::replace(
-            &mut self.reads,
-            List::with_capacity(u32::try_from(DECIDED_SHOWN).expect("decision bound fits")),
-        )
-        .into_boxed()
-        {
-            let mut retain = false;
-            for row in rows {
-                retain |= row.task == read.task;
-            }
-            if retain {
-                kept.push(read).expect("seven drawn reads");
-            } else {
-                out.push(super::Request::Client(jig_client::Event::Unwatch { handle: read.handle }));
-            }
-        }
-        self.reads = kept;
-        for row in rows {
-            let mut held = false;
-            for read in &self.reads {
-                held |= read.task == row.task;
-            }
-            if held {
-                continue;
-            }
-            let handle = Handle { asker: Owner::Pages.asker(), number: *next };
-            *next = next.checked_add(1).expect("page handles fit");
-            self.reads
-                .push(DecisionRead {
-                    task: row.task,
-                    handle,
-                    title: None,
-                    milestone: None,
-                    state: DecisionTask::Unknown,
-                })
-                .expect("seven drawn reads");
-            out.push(super::Request::Client(jig_client::Event::Read {
-                handle,
-                read: Readable::Jig(c::Read::Task { task: row.task }),
-            }));
-        }
-    }
 }
+
+// The inbox's task reader also accepts the archived form of a task document.
 pub(super) fn task_read(page: &Readout, task: u64) -> Option<(&c::Task, Option<Wall>)> {
     match page {
         Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(document))) if document.chip.task == task => {
@@ -214,22 +125,6 @@ pub(super) fn task_read(page: &Readout, task: u64) -> Option<(&c::Task, Option<W
             }
         }
         Readout::Jig(_) | Readout::Family { .. } | Readout::Limit | Readout::NotServed { .. } => None,
-    }
-}
-fn decision_task(task: &c::Task, ended: Option<Wall>) -> DecisionTask {
-    match task.chip.details.phase {
-        c::ChipPhase::Ended => {
-            let Some(at) = ended.or(task.chip.details.details.ended_at) else { return DecisionTask::Unknown };
-            match task.chip.details.details.ending {
-                Some(c::ChipEnding::Done(_)) => DecisionTask::Done(at),
-                Some(c::ChipEnding::Failed(_) | c::ChipEnding::Cancelled { .. }) | None => DecisionTask::Ended(at),
-            }
-        }
-        c::ChipPhase::Waiting { .. }
-        | c::ChipPhase::Active(_)
-        | c::ChipPhase::Person { .. }
-        | c::ChipPhase::Closing(_)
-        | c::ChipPhase::Held { .. } => DecisionTask::Live,
     }
 }
 
@@ -291,17 +186,21 @@ impl Pages {
             }
             let Some((project, row)) = newest else { break };
             before = Some((row.at, project, row.number));
-            let mut title = None;
-            let mut milestone = None;
-            let mut state = DecisionTask::Unknown;
-            for read in &self.decided.reads {
-                if read.task == row.task {
-                    title.clone_from(&read.title);
-                    milestone.clone_from(&read.milestone);
-                    state = read.state;
-                    break;
+            let (title, milestone, state) = match &row.facts {
+                Some(facts) => {
+                    let milestone = match &facts.milestone {
+                        Some(milestone) => Some(milestone.title.clone()),
+                        None => None,
+                    };
+                    let state = match &facts.ended {
+                        Some(ended) if ended.done => DecisionTask::Done(Wall::from_nanos(ended.at)),
+                        Some(ended) => DecisionTask::Ended(Wall::from_nanos(ended.at)),
+                        None => DecisionTask::Live,
+                    };
+                    (Some(facts.title.clone()), milestone, state)
                 }
-            }
+                None => (None, None, DecisionTask::Unknown),
+            };
             rows.push(DecisionLine {
                 project,
                 number: row.number,
@@ -445,47 +344,12 @@ fn launchpad_projects(root: &dyn Root) -> List<u32> {
     }
     wanted
 }
-/// Keep watches and task reads while their projects and rows remain on the open page.
+/// Keep the watches for projects on the open page.
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     let wanted = wanted(&*root);
     let more = match root.pages().me(root.client()) {
         Some(me) => me.projects.len() > wanted.len(),
         None => false,
-    };
-    let beginning = match root.pages().address {
-        Address::Home { project } => {
-            root.pages().left_off.is_none() && super::home::facts(&*root, project, env.wall).to_begin()
-        }
-        Address::AllHome
-        | Address::Inbox { .. }
-        | Address::NewChat { .. }
-        | Address::Team { .. }
-        | Address::Chats { .. }
-        | Address::Accounts
-        | Address::Forges
-        | Address::ConnectForge { .. }
-        | Address::ConnectModel { .. }
-        | Address::Welcome { .. }
-        | Address::Chat { .. }
-        | Address::Talk { .. }
-        | Address::Task { .. }
-        | Address::Changes { .. }
-        | Address::Settings { .. }
-        | Address::Repositories { .. }
-        | Address::Models { .. }
-        | Address::Builders { .. }
-        | Address::Role { .. }
-        | Address::Rule { .. }
-        | Address::Goals { .. }
-        | Address::Waits { .. }
-        | Address::Ask { .. }
-        | Address::Work { .. }
-        | Address::Told
-        | Address::Remembered
-        | Address::Members
-        | Address::Limits
-        | Address::Tell { .. }
-        | Address::Adopt { .. } => false,
     };
     let pages = root.pages_mut();
     if let Some(inbox) = &pages.inbox {
@@ -502,7 +366,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
         if wanted.as_slice().contains(&held.project) {
             kept.push(held).expect("four projects");
         } else if let Some(handle) = held.handle {
-            requests.push(super::Request::Client(jig_client::Event::Unwatch { handle }));
+            requests.push(jig_client::Event::Unwatch { handle });
         }
     }
     for project in wanted.into_boxed() {
@@ -516,7 +380,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
         let handle = if let Some(subject) = forge::decided::watch(project, &env.limits.forge) {
             let handle = Handle { asker: Owner::Pages.asker(), number: pages.next };
             pages.next = pages.next.checked_add(1).expect("page handles fit");
-            requests.push(super::Request::Client(jig_client::Event::Watch { handle, subject }));
+            requests.push(jig_client::Event::Watch { handle, subject });
             Some(handle)
         } else {
             None
@@ -525,20 +389,11 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     }
     pages.decided.projects = kept;
     pages.decided.more = more;
-    let shown = if beginning { None } else { pages.decided(None, env.wall) };
-    pages.decided.read_tasks(shown.as_ref(), &mut pages.next, &mut requests);
     if let Some(inbox) = &mut pages.inbox {
         inbox.next = pages.next;
     }
     for _index in 0..requests.len() {
-        match requests.pop().expect("bounded reconciliation queue") {
-            super::Request::Client(event) => root.request(env, crate::pages::Request::Client(event)),
-            super::Request::Push(_)
-            | super::Request::Screen { .. }
-            | super::Request::KeepLook { .. }
-            | super::Request::Show { .. }
-            | super::Request::Replace { .. }
-            | super::Request::OpenTab { .. } => unreachable!("decided reconciles client requests"),
-        }
+        let event = requests.pop().expect("bounded reconciliation queue");
+        root.request(env, super::Request::Client(event));
     }
 }

@@ -629,36 +629,6 @@ fn settle_home_traffic(
             {
                 read_done(root, read, home_need_page(c::ObjectKey::Question { task, message }))
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) }
-                if status.and_then(|s| s.away.as_ref()).is_some() =>
-            {
-                let fixture = status.unwrap().away.as_ref().unwrap();
-                if fixture.state == d::pages::decided::DecisionTask::Unknown {
-                    continue;
-                }
-                let mut document = f::task::document();
-                document.chip.task = task;
-                document.chip.title = f::task::document_words(b"welcome-stall");
-                document.lineage_chips = fixture.lineage.clone();
-                if let Some(milestone) = document.lineage_chips.last() {
-                    document.requester = c::Requester::Task(milestone.task);
-                }
-                match fixture.state {
-                    d::pages::decided::DecisionTask::Unknown => unreachable!(),
-                    d::pages::decided::DecisionTask::Live => {}
-                    d::pages::decided::DecisionTask::Done(at) | d::pages::decided::DecisionTask::Ended(at) => {
-                        document.chip.details.phase = c::ChipPhase::Ended;
-                        document.chip.details.details.ended_at = Some(at);
-                        document.chip.details.details.ending =
-                            if let d::pages::decided::DecisionTask::Done(_) = fixture.state {
-                                Some(c::ChipEnding::Done(c::ResultValue::Report(f::task::document_words(b"Landed."))))
-                            } else {
-                                None
-                            };
-                    }
-                }
-                read_done(root, read, c::ReadValue::Task(Box::new(document)))
-            }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }
                 if query.tracked == Some(true) && status.and_then(|fixture| fixture.goal_rows.as_ref()).is_some() =>
             {
@@ -769,10 +739,8 @@ pub fn status_parts() -> w::ProjectStatus {
 pub const HOME_QUESTION: &[u8] = b"Which license?\n\nThe README needs a license.\n\nSaw: No license file.\nChoice: MIT (recommended)\nChoice: Apache";
 
 pub struct AwayFixture {
-    pub lineage: List<c::Chip>,
     pub spell: Option<w::AwayRow>,
     pub rows: List<w::Decision>,
-    pub state: d::pages::decided::DecisionTask,
 }
 
 #[must_use]
@@ -796,11 +764,11 @@ pub fn away_fixture(count: u32) -> AwayFixture {
                 matched: 0,
                 away: false,
             },
+            facts: Some(w::DecidedTask { title: b"welcome-stall".as_slice().into(), milestone: None, ended: None }),
         })
         .unwrap();
     }
     AwayFixture {
-        lineage: List::uncapped(),
         spell: Some(w::AwayRow {
             project: f::PROJECT,
             since: STATUS_NOW - 50 * STATUS_MINUTE,
@@ -810,7 +778,6 @@ pub fn away_fixture(count: u32) -> AwayFixture {
             off: None,
         }),
         rows,
-        state: d::pages::decided::DecisionTask::Live,
     }
 }
 

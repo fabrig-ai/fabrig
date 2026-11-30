@@ -3780,7 +3780,8 @@ fn limits_goes_to_settings() {
 #[test]
 fn decided_row_names_its_tasks_milestone() {
     let mut away = away_fixture(1);
-    away.lineage = super::needs::milestone_task(false).lineage_chips;
+    away.rows.get_mut(0).unwrap().facts.as_mut().unwrap().milestone =
+        Some(w::ChangeFrom { task: 700, title: b"Store shape".as_slice().into() });
     let root = default_away(away);
     for browser in [false, true] {
         let view = status_view(&root, browser);
@@ -3859,29 +3860,37 @@ fn a_row_says_title_and_clock() {
     }
 }
 #[test]
-fn an_unread_task_says_task_n() {
+fn a_row_without_facts_shows_task_number_and_no_action() {
     let mut away = away_fixture(1);
-    away.state = d::pages::decided::DecisionTask::Unknown;
+    let row = away.rows.get_mut(0).unwrap();
+    row.facts = None;
+    row.overturned = true;
     let root = default_away(away);
-    contains(&f::main_text(status_view(&root, true).tree()), "Task 99 · Sun 23:05");
+    for browser in [false, true] {
+        let view = status_view(&root, browser);
+        let row = styled(view.tree(), crate::look::DECISION);
+        let nodes = subtree(view.tree(), row.id);
+        contains(&f::nodes_text(nodes), "Task 99 · Sun 23:05");
+        for node in nodes {
+            assert!(!node.styles.as_slice().contains(&crate::look::DECISION_LATE));
+        }
+        assert!(f::find(view.tree(), Role::Button, b"Overturn").is_none());
+    }
 }
-fn assert_decision_end(state: d::pages::decided::DecisionTask, overturned: bool, late: &str) {
+fn assert_decision_end(ended: Option<w::DecidedEnd>, overturned: bool, late: &str) {
     let mut away = away_fixture(1);
-    away.state = state;
-    let mut row = away.rows.get(0).unwrap().clone();
+    let row = away.rows.get_mut(0).unwrap();
+    let landed = match &ended {
+        Some(ended) => ended.done,
+        None => false,
+    };
+    row.facts.as_mut().unwrap().ended = ended;
     row.overturned = overturned;
-    *away.rows.get_mut(0).unwrap() = row;
     let root = default_away(away);
     for browser in [false, true] {
         let view = status_view(&root, browser);
         let node = styled(view.tree(), crate::look::DECISION_LATE);
         assert_eq!(node.name.as_deref(), Some(late.as_bytes()));
-        let landed = match state {
-            d::pages::decided::DecisionTask::Done(_) => true,
-            d::pages::decided::DecisionTask::Ended(_)
-            | d::pages::decided::DecisionTask::Live
-            | d::pages::decided::DecisionTask::Unknown => false,
-        };
         assert_eq!(node.styles.as_slice().contains(&crate::look::DECISION_LANDED), landed);
         if !browser {
             let print = printed(&view);
@@ -3901,7 +3910,7 @@ fn done_says_landed() {
     for (at, late) in
         [(STATUS_NOW, "landed 00:00"), (STATUS_NOW - (24 * 60 + 4 * 60 + 59) * STATUS_MINUTE, "landed Sat 19:01")]
     {
-        assert_decision_end(d::pages::decided::DecisionTask::Done(skein_lib::Wall::from_nanos(at)), false, late);
+        assert_decision_end(Some(w::DecidedEnd { at, done: true }), false, late);
     }
 }
 #[test]
@@ -3909,20 +3918,16 @@ fn ended_says_ended() {
     for (at, late) in
         [(STATUS_NOW, "ended 00:00"), (STATUS_NOW - (24 * 60 + 2 * 60 + 38) * STATUS_MINUTE, "ended Sat 21:22")]
     {
-        assert_decision_end(d::pages::decided::DecisionTask::Ended(skein_lib::Wall::from_nanos(at)), false, late);
+        assert_decision_end(Some(w::DecidedEnd { at, done: false }), false, late);
     }
 }
 #[test]
 fn overturned_says_it_asks_again_and_strikes_took() {
-    assert_decision_end(d::pages::decided::DecisionTask::Live, true, "Overturned: it asks you again");
+    assert_decision_end(None, true, "Overturned: it asks you again");
 }
 #[test]
 fn ended_and_overturned_says_landed_and_strikes_took() {
-    assert_decision_end(
-        d::pages::decided::DecisionTask::Done(skein_lib::Wall::from_nanos(STATUS_NOW)),
-        true,
-        "landed 00:00",
-    );
+    assert_decision_end(Some(w::DecidedEnd { at: STATUS_NOW, done: true }), true, "landed 00:00");
 }
 #[test]
 fn away_needs_head_is_still_only_while_needs_show() {
@@ -3983,13 +3988,21 @@ fn an_overturned_row_offers_none() {
 }
 #[test]
 fn only_live_rows_offer_overturn() {
-    for state in [
-        d::pages::decided::DecisionTask::Unknown,
-        d::pages::decided::DecisionTask::Done(skein_lib::Wall::EPOCH),
-        d::pages::decided::DecisionTask::Ended(skein_lib::Wall::EPOCH),
+    for facts in [
+        None,
+        Some(w::DecidedTask {
+            title: b"welcome-stall".as_slice().into(),
+            milestone: None,
+            ended: Some(w::DecidedEnd { at: STATUS_NOW, done: true }),
+        }),
+        Some(w::DecidedTask {
+            title: b"welcome-stall".as_slice().into(),
+            milestone: None,
+            ended: Some(w::DecidedEnd { at: STATUS_NOW, done: false }),
+        }),
     ] {
         let mut away = away_fixture(1);
-        away.state = state;
+        away.rows.get_mut(0).unwrap().facts = facts;
         let root = default_away(away);
         for browser in [false, true] {
             assert!(f::find(status_view(&root, browser).tree(), Role::Button, b"Overturn").is_none());

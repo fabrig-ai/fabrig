@@ -4046,6 +4046,11 @@ fn their_documents_encode() {
                 matched: 0,
                 away: false,
             },
+            facts: Some(forge::DecidedTask {
+                title: b"Change title".as_slice().into(),
+                milestone: Some(forge::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
+                ended: Some(forge::DecidedEnd { at: skein_lib::Wall::from_nanos(46), done: true }),
+            }),
         };
         let bytes = family::document(
             forge::Document::Decisions(forge::DecisionsView {
@@ -4110,6 +4115,11 @@ fn their_documents_encode() {
                     matched: 0,
                     away: false
                 },
+                facts: Some(w::DecidedTask {
+                    title: b"Change title".as_slice().into(),
+                    milestone: Some(w::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
+                    ended: Some(w::DecidedEnd { at: 46, done: true }),
+                }),
             }]
         );
     }

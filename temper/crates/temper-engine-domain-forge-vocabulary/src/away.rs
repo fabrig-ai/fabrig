@@ -80,6 +80,18 @@ pub struct DecisionView {
     pub why: Box<[u8]>,
     pub overturned: bool,
     pub reach: Reach,
+    pub facts: Option<DecidedTask>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DecidedTask {
+    pub title: Box<[u8]>,
+    pub milestone: Option<crate::ChangeFrom>,
+    pub ended: Option<DecidedEnd>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct DecidedEnd {
+    pub at: Wall,
+    pub done: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AskedView {

@@ -1843,10 +1843,8 @@ fn aways_rows_are_bounded_at_construction_and_decode() {
     }
 }
 
-#[test]
-fn decisions_rows_are_bounded_at_construction_and_decode() {
-    let limits = fixtures::limits();
-    let row = v1::Decision {
+fn decision_at_bounds() -> v1::Decision {
+    v1::Decision {
         number: u32::MAX,
         task: u64::MAX,
         at: u64::MAX,
@@ -1863,7 +1861,39 @@ fn decisions_rows_are_bounded_at_construction_and_decode() {
             matched: 0,
             away: false,
         },
-    };
+        facts: None,
+    }
+}
+
+#[test]
+fn decision_task_facts_round_trip_at_their_bounds() {
+    // records.md, 6: both chip titles fit in 256 bytes.
+    const CHIP_TITLE: usize = 256;
+    let limits = fixtures::limits();
+    for done in [false, true] {
+        let row = v1::Decision {
+            facts: Some(v1::DecidedTask {
+                title: Box::new([b't'; CHIP_TITLE]),
+                milestone: Some(v1::ChangeFrom { task: u64::MAX, title: Box::new([b'm'; CHIP_TITLE]) }),
+                ended: Some(v1::DecidedEnd { at: u64::MAX, done }),
+            }),
+            ..decision_at_bounds()
+        };
+        let document = v1::Decisions {
+            project: u32::MAX,
+            rows: List::from_boxed(Box::new([row])),
+            asked: List::with_capacity(0),
+            cut: false,
+        };
+        let bytes = crate::decisions(&document);
+        assert_eq!(crate::decode_decisions(&bytes, &limits), Some(document));
+    }
+}
+
+#[test]
+fn decisions_rows_are_bounded_at_construction_and_decode() {
+    let limits = fixtures::limits();
+    let row = decision_at_bounds();
     for count in [0, 128, 128 + 1] {
         let mut rows = List::with_capacity(count);
         let mut writer = skein_lib::Writer::new(

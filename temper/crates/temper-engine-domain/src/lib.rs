@@ -13,6 +13,7 @@ mod boundary;
 use temper_engine_domain_boundary::budget;
 mod changes_from;
 mod deadline;
+mod decided;
 use temper_engine_domain_boundary::decision;
 mod deployment_charters;
 mod domain;

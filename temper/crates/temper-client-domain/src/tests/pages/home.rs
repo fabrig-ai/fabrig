@@ -2016,21 +2016,7 @@ fn decisions(f: &mut Fixture, values: &[w::Decision]) -> Queue<Request> {
 fn away_form(f: &Fixture, wall: u64) -> Option<pages::decided::Shown> {
     home::facts(&f.root, f::PROJECT, Wall::from_nanos(wall)).decided
 }
-fn task_reads(out: &Queue<Request>) -> Box<[(u64, Token)]> {
-    let mut reads = List::uncapped();
-    for request in out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) },
-                },
-        } = request
-        {
-            reads.push((*task, *read)).unwrap();
-        }
-    }
-    reads.into_boxed()
-}
+use super::all_home::task_reads;
 fn spell(f: &mut Fixture, off: Option<u64>, until: Option<u64>, landed: u64) {
     let mut rows = List::with_capacity(1);
     rows.push(w::AwayRow {
@@ -2119,10 +2105,11 @@ fn home_watches_decided_while_open() {
     ] {
         let mut f = fixture();
         decisions(&mut f, &[decision(1, 100)]);
-        let reads = task_reads(&decisions(&mut f, &[decision(2, 100)]));
+        let delivery = decisions(&mut f, &[decision(2, 100)]);
+        assert!(task_reads(&delivery).is_empty());
         let out = event(&mut f.root, Event::Went { place: Place::Address(address) });
         assert!(opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).is_none());
-        assert!(task_reads(&out).is_empty(), "the shown task read stays");
+        assert!(task_reads(&out).is_empty(), "the shown row needs no read");
         for request in &out {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
                 request
@@ -2131,15 +2118,6 @@ fn home_watches_decided_while_open() {
             }
         }
         finish_closes(&mut f, &out);
-        let mut task = f::chat::task();
-        task.chip.task = 2;
-        up(
-            &mut f.root,
-            Up::ReadDone {
-                read: reads[0].1,
-                result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))),
-            },
-        );
         assert_eq!(
             f.root.pages().decided(None, Wall::from_nanos(100)).unwrap().rows[0].state,
             pages::decided::DecisionTask::Live
@@ -2309,7 +2287,7 @@ fn no_form_while_to_begin_shows() {
     assert!(task_reads(&out).is_empty());
     let (_, out) = skip(&mut f);
     assert!(away_form(&f, 100).is_some());
-    assert_eq!(task_reads(&out).len(), 1);
+    assert!(task_reads(&out).is_empty());
 }
 #[test]
 fn spell_does_not_require_a_showing_decision() {
@@ -2398,28 +2376,18 @@ fn landed_is_since_the_rows_count() {
     assert_eq!(spell_landed(&f), None);
 }
 #[test]
-fn a_decision_task_read_keeps_its_milestone_name() {
+fn a_decision_row_uses_its_milestone_fact() {
+    const MILESTONE: u64 = 700;
     let mut f = enter_skipped();
-    let read = task_reads(&decisions(&mut f, &[decision(1, 10)]))[0].1;
-    let mut task = f::chat::task();
-    task.chip.task = 1;
-    let mut milestone = task.chip.clone();
-    milestone.task = 700;
-    milestone.title = c::DocumentText::complete(c::Text::new(b"Store shape".as_slice().into(), 64).unwrap());
-    milestone.details.details.executor =
-        c::Executor::Procedure { connector: jig_client::shapes::RECURRING, code: jig_client::shapes::GATHERING };
-    task.lineage_chips = List::from_boxed(Box::new([milestone]));
-    task.requester = c::Requester::Task(700);
-    up(
-        &mut f.root,
-        Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))) },
-    );
+    let mut value = decision(1, 10);
+    value.facts.as_mut().unwrap().milestone =
+        Some(w::ChangeFrom { task: MILESTONE, title: b"Store shape".as_slice().into() });
+    decisions(&mut f, &[value]);
     assert_eq!(away_form(&f, 100).unwrap().rows[0].milestone.as_deref(), Some(b"Store shape".as_slice()));
-    assert!(task_reads(&decisions(&mut f, &[decision(1, 10)])).is_empty());
 }
 
 #[test]
-fn each_row_reads_its_task() {
+fn showing_or_replacing_decisions_sends_no_task_reads() {
     let mut limits = f::limits();
     limits.client.domain.reads = 32;
     let mut bounded = fixture_with_limits(f::chats::me(), limits);
@@ -2440,110 +2408,51 @@ fn each_row_reads_its_task() {
         },
         &mut out,
     );
-    assert_eq!(read_numbers(&task_reads(&out)).as_ref(), [3, 4, 5, 6, 7, 8, 9], "only the seven drawn tasks read");
-    let mut f = enter_skipped();
-    let values = [decision(1, 10), decision(2, 20)];
-    let out = decisions(&mut f, &values);
-    let reads = task_reads(&out);
-    assert_eq!(read_numbers(&reads).as_ref(), [1, 2]);
-    for row in &away_form(&f, 100).unwrap().rows {
-        assert_eq!(row.title, None);
-        assert_eq!(row.state, pages::decided::DecisionTask::Unknown);
-    }
-    for (task, read) in reads {
-        let mut document = f::chat::task();
-        document.chip.task = task;
-        document.chip.title =
-            c::DocumentText::complete(c::Text::new(b"A useful task title".as_slice().into(), 64).unwrap());
-        let title = skein_lib::bytes::copy_of(document.chip.title.bytes());
-        up(
-            &mut f.root,
-            Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))) },
-        );
-        let form = away_form(&f, 100).unwrap();
-        let mut found = false;
-        for row in &form.rows {
-            if row.task == task {
-                assert_eq!(row.title.as_deref(), Some(title.as_ref()));
-                assert_eq!(row.state, pages::decided::DecisionTask::Live);
-                found = true;
-            }
-        }
-        assert!(found, "the read task has a row");
-    }
-    assert!(task_reads(&decisions(&mut f, &values)).is_empty(), "same document does not reread");
-    assert_eq!(read_numbers(&task_reads(&decisions(&mut f, &[values[0].clone(), decision(3, 30)]))).as_ref(), [3]);
-    let stale = task_reads(&decisions(&mut f, &[decision(4, 40)]))[0].1;
-    let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
-    finish_closes(&mut f, &out);
-    let out = go(&mut f.root, f::PROJECT);
-    f.decided = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
-    let read = task_reads(&decisions(&mut f, &[decision(4, 40)]))[0].1;
-    assert_ne!(read, stale, "reentry reads again");
-    let mut wrong = f::chat::task();
-    wrong.chip.task = 999;
-    up(
-        &mut f.root,
-        Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(wrong)))) },
+    assert!(task_reads(&out).is_empty(), "bounded Home rows come complete in the document");
+    assert_eq!(
+        decision_numbers(&bounded.root.pages().decided(Some(f::PROJECT), Wall::from_nanos(100)).unwrap().rows).as_ref(),
+        [3, 4, 5, 6, 7, 8, 9]
     );
-    assert_eq!(away_form(&f, 100).unwrap().rows[0].state, pages::decided::DecisionTask::Unknown);
-}
-#[test]
-fn a_read_ended_or_done_says_so() {
-    for (done, retained) in [(false, false), (true, false), (false, true), (true, true)] {
-        let mut f = enter_skipped();
-        let out = decisions(&mut f, &[decision(1, 10)]);
-        let read = task_reads(&out)[0].1;
-        let mut task = f::chat::task();
-        task.chip.task = 1;
-        f::chat::phase(&mut task, c::ChipPhase::Ended);
-        task.chip.details.details.ended_at = Some(Wall::from_nanos(20));
-        task.chip.details.details.ending = Some(if done {
-            c::ChipEnding::Done(c::ResultValue::Words(c::DocumentText::complete(
-                c::Text::new(b"Done".as_slice().into(), 64).unwrap(),
-            )))
-        } else {
-            c::ChipEnding::Failed(c::DocumentText::complete(c::Text::new(b"Stopped".as_slice().into(), 64).unwrap()))
-        });
-        let value = if retained {
-            let result = c::Result {
-                task: task.chip.clone(),
-                ending: c::Ending::Done,
-                value: None,
-                at: Some(Wall::from_nanos(30)),
-                details: None,
-                acts: List::with_capacity(0),
-            };
-            c::ReadValue::Ended(Box::new(c::Ended {
-                key: c::ObjectKey::Task(1),
-                at: Some(Wall::from_nanos(30)),
-                by: None,
-                value: c::EndedValue::Task { document: Box::new(task), result: Box::new(result) },
-            }))
-        } else {
-            c::ReadValue::Task(Box::new(task))
-        };
-        up(&mut f.root, Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(value)) });
-        let at = Wall::from_nanos(if retained { 30 } else { 20 });
-        assert_eq!(
-            away_form(&f, 100).unwrap().rows[0].state,
-            if done { pages::decided::DecisionTask::Done(at) } else { pages::decided::DecisionTask::Ended(at) }
-        );
+    let mut f = enter_skipped();
+    let many = nine_decisions();
+    for rows in [many.as_ref(), &many[1..3], &many[..1]] {
+        let out = decisions(&mut f, rows);
+        assert!(task_reads(&out).is_empty(), "rows come complete in the document");
+        for row in &away_form(&f, 100).unwrap().rows {
+            assert_eq!(row.title.as_deref(), Some(b"A useful task title".as_slice()));
+            assert_eq!(row.state, pages::decided::DecisionTask::Live);
+        }
     }
 }
+
 #[test]
-fn a_limit_leaves_it_unknown() {
-    for page in
-        [Readout::Limit, Readout::NotServed { family: None }, Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown))]
-    {
+fn a_new_decision_document_gives_the_row_its_ending() {
+    use pages::decided::DecisionTask;
+    const ENDED_AT: u64 = 30;
+    for (done, state) in [
+        (false, DecisionTask::Ended(Wall::from_nanos(ENDED_AT))),
+        (true, DecisionTask::Done(Wall::from_nanos(ENDED_AT))),
+    ] {
         let mut f = enter_skipped();
-        let read = task_reads(&decisions(&mut f, &[decision(1, 10)]))[0].1;
-        up(&mut f.root, Up::ReadDone { read, result: page });
-        let form = away_form(&f, 100).unwrap();
-        assert_eq!(form.rows[0].state, pages::decided::DecisionTask::Unknown);
-        assert_eq!(form.rows[0].title, None);
-        assert!(task_reads(&decisions(&mut f, &[decision(1, 10)])).is_empty());
+        let mut row = decision(1, 10);
+        decisions(&mut f, &[row.clone()]);
+        row.facts.as_mut().unwrap().ended = Some(w::DecidedEnd { at: ENDED_AT, done });
+        decisions(&mut f, &[row]);
+        assert_eq!(away_form(&f, 100).unwrap().rows[0].state, state);
     }
+}
+
+#[test]
+fn a_decision_without_facts_has_no_title_or_ending() {
+    let mut f = enter_skipped();
+    let mut row = decision(1, 10);
+    row.facts = None;
+    let out = decisions(&mut f, &[row]);
+    let form = away_form(&f, 100).unwrap();
+    assert_eq!(form.rows[0].state, pages::decided::DecisionTask::Unknown);
+    assert_eq!(form.rows[0].title, None);
+    assert_eq!(form.rows[0].milestone, None);
+    assert!(task_reads(&out).is_empty());
 }
 
 fn finish_closes(f: &mut Fixture, out: &Queue<Request>) {
@@ -2570,14 +2479,6 @@ fn decision_numbers(rows: &[pages::decided::DecisionLine]) -> Box<[u32]> {
     }
     values.into_boxed()
 }
-fn read_numbers(reads: &[(u64, Token)]) -> Box<[u64]> {
-    let mut values = List::uncapped();
-    for (task, _) in reads {
-        values.push(*task).unwrap();
-    }
-    values.into_boxed()
-}
-
 fn overturn_limits() -> crate::Limits {
     let mut limits = f::limits();
     limits.client.domain.text = 512;
@@ -2588,15 +2489,7 @@ fn overturn_fixture() -> Fixture {
     let mut second = decision(2, 0);
     second.question = b"Which retry?".as_slice().into();
     second.took = b"Split it".as_slice().into();
-    let reads = task_reads(&decisions(&mut f, &[decision(1, 0), second]));
-    for (task, read) in reads {
-        let mut document = f::chat::task();
-        document.chip.task = task;
-        up(
-            &mut f.root,
-            Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))) },
-        );
-    }
+    decisions(&mut f, &[decision(1, 0), second]);
     f
 }
 fn overturn_act(f: &mut Fixture, number: u32) -> (jig_client::Key, Queue<Request>) {

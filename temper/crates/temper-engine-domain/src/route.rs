@@ -427,6 +427,7 @@ pub(crate) fn route_engine_requests(
     forge_route::limit_holds::reconcile(domain, env, decision);
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
+    let amended = crate::decided::amended(&outputs);
     for _ in 0..outputs.len() {
         let Some(request) =
             engine_output(domain, env, decision, outputs.pop().expect("engine output count"), &mut job_answer)
@@ -450,6 +451,7 @@ pub(crate) fn route_engine_requests(
                     domain.give_deployment_charters();
                 }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
+                crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
@@ -668,7 +670,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::GoalSubscribe(subscriber) => forge_route::goal_subscribed(domain, env, subscriber),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
             Work::CloserReportReady { task } => forge_route::resume_closer_step(domain, env, decision, task),
-            Work::ChangeFromLoaded { task, row } => crate::changes_from::loaded(domain, env, decision, task, row),
+            Work::TaskFactsLoaded { read, row } => crate::archive::task_facts_ready(domain, env, decision, read, row),
         }
     }
     // Every synchronous projection has now answered. Only the change gathers

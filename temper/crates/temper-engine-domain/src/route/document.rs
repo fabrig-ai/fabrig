@@ -70,7 +70,7 @@ pub(crate) fn call(
             Some(
                 Read::CloserReport(_)
                 | Read::Parts(_)
-                | Read::ChangeFrom { .. }
+                | Read::TaskFacts(_)
                 | Read::GoalWords(_)
                 | Read::ChangeDelegate { .. }
                 | Read::LandHolder(_)

@@ -26,6 +26,7 @@ mod change_facts;
 pub(crate) mod change_row;
 mod chat_document;
 mod checkpoints;
+mod decided_facts;
 mod dismiss;
 mod documents;
 mod forge_route;
